@@ -5,7 +5,7 @@ import type {BarSeries, BarState, PeriodBar} from '@/components/charts/period-ba
 import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {monthsAfter} from '@/features/banking/utils/owner-months';
-import {periodAround} from '@/features/banking/utils/report-period';
+import {MONTHS_IN, periodAround} from '@/features/banking/utils/report-period';
 import {type Calendar, shownPeriod} from '@/features/banking/utils/shown-period';
 import {daysAfter} from '@/utils/day-labels';
 import {formatMoney, toCents} from '@/utils/money';
@@ -16,7 +16,6 @@ export type MerchantInterval = Exclude<CashFlowInterval, 'quarter'>;
 
 const PERIODS_SHOWN = {week: 26, month: 12, year: 10} as const;
 const WEEKS_ON_PHONES = 13;
-const MONTHS_IN = {month: 1, year: 12} as const;
 const TICKS = {week: 'd MMM', month: 'MMM', year: 'yyyy'} as const;
 
 export const periodsShown = (interval: MerchantInterval, wide: boolean) =>

@@ -12,6 +12,8 @@ export const bankQueryKeys = {
   decidedRows: (importId: string) => ['bank-transaction', 'decided-rows', importId] as const,
   transactions: (filters: BankTransactionFilterParams, sort: BankTransactionSortParams) =>
     ['bank-transactions', 'ledger', filters, sort] as const,
+  importedTransactions: (importId: string, search: string) =>
+    ['bank-transactions', 'import', importId, search] as const,
   transactionsRoot: ['bank-transactions'] as const,
   bulkCategoryPreview: ['bulk-category-preview'] as const,
   categorizeRoot: ['categorize'] as const,

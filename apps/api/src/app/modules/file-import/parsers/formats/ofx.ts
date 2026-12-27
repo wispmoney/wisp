@@ -1,3 +1,4 @@
+import {earlierDate} from '../../../../core/time/days';
 import {normalizeIban} from '../../../banking/bank-text/iban';
 import {SNIFF_BYTES, latin1HeadWithoutBom} from '../containers/sniff';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance} from '../parse-result';
@@ -166,9 +167,8 @@ function parseStatement(statement: OfxElement, accountElement: 'BANKACCTFROM' | 
 	const accountId = value(account, 'ACCTID');
 	if (!accountId) throw new ParseRefusal('parse_failed');
 	const iban = normalizeIban(accountId);
-	const rows = children(child(statement, 'BANKTRANLIST'), 'STMTTRN').map((transaction) =>
-		parseTransaction(transaction, accountCurrency),
-	);
+	const transactions = child(statement, 'BANKTRANLIST');
+	const rows = children(transactions, 'STMTTRN').map((transaction) => parseTransaction(transaction, accountCurrency));
 	// OFX: an account number is unique only at its bank (and branch): UK sort codes, French bank and branch codes.
 	const otherId = [value(account, 'BANKID'), value(account, 'BRANCHID'), accountId].filter(Boolean).join(' ');
 	return {
@@ -183,8 +183,17 @@ function parseStatement(statement: OfxElement, accountElement: 'BANKACCTFROM' | 
 		entriesSkipped: 0,
 		openingBalance: null,
 		closingBalance: ledgerBalance(child(statement, 'LEDGERBAL'), rows),
+		periodThrough: periodThrough(
+			optionalDate(value(transactions, 'DTEND')),
+			optionalDate(value(child(statement, 'LEDGERBAL'), 'DTASOF')),
+		),
 		rows,
 	};
+}
+
+// OFX: some banks end the period (`DTEND`) after the day the file was made.
+function periodThrough(end: string | null, balanceOn: string | null): string | null {
+	return end && balanceOn ? earlierDate(end, balanceOn) : end;
 }
 
 function ledgerBalance(ledger: OfxElement | null, rows: readonly NormalizedRow[]): StatementBalance | null {

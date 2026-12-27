@@ -148,9 +148,9 @@ async function expectTagAndIconLinedUp(details: Details, width: number) {
   await animationsSettled(details.root);
   const value = details.property('Paid from').getByRole('definition');
   const tag = details.tags.getByRole('listitem').first();
-  const dot = await boxOf(tag.locator('[aria-hidden]').first());
+  const label = await boxOf(tag.locator('[data-tag-label]'));
   const {x} = await boxOf(value);
-  expect(Math.abs(dot.x - x), `tag at ${width}px`).toBeLessThan(1);
+  expect(Math.abs(label.x - x), `tag at ${width}px`).toBeLessThan(1);
   const icon = await boxOf(details.category.locator('svg').first());
   expect(Math.abs(icon.x - x), `category icon at ${width}px`).toBeLessThan(1);
   expect(await details.root.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(

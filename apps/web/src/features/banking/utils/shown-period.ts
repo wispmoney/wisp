@@ -73,6 +73,9 @@ export function shortName(period: ShownPeriod) {
   return isCalendarMonth(period) ? format(parseISO(period.start), 'MMM yyyy') : period.name;
 }
 
+export const shortestName = (period: ShownPeriod) =>
+  isCalendarMonth(period) ? shortName(period) : format(parseISO(period.start), 'd MMM yyyy');
+
 function comparisonsOf({interval}: ShownPeriod): readonly SpendingComparison[] {
   if (interval === 'custom') return ['previous'];
   return SPENDING_COMPARISONS.filter(

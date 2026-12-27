@@ -42,7 +42,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
-- In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
+- In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
 
 ## Finding your way
@@ -60,19 +60,21 @@ Components use the named roles only. A missing role is added there first, for bo
 A phone sheet and a desktop panel or popover share one content and its unfinished input, so crossing 1000 px loses nothing.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
-- Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon; there a bank list fills the height left and scrolls alone, unless under five rows fit. On a phone a bank's mark stands above the title.
+- Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
+- **A step's buttons** stay in view and end right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
-- From 1000 px a button without a field above starts level with the title. A phone's ribbon spans its width.
-- Centred text of several lines is balanced; a link's words stay together.
+- From 1000 px a button without a field above starts level with the title.
+- Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. The second press of a double click that opened a step does nothing. A sheet never opens another.
+- **A searchable list** marks the row Enter would take only once the keyboard is used.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
-- A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards. A low window drops the mark.
+- A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one until it is over. A swipe left, right or down dismisses it. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
-- A popover keeps its side of the button; a second press closes it. Its close button is as far from the top as from the side.
-- A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it. The Merchant list starts loading as Filters opens.
+- A popover keeps its side of the button; a second press closes it.
+- A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls
@@ -83,14 +85,15 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
-- Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are plain ink.
+- Editable values in details are Mulberry with a faint underline, and the whole row is the button. Tags and a note have none. Facts are plain ink.
 
 ## Marks
 
 A round mark starts a row and only decorates. One shared part draws each kind.
 
 - **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize.
-- **A category or a tag by itself** (`CategoryMark`, `TagMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle. A tag is a dot only inside a small label or beside running text.
+- **A category by itself** (`CategoryMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle.
+- **A tag** is a small neutral label, its name after a dot in its colour, the same everywhere (`TagLabel`). Without room for a name, a tag icon in the first tag's colour stands for it, with their number from two on.
 - **An account** has its bank's logo, or the bank's initials.
 
 ## Transactions
@@ -98,6 +101,10 @@ A round mark starts a row and only decorates. One shared part draws each kind.
 A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row, like a category page's category.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line; only that row grows.
+- A row's signs never add a line or push the category away (`RowSigns`). A clock right after the name means pending and always stays. With columns, note, first tag by name, "+2" and recurring sign stand by the name; elsewhere after the category, tags as icon and count.
+- Without room the recurring sign goes first, then the tag's name (ellipsis, then icon and count), then the account. No sign is cut.
+- A sign can't be pressed. It says what it is under the pointer, on keyboard focus and in the row's name; on a phone the details do.
+- Own transfers and currency exchanges have one row in their details, Type, and In totals only when left out or on a hidden account.
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.

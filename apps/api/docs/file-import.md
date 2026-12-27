@@ -1,6 +1,6 @@
 # Statement file import
 
-How `src/app/modules/file-import/` brings a bank's export files into the same tables bank sync writes. The rules imported and synced rows share are in `bank-transactions.md`.
+How `src/app/modules/file-import/` brings a bank's files into the tables bank sync writes. Rules shared with synced rows are in `bank-transactions.md`.
 
 ## Switches
 
@@ -20,13 +20,13 @@ runner/          the parse child process
 parsers/         reading files
 ```
 
-The root keeps the module file and the errors and limits several folders share. `scripts/runtime-image-smoke.js` names the runner's built path.
+`scripts/runtime-image-smoke.js` names the runner's built path.
 
 `src/app/modules/file-import/parsers/` is sorted the same way:
 
 ```text
-values/        dates, decimals, currencies, running balances, description fields
-containers/    CSV, workbook (Excel, web page table), ZIP and XML reading
+values/        single values
+containers/    CSV, workbook, ZIP and XML reading
 banks/         code for one bank, in a file named after it
 formats/       the standard formats
 tables/        CSV and Excel tables read by layout
@@ -34,14 +34,13 @@ tables/        CSV and Excel tables read by layout
 ```
 
 - A parser folder imports only from those above it, and formats and tables never from each other; lint refuses the rest. A standard format may ask a bank's file about that bank. What two folders need goes in the earlier one.
-- `src/app/modules/file-import/parsers/containers/workbook.ts` picks the reader that opens a workbook, by content; each returns the same kind of sheet.
-- A file is matched against the built-in layouts in order, so `src/app/modules/file-import/parsers/tables/csv-layouts.ts` lists the countries in a fixed order.
+- The built-in layouts are tried in order, so `src/app/modules/file-import/parsers/tables/csv-layouts.ts` fixes it.
 - Words banks write (pending, debit, balance lines, date headings) go under their language in `src/app/modules/file-import/parsers/tables/bank-words.ts`.
-- A rule any saved layout uses stays in the layout reader, even when it was first seen at one bank.
+- A rule any saved layout uses stays in the layout reader, even when first seen at one bank.
 
 ## Upload and parsing
 
-- Limits are in `src/app/modules/file-import/parsers/parse-limits.ts` (its spec pins the web's copy equal). The route counts the body as it streams, whatever `Content-Length` says. Files are held in memory only, never stored, so an API process takes only a few uploads at once; later ones wait with their body unread, then get `import_busy`.
+- Limits are in `src/app/modules/file-import/parsers/parse-limits.ts` (its spec pins the web's copy equal). The route counts the body as it streams, whatever `Content-Length` says. Files are held in memory only, so an API process takes only a few uploads at once; later ones wait with their body unread, then get `import_busy`.
 - Files are parsed in a short-lived child process (`src/app/modules/file-import/runner/`), not a sandbox: it starts with an empty environment and piped stdio under V8 old-space and time limits, and keeps the API user's filesystem and network access. A slow parse holds an upload slot until it ends or times out, delaying other users' uploads. The child loads only the parsers and their limits; the parent validates its whole answer first. Names, payment texts and descriptions get single spaces before being cut to length; references keep theirs, since matching compares them exactly.
 - Parsers decide the format from the content, never the name. A statement stating both balances must reconcile, and a running balance follow its rows (`src/app/modules/file-import/parsers/values/statement-balance.ts`): else `parse_failed`, or `layout_not_recognized`/`layout_unknown` for CSV.
 - Each account's statements per format are joined in sequence-number then date order, as if dropped in turn (`src/app/modules/file-import/importing/statement-chain.ts`). One that opens at the previous closing balance is taken whole; otherwise its rows the matching ladder pairs with earlier statements' rows of the same day count as already present. A statement that neither follows on nor repeats a row is a gap: imported, with its days and amount in `statementGaps`; on a synced account only days outside sync coverage count, which may split it in two.
@@ -52,7 +51,7 @@ tables/        CSV and Excel tables read by layout
 
 A statement goes, in this order, to the account the user chose, else the synced account with the file's IBAN and currency (or the one whose IBAN holds the statement's bank code and account number), else an "Imported files" account of that bank and currency, created when needed. A file that names no account goes by bank (any spelling) and currency, to an active account when one fits, including one without an IBAN whose bank is known: the user's, else the first import's that named one. Wisp's own export names an account without an IBAN in its Account column, so each such account imports as its own; its formula-guard apostrophes are taken off as it is read.
 
-An account guessed by bank and currency, by bank code and account number, or by an IBAN a model-proposed saved layout read must look like the statement (`isConfirmed`): once enough rows of a format fall within the days the account stores, the ladder must match at least half of them, else `target_account_unconfirmed`. The ladder is the plain one, except for a statement known by bank code and account number, which gets the reference fallback ("Matching" below). On real exports under 3% of those rows matched by coincidence on the wrong account and over 99% on the right one; the minimum overlap is a chosen value. This check reads without the sync lock: the ladder runs again under it. Two fitting synced accounts are `ambiguous_target_account`. A built-in reader's or layout's IBAN and the user's choice are trusted unchecked. Choosing a new account picks the imported-files account of that bank and currency, so later drops find it again.
+An account guessed by bank and currency, by bank code and account number, or by an IBAN a model-proposed saved layout read must look like the statement (`isConfirmed`): once enough rows of a format fall within the days the account stores, the ladder must match at least half of them, else `target_account_unconfirmed`. The ladder is the plain one, except for a statement known by bank code and account number, which gets the reference fallback ("Matching" below). On real exports under 3% of those rows matched by coincidence on the wrong account and over 99% on the right one; the minimum overlap is a chosen value. This check reads without the sync lock: the ladder runs again under it. Two fitting synced accounts are `ambiguous_target_account`. A built-in reader's or layout's IBAN and the user's choice are trusted unchecked. Choosing a new account picks the imported-files account of that bank and currency, so later drops find it.
 
 ## Matching
 
@@ -67,9 +66,10 @@ The ladder is in `src/app/modules/banking/transactions/bank-transaction-matcher.
 
 - On a day bank sync is final for (`finalSyncDays`), a row the ladder did not match, new or doubtful, is a payment sync never sent: it is neither added nor asked about (`src/app/modules/file-import/importing/never-sent-rows.ts`). It is kept on the import as a `not_in_bank` row, which the user can add, alone or grouped (all or none per request).
 - New rows get `importId` and are written through `addFileRows` (account-history writer). The sender may choose the import's id (`importId`): sent again, that import is saved once and answered with its summary, after another derived-data refresh, since the first request may still be in its own or have stopped before it. The import record, its rows and its doubtful and never-sent rows share one all-or-nothing transaction, under its synced connections' leases or the imported-files connection's lock. After the commit the derived-data refresh runs over all history (`derived-data-writes.md`, "Refresh after a write").
-- An import covers each account it wrote through that account's day in `accountLastDays`; an import with none there covers every account through its `dateTo`, and one with some gives an account without a day none.
+- Each file covers, per account, its own first to last day (`files` in `accountLastDays`): a statement's own days, else first through last payment, without the days between statements that do not follow on. A day that any file or sync covers isn't missing.
+- An older import, without `files`, counts as one: from its `dateFrom`, or with several accounts the first payment it added, through the account's `date` (without any `accountLastDays`, its `dateTo`).
 
-**Preview** (`POST /bank-imports/preview`) runs the upload's checks, refusals and account choice, writing nothing but a refusal's layout miss. Per account it runs the import's own ladder twice (`previewCounts`): as if the account were empty, and against its stored rows and final days. Neither takes the import's locks, so a sync in between can change the import's counts.
+**Preview** (`POST /bank-imports/preview`) runs the upload's checks, refusals and account choice, writing nothing but a refusal's layout miss. Per account it runs the import's own ladder twice (`previewMatches`): as if the account were empty, and against its stored rows and final days. Neither takes the import's locks, so a sync in between can change the import's counts. It answers every row with its outcome, repeated ones included; the rows are never stored or logged.
 
 `bank_import_doubtful_rows.kind` tells a question (`doubtful`) from a row the bank never sent: one the import left out (`not_in_bank`) or one a later sync removed from a final day (`removed_by_sync`). Both use the never-sent endpoints. Summaries count unanswered rows; no count is stored. Log lines count never-sent and removed rows, never their content.
 
@@ -81,7 +81,7 @@ Removing an import deletes the rows it inserted (never-sent rows the user added 
 
 - Bank sync never waits on the user: its rows are stored as the bank sends them, and every question concerns a row that came from a file. A user's answer is final.
 - `ImportedRowRecordsService` registers itself as it is constructed, before any lifecycle hook starts the queue workers whose syncs use it.
-- **Takeover.** On an account holding imported rows, booked sync rows first run the ladder against them, roles swapped. An imported row it matches or pairs with a sync row receives the sync row's identity keys and bank fields, keeps its `id`, category and manual edits, and loses its `importId`. A row the sync upsert skipped, because the categorization worker holds it, keeps its import until a later sync writes it. Two indistinguishable rows of one day may swap; nothing is added or lost. Pending sync rows never take over. A booked row continuing a stored pending payment takes over nothing: an imported look-alike gets a question instead (`adoptImportedTwins`). An unmatched imported look-alike is never merged. On a day outside sync coverage it gets a question on its import (Check in the web): the same payment deletes the imported row after moving the owner's edits (`OwnerEdits`) to the synced row, where that row has none of its own; different payments keep both. Inside coverage nothing is asked: the day becomes final and the sweep settles it.
+- **Takeover.** On an account holding imported rows, booked sync rows first run the ladder against them, roles swapped. An imported row it matches or pairs with a sync row receives the sync row's identity keys and bank fields, keeps its `id`, category and manual edits, and loses its `importId`, though `rowsAdded` still counts it. A row the sync upsert skipped, because the categorization worker holds it, keeps its import until a later sync writes it. Two indistinguishable rows of one day may swap; nothing is added or lost. Pending sync rows never take over. A booked row continuing a stored pending payment takes over nothing: an imported look-alike gets a question instead (`adoptImportedTwins`). An unmatched imported look-alike is never merged. On a day outside sync coverage it gets a question on its import (Check in the web): the same payment deletes the imported row after moving the owner's edits (`OwnerEdits`) to the synced row, where that row has none of its own; different payments keep both. Inside coverage nothing is asked: the day becomes final and the sweep settles it.
 - **Sweep** (`sweepImportedRows`). Once a complete fetch records coverage, the same sync transaction removes every imported row on a final day that sync did not take over, but its snapshot and the user's edits stay on its import as `removed_by_sync`, so it can be added back. The sweep locks the rows it removes before snapshotting them, so an edit saved meanwhile either lands before the snapshot or finds the row gone. The edits also move to the closest synced look-alike that has none of its own (`pickCarryTargets`). Rows with edits pick their synced look-alike first, so a row without edits never takes the one a row with edits needs; the others still get one of the rest. A hidden or cancelled recurring series follows a removed payment to its look-alike, or drops it when there is none. Never removed: rows this write took over, and a row the user added as a payment of its own, from a question or the never-sent list (the `resolvedTransactionId` of a `new` resolution). An existing row a question was answered as a duplicate of is not protected.
 
 ## Import reminders

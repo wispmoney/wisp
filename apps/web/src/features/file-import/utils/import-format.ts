@@ -79,6 +79,14 @@ export function missingAmount(amount: string, currency: string) {
   return `${formatCurrency(Number(amount), currency)} not in Wisp`;
 }
 
+export const IMPORTED_ROWS_TITLE = 'Imported transactions';
+
+export const fileRowsTitle = (files: readonly File[]) =>
+  `Transactions in ${files.length === 1 ? 'this file' : 'these files'}`;
+
+export const doneWords = (originName: string) =>
+  originName === 'Home' ? 'Go to Home' : `Back to ${originName}`;
+
 export function summaryTitle({filesCount}: Pick<BankImportSummary, 'filesCount'>) {
   return filesCount === 1 ? 'Statement imported' : 'Statements imported';
 }
@@ -124,18 +132,6 @@ export function removeDescription(
   ]
     .filter(Boolean)
     .join(' ');
-}
-
-const nameList = (names: readonly string[]) =>
-  `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-
-export function stoppedReminders(reminded: readonly string[], removed: number) {
-  if (reminded.length === 0) return null;
-  if (removed === 1) return 'Its monthly import reminder stops too.';
-  if (reminded.length === removed) return 'Their monthly import reminders stop too.';
-  return reminded.length === 1
-    ? `The monthly import reminder of ${reminded[0]} stops too.`
-    : `The monthly import reminders of ${nameList(reminded)} stop too.`;
 }
 
 function removedRows(added: number) {

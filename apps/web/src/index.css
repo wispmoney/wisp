@@ -110,10 +110,6 @@
   color: var(--color-transaction-tile-foreground);
 }
 
-@utility tag-wash {
-  background-color: color-mix(in oklab, var(--tag) var(--tag-wash-strength), var(--color-card));
-}
-
 @utility numeric {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
@@ -319,6 +315,7 @@
   --color-row-selected: #f6e8ed;
   --color-row-selected-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-row-selected));
   --color-row-selected-press: color-mix(in srgb, var(--color-ink) 8%, var(--color-row-selected));
+  --color-label-ground: color-mix(in srgb, var(--color-ink) 7%, var(--color-paper));
   --color-day-lit: color-mix(in srgb, var(--color-ink) 6%, var(--color-surface));
   --color-bone: color-mix(in srgb, var(--color-ink-quiet) 14%, var(--color-paper));
   --color-spending: #c13360;
@@ -417,6 +414,18 @@
   --text-detail--line-height: 1.35;
   --text-detail--letter-spacing: -0.01em;
   --text-detail--font-weight: 420;
+  --text-tag-row: 0.71875rem;
+  --text-tag-row--line-height: 1.0625rem;
+  --text-tag-row--letter-spacing: -0.005em;
+  --text-tag-row--font-weight: 480;
+  --text-tag: 0.8125rem;
+  --text-tag--line-height: 1.4375rem;
+  --text-tag--letter-spacing: -0.005em;
+  --text-tag--font-weight: 480;
+  --text-tag-choice: 0.9375rem;
+  --text-tag-choice--line-height: 1.75rem;
+  --text-tag-choice--letter-spacing: -0.01em;
+  --text-tag-choice--font-weight: 480;
   --text-message: var(--text-detail);
   --text-message--line-height: 1.25;
   --text-message--letter-spacing: -0.01em;
@@ -691,8 +700,11 @@
   --spacing-row: 64px;
   --spacing-cells-row: max(
     var(--spacing-row),
-    2 * var(--text-cell--line-height) * var(--text-cell) + --spacing(3)
+    2 * var(--text-cell--line-height) * var(--text-cell) + --spacing(3),
+    var(--text-row--line-height) * var(--text-row) + var(--text-detail--line-height) *
+      var(--text-detail) + --spacing(3.75)
   );
+  --spacing-sign: 1.08em;
   --spacing-mark: 39px;
   --spacing-display-top: 0.12em;
   --spacing-heading-top: 0.18em;
@@ -756,8 +768,7 @@
   --spacing-date-room: 9.5rem;
   --spacing-amount-room: 8.25rem;
   --spacing-title-room: 5rem;
-  --spacing-title-room-pending: 8rem;
-  --spacing-pending-name: 3.5rem;
+  --spacing-row-tag: 6.5rem;
   --spacing-choice-mark: 32px;
   --spacing-check: 19px;
   --spacing-check-glyph: 14px;
@@ -847,7 +858,8 @@
   --spacing-way-mark: 44px;
   --spacing-way: 78px;
   --spacing-step-top: 58px;
-  --spacing-step-foot: max(96px, var(--page-foot, 0px) + 12px);
+  --spacing-step-foot: max(96px, var(--page-foot, 0px) + var(--spacing-step-fade));
+  --spacing-step-fade: 40px;
   --spacing-step-quiet: calc(
     max(var(--spacing-link), 1.5 * var(--text-link)) + 6px + max(env(safe-area-inset-bottom), 8px)
   );
@@ -943,6 +955,7 @@
   --radius-option: 12px;
   --radius-choice: 9px;
   --radius-check: 6px;
+  --radius-tag: 0.36em;
   --radius-tabs: 16px;
   --radius-segment: 13px;
   --radius-notice: 22px;
@@ -988,6 +1001,10 @@
       opacity: 0.68;
     }
   }
+}
+
+@utility takes-room-first {
+  flex-grow: 1000000000;
 }
 
 @utility clip-room {
@@ -1087,10 +1104,6 @@
 @utility mark-tone {
   background-color: color-mix(in srgb, var(--tone) 12%, var(--color-paper));
   color: var(--tone);
-}
-
-@utility mark-tag {
-  color: color-mix(in srgb, var(--tone) 84%, var(--color-ink));
 }
 
 @utility mark-solid {
@@ -1203,6 +1216,11 @@
     max-width: calc(var(--spacing-step-columns) + 2 * var(--spacing-step-side));
     padding-inline: var(--spacing-step-side);
   }
+  @media (width >= 1000px) and (height >= 480px) {
+    &:has(> .step-quiet) {
+      --step-below-foot: var(--spacing-step-quiet);
+    }
+  }
 }
 
 @utility step-top {
@@ -1308,7 +1326,24 @@
   gap: 5px;
   margin: auto calc(var(--spacing-past-pinned) * -1) 0;
   padding: 20px var(--spacing-past-pinned) 10px;
-  background: linear-gradient(transparent, var(--color-paper) 16px);
+  &::before {
+    position: absolute;
+    inset: calc(var(--spacing-step-fade) * -1) 0 auto;
+    height: var(--spacing-step-fade);
+    background: linear-gradient(transparent, var(--color-paper));
+    opacity: 0;
+    pointer-events: none;
+    content: '';
+  }
+  &[data-scrolled]::before {
+    transition: opacity var(--transition-duration-fade-in);
+  }
+  &[data-covers] {
+    background-color: var(--color-paper);
+    &::before {
+      opacity: 1;
+    }
+  }
   & > :is(button, a) {
     text-align: center;
     text-wrap: balance;
@@ -1322,10 +1357,9 @@
     content: '';
   }
   @media (width >= 1000px) {
-    position: static;
-    margin: 0;
-    padding: 22px 0 10px;
-    background: none;
+    bottom: var(--step-below-foot, 0px);
+    margin-top: 0;
+    padding-top: 22px;
     &::after {
       content: none;
     }
@@ -1363,7 +1397,8 @@
     }
     & > .step-foot {
       position: static;
-      margin-top: var(--step-lead-height, 0);
+      margin: var(--step-lead-height, 0) 0 0;
+      padding-inline: 0;
     }
   }
   @media (width >= 1000px) and (height >= 480px) {
@@ -1740,10 +1775,10 @@
   @variant tinted-row {
     --row-fill: var(--color-row-selected);
   }
-  &[data-highlighted]:where(:not([data-search-list]:not(:has(input:focus-visible)) *)) {
+  &[data-highlighted]:where(:not([data-search-list]:not([data-marks-row]) *)) {
     --row-fill: var(--color-row-hover);
   }
-  [data-search-list]:has(input:focus-visible) &[data-highlighted]::before {
+  [data-search-list][data-marks-row] &[data-highlighted]::before {
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-inset);
   }
@@ -1941,6 +1976,12 @@
       max(var(--page-foot), env(safe-area-inset-bottom)) + var(--spacing-dock-gap) -
         env(safe-area-inset-bottom)
     );
+  }
+}
+
+[data-foot-covers] [data-notices] {
+  @media (width >= 1000px) {
+    --spacing-notice-lift: calc(var(--page-foot) + var(--spacing-dock-gap));
   }
 }
 
@@ -2188,23 +2229,23 @@
     --hue-dark-transfer-in: #aca7c6;
     --hue-dark-transfer-out: #bbaea5;
 
-    --hue-tag-blue: #7895e3;
-    --hue-tag-orange: #d67e5a;
-    --hue-tag-teal: #1db098;
-    --hue-tag-pink: #d37798;
-    --hue-tag-green: #7ba858;
-    --hue-tag-violet: #b281cd;
-    --hue-tag-amber: #b79332;
-    --hue-tag-sky: #21a8ce;
+    --hue-tag-blue: #4e7ee2;
+    --hue-tag-orange: #d06023;
+    --hue-tag-teal: #249084;
+    --hue-tag-pink: #d74e8c;
+    --hue-tag-green: #3a9237;
+    --hue-tag-violet: #9d66df;
+    --hue-tag-amber: #a87903;
+    --hue-tag-sky: #158ab8;
 
-    --hue-dark-tag-blue: #6e8cd8;
-    --hue-dark-tag-orange: #cc7552;
-    --hue-dark-tag-teal: #04a68e;
-    --hue-dark-tag-pink: #c86e90;
-    --hue-dark-tag-green: #739e4d;
-    --hue-dark-tag-violet: #a879c4;
-    --hue-dark-tag-amber: #af8a26;
-    --hue-dark-tag-sky: #019fc3;
+    --hue-dark-tag-blue: #6295fe;
+    --hue-dark-tag-orange: #e67236;
+    --hue-dark-tag-teal: #3bad9e;
+    --hue-dark-tag-pink: #ea5f9e;
+    --hue-dark-tag-green: #56b150;
+    --hue-dark-tag-violet: #ae78f3;
+    --hue-dark-tag-amber: #c08f1f;
+    --hue-dark-tag-sky: #3aa4d5;
   }
 
   :root {
@@ -2282,7 +2323,6 @@
     --tagColor-violet: var(--hue-tag-violet);
     --tagColor-amber: var(--hue-tag-amber);
     --tagColor-sky: var(--hue-tag-sky);
-    --tagColor-wash-strength: 14%;
     --wash-hover-strength: 3%;
     --wash-selection-strength: 5%;
     --wash-selection-hover-strength: 7%;
@@ -2365,7 +2405,6 @@
     --tagColor-violet: var(--hue-dark-tag-violet);
     --tagColor-amber: var(--hue-dark-tag-amber);
     --tagColor-sky: var(--hue-dark-tag-sky);
-    --tagColor-wash-strength: 24%;
     --wash-hover-strength: 4%;
     --wash-selection-strength: 7%;
     --wash-selection-hover-strength: 10%;
@@ -2461,7 +2500,6 @@
     --tag-violet: var(--tagColor-violet);
     --tag-amber: var(--tagColor-amber);
     --tag-sky: var(--tagColor-sky);
-    --tag-wash-strength: var(--tagColor-wash-strength);
     --on-tag: var(--tagColor-onTag);
 
     --radius: 0.375rem;
@@ -2946,6 +2984,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-ribbon-rose: #ef86a3;
     --color-ribbon-glint: #ffe1e7;
     --color-row-selected: #241b20;
+    --color-label-ground: color-mix(in srgb, var(--color-ink) 11%, var(--color-paper));
     --color-spending: #ff93ad;
     --color-usual: #a1919c;
     --bar-tip: 58%;

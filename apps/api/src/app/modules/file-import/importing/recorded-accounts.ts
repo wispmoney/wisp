@@ -1,3 +1,7 @@
+import type {DateRange} from '@wisp/contracts';
+
+import {laterDate} from '@core/time/days';
+
 import type {BankImportAccountLastDay, BankImportClosingBalance} from './bank-import.entity';
 import type {ClosingBalance} from './statement-chain';
 
@@ -6,6 +10,7 @@ export type GroupAccount = {
 	created: boolean;
 	isLinked: boolean;
 	closingBalances: readonly ClosingBalance[];
+	fileDays: readonly DateRange[];
 	lastDay: string | null;
 };
 
@@ -15,11 +20,6 @@ export function recordedAccounts(groups: readonly GroupAccount[]): {
 	closingBalances: BankImportClosingBalance[];
 	accountLastDays: BankImportAccountLastDay[];
 } {
-	const lastDays = new Map<string, string>();
-	for (const {bankAccountId, lastDay} of groups) {
-		const known = lastDays.get(bankAccountId);
-		if (lastDay && (!known || lastDay > known)) lastDays.set(bankAccountId, lastDay);
-	}
 	return {
 		bankAccountIds: [...new Set(groups.map(({bankAccountId}) => bankAccountId))],
 		createdBankAccountIds: [
@@ -33,6 +33,28 @@ export function recordedAccounts(groups: readonly GroupAccount[]): {
 				...(isLinked && {onlyPastDays: true as const}),
 			})),
 		),
-		accountLastDays: [...lastDays].map(([bankAccountId, date]) => ({bankAccountId, date})),
+		accountLastDays: joinLastDays(
+			groups.flatMap(({bankAccountId, lastDay, fileDays}) =>
+				lastDay ? [{bankAccountId, date: lastDay, files: [...fileDays]}] : [],
+			),
+		),
 	};
+}
+
+export function joinLastDays(entries: readonly BankImportAccountLastDay[]): BankImportAccountLastDay[] {
+	const byAccount = new Map<string, BankImportAccountLastDay>();
+	for (const entry of entries) {
+		const known = byAccount.get(entry.bankAccountId);
+		if (!known) {
+			byAccount.set(entry.bankAccountId, entry);
+			continue;
+		}
+		const files = [...(known.files ?? []), ...(entry.files ?? [])];
+		byAccount.set(entry.bankAccountId, {
+			bankAccountId: entry.bankAccountId,
+			date: laterDate(known.date, entry.date),
+			...(files.length > 0 && {files}),
+		});
+	}
+	return [...byAccount.values()];
 }

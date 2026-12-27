@@ -161,7 +161,7 @@ export function CategorySpending({
             </span>
           </p>
         )}
-        {notes && <p className='basis-full text-pretty'>{notes}</p>}
+        {notes && <p className='basis-full text-balance'>{notes}</p>}
       </Head>
       {last && (
         <div className={ABOVE_BARS}>

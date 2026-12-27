@@ -78,6 +78,23 @@ const readingPlaces = (part: Locator) =>
     ];
   });
 
+const throughBottomOf = async (page: Page, part: Locator, shownIn: string) => {
+  const {x, y, height} = await boxOf(slider(part));
+  const seen: string[] = [];
+  for (let below = -6; below <= 40; below += 2) {
+    const at = {x: x + 2, y: y + height + below};
+    await page.mouse.move(at.x, at.y);
+    const now = await part.locator(shownIn).evaluate(async (reading, {x, y}) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const {cursor} = getComputedStyle(document.elementFromPoint(x, y)!);
+      const name = /^(\d+ )?[A-Z][a-z]+( \d{4})?/.exec(reading.textContent)?.[0];
+      return `${cursor} ${name}`;
+    }, at);
+    if (now !== seen[seen.length - 1]) seen.push(now);
+  }
+  return seen;
+};
+
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 test.describe('reading a chart', () => {
@@ -199,6 +216,10 @@ test.describe('reading a chart', () => {
       await point(0.01);
       await expect(reading).toContainText(first);
       await expect(chart).toHaveAttribute('aria-valuetext', new RegExp(`^${latest}`));
+      const wayOut = await throughBottomOf(page, part, shownIn);
+      expect(wayOut).toEqual([`pointer ${first}`, `auto ${latest}`]);
+      await point(0.01);
+      await expect(reading).toContainText(first);
       await leave();
       await expect(reading).toContainText(latest);
 
@@ -696,40 +717,65 @@ test('counts are read with the figures beside them, and the line of steps stays 
   await expect(layer(page).getByRole('row').nth(5)).toHaveText('28 Sep1,284840860');
 });
 
+const TABLES = {
+  'usual names': ['Every state', 'Twelve months, money out and in'],
+  'long names': [
+    'Long names of months',
+    'Long names with money out and in',
+    'A year with missing days',
+  ],
+};
+
 for (const width of [320, 390, 1280])
-  test(`at ${width}px every period of a table is one row of the same height, at usual and 150% text`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height: 800});
-    await openCatalogue(page, {sections: ['period-bars']});
-    const table = layer(page).getByRole('table');
-    for (const state of ['Every state', 'Twelve months, money out and in']) {
-      await bars(page, state).getByRole('button', {name: 'Month by month'}).click();
-      await animationsSettled(layer(page));
-      for (const at of [atUsualText, atLargeText])
-        await at(page, async () => {
-          const rows = await table
-            .getByRole('row')
-            .filter({has: page.getByRole('link')})
-            .evaluateAll((all) =>
-              all.map((row) => {
-                const [name, ...cells] = [...row.children].map((part) => {
-                  const range = document.createRange();
-                  range.selectNodeContents(part);
-                  return range.getBoundingClientRect();
-                });
-                const isApart = cells.every(
-                  (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
-                );
-                return {height: Math.round(row.getBoundingClientRect().height), isApart};
-              }),
-            );
-          expect(rows.length).toBeGreaterThan(4);
-          expect(new Set(rows.map((row) => JSON.stringify(row)))).toEqual(
-            new Set([JSON.stringify({height: rows[0].height, isApart: true})]),
-          );
-        });
-      await page.keyboard.press('Escape');
-      await expect(layer(page)).toHaveCount(0);
-    }
-  });
+  for (const [kind, states] of Object.entries(TABLES))
+    test(`at ${width}px a table with ${kind} has rows of one height, each name on one line inside its row, at usual and 150% text`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 800});
+      await openCatalogue(page, {sections: ['period-bars']});
+      const table = layer(page).getByRole('table');
+      for (const state of states) {
+        await bars(page, state)
+          .getByRole('button', {name: /^(Month by month|Year by year)$/})
+          .click();
+        await animationsSettled(layer(page));
+        for (const at of [atUsualText, atLargeText])
+          await at(page, async () => {
+            const rows = await table
+              .getByRole('row')
+              .filter({has: page.getByRole('link')})
+              .evaluateAll((all) =>
+                all.map((row) => {
+                  const [name, ...cells] = [...row.children].map((part) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(part);
+                    return range.getBoundingClientRect();
+                  });
+                  const box = row.getBoundingClientRect();
+                  const line = parseFloat(getComputedStyle(row).lineHeight);
+                  return {
+                    height: Math.round(box.height),
+                    isApart: cells.every(
+                      (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
+                    ),
+                    isOnOneLine: name.height < 1.5 * line,
+                    isBeside: cells.every((cell) => cell.top < name.bottom),
+                    isInside: name.right <= box.right && name.bottom <= box.bottom,
+                  };
+                }),
+              );
+            expect(rows.length).toBeGreaterThan(2);
+            const isBeside = width === 1280 && at === atUsualText ? true : rows[0].isBeside;
+            const whole = {
+              isBeside,
+              height: rows[0].height,
+              isApart: true,
+              isOnOneLine: true,
+              isInside: true,
+            };
+            expect(rows).toEqual(rows.map(() => whole));
+          });
+        await page.keyboard.press('Escape');
+        await expect(layer(page)).toHaveCount(0);
+      }
+    });

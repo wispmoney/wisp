@@ -72,7 +72,7 @@ function Changes({
   const read = useRecurringChanges(month, today);
   const failure = useHeldFailure(read);
   if (failure)
-    return <FailedLoad size='page' showsCode title="Couldn't load the changes" failure={failure} />;
+    return <FailedLoad size='page' title="Couldn't load the changes" failure={failure} />;
   if (!read.data)
     return (
       <div role='status' aria-label='Loading changes' aria-busy>

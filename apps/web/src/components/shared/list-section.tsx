@@ -28,10 +28,18 @@ type LoadingRowsProps = {
   count: number;
   columns?: 1 | 2;
   height?: number;
+  marked?: boolean;
   still?: boolean;
 };
 
-export function LoadingRows({label, count, columns, height, still = false}: LoadingRowsProps) {
+export function LoadingRows({
+  label,
+  count,
+  columns,
+  height,
+  marked,
+  still = false,
+}: LoadingRowsProps) {
   return (
     <div
       aria-busy={!still || undefined}
@@ -39,7 +47,7 @@ export function LoadingRows({label, count, columns, height, still = false}: Load
       className='overflow-hidden'
     >
       {!still && <LoadingLabel>{label}</LoadingLabel>}
-      <RowBones count={count} columns={columns} still={still} />
+      <RowBones count={count} columns={columns} marked={marked} still={still} />
     </div>
   );
 }
@@ -94,7 +102,7 @@ export function FailedList({
 }: Omit<SectionProps, 'action'> & {failedTitle: string; failure: Failure}) {
   return (
     <ListSection title={title} part={part}>
-      <FailedLoad showsCode title={failedTitle} failure={failure} />
+      <FailedLoad title={failedTitle} failure={failure} />
     </ListSection>
   );
 }

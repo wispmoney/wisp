@@ -80,7 +80,7 @@ function AiSpend({spend}: {spend: OperatorAiSpend}) {
   return (
     <>
       <div className='flex flex-col gap-2'>
-        <p className='text-meta text-pretty text-ink-quiet tabular-nums'>
+        <p className='text-meta text-balance text-ink-quiet tabular-nums'>
           <span className='text-stat whitespace-nowrap text-ink'>{usd(spentUsd)}</span>{' '}
           <span>
             of the {usd(creditUsd)} credit from {from} to {to}
@@ -94,7 +94,7 @@ function AiSpend({spend}: {spend: OperatorAiSpend}) {
           tone={spentUsd >= PROBLEM_SHARE * creditUsd ? 'problem' : 'usual'}
         />
         {unpricedCalls > 0 && (
-          <p className='text-detail text-pretty text-ink-quiet'>
+          <p className='text-detail text-balance text-ink-quiet'>
             {count(unpricedCalls)} {unpricedCalls === 1 ? 'call' : 'calls'} used a model without a
             list price and {unpricedCalls === 1 ? "isn't" : "aren't"} in the total.
           </p>

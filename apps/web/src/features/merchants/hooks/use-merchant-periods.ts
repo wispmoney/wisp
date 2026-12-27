@@ -2,10 +2,9 @@ import type {MerchantGroup} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {useWide} from '@/components/core/use-wide';
+import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {useLocalDate} from '@/hooks/use-local-date';
-import {useMonthStartDay} from '@/hooks/use-month-start-day';
 
 import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
 import {hasPeriods} from '../utils/merchant-facts';
@@ -24,7 +23,7 @@ export function useMerchantPeriods(
   const [interval, setInterval] = useState(first.interval);
   const [pickedStart, setPickedStart] = useState(first.picked);
   const [pointed, setPointed] = useState<number | null>(null);
-  const calendar = {today: useLocalDate(), startDay: useMonthStartDay()};
+  const calendar = useCalendar();
   const wide = useWide();
   const accepted = useFiguresCurrencyAccepted();
   const isShown = merchant !== undefined && hasPeriods(merchant);

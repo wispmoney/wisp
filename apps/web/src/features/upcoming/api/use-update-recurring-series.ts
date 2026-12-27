@@ -4,7 +4,10 @@ import {useCallback, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
+import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
+import {SIGNED_LISTS} from '@/features/banking/api/signed-lists';
 import {allSeries, withHidden} from '@/features/banking/utils/hidden-series';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -54,7 +57,12 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
         queryKey: recurringQueryKeys.root,
         predicate: ({queryKey}) => change.kind === 'linked' || queryKey[1] !== 'payments',
       }),
-      queryClient.invalidateQueries({queryKey: dashboardQueryKeys.standsOutRoot}),
+      ...[
+        dashboardQueryKeys.standsOutRoot,
+        bankQueryKeys.transactionsRoot,
+        merchantQueryKeys.root,
+        ...SIGNED_LISTS,
+      ].map((queryKey) => queryClient.invalidateQueries({queryKey})),
     ]);
   const {mutateAsync, isPending, variables} = useMutation<void, HttpError, Save>({
     meta: {savesChange: true},

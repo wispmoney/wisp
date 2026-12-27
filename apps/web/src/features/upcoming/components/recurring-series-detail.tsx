@@ -168,6 +168,7 @@ export function RecurringSeriesDetail({
           />
           <SeriesSwitches series={series} asOf={asOf} updates={updates} />
           <PanelPayments
+            withoutRecurring
             title='Payments'
             noun='payments'
             label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}

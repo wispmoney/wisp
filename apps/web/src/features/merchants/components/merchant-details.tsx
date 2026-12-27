@@ -217,13 +217,7 @@ function MerchantUnavailable({failure}: {failure: Failure}) {
       />
     );
   return (
-    <FailedLoad
-      size='page'
-      titleAs='h3'
-      showsCode
-      title="Couldn't load this merchant"
-      failure={failure}
-    />
+    <FailedLoad size='page' titleAs='h3' title="Couldn't load this merchant" failure={failure} />
   );
 }
 

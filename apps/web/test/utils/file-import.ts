@@ -13,12 +13,14 @@ import type {
   BankImportList,
   BankImportNeverSentRow,
   BankImportPreview,
+  BankImportPreviewRow,
   BankImportSummary,
   ConfirmBankImportLayoutProposalRequest,
   ErrorResponse,
   ResolveBankImportDoubtfulRowRequest,
   SetBankAccountBalanceRequest,
 } from '@wisp/contracts';
+import {BANK_IMPORT_DROP_LIMITS} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
@@ -124,12 +126,37 @@ export type UploadAnswer = ((route: Route, api: ImportApi) => Promise<void>) & {
   summary?: BankImportSummary;
 };
 
+const FEW = 50;
+
 export function previewOf(summary: BankImportSummary = importSummary()): BankImportPreview {
   const count = summary.accounts.length;
   const share = (total: number, index: number) =>
     Math.floor(total / count) + (index === 0 ? total % count : 0);
   const {rowsAdded, rowsAlreadyPresent, rowsDoubtful, rowsNotInBank} = summary;
+  const isPossible =
+    rowsAdded + rowsAlreadyPresent + rowsDoubtful + rowsNotInBank <=
+    BANK_IMPORT_DROP_LIMITS.MAX_ROWS_PER_DROP;
+  const rowsOf = (outcome: BankImportPreviewRow['outcome'], total: number) =>
+    summary.accounts.flatMap(({currency}, account) =>
+      Array.from(
+        {length: Math.min(share(total, account), isPossible ? Infinity : FEW)},
+        (_, index): BankImportPreviewRow => ({
+          date: summary.dateTo,
+          name: `Example payment ${index + 1}`,
+          amount: `-${index + 1}.50`,
+          currency,
+          account,
+          outcome,
+        }),
+      ),
+    );
   return {
+    rows: [
+      ...rowsOf('add', rowsAdded),
+      ...rowsOf('already_present', rowsAlreadyPresent),
+      ...rowsOf('doubtful', rowsDoubtful),
+      ...rowsOf('not_in_bank', rowsNotInBank),
+    ],
     rowCount: summary.rowsParsed,
     rowsAdded,
     rowsAlreadyPresent,
@@ -171,6 +198,7 @@ export async function mockFileImport(
   {
     imports = [],
     uploads = [],
+    previewRows,
     doubtfulRows = [],
     decidedRows = [],
     neverSentRows = [],
@@ -184,6 +212,7 @@ export async function mockFileImport(
   }: {
     imports?: BankImportSummary[];
     uploads?: UploadAnswer[];
+    previewRows?: BankImportPreviewRow[];
     doubtfulRows?: BankImportDoubtfulRow[];
     decidedRows?: readonly BankImportDecidedRow[];
     neverSentRows?: BankImportNeverSentRow[];
@@ -225,7 +254,10 @@ export async function mockFileImport(
     api.previews.push(route.request());
     const answer = uploads[0];
     if (!answer) throw new Error('Unexpected preview');
-    if (!answer.refusal) return fulfillJson<BankImportPreview>(route, previewOf(answer.summary));
+    if (!answer.refusal) {
+      const preview = previewOf(answer.summary);
+      return fulfillJson<BankImportPreview>(route, {...preview, rows: previewRows ?? preview.rows});
+    }
     uploads.shift();
     await answer(route, api);
   });

@@ -1,23 +1,22 @@
 import type {BankTransaction, MerchantGroup} from '@wisp/contracts';
 
 import {FailedLoad} from '@/components/core/failed-load';
-import {Figure} from '@/components/core/figure';
+import {FigureRoom} from '@/components/core/figure';
 import {ListEnd} from '@/components/core/list-end';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {describeFailure} from '@/components/shared/load-failure';
-import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
-import {
-  formatBankTransactionCategory,
-  resolveBankTransactionDisplayTitle,
-} from '@/features/banking/utils/formatters';
+import {drawTransaction} from '@/features/banking/components/transaction-drawing';
+import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merchant-transactions';
 import {PaymentMerchantMark} from '@/features/merchants/components/payment-merchant-mark';
 import {countLabel, merchantSummary} from '@/features/merchants/utils/merchant-format';
+import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {formatCurrency, signedAmount} from '@/utils/format-currency';
+import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';
 
@@ -45,10 +44,10 @@ export function HistoryStep({
   const merchantGroupId = transaction.merchantGroupId!;
   const {merchant} = useGetMerchant(merchantGroupId);
   const name = merchant?.name ?? resolveBankTransactionDisplayTitle(transaction);
-  const {rowAccount} = useActiveBankAccounts();
   const pages = useGetMerchantTransactions(merchantGroupId);
   const failure = useHeldFailure(pages);
   const rows = pages.data?.pages.flatMap((page) => page.transactions) ?? [];
+  const {items, longest} = useListedAmounts(rows, useKnownCurrency());
   return (
     <div className='flex flex-col'>
       <div className='flex items-center gap-3 pb-4'>
@@ -63,35 +62,29 @@ export function HistoryStep({
       {pages.isPending && !failure && <RowBones count={3} />}
       {failure && (
         <FailedLoad
-          showsCode
           titleAs='h3'
           title="Couldn't load this merchant's transactions"
           failure={failure}
         />
       )}
-      <ul aria-label='Merchant transactions' className='@container/rows flex flex-col'>
-        {rows.map((row) => (
-          <li key={row.id}>
-            <Row
-              selected={row.id === transaction.id}
-              leading={<PaymentMark transaction={row} />}
-              title={shortDate(row.date, true)}
-              detail={[formatBankTransactionCategory(row.category), rowAccount(row)]
-                .filter(Boolean)
-                .join(' · ')}
-              value={
-                <Figure
-                  size='amount'
-                  longest={{text: signedAmount(Number(row.amount), row.currency)}}
-                >
-                  {signedAmount(Number(row.amount), row.currency)}
-                </Figure>
-              }
-              onClick={() => onOpen(row.id)}
-            />
-          </li>
-        ))}
-      </ul>
+      <FigureRoom as='column' longest={longest}>
+        <ul aria-label='Merchant transactions' className='@container/rows flex flex-col'>
+          {items.map(({transaction: row, ...line}) => (
+            <li key={row.id}>
+              <Row
+                selected={row.id === transaction.id}
+                leading={<PaymentMark transaction={row} />}
+                {...drawTransaction({
+                  ...line,
+                  transaction: row,
+                  name: shortDate(row.date, true),
+                })}
+                onClick={() => onOpen(row.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      </FigureRoom>
       {pages.data && (
         <ListEnd
           pages={pages}

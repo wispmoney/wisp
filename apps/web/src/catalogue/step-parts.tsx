@@ -133,6 +133,7 @@ type SampleName =
   | 'step-page-roomy'
   | 'step-page-holds-foot'
   | 'step-page-long'
+  | 'step-page-scrolls'
   | 'step-page-side'
   | 'step-page-list'
   | 'scroll-page'
@@ -247,6 +248,25 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
           foot={<Foot name={`${LONG_NAME} ${UNBROKEN}`} />}
         >
           {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-scrolls': (moves) => (
+    <div data-sample='step-page-scrolls' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          kicker='Bank sync'
+          title={TITLE}
+          art={LAND}
+          intro='Your answer helps decide which banks and files Wisp reads next.'
+          foot={<Foot />}
+        >
+          {Array.from({length: 12}, (_, index) => (
+            <StepPoint key={index} icon={<CalendarClock />} title={`Example point ${index + 1}`}>
+              Your bank sets the date.
+            </StepPoint>
+          ))}
         </StepPage>
       </StepFrame>
     </div>
@@ -391,6 +411,7 @@ const PAGE_OPENERS: Openers = [
   ['step-page-roomy', 'Room kept for a longer title'],
   ['step-page-holds-foot', 'The way on stays while content arrives'],
   ['step-page-long', 'A long name'],
+  ['step-page-scrolls', 'Longer than the window: the button stays, the rest fades under it'],
   ['step-page-side', 'Something to do under the title'],
   ['step-page-list', 'A long list that scrolls by itself from 1000 px'],
   ['scroll-page', 'A page that scrolls as a whole'],
@@ -607,7 +628,6 @@ function FileParts() {
               tone='negative'
               title="Couldn't import this file"
               detail='statement.csv'
-              note='No response · 14:02'
               actions={<Button>Try again</Button>}
             >
               The connection was lost. Try again in a moment.

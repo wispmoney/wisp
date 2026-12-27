@@ -142,7 +142,7 @@ test.describe('the transaction list and its details', () => {
     await list.search.fill('does not exist');
     await expect.poll(() => searches.last()?.get('filter[search]')).toBe('does not exist');
     await expect(page.getByRole('heading', {name: 'No matches', exact: true})).toBeVisible();
-    await expect(page.getByText('Try a merchant, note or exact amount.')).toBeVisible();
+    await expect(page.getByText('Try a merchant, note, date or exact amount.')).toBeVisible();
     await expect(list.totals).toHaveCount(0);
 
     await page.getByRole('button', {name: 'Clear search and filters'}).click();
@@ -551,7 +551,10 @@ for (const {step, open, save, message, leave} of [
     await expect(toasts(page)).toHaveText(`${message}${COFFEE}`);
   });
 
-for (const setting of ['Left out', 'Own transfer'])
+for (const [setting, shown] of [
+  ['Left out', 'In totalsLeft out'],
+  ['Own transfer', 'TypeOwn transfer'],
+])
   test(`a note refused after Back is kept for Try again, and ${setting} chosen meanwhile closes on its saved value`, async ({
     page,
     bankData,
@@ -578,7 +581,7 @@ for (const setting of ['Left out', 'Own transfer'])
     }
     await expect(toasts(page)).toHaveText(`Couldn't save the note. Try again.${COFFEE}`);
     await expect(details.step).toHaveText('Transaction');
-    await expect(details.inTotals).toHaveText(`In totals${setting}`);
+    await expect(details.inTotals).toHaveText(shown);
     await details.note.click();
     await expect(details.noteText).toHaveValue('Two coffees');
     await details.button("Couldn't save · Try again").click();
@@ -650,7 +653,7 @@ for (const [layer, width] of Object.entries({sheet: 390, 'side panel': 1440}))
   });
 
 for (const width of [320, 390, 1440])
-  test(`at ${width}px, a transaction that fails to load says so with its code, and opens on Try again`, async ({
+  test(`at ${width}px, a transaction that fails to load says so, and opens on Try again`, async ({
     page,
     bankData,
   }) => {
@@ -663,7 +666,7 @@ for (const width of [320, 390, 1440])
     await expect(
       details.root.getByRole('heading', {name: "Couldn't load this transaction"}),
     ).toBeVisible();
-    await expect(details.root).toContainText('500');
+    await expect(details.root).toContainText('The server had an error.');
     await expect(details.close).toBeVisible();
     await atLargeText(page, () => expect(details.button('Try again')).toBeInViewport({ratio: 1}));
     failing = false;

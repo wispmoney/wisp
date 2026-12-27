@@ -20,7 +20,7 @@ export function Card({title, detail, action, className, ...props}: CardProps) {
       <div className='min-w-0 flex-1 py-2'>
         <h3 className='font-text text-row text-balance wrap-anywhere text-ink'>{title}</h3>
         {detail && (
-          <p className='mt-1 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
+          <p className='mt-1 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>
         )}
       </div>
       {action}
