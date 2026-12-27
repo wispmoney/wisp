@@ -56,9 +56,8 @@ No copy calls import a fallback or assumes a bank is connected.
   `@wisp/contracts`. An empty file and a drop over `BANK_IMPORT_DROP_LIMITS` are refused before uploading. A file without
   transactions is refused after reading.
 - **Summary.** Asks for one missing balance; the others are entered on Accounts. Rows the bank never sent, on
-  days bank sync is final for, sit in a fold, never in the attention tone: nothing waits for the
-  user. Add per row or per group, never all at once. Only the summary shows
-  rows a later sync removed. **Your matches** gets a second before the summary shows, then a place with its room.
+  days bank sync is final for, sit in a fold, never in the attention tone. Add per row or per group, never all at once. Only the summary shows
+  rows a later sync removed. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
 - **Account question.** Native radio rows, so arrow keys move between them. Back leads to the files, still chosen.
 - **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
   with its own address; answers live in memory until the last page saves them for good, one at a time, so
