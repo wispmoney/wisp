@@ -231,6 +231,7 @@ type PropertyGroupProps = Data & {
   title?: ReactNode;
   detail?: ReactNode;
   action?: ReactNode;
+  showsAction?: boolean;
   children: ReactNode;
 };
 
@@ -238,6 +239,7 @@ export function PropertyGroup({
   title,
   detail,
   action,
+  showsAction = true,
   ruled = true,
   pinned = false,
   children,
@@ -261,7 +263,9 @@ export function PropertyGroup({
         <h3 id={headingId} className='min-w-0 font-text text-group wrap-anywhere text-ink-quiet'>
           {title}
         </h3>
-        {action && <span className='ml-auto flex shrink-0'>{action}</span>}
+        {action && (
+          <span className={cn('ml-auto flex shrink-0', !showsAction && 'invisible')}>{action}</span>
+        )}
       </div>
       {detail && (
         <p className='pb-2.5 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>

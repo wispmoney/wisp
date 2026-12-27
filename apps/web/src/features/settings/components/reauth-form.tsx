@@ -3,13 +3,13 @@ import type {PasswordReauthRequest} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
 
-import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {PasswordReauthDto, passwordReauthDtoSchema} from '../types/password-reauth.dto';
 import {FormButtons} from './form-buttons';
 import {CurrentPasswordField, LoginCodeField} from './reauth-fields';
 import {useFormFailure} from './use-form-failure';
+import {useReauth} from './use-reauth';
 import {useSettingsForm} from './use-settings-form';
 
 type ReauthFormProps = {
@@ -40,12 +40,12 @@ export function ReauthForm({
   onSubmit,
 }: ReauthFormProps) {
   const {close, hold, isLive} = useSettingsForm();
-  const asksForCode = useTwoFactorEnabled() && !passwordOnly;
   const form = useForm<PasswordReauthDto>({
     resolver: zodResolver(passwordReauthDtoSchema),
     mode: 'onSubmit',
     defaultValues: {password: '', twoFactorCode: ''},
   });
+  const {asksForCode, showFailure} = useReauth(form, {passwordOnly});
   const failure = useFormFailure(messages, useWatch({control: form.control}), failureOf);
 
   const send = async ({password, twoFactorCode}: PasswordReauthDto) => {
@@ -54,7 +54,7 @@ export function ReauthForm({
     try {
       await onSubmit({password, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
-      if (!isLive() || !showReauthFailure(form, error)) reportFailure(error);
+      if (!isLive() || !showFailure(error)) reportFailure(error);
     } finally {
       if (staysWhileBusy) hold(false);
     }

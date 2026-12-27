@@ -20,8 +20,14 @@ const until = (iso: string) => format(new Date(iso), 'EEE d MMM, HH:mm');
 const LONGEST_UNTIL = '2026-09-30T00:00:00';
 const OFFLINE = offlineReason('download');
 
+const SAID: Record<DataExport['status'], string> = {
+  building: 'Preparing your file…',
+  failed: "Couldn't prepare your file. Export your data again.",
+  ready: 'Your file is ready',
+};
+
 const EXPLAINED = (
-  <p className='flex h-full items-center text-copy text-pretty text-ink-soft'>
+  <p className='flex h-full items-center text-copy text-balance text-ink-quiet'>
     A copy of everything in your account, to keep or to take elsewhere.
   </p>
 );
@@ -100,18 +106,19 @@ export function DataExportSettings() {
   const failure = useHeldFailure(read);
   const openForm = useOpenSettingsForm();
   const stateId = useId();
+  const statusId = useId();
   const isOff = latest === undefined || latest?.status === 'building';
+  const whyOffId = latest === undefined && failure ? stateId : statusId;
+  const said = () => {
+    if (latest) return SAID[latest.status];
+    return latest === undefined && !failure ? 'Loading your export' : undefined;
+  };
 
   const state = () => {
     if (latest !== undefined) return <LatestExport latest={latest} />;
     if (failure)
       return <FailedLoad size='line' title="Couldn't load your export" failure={failure} />;
-    return (
-      <>
-        <span className='sr-only'>Loading your export</span>
-        <RowBones look='wrapped' rows={EXPORT_WORDS} count={1} />
-      </>
-    );
+    return <RowBones look='wrapped' rows={EXPORT_WORDS} count={1} />;
   };
   return (
     <PropertyGroup
@@ -120,7 +127,7 @@ export function DataExportSettings() {
         <Button
           variant='text'
           locked={isOff}
-          aria-describedby={isOff ? stateId : undefined}
+          aria-describedby={isOff ? whyOffId : undefined}
           onClick={({currentTarget}) => openForm({form: 'export-data'}, currentTarget)}
         >
           Export all data
@@ -128,10 +135,13 @@ export function DataExportSettings() {
       }
     >
       <HoldRoom room={ROOM}>
-        <div id={stateId} role='status' className='h-full'>
+        <div id={stateId} className='h-full'>
           {state()}
         </div>
       </HoldRoom>
+      <p id={statusId} role='status' className='sr-only'>
+        {said()}
+      </p>
     </PropertyGroup>
   );
 }

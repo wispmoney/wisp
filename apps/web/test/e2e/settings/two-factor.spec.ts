@@ -13,8 +13,8 @@ import {
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {MALFORMED_REQUEST, errorReply, holdRequests} from '../../utils/api-mocks';
-import {recordCopies} from '../../utils/clipboard';
-import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
+import {recordCopies, refuseCopies} from '../../utils/clipboard';
+import {atTextSize, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {
@@ -31,6 +31,51 @@ async function expectWrongPasswordOnce(form: Locator) {
 
 const scrollsSideways = (dialog: Locator) =>
   dialog.evaluate((element) => element.scrollWidth > element.clientWidth);
+
+const overprinted = (parts: Locator) =>
+  parts.evaluateAll((elements) => {
+    const boxes = elements.map((element) => {
+      const words = document.createRange();
+      words.selectNodeContents(element);
+      return {text: element.textContent, box: words.getBoundingClientRect()};
+    });
+    return boxes
+      .filter(({box: a}, index) =>
+        boxes.some(
+          ({box: b}, other) =>
+            other !== index &&
+            a.left < b.right - 1 &&
+            b.left < a.right - 1 &&
+            a.top < b.bottom - 1 &&
+            b.top < a.bottom - 1,
+        ),
+      )
+      .map(({text}) => text);
+  });
+
+const linesOf = (parts: Locator) =>
+  parts.evaluateAll((elements) =>
+    elements.map((element) => {
+      const words = document.createRange();
+      words.selectNodeContents(element);
+      return new Set([...words.getClientRects()].map(({top}) => Math.round(top))).size;
+    }),
+  );
+
+type Watched = {__heights: number[]};
+
+const watchHeights = (sheet: Locator) =>
+  sheet.evaluate((element: HTMLElement) => {
+    const heights: number[] = [];
+    Object.assign(window, {__heights: heights});
+    const look = () => {
+      if (!element.isConnected) return;
+      if (!heights.includes(element.offsetHeight)) heights.push(element.offsetHeight);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+const heightsSeen = (page: Page) => page.evaluate(() => (window as unknown as Watched).__heights);
 
 async function edgeColours(qrCode: Locator) {
   const png = (await qrCode.screenshot()).toString('base64');
@@ -77,11 +122,12 @@ async function startSetup(page: Page, password: string) {
     .getByRole('link', {name: /^Security/})
     .click();
   await parts.twoFactor.click();
-  await parts.setup.getByLabel('Current password', {exact: true}).fill(password);
+  const field = parts.setup.getByLabel('Current password', {exact: true});
+  await field.fill(password);
   const started = page.waitForResponse(
     (response) => response.url().endsWith('/auth/two-factor/setup') && response.ok(),
   );
-  await parts.setup.getByRole('button', {name: 'Continue', exact: true}).click();
+  await field.press('Enter');
   const {secret} = (await (await started).json()) as TwoFactorSetup;
   return {...parts, secret};
 }
@@ -246,6 +292,94 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(twoFactor).toBeFocused();
   });
 
+  test('the key and the backup codes stay whole and readable with larger text', async ({
+    page,
+    freshAccount,
+  }) => {
+    const {setup, secret} = await startSetup(page, freshAccount.password);
+    const heading = setup.getByRole('heading', {name: 'Add Wisp to your authenticator app'});
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS('outline-style', 'none');
+    const key = setupKey(setup);
+    for (const width of [1000, 1440])
+      for (const percent of [125, 150]) {
+        await page.setViewportSize({width, height: 900});
+        await atTextSize(page, percent, async () => {
+          await expect(key).toHaveText(secret);
+          expect(await overprinted(key.locator('span')), `${width} px at ${percent}%`).toEqual([]);
+          expect(await scrollsSideways(setup)).toBe(false);
+        });
+      }
+
+    await enterAuthenticatorCode(setup);
+    await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
+    const codes = setup.getByRole('list', {name: 'Backup codes'}).getByRole('listitem');
+    await expect(codes).toHaveCount(10);
+    await page.setViewportSize({width: 320, height: 800});
+    await atTextSize(page, 150, async () => {
+      expect(await linesOf(codes)).toEqual(Array(10).fill(1));
+      expect(await overprinted(codes)).toEqual([]);
+      expect(await scrollsSideways(setup)).toBe(false);
+    });
+  });
+
+  test('a key or backup codes the browser refuses to copy ask to be selected', async ({
+    page,
+    freshAccount,
+  }) => {
+    await refuseCopies(page);
+    const {setup} = await startSetup(page, freshAccount.password);
+    const said = setup.getByRole('alert').filter({hasText: /./});
+    await setup.getByRole('button', {name: 'Copy key', exact: true}).click();
+    await expect(said).toHaveText("Couldn't copy. Select the key and copy it.");
+    await enterAuthenticatorCode(setup);
+    await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
+    await setup.getByRole('button', {name: 'Copy codes', exact: true}).click();
+    await expect(said).toHaveText("Couldn't copy. Select the codes and copy them.");
+  });
+
+  for (const {title, address, submit, fill} of [
+    {title: 'Export all data', address: '/settings/data?form=export-data', submit: 'Export'},
+    {
+      title: 'Delete account',
+      address: '/settings/data?form=delete-account',
+      submit: 'Delete account',
+    },
+    {
+      title: 'Change password',
+      address: '/settings/security?form=change-password',
+      submit: 'Change password',
+      fill: (form: Locator) =>
+        form.getByLabel('New password', {exact: true}).fill('another-example-password'),
+    },
+    {
+      title: 'Change email',
+      address: '/settings/profile?form=change-email',
+      submit: 'Send verification link',
+      fill: (form: Locator) => form.getByLabel('New email', {exact: true}).fill('new@example.com'),
+    },
+    {
+      title: 'New access token',
+      address: '/settings/integrations?form=new-token',
+      submit: 'Create token',
+      fill: (form: Locator) => form.getByLabel('Name', {exact: true}).fill('Example token'),
+    },
+  ])
+    test(`${title} asks for the code once two-factor was turned on in another window`, async ({
+      page,
+      freshAccount,
+    }) => {
+      await page.goto(address);
+      const form = page.getByRole('dialog', {name: title, exact: true});
+      await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
+      await fill?.(form);
+      await turnOnThroughApi(page.request, freshAccount.password);
+      await form.getByRole('button', {name: submit, exact: true}).click();
+      const code = form.getByLabel('Code from your authenticator app', {exact: true});
+      await expect(code).toBeFocused();
+      await expect(code).toHaveAccessibleDescription(AUTH_ERROR_MESSAGES.two_factor_required);
+    });
+
   test('once it is on, login asks for a code from the app, refuses a wrong one and goes on to the page asked for', async ({
     page,
     freshAccount,
@@ -340,10 +474,12 @@ test.describe('Settings: two-factor authentication', () => {
       await page.goBack();
       await expect(page).toHaveURL(/\?form=two-factor-off$/);
       await expect(turnOff).toBeVisible();
+      await watchHeights(turnOff);
     } finally {
       release();
     }
     await expect(turnOff).toBeHidden();
+    expect(await heightsSeen(page)).toHaveLength(1);
     await expect(settings).toBeVisible();
     await expect(twoFactor).toHaveAccessibleName('Two-factor Off');
     await expect(twoFactor).toBeFocused();

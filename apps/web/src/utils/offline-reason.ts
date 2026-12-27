@@ -1,4 +1,4 @@
-export type OfflineAction =
+type OfflineAction =
   | 'save'
   | 'check'
   | 'undo'

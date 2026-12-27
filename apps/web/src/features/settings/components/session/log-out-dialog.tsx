@@ -28,6 +28,7 @@ type Question = {
   facts?: ReactNode;
   confirm: string;
   busy: boolean;
+  worksOffline?: boolean;
   failed: string;
   run: () => Promise<unknown>;
 };
@@ -66,6 +67,7 @@ function useQuestion(leaving: Leaving): Question {
     facts: <DeviceFacts session={leaving} />,
     confirm: 'Log out',
     busy: isCurrent ? isThisLeaving : isLoggingOut(id),
+    worksOffline: isCurrent,
     failed: DEVICE_FAILED,
     run: () => (isCurrent ? logOut() : revokeSession({id})),
   };
@@ -83,7 +85,16 @@ export function LogOutDialog({
   returnTo: () => HTMLElement | null;
 }) {
   const online = useIsOnline();
-  const {title, detail, facts, confirm, busy, failed, run} = useQuestion(leaving);
+  const {
+    title,
+    detail,
+    facts,
+    confirm,
+    busy,
+    worksOffline = false,
+    failed,
+    run,
+  } = useQuestion(leaving);
   const {inPlace, giveWay, trackShown, attempt} = useFailureReport(failed);
   const key = keyOf(leaving);
   const shown = useRef<string | undefined>(undefined);
@@ -117,7 +128,7 @@ export function LogOutDialog({
       title={title}
       detail={detail}
       confirm={confirm}
-      whyOff={!online && !busy ? offlineReason('log out') : undefined}
+      whyOff={!online && !worksOffline ? offlineReason('log out') : undefined}
       busy={busy}
       busyLabel='Logging out…'
       cancelWhileBusy='Close'

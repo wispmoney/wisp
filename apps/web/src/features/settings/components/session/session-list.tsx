@@ -40,7 +40,6 @@ export function SessionList() {
   const [asks, setAsks] = useState(false);
 
   const devices = inOrder(sessions ?? []);
-  const hasOthers = sessions ? devices.some(({isCurrent}) => !isCurrent) : size > 1;
   const ask = (event: MouseEvent<HTMLButtonElement>, next: Leaving, nth = 0) => {
     opener.current = {element: event.currentTarget, nth};
     setLeaving(next);
@@ -80,14 +79,11 @@ export function SessionList() {
         pinned
         title='Logged-in devices'
         action={
-          hasOthers && (
-            <span className={sessions ? undefined : 'invisible'}>
-              <Button variant='text' onClick={(event) => ask(event, 'others')}>
-                Log out other devices
-              </Button>
-            </span>
-          )
+          <Button variant='text' onClick={(event) => ask(event, 'others')}>
+            Log out other devices
+          </Button>
         }
+        showsAction={devices.some(({isCurrent}) => !isCurrent)}
       >
         {content()}
       </PropertyGroup>

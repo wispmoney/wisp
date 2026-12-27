@@ -8,7 +8,7 @@ import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {SESSIONS_QUERY_KEY, TOKENS_QUERY_KEY} from './query-keys';
 
-const CHANGE_PASSWORD_KEY = ['account', 'password'];
+export const CHANGE_PASSWORD_KEY = ['account', 'password'];
 
 export const useChangePassword = () => {
   const writes = useWritesTo<void, PasswordChangeRequest>([
@@ -20,7 +20,6 @@ export const useChangePassword = () => {
   const {mutateAsync: changePassword} = useMutation({
     ...writes,
     mutationKey: CHANGE_PASSWORD_KEY,
-    gcTime: 0,
     meta: {savesChange: true},
     mutationFn: async (dto: PasswordChangeRequest) => {
       await api.post('/auth/change-password', dto, {

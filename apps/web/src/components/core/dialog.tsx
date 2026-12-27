@@ -1,5 +1,13 @@
 import {Dialog as BaseDialog} from '@base-ui/react/dialog';
-import {type CSSProperties, type FormEvent, type ReactNode, useEffect, useId, useRef} from 'react';
+import {
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+} from 'react';
 
 import {useSpaceBelowView} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
@@ -42,6 +50,7 @@ type DialogProps = {
   negative?: boolean;
 };
 
+const TAKES_FOCUS = 'input, select, textarea, button, a[href]';
 const hasFailed = (failure?: FailureInPlace) => failure && failure.text !== undefined;
 
 function eitherFailure(
@@ -88,6 +97,15 @@ export function Dialog({
   const line = (words: ReactNode) =>
     shownFailure ? <FailingLine failure={shownFailure}>{words}</FailingLine> : words;
   const keyboard = useSpaceBelowView();
+  const form = useRef<HTMLFormElement>(null);
+  const focusFromTheTop = (openedBy: string) => {
+    const place =
+      openedBy === 'touch'
+        ? form.current?.closest<HTMLElement>('[data-layer]')
+        : form.current?.querySelector<HTMLElement>(TAKES_FOCUS);
+    place?.focus({preventScroll: true});
+    return false;
+  };
   return (
     <BaseDialog.Root open={open} onOpenChange={ignoresNotices(change)}>
       <BaseDialog.Portal>
@@ -98,6 +116,7 @@ export function Dialog({
           role='alertdialog'
           aria-describedby={note === undefined ? descriptionId : `${descriptionId} ${noteId}`}
           data-layer='dialog'
+          initialFocus={focusFromTheTop}
           finalFocus={returnTo && (() => returnTo() ?? true)}
           className={cn(
             'fixed z-40 sheet-height grid grid-cols-1 grid-rows-[minmax(0,1fr)] bg-paper font-text text-ink shadow-float outline-none',
@@ -107,7 +126,12 @@ export function Dialog({
           )}
         >
           <ScrollArea label={title} className='-mx-edge min-h-0 wide:-mx-6'>
-            <Question onConfirm={onConfirm} locked={working || isOff} keyboard={keyboard}>
+            <Question
+              form={form}
+              onConfirm={onConfirm}
+              locked={working || isOff}
+              keyboard={keyboard}
+            >
               <BaseDialog.Title className='font-text text-sheet-title text-balance wrap-anywhere'>
                 {title}
               </BaseDialog.Title>
@@ -136,11 +160,11 @@ export function Dialog({
                   busy={busy}
                   busyLabel={busyLabel}
                   failed={hasFailed(failure)}
-                  labelLook={whyOff === undefined ? undefined : 'why-off'}
-                  disabled={isOff}
+                  whyOff={whyOff}
+                  disabled={blocked}
                   aria-disabled={working || undefined}
                 >
-                  {whyOff ?? confirm}
+                  {confirm}
                 </Button>
               </div>
               {other && (
@@ -167,21 +191,22 @@ export function Dialog({
 }
 
 function Question({
+  form,
   onConfirm,
   locked,
   keyboard,
   children,
 }: {
+  form: RefObject<HTMLFormElement | null>;
   onConfirm: () => void;
   locked: boolean;
   keyboard: number | null;
   children: ReactNode;
 }) {
-  const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (keyboard === null) return;
     form.current!.querySelector(':focus')?.scrollIntoView({block: 'nearest'});
-  }, [keyboard]);
+  }, [form, keyboard]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     event.stopPropagation();

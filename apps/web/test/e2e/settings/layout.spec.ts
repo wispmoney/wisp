@@ -710,7 +710,7 @@ test.describe('against worst-case replies', () => {
       await page.goto('/settings/data');
       await expectTheme(page, theme);
       await expect(settings.getByRole('button', {name: /98,765/})).toHaveCount(7);
-      await expect(settingsDialog(page).latestExport).toContainText('Your file is ready');
+      await expect(settingsDialog(page).exportState).toHaveText('Your file is ready');
       await page.evaluate(() => document.fonts.ready);
       await atLargeText(page, async () => {
         await animationsSettled(settings);
@@ -773,7 +773,7 @@ test.describe('against worst-case replies', () => {
     });
     const settings = settingsDialog(page).root;
     await page.goto('/settings/data');
-    const line = settingsDialog(page).latestExport.getByText(/^Available until/);
+    const line = settingsDialog(page).exportWords(/^Available until/);
     await expect(line).toBeVisible();
     const before = (await boxOf(line)).height;
     await settings.getByRole('button', {name: 'Download', exact: true}).click();

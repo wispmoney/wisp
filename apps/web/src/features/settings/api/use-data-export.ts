@@ -27,7 +27,7 @@ const latestDataExportQuery = queryOptions({
 
 export const useLatestDataExport = () => useQuery(latestDataExportQuery);
 
-const START_EXPORT_KEY = ['data-export', 'start'];
+export const START_EXPORT_KEY = ['data-export', 'start'];
 
 export const useStartDataExport = () => {
   const queryClient = useQueryClient();
@@ -38,7 +38,6 @@ export const useStartDataExport = () => {
   const {mutateAsync: startExport} = useMutation({
     ...writes,
     mutationKey: START_EXPORT_KEY,
-    gcTime: 0,
     mutationFn: (dto: DataExportCreateRequest) =>
       api.post<DataExport>('/data-exports', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,

@@ -197,7 +197,7 @@ function AuthenticatorStep({
         copyLabel='Copy key'
         shown={
           <p
-            className='grid w-fit grid-cols-4 gap-x-1.5 pt-1 font-mono text-copy text-ink'
+            className='flex max-w-[calc(16ch+--spacing(4.5))] flex-wrap gap-x-1.5 pt-1 font-mono text-copy text-ink'
             data-testid='two-factor-secret'
           >
             {secret.match(/.{1,4}/g)!.map((part, index) => (
@@ -299,7 +299,7 @@ function BackupCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
           shown={
             <ul
               role='list'
-              className='my-3 grid grid-cols-2 gap-x-6 gap-y-2 border-y border-rule py-4 font-mono text-copy text-ink'
+              className='my-3 grid grid-cols-[repeat(auto-fit,minmax(max(11ch,calc(50%-0.75rem)),1fr))] gap-x-6 gap-y-2 border-y border-rule py-4 font-mono text-copy whitespace-nowrap text-ink'
               aria-label='Backup codes'
               data-testid='two-factor-backup-codes'
             >

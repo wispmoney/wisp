@@ -709,8 +709,8 @@ export function Catalogue() {
               <Button data-sample='primary-count' labelLook='count'>
                 Show 6 transactions
               </Button>
-              <Button data-sample='primary-why-off' labelLook='why-off' disabled>
-                Connect to save
+              <Button data-sample='primary-why-off' whyOff='Connect to save' failed>
+                Change 6 transactions
               </Button>
             </div>
           </Specimen>

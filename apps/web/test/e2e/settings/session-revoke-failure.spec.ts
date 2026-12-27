@@ -204,3 +204,38 @@ test('offline, the devices stay listed, and logging one out and changing the pas
   await context.setOffline(false);
   await expect(security.confirmPassword).toBeEnabled();
 });
+
+test('a device logout that loses the connection says why it is off, then can be tried again', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/settings/security');
+  const release = await holdRequests(page, '**/auth/sessions/*', {
+    method: 'DELETE',
+    then: (route) => route.abort('internetdisconnected'),
+  });
+  await securitySettings(page)
+    .otherDevices.getByRole('button', {name: /^Log out /})
+    .click();
+  await logOutDevice(page).click();
+  try {
+    await context.setOffline(true);
+  } finally {
+    release();
+  }
+  const confirmation = deviceConfirmation(page);
+  await expect(
+    confirmation.getByRole('button', {name: 'Offline · Connect to log out'}),
+  ).toBeDisabled();
+  await expect(confirmation.getByRole('alert').filter({hasText: /./})).toBeVisible();
+  await context.setOffline(false);
+  await expect(confirmation.getByRole('button', {name: 'Try again', exact: true})).toBeEnabled();
+});
+
+test('this device can be logged out offline', async ({page, context}) => {
+  await page.goto('/settings/security');
+  await expect(securitySettings(page).thisDevice).toBeVisible();
+  await context.setOffline(true);
+  await securitySettings(page).logOutDevice(securitySettings(page).thisDevice);
+  await expect(page).toHaveURL(/\/login/);
+});

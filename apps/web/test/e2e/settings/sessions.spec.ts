@@ -1,4 +1,5 @@
 import {BrowserContext, Page} from '@playwright/test';
+import type {Session} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -11,6 +12,8 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
+import {fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {animationsSettled, atLargeText, boxOf} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const confirmation = (page: Page) => page.getByRole('alertdialog', {name: /^Log out /});
@@ -137,3 +140,43 @@ function watchSessionWarning(page: Page) {
     expect(await countAfterToasts(page, page.getByText('Your session has expired'))).toBe(0);
   };
 }
+
+const LONG_DEVICES: Session[] = [true, false].map((isCurrent) => ({
+  id: `example-device-${isCurrent}`,
+  name: 'Samsung Internet on the family tablet that stays in the kitchen of the holiday home',
+  ip: '2001:db8:1234:5678:9abc:def0:1234:5678',
+  location: 'Sankt Gallenkirch, Vorarlberg, Republik Österreich',
+  deviceType: 'tablet',
+  browserType: 'Samsung Internet',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  lastSeenAt: '2026-01-01T00:00:00.000Z',
+  isCurrent,
+}));
+
+for (const count of [1, 2])
+  test(`on a phone with larger text, ${count} of a person's devices arrive without moving, and a question with a long name opens at its top`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 320, height: 568});
+    const release = await holdRequests(page, '**/auth/sessions', {
+      then: (route) => fulfillJson<Session[]>(route, LONG_DEVICES.slice(0, count)),
+    });
+    await page.goto('/settings/security');
+    const devices = settingsDialog(page).root.getByRole('region', {name: 'Logged-in devices'});
+    await expect(devices.getByText('Loading devices')).toBeAttached();
+    await atLargeText(page, async () => {
+      const list = devices.getByText('Loading devices').locator('..');
+      const before = (await boxOf(list)).y;
+      release();
+      await expect(devices.getByRole('listitem')).toHaveCount(count);
+      expect((await boxOf(devices.getByRole('list'))).y).toBe(before);
+
+      await devices.getByRole('listitem').last().getByRole('button').click();
+      const question = page.getByRole('alertdialog', {name: /^Log out /});
+      await animationsSettled(question);
+      await expect(question.getByRole('button', {name: 'Cancel'})).toBeFocused();
+      const scroller = await boxOf(question);
+      expect((await boxOf(question.getByRole('heading'))).y).toBeGreaterThan(scroller.y);
+    });
+  });

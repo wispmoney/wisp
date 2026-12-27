@@ -171,6 +171,9 @@ class WispQueryClient extends QueryClient {
   }
 }
 
+// apps/web/docs/frontend-conventions.md, "Settings": a finished request takes a typed password or code with it.
+const REQUEST_KEPT_MS = 1000;
+
 const queryCache = new QueryCache({onError: handleQueryError, onSuccess: handleQuerySuccess});
 trackRefreshes(queryCache);
 
@@ -187,6 +190,6 @@ export const queryClient = new WispQueryClient({
       gcTime: OFFLINE_LIMIT_MS,
       retry: (failureCount, error) => !isFinalError(error) && failureCount < 3,
     },
-    mutations: {networkMode: 'always', retry: false},
+    mutations: {networkMode: 'always', retry: false, gcTime: REQUEST_KEPT_MS},
   },
 });

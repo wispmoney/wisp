@@ -11,10 +11,11 @@ import {
   test,
   transactionsMenu,
 } from '../../fixtures';
-import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {chooseByKeyboard} from '../../utils/keyboard';
 import {boxOf} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
+import {toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -105,9 +106,10 @@ test.describe('Your data', () => {
 
     const exported = page.getByRole('region', {name: 'Export', exact: true});
     const start = exported.getByRole('button', {name: 'Export all data'});
-    await expect(exported.getByRole('status')).toHaveText(
-      'A copy of everything in your account, to keep or to take elsewhere.',
-    );
+    const {exportState, exportWords} = settingsDialog(page);
+    await expect(
+      exportWords('A copy of everything in your account, to keep or to take elsewhere.'),
+    ).toBeVisible();
     const {height} = await boxOf(exported);
     await start.click();
     const dialog = page.getByRole('dialog', {name: 'Export all data'});
@@ -130,9 +132,7 @@ test.describe('Your data', () => {
     } finally {
       release();
     }
-    await expect(exported.getByRole('status')).toContainText('Your file is ready', {
-      timeout: 15_000,
-    });
+    await expect(exportState).toHaveText('Your file is ready', {timeout: 15_000});
     await expect(start).toBeEnabled();
     expect((await boxOf(exported)).height).toBe(height);
     expect(await pageScrollsSideways(page)).toBe(false);
@@ -142,6 +142,88 @@ test.describe('Your data', () => {
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^wisp-data-\d{4}-\d{2}-\d{2}\.zip$/);
     expect((await readFile(await file.path())).subarray(0, 4).toString('hex')).toBe('504b0304');
+  });
+
+  test('an export opened again while it starts closes once it has started', async ({
+    page,
+    freshAccount: {password},
+  }) => {
+    await page.goto('/settings/data');
+    const start = settingsDialog(page).root.getByRole('button', {name: 'Export all data'});
+    const form = settingsDialog(page).form('Export all data');
+    const release = await holdRequests(page, '**/data-exports', {method: 'POST'});
+    await start.click();
+    await form.getByLabel('Current password').fill(password);
+    await form.getByRole('button', {name: 'Export', exact: true}).click();
+    try {
+      await settingsDialog(page).closeForm.click();
+      await expect(form).toBeHidden();
+      await start.click();
+      await expect(form.getByRole('button', {name: 'Starting export…'})).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(form).toBeHidden();
+    await expect(page).toHaveURL(/\/settings\/data$/);
+  });
+
+  test('exporting and deleting say offline what the connection is for', async ({
+    page,
+    context,
+    freshAccount: _account,
+  }) => {
+    await page.goto('/settings/data');
+    for (const {name, off, said} of [
+      {
+        name: 'Export all data',
+        off: 'Offline · Connect to export',
+        said: "You're offline. Connect to the internet to export your data.",
+      },
+      {
+        name: 'Delete account',
+        off: 'Offline · Connect to delete',
+        said: "You're offline. Connect to the internet to delete your account.",
+      },
+    ]) {
+      await settingsDialog(page).root.getByRole('button', {name, exact: true}).click();
+      const form = settingsDialog(page).form(name);
+      await context.setOffline(true);
+      await expect(form.getByRole('button', {name: off})).toBeDisabled();
+      await expect(form.getByRole('status').filter({hasText: /./})).toHaveText(said);
+      await page.keyboard.press('Escape');
+      await expect(form).toBeHidden();
+      await context.setOffline(false);
+    }
+  });
+
+  test('an export that fails to load or to download says so, and both can be tried again', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {root, exportWords, exportState} = settingsDialog(page);
+    await errorReply(page, '**/data-exports/latest');
+    await page.goto('/settings/data');
+    await expect(exportWords(/^Couldn't load your export/)).toBeVisible({timeout: 15_000});
+    await page.unroute('**/data-exports/latest');
+    await mockApi<LatestDataExportResponse>(page, `${API_URL}/data-exports/latest`, {
+      export: {
+        id: '00000000-0000-4000-8000-0000000000e2',
+        status: 'ready',
+        createdAt: '2026-10-05T10:00:00.000Z',
+        expiresAt: '2026-10-06T10:00:00.000Z',
+      },
+    });
+    await root
+      .getByRole('region', {name: 'Export', exact: true})
+      .getByRole('button', {name: 'Try again'})
+      .click();
+    await expect(exportState).toHaveText('Your file is ready');
+
+    await errorReply(page, '**/data-exports/*/file');
+    const download = root.getByRole('button', {name: 'Download', exact: true});
+    await download.click();
+    await expect(toasts(page)).toHaveText("Couldn't download the file. Try again.");
+    await expect(download).toBeEnabled();
   });
 
   test('an export that could not be prepared says so and can be started again', async ({
@@ -158,8 +240,8 @@ test.describe('Your data', () => {
     });
     await page.goto('/settings/data');
     const exported = page.getByRole('region', {name: 'Export', exact: true});
-    await expect(exported.getByRole('status')).toHaveText(
-      "Couldn't prepare your fileExport your data again.",
+    await expect(settingsDialog(page).exportState).toHaveText(
+      "Couldn't prepare your file. Export your data again.",
     );
     await expect(exported.getByRole('button', {name: 'Export all data'})).toBeEnabled();
   });

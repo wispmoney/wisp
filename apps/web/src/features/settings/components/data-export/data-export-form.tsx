@@ -1,9 +1,9 @@
-import {useStartDataExport} from '../../api/use-data-export';
+import {START_EXPORT_KEY, useStartDataExport} from '../../api/use-data-export';
 import {ReauthForm} from '../reauth-form';
-import {useSettingsForm} from '../use-settings-form';
+import {useClosesOnceDone} from '../use-settings-form';
 
 export function DataExportForm() {
-  const {close} = useSettingsForm();
+  useClosesOnceDone(START_EXPORT_KEY);
   const {startExport, isPending} = useStartDataExport();
   return (
     <ReauthForm
@@ -13,10 +13,7 @@ export function DataExportForm() {
       busyLabel='Starting export…'
       action='export'
       isPending={isPending}
-      onSubmit={async (body) => {
-        await startExport(body);
-        close();
-      }}
+      onSubmit={startExport}
     />
   );
 }
