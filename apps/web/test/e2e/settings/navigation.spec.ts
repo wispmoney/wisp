@@ -19,6 +19,7 @@ import {
 } from '../../fixtures';
 import {slowReplies} from '../../utils/api-mocks';
 import {boxOf, layoutShifts, pageScroller} from '../../utils/layout';
+import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 
 test.use({serviceWorkers: 'block'});
 
@@ -335,13 +336,54 @@ test.describe('Settings screens', () => {
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 
-  test('logged out, a section asks for login first', async ({page, freshAccount}) => {
+  test('on a phone, logged out, a section asks for login and opens after it, also after a wrong password', async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize(PHONE);
     await page.context().clearCookies();
     await page.goto('/settings/security');
-    await expect(page).toHaveURL(/\/login/);
-    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
-    await expect(settingsDialog(page).root).toHaveCount(0);
+    await expect(page).toHaveURL('/login');
+    const login = loginForm(page);
+    await login.submitWith(freshAccount.email, 'not-the-password-1');
+    await expect(login.password).toHaveAttribute('aria-invalid', 'true');
+    await login.submitWith(freshAccount.email, freshAccount.password);
+    await expect(settingsDialog(page).title('Security')).toBeVisible();
+    await expect(page).toHaveURL('/settings/security');
+  });
+
+  test('on a computer, logged out, a section asks for login and opens after its second step, and closing it leads Home', async ({
+    page,
+    freshAccount,
+  }) => {
+    const secret = await turnOnThroughApi(page.request, freshAccount.password);
+    await page.setViewportSize(DESKTOP);
+    await page.context().clearCookies();
+    await page.goto('/settings/security');
+    await expect(page).toHaveURL('/login');
+    const login = loginForm(page);
+    await login.submitWith(freshAccount.email, freshAccount.password);
+    await login.code.fill(authenticatorCode(secret, 1));
+    await login.submit.click();
+    await expect(settingsDialog(page).title('Security')).toBeVisible();
+    await expect(page).toHaveURL('/settings/security');
+    await page.keyboard.press('Escape');
     await expect(page).toHaveURL(HOME);
+  });
+
+  test('logged out, an unknown Settings address says so, and its way Home leads there after login, also when a section was asked for before', async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.context().clearCookies();
+    await page.goto('/settings/security');
+    await expect(loginForm(page).email).toBeVisible();
+    await page.goto('/settings/unknown');
+    await expect(page.getByRole('heading', {name: "This page doesn't exist"})).toBeVisible();
+    await page.getByRole('link', {name: 'Back to Home'}).click();
+    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+    await home(page).arrived();
+    await expect(page).toHaveURL('/');
   });
 
   test('on desktop, the list stands beside every section, marks the open one and leads to all of them in one Back step', async ({
