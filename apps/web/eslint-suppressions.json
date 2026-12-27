@@ -411,11 +411,6 @@
       "count": 12
     }
   },
-  "src/features/reporting-currency/components/reporting-currency-row.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
   "src/features/settings/api/use-ai-allowance.ts": {
     "queries/shared-options": {
       "count": 1
@@ -481,16 +476,6 @@
       "count": 2
     }
   },
-  "src/features/settings/components/email-change/email-change-form.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/settings/components/name-change-form.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/features/settings/components/session/session-card.tsx": {
     "design/values": {
       "count": 6
@@ -509,11 +494,6 @@
   "src/features/settings/components/tag-settings.tsx": {
     "design/values": {
       "count": 23
-    }
-  },
-  "src/features/settings/components/time-zone-row.tsx": {
-    "design/values": {
-      "count": 4
     }
   },
   "src/features/settings/components/two-factor/two-factor-setup-form.tsx": {

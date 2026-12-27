@@ -1,48 +1,77 @@
-import type {ReactNode} from 'react';
+import {useState} from 'react';
 
-import {PickerOverlay} from '@/components/shared/picker-overlay';
-import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
-import {PropertyRow} from '@/components/shared/property-list';
+import {Layer} from '@/components/core/layer';
+import {type SearchItem, SearchList} from '@/components/core/search-list';
+import {useIsOnline} from '@/hooks/use-connection';
+import {offlineReason} from '@/utils/offline-reason';
 
-export function SettingsPickerRow({
-  id,
-  label,
-  value,
-  saving,
-  description,
-  'data-testid': testId,
-  children,
-}: {
-  id: string;
+import {SavingRow} from './saving-row';
+
+type SettingsPickerRowProps = {
+  setting: string;
   label: string;
-  value: ReactNode;
+  value: string;
+  oneLine?: boolean;
   saving: boolean;
   description: string;
-  'data-testid'?: string;
-  children: (close: () => void) => ReactNode;
-}) {
-  const fieldId = `${id}-field`;
+  search: {label: string; noMatch: string | ((query: string) => string)};
+  items: SearchItem[];
+  chosen: string | null;
+  onQueryChange?: (query: string) => void;
+  onChoose: (value: string) => void;
+};
 
+export function SettingsPickerRow({
+  setting,
+  label,
+  value,
+  oneLine,
+  saving,
+  description,
+  search,
+  items,
+  chosen,
+  onQueryChange,
+  onChoose,
+}: SettingsPickerRowProps) {
+  const online = useIsOnline();
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
   return (
-    <PropertyRow id={id} label={label} htmlFor={fieldId}>
-      <SavingAnnouncement saving={saving} />
-      <PickerOverlay
-        title={label}
-        description={description}
-        trigger={(open) => (
-          <PickerTrigger
-            id={fieldId}
-            aria-expanded={open}
-            busy={saving}
-            data-testid={testId}
-            className='-ml-3.25 w-[calc(100%+--spacing(3.25))] max-sm:h-11 pointer-coarse:h-11'
-          >
-            {saving ? <PickerSaving /> : <span className='min-w-0 truncate'>{value}</span>}
-          </PickerTrigger>
-        )}
-      >
-        {children}
-      </PickerOverlay>
-    </PropertyRow>
+    <>
+      <SavingRow
+        data-setting={setting}
+        label={label}
+        value={value}
+        oneLine={oneLine}
+        saving={saving}
+        onOpen={({currentTarget}) => {
+          onQueryChange?.('');
+          setOpener(currentTarget);
+          setOpen(true);
+        }}
+      />
+      <Layer open={open} title={label} opener={opener} onClose={() => setOpen(false)}>
+        <div className='min-h-picker-list font-text'>
+          <p className='pb-2 text-detail text-pretty text-ink-quiet'>{description}</p>
+          <p role='status' className='text-detail text-ink-soft not-empty:pb-2'>
+            {!online && offlineReason('save')}
+          </p>
+          <SearchList
+            clearable
+            off={!online}
+            label={search.label}
+            empty={search.noMatch}
+            items={items}
+            value={chosen}
+            onQueryChange={onQueryChange}
+            onValueChange={(next) => {
+              setOpen(false);
+              onChoose(next);
+            }}
+          />
+        </div>
+      </Layer>
+    </>
   );
 }

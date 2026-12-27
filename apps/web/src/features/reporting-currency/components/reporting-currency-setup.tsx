@@ -16,6 +16,7 @@ import {
 } from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
 import {currencyOptions} from '../utils/currency-options';
+import {CURRENCY_SEARCH} from '../utils/currency-search';
 
 const codeList = (codes: string[]) =>
   codes.length < 2
@@ -26,11 +27,6 @@ const QUESTION = 'Which currency should totals use?';
 const OFFLINE = 'Offline\u00a0· Connect to save';
 const NOT_CHOSEN = 'Choose a currency before saving.';
 const SUGGESTED = 'Suggested from your recent transactions.';
-
-const SEARCH = {
-  label: 'Search by code or name',
-  noMatch: 'No matching currency. Clear the search to see them all.',
-};
 
 export function ReportingCurrencySetup() {
   const {data: settings} = useReportingCurrency();
@@ -80,7 +76,7 @@ function Setup({settings}: {settings: ReportingCurrency}) {
             placeholder='Choose a currency'
             value={selected}
             options={currencyOptions(settings)}
-            search={SEARCH}
+            search={CURRENCY_SEARCH}
             busy={isPending}
             onOpenChange={(open) => {
               if (open) setPicked((before) => before ?? {value: selected});

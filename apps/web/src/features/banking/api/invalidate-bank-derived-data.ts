@@ -25,6 +25,8 @@ const derivedExcept =
     DERIVED_ROOTS.includes(root) &&
     !(root === bankQueryKeys.transactionRoot[0] && id === transactionId);
 
+export const BANK_DERIVED_DATA = {predicate: derivedExcept(undefined)};
+
 export function invalidateBankDerivedData(
   queryClient: QueryClient,
   {exceptTransactionId}: Refreshed = {},

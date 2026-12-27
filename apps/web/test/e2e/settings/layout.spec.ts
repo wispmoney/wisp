@@ -328,8 +328,9 @@ async function expectSettingsScreensFit(
     for (const {view, title} of [
       {view: 'edit-time-zone', title: 'Time zone'},
       {view: 'edit-reporting-currency', title: 'Main currency'},
+      {view: 'edit-month-start', title: 'Month start'},
     ]) {
-      await settings.getByRole('combobox', {name: title}).click();
+      await settings.getByRole('button', {name: new RegExp(`^${title} `)}).click();
       const list = page.getByRole('dialog', {name: title});
       await expect(list).toBeVisible();
       await animationsSettled(list);

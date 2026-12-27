@@ -111,7 +111,7 @@ for (const {what, path, open, title, name, submit, url, method, said} of [
   {
     what: 'name',
     path: '/settings/profile',
-    open: 'Change name',
+    open: /^Name /,
     title: 'Change name',
     name: 'Example Name',
     submit: 'Save',
@@ -155,8 +155,9 @@ for (const {what, path, open, title, name, submit, url, method, said} of [
     expect(await countAfterToasts(page, page.getByText(said))).toBe(1);
   });
 
-const press = (name: string) => (page: Page) =>
+const press = (name: string | RegExp) => (page: Page) =>
   page.getByRole('button', {name, exact: true}).click();
+const OFFLINE = /^Offline\s· Connect to save$/;
 const labelled = (label: string) => (form: Locator) => form.getByLabel(label, {exact: true});
 const withPassword = (form: Locator, password: string) =>
   labelled('Current password')(form).fill(password);
@@ -181,16 +182,17 @@ type FailingForm = {
   url: string;
   method: string;
   said: string;
+  whyOff?: RegExp;
 };
 
-async function formInPlace(page: Page, {form, still, keeps, submit}: FailingForm) {
+async function formInPlace(page: Page, {form, still, keeps}: FailingForm) {
   await animationsSettled(form);
-  const send = form.getByRole('button', {name: submit, exact: true});
+  const send = form.locator('button[type=submit]');
   const places = async () => ({
     window: await boxOf(form),
     title: await boxOf(form.getByRole('heading').first()),
     still: await boxOf(still),
-    submit: (await boxOf(form.locator('button[type=submit]'))).y,
+    submit: (await boxOf(send)).y,
   });
   const before = await places();
   const expectSaid = async (text: string) => {
@@ -224,7 +226,7 @@ async function expectSaidAfter(
     await expectSaid(text);
     await page.unroute(url);
   }
-  return {send, expectSaid};
+  return {send, expectSaid, expectStill};
 }
 
 async function expectRefusalsInPlace(page: Page, failing: FailingForm) {
@@ -238,15 +240,21 @@ async function expectRefusalsInPlace(page: Page, failing: FailingForm) {
 }
 
 async function expectNoAnswerInPlace(page: Page, failing: FailingForm) {
-  const {send, expectSaid} = await expectSaidAfter(page, failing, [
+  const {send, expectSaid, expectStill} = await expectSaidAfter(page, failing, [
     ["Couldn't confirm it. Check if it worked.", (route) => route.abort()],
   ]);
   await page.context().setOffline(true);
+  if (failing.whyOff) {
+    await expect(send).toHaveAccessibleName(failing.whyOff);
+    await expect(send).toBeDisabled();
+    await expectStill('offline');
+    return failing.keeps();
+  }
   await send.click();
   await expectSaid("Can't reach Wisp. Try again later.");
 }
 
-for (const {title, path, open, field, typed, more, submit, busy, url, method, said} of [
+for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   {
     title: 'New access token',
     path: '/settings/integrations',
@@ -289,7 +297,7 @@ for (const {title, path, open, field, typed, more, submit, busy, url, method, sa
   {
     title: 'Change name',
     path: '/settings/profile',
-    open: press('Change name'),
+    open: press(/^Name /),
     field: labelled('Name'),
     typed: 'Example',
     more: nothingMore,
@@ -298,11 +306,12 @@ for (const {title, path, open, field, typed, more, submit, busy, url, method, sa
     url: `${API_URL}/accounts/me`,
     method: 'PATCH',
     said: "Couldn't save your name. Try again.",
+    whyOff: OFFLINE,
   },
   {
     title: 'Change email',
     path: '/settings/profile',
-    open: press('Change email'),
+    open: press(/^Email /),
     field: labelled('New email'),
     typed: 'next@example.com',
     more: withPassword,
@@ -311,6 +320,7 @@ for (const {title, path, open, field, typed, more, submit, busy, url, method, sa
     url: `${API_URL}/auth/change-email/request`,
     method: 'POST',
     said: "Couldn't send a verification link. Try again.",
+    whyOff: OFFLINE,
   },
   {
     title: 'Change password',
@@ -356,7 +366,8 @@ for (const {title, path, open, field, typed, more, submit, busy, url, method, sa
         form,
         still: input,
         keeps: () => expect(input).toHaveValue(typed),
-        ...{submit, busy, url, method, said},
+        whyOff,
+        ...sends,
       };
       await expectRefusalsInPlace(page, failing);
       await expectNoAnswerInPlace(page, failing);
@@ -467,7 +478,7 @@ for (const {name, open, start, next, back} of [
     name: 'the sent email',
     open: async (page: Page) => {
       await page.goto('/settings/profile');
-      await press('Change email')(page);
+      await press(/^Email /)(page);
     },
     start: async (form: Locator, password: string) => {
       await labelled('New email')(form).fill('next@example.com');

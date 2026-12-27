@@ -1,6 +1,7 @@
 import {useId} from 'react';
 
-import {GroupHeading, PropertyList} from '@/components/shared/property-list';
+import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {GroupHeading} from '@/components/shared/property-list';
 import {StickyHeading} from '@/components/shared/scrolling-group';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {ImportsSettings} from '@/features/file-import/components/imports-settings';
@@ -14,8 +15,8 @@ import {IntegrationsSettings} from './access-tokens/integrations-settings';
 import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';
 import {CategoryCounts} from './category-counts';
-import {ChangeRow} from './change-row';
 import {DataExportSettings} from './data-export/data-export-settings';
+import {MonthStartRow} from './month-start-row';
 import {PlanSettings} from './plan-settings';
 import {SessionList} from './session/session-list';
 import {SignInSettings} from './sign-in-settings';
@@ -32,24 +33,21 @@ function ProfileSettings() {
   if (!currentAccount) return null;
 
   return (
-    <PropertyList>
-      <ChangeRow
+    <PropertyGroup>
+      <PropertyRow
         label='Name'
-        data-testid='edit-name-button'
-        onChange={(event) => openForm({form: 'change-name'}, event.currentTarget)}
-      >
-        <span data-testid='current-account-name'>{currentAccount.name || 'Not set'}</span>
-      </ChangeRow>
-      <ChangeRow
+        value={currentAccount.name || 'Not set'}
+        onClick={({currentTarget}) => openForm({form: 'change-name'}, currentTarget)}
+      />
+      <PropertyRow
         label='Email'
-        data-testid='change-email-button'
-        onChange={(event) => openForm({form: 'change-email'}, event.currentTarget)}
-      >
-        <span data-testid='current-account-email'>{currentAccount.email}</span>
-      </ChangeRow>
+        value={currentAccount.email}
+        onClick={({currentTarget}) => openForm({form: 'change-email'}, currentTarget)}
+      />
       <TimeZoneRow timeZone={currentAccount.timeZone} />
       <ReportingCurrencyRow />
-    </PropertyList>
+      <MonthStartRow saved={currentAccount.monthStartDay} />
+    </PropertyGroup>
   );
 }
 

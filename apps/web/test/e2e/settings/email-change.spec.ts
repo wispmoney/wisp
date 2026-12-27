@@ -152,21 +152,21 @@ test.describe('Account Settings: Email change', () => {
         await page.goto('/settings/profile');
         await profileSettings(page).changeEmail.click();
         await expect(emailForm(page)).toBeVisible();
-        await animationsSettled(settingsDialog(page).root);
+        await animationsSettled(emailForm(page));
         const cancelButton = page.getByRole('button', {name: 'Cancel', exact: true});
         await expect
           .poll(async () => {
-            const input = await boxOf(profileSettings(page).newEmail);
+            const input = await boxOf(profileSettings(page).newEmail.locator('xpath=..'));
             const primary = await boxOf(profileSettings(page).sendLink);
             const cancel = await boxOf(cancelButton);
             return name === 'desktop'
               ? cancel.x < primary.x &&
-                  Math.abs(primary.y - cancel.y) < 1 &&
+                  Math.abs(primary.y + primary.height / 2 - cancel.y - cancel.height / 2) < 1 &&
                   Math.abs(primary.x + primary.width - (input.x + input.width)) < 1
               : primary.y < cancel.y && Math.abs(primary.width - input.width) < 1;
           })
           .toBe(true);
-        const input = await boxOf(profileSettings(page).newEmail);
+        const input = await boxOf(profileSettings(page).newEmail.locator('xpath=..'));
 
         await profileSettings(page).newEmail.fill(`new-${freshAccount.email}`);
         await profileSettings(page).currentPassword.fill(freshAccount.password);
@@ -182,7 +182,7 @@ test.describe('Account Settings: Email change', () => {
             );
             return name === 'desktop'
               ? different.x < done.x &&
-                  Math.abs(done.y - different.y) < 1 &&
+                  Math.abs(done.y + done.height / 2 - different.y - different.height / 2) < 1 &&
                   Math.abs(done.x + done.width - (input.x + input.width)) < 1
               : done.y < different.y && Math.abs(done.width - input.width) < 1;
           })
@@ -253,7 +253,7 @@ test.describe('Account Settings: Email change', () => {
 
       await profileSettings(page).requestEmailChange(email, freshAccount.password);
 
-      await expect(emailForm(page).getByRole('alert')).toHaveText(
+      await expect(emailForm(page).getByRole('alert').filter({hasText: /./})).toHaveText(
         "Couldn't send a verification link. Try again.",
       );
       expect(

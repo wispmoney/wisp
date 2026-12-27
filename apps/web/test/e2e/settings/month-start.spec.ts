@@ -1,0 +1,128 @@
+import type {Page} from '@playwright/test';
+
+import {lateSavingsHome} from '../../data/home-bank-data.data';
+import {expect, home, settingsDialog, test} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
+import {shownPeriod} from '../../utils/trends';
+
+const OFFLINE = /^Offline\s· Connect to save$/;
+
+function monthStart(page: Page) {
+  const row = settingsDialog(page).root.getByRole('button', {name: /^Month start /});
+  const sheet = page.getByRole('dialog', {name: 'Month start'});
+  return {
+    row,
+    sheet,
+    day: (name: string) => sheet.getByRole('radio', {name, exact: true}),
+    save: sheet.getByRole('button', {name: /^(Save|Try again)$/}),
+  };
+}
+
+test.beforeEach(async ({page}) => {
+  await page.clock.install({time: new Date('2026-10-20T12:00:00.000Z')});
+});
+
+test('a chosen day shows the month it makes, and Home and Trends then count that month', async ({
+  page,
+  bankData,
+}) => {
+  for (const bank of lateSavingsHome()) await bankData(bank);
+  await page.goto('/');
+  await expect(home(page).periodButton).toHaveText('October 2026');
+  await page.getByRole('link', {name: 'Settings'}).click();
+  const {row, sheet, day, save} = monthStart(page);
+  await expect(row).toContainText('1st');
+  await row.click();
+  await expect(day('1st')).toBeChecked();
+  await expect(sheet).toContainText('1 – 31 Oct');
+  await day('31st').click();
+  await expect(sheet).toContainText('30 Sep – 30 Oct');
+  await expect(sheet).toContainText('A shorter month starts on its last day.');
+  await day('25th').click();
+  await expect(sheet).toContainText('25 Sep – 24 Oct');
+  await expect(sheet).not.toContainText('A shorter month');
+  await save.click();
+  await expect(sheet).toBeHidden();
+  await expect(row).toContainText('25th');
+  await expect(row).toBeFocused();
+
+  await page.getByRole('link', {name: 'Home', exact: true}).first().click();
+  await expect(home(page).periodButton).toHaveText('25 Sep – 24 Oct');
+  await page.getByRole('link', {name: 'Trends', exact: true}).first().click();
+  await expect(shownPeriod(page, '25 Sep – 24 Oct')).toBeVisible();
+
+  await page.goto('/settings/profile');
+  await expect(row).toContainText('25th');
+});
+
+for (const width of [320, 1440])
+  test(`at ${width}px a save that fails or can't be sent keeps the old day, says why in the sheet and moves nothing`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/settings/profile');
+    const {row, sheet, day, save} = monthStart(page);
+    await row.click();
+    await day('10th').click();
+    await animationsSettled(sheet);
+    const places = async () => ({
+      sheet: await boxOf(sheet),
+      day: await boxOf(day('10th')),
+      button: await boxOf(sheet.getByRole('button').last()),
+    });
+    const before = await places();
+    const still = async () => expect(layoutShifts(before, await places())).toEqual([]);
+    const release = await holdRequests(page, '**/accounts/me', {
+      method: 'PATCH',
+      then: (route) => route.fulfill({status: 500}),
+    });
+    try {
+      await save.click();
+      await expect(sheet.getByRole('button', {name: 'Saving…'})).toBeVisible();
+      await still();
+    } finally {
+      release();
+    }
+    const failure = "Couldn't save when your months start. Try again.";
+    await expect(sheet.getByRole('alert').filter({hasText: /./})).toHaveText(failure);
+    await expect(save).toHaveAccessibleName('Try again');
+    await still();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+
+    await page.context().setOffline(true);
+    await expect(sheet.getByRole('button').last()).toHaveAccessibleName(OFFLINE);
+    await expect(sheet.getByRole('button').last()).toBeDisabled();
+    await still();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(row).toContainText('1st');
+  });
+
+test('a save that fails after its sheet closed is said once, as a message', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.goto('/settings/profile');
+  const {row, sheet, day, save} = monthStart(page);
+  await row.click();
+  await day('10th').click();
+  const release = await holdRequests(page, '**/accounts/me', {
+    method: 'PATCH',
+    then: (route) => route.fulfill({status: 500}),
+  });
+  try {
+    await save.click();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(row).toContainText('Saving…');
+    await expect(row).toHaveAttribute('aria-disabled', 'true');
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toHaveText("Couldn't save when your months start. Try again.");
+  expect(await countAfterToasts(page, toasts(page))).toBe(1);
+  await expect(row).toContainText('1st');
+});

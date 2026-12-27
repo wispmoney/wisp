@@ -33,7 +33,7 @@ test.describe('on a phone that can vibrate', () => {
     await expect(vibration(page)).not.toBeChecked();
     await page.goto('/settings/profile');
     await profileSettings(page).chooseTimeZone('Lisbon', 'Europe/Lisbon');
-    await expect(profileSettings(page).timeZone).toHaveText('Europe/Lisbon');
+    await expect(profileSettings(page).timeZone).toContainText('Europe/Lisbon');
     expect(await pulses()).toBe(0);
 
     await page.goto('/settings/appearance');
@@ -48,7 +48,7 @@ test.describe('on a phone that can vibrate', () => {
 
     await page.goto('/settings/profile');
     await profileSettings(page).chooseTimeZone('Madrid', 'Europe/Madrid');
-    await expect(profileSettings(page).timeZone).toHaveText('Europe/Madrid');
+    await expect(profileSettings(page).timeZone).toContainText('Europe/Madrid');
     expect(await pulses()).toBe(1);
 
     await errorReply(page, '**/accounts/me', {method: 'PATCH'});
@@ -69,7 +69,7 @@ test.describe('on a phone that can vibrate', () => {
     await expect(vibration(page)).toBeChecked();
     await page.goto('/settings/profile');
     await profileSettings(page).chooseTimeZone('Lisbon', 'Europe/Lisbon');
-    await expect(profileSettings(page).timeZone).toHaveText('Europe/Lisbon');
+    await expect(profileSettings(page).timeZone).toContainText('Europe/Lisbon');
     expect(await pulses()).toBe(1);
   });
 

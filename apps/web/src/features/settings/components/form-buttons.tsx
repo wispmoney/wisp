@@ -1,0 +1,46 @@
+import type {ReactNode} from 'react';
+
+import {Button} from '@/components/core/button';
+import type {FailureInPlace} from '@/components/core/gives-way';
+import {CommitButton} from '@/components/shared/commit-button';
+
+import {SettingsFormActions} from './settings-form-actions';
+
+type FormButtonsProps = {
+  failure: FailureInPlace;
+  line: ReactNode;
+  busy: boolean;
+  busyLabel: string;
+  submit: string;
+  leave?: string;
+  leaveLocked?: boolean;
+  onLeave: () => void;
+};
+
+export function FormButtons({
+  failure,
+  line,
+  busy,
+  busyLabel,
+  submit,
+  leave = 'Cancel',
+  leaveLocked = false,
+  onLeave,
+}: FormButtonsProps) {
+  return (
+    <SettingsFormActions failure={failure} line={line}>
+      <CommitButton
+        type='submit'
+        className='wide:flex-1'
+        busy={busy}
+        busyLabel={busyLabel}
+        failure={null}
+      >
+        {failure.text === undefined ? submit : 'Try again'}
+      </CommitButton>
+      <Button variant='text' className='self-center' locked={leaveLocked} onClick={onLeave}>
+        {leave}
+      </Button>
+    </SettingsFormActions>
+  );
+}
