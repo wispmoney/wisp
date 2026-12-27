@@ -257,7 +257,7 @@ for (const {failure, retryWithin, failLogouts} of [
       }),
   },
 ] as const) {
-  test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}`, async ({
+  test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}, in every tab`, async ({
     context,
     page,
     freshAccount: firstAccount,
@@ -280,10 +280,14 @@ for (const {failure, retryWithin, failLogouts} of [
     await settingsDialog(page).logOutButton.click();
     await expect(page).toHaveURL(/\/login$/);
     await leaveWisp(page);
+    const secondAccount = await signInAsAnother(page);
+    const otherTab = await context.newPage();
+    await openProfile(otherTab, secondAccount);
 
     reachable = true;
     await page.goBack({waitUntil: 'commit'});
     await expect.poll(() => logouts, {timeout: retryWithin}).toBe(1);
+    await expect(otherTab).toHaveURL(/\/login$/);
     expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
       JSON.stringify(['visible']),
     );
@@ -362,7 +366,7 @@ test('a logout confirmed while Wisp was left leaves another tab, where someone e
   expect(await serverSessionStatus(otherTab)).toBe(200);
 });
 
-test('a logout sent again on Back takes every tab to login, also one where someone else logged in since', async ({
+test('a logout sent again on Back takes every tab to login, also one where someone else logged in since or that was reloaded before the answer', async ({
   context,
   page,
   freshAccount: firstAccount,
@@ -373,13 +377,14 @@ test('a logout sent again on Back takes every tab to login, also one where someo
   );
   const releaseAnswer = await holdRequests(context, isLogout, {times: 1, serverFirst: true});
   let releaseNewTry = () => {};
+  let releaseOtherReads = () => {};
   try {
     await openProfile(page, firstAccount);
     await refuseToSaveLogout(page);
     await settingsDialog(page).logOutButton.click();
     await expect.poll(() => releaseAnswer.held.length).toBe(1);
     await leaveWisp(page);
-    const {otherTab} = await logInOnAnotherTab(context, page);
+    const {otherTab, email} = await logInOnAnotherTab(context, page);
     const newTry = await holdRequests(context, isLogout);
     releaseNewTry = newTry;
 
@@ -387,10 +392,20 @@ test('a logout sent again on Back takes every tab to login, also one where someo
     await expect.poll(() => newTry.held.length).toBe(1);
     await expect(page).toHaveURL(/\/login$/);
     await expect(otherTab).toHaveURL(/\/login$/);
-    expect(await serverSessionStatus(otherTab)).toBe(200);
+
+    releaseOtherReads = await holdRequests(
+      otherTab,
+      (url) => url.origin === API_URL && url.pathname !== '/accounts/me',
+    );
+    await otherTab.goto(profilePath);
+    await expect(profileSettings(otherTab).email).toContainText(email);
+    await expect.poll(async () => JSON.stringify(await readSavedData(otherTab))).toContain(email);
     newTry();
-    await expect.poll(() => serverSessionStatus(otherTab)).toBe(401);
+    await expect(otherTab).toHaveURL(/\/login$/);
+    await expect.poll(() => readSavedData(otherTab)).toBeNull();
+    expect(await serverSessionStatus(otherTab)).toBe(401);
   } finally {
+    releaseOtherReads();
     releaseNewTry();
     releaseAnswer();
   }
