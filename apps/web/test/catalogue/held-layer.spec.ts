@@ -5,7 +5,7 @@ import {animationsSettled} from '../utils/layout';
 
 const SCREENS = {phone: {width: 390, height: 844}, wide: {width: 1280, height: 900}};
 
-for (const [name, viewport] of Object.entries(SCREENS))
+for (const [name, viewport] of Object.entries(SCREENS)) {
   test(`${name}: a layer held open stays through Escape, a press outside and Close, and goes once it is let go`, async ({
     page,
   }) => {
@@ -26,3 +26,19 @@ for (const [name, viewport] of Object.entries(SCREENS))
     await expect(layer).toHaveCount(0);
     await expect(opener).toBeFocused();
   });
+
+  test(`${name}: a layer that shows something once stays through a press outside, and Escape closes it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await openCatalogue(page, {sections: ['layers']});
+    const layer = page.locator('[data-layer]');
+    await page.locator('[data-sample="once-layer-open"]').click();
+    await animationsSettled(layer);
+    await page.mouse.click(5, 5);
+    await expect(layer).toHaveCount(1);
+    await expect(layer).not.toHaveAttribute('data-ending-style');
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+  });
+}

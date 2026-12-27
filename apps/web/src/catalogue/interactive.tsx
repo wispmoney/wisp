@@ -355,6 +355,37 @@ function LockedLayerDemo() {
   );
 }
 
+function ShownOnceLayerDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='once-layer-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Show a new token
+      </Button>
+      <Layer
+        centred
+        showsOnce
+        open={open}
+        title='New access token'
+        opener={opener}
+        onClose={() => setOpen(false)}
+      >
+        <Button variant='text' onClick={() => setOpen(false)}>
+          Done
+        </Button>
+      </Layer>
+    </>
+  );
+}
+
 function UnfoldDemo() {
   const [open, setOpen] = useState(false);
   return (
@@ -1671,6 +1702,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Held open until an answer arrives'>
             <LockedLayerDemo />
+          </Specimen>
+          <Specimen state='What it shows is shown once: a press outside keeps it'>
+            <ShownOnceLayerDemo />
           </Specimen>
           <Specimen state='Lines that unfold in place'>
             <UnfoldDemo />

@@ -1537,6 +1537,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'header button',
       both: {opacity: '0.5'},
     },
+    {sample: SHEET, opener: 'once-layer-open', part: 'header button', both: {opacity: '1'}},
     {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
     {
       sample: SHEET,
