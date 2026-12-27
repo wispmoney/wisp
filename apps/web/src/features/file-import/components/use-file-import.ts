@@ -2,11 +2,13 @@ import {isCancelledError, useQuery, useQueryClient} from '@tanstack/react-query'
 import type {
   BankConnection,
   BankImportAccountQuestion,
+  BankImportCorrectedLayoutProposal,
   BankImportErrorCode,
   BankImportLayoutProposal,
   BankImportPreview,
   BankImportSummary,
   ConfirmBankImportLayoutProposalRequest,
+  CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 import {useCallback, useRef, useState} from 'react';
 
@@ -16,13 +18,19 @@ import {accountName, accountNames} from '@/features/banking/utils/bank-account-n
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
 import {useCurrentAccount} from '@/hooks/use-current-account';
-import {HttpError, NetworkError, SessionChangedError, wasToasted} from '@/utils/api';
+import {HttpError, NetworkError, SessionChangedError, errorCode, wasToasted} from '@/utils/api';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {LostImportError, useImportFiles} from '../api/use-import-files';
-import {useConfirmLayout, useProposeLayout, useRejectLayout} from '../api/use-layout-proposals';
+import {
+  useConfirmLayout,
+  useCorrectLayout,
+  useProposeLayout,
+  useRejectLayout,
+} from '../api/use-layout-proposals';
 import {usePreviewFiles} from '../api/use-preview-files';
+import {type ColumnsDraft, correctionOf, draftOf} from '../utils/columns-draft';
 import {importedAccountIds, typedAlias} from '../utils/found-accounts';
 import {summaryTitle} from '../utils/import-format';
 import {type PickedBankId, isPickable, likelyPickerCountry} from '../utils/picked-bank';
@@ -62,8 +70,10 @@ type ColumnsStep = {
   file: number;
   failure: Refused;
   proposal: BankImportLayoutProposal;
+  accountLine: number | null;
   typed?: {bank?: string; otherBankName?: string; currency?: string};
 };
+export type ChangeColumnsStep = Omit<ColumnsStep, 'kind'> & {kind: 'change'; draft?: ColumnsDraft};
 
 type ChooseStep = {
   kind: 'choose';
@@ -84,6 +94,7 @@ export type ImportStep =
   | QuestionStep
   | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
   | ColumnsStep
+  | ChangeColumnsStep
   | {kind: 'summary'; summary: BankImportSummary}
   | {kind: 'review'; summary: BankImportSummary; count: number}
   | {kind: 'remove'; summary: BankImportSummary}
@@ -114,7 +125,7 @@ const LOST: ImportStep = {...FRESH, lost: true};
 
 export const BUSY: readonly ImportStep['kind'][] = ['reading', 'importing', 'proposing'];
 
-const WAITING: readonly ImportStep['kind'][] = ['found', 'question', 'preview'];
+const WAITING: readonly ImportStep['kind'][] = ['found', 'question', 'preview', 'change'];
 
 const isUnsettled = (step: ImportStep) =>
   BUSY.includes(step.kind) ||
@@ -127,6 +138,7 @@ const isSameStep = (one: ImportStep, other: ImportStep) =>
 export const ACCOUNT_QUESTION_TITLE = 'Which account is this?';
 export const FOUND_TITLE = 'Check before you import';
 export const COLUMNS_TITLE = 'Check the columns';
+export const CHANGE_COLUMNS_TITLE = 'Change columns';
 const IMPORT_FAILED_TITLE = "Couldn't import these files";
 
 const NOTICE_IDS = {
@@ -174,7 +186,23 @@ const CHECK: readonly ImportStep['kind'][] = ['found', 'importing'];
 export const buildingHome = (step: ImportStep, firstRun: boolean) =>
   firstRun && step.kind === 'importing' && step.fillsHome ? step : null;
 
-const KEPT: readonly ImportStep['kind'][] = ['choose', 'found', 'question', 'preview'];
+const checkOf = ({
+  files,
+  file,
+  failure,
+  proposal,
+  accountLine,
+  typed,
+}: ChangeColumnsStep): ColumnsStep => ({
+  kind: 'preview',
+  files,
+  file,
+  failure,
+  proposal,
+  accountLine,
+  typed,
+});
+const KEPT: readonly ImportStep['kind'][] = ['choose', 'found', 'question', 'preview', 'change'];
 
 export function useFileImport(place: ImportPlace) {
   const queryClient = useQueryClient();
@@ -189,7 +217,14 @@ export function useFileImport(place: ImportPlace) {
   const firstRunRef = useRef(false);
   const bankRef = useRef<PickedBankId>(null);
   const showsCurrent = useCallback(() => openRef.current && importedRef.current === null, []);
+  // apps/web/docs/file-import.md, "File import screens": an answer counts only while the step it was asked from is current.
+  const visit = useRef(0);
+  const startAnswer = useCallback(() => {
+    const asked = visit.current;
+    return {counts: () => visit.current === asked};
+  }, []);
   const putCurrent = useCallback((next: ImportStep) => {
+    if (next !== currentRef.current) visit.current += 1;
     currentRef.current = next;
     setCurrentState(next);
   }, []);
@@ -207,12 +242,17 @@ export function useFileImport(place: ImportPlace) {
         CHECK.includes(next.kind) &&
         !buildingHome(next, firstRunRef.current);
       putCurrent(next);
-      if (showsCurrent()) place.show(address, {returns: isReturn(next), staysPut});
+      if (showsCurrent())
+        place.show(address, {
+          returns: isReturn(next),
+          staysPut,
+          ...(next.kind === 'change' && {replace: false}),
+        });
     },
     [place, putCurrent, showsCurrent],
   );
   const keepTyped = useCallback(
-    (next: Extract<ImportStep, {kind: 'found' | 'question' | 'preview'}>) => {
+    (next: Extract<ImportStep, {kind: 'found' | 'question' | 'preview' | 'change'}>) => {
       kept.current.set(addressKey(importAddress(next, bankRef.current)), next);
       putCurrent(next);
     },
@@ -243,6 +283,7 @@ export function useFileImport(place: ImportPlace) {
   const {previewFiles} = usePreviewFiles();
   const {updateBankAccount} = useUpdateBankAccount();
   const {proposeLayout} = useProposeLayout();
+  const {correctLayout} = useCorrectLayout();
   const {confirmLayout} = useConfirmLayout();
   const {rejectLayout} = useRejectLayout();
   const {data: mapper = false} = useQuery({
@@ -504,7 +545,14 @@ export function useFileImport(place: ImportPlace) {
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
-        const preview: ImportStep = {kind: 'preview', files, file, failure, proposal};
+        const preview: ImportStep = {
+          kind: 'preview',
+          files,
+          file,
+          failure,
+          proposal,
+          accountLine: proposal.mapping.accountLine,
+        };
         advance(preview);
         if (!showsCurrent())
           notice(COLUMNS_TITLE, {
@@ -532,27 +580,79 @@ export function useFileImport(place: ImportPlace) {
       setStep({kind: 'choose', files: step.files, failure: step.failure});
   }, [setStep]);
 
-  const confirmProposal = useCallback(
-    async (
-      step: Extract<ImportStep, {kind: 'preview'}>,
-      request: ConfirmBankImportLayoutProposalRequest,
-    ) => {
-      const isLeft = () => {
-        const now = currentRef.current;
-        return now.kind !== 'preview' || now.proposal.id !== step.proposal.id;
-      };
+  const changeColumns = useCallback(
+    (step: ColumnsStep) => {
+      const opened: ChangeColumnsStep = {...step, kind: 'change'};
+      const before = kept.current.get(addressKey(importAddress(opened, bankRef.current)));
+      const isSameLayout = before?.kind === 'change' && before.proposal === step.proposal;
+      advance(isSameLayout ? {...opened, draft: before.draft} : opened);
+    },
+    [advance],
+  );
+
+  const checkColumns = useCallback(() => {
+    const step = currentRef.current;
+    if (step.kind === 'change') advance(checkOf(step));
+  }, [advance]);
+
+  const correctColumns = useCallback(
+    async (step: ChangeColumnsStep, mapping: CorrectBankImportLayoutProposalRequest) => {
+      const {files, file, proposal} = step;
+      const answer = startAnswer();
       try {
-        await confirmLayout({proposalId: step.proposal.id, ...request});
+        const corrected = await correctLayout({
+          proposalId: proposal.id,
+          file: files[file - 1],
+          mapping,
+        });
+        if (!answer.counts()) return;
+        const read = checkOf({...step, proposal: {...proposal, ...corrected}});
+        keepTyped({...read, kind: 'change'});
+        advance(read);
       } catch (error) {
-        if (isLeft()) return;
-        const failure = toFailure(error, {mapper, file: step.file});
+        if (!answer.counts()) return;
+        const refused = toFailure(error, {mapper, file});
+        if (refused.kind !== 'refused' || refused.code !== 'layout_proposal_expired') throw error;
+        showFailure(refused, files, refused.mapFile !== null);
+      }
+    },
+    [advance, correctLayout, startAnswer, keepTyped, mapper, showFailure],
+  );
+
+  const confirmProposal = useCallback(
+    async (step: ColumnsStep, request: ConfirmBankImportLayoutProposalRequest) => {
+      const {files, file, proposal} = step;
+      const answer = startAnswer();
+      const save = () =>
+        confirmLayout({proposalId: proposal.id, ...request, version: proposal.version});
+      let readAgain: BankImportCorrectedLayoutProposal | undefined;
+      try {
+        try {
+          await save();
+        } catch (error) {
+          const isChanged = error instanceof HttpError && errorCode(error, ['preview_changed']);
+          if (!isChanged || !answer.counts()) throw error;
+          const {mapping} = proposal;
+          readAgain = await correctLayout({
+            proposalId: proposal.id,
+            file: files[file - 1],
+            mapping: correctionOf(draftOf(mapping), mapping.accountLine),
+          });
+          if (!answer.counts() || readAgain.version !== proposal.version) throw error;
+          await save();
+        }
+      } catch (error) {
+        if (!answer.counts()) return;
+        if (readAgain && readAgain.version !== proposal.version)
+          advance({...step, proposal: {...proposal, ...readAgain}});
+        const failure = toFailure(error, {mapper, file});
         if (failure.kind !== 'refused') throw error;
-        showFailure(failure, step.files, failure.mapFile !== null);
+        showFailure(failure, files, failure.mapFile !== null);
         return;
       }
-      if (!isLeft()) await run(step.files, {answered: step});
+      if (answer.counts()) await run(files, {answered: step});
     },
-    [confirmLayout, mapper, run, showFailure],
+    [advance, confirmLayout, correctLayout, startAnswer, mapper, run, showFailure],
   );
 
   const rejectProposal = useCallback(
@@ -703,6 +803,9 @@ export function useFileImport(place: ImportPlace) {
     openImported,
     propose,
     cancelProposal,
+    changeColumns,
+    checkColumns,
+    correctColumns,
     confirmProposal,
     rejectProposal,
     refuseFolder,

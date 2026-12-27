@@ -351,11 +351,6 @@
       "count": 11
     }
   },
-  "src/features/file-import/components/layout-preview.tsx": {
-    "design/values": {
-      "count": 21
-    }
-  },
   "src/features/file-import/components/never-sent-rows.tsx": {
     "design/values": {
       "count": 16

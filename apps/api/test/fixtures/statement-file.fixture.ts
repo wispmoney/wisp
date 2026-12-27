@@ -99,10 +99,12 @@ function camtEntry(entry: CamtEntry, accountCurrency: string, laterStatus: boole
 	);
 }
 
+type WorkbookValue = string | number | null | {number: string};
+
 /**
  * XLSX: dates are day serials, counted from 1904 when the workbook's date1904 flag is set.
  */
-export function createWorkbook(rows: Array<Array<string | number | null>>, {date1904 = false} = {}): Buffer {
+export function createWorkbook(rows: WorkbookValue[][], {date1904 = false} = {}): Buffer {
 	const column = (index: number) => String.fromCharCode(65 + index);
 	const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 	const sheetRows = rows.map(
@@ -111,8 +113,8 @@ export function createWorkbook(rows: Array<Array<string | number | null>>, {date
 				.map((cell, index) => {
 					const reference = `${column(index)}${rowIndex + 1}`;
 					if (cell === null) return '';
-					return typeof cell === 'number'
-						? `<c r="${reference}"><v>${cell}</v></c>`
+					return typeof cell !== 'string'
+						? `<c r="${reference}"><v>${typeof cell === 'number' ? cell : cell.number}</v></c>`
 						: `<c r="${reference}" t="inlineStr"><is><t>${escape(cell)}</t></is></c>`;
 				})
 				.join('')}</row>`,

@@ -1,5 +1,6 @@
 import {
   ACCOUNT_QUESTION_TITLE,
+  CHANGE_COLUMNS_TITLE,
   COLUMNS_TITLE,
   FOUND_TITLE,
   type ImportStep,
@@ -12,10 +13,13 @@ const STATES: Partial<Record<ImportStep['kind'], string>> = {
   found: FOUND_TITLE,
   question: ACCOUNT_QUESTION_TITLE,
   preview: COLUMNS_TITLE,
+  change: CHANGE_COLUMNS_TITLE,
 };
 
+const AFTER_A_REFUSAL: readonly ImportStep['kind'][] = ['proposing', 'preview', 'change'];
+
 const stateOf = (step: ImportStep) =>
-  'failure' in step && step.failure && step.kind !== 'preview' && step.kind !== 'proposing'
+  'failure' in step && step.failure && !AFTER_A_REFUSAL.includes(step.kind)
     ? "Couldn't import"
     : STATES[step.kind];
 

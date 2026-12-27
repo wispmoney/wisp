@@ -9,8 +9,9 @@ import {
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
+import {signedAmount} from '@/utils/format-currency';
 
-import {type SecondAmount, categoryOf, signedAmount} from '../utils/lines';
+import {type SecondAmount, categoryOf} from '../utils/lines';
 
 const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
 
