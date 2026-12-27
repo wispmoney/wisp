@@ -5,18 +5,17 @@ import {useMemo, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
-import {SearchList} from '@/components/core/search-list';
-import {SelectField} from '@/components/core/select-field';
+import {ListRoom} from '@/components/core/list-room';
 import {StepPage} from '@/components/core/step-page';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
+import {BankFinder} from '@/features/banking/components/bank-finder';
 import {BankMark} from '@/features/banking/components/bank-mark';
-import {CountryFlag} from '@/features/banking/components/country-flag';
+import {type BankSearch, searchesEverywhere} from '@/features/banking/utils/bank-search';
+import {countryOptions} from '@/features/banking/utils/country-options';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {browserRegion, countryName} from '@/utils/countries';
 import {matchesSearch} from '@/utils/text-search';
-
-import type {BankSearch} from '../utils/bank-search';
 
 type FindBankProps = {
   country: string | undefined;
@@ -41,15 +40,17 @@ export function FindBank({
   const {supportedBanks, ...read} = useGetSupportedBanks(true);
   const failure = useHeldFailure({...read, data: supportedBanks});
   const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
-  const [initialSearch] = useState(search.query);
-  const countries = useMemo(() => countryOptions(supportedBanks ?? []), [supportedBanks]);
+  const countries = useMemo(
+    () => countryOptions(bankCounts(supportedBanks ?? [])),
+    [supportedBanks],
+  );
   const [likely, setLikely] = useState<string>();
   if (likely === undefined && countries.length > 0)
     setLikely(likelyCountry(countries, connections?.map(({aspspCountry}) => aspspCountry) ?? []));
   const country =
     countries.find(({value}) => value === chosen) ?? countries.find(({value}) => value === likely);
   const query = search.query.trim();
-  const everywhere = query !== '' && !search.inCountry;
+  const everywhere = searchesEverywhere(search);
   const banks = useMemo(
     () =>
       (supportedBanks ?? [])
@@ -75,19 +76,14 @@ export function FindBank({
         <>
           <span className='mb-1.5 block h-field rounded-field bg-surface motion-safe:animate-breathe' />
           <span className='block min-h-property' />
-          <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
+          <ListRoom label='Banks'>
+            <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
+          </ListRoom>
         </>
       );
     return (
-      <SearchList
-        leadsOn
-        clearable
-        label='Search all banks'
-        defaultQuery={initialSearch}
-        onQueryChange={(next) =>
-          onSearch({query: next, inCountry: search.inCountry && next.trim() !== ''})
-        }
-        items={banks.map((bank) => ({
+      <BankFinder
+        banks={banks.map((bank) => ({
           value: bankKey(bank),
           label: bank.name,
           mark: (
@@ -95,36 +91,13 @@ export function FindBank({
           ),
           note: everywhere ? countryName(bank.country) : undefined,
         }))}
-        empty={noMatch}
-        instead={
-          <div>
-            {country && (
-              <SelectField
-                look='text'
-                label='Country'
-                value={everywhere ? null : country.value}
-                shown={everywhere ? 'All countries' : undefined}
-                onValueChange={(code) => {
-                  onCountry(code);
-                  if (query) onSearch({...search, inCountry: true});
-                }}
-                options={countries}
-                search={{
-                  label: 'Search countries',
-                  noMatch: (name) => `No country called "${name}"`,
-                }}
-              />
-            )}
-            <p
-              role='status'
-              className='font-text text-copy text-pretty wrap-anywhere text-ink-quiet'
-            >
-              {banks.length === 0 && <span className='block py-3'>{noMatch}</span>}
-            </p>
-          </div>
-        }
-        value={null}
-        onValueChange={(key) => {
+        countries={countries}
+        country={country?.value}
+        onCountry={onCountry}
+        search={search}
+        onSearch={onSearch}
+        noMatch={banks.length === 0 ? noMatch : null}
+        onPick={(key) => {
           const bank = banks.find((option) => bankKey(option) === key);
           if (bank) onPick(bank);
         }}
@@ -153,18 +126,10 @@ export function FindBank({
 
 type CountryOption = ReturnType<typeof countryOptions>[number];
 
-function countryOptions(banks: readonly BankConnectionAspsp[]) {
+function bankCounts(banks: readonly BankConnectionAspsp[]) {
   const counts = new Map<string, number>();
   for (const bank of banks) counts.set(bank.country, (counts.get(bank.country) ?? 0) + 1);
-  return [...counts]
-    .map(([code, count]) => ({
-      value: code,
-      label: countryName(code),
-      keywords: code,
-      mark: <CountryFlag code={code} />,
-      note: `${count} ${count === 1 ? 'bank' : 'banks'}`,
-    }))
-    .sort((left, right) => left.label.localeCompare(right.label));
+  return counts;
 }
 
 function likelyCountry(countries: readonly CountryOption[], connected: readonly string[]): string {

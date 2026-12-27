@@ -77,7 +77,7 @@ const PHONES = [
   {width: 390, height: 844},
   {width: 320, height: 700},
 ];
-const PICKER = 'Which bank is the file from?';
+const PICKER = 'Find your bank';
 
 async function chooseTwoFiles(page: Page) {
   const files = statementImport(page);
@@ -188,24 +188,19 @@ test.describe('Add data', () => {
     await expect(heading('Check before you import')).toBeFocused();
     await expect(page).toHaveURL(/step=check/);
     await page.goBack();
-    await expect(heading('Import a file')).toBeFocused();
+    await expect(heading('Get your file from your bank')).toBeFocused();
     await expect(files.chosenFiles).toHaveCount(1);
     await page.goForward();
     await expect(heading('Check before you import')).toBeFocused();
 
     await page.reload();
-    await expect(heading('Import a file')).toBeVisible();
+    await expect(heading('Get your file from your bank')).toBeVisible();
     await expect(root.getByRole('status').filter({hasText: LOST})).toBeVisible();
     await expect(page).toHaveURL(/step=file/);
     await back.click();
     await expect(heading(PICKER)).toBeFocused();
     await page.reload();
-    await root.getByRole('button', {name: /Change$/}).click();
-    await expect(heading('Choose a country')).toBeFocused();
-    await expect(page).toHaveURL(/step=country/);
-    await root.getByRole('button', {name: /^Germany/}).click();
     await expect(heading(PICKER)).toBeFocused();
-    await expect(root.getByRole('button', {name: /^Germany/})).toBeVisible();
     await close.click();
     await expect(page).toHaveURL(/\/accounts$/);
   });
@@ -230,7 +225,7 @@ test.describe('Add data', () => {
     await expect(page.getByText('Imported 1 file')).toBeVisible();
   });
 
-  test('an old import opened from Import history leaves a file waiting to be checked as it was', async ({
+  test('an old import opened from Import history leaves a file waiting to be checked as it was, typed name included', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -238,12 +233,15 @@ test.describe('Add data', () => {
     await openWithImportOn(page, '/accounts');
     const files = await chooseTwoFiles(page);
     const {root, heading, goesOn} = addDataPage(page);
+    const name = files.foundAccounts.getByRole('textbox');
+    await name.fill('Example household account');
     await files.leave();
     await openOldImport(page);
     await backToStart(page);
     await expect(goesOn).toHaveText('Continue: 2 filesCheck before you import');
     await goesOn.click();
     await expect(files.checkHeading).toBeFocused();
+    await expect(name).toHaveValue('Example household account');
     await root.getByRole('button', {name: /^Import /}).click();
     await expect(heading('Imported 2 files')).toBeFocused();
   });
@@ -433,8 +431,8 @@ test.describe('Add data', () => {
         const seen = await watchSteps(root);
         await importStatements.click();
         await settled(root, heading(PICKER));
-        await root.getByRole('button', {name: /^Another bank/}).click();
-        await settled(root, heading('Import a file'));
+        await root.getByRole('option', {name: 'Another bank'}).click();
+        await settled(root, heading('Get your file from your bank'));
         await back.click();
         await settled(root, heading(PICKER));
         await page.goBack();
@@ -442,7 +440,7 @@ test.describe('Add data', () => {
         await page.goForward();
         await settled(root, heading(PICKER));
         await page.goForward();
-        await settled(root, heading('Import a file'));
+        await settled(root, heading('Get your file from your bank'));
         expect(await seen()).toEqual({
           from: ['right', 'right', 'left', 'left', 'right', 'right'],
           most: 1,
@@ -456,21 +454,18 @@ test.describe('Add data', () => {
         await openWithImportOn(page, '/add-data?step=file');
         const {root, heading, back} = addDataPage(page);
         const {fileInput} = statementImport(page);
-        await settled(root, heading('Import a file'));
+        await settled(root, heading('Add your file'));
         const seen = await watchSteps(root);
         await fileInput.setInputFiles(statement());
         await settled(root, heading('Check before you import'));
         await back.click();
-        await settled(root, heading('Import a file'));
+        await settled(root, heading('Add your file'));
         await fileInput.setInputFiles(statement());
         await settled(root, heading('Check before you import'));
         await errorReply(page, `${API_URL}/bank-imports`, {method: 'POST'});
         await root.getByRole('button', {name: /^Import /}).click();
         await settled(root, root.getByRole('button', {name: 'Try again'}));
-        expect(await seen()).toEqual({
-          from: ['right', 'left', 'right', 'right', 'left'],
-          most: 1,
-        });
+        expect(await seen()).toEqual({from: ['right', 'left', 'right'], most: 1});
       });
 
       test('back to the banks from a connection that was not finished', async ({
@@ -499,7 +494,7 @@ test.describe('Add data', () => {
         });
         await openWithImportOn(page, '/add-data?step=file');
         const {root, heading} = addDataPage(page);
-        await settled(root, heading('Import a file'));
+        await settled(root, heading('Add your file'));
         await statementImport(page).fileInput.setInputFiles(statement());
         const workOut = root.getByRole('button', {name: 'Work out the columns'});
         await settled(root, workOut);
@@ -508,7 +503,7 @@ test.describe('Add data', () => {
         await settled(root, root.getByRole('button', {name: 'Looks right'}));
         await root.getByRole('button', {name: 'Looks right'}).click();
         await settled(root, root.getByRole('button', {name: /^Import /}));
-        expect(new Set((await seen()).from)).toEqual(new Set(['right']));
+        expect((await seen()).from).toEqual(['right', 'right']);
       });
 
       test('on from the account question to the check', async ({page, freshAccount: _account}) => {
@@ -532,7 +527,7 @@ test.describe('Add data', () => {
         });
         await openWithImportOn(page, '/add-data?step=file');
         const {root, heading} = addDataPage(page);
-        await settled(root, heading('Import a file'));
+        await settled(root, heading('Add your file'));
         await statementImport(page).fileInput.setInputFiles(statement());
         await settled(root, heading('Which account is this?'));
         const seen = await watchSteps(root);
@@ -555,6 +550,11 @@ test.describe('Add data', () => {
     try {
       await files.fileInput.setInputFiles([statementFile('holiday-photo.heic', 'not a statement')]);
       await expect.poll(() => release.held.length).toBe(1);
+      const reading = files.sheet.getByRole('button', {
+        name: 'holiday-photo.heic Reading your file · 15 bytes',
+      });
+      await expect(reading).toHaveAttribute('aria-disabled', 'true');
+      await expect(page).toHaveURL(/step=file/);
       await files.leave();
     } finally {
       release();

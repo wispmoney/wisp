@@ -8,10 +8,13 @@ type DroppedFile = {name: string; content: string | number[]};
 export function statementImport(page: Page) {
   const addData = addDataPage(page);
   const {root: sheet, importStatements, goesOn} = addData;
-  const importButton = sheet.getByRole('button', {name: /^Import [\d,]+ transactions?$/});
+  const importButton = sheet.getByRole('button', {
+    name: /^Import ([\d,]+ transactions?|this file|these files)$/,
+  });
   return {
     sheet,
     leave: () => addData.leave(),
+    dropArea: sheet.getByRole('button', {name: /^Choose files/}),
     fileInput: sheet.getByTestId('bank-import-file-input'),
     chosenFiles: sheet.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
     checkHeading: sheet.getByRole('heading', {name: 'Check before you import'}),
@@ -22,7 +25,7 @@ export function statementImport(page: Page) {
     fact: (label: string) => sheet.getByRole('term').filter({hasText: label}).locator('..'),
     foundAccounts: sheet
       .getByRole('listitem')
-      .filter({has: page.getByRole('textbox', {name: /^Name of account/})}),
+      .filter({has: page.getByRole('textbox', {name: /^Account name/})}),
     wentTo: sheet.getByRole('list', {name: 'Went to'}).getByRole('listitem'),
     neverSentGroups: (list: 'Rows not added' | 'Removed transactions') =>
       sheet
@@ -32,8 +35,8 @@ export function statementImport(page: Page) {
     async open() {
       await sidebar(page).addData.click();
       await importStatements.click();
-      await sheet.getByRole('button', {name: /^Another bank/}).click();
-      await sheet.getByRole('heading', {name: 'Import a file'}).waitFor();
+      await sheet.getByRole('option', {name: 'Another bank'}).click();
+      await sheet.getByRole('heading', {name: 'Get your file from your bank'}).waitFor();
     },
     async reopen() {
       await sidebar(page).addData.click();
@@ -54,6 +57,24 @@ export function statementImport(page: Page) {
       await target.dispatchEvent('dragenter', {dataTransfer: transfer});
       await page.getByText('Drop to import').waitFor();
       await target.dispatchEvent('dragover', {dataTransfer: transfer});
+      await target.dispatchEvent('drop', {dataTransfer: transfer});
+    },
+    async dropUnreadableFolder(target: Locator) {
+      const transfer = await page.evaluateHandle(() => {
+        DataTransferItem.prototype.webkitGetAsEntry = () =>
+          ({
+            isFile: false,
+            isDirectory: true,
+            name: 'statements',
+            createReader: () => ({
+              readEntries: (_: unknown, reject: (error: Error) => void) =>
+                reject(new Error('The folder cannot be read')),
+            }),
+          }) as unknown as FileSystemEntry;
+        const data = new DataTransfer();
+        data.items.add(new File([], 'statements'));
+        return data;
+      });
       await target.dispatchEvent('drop', {dataTransfer: transfer});
     },
   };

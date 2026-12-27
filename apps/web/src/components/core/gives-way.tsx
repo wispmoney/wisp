@@ -1,6 +1,7 @@
 import {CircleAlert} from 'lucide-react';
 import {type ReactNode, useEffect, useRef} from 'react';
 
+import {bringIntoView} from '@/utils/bring-into-view';
 import {cn} from '@/utils/cn';
 
 export type FailureInPlace = {text: string | undefined; room: readonly [string, ...string[]]};
@@ -70,13 +71,6 @@ export function GivesWay({
   );
 }
 
-function isInView(line: HTMLElement) {
-  const {left, top, bottom, width} = line.getBoundingClientRect();
-  return [top + 1, bottom - 1].every((y) =>
-    line.contains(document.elementFromPoint(left + width / 2, y)),
-  );
-}
-
 type FailingLineProps = Pick<GivesWayProps, 'failure' | 'id' | 'children'>;
 
 export function FailingLine({failure, id, children}: FailingLineProps) {
@@ -84,8 +78,7 @@ export function FailingLine({failure, id, children}: FailingLineProps) {
   const {text} = failure;
   const lastText = useRef(text);
   useEffect(() => {
-    if (text !== undefined && text !== lastText.current && !isInView(line.current!))
-      line.current!.scrollIntoView({block: 'nearest'});
+    if (text !== undefined && text !== lastText.current) bringIntoView(line.current!);
     lastText.current = text;
   }, [text]);
   return (

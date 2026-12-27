@@ -175,7 +175,9 @@ export type BankImportAccountWithoutBalance = {
  * - `accountChoices`: a JSON object answering `accountQuestions`, from `<bank>:<currency>` (for example
  *   `Revolut:EUR`) to a bank account id or `new` (the imported-files account of that bank and currency, created when
  *   missing). A statement with a key goes where it says; the others are routed automatically.
- * Either may come with `bankId`, the bank the user picked (`BankImportPickedBank`).
+ * Either may come with `bankId`, the bank the user picked (`BankImportPickedBank`), and `importId`, a UUID the client
+ * makes for this import and the summary returns as `id`. Sending an import again with its `importId` saves nothing
+ * more: the answer is the saved import's summary. A preview ignores it.
  */
 export type BankImportSummary = {
 	id: string;
@@ -633,7 +635,8 @@ const megabytes = (bytes: number) => `${bytes / (1024 * 1024)} MB`;
 const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' | 'too_many_files'>, ErrorCopy> = {
 	unsupported_format: {
 		title: "Can't read this file",
-		description: "It isn't a supported statement format yet. Supported files lists the formats you can import.",
+		description:
+			"It isn't a statement format that can be imported. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead.",
 	},
 	layout_unknown: {
 		title: "This file's layout isn't known yet",
@@ -661,7 +664,7 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 	},
 	layout_limit_reached: {
 		title: 'You have 50 saved layouts',
-		description: 'Remove one under Supported files before saving another.',
+		description: 'Remove one under "Which files can Wisp read?" before saving another.',
 	},
 	account_limit_reached: {
 		title: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts`,
@@ -695,7 +698,7 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 	},
 	parse_failed: {
 		title: "This file couldn't be read",
-		description: "Something in it doesn't add up. Download it again from your bank and retry.",
+		description: 'It may be incomplete or protected with a password. Download it again from your bank.',
 	},
 	parse_timeout: {
 		title: 'Reading this file took too long',

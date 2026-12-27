@@ -60,8 +60,9 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
       {
         replace,
         returns = false,
+        staysPut = false,
         from,
-      }: {replace?: boolean; returns?: boolean; from?: Origin | null} = {},
+      }: {replace?: boolean; returns?: boolean; staysPut?: boolean; from?: Origin | null} = {},
     ) => {
       const place = placeRef.current;
       const key = addressKey(to);
@@ -101,6 +102,7 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
             addData: {from: next.from, before: next.before, turn: next.turn},
           }),
           replace: replaces,
+          resetScroll: !staysPut,
         })
         .finally(() => {
           if (expectedRef.current === key) expectedRef.current = null;

@@ -31,6 +31,7 @@ type SelectFieldProps = Omit<FieldWords, 'labelAction'> & {
   shown?: string;
   placeholder?: string;
   saving?: boolean;
+  busy?: boolean;
   disabled?: boolean;
   look?: 'field' | 'text';
   action?: ReactNode;
@@ -51,8 +52,9 @@ const LOOKS = {
 
 export function SelectField(props: SelectFieldProps) {
   const {label, hint, failure, value, onValueChange, onOpenChange, options, search} = props;
-  const {shown, placeholder = 'Choose', saving = false, disabled, look = 'field'} = props;
-  const {action, ref} = props;
+  const {shown, placeholder = 'Choose', saving = false, busy = false, look = 'field'} = props;
+  const {action, disabled, ref} = props;
+  const locked = saving || busy;
   const failed = failure?.text !== undefined;
   const id = useId();
   const labelId = `${id}-label`;
@@ -66,7 +68,7 @@ export function SelectField(props: SelectFieldProps) {
   const mark =
     look === 'text' && shown === undefined && chosen && 'mark' in chosen ? chosen.mark : undefined;
   const changeOpen = (next: boolean) => {
-    if (next && saving) return;
+    if (next && locked) return;
     setOpen(next);
     onOpenChange?.(next);
   };
@@ -101,7 +103,7 @@ export function SelectField(props: SelectFieldProps) {
         },
       })}
       disabled={disabled}
-      aria-disabled={saving || undefined}
+      aria-disabled={locked || undefined}
       aria-labelledby={`${labelId} ${valueId}`}
       aria-describedby={hint !== undefined || failed ? lineId : undefined}
       aria-invalid={failed || undefined}
@@ -110,6 +112,7 @@ export function SelectField(props: SelectFieldProps) {
         'items-center font-text',
         'transition-[color,scale,opacity] duration-press',
         LOOKS[look],
+        busy && look === 'field' && 'opacity-50',
       )}
     >
       {mark}

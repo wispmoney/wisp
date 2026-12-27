@@ -477,7 +477,7 @@ test('lists imported accounts under their bank or Unknown bank, and offers a new
   await expect(accounts.attention).toHaveCount(0);
 
   await ing.getByRole('button', {name: 'Import a newer file'}).click();
-  await expect(addDataPage(page).heading('Which bank is the file from?')).toBeFocused();
+  await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
   await addDataPage(page).root.getByRole('button', {name: 'Accounts', exact: true}).click();
   await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeFocused();
 });
