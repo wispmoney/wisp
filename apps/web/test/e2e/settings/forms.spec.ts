@@ -403,28 +403,28 @@ for (const {name, open, start, next, back} of [
     name: 'the authenticator code',
     open: async (page: Page) => {
       await page.goto('/settings/security');
-      await page.getByRole('button', {name: 'Turn on two-factor authentication'}).click();
+      await press('Turn on two-factor authentication')(page);
     },
     start: async (form: Locator, password: string) => {
-      await form.getByLabel('Current password', {exact: true}).fill(password);
-      await form.getByRole('button', {name: 'Continue', exact: true}).click();
+      await withPassword(form, password);
+      await press('Continue')(form.page());
     },
     next: (form: Locator) => form.getByRole('group', {name: 'Setup key'}),
-    back: (form: Locator) => form.getByLabel('Current password', {exact: true}),
+    back: labelled('Current password'),
   },
   {
     name: 'the sent email',
     open: async (page: Page) => {
       await page.goto('/settings/profile');
-      await page.getByRole('button', {name: 'Change email'}).click();
+      await press('Change email')(page);
     },
     start: async (form: Locator, password: string) => {
-      await form.getByLabel('New email').fill('next@example.com');
-      await form.getByLabel('Current password', {exact: true}).fill(password);
-      await form.getByRole('button', {name: 'Send verification link'}).click();
+      await labelled('New email')(form).fill('next@example.com');
+      await withPassword(form, password);
+      await press('Send verification link')(form.page());
     },
     next: (form: Locator) => form.getByText('We sent a verification link to'),
-    back: (form: Locator) => form.getByLabel('New email'),
+    back: labelled('New email'),
   },
 ])
   test(`${name} slides in as the next step, and its form slides back`, async ({

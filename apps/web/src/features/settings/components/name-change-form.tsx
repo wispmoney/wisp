@@ -1,6 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useEffect, useRef} from 'react';
-import {useForm} from 'react-hook-form';
+import {useForm, useWatch} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
@@ -18,13 +18,13 @@ export function NameChangeForm() {
   const currentName = useCurrentAccount({skipFetch: true}).currentAccount?.name ?? '';
   const {close} = useSettingsForm();
   const {patchAccount, isPending} = usePatchAccount();
-  const failure = useFormFailure(NAME_SAVE_FAILED);
 
   const form = useForm<NameChangeDto>({
     resolver: zodResolver(nameChangeDtoSchema),
     mode: 'onSubmit',
     defaultValues: {name: currentName},
   });
+  const failure = useFormFailure(NAME_SAVE_FAILED, useWatch({control: form.control}));
   const waiting = useRef(isPending);
   useEffect(() => {
     if (!waiting.current || isPending) return;
@@ -34,7 +34,7 @@ export function NameChangeForm() {
 
   const onSubmit = async ({name}: NameChangeDto) => {
     const trimmedName = name.trim();
-    if (trimmedName === currentName.trim()) return close();
+    if (trimmedName === currentName.trim() && !failure.mayHaveSaved()) return close();
     const reportFailure = failure.attempt();
     try {
       await patchAccount({name: trimmedName});
@@ -46,12 +46,7 @@ export function NameChangeForm() {
 
   return (
     <Form {...form}>
-      <form
-        className='grid gap-4'
-        onSubmit={form.handleSubmit(onSubmit)}
-        onChange={failure.giveWay}
-        noValidate
-      >
+      <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <p className='text-body-small text-muted-foreground'>
           Shown across the app and used to greet you in emails.
         </p>

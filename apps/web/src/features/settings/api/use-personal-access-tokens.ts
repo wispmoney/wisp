@@ -1,4 +1,4 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {type QueryClient, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   type CreatedPersonalAccessToken,
   INVALID_PASSWORD_CODE,
@@ -8,11 +8,15 @@ import {
 
 import {notice} from '@/components/core/notice';
 import {HttpError, api} from '@/utils/api';
+import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';
 
 const TOKENS_QUERY_KEY = ['personal-access-tokens'] as const;
 const RESOURCE = '/personal-access-tokens';
+
+const readTokensAgain = (queryClient: QueryClient) => () =>
+  queryClient.invalidateQueries({queryKey: TOKENS_QUERY_KEY});
 
 export function usePersonalAccessTokens() {
   return useQuery({
@@ -22,7 +26,7 @@ export function usePersonalAccessTokens() {
 }
 
 export function useCreatePersonalAccessToken(onCreated: (token: string) => void) {
-  const queryClient = useQueryClient();
+  const readAgain = readTokensAgain(useQueryClient());
   return useMutation<void, HttpError, PersonalAccessTokenCreateRequest>({
     mutationFn: handOverOutsideCache(
       (dto: PersonalAccessTokenCreateRequest) =>
@@ -32,9 +36,8 @@ export function useCreatePersonalAccessToken(onCreated: (token: string) => void)
         }),
       (created) => onCreated(created.token),
     ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({queryKey: TOKENS_QUERY_KEY});
-    },
+    onSuccess: () => void readAgain(),
+    onError: readAgainIfUnconfirmed(readAgain),
   });
 }
 
@@ -50,5 +53,6 @@ export function useRevokePersonalAccessToken() {
         tokens?.filter((token) => token.id !== id),
       );
     },
+    onError: readAgainIfUnconfirmed(readTokensAgain(queryClient)),
   });
 }

@@ -8,6 +8,7 @@ import {
 
 import {notice} from '@/components/core/notice';
 import {HttpError, api, wasToasted} from '@/utils/api';
+import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
 
 const DATA_EXPORT_QUERY_KEY = ['dataExport'] as const;
 const BUILDING_POLL_MS = 3000;
@@ -26,6 +27,9 @@ export const useStartDataExport = () => {
     mutationFn: (dto) =>
       api.post<DataExport>('/data-exports', dto, {expectUnauthorized: INVALID_PASSWORD_CODE}),
     onSuccess: (started) => queryClient.setQueryData(DATA_EXPORT_QUERY_KEY, started),
+    onError: readAgainIfUnconfirmed(() =>
+      queryClient.invalidateQueries({queryKey: DATA_EXPORT_QUERY_KEY}),
+    ),
   });
 };
 

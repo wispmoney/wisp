@@ -11,15 +11,22 @@ import {
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api} from '@/utils/api';
+import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';
 
-const useSetTwoFactorEnabled = () => {
+const useStoreTwoFactor = (twoFactorEnabled: boolean) => {
   const queryClient = useQueryClient();
-  return (twoFactorEnabled: boolean) =>
-    queryClient.setQueryData<Account>(CURRENT_ACCOUNT_KEY, (account) =>
-      account ? {...account, twoFactorEnabled} : account,
-    );
+  return {
+    onSuccess: () => {
+      queryClient.setQueryData<Account>(CURRENT_ACCOUNT_KEY, (account) =>
+        account ? {...account, twoFactorEnabled} : account,
+      );
+    },
+    onError: readAgainIfUnconfirmed(() =>
+      queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY}),
+    ),
+  };
 };
 
 export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) =>
@@ -35,25 +42,25 @@ export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => voi
   });
 
 export const useEnableTwoFactor = (onEnabled: (backupCodes: string[]) => void) => {
-  const setTwoFactorEnabled = useSetTwoFactorEnabled();
+  const stored = useStoreTwoFactor(true);
   return useMutation<void, HttpError, TwoFactorEnableRequest>({
     mutationFn: handOverOutsideCache(
       (dto: TwoFactorEnableRequest) =>
         api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto, {failsInPlace: true}),
       ({backupCodes}) => onEnabled(backupCodes),
     ),
-    onSuccess: () => setTwoFactorEnabled(true),
+    ...stored,
   });
 };
 
 export const useDisableTwoFactor = () => {
-  const setTwoFactorEnabled = useSetTwoFactorEnabled();
+  const stored = useStoreTwoFactor(false);
   return useMutation<void, HttpError, TwoFactorDisableRequest>({
     mutationFn: async (dto) => {
       await api.post('/auth/two-factor/disable', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,
       });
     },
-    onSuccess: () => setTwoFactorEnabled(false),
+    ...stored,
   });
 };

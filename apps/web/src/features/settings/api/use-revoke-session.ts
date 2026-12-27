@@ -3,6 +3,7 @@ import {AUTH_ERROR_COPY, type Session} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
 import {HttpError, api, errorCode} from '@/utils/api';
+import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {SESSIONS_QUERY_KEY} from './query-keys';
 
@@ -10,6 +11,7 @@ const alreadyGone = (error: unknown) => errorCode(error, ['session_not_found']);
 
 export const useRevokeSession = () => {
   const queryClient = useQueryClient();
+  const readAgain = () => queryClient.invalidateQueries({queryKey: SESSIONS_QUERY_KEY});
 
   const {mutateAsync, isPending} = useMutation<void, HttpError, {id: Session['id']}>({
     mutationFn: async ({id}) => {
@@ -28,8 +30,9 @@ export const useRevokeSession = () => {
       if (refusal) {
         const {title, description} = AUTH_ERROR_COPY[refusal];
         notice.failure(title, {description});
-        await queryClient.invalidateQueries({queryKey: SESSIONS_QUERY_KEY});
+        await readAgain();
       }
+      readAgainIfUnconfirmed(readAgain)(error);
     },
   });
 

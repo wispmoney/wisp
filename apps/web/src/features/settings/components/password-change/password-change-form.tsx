@@ -1,5 +1,5 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {useForm} from 'react-hook-form';
+import {useForm, useWatch} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
@@ -19,11 +19,11 @@ const PASSWORD_CHANGE_FAILED = "Couldn't change your password. Try again.";
 
 export function PasswordChangeForm() {
   const {close, isLive} = useSettingsForm();
-  const failure = useFormFailure(PASSWORD_CHANGE_FAILED);
   const form = useForm<PasswordChangeDto>({
     resolver: zodResolver(passwordChangeDtoSchema),
     mode: 'onSubmit',
   });
+  const failure = useFormFailure(PASSWORD_CHANGE_FAILED, useWatch({control: form.control}));
 
   const {changePassword, isPending} = useChangePassword();
   const twoFactorEnabled = useTwoFactorEnabled();
@@ -41,12 +41,7 @@ export function PasswordChangeForm() {
 
   return (
     <Form {...form}>
-      <form
-        className='grid gap-4'
-        onSubmit={form.handleSubmit(onSubmit)}
-        onChange={failure.giveWay}
-        noValidate
-      >
+      <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <FormField
           control={form.control}
           name='currentPassword'

@@ -43,6 +43,7 @@ Code imports only from its own folder and from lower layers.
 
 - Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may carry a line naming it instead.
 - An open core sheet shows failures in place (`DESIGN.md`, "States"): `useFailureReport().inPlace`, and `failsInPlace` on the write.
+- A write whose answer got lost may have saved: on error, read what it changes again with `readAgainIfUnconfirmed` (`src/utils/unconfirmed-write.ts`).
 - Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)`. A loading notice goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without a notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
 - A failed read with nothing saved shows `FailedLoad` with `useHeldFailure`, given the query and the other reads its section needs: a retry holds the message until all have settled. No notice.
 - Warnings: an `Alert` for a lasting state that needs action. A notice only for a passing one with no place on screen (offline storage unavailable, logout unconfirmed).
@@ -110,14 +111,14 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Settings
 
 - Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections are registered in `src/features/settings/sections.ts`; link to them with a plain `<Link>`.
-- On a phone each step is one Back step: form, section, list, page of origin. From 1000 px, changing section replaces the entry, so one Back leaves.
+- On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
 - A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts empty at its first step; `useStepBack` leads back to it. `SettingsFormActions` keeps the failure's room.
 - A yes/no confirmation opens over Settings; Escape and Cancel close only it (`src/features/settings/components/session/confirm-action-dialog.tsx`).
-- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, which blocks every way out, so leaving can't drop the result unseen. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
-- A managed list comes first and its setup steps below. The create action sits in the list's heading line, also when the list is empty. Row buttons name their item (`Revoke <name>`).
-- A long list's heading and its action stay in view as the page scrolls, except in a short window (`src/components/shared/scrolling-group.tsx`). While loading, they stand over as many rows as the list last had on this device (`src/components/shared/list-bones.tsx`).
+- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, which blocks every way out. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
+- A managed list comes before its setup steps. The create action sits in the list's heading line, also when empty. Row buttons name their item (`Revoke <name>`).
+- A long list's heading and its action stay in view, except in a short window (`src/components/shared/scrolling-group.tsx`). A loading list keeps the row count it last had on this device (`src/components/shared/list-bones.tsx`).
 - The AI tool logos are Simple Icons (CC0), in `src/assets/icons/ai-tools/`.
 
 ## Copy

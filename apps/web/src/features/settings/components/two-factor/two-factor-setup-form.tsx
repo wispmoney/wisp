@@ -3,7 +3,7 @@ import {AUTH_ERROR_MESSAGES, type TwoFactorSetup} from '@wisp/contracts';
 import {CircleAlert} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
-import {type UseFormReturn, useForm} from 'react-hook-form';
+import {type UseFormReturn, useForm, useWatch} from 'react-hook-form';
 import {z} from 'zod';
 
 import {StepMovement} from '@/components/core/step-movement';
@@ -45,24 +45,26 @@ export function TwoFactorSetupForm() {
   const enable = useEnableTwoFactor(setBackupCodes);
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
   const passwordForm = usePasswordReauthForm();
-  const failure = useFormFailure(ENABLE_FAILURES);
+  const failure = useFormFailure(
+    [ENABLE_FAILED, SETUP_EXPIRED, IS_ON],
+    useWatch({control: form.control}),
+    enableFailure,
+  );
   const askPasswordAgain = () => {
     form.reset();
-    failure.giveWay();
     setSetupData(undefined);
   };
   useStepBack(setupData && !backupCodes ? askPasswordAgain : undefined);
 
   const submit = async ({code}: EnableDto) => {
-    failure.giveWay();
+    const reportFailure = failure.attempt();
     hold(true);
     try {
       await enable.mutateAsync({code});
     } catch (error) {
       const refusal = invalidCode(error);
-      const closed = errorCode(error, SETUP_CLOSED);
       if (refusal) refuseField(form, 'code', AUTH_ERROR_MESSAGES[refusal]);
-      else failure.attempt(closed ? AUTH_ERROR_MESSAGES[closed] : ENABLE_FAILED)(error);
+      else reportFailure(error);
     } finally {
       hold(false);
     }
@@ -110,11 +112,16 @@ const STEPS = ['password', 'code', 'backup codes'];
 
 const START_FAILED = "Couldn't start setting up two-factor authentication. Try again.";
 const ENABLE_FAILED = "Couldn't turn on two-factor authentication. Try again.";
-const SETUP_CLOSED = ['two_factor_setup_expired', 'two_factor_already_on'] as const;
-const ENABLE_FAILURES = [
-  ENABLE_FAILED,
-  ...SETUP_CLOSED.map((code) => AUTH_ERROR_MESSAGES[code]),
-] as const;
+const SETUP_EXPIRED = AUTH_ERROR_MESSAGES.two_factor_setup_expired;
+const IS_ON =
+  "Two-factor authentication is on. If you don't have backup codes, turn it off, then on again.";
+
+const isAlreadyOn = (error: unknown) => errorCode(error, ['two_factor_already_on']) !== undefined;
+const startFailure = (error: unknown) => (isAlreadyOn(error) ? IS_ON : START_FAILED);
+const enableFailure = (error: unknown) => {
+  if (isAlreadyOn(error)) return IS_ON;
+  return errorCode(error, ['two_factor_setup_expired']) ? SETUP_EXPIRED : ENABLE_FAILED;
+};
 
 const invalidCode = (error: unknown) => errorCode(error, ['two_factor_setup_code_invalid']);
 
@@ -139,7 +146,11 @@ function PasswordStep({
   onSubmit: (values: {password: string}) => Promise<void>;
   onCancel: () => void;
 }) {
-  const failure = useFormFailure(START_FAILED);
+  const failure = useFormFailure(
+    [START_FAILED, IS_ON],
+    useWatch({control: form.control}),
+    startFailure,
+  );
   return (
     <div className='grid gap-4'>
       <StepDescription>Enter your password to set up two-factor authentication.</StepDescription>
@@ -191,12 +202,7 @@ function AuthenticatorStep({
   );
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        onChange={failure.giveWay}
-        className='grid gap-4'
-        noValidate
-      >
+      <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-4' noValidate>
         <Steps aria-label='Setup steps' className='border-t-0 [&>li:first-child]:pt-1'>
           <Step number={1} title='Add Wisp to your authenticator app' titleRef={first}>
             {isPhone ? (

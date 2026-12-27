@@ -3,6 +3,7 @@ import type {Session} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
 import {HttpError, api} from '@/utils/api';
+import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {SESSIONS_QUERY_KEY} from './query-keys';
 
@@ -21,6 +22,9 @@ export const useRevokeAllSessions = () => {
         return prevSessions?.filter((session) => session.isCurrent === true);
       });
     },
+    onError: readAgainIfUnconfirmed(() =>
+      queryClient.invalidateQueries({queryKey: SESSIONS_QUERY_KEY}),
+    ),
   });
 
   return {revokeAllSessions: mutateAsync, isPending};

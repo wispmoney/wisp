@@ -1,7 +1,7 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {Account} from '@wisp/contracts';
 import {useState} from 'react';
-import {useForm} from 'react-hook-form';
+import {useForm, useWatch} from 'react-hook-form';
 
 import {StepMovement} from '@/components/core/step-movement';
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -26,13 +26,13 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
   const twoFactorEnabled = useTwoFactorEnabled();
-  const failure = useFormFailure(EMAIL_CHANGE_FAILED);
 
   const form = useForm<EmailChangeDto>({
     resolver: zodResolver(emailChangeDtoSchema),
     mode: 'onSubmit',
     defaultValues: {newEmail: '', currentPassword: ''},
   });
+  const failure = useFormFailure(EMAIL_CHANGE_FAILED, useWatch({control: form.control}));
 
   const onSubmit = async ({newEmail, currentPassword, twoFactorCode}: EmailChangeDto) => {
     const email = normalizeEmail(newEmail);
@@ -94,12 +94,7 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
   return (
     <StepMovement step='form' place={0}>
       <Form {...form}>
-        <form
-          className='grid gap-4'
-          onSubmit={form.handleSubmit(onSubmit)}
-          onChange={failure.giveWay}
-          noValidate
-        >
+        <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <p className='text-body-small text-muted-foreground'>
             We&apos;ll send a verification link to your new address. Your current email,{' '}
             <span className='break-all text-foreground'>{currentEmail}</span>, stays active until

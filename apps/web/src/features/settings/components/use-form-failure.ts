@@ -1,24 +1,37 @@
-import {useCallback, useEffect} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {useSettingsForm} from './use-settings-form';
 
-export type FormFailure = ReturnType<typeof useFormFailure>;
+export type FormFailure = Pick<ReturnType<typeof useFormFailure>, 'inPlace' | 'attempt'>;
 
-export function useFormFailure(messages: Parameters<typeof useFailureReport>[0]) {
+export function useFormFailure(
+  messages: Parameters<typeof useFailureReport>[0],
+  entered: unknown,
+  textOf?: (error: unknown) => string,
+) {
   const {isLive} = useSettingsForm();
   const {inPlace, giveWay, trackOpen, attempt: attemptAt} = useFailureReport(messages);
   useEffect(() => trackOpen(true), [trackOpen]);
-  const attempt = useCallback(
-    (said?: string) => {
-      const report = attemptAt(said);
-      return (error: unknown) => {
-        if (!isLive()) trackOpen(false);
-        report(error);
-      };
-    },
-    [attemptAt, isLive, trackOpen],
-  );
-  return {inPlace, giveWay, attempt};
+
+  const now = JSON.stringify(entered);
+  const [before, setBefore] = useState(now);
+  if (now !== before) {
+    setBefore(now);
+    giveWay();
+  }
+
+  const wasUnconfirmed = useRef(false);
+  const mayHaveSaved = useCallback(() => wasUnconfirmed.current, []);
+  const attempt = useCallback(() => {
+    giveWay();
+    return (error: unknown) => {
+      if (isUnconfirmed(error)) wasUnconfirmed.current = true;
+      if (!isLive()) trackOpen(false);
+      attemptAt(textOf?.(error))(error);
+    };
+  }, [attemptAt, giveWay, isLive, textOf, trackOpen]);
+  return {inPlace, attempt, mayHaveSaved};
 }

@@ -19,6 +19,7 @@ import {
 } from '@wisp/contracts';
 
 import {HttpError, api, errorCode, wasToasted} from '@/utils/api';
+import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {dashboardQueryKeys} from './aggregate-query-keys';
@@ -148,11 +149,18 @@ export function tagSaveFailure(error: unknown, otherFailure: string): string | n
 
 export const useCreateTag = ({failsInPlace}: {failsInPlace?: boolean} = {}) => {
   const queryClient = useQueryClient();
+  const readAgain = () => queryClient.invalidateQueries({queryKey: tagQueryKeys.all});
   const {mutateAsync, isPending} = useMutation<Tag, HttpError, TagSaveRequest>({
     mutationFn: (body) => api.post<Tag>('/tags', body, {failsInPlace}),
-    onSuccess: () => queryClient.invalidateQueries({queryKey: tagQueryKeys.all}),
+    onSuccess: readAgain,
+    onError: readAgainIfUnconfirmed(readAgain),
   });
   return {createTag: mutateAsync, isPending};
+};
+
+const readTaggedAgain = (queryClient: QueryClient) => {
+  const readAgain = () => refreshTagged(queryClient);
+  return {onSuccess: readAgain, onError: readAgainIfUnconfirmed(readAgain)};
 };
 
 const UPDATE_TAG_KEY = ['tags', 'update'];
@@ -185,7 +193,7 @@ export const useUpdateTag = () => {
         send: () =>
           api.patch<Tag>(`/tags/${id}`, body satisfies TagUpdateRequest, {failsInPlace: true}),
       }),
-    onSuccess: () => refreshTagged(queryClient),
+    ...readTaggedAgain(queryClient),
   });
   return {updateTag: mutateAsync};
 };
@@ -203,7 +211,7 @@ export const useMergeTag = () => {
             failsInPlace: true,
           }),
       }),
-    onSuccess: () => refreshTagged(queryClient),
+    ...readTaggedAgain(queryClient),
   });
   return {mergeTag: mutateAsync};
 };
@@ -218,7 +226,7 @@ export const useDeleteTag = () => {
         ids: 'any',
         send: () => api.delete<void>(`/tags/${id}`),
       }),
-    onSuccess: () => refreshTagged(queryClient),
+    ...readTaggedAgain(queryClient),
   });
   return {deleteTag: mutateAsync};
 };

@@ -5,6 +5,7 @@ import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api, wasToasted} from '@/utils/api';
 import {toastRequest} from '@/utils/toast-request';
+import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
 
 const NAME_KEY = ['account', 'name'];
 const TIME_ZONE_KEY = ['account', 'time-zone'];
@@ -19,6 +20,9 @@ const useAccountMutation = ({
   onError?: (error: HttpError) => void;
 } = {}) => {
   const queryClient = useQueryClient();
+  const readAgain = readAgainIfUnconfirmed(() =>
+    queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY}),
+  );
 
   return useMutation<Account, HttpError, AccountUpdateRequest>({
     mutationKey,
@@ -28,7 +32,10 @@ const useAccountMutation = ({
     onSuccess: (updatedAccount) => {
       queryClient.setQueryData(CURRENT_ACCOUNT_KEY, updatedAccount);
     },
-    onError,
+    onError: (error) => {
+      readAgain(error);
+      onError?.(error);
+    },
   });
 };
 

@@ -1,10 +1,10 @@
 import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {ReportingCurrency, ReportingCurrencyUpdateRequest} from '@wisp/contracts';
 
-import {mayHaveArrived} from '@/features/banking/api/transaction-writes';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api} from '@/utils/api';
 import {storeAnswer} from '@/utils/last-refresh';
+import {readAgainIfUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {
   noteReportingCurrency,
@@ -27,10 +27,9 @@ export function useChooseReportingCurrency({failsInPlace}: {failsInPlace?: boole
         {currency} satisfies ReportingCurrencyUpdateRequest,
         {failsInPlace},
       ),
-    onError: (error) => {
-      if (mayHaveArrived(error))
-        void queryClient.invalidateQueries({queryKey: reportingCurrencyQueryKey});
-    },
+    onError: readAgainIfUnconfirmed(() =>
+      queryClient.invalidateQueries({queryKey: reportingCurrencyQueryKey}),
+    ),
     onSuccess: async (saved) => {
       const previous = queryClient.getQueryData<ReportingCurrency>(reportingCurrencyQueryKey);
       storeAnswer(queryClient, reportingCurrencyQueryKey, saved);

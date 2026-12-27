@@ -33,12 +33,12 @@ type PasswordReauthFormProps = {
   testId?: string;
   isPending: boolean;
   onSubmit: (body: PasswordReauthRequest) => Promise<unknown>;
-  failure?: string | FormFailure;
-  layout?: 'inline' | 'dialog' | 'settings';
-  onCancel?: () => void;
   bodyClassName?: string;
   asksForCode?: boolean;
-};
+} & (
+  | {layout: 'settings'; failure: FormFailure; onCancel: () => void}
+  | {layout?: 'inline' | 'dialog'; failure?: string; onCancel?: undefined}
+);
 
 export function PasswordReauthForm({
   form,
@@ -49,25 +49,27 @@ export function PasswordReauthForm({
   testId,
   isPending,
   onSubmit,
-  failure,
-  layout = 'inline',
-  onCancel,
   bodyClassName,
   asksForCode,
+  ...place
 }: PasswordReauthFormProps) {
+  const {layout = 'inline'} = place;
   const twoFactorEnabled = useTwoFactorEnabled();
   const mounted = useMounted();
 
+  const reportHere = (error: unknown) => {
+    if (place.layout === 'settings' || !place.failure || wasToasted(error)) return;
+    if (mounted.current) form.setError('root', {message: place.failure});
+    else notice.failure(place.failure);
+  };
+
   const submit = async ({password, twoFactorCode}: PasswordReauthDto) => {
-    const report = typeof failure === 'object' ? failure.attempt() : undefined;
+    const report = place.layout === 'settings' ? place.failure.attempt() : reportHere;
     try {
       await onSubmit({password, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
       if (mounted.current && showReauthFailure(form, error)) return;
-      if (report) return report(error);
-      if (typeof failure !== 'string' || wasToasted(error)) return;
-      if (mounted.current) form.setError('root', {message: failure});
-      else notice.failure(failure);
+      report(error);
     }
   };
 
@@ -114,13 +116,13 @@ export function PasswordReauthForm({
   const failureAlert = rootError && <FailureAlert>{rootError}</FailureAlert>;
 
   let content: ReactNode;
-  if (layout === 'settings') {
+  if (place.layout === 'settings') {
     content = (
       <>
         {fields}
-        <SettingsFormActions failure={typeof failure === 'object' ? failure.inPlace : undefined}>
+        <SettingsFormActions failure={place.failure.inPlace}>
           {submitButton('')}
-          <Button variant='outline' type='button' onClick={onCancel} disabled={isPending}>
+          <Button variant='outline' type='button' onClick={place.onCancel} disabled={isPending}>
             Cancel
           </Button>
         </SettingsFormActions>
@@ -170,7 +172,6 @@ export function PasswordReauthForm({
       <form
         className={layout === 'inline' ? 'grid items-start gap-4' : 'grid gap-4'}
         onSubmit={form.handleSubmit(submit)}
-        onChange={typeof failure === 'object' ? failure.giveWay : undefined}
         noValidate
       >
         {content}

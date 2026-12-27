@@ -1,6 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useState} from 'react';
-import {useForm} from 'react-hook-form';
+import {useForm, useWatch} from 'react-hook-form';
 
 import {SelectField} from '@/components/core/select-field';
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -46,7 +46,7 @@ export function CreateTokenForm({
     resolver: zodResolver(createPersonalAccessTokenDtoSchema),
     defaultValues: {name: '', expiresInDays: defaultExpiresInDays, password: ''},
   });
-  const failure = useFormFailure(CREATE_FAILED);
+  const failure = useFormFailure(CREATE_FAILED, useWatch({control: form.control}));
   const twoFactorEnabled = useTwoFactorEnabled();
 
   const submit = async ({twoFactorCode, ...dto}: CreatePersonalAccessTokenDto) => {
@@ -82,12 +82,7 @@ export function CreateTokenForm({
 
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(submit)}
-        onChange={failure.giveWay}
-        className='grid gap-4'
-        noValidate
-      >
+      <form onSubmit={form.handleSubmit(submit)} className='grid gap-4' noValidate>
         <p className='text-body-small text-muted-foreground'>
           Create a read-only token for an AI tool.
         </p>

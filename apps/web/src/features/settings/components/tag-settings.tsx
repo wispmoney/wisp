@@ -1,13 +1,12 @@
 import {
   TAG_COLORS,
-  TAG_ERROR_MESSAGES,
   TAG_NAME_MAX_LENGTH,
   type TagColor,
   type TagWithCount,
   nextTagColor,
 } from '@wisp/contracts';
 import {Check, ChevronRight, CloudOff} from 'lucide-react';
-import {type ReactNode, useEffect, useId, useState} from 'react';
+import {type ReactNode, useCallback, useEffect, useId, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {notice} from '@/components/core/notice';
@@ -26,6 +25,7 @@ import {Input} from '@/components/ui/input';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {
   tagNameTaken,
+  tagSaveFailure,
   useCreateTag,
   useDeleteTag,
   useGetTags,
@@ -145,15 +145,35 @@ export function TagOfForm({
   return <ListBones label='Loading the tag' size={2} empty='' />;
 }
 
+function useTagFailure(message: string, entered: unknown) {
+  const {isLive} = useSettingsForm();
+  const [nameProblem, setNameProblem] = useState<string | null>(null);
+  const textOf = useCallback(
+    (error: unknown) => tagSaveFailure(error, message) ?? message,
+    [message],
+  );
+  const {attempt: attemptAt, ...failure} = useFormFailure(message, entered, textOf);
+  const attempt = () => {
+    const report = attemptAt();
+    return (error: unknown) => {
+      if (tagNameTaken(error) && isLive()) setNameProblem(textOf(error));
+      else report(error);
+    };
+  };
+  return {...failure, attempt, nameProblem, setNameProblem};
+}
+
 export function TagCreateForm() {
   const form = useSettingsForm();
   const {tags} = useGetTags();
   const {createTag, isPending} = useCreateTag({failsInPlace: true});
   const [name, setName] = useState('');
   const [chosenColor, setChosenColor] = useState<TagColor>();
-  const [nameProblem, setNameProblem] = useState<string | null>(null);
-  const failure = useFormFailure(CREATE_FAILED);
   const color = chosenColor ?? nextTagColor(tags?.map((tag) => tag.color) ?? []);
+  const {nameProblem, setNameProblem, ...failure} = useTagFailure(CREATE_FAILED, [
+    name,
+    chosenColor,
+  ]);
 
   const create = async () => {
     const trimmed = name.trim();
@@ -161,15 +181,13 @@ export function TagCreateForm() {
       setNameProblem('Enter a name.');
       return;
     }
-    failure.giveWay();
+    const reportFailure = failure.attempt();
     setChosenColor(color);
     try {
       await createTag({name: trimmed, color});
       form.close();
     } catch (error) {
-      const taken = tagNameTaken(error);
-      if (taken && form.isLive()) setNameProblem(TAG_ERROR_MESSAGES[taken]);
-      else failure.attempt(taken ? TAG_ERROR_MESSAGES[taken] : CREATE_FAILED)(error);
+      reportFailure(error);
     }
   };
 
@@ -177,7 +195,6 @@ export function TagCreateForm() {
     <form
       className='grid gap-4'
       noValidate
-      onChange={failure.giveWay}
       onSubmit={(event) => {
         event.preventDefault();
         void create();
@@ -211,8 +228,7 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
   const isMobile = useIsMobile();
   const [name, setName] = useState(tag.name);
   const [color, setColor] = useState<TagColor>(tag.color);
-  const [nameProblem, setNameProblem] = useState<string | null>(null);
-  const failure = useFormFailure(SAVE_FAILED);
+  const {nameProblem, setNameProblem, ...failure} = useTagFailure(SAVE_FAILED, [name, color]);
   const {updateTag} = useUpdateTag();
   const isSaving = useTagChanging(tag.id, 'update');
   const isDeleting = useTagChanging(tag.id, 'delete');
@@ -242,20 +258,18 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
       setNameProblem('Enter a name.');
       return;
     }
-    const renamed = trimmed !== base.name;
-    const recoloured = color !== base.color;
+    const renamed = failure.mayHaveSaved() || trimmed !== base.name;
+    const recoloured = failure.mayHaveSaved() || color !== base.color;
     if (!renamed && !recoloured) {
       form.close();
       return;
     }
-    failure.giveWay();
+    const reportFailure = failure.attempt();
     try {
       await updateTag({id: tag.id, ...(renamed && {name: trimmed}), ...(recoloured && {color})});
       form.close();
     } catch (error) {
-      const taken = tagNameTaken(error);
-      if (taken && form.isLive()) setNameProblem(TAG_ERROR_MESSAGES[taken]);
-      else failure.attempt(taken ? TAG_ERROR_MESSAGES[taken] : SAVE_FAILED)(error);
+      reportFailure(error);
     }
   };
 
@@ -270,7 +284,6 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
       <form
         className='grid gap-4'
         noValidate
-        onChange={failure.giveWay}
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -372,7 +385,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
   const {tags, options} = useTagOptions();
   const [target, setTarget] = useState<TagWithCount | null>(null);
   const [targetMissing, setTargetMissing] = useState(false);
-  const failure = useFormFailure(MERGE_FAILED);
+  const failure = useFormFailure(MERGE_FAILED, target?.id);
   const {mergeTag} = useMergeTag();
   const isMerging = useTagChanging(tag.id, 'merge');
   const busy = useTagChanging(tag.id);
@@ -380,6 +393,20 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
     target && tag.transactionCount > 0 ? [tag, target] : null,
   );
   const mergedCount = mergedTransactionCount(tag, target, overlap.count);
+
+  const {close, isLive} = form;
+  const finish = useCallback(
+    (into: TagWithCount) => {
+      close();
+      notice(`Merged ${tag.name} into ${into.name}`);
+    },
+    [close, tag.name],
+  );
+  const {mayHaveSaved} = failure;
+  const isGone = tags !== undefined && !tags.some(({id}) => id === tag.id);
+  useEffect(() => {
+    if (isGone && !isMerging && target && mayHaveSaved() && isLive()) finish(target);
+  }, [finish, isGone, isLive, isMerging, mayHaveSaved, target]);
 
   const merge = async () => {
     if (!target) {
@@ -389,8 +416,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
     const reportFailure = failure.attempt();
     try {
       await mergeTag({id: tag.id, intoTagId: target.id});
-      form.close();
-      notice(`Merged ${tag.name} into ${target.name}`);
+      finish(target);
     } catch (error) {
       reportFailure(error);
     }
@@ -452,7 +478,6 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
         onValueChange={(id) => {
           setTarget(tags?.find((other) => other.id === id) ?? null);
           setTargetMissing(false);
-          failure.giveWay();
         }}
       />
       <PropertyList>
