@@ -152,10 +152,12 @@ async function holdEscape(page: Page) {
   await page.keyboard.up('Escape');
 }
 
+async function setPageText(page: Page, {scale}: Scenario) {
+  if (scale > 1) await page.addStyleTag({content: `html { font-size: ${scale * 100}%; }`});
+}
+
 async function openMerchant(details: ReturnType<typeof paymentDetails>, scenario: Scenario) {
-  const page = details.root.page();
-  if (scenario.scale > 1)
-    await page.addStyleTag({content: `html { font-size: ${scenario.scale * 100}%; }`});
+  await setPageText(details.root.page(), scenario);
   await animationsSettled(details.root);
   await details.merchant.click();
   const region = details.root.getByRole('region', {name: 'Merchant', exact: true});
@@ -351,6 +353,8 @@ for (const scenario of scenarios) {
       const listView = new URL(page.url()).search;
       await scrollListToEnd(page, scenario);
       await restoreHeight(page, scenario);
+      await setPageText(page, scenario);
+      await nextFrames(page);
       const listTop = await pageScroller(page).evaluate((element) => element.scrollTop);
       const {region, merchant} = await openMerchant(details, scenario);
       await merchant.rows.filter({hasText: '+€10.00'}).click();
