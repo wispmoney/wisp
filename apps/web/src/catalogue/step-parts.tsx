@@ -646,7 +646,9 @@ function FileParts() {
           <NumberedSteps label='Sample steps' steps={STEPS} />
         </div>
         <div data-sample='step-hint'>
-          <StepHint icon={<Info aria-hidden />}>Excel can change the dates in a file.</StepHint>
+          <StepHint icon={<Info aria-hidden />}>
+            If you open the file in Excel, don&apos;t save it. Excel can change the dates.
+          </StepHint>
         </div>
       </Specimen>
       <Specimen state='A single step'>

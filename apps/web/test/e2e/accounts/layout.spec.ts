@@ -398,6 +398,16 @@ async function expectClearUntilUsed(page: Page, field: Locator, width: number) {
   await field.blur();
 }
 
+async function expectTextInside(part: Locator) {
+  const past = await part.evaluate((element) => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    const {right} = element.getBoundingClientRect();
+    return Math.max(0, ...[...text.getClientRects()].map((box) => box.right - right));
+  });
+  expect(past).toBeLessThanOrEqual(0.5);
+}
+
 async function expectImportsWhole(page: Page, width: number, count: number) {
   await page.goto('/settings/data');
   const importRows = page
@@ -409,12 +419,7 @@ async function expectImportsWhole(page: Page, width: number, count: number) {
     const rowBox = await boxOf(row);
     expect(rowBox.height).toBeGreaterThanOrEqual(44);
     expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(width);
-    const textRight = await row.evaluate((el) => {
-      const text = document.createRange();
-      text.selectNodeContents(el);
-      return Math.max(...[...text.getClientRects()].map(({right}) => right));
-    });
-    expect(textRight).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+    await expectTextInside(row);
   }
   await expectNoHorizontalOverflow(page);
   await importRows.first().click();
@@ -427,7 +432,7 @@ async function expectImportsWhole(page: Page, width: number, count: number) {
   for (const part of await summary.locator('dd, li').all()) {
     const box = await boxOf(part);
     expect(box.x + box.width).toBeLessThanOrEqual(summaryBox.x + summaryBox.width + 1);
-    expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expectTextInside(part);
   }
   await expectNoHorizontalOverflow(page);
 }

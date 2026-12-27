@@ -1,7 +1,7 @@
 import {BANK_LIST, OTHER_BANK_EXPORT_STEPS, OTHER_BANK_ID} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {exportWays} from '../../src/features/file-import/utils/export-ways';
+import {exportWays, spreadsheetCanChange} from '../../src/features/file-import/utils/export-ways';
 import {ownBanks} from '../../src/features/file-import/utils/own-banks';
 
 const bank = (id: string) => BANK_LIST.find((listed) => listed.id === id)!;
@@ -20,6 +20,30 @@ test("a bank's app steps come first on a phone and its website's on a computer; 
       first: {place: 'website', steps: OTHER_BANK_EXPORT_STEPS},
     });
   }
+});
+
+test('a spreadsheet can change a file that is or may be text, and one of an unknown kind, but no other', () => {
+  const files = [...new Set(BANK_LIST.map(({exportSteps}) => exportSteps.file))];
+  expect(files.filter((file) => !spreadsheetCanChange(file)).sort()).toEqual([
+    'Excel',
+    'Excel (.xls or .xlsx)',
+    'Excel (.xlsx)',
+    'MT940 or CAMT.053',
+    'Microsoft Money OFX',
+    'Money (.ofx)',
+    'OFX',
+  ]);
+  expect(files.filter(spreadsheetCanChange).sort()).toEqual([
+    'CAMT.053 or TXT (not XLS)',
+    'CSV',
+    'CSV (an Excel file is not read)',
+    'CSV or Excel (.xlsx)',
+    'CSV, or CAMT once GLS Bank turns it on for your account when you ask in the "Postfach" (mailbox)',
+    'CSV-CAMT V2 (or CSV-MT940)',
+    'CSV-Datei (not the Excel document)',
+    'format OFX or tableur CSV',
+  ]);
+  expect(spreadsheetCanChange(undefined)).toBe(true);
 });
 
 test('own banks are the banks picked for an import, or the only bank its layout belongs to, newest first', () => {
