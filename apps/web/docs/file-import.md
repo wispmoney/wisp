@@ -10,7 +10,7 @@ the browser's Back and a reload do what the address says.
 - **Where it leads back to.** The page a person came from is kept in the history entry, and with the bank while they are away at it. Once an import has started, leaving goes there, never back into the steps. An address opened by itself leads to Home.
 - **Leaving cancels nothing.** The steps stay mounted after first use (`src/features/add-data/components/add-data-provider.tsx`): an upload and working out the columns run on, their outcome arrives as a notice with a way back, and Add data offers it first as **Continue**, a refused file too.
 - **One import at a time.** An earlier import opened from Import history or Settings is looked at beside the one in progress and never replaces it.
-- **Importing off.** Import statements is absent, and an import address leads back. Without bank sync, Connect a bank still shows and opens Settings › Plan.
+- **Importing off.** Import statements is absent, and an import address leads back. Without bank sync, Connect a bank still shows, and its step says that bank sync isn't available yet.
 
 On Accounts, **Import a file** and **Import a newer file** (empty page, stale bank, account panel)
 open the import's first step. `/import`, for links in emails, leads there too.
@@ -42,7 +42,7 @@ No copy calls import a fallback or assumes a bank is connected.
   refused as busy or failed for a lost connection stays on this step with the names typed.
 - **Searching an import's rows.** The check lists the rows its reading answered, the summary the transactions that import
   still holds, hidden accounts' too. The file's rows and their search stay in memory while their step is open: never in the
-  address, the saved data or an error report. The summary can't tell why a transaction left, so it only says how many are still there.
+  address, the saved data or an error report. The summary can't tell why a transaction left, so it only says how many remain.
 - **A lost reply**, or a proxy's error. The API may have saved the import, whose id the browser chose, so it is sent
   again under that id, which the API saves once (`src/features/file-import/api/use-import-files.ts`). Until the API
   answers about saving, the check says it may have gone through.

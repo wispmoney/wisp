@@ -90,7 +90,7 @@ const PAGES: PageScan[] = [
   },
   {
     route: '/trends/categories/$category',
-    visit: withHistory('/trends/categories/SHOPPING?period=all', (page) => [
+    visit: withHistory('/trends/categories/SHOPPING?span=all', (page) => [
       page
         .getByRole('region', {name: 'Top merchants'})
         .getByRole('link', {name: /^Example Bookshop/}),
@@ -164,12 +164,6 @@ const PAGES: PageScan[] = [
     route: '/settings/data/',
     visit: withHistory('/settings/data', (page) => [
       page.getByRole('button', {name: /^Export all data/}),
-    ]),
-  },
-  {
-    route: '/settings/plan/',
-    visit: withHistory('/settings/plan', (page) => [
-      page.getByRole('main').getByRole('button', {name: 'Connect a bank'}),
     ]),
   },
   {

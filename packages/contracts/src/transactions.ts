@@ -5,7 +5,7 @@ import {
 	BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
 	type BankTransactionCategory,
 } from './categories.js';
-import {type ReportScope, type ReportScopeQuery, reportScopeQuerySchema} from './dashboard.js';
+import type {ListScopeQuery, ReportScope} from './dashboard.js';
 import {type ErrorCopy, type ErrorResponse, errorMessages} from './errors.js';
 import {MERCHANT_GROUP_ID_PATTERN} from './merchants.js';
 import {queryDecoded, queryNumber} from './query.js';
@@ -329,11 +329,7 @@ export type BankTransactionsQuery = z.output<typeof bankTransactionsQuerySchema>
  * none when nothing in the filter's dates is counted. When the scope carries a period, the rows are of its days, and a
  * `filter[date]` narrows them further.
  */
-export type ScopableBankTransactionsQuery = BankTransactionsQuery & {
-	scope?: ReportScopeQuery;
-	/** The client's local date; required with a scope. */
-	asOf?: string;
-};
+export type ScopableBankTransactionsQuery = BankTransactionsQuery & ListScopeQuery;
 
 /** `GET /bank-transactions` with a scope. */
 export type ScopedBankTransactionsResponse = BankTransactionsResponse & {scope: ReportScope};
@@ -512,17 +508,6 @@ export type BankTransactionBulkTagUpdate = BankTransactionBulkSelection & {
 
 /** `PATCH /bank-transactions/bulk-tag`: how many selected rows the write tagged; rows carrying the tag already are not. */
 export type BankTransactionBulkTagResult = {updated: number} & BankTransactionUndoReference;
-
-/** `GET /bank-transactions` reads `scope` and `asOf` beside {@link bankTransactionsQuerySchema}; `asOf` only with a scope. */
-export const transactionsScopeQuerySchema = z
-	.object({scope: reportScopeQuerySchema.optional(), asOf: z.unknown().optional()})
-	.transform(({scope, asOf}, context): Pick<ScopableBankTransactionsQuery, 'scope' | 'asOf'> => {
-		if (scope === undefined) return {};
-		const day = calendarDate().safeParse(asOf);
-		if (day.success) return {scope, asOf: day.data};
-		for (const {message} of day.error.issues) context.addIssue({code: 'custom', path: ['asOf'], message});
-		return z.NEVER;
-	});
 
 export const bankTransactionCategoryImpactQuerySchema = z.object({
 	category: z.enum(BANK_TRANSACTION_CATEGORIES),

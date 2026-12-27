@@ -512,6 +512,19 @@ export function ReportParts() {
               />
             </div>
           </Specimen>
+          <Specimen state='While the place of the bars is unknown'>
+            <div data-bars='While the place of the bars is unknown'>
+              <LoadingBars
+                count={6}
+                series={[{label: 'Spent', tone: 'out'}]}
+                usual={{label: 'Average month', cents: 41_310}}
+                currency='EUR'
+                by='month'
+                linkLabel='Show transactions'
+                isGrey
+              />
+            </div>
+          </Specimen>
           {CHART_STAGES.map(({state, sample, instead}) => (
             <Specimen key={sample} state={state}>
               <div data-sample={sample}>

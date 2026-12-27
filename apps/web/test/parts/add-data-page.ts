@@ -11,6 +11,7 @@ export function addDataPage(page: Page) {
     showing: (title: string) =>
       root.filter({has: page.getByRole('heading', {name: title, exact: true, level: 1})}),
     start: heading('Add data'),
+    noBankSync: heading("Bank sync isn't available yet"),
     connect: root.getByRole('button', {name: /^Connect a bank/}),
     importStatements: root.getByRole('button', {name: /^Import statements/}),
     goesOn: root.getByRole('button', {name: /^Continue: /}),

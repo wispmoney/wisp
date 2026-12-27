@@ -337,7 +337,7 @@ test('on a picked day every link opens the days up to it, and without one a cate
   const {figure, flow} = home(page);
   await expect(categoryRows(page).nth(1).getByRole('link')).toHaveAttribute(
     'href',
-    '/trends/categories/SHOPPING?period=2026-10',
+    '/trends/categories/SHOPPING?period=2026-10-01',
   );
 
   await pressKeys(page, 31, 8);
@@ -346,7 +346,10 @@ test('on a picked day every link opens the days up to it, and without one a cate
   for (const [link, href] of [
     [figure, `date=${upTo}`],
     [flow('Income'), `date=${upTo}`],
-    [categoryRows(page).nth(1).getByRole('link'), `date=${upTo}`],
+    [
+      categoryRows(page).nth(1).getByRole('link'),
+      '/trends/categories/SHOPPING?interval=custom&period=2026-10-01&to=2026-10-08',
+    ],
     [home(page).latest.getByRole('link', {name: 'All', exact: true}), `date=${upTo}`],
     [categoryRows(page).nth(5).getByRole('link'), '/trends?period=2026-10-01&day=2026-10-08'],
   ] as const)

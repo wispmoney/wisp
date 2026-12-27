@@ -169,7 +169,7 @@ A reference at a bank data provider (a session, a connection or a whole user) th
 _Avoid_: disconnect retry, pending close, revocation job
 
 **Plan**:
-What an account can use of Wisp, above all whether it has **bank sync**, and the page in Settings that says so.
+What an account can use of Wisp, above all whether it has **bank sync**.
 _Avoid_: billing, tier, subscription (a **recurring payment** can be one)
 
 **Possible duplicates**:

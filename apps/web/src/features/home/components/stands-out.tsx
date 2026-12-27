@@ -67,7 +67,7 @@ function linkOf(item: StandsOutItem): PageLink {
   return {
     to: '/trends/categories/$category',
     params: {category: item.category},
-    search: {period: 'month'},
+    search: {span: 'month'},
   };
 }
 

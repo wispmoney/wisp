@@ -26,6 +26,7 @@ type TransactionRowProps = {
   transaction: BankTransaction;
   account: string | null;
   isAccountAwaited: boolean;
+  withoutCategory?: boolean;
   second?: SecondAmount;
   dated: false | Dated;
 } & (
@@ -45,6 +46,7 @@ export function TransactionRow({
   transaction,
   account,
   isAccountAwaited,
+  withoutCategory = false,
   second,
   dated,
   link,
@@ -57,18 +59,31 @@ export function TransactionRow({
   const picked = picking?.active ? isPicked : undefined;
   const date = dated ? shortDate(transaction.date, dated.withYear) : null;
   const longPress = useLongPress((row) => picking?.toggle(transaction.id, {from: row}));
-  const shownCategory = shownCategoryOf(transaction);
+  const shownCategory = shownCategoryOf(transaction, withoutCategory);
 
   const drawn = drawTransaction({
     transaction,
     account,
     isAccountAwaited,
+    withoutCategory,
     second,
     dateBefore: dated && !dated.onSecondLine ? date : undefined,
   });
   const shownDate = dated && (
     <span className={cn(dated.standsOut && 'font-medium text-ink')}>{date}</span>
   );
+  const categoryCell = shownCategory && (
+    <Fragment key='category'>
+      {!withoutCategory && <CategoryMark transaction={transaction} size='cell' />}
+      <span data-testid='ledger-row-category'>{shownCategory}</span>
+    </Fragment>
+  );
+  const accountCell = account && (
+    <span key='account' data-testid='ledger-row-account'>
+      {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
+    </span>
+  );
+  const [firstCell, secondCell] = [categoryCell, accountCell].filter(Boolean);
   const drawing = {
     ...drawn,
     leading: (
@@ -88,23 +103,15 @@ export function TransactionRow({
       ? {
           detail: (
             <>
-              {shownDate} · {drawn.detail}
+              {shownDate}
+              {drawn.detail && <> · {drawn.detail}</>}
             </>
           ),
         }
       : {
           lead: shownDate ? <span aria-hidden>{shownDate}</span> : undefined,
-          cells: [
-            <Fragment key='category'>
-              <CategoryMark transaction={transaction} size='cell' />
-              <span data-testid='ledger-row-category'>{shownCategory}</span>
-            </Fragment>,
-            account ? (
-              <span key='account' data-testid='ledger-row-account'>
-                {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
-              </span>
-            ) : null,
-          ] as [ReactNode, ReactNode],
+          detail: firstCell && drawn.detail,
+          cells: firstCell ? ([firstCell, secondCell] satisfies [ReactNode, ReactNode]) : undefined,
         }),
   };
 
