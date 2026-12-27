@@ -71,13 +71,20 @@ const wordsOutsideCells = (table: Locator) =>
 async function openRow(page: Page) {
   await page.goto(CATEGORY);
   const row = merchantRow(page);
-  await wheelTo(page.getByRole('main'), row, 200);
+  await wheelTo(page.getByRole('main'), row);
   const place = await boxOf(row);
   await row.click();
   const details = merchantPanel(page);
   await expect(details.name(BURGER)).toBeVisible();
   await animationsSettled(details.root);
   return {row, place, details};
+}
+
+async function openByLink(page: Page) {
+  await page.goto(`${CATEGORY}&merchant=${await merchantIdOf(page, BURGER)}`);
+  const details = merchantPanel(page);
+  await expect(details.name(BURGER)).toBeVisible();
+  return details;
 }
 
 async function openAndGoBack(page: Page, opened: Locator) {
@@ -119,7 +126,7 @@ for (const width of [390, 999, 1280]) {
     const {details} = await openRow(page);
     await details.interval('Year').click();
     const opened = details.rows.nth(8);
-    await wheelTo(details.root, opened, 600);
+    await wheelTo(details.root, opened);
     await animationsSettled(details.root);
     const place = await boxOf(opened);
     await openAndGoBack(page, opened);
@@ -147,12 +154,11 @@ for (const width of [390, 1280]) {
       ),
     );
     await page.setViewportSize({width, height: 700});
-    await page.goto(`${CATEGORY}&merchant=${await merchantIdOf(page, BURGER)}`);
-    const details = merchantPanel(page);
+    const details = await openByLink(page);
     await details.foldNames.click();
     await expect(details.names).toHaveCount(4);
     const opened = details.rows.nth(17);
-    await wheelTo(details.root, details.rows.nth(19), 600);
+    await wheelTo(details.root, details.rows.nth(19));
     await animationsSettled(details.root);
     const place = await boxOf(opened);
     await openAndGoBack(page, opened);
@@ -323,15 +329,15 @@ test('Back returns to a transaction’s row when the chart fails, and a chart th
     body: {statusCode: 429, message: 'Too Many Requests'},
     when: () => failing,
   });
-  const {details} = await openRow(page);
+  const details = await openByLink(page);
   const again = details.overTime.getByRole('button', {name: 'Try again'});
   await expect(again).toBeVisible();
-  await wheelTo(details.root, details.rows.nth(19), 600);
+  await wheelTo(details.root, details.rows.nth(19));
   await animationsSettled(details.root);
   const opened = details.rows.nth(17);
   await openAndGoBack(page, opened);
   await expect(opened).toBeInViewport();
-  await wheelTo(details.root, again, -600);
+  await wheelTo(details.root, again, -400);
   failing = false;
   const place = await boxOf(details.overTime);
   await again.click();
