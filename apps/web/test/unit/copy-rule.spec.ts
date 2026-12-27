@@ -59,7 +59,7 @@ ruleTester.run('copy/text', copy.rules.text, {
     },
     {
       name: 'through before a name that only holds the letters of a date',
-      code: "const a = `through ${updates}, through ${candidateCount}, through ${UPDATED_COUNT} and through ${updatedProvider}`; const b = `through ${nameOf(bank, today)}`;",
+      code: 'const a = `through ${updates}, through ${candidateCount}, through ${UPDATED_COUNT} and through ${updatedProvider}`; const b = `through ${nameOf(bank, today)}`;',
     },
     {
       name: 'through before a number format',
