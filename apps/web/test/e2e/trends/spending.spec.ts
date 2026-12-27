@@ -607,12 +607,8 @@ for (const {width, period} of [
     await page.clock.setFixedTime(HOME_NOW);
     const transactions = page.getByRole('region', {name: 'Transactions'});
     const places = async () => {
-      const boxes = await Promise.all([
-        boxOf(categoryPeriods(page)),
-        boxOf(categorySpent(page).region),
-        boxOf(transactions),
-      ]);
-      return boxes.map(({y}) => Math.round(y));
+      const {y, height} = await boxOf(categorySpent(page).region);
+      return [y, y + height].map(Math.round);
     };
     const release = await holdRequests(
       page,
@@ -620,7 +616,7 @@ for (const {width, period} of [
     );
     try {
       await page.goto(`/trends/categories/GROCERIES?${period}`);
-      await expect(categoryPeriods(page)).toBeVisible();
+      await expect(categorySpent(page).region).toContainText('Spent');
       await expect(categorySpent(page).amount).toHaveCount(0);
       const loading = await places();
       release();

@@ -213,14 +213,15 @@ test('the chosen accounts come along from Trends, and transactions without an ex
   await page.clock.setFixedTime(OCTOBER_NOW);
   const [{bankAccounts}] = await Promise.all(lateSavingsHome().map((bank) => bankData(bank)));
   await page.setViewportSize({width: 1440, height: 900});
-  await page.goto(`/trends?${chosenAddress([bankAccounts[0].id])}`);
+  const chosen = chosenAddress([bankAccounts[0].id]);
+  await page.goto(`/trends?${chosen}`);
   const groceries = categoryRows(page).filter({hasText: 'Groceries'});
   const amount = (await groceries.getByText(/^€/).first().textContent())!;
   await groceries.getByRole('link').click();
   await expect(page.getByRole('button', {name: 'Accounts, 1 chosen'})).toBeVisible();
   await expect(categorySpent(page).amount).toHaveText(amount);
 
-  await page.goto('/trends/categories/SHOPPING?span=month');
+  await page.goto(`/trends/categories/SHOPPING?span=month&${chosen}`);
   const missing = page.getByRole('link', {name: '1 transaction not counted yet'});
   await missing.click();
   await expect(page.getByText('Example Travel Shop')).toBeVisible();

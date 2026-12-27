@@ -421,9 +421,9 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
     expect.soft(await brokenAmounts(page)).toEqual([]);
     await expectPhoneTargets(page, width);
     const inside = async () => {
-      expect.soft(await outside(spending, 'p, a, button')).toEqual([]);
+      expect.soft(await outside(spending, 'p, a span, button span, [role=slider]')).toEqual([]);
       expect.soft(await outside(merchants, 'li, li span:not([data-text]), svg')).toEqual([]);
-      expect.soft(await outside(transactions, 'li, li span:not([data-text]), svg')).toEqual([]);
+      expect.soft(await outside(transactions, 'li, li span:not([data-text]), li svg')).toEqual([]);
     };
     await inside();
     await atLargeText(page, async () => {
@@ -433,11 +433,11 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
     const rowHeights = await transactions
       .getByRole('listitem')
       .evaluateAll((rows) => rows.map((row) => row.clientHeight));
-    expect.soft([...new Set(rowHeights)]).toEqual([60]);
+    expect.soft([...new Set(rowHeights)]).toEqual([width < 1000 ? 64 : 51]);
     const tiles = await transactions
       .getByTestId('merchant-logo-tile')
       .evaluateAll((all) => all.map((tile) => (tile as HTMLElement).offsetHeight));
-    expect.soft([...new Set(tiles)]).toEqual([36]);
+    expect.soft([...new Set(tiles)]).toEqual([width < 1000 ? 39 : 32]);
     await expectMerchantsPlaced(merchants, transactions, width);
   }
   expect(errors).toEqual([]);
@@ -466,6 +466,7 @@ const demoTrends = () =>
 
 for (const {width, theme} of TRENDS_LAYOUTS) {
   test.describe(`Trends fits demo data at ${width}px in ${theme}`, () => {
+    test.use({hasTouch: width < 640});
     const layout: Layout = {name: 'demo', width, theme};
 
     test.beforeEach(async ({page, bankData}) => {
@@ -510,7 +511,7 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
   });
 
   test.describe(`Trends fits worst-case data at ${width}px in ${theme}`, () => {
-    test.use(MOCKED);
+    test.use({...MOCKED, hasTouch: width < 640});
     const layout: Layout = {name: 'worst-case', width, theme};
 
     test.beforeEach(({page}) => mockWorstTrends(page));

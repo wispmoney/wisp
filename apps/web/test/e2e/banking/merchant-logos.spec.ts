@@ -164,7 +164,11 @@ async function expectGroceryTiles(tileOf: (title: string) => Locator, logo: stri
   await expectMark(tileOf('Example Cafe'), GROCERIES_PAYMENT);
 }
 
-async function expectTransactionRowSize(row: Locator, tile: Locator, size = {row: 60, tile: 36}) {
+async function expectTransactionRowSize(
+  row: Locator,
+  tile: Locator,
+  size: {row: number; tile: number},
+) {
   const [rowBox, tileBox] = await Promise.all([boxOf(row), boxOf(tile)]);
   expect({width: tileBox.width, height: tileBox.height}).toEqual({
     width: size.tile,
@@ -517,11 +521,14 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         await expectGroceryTiles((title) => recentRow(title).tile, LOGO);
         await expectTileBeforeTitle(
           recentRow('Example Market').tile,
-          recentRow('Example Market').root.getByText('Example Market', {exact: true}),
+          recentRow('Example Market')
+            .root.getByText(/^Example Market/)
+            .first(),
         );
         await expectTransactionRowSize(
-          recentRow('Example Market').root.getByRole('link'),
+          recentRow('Example Market').root,
           recentRow('Example Market').tile,
+          rowSize,
         );
         await expectNoHorizontalOverflow(page);
       });
