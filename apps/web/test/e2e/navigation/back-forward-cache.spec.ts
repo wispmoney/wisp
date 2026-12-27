@@ -7,6 +7,7 @@ import {
   createVerifiedAccount,
   expect,
   logIn,
+  loginForm,
   profileSettings,
   settingsDialog,
   sidebar,
@@ -19,7 +20,9 @@ import {
   outsideService,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {documentRequests} from '../../utils/documents';
+import {serverSessionStatus} from '../../utils/saved-data';
 
 const profilePath = '/settings/profile';
 const elsewhere = 'https://elsewhere.example/';
@@ -289,16 +292,10 @@ test('a restored page sends its unfinished logout again at once while an earlier
   );
   await recordRestores(context);
   const releaseTry = await holdRequests(context, isLogout, {times: 1});
-  await errorReply(context, isLogout, {
-    status: 503,
-    body: {statusCode: 503, message: 'Unavailable'},
-    times: 1,
-  });
   try {
     await openProfile(page, firstAccount);
     await refuseToSaveLogout(page);
     await settingsDialog(page).logOutButton.click();
-    await expect(page).toHaveURL(/\/login$/);
     await expect.poll(() => releaseTry.held.length).toBe(1);
     await leaveWisp(page);
 
@@ -308,13 +305,15 @@ test('a restored page sends its unfinished logout again at once while an earlier
   } finally {
     releaseTry();
   }
+  await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
     JSON.stringify(['visible']),
   );
-  await expect(page).toHaveURL(/\/login$/);
+  await nextFrames(page);
+  await expect(page.getByText("Couldn't confirm the logout")).toHaveCount(0);
 });
 
-test('a logout confirmed while Wisp was left does not end the session of someone who logged in since', async ({
+test('a logout confirmed while Wisp was left leaves another tab, where someone else logged in since, as it was', async ({
   context,
   page,
   freshAccount: firstAccount,
@@ -335,15 +334,24 @@ test('a logout confirmed while Wisp was left does not end the session of someone
     releaseAnswer();
   }
   await releaseAnswer.held[0].response();
-  const secondAccount = await signInAsAnother(page);
+  const otherTab = await context.newPage();
+  await otherTab.goto('/login');
+  await expect(loginForm(otherTab).heading).toBeVisible();
+  const secondAccount = await createVerifiedAccount(page.request);
+  await loginForm(otherTab).submitWith(secondAccount.email, secondAccount.password);
+  await sidebar(otherTab).settings.click();
+  await expect(profileSettings(otherTab).email).toContainText(secondAccount.email);
 
   await page.goBack({waitUntil: 'commit'});
-  await expect(page).toHaveURL(/\/login$/);
-  await expect
-    .poll(() => page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY))
-    .toBe(JSON.stringify(['visible']));
-  await page.goto(profilePath);
-  await expect(profileSettings(page).name).toContainText(secondAccount.name);
+  await expect(page).not.toHaveURL(profilePath);
+  await nextFrames(otherTab);
+  await expect(otherTab).toHaveURL(profilePath);
+  await expect(profileSettings(otherTab).email).toContainText(secondAccount.email);
+  await expect(page).toHaveURL('/');
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
+    JSON.stringify(['visible']),
+  );
+  expect(await serverSessionStatus(otherTab)).toBe(200);
 });
 
 test('a logout on its way when Wisp is left ends the session without Wisp being opened again', async ({
@@ -371,7 +379,5 @@ test('a logout on its way when Wisp is left ends the session without Wisp being 
   } finally {
     release();
   }
-  await expect
-    .poll(async () => (await page.request.get(`${API_URL}/accounts/me`)).status())
-    .toBe(401);
+  await expect.poll(() => serverSessionStatus(page)).toBe(401);
 });

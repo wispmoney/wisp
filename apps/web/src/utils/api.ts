@@ -155,6 +155,11 @@ export function announceAccountChange(signedInAccountId: string | null, {expired
   writeStorage('local', ACCOUNT_SIGNAL_KEY, change ? `${signal} ${change}` : signal);
 }
 
+export function hasSomeoneElseSignedIn(accountId: string | undefined) {
+  const change = readStorage('local', ACCOUNT_SIGNAL_KEY)?.split(' ')[1];
+  return !!change && change !== EXPIRED && change !== accountId;
+}
+
 export function onAccountChangeElsewhere(
   listener: (signedInAccountId: string | null, options: {expired: boolean}) => void,
 ) {
@@ -172,15 +177,30 @@ export function finishLogoutOnRestoredPage() {
   const staleTry = logoutTry;
   logoutTry = undefined;
   // Chrome: hands over an answer that came while the page was frozen just after its pageshow.
-  window.setTimeout(() => staleTry?.abort(), ANSWER_HANDOVER_MS);
-  void Promise.allSettled([logoutRequest])
-    .then(completePendingLogout)
-    .catch(() => {});
+  window.setTimeout(() => {
+    if (navigator.onLine) staleTry?.abort();
+  }, ANSWER_HANDOVER_MS);
+  void completePendingLogout().catch(() => {});
   return true;
 }
 
 function hasPendingLogout() {
   return unpersistedLogout || readStorage('local', PENDING_LOGOUT_KEY) === 'true';
+}
+
+async function sendLogout(): Promise<void> {
+  const thisTry = new AbortController();
+  logoutTry = thisTry;
+  const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+    method: 'POST',
+    credentials: 'include',
+    signal: anySignal([thisTry.signal, AbortSignal.timeout(15000)]),
+  }).catch(() => undefined);
+  if (response?.ok || response?.status === 401) return;
+  if (logoutTry !== thisTry) return sendLogout();
+  if (response) throw new HttpError(response.status, "Couldn't confirm the logout.");
+  onlineManager.setOnline(false);
+  throw new NetworkError();
 }
 
 export async function completePendingLogout() {
@@ -190,19 +210,7 @@ export async function completePendingLogout() {
     await navigator.locks.request('wisp-logout', async () => {
       if (pageLeft || !hasPendingLogout()) return;
       if (!onlineManager.isOnline()) throw new NetworkError();
-      const thisTry = new AbortController();
-      logoutTry = thisTry;
-      const response = await fetch(`${API_BASE_URL}/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-        signal: anySignal([thisTry.signal, AbortSignal.timeout(15000)]),
-      }).catch(() => {
-        if (logoutTry === thisTry) onlineManager.setOnline(false);
-        throw new NetworkError();
-      });
-      if (!response.ok && response.status !== 401) {
-        throw new HttpError(response.status, "Couldn't confirm the logout.");
-      }
+      await sendLogout();
       writeStorage('local', PENDING_LOGOUT_KEY, null);
       unpersistedLogout = false;
     });

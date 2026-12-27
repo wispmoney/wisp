@@ -2,22 +2,28 @@ import {useMutation} from '@tanstack/react-query';
 
 import {notice} from '@/components/core/notice';
 import {signOut} from '@/query-client';
-import {beginLogout, completePendingLogout} from '@/utils/api';
+import {beginLogout, completePendingLogout, hasSomeoneElseSignedIn} from '@/utils/api';
 import {unsubscribeDevice} from '@/utils/push-device';
 
+import {useCurrentAccountId} from './use-current-account';
+
 export const useLogOut = () => {
+  const accountId = useCurrentAccountId();
   const {mutateAsync: logOut, isPending} = useMutation({
     mutationFn: async () => {
-      try {
-        beginLogout();
-        await completePendingLogout();
-        return true;
-      } catch {
-        return false;
-      } finally {
-        signOut();
-        void unsubscribeDevice().catch(() => {});
+      beginLogout();
+      const confirmed = await completePendingLogout().then(
+        () => true,
+        () => false,
+      );
+      const isTakenOver = confirmed && hasSomeoneElseSignedIn(accountId);
+      if (!isTakenOver) signOut();
+      const unsubscribed = unsubscribeDevice().catch(() => {});
+      if (isTakenOver) {
+        await unsubscribed;
+        window.location.replace('/login');
       }
+      return confirmed;
     },
     onSuccess: (confirmed) => {
       if (!confirmed)
