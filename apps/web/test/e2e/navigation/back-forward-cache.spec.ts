@@ -296,7 +296,7 @@ for (const {failure, retryWithin, failLogouts} of [
   });
 }
 
-test('a restored page signs out at once and sends its unfinished logout again, while an earlier try is unanswered', async ({
+test('a restored page signs out at once and sends its unfinished logout again, while an earlier try is unanswered, and leaving again changes nothing', async ({
   context,
   page,
   freshAccount: firstAccount,
@@ -327,13 +327,17 @@ test('a restored page signs out at once and sends its unfinished logout again, w
       .poll(async () => JSON.stringify(await readSavedData(page)))
       .toContain(firstAccount.email);
     await otherTab.close();
+    await leaveWisp(page);
   } finally {
     releaseTry();
   }
-  await expect.poll(() => serverSessionStatus(page)).toBe(401);
+  await releaseTry.held[1].response();
+  await page.goBack({waitUntil: 'commit'});
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await serverSessionStatus(page)).toBe(401);
   await expect.poll(() => readSavedData(page)).toBeNull();
   expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
-    JSON.stringify(['visible']),
+    JSON.stringify(['visible', 'visible']),
   );
   await nextFrames(page);
   await expect(page.getByText("Couldn't confirm the logout")).toHaveCount(0);

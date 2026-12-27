@@ -138,6 +138,7 @@ let logoutTry: AbortController | undefined;
 let giveUpFirstTry = () => {};
 let unpersistedLogout = false;
 let dropSavedCopies: (() => void) | undefined;
+let sentAfterRestore = false;
 
 let pageLeft = false;
 
@@ -198,6 +199,7 @@ function hasPendingLogout() {
 async function sendLogout(): Promise<void> {
   const thisTry = new AbortController();
   logoutTry = thisTry;
+  if (dropSavedCopies) sentAfterRestore = true;
   const response = await fetch(`${API_BASE_URL}/auth/logout`, {
     method: 'POST',
     credentials: 'include',
@@ -223,11 +225,12 @@ export async function completePendingLogout() {
       await sendLogout();
       writeStorage('local', PENDING_LOGOUT_KEY, null);
       unpersistedLogout = false;
-      if (dropSavedCopies && logoutTry) {
-        dropSavedCopies();
+      if (sentAfterRestore) {
+        dropSavedCopies?.();
         announceAccountChange(null);
       }
       dropSavedCopies = undefined;
+      sentAfterRestore = false;
     });
   })();
   try {
