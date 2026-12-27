@@ -19,7 +19,6 @@ import {useCurrentAccount} from '@/hooks/use-current-account';
 import {HttpError, NetworkError, SessionChangedError, wasToasted} from '@/utils/api';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
-import {useMatchesInTime} from '../api/use-bank-import-doubtful-rows';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {LostImportError, useImportFiles} from '../api/use-import-files';
 import {useConfirmLayout, useProposeLayout, useRejectLayout} from '../api/use-layout-proposals';
@@ -638,17 +637,13 @@ export function useFileImport(place: ImportPlace) {
     place.missing();
   }, [place, setOpen]);
 
-  const matchesInTime = useMatchesInTime();
   const openImported = useCallback(
     async (to: OpenedAt, importId: string, question?: number) => {
       const opening: ImportedStep = {kind: 'opening', to, importId, question};
       putImported(opening);
       const isWaiting = () => importedRef.current === opening;
       try {
-        const [{imports}] = await Promise.all([
-          queryClient.ensureQueryData(bankImportsQueryOptions),
-          to === 'summary' && matchesInTime(importId),
-        ]);
+        const {imports} = await queryClient.ensureQueryData(bankImportsQueryOptions);
         if (!isWaiting()) return;
         const summary = imports.find(({id}) => id === importId);
         if (!summary) return miss();
@@ -660,7 +655,7 @@ export function useFileImport(place: ImportPlace) {
         if (isWaiting()) putImported({...opening, error});
       }
     },
-    [matchesInTime, miss, putImported, queryClient, setStep],
+    [miss, putImported, queryClient, setStep],
   );
 
   const follow = useCallback(

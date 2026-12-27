@@ -120,6 +120,7 @@ test.describe('rows a bank never sent', () => {
         "Your bank's own records for these days don't include these rows, so they weren't added. Add any you know happened.",
       ),
     ).toBeVisible();
+    await expect(files.sheet.getByText('4 rows in 2 groups, largest first')).toBeVisible();
     await expect(groups).toHaveCount(2);
     await expect(groups.nth(0)).toContainText('Example Pocket');
     await expect(groups.nth(0)).toContainText('3 rows');

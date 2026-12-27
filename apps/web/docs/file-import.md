@@ -58,11 +58,11 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Summary.** Asks for one missing balance; the others are entered on Accounts. Rows the bank never sent, on
   days bank sync is final for, sit in a fold, never in the attention tone: nothing waits for the
   user. Add per row or per group, never all at once. Only the summary shows
-  rows a later sync removed. **Your matches** comes last, so nothing moves when it arrives.
+  rows a later sync removed. **Your matches** gets a second before the summary shows, then a place with its room.
 - **Account question.** Native radio rows, so arrow keys move between them. Back leads to the files, still chosen.
 - **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
-  with its own address; the answers live in memory until the last page saves them, and a saved
-  one is final. Answers save one at a time, so the last summary the API returns is the newest.
+  with its own address; answers live in memory until the last page saves them for good, one at a time, so
+  the last summary the API returns is the newest.
 - **Imports list.** In Settings › Your data (every import), and in an account's panel for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Its confirmation names the imported accounts going with it.

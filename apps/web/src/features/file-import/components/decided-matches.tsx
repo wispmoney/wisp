@@ -7,7 +7,7 @@ import {LoadedListEnd} from '@/components/core/list-end';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
-import {useBankImportDecidedRows} from '../api/use-bank-import-doubtful-rows';
+import type {useBankImportDecidedRows} from '../api/use-bank-import-doubtful-rows';
 import {
   amountOf,
   dayWords,
@@ -17,20 +17,30 @@ import {
 } from '../utils/duplicate-answers';
 import {formatCount} from '../utils/import-format';
 
-export function DecidedMatches({importId}: {importId: string}) {
-  const read = useBankImportDecidedRows(importId);
+export type Matches = Pick<ReturnType<typeof useBankImportDecidedRows>, 'read' | 'isLate'>;
+
+export function DecidedMatches({read, isLate}: Matches) {
+  if (!isLate) return <MatchesFold read={read} />;
+  return (
+    <div className='min-h-fold'>
+      <MatchesFold read={read} />
+    </div>
+  );
+}
+
+function MatchesFold({read}: Pick<Matches, 'read'>) {
   const failure = useHeldFailure(read);
   if (failure)
     return <FailedLoad size='line' title="Couldn't load your matches" failure={failure} />;
   if (!read.data?.length) return null;
   return (
     <Fold name='matches' title='Your matches' value={formatCount(read.data.length)}>
-      <Matches rows={read.data} />
+      <MatchList rows={read.data} />
     </Fold>
   );
 }
 
-function Matches({rows}: {rows: readonly BankImportDecidedRow[]}) {
+function MatchList({rows}: {rows: readonly BankImportDecidedRow[]}) {
   const [shown, setShown] = useState(ROWS_AT_ONCE);
   return (
     <>

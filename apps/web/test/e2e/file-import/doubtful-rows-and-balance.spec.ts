@@ -623,7 +623,7 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     await expect(page.getByRole('region', {name: 'Imports'})).toBeVisible();
   });
 
-  test('Your matches says when it cannot load, moves nothing above it, and names a match deleted since', async ({
+  test('an old import opened from the list waits a second for its matches, then moves nothing when they arrive, fail or load on the next try', async ({
     page,
   }) => {
     const payment = {date: '2026-06-02', amount: '-5.00', description: 'Example Shop'};
@@ -655,21 +655,29 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     });
     const release = await holdRequests(page, decidedUrl);
     const review = duplicates(page);
-    await page.goto(`/add-data?step=summary&import=${summary.id}`);
-    const account = statementImport(page).wentTo.first();
+    await page.goto('/settings/data');
+    await page
+      .getByRole('region', {name: 'Imports'})
+      .getByRole('button', {name: /files? ·/})
+      .click();
+    const {done} = statementImport(page);
     let before: Awaited<ReturnType<typeof boxOf>>;
     try {
-      await expect(account).toBeVisible();
+      await expect(page.getByText('Loading your import…')).toBeVisible();
+      await expect(done).toHaveCount(0);
+      await expect(done).toBeVisible();
       await expect(review.matchesFold).toHaveCount(0);
-      before = await boxOf(account);
+      before = await boxOf(done);
     } finally {
       release();
     }
     await expect(page.getByText("Couldn't load your matches")).toBeVisible();
-    expect(await boxOf(account)).toEqual(before);
+    expect(await boxOf(done)).toEqual(before);
 
     fails = false;
     await addDataPage(page).root.getByRole('button', {name: 'Try again'}).click();
+    await expect(review.matchesFold).toBeVisible();
+    expect(await boxOf(done)).toEqual(before);
     await review.matchesFold.click();
     await expect(review.decided).toHaveText([
       /Matched to a transaction that was deleted since$/,

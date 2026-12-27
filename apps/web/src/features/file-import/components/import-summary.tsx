@@ -7,7 +7,7 @@ import {Row} from '@/components/core/row';
 
 import {possibleDuplicates} from '../utils/import-format';
 import {BalanceQuestion} from './balance-question';
-import {DecidedMatches} from './decided-matches';
+import {DecidedMatches, type Matches} from './decided-matches';
 import {ImportAccounts} from './import-accounts';
 import {ImportReminder} from './import-reminder';
 import {NeverSentRows} from './never-sent-rows';
@@ -18,10 +18,12 @@ const SECTION = 'py-3.5 first:pt-0';
 
 export function ImportSummaryBody({
   summary,
+  matches,
   onReview,
   onImport,
 }: {
   summary: BankImportSummary;
+  matches: Matches;
   onReview: () => void;
   onImport: () => void;
 }) {
@@ -68,7 +70,7 @@ export function ImportSummaryBody({
       </div>
       <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />
       <NeverSentRows summary={summary} kind='removed_by_sync' {...neverSent} />
-      <DecidedMatches importId={summary.id} />
+      <DecidedMatches {...matches} />
     </div>
   );
 }

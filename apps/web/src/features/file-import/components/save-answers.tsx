@@ -13,7 +13,7 @@ import {HttpError, NetworkError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {saveFailureText} from '@/utils/save-failure';
 
-import {useMatchesInTime, useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
+import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
 import {
   type DuplicateAnswers,
   amountOf,
@@ -54,7 +54,6 @@ export function SaveAnswers({
   onPrevious: () => void;
 }) {
   const {resolveDoubtfulRow} = useResolveDoubtfulRow();
-  const matchesInTime = useMatchesInTime();
   const isHere = useMounted();
   const [shown, setShown] = useState(ROWS_AT_ONCE);
   const [saving, setSaving] = useState(false);
@@ -93,7 +92,6 @@ export function SaveAnswers({
     const missed = answered.length - done.size;
     const id = `bank-import-answers-${importId}`;
     if (latest && missed === 0) {
-      await matchesInTime(importId);
       notice(`${plural(done.size, 'answer')} saved`, {id});
       if (isHere.current) onDone(latest);
       return;

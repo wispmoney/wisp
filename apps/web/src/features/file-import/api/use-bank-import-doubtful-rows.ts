@@ -1,11 +1,17 @@
-import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {
   BankImportDecidedRow,
   BankImportDoubtfulRow,
   BankImportSummary,
   ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
-import {useCallback} from 'react';
+import {useEffect, useState} from 'react';
 
 import {api} from '@/utils/api';
 
@@ -29,26 +35,26 @@ const decidedRowsQueryOptions = (importId: string) =>
     queryFn: () => api.get<BankImportDecidedRow[]>(`/bank-imports/${importId}/decided-rows`),
   });
 
-const LONGEST_WAIT_FOR_MATCHES = 1000;
-
-export function useMatchesInTime() {
-  const queryClient = useQueryClient();
-  return useCallback(
-    (importId: string) =>
-      Promise.race([
-        queryClient.prefetchQuery({...decidedRowsQueryOptions(importId), retry: false}),
-        new Promise<void>((resolve) => setTimeout(resolve, LONGEST_WAIT_FOR_MATCHES)),
-      ]),
-    [queryClient],
-  );
-}
-
 export function useBankImportDoubtfulRows(importId: string) {
   return useQuery(doubtfulRowsQueryOptions(importId));
 }
 
+const LONGEST_WAIT_FOR_MATCHES = 1000;
+
 export function useBankImportDecidedRows(importId: string) {
-  return useQuery(decidedRowsQueryOptions(importId));
+  const read = useQuery(decidedRowsQueryOptions(importId));
+  const [isLate, setLate] = useState(false);
+  const isLoading = read.isPending && read.fetchStatus === 'fetching';
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = window.setTimeout(() => setLate(true), LONGEST_WAIT_FOR_MATCHES);
+    return () => window.clearTimeout(timer);
+  }, [isLoading]);
+  return {read, isLate, isAwaited: isLoading && !isLate};
+}
+
+export function startWithoutAnswers(queryClient: QueryClient, importId: string) {
+  queryClient.setQueryData(decidedRowsQueryOptions(importId).queryKey, []);
 }
 
 export function useForgetAnsweredRows(importId: string) {

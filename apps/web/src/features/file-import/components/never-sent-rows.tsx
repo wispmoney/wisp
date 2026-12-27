@@ -104,12 +104,18 @@ function NeverSentList({summary, kind, added, onAdded}: Kind) {
   };
 
   const rows = read.data.filter((row) => row.kind === kind);
+  const groups = neverSentGroups(rows);
   // WebKit: lays out border-box grids nested in each other again and again, so a long list freezes the page.
   return (
     <div className='pb-3.5 font-text'>
       <p className='pb-2 text-copy text-pretty text-ink-quiet'>{copy.intro}</p>
+      {groups.length > 1 && (
+        <p className='pb-2 text-detail text-ink-quiet tabular-nums'>
+          {plural(rows.length, copy.noun)} in {plural(groups.length, 'group')}, largest first
+        </p>
+      )}
       <ul aria-label={copy.list} className='flex flex-col'>
-        {firstRowsOf(neverSentGroups(rows), shown).map(({group, rows: shownRows}) => (
+        {firstRowsOf(groups, shown).map(({group, rows: shownRows}) => (
           <Group
             key={group.key}
             kind={kind}
