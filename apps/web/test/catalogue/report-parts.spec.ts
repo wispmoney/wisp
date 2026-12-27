@@ -107,7 +107,7 @@ test.describe('reading a chart', () => {
     await expect(pin).toHaveText('Oct');
 
     await page.mouse.click(at(2.5 / 7).x, at(0).y);
-    await expect(reading).toContainText('June 2026, some days missing €1,120.50');
+    await expect(reading).toContainText(/June 2026\s*€1,120\.50\s*some days missing/);
     await expect(pin).toHaveText('Jun');
     await page.mouse.move(at(2.5 / 7).x, at(0).y);
     await page.mouse.down();
@@ -245,6 +245,7 @@ test.describe('reading a chart', () => {
           ['Every state', 1, [300, 480]],
           ['Twelve months, money out and in', 2, [480]],
           ['Twenty-six weeks', 1, [480]],
+          ['A long first year with missing days', 1, [300, 480]],
         ] as const)
           for (const width of widths) {
             const part = bars(page, state);
@@ -261,6 +262,23 @@ test.describe('reading a chart', () => {
           }
       });
     });
+
+  test('the amount stands near a short name also when another period has missing days', async ({
+    page,
+  }) => {
+    await openCatalogue(page, {sections: ['period-bars']});
+    const part = bars(page, 'A long first year with missing days');
+    const reading = part.locator('[data-chart-reading]');
+    await slider(part).press('ArrowLeft');
+    await expect(reading).toContainText(/2021\s*€1,150\.00/);
+    await expect(reading).not.toContainText('some days missing');
+    const [name, amount] = (await readingPlaces(part))
+      .filter((place) => /^(name|amount)/.test(place))
+      .map((place) => Number(place.match(/(\d+), \d+$/)![1]));
+    expect(amount - name).toBeLessThan(130);
+    await slider(part).press('Home');
+    await expect(reading).toContainText(/1 – 31 Dec 2019\s*€310\.00\s*some days missing/);
+  });
 
   test('a pen held over a chart reads nothing until it touches it', async ({page}) => {
     await openCatalogue(page, {sections: ['period-bars']});

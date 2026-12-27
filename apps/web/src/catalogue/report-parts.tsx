@@ -294,6 +294,18 @@ const BARS: {
     }),
     by: 'year',
   },
+  {
+    state: 'A long first year with missing days',
+    bars: ['1 – 31 Dec 2019', '2020', '2021', '2022'].map((name, index) => ({
+      key: name,
+      tick: name.slice(-4),
+      name,
+      state: index === 0 ? 'partly-covered' : 'complete',
+      values: [31_000 + index * 42_000],
+      link,
+    })),
+    by: 'year',
+  },
   {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
   {
     state: 'Counts with a line of steps',

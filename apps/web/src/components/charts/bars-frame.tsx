@@ -15,13 +15,15 @@ import {
   type BarsLook,
   type BesideBars,
   type FiguresOfBar,
+  MISSING_DAYS,
   PERIODS,
   type PeriodBar,
   barShade,
   figuresOf,
+  hasMissingDays,
   isKnown,
   longestFigures,
-  nameOf,
+  nameBesideFigures,
   namesByWidth,
 } from './period-bar';
 import {ChartRoom} from './plot-frame';
@@ -147,7 +149,7 @@ function BarReading({
     <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
       <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
         <WidestLabel labels={namesByWidth(bars)} holdsHeight className='items-start'>
-          {bar && nameOf(bar)}
+          {bar && nameBesideFigures(bar)}
         </WidestLabel>{' '}
         {longestFigures(known, shown).map(({label, longest}, i, {length}) => (
           <span key={label} className='grid *:col-start-1 *:row-start-1'>
@@ -175,6 +177,11 @@ function BarReading({
             {!figures[i] && i === 0 && <span>No data</span>}
           </span>
         ))}
+        {bars.some(hasMissingDays) && (
+          <WidestLabel labels={[MISSING_DAYS]} holdsHeight>
+            {bar && hasMissingDays(bar) && MISSING_DAYS}
+          </WidestLabel>
+        )}
       </p>
       {link && (
         <TextLink ref={linkRef} {...link}>

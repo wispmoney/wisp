@@ -42,6 +42,8 @@ export type BarsLook = {
 };
 
 export const stateOf = (bar: PeriodBar) => (isKnown(bar) && STATE_WORDS[bar.state]) || undefined;
+export const MISSING_DAYS = STATE_WORDS['partly-covered'];
+export const hasMissingDays = ({state}: PeriodBar) => state === 'partly-covered';
 export const nameOf = (bar: PeriodBar) => [bar.name, stateOf(bar)].filter(Boolean).join(', ');
 
 export type FiguresOfBar = {
@@ -65,8 +67,9 @@ export function figuresOf(
   ].map(({label, value}) => ({label, words: wordsOf(value, currency)}));
 }
 
+export const nameBesideFigures = (bar: PeriodBar) => (hasMissingDays(bar) ? bar.name : nameOf(bar));
 export const namesByWidth = (bars: readonly PeriodBar[]) => [
-  ...new Set(bars.map((bar) => nameOf(bar).replace(/\d/g, '0'))),
+  ...new Set(bars.map((bar) => nameBesideFigures(bar).replace(/\d/g, '0'))),
 ];
 
 export const longestFigures = (
