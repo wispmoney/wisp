@@ -1,9 +1,11 @@
+import {useQuery} from '@tanstack/react-query';
 import type {ReactNode, RefObject} from 'react';
 
 import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
+import {pendingEmailQuery} from '../api/use-pending-email-change';
 import type {OpenedForm, SettingsFormName} from '../utils/settings-search';
 import {CreateTokenForm} from './access-tokens/create-token-form';
 import {EmailChangeForm} from './email-change/email-change-form';
@@ -50,7 +52,12 @@ const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
 
 function EmailChange() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
-  return currentAccount && <EmailChangeForm currentEmail={currentAccount.email} />;
+  const {data: waiting} = useQuery(pendingEmailQuery);
+  return (
+    currentAccount && (
+      <EmailChangeForm currentEmail={currentAccount.email} waitingEmail={waiting?.email} />
+    )
+  );
 }
 
 export function FormSheet({

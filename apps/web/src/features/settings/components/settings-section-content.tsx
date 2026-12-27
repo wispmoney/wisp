@@ -1,13 +1,11 @@
 import {useId} from 'react';
 
-import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {GroupHeading} from '@/components/shared/property-list';
 import {StickyHeading} from '@/components/shared/scrolling-group';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {ImportsSettings} from '@/features/file-import/components/imports-settings';
 import {InstallSetting} from '@/features/install/components/install-setting';
 import {NotificationSettings} from '@/features/notifications/components/notification-settings';
-import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import type {SettingsSectionKey} from '../sections';
@@ -16,40 +14,13 @@ import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';
 import {CategoryCounts} from './category-counts';
 import {DataExportSettings} from './data-export/data-export-settings';
-import {MonthStartRow} from './month-start-row';
 import {PlanSettings} from './plan-settings';
+import {ProfileSettings} from './profile-settings';
 import {SessionList} from './session/session-list';
 import {SignInSettings} from './sign-in-settings';
 import {TagSettings} from './tag-settings';
 import {ThemeSwitcher} from './theme-switcher';
-import {TimeZoneRow} from './time-zone-row';
-import {useOpenSettingsForm} from './use-settings-form';
 import {VibrationSetting} from './vibration-setting';
-
-function ProfileSettings() {
-  const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const openForm = useOpenSettingsForm();
-
-  if (!currentAccount) return null;
-
-  return (
-    <PropertyGroup>
-      <PropertyRow
-        label='Name'
-        value={currentAccount.name || 'Not set'}
-        onClick={({currentTarget}) => openForm({form: 'change-name'}, currentTarget)}
-      />
-      <PropertyRow
-        label='Email'
-        value={currentAccount.email}
-        onClick={({currentTarget}) => openForm({form: 'change-email'}, currentTarget)}
-      />
-      <TimeZoneRow timeZone={currentAccount.timeZone} />
-      <ReportingCurrencyRow />
-      <MonthStartRow saved={currentAccount.monthStartDay} />
-    </PropertyGroup>
-  );
-}
 
 function SecuritySettings() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});

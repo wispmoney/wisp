@@ -14,10 +14,10 @@ import {useReportingCurrency} from '../api/use-reporting-currency';
 
 const LABEL = 'Main currency';
 
-export function ReportingCurrencyRow({waits = false}: {waits?: boolean}) {
+export function ReportingCurrencyRow() {
   const {data: settings, isError, error} = useReportingCurrency();
   const {choose, isPending} = useChooseReportingCurrency();
-  if (waits || (!settings && !isError)) return <PropertyRow label={LABEL} loading />;
+  if (!settings && !isError) return <PropertyRow label={LABEL} loading />;
   if (!settings)
     return (
       <PropertyRow

@@ -18,8 +18,17 @@ import {useSettingsForm, useStepBack} from '../use-settings-form';
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}) {
+const EMPTY = {newEmail: '', currentPassword: '', twoFactorCode: ''};
+
+export function EmailChangeForm({
+  currentEmail,
+  waitingEmail = '',
+}: {
+  currentEmail: Account['email'];
+  waitingEmail?: string;
+}) {
   const {close, hold} = useSettingsForm();
+  const [startsFilled, setStartsFilled] = useState(waitingEmail !== '');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
   const twoFactorEnabled = useTwoFactorEnabled();
@@ -27,7 +36,7 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
   const form = useForm<EmailChangeDto>({
     resolver: zodResolver(emailChangeDtoSchema),
     mode: 'onSubmit',
-    defaultValues: {newEmail: '', currentPassword: ''},
+    defaultValues: {...EMPTY, newEmail: waitingEmail},
   });
   const failure = useFormFailure(EMAIL_CHANGE_FAILED, useWatch({control: form.control}));
 
@@ -55,7 +64,8 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
 
   const askAnotherEmail = () => {
     setSentTo(null);
-    form.reset();
+    setStartsFilled(false);
+    form.reset(EMPTY);
   };
   useStepBack(sentTo ? askAnotherEmail : undefined);
 
@@ -90,7 +100,7 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
           autoComplete='email'
           autoCorrect='off'
           spellCheck={false}
-          autoFocus
+          autoFocus={!startsFilled}
           busy={isPending}
           failure={{text: errors.newEmail?.message}}
         />
@@ -98,6 +108,7 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
           {...form.register('currentPassword')}
           label='Current password'
           autoComplete='current-password'
+          autoFocus={startsFilled}
           busy={isPending}
           failure={{
             text: errors.currentPassword?.message,

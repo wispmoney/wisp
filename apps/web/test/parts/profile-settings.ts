@@ -11,6 +11,9 @@ export function profileSettings(page: Page) {
   const newEmail = emailForm.getByRole('textbox', {name: 'New email'});
   const currentPassword = emailForm.getByRole('textbox', {name: 'Current password'});
   const sendLink = emailForm.getByRole('button', {name: 'Send verification link'});
+  const waitingEmail = settings
+    .getByRole('group')
+    .filter({hasText: /Waiting for confirmation|Offline|Couldn't cancel/});
   const timeZone = settings.getByRole('button', {name: /^Time zone /});
   return {
     name: changeName,
@@ -25,6 +28,8 @@ export function profileSettings(page: Page) {
     newEmail,
     currentPassword,
     sendLink,
+    waitingEmail,
+    cancelChange: waitingEmail.getByRole('button'),
     timeZone,
     async rename(value: string) {
       await changeName.click();
