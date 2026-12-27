@@ -88,7 +88,7 @@ export function SettingsScreen() {
             <>
               {back}
               <div className='mt-3 grid grid-cols-[minmax(--spacing(58),--spacing(70))_minmax(0,1fr)] items-start'>
-                <div className='sticky top-6 -ml-3 short:static'>
+                <div className='sticky top-page-top -ml-3 short:static'>
                   <ScrollArea
                     label='Settings'
                     isBesidePage
