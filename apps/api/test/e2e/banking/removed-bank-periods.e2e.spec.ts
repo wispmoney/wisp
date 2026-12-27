@@ -1,6 +1,8 @@
 import type {BankBalanceTrend, BankConnection, ScopedBankTransactionSummary} from '@wisp/contracts';
 import type TestAgent from 'supertest/lib/agent';
 
+import {addDays} from '@core/time/days';
+
 import {EXAMPLE_IBAN, camt053, statementOf} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {joinCandidates, requestJoin} from '../../utils/account-join';
@@ -186,6 +188,20 @@ describe('What a removed bank leaves on an account that is kept', () => {
 			'2020-10-01': null,
 			'2020-12-10': '1500.00',
 		});
+	});
+
+	it('names only the break missing when the bank linked again sends no balances and was synced every day before its first complete sync', async () => {
+		const {agent, ownerId, ...first} = await connectedBank({iban: EXAMPLE_IBAN});
+		await first.sync({...MARCH, booked: '500.00'});
+		await first.remove().expect(204);
+		const second = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
+		for (const on of Array.from({length: 10}, (_, index) => addDays('2020-09-01', index)))
+			await second.sync({on, payments: [[on, '-5.00']], brings: 'an unreadable payment too'});
+		await second.sync({on: '2020-09-11', payments: [['2020-09-11', '-5.00']]});
+
+		await joinOffered(agent);
+
+		expect(await missingIn2020(agent, '2020-09-12')).toEqual([['2020-03-02', '2020-08-31']]);
 	});
 
 	it('gives the periods back when the join is undone, and leaves an equal period the bank’s account had', async () => {
