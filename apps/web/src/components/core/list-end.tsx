@@ -1,4 +1,4 @@
-import {useEffect, useEffectEvent, useRef} from 'react';
+import {type ReactNode, useEffect, useEffectEvent, useRef} from 'react';
 
 import {overflowingScrollerOf} from '@/utils/scroller-of';
 
@@ -17,7 +17,7 @@ type ListEndProps = {
   pages: NextPages;
   loaded: number;
   noun: string;
-  cells?: boolean;
+  bones?: ReactNode;
   failure: string | null;
 };
 
@@ -65,7 +65,13 @@ export function LoadedListEnd({shown, total, onMore}: LoadedListEndProps) {
   );
 }
 
-export function ListEnd({pages, loaded, noun, cells, failure}: ListEndProps) {
+export function ListEnd({
+  pages,
+  loaded,
+  noun,
+  bones = <RowBones count={2} />,
+  failure,
+}: ListEndProps) {
   const {hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = pages;
   const waiting = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
   return (
@@ -73,7 +79,7 @@ export function ListEnd({pages, loaded, noun, cells, failure}: ListEndProps) {
       {hasNextPage && (
         <ListEdge shown={loaded} isWatched={waiting} onNear={() => void fetchNextPage()} />
       )}
-      {isFetchingNextPage && <RowBones count={2} cells={cells} />}
+      {isFetchingNextPage && bones}
       <p role='status' className='sr-only'>
         {isFetchingNextPage && `Loading more ${noun}`}
       </p>

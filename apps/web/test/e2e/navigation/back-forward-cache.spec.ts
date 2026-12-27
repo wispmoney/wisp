@@ -7,6 +7,7 @@ import {
   createVerifiedAccount,
   expect,
   logIn,
+  loginForm,
   profileSettings,
   settingsDialog,
   sidebar,
@@ -14,11 +15,14 @@ import {
 } from '../../fixtures';
 import {
   errorReply,
+  holdRequests,
   loseConnection,
   outsideService,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {documentRequests} from '../../utils/documents';
+import {readSavedData, serverSessionStatus} from '../../utils/saved-data';
 
 const profilePath = '/settings/profile';
 const elsewhere = 'https://elsewhere.example/';
@@ -210,6 +214,31 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
 
 const isLogout = isApi('/auth/logout');
 
+async function refuseToSaveLogout(page: Page) {
+  await page.evaluate(() => {
+    const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!.value as (
+      this: Storage,
+      key: string,
+      value: string,
+    ) => void;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === 'wisp-pending-logout') throw new DOMException('Full', 'QuotaExceededError');
+      original.call(this, key, value);
+    };
+  });
+}
+
+async function logInOnAnotherTab(context: BrowserContext, page: Page) {
+  const otherTab = await context.newPage();
+  await otherTab.goto('/login');
+  await expect(loginForm(otherTab).heading).toBeVisible();
+  const {email, password} = await createVerifiedAccount(page.request);
+  await loginForm(otherTab).submitWith(email, password);
+  await sidebar(otherTab).settings.click();
+  await expect(profileSettings(otherTab).email).toContainText(email);
+  return {otherTab, email};
+}
+
 for (const {failure, retryWithin, failLogouts} of [
   {
     failure: 'unreachable',
@@ -228,7 +257,7 @@ for (const {failure, retryWithin, failLogouts} of [
       }),
   },
 ] as const) {
-  test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}`, async ({
+  test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}, in every tab`, async ({
     context,
     page,
     freshAccount: firstAccount,
@@ -247,24 +276,18 @@ for (const {failure, retryWithin, failLogouts} of [
       if (reachable && request.method() === 'POST' && isLogout(new URL(request.url()))) logouts++;
     });
     await openProfile(page, firstAccount);
-    await page.evaluate(() => {
-      const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!.value as (
-        this: Storage,
-        key: string,
-        value: string,
-      ) => void;
-      Storage.prototype.setItem = function (key: string, value: string) {
-        if (key === 'wisp-pending-logout') throw new DOMException('Full', 'QuotaExceededError');
-        original.call(this, key, value);
-      };
-    });
+    await refuseToSaveLogout(page);
     await settingsDialog(page).logOutButton.click();
     await expect(page).toHaveURL(/\/login$/);
     await leaveWisp(page);
+    const secondAccount = await signInAsAnother(page);
+    const otherTab = await context.newPage();
+    await openProfile(otherTab, secondAccount);
 
     reachable = true;
     await page.goBack({waitUntil: 'commit'});
     await expect.poll(() => logouts, {timeout: retryWithin}).toBe(1);
+    await expect(otherTab).toHaveURL(/\/login$/);
     expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
       JSON.stringify(['visible']),
     );
@@ -272,3 +295,146 @@ for (const {failure, retryWithin, failLogouts} of [
     await expect(page.getByText(firstAccount.name)).toHaveCount(0);
   });
 }
+
+test('a restored page signs out at once and sends its unfinished logout again, while an earlier try is unanswered', async ({
+  context,
+  page,
+  freshAccount: firstAccount,
+}) => {
+  test.skip(
+    test.info().project.name !== 'chrome',
+    'Only a page the browser restores still holds a logout kept in memory.',
+  );
+  await recordRestores(context);
+  const releaseTry = await holdRequests(context, isLogout);
+  try {
+    await openProfile(page, firstAccount);
+    await refuseToSaveLogout(page);
+    await settingsDialog(page).logOutButton.click();
+    await expect.poll(() => releaseTry.held.length).toBe(1);
+    await leaveWisp(page);
+
+    await page.goBack({waitUntil: 'commit'});
+    await expect.poll(() => releaseTry.held.length).toBe(2);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText(firstAccount.name)).toHaveCount(0);
+    await expect.poll(() => readSavedData(page)).toBeNull();
+    expect(await serverSessionStatus(page)).toBe(200);
+  } finally {
+    releaseTry();
+  }
+  await expect.poll(() => serverSessionStatus(page)).toBe(401);
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
+    JSON.stringify(['visible']),
+  );
+  await nextFrames(page);
+  await expect(page.getByText("Couldn't confirm the logout")).toHaveCount(0);
+});
+
+test('a logout confirmed while Wisp was left leaves another tab, where someone else logged in since, as it was', async ({
+  context,
+  page,
+  freshAccount: firstAccount,
+}) => {
+  test.skip(
+    test.info().project.name !== 'chrome',
+    'Only a page the browser restores still holds a logout kept in memory.',
+  );
+  await recordRestores(context);
+  const releaseAnswer = await holdRequests(context, isLogout, {times: 1, serverFirst: true});
+  try {
+    await openProfile(page, firstAccount);
+    await refuseToSaveLogout(page);
+    await settingsDialog(page).logOutButton.click();
+    await expect.poll(() => releaseAnswer.held.length).toBe(1);
+    await leaveWisp(page);
+  } finally {
+    releaseAnswer();
+  }
+  await releaseAnswer.held[0].response();
+  const {otherTab, email} = await logInOnAnotherTab(context, page);
+
+  await page.goBack({waitUntil: 'commit'});
+  await expect(page).not.toHaveURL(profilePath);
+  await nextFrames(otherTab);
+  await expect(otherTab).toHaveURL(profilePath);
+  await expect(profileSettings(otherTab).email).toContainText(email);
+  await expect(page).toHaveURL('/');
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
+    JSON.stringify(['visible']),
+  );
+  expect(await serverSessionStatus(otherTab)).toBe(200);
+});
+
+test('a logout sent again on Back takes every tab to login, also one where someone else logged in since or that was reloaded before the answer', async ({
+  context,
+  page,
+  freshAccount: firstAccount,
+}) => {
+  test.skip(
+    test.info().project.name !== 'chrome',
+    'Only a page the browser restores still holds a logout kept in memory.',
+  );
+  const releaseAnswer = await holdRequests(context, isLogout, {times: 1, serverFirst: true});
+  let releaseNewTry = () => {};
+  let releaseOtherReads = () => {};
+  try {
+    await openProfile(page, firstAccount);
+    await refuseToSaveLogout(page);
+    await settingsDialog(page).logOutButton.click();
+    await expect.poll(() => releaseAnswer.held.length).toBe(1);
+    await leaveWisp(page);
+    const {otherTab, email} = await logInOnAnotherTab(context, page);
+    const newTry = await holdRequests(context, isLogout);
+    releaseNewTry = newTry;
+
+    await page.goBack({waitUntil: 'commit'});
+    await expect.poll(() => newTry.held.length).toBe(1);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(otherTab).toHaveURL(/\/login$/);
+
+    releaseOtherReads = await holdRequests(
+      otherTab,
+      (url) => url.origin === API_URL && url.pathname !== '/accounts/me',
+    );
+    await otherTab.goto(profilePath);
+    await expect(profileSettings(otherTab).email).toContainText(email);
+    await expect.poll(async () => JSON.stringify(await readSavedData(otherTab))).toContain(email);
+    newTry();
+    await expect(otherTab).toHaveURL(/\/login$/);
+    await expect.poll(() => readSavedData(otherTab)).toBeNull();
+    expect(await serverSessionStatus(otherTab)).toBe(401);
+  } finally {
+    releaseOtherReads();
+    releaseNewTry();
+    releaseAnswer();
+  }
+});
+
+test('a logout on its way when Wisp is left ends the session without Wisp being opened again', async ({
+  context,
+  page,
+  freshAccount: firstAccount,
+}) => {
+  test.skip(
+    test.info().project.name !== 'chrome',
+    'Only a page the browser keeps for Back can finish what it sent.',
+  );
+  await page.addInitScript(() =>
+    window.addEventListener('pagehide', () => localStorage.setItem('e2e:left', 'yes')),
+  );
+  const release = await holdRequests(context, isLogout);
+  try {
+    await openProfile(page, firstAccount);
+    await refuseToSaveLogout(page);
+    await settingsDialog(page).logOutButton.click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await leaveWisp(page);
+    await expect
+      .poll(async () => (await context.storageState()).origins.flatMap((o) => o.localStorage))
+      .toContainEqual({name: 'e2e:left', value: 'yes'});
+  } finally {
+    release();
+  }
+  await expect.poll(() => serverSessionStatus(page)).toBe(401);
+});

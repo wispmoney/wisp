@@ -26,6 +26,7 @@ const EXCEPTIONS = {
     'measured once a button on the page raises or shows it': ['Notices', 'Tooltip'],
   },
   shownBy: {
+    RowBones: ['RowShape', 'BoneGrid'],
     Layer: ['LayerHeader', 'PopupContent', 'ScrollArea data-popup-body'],
     Choice: ['Tick', 'ChoiceLabel', 'ChoiceEnd', 'ChosenCheck'],
     TextField: ['FieldFrame'],

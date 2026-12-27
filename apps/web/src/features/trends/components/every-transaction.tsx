@@ -2,9 +2,8 @@ import {ChevronRight} from 'lucide-react';
 
 import {LinkEnd, TextLink} from '@/components/core/button';
 import {periodDrill} from '@/features/banking/utils/drill-links';
+import {type ShownPeriod, nameInSentence} from '@/features/banking/utils/shown-period';
 import {useOpenerLinks} from '@/hooks/use-opener';
-
-import {type ShownPeriod, nameInSentence} from '../utils/shown-period';
 
 export function EveryTransaction({
   period,

@@ -4,7 +4,7 @@ import {type MouseEvent, useEffect, useRef} from 'react';
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {useKeepInEntry, useShownEntry} from './use-shown-entry';
+import {type Kept, useKeepInEntry, useShownEntry} from './use-shown-entry';
 
 type Opener = {part: string; name: string};
 
@@ -24,8 +24,8 @@ export type OpenerLink = PageLink & {
 export function useLeavePage() {
   const navigate = useNavigate();
   const keep = useKeepInEntry();
-  return (opener: Opener, next: NavigateOptions, search?: {day: string | undefined}) =>
-    void keep({search, state: {opener}}).then(() => navigate(next));
+  return (opener: Opener, next: NavigateOptions, kept?: Kept) =>
+    void keep({...kept, state: {...kept?.state, opener}}).then(() => navigate(next));
 }
 
 export function useOpenerLinks(part: string) {

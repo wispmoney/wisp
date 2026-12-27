@@ -35,12 +35,12 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Space and shape
 
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
-- Corners are rounder on phones and tighter on desktop.
+- Corners are rounder on phones than on desktop.
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
-- A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing, empty and failed states take its room.
+- A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Loading, missing, empty and failed states take its room.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px together with the state line's place above it, and a page adds none.
-- Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Two controls on one line may wrap or stack.
+- Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls on one line may wrap or stack.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. There the selection bar takes two rows up to 1210 px. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. The currency and time zone pickers keep their title.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, changeable property rows and fields grow.
@@ -94,12 +94,12 @@ A round mark starts a row and only decorates. One shared part draws each kind.
 
 ## Transactions
 
-A transaction looks the same wherever it appears: round mark, name, one quiet second line, amount on the right. One row component draws all of them.
+A transaction looks the same wherever it appears: round mark, name, one quiet second line, amount on the right. One row component draws all.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line under the first, and only that row grows.
-- A long list shows 50 rows, then 50 more whenever its end comes near, never a button for the rest, and no line marks its end. Only a preview that leads to a full page, as on Home, ends in a link. Back returns to the same rows and place.
+- A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview, as on Home, ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
-- On a phone, the note on payments left out of the totals ends the list, so it moves no row.
+- On a phone, the note on uncounted payments ends the list and moves no row.
 - Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip.
 - Picking starts in the three-dots menu, on a row's mark or by a long press. Then a press picks, not opens.
 - Details start with merchant, amount and date, then what can change, then the rest.
@@ -108,10 +108,10 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 ## Charts
 
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
-- Dragging along a chart reads it and changes nothing else; a separate action opens the transactions behind the point. The page scrolls under the finger. Arrow keys, Home and End read it too.
+- Dragging along a chart reads it; on Home, the period's figures follow. A separate action opens its transactions. The page scrolls under the finger. Arrow keys, Home and End read it.
 - Every chart has a table with the same figures and links.
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.
-- A balance's axis holds zero only when the balance comes near it.
+- A balance's axis holds zero only when near it.
 - Lines and round markers keep their thickness and shape at any size.
 - A chart that needs a sentence to explain it is wrong.
 - A payment calendar shows whole weeks in equal boxes from 38 px wide, below 1000 px without amounts. A pressed day narrows only the list.
@@ -120,9 +120,9 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 Every component and screen handles loading, refreshing, empty, no matches, failed, offline and long content.
 
-- **Loading** has the shape of what comes. A count or total that comes later has its room from the start, and the action beside it one place in every state. That room depends on the width and text size, never on the figures loaded so far. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, for 2 seconds at most, Home's and Trends' lower sections stay grey while notes on missing data may come, as do words beside the total, and Trends' tabs until known. Upcoming's days wait for its payments. Pages without data stay grey until file import is known, at most 1.8 seconds. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
+- **Loading** has the shape, places and sizes of what comes, in one grey. A count or total that comes later has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, for 2 seconds at most, Home's and Trends' lower sections stay grey while notes on missing data may come, as do words beside the total and Trends' tabs. Upcoming's days wait for its payments. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
-- **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size. A line in a row of fixed height only names what failed, without the reason.
+- **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the control that failed, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the whole form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. Nothing else moves the page. What doesn't fit beside a label goes below the field.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there can be pressed. For a field it is the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again". The longer text's room is always kept. It has the negative colour and an icon, and gives way on the next try, a change to what failed, or when the sheet reopens. If the sheet closed first, it is a message.

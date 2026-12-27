@@ -8,6 +8,7 @@ import {signedAmount} from '@/utils/format-currency';
 
 import {type ListedTransaction, useListedAmounts} from '../hooks/use-listed-amounts';
 import {dayName, dayTitle} from '../utils/lines';
+import {DatedRoom} from './dated-room';
 import {type RowPicking, TransactionRow} from './transaction-row';
 
 type TransactionListProps = {
@@ -55,21 +56,16 @@ export function TransactionList({
 
   if (!byDay)
     return (
-      <FigureRoom
-        as='column'
+      <DatedRoom
+        withYear={withYear}
         longest={longest}
         data-testid='bank-transaction-ledger'
-        className={cn(
-          withYear
-            ? '[--lead-width:var(--spacing-date-year)]'
-            : '[--lead-width:var(--spacing-date)]',
-          clearOfBar,
-        )}
+        className={clearOfBar}
       >
         <ul aria-label='Transactions' className={LIST}>
           {items.map(row)}
         </ul>
-      </FigureRoom>
+      </DatedRoom>
     );
 
   const days = new Map<string, ListedTransaction[]>();
