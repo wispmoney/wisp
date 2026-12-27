@@ -87,7 +87,9 @@ export function BankTransactionDetailsPanel({
   // Safari: resets the scroll of a hidden element.
   const returnScrollRef = useRef<{viewport: Element; top: number} | null>(null);
   const focusHeadingRef = useRef(false);
+  const isCorrecting = draft !== null && transaction !== undefined;
   useEffect(() => {
+    if (isCorrecting) return;
     if (historyMerchantId) {
       historyRef.current?.focus({preventScroll: true});
     } else if (focusHeadingRef.current) {
@@ -100,17 +102,15 @@ export function BankTransactionDetailsPanel({
       returnFocusRef.current?.focus({preventScroll: true});
       returnFocusRef.current = null;
     }
-  }, [historyMerchantId, transactionId]);
-  const openHistory = (merchantGroupId: string, from: HTMLElement) => {
+  }, [isCorrecting, historyMerchantId, transactionId]);
+  const returnTo = (from: HTMLElement | null) => {
     returnFocusRef.current = from;
-    const viewport = from.closest('[data-radix-scroll-area-viewport]');
-    returnScrollRef.current = viewport && {viewport, top: viewport.scrollTop};
-    setHistoryMerchantId(merchantGroupId);
+    const viewport = from?.closest('[data-radix-scroll-area-viewport]');
+    returnScrollRef.current = viewport ? {viewport, top: viewport.scrollTop} : null;
   };
-  const dropHistory = () => {
-    returnFocusRef.current = null;
-    returnScrollRef.current = null;
-    showTransaction();
+  const openHistory = (merchantGroupId: string, from: HTMLElement) => {
+    returnTo(from);
+    setHistoryMerchantId(merchantGroupId);
   };
   const openFromMerchant = (picked: string, event: MouseEvent) => {
     if (!onOpenTransaction || opensNewTab(event)) return;
@@ -121,8 +121,9 @@ export function BankTransactionDetailsPanel({
     focusHeadingRef.current = true;
     onOpenTransaction(picked);
   };
-  const startDraft = (next: CategoryDraft) => {
-    dropHistory();
+  const startDraft = (next: CategoryDraft, from: HTMLElement | null) => {
+    returnTo(from);
+    showTransaction();
     setDraft(next);
   };
 
@@ -142,17 +143,7 @@ export function BankTransactionDetailsPanel({
     transaction !== undefined &&
     formatCurrency(Number(transaction.amount), transaction.currency).length > 12;
 
-  if (draft && transaction) {
-    return (
-      <BankTransactionCategoryImpactStep
-        transaction={transaction}
-        draft={draft}
-        onSaved={() => setDraft(null)}
-        onCancel={() => setDraft(null)}
-      />
-    );
-  }
-
+  const inStep = isCorrecting || historyMerchantId !== null;
   const pinnedPlace = onPaper ? 'beside' : 'pinned';
   const place = pinClose ? pinnedPlace : 'sheet';
   const closeButton = (
@@ -217,12 +208,12 @@ export function BankTransactionDetailsPanel({
           onOpenTransaction(picked);
         }}
       >
-        {pinClose && !historyMerchantId && closeButton}
-        {pinClose && !historyMerchantId && backButton}
+        {pinClose && !inStep && closeButton}
+        {pinClose && !inStep && backButton}
         <ScrollArea
           key={transactionId}
           type='auto'
-          hidden={historyMerchantId !== null}
+          hidden={inStep}
           className={SCROLL_AREA}
           aria-busy={isPending || isFetching}
         >
@@ -266,6 +257,14 @@ export function BankTransactionDetailsPanel({
             {detailsBody()}
           </div>
         </ScrollArea>
+        {isCorrecting && (
+          <BankTransactionCategoryImpactStep
+            transaction={transaction}
+            draft={draft}
+            onSaved={() => setDraft(null)}
+            onCancel={() => setDraft(null)}
+          />
+        )}
         {historyMerchantId && (
           <MerchantStep
             ref={historyRef}

@@ -6,7 +6,9 @@ export type CategoryDraft = {
   impact: BankTransactionCategoryImpact;
 };
 
-export const CategoryDraftContext = createContext<((draft: CategoryDraft) => void) | null>(null);
+export const CategoryDraftContext = createContext<
+  ((draft: CategoryDraft, from: HTMLElement | null) => void) | null
+>(null);
 
 export function useStartCategoryDraft() {
   const start = useContext(CategoryDraftContext);
