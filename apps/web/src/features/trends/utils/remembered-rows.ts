@@ -7,8 +7,6 @@ const FIRST = {
   merchants: 10,
   tags: 0,
   tagRows: 3,
-  oneOffs: 3,
-  changes: 0,
   moneyFlow: 320,
 };
 

@@ -32,7 +32,7 @@ for (const [size, viewport] of Object.entries(SIZES))
       const [previous, next] = [button(page, 'Previous period'), button(page, 'Next period')];
 
       await expect(tab('Month')).toHaveAttribute('aria-selected', 'true');
-      await expect(layer(page)).toContainText('So far, through 12 Oct');
+      await expect(layer(page)).toContainText('So far, to 12 Oct');
       await expect(next).toBeDisabled();
       await expect(button(page, 'Show 1 – 31 Oct')).toBeVisible();
 
@@ -151,18 +151,17 @@ for (const [size, viewport] of Object.entries(SIZES))
       await expect(chosen).toHaveText('every account');
     });
 
-    test('Select all and Clear are there while they can do something, keep their place and hand over the focus', async ({
+    test('one button selects all accounts or clears them, stays where it is and keeps the focus', async ({
       page,
     }) => {
       await openCatalogue(page, {sections: ['report-scope']});
       await button(page, 'Choose accounts').click();
       const account = (name: RegExp) => layer(page).getByRole('button', {name});
       const [daily, savings] = [account(/^Daily account/), account(/^Savings account/)];
-      await savings.click();
       const [selectAll, clear] = [button(page, 'Select all'), button(page, 'Clear')];
       const places = () =>
         layer(page)
-          .getByRole('button', {includeHidden: true})
+          .getByRole('button')
           .evaluateAll((all) =>
             all.map((one) => {
               const {x, y, width} = one.getBoundingClientRect();
@@ -172,13 +171,14 @@ for (const [size, viewport] of Object.entries(SIZES))
       await animationsSettled(layer(page));
       const before = await places();
       await expect(clear).toBeVisible();
+      await expect(selectAll).toHaveCount(0);
+      await savings.click();
+      await expect(clear).toHaveCount(0);
       await selectAll.click();
       await expect(savings).toHaveAttribute('aria-pressed', 'true');
-      await expect(selectAll).toBeHidden();
       await expect(clear).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(button(page, 'Show 0 accounts')).toBeDisabled();
-      await expect(clear).toBeHidden();
       await expect(selectAll).toBeFocused();
       expect(await places()).toEqual(before);
       await daily.click();

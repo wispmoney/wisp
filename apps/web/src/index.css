@@ -965,6 +965,11 @@
   }
 }
 
+@utility clip-room {
+  overflow: clip;
+  overflow-clip-margin: 1px;
+}
+
 @utility figure {
   --figure-ems: max(
     1,

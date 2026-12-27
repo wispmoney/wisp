@@ -97,6 +97,7 @@ A round mark starts a row and only decorates. One shared part draws each kind.
 A transaction looks the same wherever it appears: round mark, name, one quiet second line, amount on the right. One row component draws all of them.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line under the first, and only that row grows.
+- A long list shows 50 rows, then 50 more whenever its end comes near, never a button for the rest, and no line marks its end. Only a preview that leads to a full page, as on Home, ends in a link. Back returns to the same rows and place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On a phone, the note on payments left out of the totals ends the list, so it moves no row.
 - Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip.

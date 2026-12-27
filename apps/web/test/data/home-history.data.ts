@@ -14,8 +14,6 @@ import type {
   MerchantGroupsResponse,
   MerchantRankingItem,
   PeriodCoverage,
-  RecurringChange,
-  RecurringChanges,
   RecurringSeries,
   RecurringSeriesLine,
   ScopedBankBalanceTrend,
@@ -23,7 +21,6 @@ import type {
   ScopedBankTransactionBreakdownPeriod,
   ScopedBankTransactionCashFlow,
   ScopedMerchantRanking,
-  ScopedOneOffPurchases,
   ScopedPeriodSpending,
   ScopedRecurringSeriesLists,
   ScopedSpendingPace,
@@ -741,35 +738,11 @@ export const seriesLine = (key: string, name: string, amount: string): Recurring
   merchantLogoUrl: null,
 });
 
-export const oneOffPurchase = (id: string, values: Partial<BankTransaction>): BankTransaction => ({
+const oneOffPurchase = (id: string, values: Partial<BankTransaction>): BankTransaction => ({
   ...monthTransactions('2026-11', 1).transactions[0],
   id: `00000000-0000-4000-8000-0000000009${id}`,
   ...values,
 });
-
-export async function mockPeriodLists(
-  page: Page,
-  {
-    purchases = () => [],
-    changes = () => [],
-  }: {
-    purchases?: (interval: ScopedOneOffPurchases['interval'], period: string) => BankTransaction[];
-    changes?: (month: string) => RecurringChange[];
-  },
-) {
-  await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
-    const {interval, period: start} = askedPeriod(params(route));
-    return fulfillJson<ScopedOneOffPurchases>(route, {
-      ...{baseCurrency: 'EUR', interval, start, end: start, through: start},
-      purchases: purchases(interval, start),
-      scope: homeScope(start, start),
-    });
-  });
-  await page.route('**/recurring-series/changes?**', (route) => {
-    const month = askedPeriod(params(route)).period.slice(0, 7);
-    return fulfillJson<RecurringChanges>(route, {month, changes: changes(month)});
-  });
-}
 
 export function homeStandsOut(): ScopedStandsOut {
   return {

@@ -7,3 +7,13 @@ export function scrollerOf(element: HTMLElement) {
   const popup = nearest?.closest<HTMLElement>('[data-popup-content]');
   return popup && scrolls(popup) ? popup : nearest;
 }
+
+export function overflowingScrollerOf(element: HTMLElement) {
+  let scroller = scrollerOf(element);
+  while (scroller && scroller.scrollHeight <= scroller.clientHeight + 1) {
+    const outer = scrollerOf(scroller);
+    if (!outer) break;
+    scroller = outer;
+  }
+  return scroller;
+}
