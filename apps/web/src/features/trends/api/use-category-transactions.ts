@@ -1,5 +1,5 @@
 import {queryOptions, useQuery} from '@tanstack/react-query';
-import type {BankTransactionsResponse} from '@wisp/contracts';
+import type {BANK_TRANSACTION_PAGE_SIZE_OPTIONS, BankTransactionsResponse} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {appendBankTransactionFilterParams} from '@/features/banking/api/bank-transaction-filter-params';
@@ -19,12 +19,14 @@ export const useCategoryTransactions = (filters: BankTransactionFilterParams) =>
     pageSize: ROWS_AT_ONCE,
   });
 
+const FEWEST_ROWS = 5 satisfies (typeof BANK_TRANSACTION_PAGE_SIZE_OPTIONS)[number];
+
 const uncountedQuery = (filters: BankTransactionFilterParams) =>
   queryOptions({
     queryKey: dashboardQueryKeys.uncountedInCategory(filters),
     queryFn: () => {
       const params = paramsOf(filters);
-      params.set('pagination[pageSize]', '1');
+      params.set('pagination[pageSize]', String(FEWEST_ROWS));
       return api.get<BankTransactionsResponse>(`/bank-transactions?${params}`);
     },
     ...FRESHNESS,

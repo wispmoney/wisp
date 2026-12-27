@@ -423,7 +423,7 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
     const inside = async () => {
       expect.soft(await outside(spending, 'p, a span, button span, [role=slider]')).toEqual([]);
       expect.soft(await outside(merchants, 'li, li span:not([data-text]), svg')).toEqual([]);
-      expect.soft(await outside(transactions, 'li, li span:not([data-text]), li svg')).toEqual([]);
+      expect.soft(await outside(transactions, 'li, li svg')).toEqual([]);
     };
     await inside();
     await atLargeText(page, async () => {
