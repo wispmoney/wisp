@@ -644,8 +644,8 @@ for (const width of [320, 390, 1280]) {
       ).toEqual([]);
     });
 
-    for (const [at, sections] of sectionsBy(HALF).entries())
-      test(`half ${at + 1} of the sections: option rows, property rows that can be changed and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse`, async ({
+    for (const sections of sectionsBy(HALF))
+      test(`${sections.join(', ')}: option rows, property rows that can be changed and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse`, async ({
         page,
         browser,
       }) => {

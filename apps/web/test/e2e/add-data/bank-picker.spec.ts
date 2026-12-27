@@ -299,7 +299,7 @@ test.describe('the bank picker in Add data', () => {
     ]);
     await expect(files.checkHeading).toBeVisible();
     await files.confirm();
-    await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     const form = {files: ['rabobank.xml'], fields: {bankId: RABOBANK.id}};
     expect(sent.previews.map(sentForm)).toEqual([form]);
     expect(sent.uploads.map(sentForm)).toMatchObject([form]);

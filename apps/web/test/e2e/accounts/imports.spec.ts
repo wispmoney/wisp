@@ -103,13 +103,11 @@ test.describe('imports in Settings and on Accounts', () => {
     ]);
 
     await rows.first().click();
-    const summary = addDataPage(page).showing('Imported 2 files');
+    const summary = addDataPage(page).showing('Statements imported');
     const wentTo = summary.getByRole('list', {name: 'Went to'}).getByRole('listitem');
     await expect(wentTo).toHaveCount(2);
-    await expect(wentTo.nth(0).getByTestId('bank-logo')).toBeVisible();
     await expect(wentTo.nth(0)).toContainText('Example Current');
     await expect(wentTo.nth(1)).toContainText('New account · EUR · Unknown bank');
-    await expect(wentTo.nth(1).getByTestId('bank-logo')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await addDataPage(page).leave();
   });
@@ -139,17 +137,22 @@ test.describe('imports in Settings and on Accounts', () => {
     const rows = importRows(page);
     await expect(rows).toHaveCount(3);
     await rows.first().click();
-    const summary = addDataPage(page).showing('Imported 2 files');
+    const summary = addDataPage(page).showing('Statements imported');
     await summary.getByRole('button', {name: 'Remove import'}).click();
     const confirm = addDataPage(page).showing('Remove this import?');
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(
-      'This removes the 5 transactions it added. Any that bank sync has picked up since then are kept.',
+      'This removes the 5 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
     );
+    await expect(
+      confirm.getByRole('list', {name: 'Removed too'}).getByRole('listitem'),
+    ).toHaveCount(1);
     await confirm.getByRole('button', {name: 'Remove import'}).click();
-    await expect(page.getByText("Couldn't remove the import")).toBeVisible();
-    await expect(confirm).toBeVisible();
-    await confirm.getByRole('button', {name: 'Remove import'}).click();
+    const again = confirm.getByRole('button', {name: 'Try again'});
+    await expect(confirm.getByText("Couldn't remove the import. Try again.")).toBeVisible();
+    await expect(again).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await again.click();
     await expect(page.getByText('Import removed')).toBeVisible();
     await expect(confirm).toBeHidden();
     await expect(rows).toHaveCount(2);
@@ -167,7 +170,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await page.goto('/settings/data');
     await importRows(page).first().click();
     await addDataPage(page)
-      .showing('Imported 1 file')
+      .showing('Statement imported')
       .getByRole('button', {name: 'Remove import'})
       .click();
     const removed = await page.request.delete(`${API_URL}/bank-imports/${gone.id}`, {
@@ -227,9 +230,9 @@ test.describe('imports in Settings and on Accounts', () => {
 
     await importRows(page).click();
     await addDataPage(page)
-      .root.getByRole('button', {name: 'Review 2 possible duplicates'})
+      .root.getByRole('button', {name: /^2 possible duplicates/})
       .click();
-    await expect(addDataPage(page).heading('Review 2 possible duplicates')).toBeVisible();
+    await expect(addDataPage(page).heading('Is this the same payment?')).toBeVisible();
   });
 
   test("an import's summary opens the account it went to and closes", async ({
@@ -244,13 +247,13 @@ test.describe('imports in Settings and on Accounts', () => {
     await importRows(page).click();
     const dialog = addDataPage(page).root;
     const account = dialog.getByRole('list', {name: 'Went to'}).getByRole('link');
-    const name = (await account.textContent())!;
+    const [name] = (await account.innerText()).split('\n');
     await account.click();
     await expect(page).toHaveURL(/\/accounts\?accountId=[\w-]+$/);
     await expect(accountsPage(page).panel.getByRole('heading', {name})).toBeVisible();
     await expect(dialog).toBeHidden();
     await page.goBack();
-    await expect(addDataPage(page).heading('Imported 1 file')).toBeVisible();
+    await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
   });
 
   test("each import's summary opens with its own lists folded", async ({page, bankData}) => {
@@ -305,7 +308,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await page.goto('/settings/data');
 
     await importRows(page).filter({hasText: '1 file · 1 new'}).click();
-    const summary = addDataPage(page).showing('Imported 1 file');
+    const summary = addDataPage(page).showing('Statement imported');
     await expect(summary).toBeVisible();
     const removed = await page.request.delete(`${API_URL}/bank-imports/${id}`, {
       headers: APP_ORIGIN_HEADERS,

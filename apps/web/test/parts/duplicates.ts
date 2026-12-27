@@ -1,0 +1,32 @@
+import type {Page} from '@playwright/test';
+
+import {addDataPage} from './add-data-page';
+
+export function duplicates(page: Page) {
+  const {root, heading} = addDataPage(page);
+  return {
+    question: heading('Is this the same payment?'),
+    inFile: root.getByRole('group', {name: /^In the file/}),
+    place: root.getByText(/^[\d,]+ of [\d,]+$/),
+    matches: root.getByRole('radio'),
+    match: (name: string | RegExp) => root.getByRole('radio', {name}),
+    same: root.getByRole('button', {name: "It's this one"}),
+    separate: root.getByRole('button', {name: /^(Add separately|Keep both|Keep it)$/}),
+    previous: root.getByRole('button', {name: 'Previous'}),
+    later: root.getByRole('button', {name: 'Check later'}),
+    saving: heading('Save your answers'),
+    answers: root.getByRole('list', {name: 'Your answers'}).getByRole('listitem'),
+    save: root.getByRole('button', {name: /^(Save( \d+)? answers?|Saving…|Try again)$/}),
+    matchesFold: root.getByRole('button', {name: /^Your matches/}),
+    decided: root.getByRole('list', {name: 'Your matches'}).getByRole('listitem'),
+    async open(count: number) {
+      await page
+        .getByRole('region', {name: 'Imports'})
+        .getByRole('button', {name: /files? ·/})
+        .filter({hasText: 'possible duplicate'})
+        .click();
+      await root.getByRole('button', {name: new RegExp(`^${count} possible duplicates?`)}).click();
+      await heading('Is this the same payment?').waitFor();
+    },
+  };
+}

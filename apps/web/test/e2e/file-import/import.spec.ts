@@ -265,24 +265,21 @@ test.describe('importing statement files', () => {
       release();
     }
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 3 files'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
     for (const [label, value] of [
-      ['New transactions', '3'],
+      ['New', '3'],
       ['Already in Wisp', '1'],
       ['Possible duplicates', '1'],
     ])
       await expect(files.fact(label)).toContainText(value);
-    await expect(files.fact('Possible duplicates').getByText('1', {exact: true})).toHaveClass(
-      /text-warning/,
-    );
-    await expect(dialog.getByRole('definition').filter({hasText: RANGE})).toBeVisible();
+    await expect(dialog.getByText(RANGE)).toBeVisible();
     await expect(files.wentTo).toHaveCount(1);
     await expect(files.wentTo).toContainText('Example everyday account');
     await expect(files.wentTo).toContainText('Current account · EUR · Example Bank');
-    await expect(dialog.getByRole('button', {name: 'Review 1 possible duplicate'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: /^1 possible duplicate/})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Remove import'})).toBeVisible();
-    await expect(dialog.getByRole('region', {name: 'Balances'})).toHaveCount(0);
-    await expect(dialog.getByText(/^Balance of/)).toHaveCount(0);
+    await expect(files.balance).toHaveCount(0);
+    await expect(files.reminder).toHaveCount(0);
     expect(sent.uploads.map(sentForm)).toMatchObject([
       {
         files: ['statement-may.xml', 'statement-june.xml', 'statement-july.xml'],
@@ -317,7 +314,7 @@ test.describe('importing statement files', () => {
     ).toBeVisible();
     await expect(files.sheet.getByText(/^1 transaction · /)).toBeVisible();
     await files.sheet.getByRole('button', {name: 'Import this file'}).click();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
   });
 
   test("Settings › Data lists an import with its account's name, the day and its possible duplicates", async ({
@@ -352,14 +349,12 @@ test.describe('importing statement files', () => {
     await files.fileInput.setInputFiles([MAY, JUNE]);
     await files.confirm();
 
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
-    for (const [label, value] of [
-      ['New transactions', 'None'],
-      ['Already in Wisp', '4'],
-    ])
-      await expect(files.fact(label)).toContainText(value);
+    await expect(files.sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
+    await expect(
+      files.sheet.getByText('Nothing new, 4 transactions already in Wisp'),
+    ).toBeVisible();
+    await expect(files.sheet.getByRole('term')).toHaveCount(0);
     await expect(files.sheet.getByRole('button', {name: /possible duplicate/})).toHaveCount(0);
-    await expect(files.done).toHaveCSS('background-color', await bgOf(page, 'bg-primary'));
   });
 
   test('names where statements leave out transactions, with the days and what they add up to', async ({
@@ -389,28 +384,17 @@ test.describe('importing statement files', () => {
     ]);
     await files.confirm();
 
-    const gaps = files.sheet.getByRole('note', {name: 'No statement for some days'});
+    const gaps = files.sheet.getByRole('region', {name: 'No statement for some days'});
     await expect(gaps).toContainText(
       "Your statements don't cover these days, so their transactions aren't in Wisp. The balances before and after show what they add up to.",
     );
     await expect(gaps.getByRole('listitem')).toHaveText([
       /^2 Mar – 10 Mar 2026\s*-€75\.00 not in Wisp$/,
     ]);
-    await expect(files.sheet.getByText('New transactions')).toBeVisible();
+    await expect(files.sheet.getByText('2 transactions', {exact: true})).toBeVisible();
 
     await gaps.getByRole('button', {name: 'Import a statement'}).click();
-    await expect(files.fact('New transactions')).toBeHidden();
+    await expect(gaps).toBeHidden();
     await expect(files.fileInput).toBeAttached();
   });
 });
-
-async function bgOf(page: Page, className: string) {
-  return page.evaluate((name) => {
-    const probe = document.createElement('span');
-    probe.className = name;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return color;
-  }, className);
-}

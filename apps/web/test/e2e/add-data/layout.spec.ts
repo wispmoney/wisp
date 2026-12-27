@@ -338,7 +338,7 @@ test.describe('Add data', () => {
       } finally {
         release();
       }
-      await expect(heading('Imported 1 file')).toBeVisible();
+      await expect(heading('Statement imported')).toBeVisible();
       await expectWhole(page);
       await root.getByRole('button', {name: /possible duplicate/}).click();
       await expect(root.getByText(LONG_ACCOUNT).first()).toBeVisible();

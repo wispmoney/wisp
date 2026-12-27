@@ -1,55 +1,63 @@
 import type {BankImportSummary} from '@wisp/contracts';
+import {Check} from 'lucide-react';
+import {useEffect} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
-import {Button} from '@/components/ui/button';
+import {Button} from '@/components/core/button';
+import {CountStrip} from '@/components/core/count-strip';
+import {FailingLine} from '@/components/core/gives-way';
+import {Mark} from '@/components/core/mark';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {useMounted} from '@/hooks/use-mounted';
 
-import {possibleDuplicates, summaryTitle} from '../utils/import-format';
+import {formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
+import {countsIn} from '../utils/preview-counts';
 import {ImportFrame} from './import-frame';
 import {ImportSummaryBody} from './import-summary';
 import {type ImportStep} from './use-file-import';
-import {useRemoveImport} from './use-remove-import';
+import {REMOVE_FAILED, useRemoveImport} from './use-remove-import';
 
 export function SummaryStep({
   summary,
+  originName,
   onStep,
   onImport,
   onClose,
 }: {
   summary: BankImportSummary;
+  originName: string;
   onStep: (step: ImportStep) => void;
   onImport: () => void;
   onClose: () => void;
 }) {
-  const review = summary.rowsDoubtful > 0;
+  const counts = countsIn({...summary, rowsNotInBank: 0});
+  const range = formatDateRange(summary.dateFrom, summary.dateTo);
   return (
     <ImportFrame
       title={summaryTitle(summary)}
-      body={<ImportSummaryBody key={summary.id} summary={summary} onImport={onImport} />}
-      footer={
+      art={<Mark size='way' tone='var(--color-positive)' icon={<Check />} />}
+      description={
         <>
-          <Button
-            variant='destructiveGhost'
-            onClick={() => onStep({kind: 'remove', summary})}
-            className='order-3 wide:order-1 wide:mr-auto wide:-ml-4'
-          >
+          {counts.length < 2 && <span className='block'>{summaryLine(summary)}</span>}
+          {range && <span className='block tabular-nums'>{range}</span>}
+        </>
+      }
+      side={counts.length > 1 && <CountStrip counts={counts} />}
+      body={
+        <ImportSummaryBody
+          key={summary.id}
+          summary={summary}
+          onReview={() => onStep({kind: 'review', summary, at: 1, answers: {}})}
+          onImport={onImport}
+        />
+      }
+      foot={
+        <>
+          <Button onClick={onClose}>
+            {originName === 'Home' ? 'Go to Home' : `Back to ${originName}`}
+          </Button>
+          <Button variant='text' onClick={() => onStep({kind: 'remove', summary})}>
             Remove import
           </Button>
-          <Button
-            variant={review ? 'outline' : 'default'}
-            onClick={onClose}
-            className='order-2 wide:order-2'
-          >
-            Done
-          </Button>
-          {review && (
-            <Button
-              onClick={() => onStep({kind: 'review', summary, count: summary.rowsDoubtful})}
-              className='order-1 wide:order-3'
-            >
-              Review {possibleDuplicates(summary.rowsDoubtful)}
-            </Button>
-          )}
         </>
       }
     />
@@ -65,32 +73,62 @@ export function RemoveStep({
   onCancel: () => void;
   onRemoved: () => void;
 }) {
-  const {remove, describe, isPending} = useRemoveImport();
+  const {remove, describe, removedWith, isPending} = useRemoveImport();
   const isHere = useMounted();
+  const failure = useFailureReport(REMOVE_FAILED);
+  const {trackShown} = failure;
+  useEffect(() => trackShown(true), [trackShown]);
+  const {accounts, reminder} = removedWith(summary);
+
+  const confirm = async () => {
+    const report = failure.attempt();
+    try {
+      const tell = await remove(summary);
+      if (isHere.current) onRemoved();
+      tell();
+    } catch (error) {
+      report(error);
+    }
+  };
+
   return (
     <ImportFrame
       title='Remove this import?'
       description={describe(summary)}
-      body={null}
-      footer={
+      body={
+        accounts.length > 0 && (
+          <>
+            <ul aria-label='Removed too' className='divide-y divide-rule'>
+              {accounts.map(({id, name}) => (
+                <li key={id} className='flex items-baseline justify-between gap-4 py-3.5'>
+                  <span className='min-w-0 text-row wrap-anywhere text-ink'>{name}</span>
+                  <span className='shrink-0 text-detail text-ink-soft'>Removed too</span>
+                </li>
+              ))}
+            </ul>
+            {reminder && <p className='pt-3 text-copy text-ink-quiet'>{reminder}</p>}
+          </>
+        )
+      }
+      foot={
         <>
           <Button
-            variant='outline'
-            onClick={onCancel}
-            disabled={isPending}
-            className='order-2 wide:order-1'
+            variant='negative'
+            busy={isPending}
+            busyLabel='Removing…'
+            failed={failure.failed}
+            onClick={() => void confirm()}
           >
-            Cancel
+            Remove import
           </Button>
-          <Button
-            variant='destructive'
-            disabled={isPending}
-            onClick={() =>
-              void remove(summary).then((removed) => removed && isHere.current && onRemoved())
-            }
-            className='order-1 wide:order-2'
-          >
-            {isPending ? <PendingLabel>Removing…</PendingLabel> : 'Remove import'}
+          <div className='w-full text-center text-detail text-balance text-ink-quiet'>
+            <FailingLine failure={failure.inPlace}>
+              This can&apos;t be undone, but you can import{' '}
+              {summary.filesCount === 1 ? 'the file' : 'the files'} again.
+            </FailingLine>
+          </div>
+          <Button variant='text' locked={isPending} onClick={onCancel}>
+            Keep import
           </Button>
         </>
       }

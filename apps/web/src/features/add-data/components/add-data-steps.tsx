@@ -181,7 +181,13 @@ export function AddDataSteps({
 
   const shownStep = () => {
     if (isImportAddress(search))
-      return <FileImportSteps controller={fileImport} followsBanks={before === BANKS} />;
+      return (
+        <FileImportSteps
+          controller={fileImport}
+          followsBanks={before === BANKS}
+          originName={originName}
+        />
+      );
     if (search.step === 'history')
       return (
         <ImportHistory

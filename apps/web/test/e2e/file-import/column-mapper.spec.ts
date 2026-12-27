@@ -141,7 +141,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Looks right'}).click();
     await importFound(dialog);
 
-    await expect(toasts(page)).toContainText('Imported 2 files');
+    await expect(toasts(page)).toContainText('Statements imported');
     expect(api.confirms).toEqual([{bankName: 'ING'}]);
     expect(api.banksReads).toBe(1);
     expect([...api.previews, ...api.uploads].map((request) => sentForm(request).files)).toEqual([
@@ -276,7 +276,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await confirm.click();
     await importFound(dialog);
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(api.confirms).toEqual([
       {bankName: 'Revolut', currency: 'EUR'},
       {bankName: 'Example Savings Bank', currency: 'GBP'},
@@ -299,7 +299,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     await confirm.click();
     await importFound(dialog);
-    await expect(toasts(page)).toContainText('Imported 2 files');
+    await expect(toasts(page)).toContainText('Statements imported');
   });
 
   test("a failed load of the owner's banks says so in the picker's place, and Try again brings the picker back", async ({
@@ -378,7 +378,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Looks right'}).click();
     await importFound(dialog);
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(api.confirms).toEqual([{bankName: 'ING'}]);
   });
 

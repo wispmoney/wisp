@@ -4,6 +4,7 @@ import type {
   BankAccount,
   BankConnection,
   BankImportBanks,
+  BankImportDecidedRow,
   BankImportDoubtfulRow,
   BankImportError,
   BankImportLayout,
@@ -227,12 +228,20 @@ export async function mockFileImport(
     uploads.shift();
     await answer(route, api);
   });
+  const decided: BankImportDecidedRow[] = [];
   await page.route(`${API_URL}/bank-imports/*/doubtful-rows`, (route) =>
-    fulfillJson<BankImportDoubtfulRow[]>(route, doubtfulRows),
+    fulfillJson<BankImportDoubtfulRow[]>(
+      route,
+      doubtfulRows.filter(({id}) => !decided.some((row) => row.id === id)),
+    ),
   );
   await page.route(`${API_URL}/bank-imports/*/doubtful-rows/*/resolve`, (route) => {
     const request = route.request().postDataJSON() as ResolveBankImportDoubtfulRowRequest;
     api.resolves.push(request);
+    const rowId = new URL(route.request().url()).pathname.split('/').slice(-2)[0];
+    const {id, bankAccountId, row, candidates} = doubtfulRows.find((one) => one.id === rowId)!;
+    const transaction = candidates.find((one) => one.id === request.transactionId) ?? null;
+    decided.push({id, bankAccountId, row, decision: request.decision, transaction});
     const [current] = api.imports;
     const next = {
       ...current,
@@ -243,6 +252,9 @@ export async function mockFileImport(
     api.imports = [next, ...api.imports.slice(1)];
     return fulfillJson<BankImportSummary>(route, next);
   });
+  await page.route(`${API_URL}/bank-imports/*/decided-rows`, (route) =>
+    fulfillJson<BankImportDecidedRow[]>(route, decided),
+  );
   await page.route(`${API_URL}/bank-imports/*/never-sent-rows`, (route) => {
     api.neverSentReads += 1;
     return fulfillJson<BankImportNeverSentRow[]>(

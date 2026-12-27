@@ -1,235 +1,74 @@
-import {Link} from '@tanstack/react-router';
-import {type BankImportSummary, UNKNOWN_BANK} from '@wisp/contracts';
-import {ChevronRight, FileWarning} from 'lucide-react';
+import type {BankImportSummary} from '@wisp/contracts';
+import {CopyCheck} from 'lucide-react';
 import {useState} from 'react';
 
-import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
-import {Button} from '@/components/ui/button';
-import {type BankLogos, bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
-import {
-  ACCOUNT_TILE,
-  AccountTypeIcon,
-  ImportedFilesTile,
-} from '@/features/banking/components/account-tiles';
-import {BankLogo} from '@/features/banking/components/bank-logo';
-import {accountSubline, besideName} from '@/features/banking/utils/bank-account-name';
-import {cn} from '@/utils/cn';
+import {Mark} from '@/components/core/mark';
+import {Row} from '@/components/core/row';
 
-import {
-  STATEMENT_GAPS_COPY,
-  formatCount,
-  formatDateRange,
-  missingAmount,
-  nameEndsWithCurrency,
-} from '../utils/import-format';
-import {ImportBalancePrompts} from './account-balance';
+import {possibleDuplicates} from '../utils/import-format';
+import {BalanceQuestion} from './balance-question';
+import {DecidedMatches} from './decided-matches';
+import {ImportAccounts} from './import-accounts';
+import {ImportReminder} from './import-reminder';
 import {NeverSentRows} from './never-sent-rows';
-import {type KnownAccount, importAccountName, useKnownAccounts} from './use-known-accounts';
+import {StatementGaps} from './statement-gaps';
+import {useKnownAccounts} from './use-known-accounts';
 
-type Fact = {label: string; value: string; attention?: boolean};
-
-function summaryFacts(summary: BankImportSummary): Fact[] {
-  const range = formatDateRange(summary.dateFrom, summary.dateTo);
-  const facts: Fact[] = [
-    {
-      label: 'New transactions',
-      value: summary.rowsAdded === 0 ? 'None' : formatCount(summary.rowsAdded),
-    },
-    ...(summary.rowsAlreadyPresent > 0
-      ? [{label: 'Already in Wisp', value: formatCount(summary.rowsAlreadyPresent)}]
-      : []),
-    ...(summary.rowsDoubtful > 0
-      ? [{label: 'Possible duplicates', value: formatCount(summary.rowsDoubtful), attention: true}]
-      : []),
-  ];
-  return range ? [...facts, {label: 'Period', value: range}] : facts;
-}
+const SECTION = 'py-3.5 first:pt-0';
 
 export function ImportSummaryBody({
   summary,
+  onReview,
   onImport,
 }: {
   summary: BankImportSummary;
-  onImport?: () => void;
+  onReview: () => void;
+  onImport: () => void;
 }) {
   const known = useKnownAccounts();
-  const facts = summaryFacts(summary);
+  const [asksBalance] = useState(summary.accountsWithoutBalance.length > 0);
   const [neverSentAdded, setNeverSentAdded] = useState<ReadonlySet<string>>(new Set());
   const neverSent = {
     added: neverSentAdded,
     onAdded: (ids: readonly string[]) =>
       setNeverSentAdded((current) => new Set([...current, ...ids])),
   };
+  const fileAccounts = summary.accounts.filter(
+    ({id, created}) => created || known.get(id)?.synced === false,
+  );
 
   return (
-    <div className='grid grid-cols-1 gap-5' data-testid='bank-import-summary'>
-      <StatementGaps summary={summary} known={known} onImport={onImport} />
-      <div className='divide-y overflow-hidden rounded-lg border bg-card'>
-        <dl className='divide-y'>
-          {facts.map(({label, value, attention}) => (
-            <div
-              key={label}
-              className='flex min-h-11 items-center justify-between gap-4 px-4 py-2.5'
-            >
-              <dt className='text-body'>{label}</dt>
-              <dd className={cn('text-right numeric text-body', attention && 'text-warning')}>
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {summary.accounts.length > 0 && <ImportAccounts summary={summary} known={known} />}
+    <div data-testid='bank-import-summary'>
+      <div className='divide-y divide-rule'>
+        {summary.rowsDoubtful > 0 && (
+          <div>
+            <Row
+              look='way'
+              leading={<Mark size='way' tone='var(--color-action)' icon={<CopyCheck />} />}
+              title={possibleDuplicates(summary.rowsDoubtful)}
+              detail='They may already be in Wisp'
+              onClick={onReview}
+            />
+          </div>
+        )}
+        {asksBalance && (
+          <div className={SECTION}>
+            <BalanceQuestion summary={summary} known={known} />
+          </div>
+        )}
+        {summary.statementGaps.length > 0 && (
+          <div className={SECTION}>
+            <StatementGaps summary={summary} known={known} onImport={onImport} />
+          </div>
+        )}
+        {fileAccounts.length > 0 && <ImportReminder accountIds={fileAccounts.map(({id}) => id)} />}
+        {summary.accounts.length > 0 && (
+          <ImportAccounts accounts={summary.accounts} known={known} />
+        )}
       </div>
       <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />
       <NeverSentRows summary={summary} kind='removed_by_sync' {...neverSent} />
-      <ImportBalancePrompts summary={summary} />
+      <DecidedMatches importId={summary.id} />
     </div>
-  );
-}
-
-function StatementGaps({
-  summary,
-  known,
-  onImport,
-}: {
-  summary: BankImportSummary;
-  known: Map<string, KnownAccount>;
-  onImport?: () => void;
-}) {
-  const gaps = summary.statementGaps;
-  if (gaps.length === 0) return null;
-  const named = summary.accounts.length > 1;
-  return (
-    <Alert
-      variant='warning'
-      role='note'
-      aria-label={STATEMENT_GAPS_COPY.title}
-      data-testid='bank-import-statement-gaps'
-    >
-      <FileWarning aria-hidden='true' />
-      <AlertTitle>{STATEMENT_GAPS_COPY.title}</AlertTitle>
-      <AlertDescription>
-        <p>{STATEMENT_GAPS_COPY.description}</p>
-        <ul className='mt-3 grid w-full grid-cols-1 gap-2'>
-          {gaps.map((gap, index) => {
-            const account = summary.accounts.find(({id}) => id === gap.bankAccountId);
-            return (
-              <li
-                key={`${gap.bankAccountId}:${gap.from}:${gap.to}:${index}`}
-                className='flex items-baseline justify-between gap-4 text-foreground'
-              >
-                <span className='min-w-0'>
-                  <span className='block'>{formatDateRange(gap.from, gap.to)}</span>
-                  {named && account && (
-                    <span className='block text-body-small wrap-anywhere text-muted-foreground'>
-                      {importAccountName(account, known)}
-                    </span>
-                  )}
-                </span>
-                <span className='numeric whitespace-nowrap'>
-                  {missingAmount(gap.amount, gap.currency)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </AlertDescription>
-      {onImport && (
-        <AlertAction>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={onImport}
-            className='max-sm:h-11 max-sm:w-full'
-          >
-            {STATEMENT_GAPS_COPY.action}
-          </Button>
-        </AlertAction>
-      )}
-    </Alert>
-  );
-}
-
-function ImportAccounts({
-  summary,
-  known,
-}: {
-  summary: BankImportSummary;
-  known: Map<string, KnownAccount>;
-}) {
-  const logos = useBankLogos(true);
-  return (
-    <ul aria-label='Went to' className='divide-y' data-testid='bank-import-accounts'>
-      {summary.accounts.map((account) => {
-        const match = known.get(account.id);
-        const name = importAccountName(account, known);
-        const detail = besideName(name, [
-          account.created && 'New account',
-          match && accountSubline(match.account, name),
-          !nameEndsWithCurrency(name, account.currency) && account.currency,
-          match &&
-            (match.synced
-              ? match.connection.aspspName
-              : match.account.bankName?.trim() || UNKNOWN_BANK),
-        ]);
-        return (
-          <li
-            key={account.id}
-            className='relative grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 has-[a]:hover:wash-hover has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring'
-          >
-            <AccountTile match={match} logos={logos} />
-            <span className='min-w-0'>
-              {match ? (
-                <Link
-                  to='/accounts'
-                  search={{accountId: account.id}}
-                  className='block text-body wrap-anywhere outline-none after:absolute after:inset-0'
-                >
-                  {name}
-                </Link>
-              ) : (
-                <span className='block text-body wrap-anywhere'>{name}</span>
-              )}
-              <span className='block text-body-small wrap-anywhere text-muted-foreground'>
-                {detail}
-              </span>
-            </span>
-            {match && <ChevronRight aria-hidden='true' className='size-4 text-faint' />}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function AccountTile({match, logos}: {match?: KnownAccount; logos: BankLogos}) {
-  if (!match)
-    return (
-      <span aria-hidden='true' className={cn(ACCOUNT_TILE, 'rounded-md')}>
-        <AccountTypeIcon type={null} />
-      </span>
-    );
-  const {connection, account, synced} = match;
-  return (
-    <span className='relative size-9' data-testid='bank-import-account-tile'>
-      {synced ? (
-        <BankLogo
-          bank={{
-            name: connection.aspspName,
-            ...logos[bankLogoKey(connection.aspspName, connection.aspspCountry)],
-          }}
-          className='size-9 rounded-md text-body-small shadow-none'
-          imageClassName='p-1'
-        />
-      ) : (
-        <ImportedFilesTile />
-      )}
-      <span
-        aria-hidden='true'
-        className={cn(ACCOUNT_TILE, 'absolute -right-1.5 -bottom-1.5 size-5')}
-      >
-        <AccountTypeIcon type={account.cashAccountType} className='size-3' />
-      </span>
-    </span>
   );
 }

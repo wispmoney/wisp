@@ -6,10 +6,9 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
-import {possibleDuplicates} from '../utils/import-format';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {ChooseStep} from './choose-step';
-import {DoubtfulRowsReview} from './doubtful-rows-review';
+import {DuplicatesStep} from './duplicates-step';
 import {FileList} from './file-choice';
 import {ChosenFiles, FileWords} from './file-words';
 import {FindBankStep} from './find-bank-step';
@@ -25,9 +24,11 @@ import {type FileImportController, buildingHome} from './use-file-import';
 export function FileImportSteps({
   controller,
   followsBanks,
+  originName,
 }: {
   controller: FileImportController;
   followsBanks: boolean;
+  originName: string;
 }) {
   const {
     step,
@@ -60,7 +61,10 @@ export function FileImportSteps({
 
   if (step.kind === 'opening')
     return (
-      <OpeningImport error={step.error} onRetry={() => void openImported(step.to, step.importId)} />
+      <OpeningImport
+        error={step.error}
+        onRetry={() => void openImported(step.to, step.importId, step.question)}
+      />
     );
   if (step.kind === 'bank')
     return (
@@ -167,6 +171,7 @@ export function FileImportSteps({
     return (
       <SummaryStep
         summary={shown!}
+        originName={originName}
         onStep={setStep}
         onImport={() => importAnother(shown!)}
         onClose={() => close()}
@@ -174,15 +179,12 @@ export function FileImportSteps({
     );
   if (step.kind === 'review')
     return (
-      <ImportFrame
-        title={`Review ${possibleDuplicates(step.count)}`}
-        body={
-          <DoubtfulRowsReview
-            summary={shown!}
-            onSummary={(summary) => setStep({...step, summary})}
-            onDone={(summary) => setStep({kind: 'summary', summary})}
-          />
-        }
+      <DuplicatesStep
+        summary={shown!}
+        at={step.at}
+        answers={step.answers}
+        onMove={(at, answers) => setStep({...step, at, answers})}
+        onDone={(summary) => setStep({kind: 'summary', summary})}
       />
     );
   return (

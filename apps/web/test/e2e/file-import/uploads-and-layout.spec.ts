@@ -93,7 +93,7 @@ test.describe('statement file uploads on Accounts', () => {
     await main.getByRole('button', {name: 'Import a file'}).click();
     await expect(files.checkHeading).toBeFocused();
     await files.confirm();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(sent.uploads).toHaveLength(1);
   });
 
@@ -134,7 +134,7 @@ test.describe('statement file uploads on Accounts', () => {
     }, statementOf('2026-03-02'));
     await area.dispatchEvent('drop', {dataTransfer: transfer});
     await files.confirm();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(sent.uploads).toHaveLength(1);
   });
 
@@ -155,10 +155,10 @@ test.describe('statement file uploads on Accounts', () => {
     } finally {
       release();
     }
-    const toast = toasts(page).filter({hasText: 'Imported 3 files'});
+    const toast = toasts(page).filter({hasText: 'Statements imported'});
     await expect(toast).toBeVisible();
     await toast.getByRole('button', {name: 'View'}).click();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 3 files'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
   });
 
   test('files dropped while an earlier import is still uploading wait for it instead of starting another', async ({
@@ -194,7 +194,7 @@ test.describe('statement file uploads on Accounts', () => {
     } finally {
       release();
     }
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 3 files'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
     expect(uploads).toHaveLength(1);
   });
 
@@ -280,7 +280,7 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(files.checkHeading).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');
     await files.sheet.getByRole('button', {name: 'Try again'}).click();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
     await expect(toasts(page).filter({hasText: "Couldn't import these files"})).toBeHidden();
     expect(uploads.map((upload) => sentForm(upload).files)).toEqual([
       ['a.xml', 'b.xml'],
@@ -306,7 +306,7 @@ test.describe('statement file uploads on Accounts', () => {
     await files.sheet.getByRole('textbox', {name: 'Account name'}).fill('Example everyday account');
     await files.confirm();
 
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(await countAfterToasts(page, page.getByText("Couldn't rename Example Holder"))).toBe(1);
     await expect(
       page.getByText('The import is done. Rename the account on Accounts.'),
@@ -338,7 +338,7 @@ test.describe('statement file uploads on Accounts', () => {
       release();
     }
 
-    await expect(toasts(page)).toContainText('Imported 1 file');
+    await expect(toasts(page)).toContainText('Statement imported');
     await page.clock.runFor(5_000);
     await toasts(page).getByRole('button', {name: 'Close'}).click();
     await page.mouse.move(0, 0);
@@ -526,7 +526,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     const dialog = await openImport(page);
     await dropTwelve(dialog);
     await importFound(dialog);
-    await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
     return dialog;
   }
 
@@ -592,7 +592,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       } finally {
         release();
       }
-      await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
+      await expect(dialog.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
     });
 
   for (const width of [390, 1440])

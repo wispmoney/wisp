@@ -7,7 +7,7 @@ import {api} from '@/utils/api';
 
 import {invalidateAfterImportChange} from './use-bank-imports';
 
-export function useSetAccountBalance() {
+export function useSetAccountBalance({failsInPlace = false} = {}) {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation({
     mutationFn: async ({accountId, amount}: {accountId: string; amount: string}) => {
@@ -20,6 +20,7 @@ export function useSetAccountBalance() {
       return api.put<BankAccount>(
         `/bank-connections/${connectionId}/accounts/${accountId}/balance`,
         {amount} satisfies SetBankAccountBalanceRequest,
+        {failsInPlace},
       );
     },
     onSuccess: (account) => {

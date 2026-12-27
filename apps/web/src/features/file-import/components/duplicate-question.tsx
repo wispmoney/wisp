@@ -1,0 +1,160 @@
+import type {BankImportDoubtfulRow} from '@wisp/contracts';
+import {Info} from 'lucide-react';
+import {useId, useState} from 'react';
+
+import {Button} from '@/components/core/button';
+import {ChoiceRows} from '@/components/core/choice-rows';
+import {StepHint} from '@/components/core/step-page';
+
+import {
+  type DuplicateAnswer,
+  amountOf,
+  dayGap,
+  dayWords,
+  fileRowDate,
+  fileRowName,
+  matchDate,
+  matchName,
+} from '../utils/duplicate-answers';
+import {formatCount} from '../utils/import-format';
+import {ImportFrame} from './import-frame';
+
+function matchesTitle({candidates, importedTransactionId}: BankImportDoubtfulRow) {
+  if (candidates.length > 0)
+    return importedTransactionId ? 'Your bank also sent' : 'Already in Wisp';
+  return importedTransactionId
+    ? 'Nothing from your bank matches it now'
+    : 'Nothing already in Wisp matches it now';
+}
+
+function separateLabel({candidates, importedTransactionId}: BankImportDoubtfulRow) {
+  if (!importedTransactionId) return 'Add separately';
+  return candidates.length > 0 ? 'Keep both' : 'Keep it';
+}
+
+export function DuplicateQuestion({
+  row,
+  answer,
+  at,
+  total,
+  canSkip,
+  onAnswer,
+  onPrevious,
+  onLater,
+}: {
+  row: BankImportDoubtfulRow;
+  answer: DuplicateAnswer | undefined;
+  at: number;
+  total: number;
+  canSkip: boolean;
+  onAnswer: (answer: DuplicateAnswer) => void;
+  onPrevious: () => void;
+  onLater: () => void;
+}) {
+  const {row: fileRow, candidates} = row;
+  const sideId = useId();
+  const isInWisp = row.importedTransactionId !== null;
+  const name = fileRowName(fileRow);
+  const date = fileRowDate(fileRow);
+  const [picked, setPicked] = useState<string | null>(
+    answer?.transactionId ?? (candidates.length === 1 ? candidates[0].id : null),
+  );
+  const separate = (
+    <Button
+      variant={candidates.length > 0 ? 'field' : 'primary'}
+      className='flex-1'
+      onClick={() => onAnswer({decision: 'new'})}
+    >
+      {separateLabel(row)}
+    </Button>
+  );
+  return (
+    <ImportFrame
+      title='Is this the same payment?'
+      side={
+        <div
+          role='group'
+          aria-labelledby={sideId}
+          className='border-y border-rule py-4.5 font-text'
+        >
+          <p id={sideId} className='text-detail text-ink-quiet'>
+            {isInWisp ? 'In the file, already in Wisp' : 'In the file'}
+          </p>
+          <p className='mt-2 text-nav-title wrap-anywhere text-ink'>{name}</p>
+          <p className='mt-1 font-figure text-step-count text-ink'>{amountOf(fileRow)}</p>
+          <p className='mt-1 text-copy wrap-anywhere text-ink-quiet'>
+            {[dayWords(date), fileRow.counterpartyName !== name && fileRow.counterpartyName]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+      }
+      body={
+        <>
+          <div className='flex items-baseline justify-between gap-4 pb-2.5'>
+            <h2 className='min-w-0 text-nav-title text-ink'>{matchesTitle(row)}</h2>
+            <span className='shrink-0 text-detail text-ink-quiet tabular-nums'>
+              {formatCount(at)} of {formatCount(total)}
+            </span>
+          </div>
+          {candidates.length > 0 && (
+            <ChoiceRows
+              label={`Which payment is ${name}?`}
+              value={picked}
+              onValueChange={setPicked}
+              rows={candidates.map((candidate) => {
+                const day = matchDate(candidate);
+                return {
+                  value: candidate.id,
+                  title: matchName(candidate),
+                  detail: [amountOf(candidate), dayWords(day), dayGap(day, date)]
+                    .filter(Boolean)
+                    .join(' · '),
+                };
+              })}
+            />
+          )}
+          {candidates.length > 1 && (
+            <p className='pt-2 text-detail text-ink-quiet'>Choose the one it matches.</p>
+          )}
+          {(isInWisp || canSkip) && (
+            <div className='pt-3.5'>
+              <StepHint icon={<Info aria-hidden />}>
+                {isInWisp
+                  ? "It's in Wisp twice, from the file and from your bank. Until you answer, both count in your totals."
+                  : "Your bank has usually sent these already, so you can skip any you're unsure of."}
+              </StepHint>
+            </div>
+          )}
+        </>
+      }
+      foot={
+        <>
+          <div className='flex w-full gap-2.5'>
+            {candidates.length > 0 && (
+              <Button
+                className='flex-1'
+                disabled={picked === null}
+                onClick={() => onAnswer({decision: 'duplicate', transactionId: picked!})}
+              >
+                It&apos;s this one
+              </Button>
+            )}
+            {separate}
+          </div>
+          <div className='flex w-full items-center justify-between gap-4'>
+            <Button variant='text' disabled={at === 1} onClick={onPrevious}>
+              Previous
+            </Button>
+            <Button variant='text' onClick={onLater}>
+              Check later
+            </Button>
+          </div>
+          <p className='w-full text-center text-detail text-balance text-ink-quiet'>
+            Nothing is saved until the end.
+          </p>
+        </>
+      }
+    />
+  );
+}

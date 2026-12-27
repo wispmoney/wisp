@@ -214,6 +214,7 @@ type InputFieldProps = FieldInput &
     end?: ReactNode;
     endId?: string;
     after?: ReactNode;
+    action?: ReactNode;
   };
 
 function InputField({
@@ -228,6 +229,7 @@ function InputField({
   end,
   endId,
   after,
+  action,
   id: givenId,
   ref,
   readOnly,
@@ -239,6 +241,21 @@ function InputField({
   const labelId = `${ownId}-label`;
   const input = useRefusedInput(ref, {refused, busy});
   const failed = failure?.text !== undefined;
+  const box = (
+    <span data-field className={FIELD_BOX} onMouseDown={focusInput}>
+      <input
+        id={id}
+        ref={input}
+        readOnly={busy || readOnly}
+        aria-invalid={failed || undefined}
+        aria-labelledby={endId && `${labelId} ${endId}`}
+        aria-describedby={failed || (hint ?? hintBeside) !== undefined ? lineId : undefined}
+        className={cn(FIELD_INPUT, look)}
+        {...props}
+      />
+      {end}
+    </span>
+  );
   return (
     <FieldFrame
       {...{label, labelAction, hint, hintBeside, failure, lineId, after}}
@@ -248,19 +265,14 @@ function InputField({
         </label>
       )}
     >
-      <span data-field className={FIELD_BOX} onMouseDown={focusInput}>
-        <input
-          id={id}
-          ref={input}
-          readOnly={busy || readOnly}
-          aria-invalid={failed || undefined}
-          aria-labelledby={endId && `${labelId} ${endId}`}
-          aria-describedby={failed || (hint ?? hintBeside) !== undefined ? lineId : undefined}
-          className={cn(FIELD_INPUT, look)}
-          {...props}
-        />
-        {end}
-      </span>
+      {action ? (
+        <span className='flex flex-wrap items-start gap-2.5'>
+          <span className='min-w-0 flex-[1_1_9rem]'>{box}</span>
+          {action}
+        </span>
+      ) : (
+        box
+      )}
     </FieldFrame>
   );
 }
@@ -424,7 +436,10 @@ export function CopyFieldLook({
   );
 }
 
-type AmountFieldProps = Omit<TextFieldProps, 'type' | 'inputMode'> & {currency: string};
+type AmountFieldProps = Omit<TextFieldProps, 'type' | 'inputMode'> & {
+  currency: string;
+  action?: ReactNode;
+};
 
 export function AmountField({currency, ...props}: AmountFieldProps) {
   const currencyId = useId();

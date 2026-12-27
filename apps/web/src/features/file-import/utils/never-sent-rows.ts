@@ -84,3 +84,13 @@ export function neverSentGroups(rows: readonly BankImportNeverSentRow[]): NeverS
     (left, right) => right.rows.length - left.rows.length || left.label.localeCompare(right.label),
   );
 }
+
+export function firstRowsOf(groups: readonly NeverSentGroup[], count: number) {
+  let left = count;
+  return groups.flatMap((group) => {
+    if (left <= 0) return [];
+    const rows = group.rows.slice(0, left);
+    left -= rows.length;
+    return [{group, rows}];
+  });
+}

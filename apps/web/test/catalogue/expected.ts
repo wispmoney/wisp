@@ -1890,6 +1890,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
+    {
+      sample: 'amount-action',
+      part: 'button',
+      both: {height: 46, borderRadius: '16px'},
+      wide: {height: 40, borderRadius: '12px'},
+    },
     ...['copy', 'amount', 'code'].map((kind) => ({
       sample: `${kind}-focus`,
       part: '[data-field]',

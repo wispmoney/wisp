@@ -6,6 +6,8 @@ import {
   formatDateRange,
   nameEndsWithCurrency,
   removeDescription,
+  stoppedReminders,
+  summaryLine,
 } from '../../src/features/file-import/utils/import-format';
 import {mappingInWords} from '../../src/features/file-import/utils/layout-mapping';
 import {
@@ -228,69 +230,43 @@ test('the date range names the year once when both dates share it', () => {
   expect(formatDateRange(null, null)).toBeNull();
 });
 
-test('removing an import says what goes and names each account that goes with it', () => {
-  const account = (name: string, removedWithImport: boolean) => ({
-    id: `id-${name}`,
-    name,
-    currency: 'EUR',
-    created: removedWithImport,
-    removedWithImport,
-  });
-  const nameOf = ({name}: {name: string | null}) => name!;
-  expect(
-    removeDescription(
-      {rowsAdded: 212, accounts: [account('Example Current', false)]},
-      {intoSyncedAccount: true, nameOf},
-    ),
-  ).toBe(
-    'This removes the 212 transactions it added. Any that bank sync has picked up since then are kept.',
+test('removing an import says how many transactions go, and which reminders stop', () => {
+  expect(removeDescription({rowsAdded: 212}, {intoSyncedAccount: true})).toBe(
+    'This removes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
   );
-  expect(
-    removeDescription(
-      {rowsAdded: 1, accounts: [account('Example Card', true), account('Example Current', false)]},
-      {intoSyncedAccount: false, nameOf},
-    ),
-  ).toBe('This removes the transaction it added. Example Card is removed with it.');
-  expect(
-    removeDescription(
-      {
-        rowsAdded: 0,
-        accounts: [
-          account('Example Card', true),
-          account('Example Savings', true),
-          account('Example Loan', true),
-        ],
-      },
-      {intoSyncedAccount: false, nameOf},
-    ),
-  ).toBe(
-    'It added no transactions, so none are removed. Example Card, Example Savings and Example Loan are removed with it.',
+  expect(removeDescription({rowsAdded: 1}, {intoSyncedAccount: false})).toBe(
+    'This removes the transaction it added, and any changes you made to it.',
   );
-  const reminded = ({name}: {name: string | null}) => name !== 'Example Loan';
-  expect(
-    removeDescription(
-      {rowsAdded: 1, accounts: [account('Example Card', true), account('Example Loan', false)]},
-      {intoSyncedAccount: false, nameOf, remindedOf: reminded},
-    ),
-  ).toBe(
-    'This removes the transaction it added. Example Card and its monthly import reminder are removed with it.',
+  expect(removeDescription({rowsAdded: 0}, {intoSyncedAccount: true})).toBe(
+    'It added no transactions, so none are removed.',
   );
-  expect(
-    removeDescription(
-      {
-        rowsAdded: 0,
-        accounts: [
-          account('Example Card', true),
-          account('Example Savings', true),
-          account('Example Loan', true),
-        ],
-      },
-      {intoSyncedAccount: false, nameOf, remindedOf: reminded},
-    ),
-  ).toBe(
-    'It added no transactions, so none are removed. Example Card, Example Savings and Example Loan are removed with it. ' +
-      'The monthly import reminders for Example Card and Example Savings stop too.',
+  for (const [reminded, removed, words] of [
+    [0, 2, null],
+    [1, 1, 'Its monthly import reminder stops too.'],
+    [3, 3, 'Their monthly import reminders stop too.'],
+    [1, 3, 'The monthly import reminder of one of them stops too.'],
+    [2, 3, 'The monthly import reminders of 2 of them stop too.'],
+  ] as const)
+    expect(stoppedReminders(reminded, removed)).toBe(words);
+});
+
+test('an import says in one line what it added, over how many calendar months', () => {
+  const summary = {
+    rowsAdded: 214,
+    rowsAlreadyPresent: 0,
+    rowsDoubtful: 0,
+    dateFrom: '2026-08-31',
+    dateTo: '2026-10-01',
+  };
+  expect(summaryLine(summary)).toBe('214 transactions from 3 months');
+  expect(summaryLine({...summary, rowsAdded: 1, dateTo: '2026-08-31'})).toBe('1 transaction');
+  expect(summaryLine({...summary, rowsAdded: 0, rowsAlreadyPresent: 4})).toBe(
+    'Nothing new, 4 transactions already in Wisp',
   );
+  expect(summaryLine({...summary, rowsAdded: 0, rowsDoubtful: 2})).toBe(
+    'Nothing new until you answer',
+  );
+  expect(summaryLine({...summary, rowsAdded: 0})).toBe('Nothing new');
 });
 
 test("an account name ends with its currency only as the name's last whole word", () => {

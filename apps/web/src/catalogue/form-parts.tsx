@@ -378,6 +378,17 @@ function FieldParts() {
           <AmountField label={LONG_NAME} currency='EUR' busy defaultValue='1234567890.12' />
         </div>
       </Specimen>
+      <Specimen state='Amount, with its button beside it'>
+        <div data-sample='amount-action'>
+          <AmountField
+            label='Balance'
+            hint='Earlier balances are worked out from your transactions.'
+            currency='EUR'
+            defaultValue='1234.56'
+            action={<Button variant='field'>Save</Button>}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Two amounts, with a line under them'>
         <div data-sample='amounts'>
           <FieldPair holds='amounts' hint={AMOUNTS_HINT} failure={refusal(WRONG_AMOUNTS, false)}>

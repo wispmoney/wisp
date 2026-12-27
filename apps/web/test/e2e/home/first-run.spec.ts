@@ -129,7 +129,7 @@ async function expectImportedRows(page: Page) {
 }
 
 async function expectFilledHome(page: Page) {
-  await expect(page.getByText('Imported 1 file')).toBeVisible();
+  await expect(page.getByText('Statement imported')).toBeVisible();
   const main = page.getByRole('main');
   const needs = main.getByRole('region', {name: 'Needs you', exact: true});
   await expect(needs.getByRole('listitem').nth(0)).toContainText(/^3 uncategorized transactions/);
@@ -419,7 +419,7 @@ test.describe('First run', () => {
     await expectInsideViewport(page, again);
     await again.click();
     await expect(addData.root).toBeHidden();
-    await expect(page.getByText('Imported 12 files')).toBeVisible();
+    await expect(page.getByText('Statements imported')).toBeVisible();
   });
 
   test('a first import that finishes while another step is open shows its result, and Done leads to the filled Home', async ({
@@ -442,10 +442,10 @@ test.describe('First run', () => {
       release();
     }
     await toasts(page)
-      .filter({hasText: 'Imported 1 file'})
+      .filter({hasText: 'Statement imported'})
       .getByRole('button', {name: 'View'})
       .click();
-    await expect(addData.heading('Imported 1 file')).toBeVisible();
+    await expect(addData.heading('Statement imported')).toBeVisible();
     await addData.root.getByRole('button', {name: 'Done'}).click();
     await expect(addData.root).toBeHidden();
     await expectImportedRows(page);

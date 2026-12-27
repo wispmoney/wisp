@@ -20,18 +20,19 @@ export function statementImport(page: Page) {
     checkHeading: sheet.getByRole('heading', {name: 'Check before you import'}),
     importButton,
     importing: sheet.getByRole('button', {name: 'Importing…'}),
-    done: sheet.getByRole('button', {name: 'Done'}),
+    done: sheet.getByRole('button', {name: /^(Go to Home|Back to .+)$/}),
     alert: sheet.getByRole('alert'),
     fact: (label: string) => sheet.getByRole('term').filter({hasText: label}).locator('..'),
     foundAccounts: sheet
       .getByRole('listitem')
       .filter({has: page.getByRole('textbox', {name: /^Account name/})}),
+    balance: sheet.getByRole('form', {name: 'Balance today'}),
+    reminder: sheet.getByRole('switch', {name: 'Remind me every month to add the next file'}),
     wentTo: sheet.getByRole('list', {name: 'Went to'}).getByRole('listitem'),
-    neverSentGroups: (list: 'Rows not added' | 'Removed transactions') =>
-      sheet
-        .getByRole('list', {name: list})
-        .getByRole('listitem')
-        .filter({has: page.getByRole('list')}),
+    neverSent: (list: 'Rows not added' | 'Removed transactions') => {
+      const rows = sheet.getByRole('list', {name: list});
+      return {rows, groups: rows.getByRole('listitem').filter({has: page.getByRole('list')})};
+    },
     async open() {
       await sidebar(page).addData.click();
       await importStatements.click();

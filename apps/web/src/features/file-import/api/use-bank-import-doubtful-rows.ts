@@ -1,5 +1,6 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {
+  BankImportDecidedRow,
   BankImportDoubtfulRow,
   BankImportSummary,
   ResolveBankImportDoubtfulRowRequest,
@@ -13,13 +14,34 @@ import {
   storeImportSummary,
 } from './use-bank-imports';
 
-export function useBankImportDoubtfulRows(importId: string) {
-  return useQuery({
+const doubtfulRowsQueryOptions = (importId: string) =>
+  queryOptions({
     queryKey: bankImportQueryKeys.doubtfulRows(importId),
     queryFn: () => api.get<BankImportDoubtfulRow[]>(`/bank-imports/${importId}/doubtful-rows`),
     staleTime: Infinity,
     gcTime: 0,
   });
+
+const decidedRowsQueryOptions = (importId: string) =>
+  queryOptions({
+    queryKey: bankImportQueryKeys.decidedRows(importId),
+    queryFn: () => api.get<BankImportDecidedRow[]>(`/bank-imports/${importId}/decided-rows`),
+  });
+
+export function useBankImportDoubtfulRows(importId: string) {
+  return useQuery(doubtfulRowsQueryOptions(importId));
+}
+
+export function useBankImportDecidedRows(importId: string) {
+  return useQuery(decidedRowsQueryOptions(importId));
+}
+
+export function useForgetAnsweredRows(importId: string) {
+  const queryClient = useQueryClient();
+  return (answered: ReadonlySet<string>) =>
+    queryClient.setQueryData(doubtfulRowsQueryOptions(importId).queryKey, (rows) =>
+      rows?.filter(({id}) => !answered.has(id)),
+    );
 }
 
 export function useResolveDoubtfulRow() {
@@ -33,8 +55,10 @@ export function useResolveDoubtfulRow() {
       api.post<BankImportSummary>(
         `/bank-imports/${importId}/doubtful-rows/${rowId}/resolve`,
         request satisfies ResolveBankImportDoubtfulRowRequest,
+        {failsInPlace: true},
       ),
     onSuccess: (summary) => {
+      queryClient.removeQueries({queryKey: bankImportQueryKeys.decidedRows(summary.id)});
       storeImportSummary(queryClient, summary);
       void invalidateAfterImportChange(queryClient);
     },

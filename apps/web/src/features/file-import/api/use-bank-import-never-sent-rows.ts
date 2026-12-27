@@ -1,4 +1,4 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   type AddBankImportNeverSentRowsRequest,
   BANK_IMPORT_MAX_ROWS_PER_ADD,
@@ -17,14 +17,25 @@ import {
 const readNeverSentRows = (importId: string) =>
   api.get<BankImportNeverSentRow[]>(`/bank-imports/${importId}/never-sent-rows`);
 
-export function useBankImportNeverSentRows(importId: string, enabled: boolean) {
-  return useQuery({
+const neverSentRowsQueryOptions = (importId: string) =>
+  queryOptions({
     queryKey: bankImportQueryKeys.neverSentRows(importId),
     queryFn: () => readNeverSentRows(importId),
-    enabled,
     staleTime: Infinity,
     gcTime: 0,
   });
+
+const rereadRowsQueryOptions = (importId: string) =>
+  queryOptions({
+    queryKey: [...bankImportQueryKeys.neverSentRows(importId), 'reread'],
+    queryFn: () => readNeverSentRows(importId),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+export function useBankImportNeverSentRows(importId: string) {
+  return useQuery(neverSentRowsQueryOptions(importId));
 }
 
 export function useFindAddedNeverSentRows(importId: string) {
@@ -37,13 +48,7 @@ export function useFindAddedNeverSentRows(importId: string) {
     ).map(({id}) => id);
     let fresh: BankImportNeverSentRow[];
     try {
-      fresh = await queryClient.fetchQuery({
-        queryKey: [...bankImportQueryKeys.neverSentRows(importId), 'reread'],
-        queryFn: () => readNeverSentRows(importId),
-        staleTime: 0,
-        gcTime: 0,
-        retry: false,
-      });
+      fresh = await queryClient.fetchQuery(rereadRowsQueryOptions(importId));
     } catch {
       return [];
     }
@@ -77,6 +82,7 @@ export function useAddNeverSentRows() {
         summary = await api.post<BankImportSummary>(
           `/bank-imports/${importId}/never-sent-rows/add`,
           {rowIds: chunk} satisfies AddBankImportNeverSentRowsRequest,
+          {failsInPlace: true},
         );
         storeImportSummary(queryClient, summary);
         onAdded(chunk);

@@ -2,7 +2,6 @@ import {useId} from 'react';
 
 import {GroupHeading, PropertyList} from '@/components/shared/property-list';
 import {useAddData} from '@/features/add-data/use-add-data';
-import {ImportsSettings} from '@/features/file-import/components/imports-settings';
 import {InstallSetting} from '@/features/install/components/install-setting';
 import {NotificationSettings} from '@/features/notifications/components/notification-settings';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
@@ -16,6 +15,7 @@ import {CategoryCounts} from './category-counts';
 import {ChangeRow} from './change-row';
 import {DataExportSettings} from './data-export/data-export-settings';
 import {EmailChangeForm} from './email-change/email-change-form';
+import {ImportsSettings} from './imports-settings';
 import {NameChangeForm} from './name-change-form';
 import {PinnedSettings} from './pinned-settings';
 import {SessionList} from './session/session-list';

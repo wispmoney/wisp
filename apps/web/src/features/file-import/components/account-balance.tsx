@@ -1,5 +1,4 @@
-import type {BankAccount, BankImportSummary} from '@wisp/contracts';
-import {Check} from 'lucide-react';
+import type {BankAccount} from '@wisp/contracts';
 import {useId, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
@@ -19,8 +18,6 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {wasToasted} from '@/utils/api';
-import {cn} from '@/utils/cn';
-import {formatCurrency} from '@/utils/format-currency';
 
 import {useSetAccountBalance} from '../api/use-set-account-balance';
 import {
@@ -32,9 +29,6 @@ import {
   describeBalanceFailure,
   parseBalanceAmount,
 } from '../utils/balance-copy';
-import {importAccountName, useKnownAccounts} from './use-known-accounts';
-
-type AccountWithoutBalance = BankImportSummary['accountsWithoutBalance'][number];
 
 function BalanceForm({
   accountId,
@@ -43,7 +37,6 @@ function BalanceForm({
   initial = '',
   autoFocus,
   onCancel,
-  optional,
   onSaved,
 }: {
   accountId: string;
@@ -51,8 +44,7 @@ function BalanceForm({
   currency: string;
   initial?: string;
   autoFocus?: boolean;
-  onCancel?: () => void;
-  optional?: boolean;
+  onCancel: () => void;
   onSaved: (account: BankAccount) => void;
 }) {
   const id = useId();
@@ -74,12 +66,7 @@ function BalanceForm({
   };
 
   const saveButton = (
-    <Button
-      type='submit'
-      variant={optional ? 'outline' : 'default'}
-      disabled={isPending}
-      className={onCancel ? 'md:order-2' : undefined}
-    >
+    <Button type='submit' disabled={isPending} className='md:order-2'>
       {isPending ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
     </Button>
   );
@@ -133,86 +120,20 @@ function BalanceForm({
   return (
     <form
       noValidate
-      className={cn('grid grid-cols-1', onCancel ? 'gap-4' : 'gap-3')}
+      className='grid grid-cols-1 gap-4'
       onSubmit={(event) => {
         event.preventDefault();
         void save();
       }}
     >
-      {onCancel ? (
-        <>
-          <ResponsiveDialogBody>{fields}</ResponsiveDialogBody>
-          <ResponsiveDialogFooter className='gap-2'>
-            {saveButton}
-            <Button type='button' variant='outline' className='md:order-1' onClick={onCancel}>
-              Cancel
-            </Button>
-          </ResponsiveDialogFooter>
-        </>
-      ) : (
-        <>
-          {fields}
-          <div className='flex justify-end max-sm:[&>*]:flex-1'>{saveButton}</div>
-        </>
-      )}
+      <ResponsiveDialogBody>{fields}</ResponsiveDialogBody>
+      <ResponsiveDialogFooter className='gap-2'>
+        {saveButton}
+        <Button type='button' variant='outline' className='md:order-1' onClick={onCancel}>
+          Cancel
+        </Button>
+      </ResponsiveDialogFooter>
     </form>
-  );
-}
-
-export function ImportBalancePrompts({summary}: {summary: BankImportSummary}) {
-  const known = useKnownAccounts();
-  const [saved, setSaved] = useState<
-    Array<{account: AccountWithoutBalance; balance: BankAccount['currentBalanceAmount']}>
-  >([]);
-  const asking = summary.accountsWithoutBalance;
-  const order = summary.accounts.map(({id}) => id);
-  const rows = [
-    ...asking.filter(({id}) => !saved.some((entry) => entry.account.id === id)),
-    ...saved.map(({account}) => account),
-  ]
-    .sort((left, right) => order.indexOf(left.id) - order.indexOf(right.id))
-    .map((account) => ({
-      account,
-      balance: saved.find((entry) => entry.account.id === account.id)?.balance ?? null,
-    }));
-  if (rows.length === 0) return null;
-
-  return (
-    <section
-      aria-label='Balances'
-      className='grid grid-cols-1 gap-3'
-      data-testid='bank-import-balances'
-    >
-      {rows.map(({account, balance}) => {
-        const name = importAccountName(account, known);
-        return balance === null ? (
-          <BalanceForm
-            key={account.id}
-            accountId={account.id}
-            label={balanceLabel(name)}
-            currency={account.currency}
-            optional
-            onSaved={(updated) =>
-              setSaved((current) => [
-                ...current.filter((entry) => entry.account.id !== account.id),
-                {account, balance: updated.currentBalanceAmount},
-              ])
-            }
-          />
-        ) : (
-          <div key={account.id} className='grid grid-cols-1 gap-1'>
-            <p className='text-body font-medium wrap-anywhere'>{balanceLabel(name)}</p>
-            <p role='status' className='flex items-center gap-2 text-body'>
-              <span className='numeric'>{formatCurrency(Number(balance), account.currency)}</span>
-              <span className='flex items-center gap-1 text-body-small text-muted-foreground'>
-                <Check aria-hidden='true' className='size-3.5' />
-                Saved
-              </span>
-            </p>
-          </div>
-        );
-      })}
-    </section>
   );
 }
 
