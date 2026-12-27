@@ -443,7 +443,14 @@ test('after a later day is counted, a main currency chosen elsewhere shows no tr
   page,
   bankData,
 }) => {
-  await bankData(manyMarkets());
+  const data = manyMarkets();
+  const [account] = data.accounts;
+  account.transactions = account.transactions!.map((row) => ({
+    ...row,
+    instructedAmount: row.amount.replace('-', ''),
+    instructedCurrency: 'USD',
+  }));
+  await bankData(data);
   await page.clock.install({time: HOME_NOW});
   const counted = await countedThrough(page, '2026-11-04');
   await page.goto(GROCERIES);
@@ -460,8 +467,9 @@ test('after a later day is counted, a main currency chosen elsewhere shows no tr
   const next = await holdRequests(page, '**/bank-transactions?**');
   try {
     expect((await chooseCurrencyElsewhere(page, 'USD')).status()).toBe(200);
+    await bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
     await skipClock(page, 5 * 60_000 + 1_000);
-    await expect(amount).toContainText('$', {timeout: 15_000});
+    await expect(amount).toContainText('$');
     await expect(transactions.getByText('Loading transactions')).toBeVisible();
     await expect(rows).toHaveCount(0);
   } finally {
