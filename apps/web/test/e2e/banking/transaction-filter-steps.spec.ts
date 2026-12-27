@@ -308,6 +308,21 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const)
     await expect(page).not.toHaveURL(/transactionId=|sort/);
   });
 
+test('on a computer a double click on a filter with a short step opens it, though its second press lands outside', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  await openHistory(page, {width: 1440, height: 844});
+  const {facet, heading, back} = await openLayer(page);
+  for (const title of ['Tags', 'Category source']) {
+    await facet(title).dblclick();
+    await expect(heading(title)).toBeFocused();
+    await back.click();
+    await expect(heading('Filters')).toBeVisible();
+  }
+});
+
 test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by reaches Back, and Tab stays inside', async ({
   page,
   bankData,
@@ -334,6 +349,9 @@ test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by
   await expect(back).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
+  await animationsSettled(sort.root);
+  await page.keyboard.press('Tab');
+  await expect(sort.orders.first()).toBeFocused();
   await sort.orders.last().focus();
   await page.keyboard.press('Tab');
   await expect(back).toBeFocused();
@@ -373,22 +391,22 @@ test.describe('on a phone', () => {
     await page.addStyleTag({content: '[data-step] { animation-duration: 5s !important; }'});
     const tapWhileSliding = async (option: Locator) => {
       const {x, y, width, height} = await boxOf(option);
-      await page.touchscreen.tap(x + width / 2, y + height / 2);
       const slides = page.locator('[data-step]').first();
-      expect(await slides.evaluate((step) => getComputedStyle(step).animationName)).toBe('enter');
+      expect(await slides.evaluate((step) => step.getAnimations().length)).toBeGreaterThan(0);
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
     };
-    const filters = filterPanel(page);
-    await filters.trigger.tap();
-    await filters.facet('Category').tap();
-    await tapWhileSliding(filters.option('Eating out'));
-    await expect(filters.option('Eating out')).toHaveAttribute('aria-selected', 'true');
-    await filters.close();
-
     await transactionList(page).rows.first().tap();
     const details = transactionDetails(page);
     await details.inTotals.tap();
     await tapWhileSliding(details.button(/^Left out/));
     await expect(details.inTotals).toHaveText('In totalsLeft out');
+    await details.close.tap();
+
+    const filters = filterPanel(page);
+    await filters.trigger.tap();
+    await filters.facet('Category').tap();
+    await tapWhileSliding(filters.option('Eating out'));
+    await expect(filters.option('Eating out')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('Sort by is a step of the three-dots menu: Back, Escape and a press outside return to its row, and an order closes the sheet', async ({

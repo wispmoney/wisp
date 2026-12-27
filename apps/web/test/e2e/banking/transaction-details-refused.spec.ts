@@ -52,7 +52,7 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
     },
     {
       step: 'In totals',
-      open: ({inTotals}: Details) => inTotals.tap(),
+      open: ({inTotals}: Details) => inTotals.tap({position: {x: 24, y: 24}}),
       save: /^Left out/,
       retry: /^Left out/,
       failure: "Couldn't save how this transaction counts.",
