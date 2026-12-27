@@ -458,8 +458,9 @@ for (const context of CONTEXTS)
           ['head', true],
         ] as const
       ).flatMap(([part, isChosen]) => {
-        const shade = barShade(one, part, isChosen).replace(/var\((--bar-[\w-]+)\)/, (_, name) =>
-          strength(name),
+        const shade = barShade(one, part, isChosen).replace(
+          /var\((--bar-[\w-]+)\)/,
+          (_, name: string) => strength(name),
         );
         const ratio = contrast(mixed(shade, context, colourOf), designColour('paper', context));
         return ratio < GRAPHIC
