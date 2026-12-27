@@ -622,14 +622,16 @@ test.describe('First run without bank sync', () => {
     await expectImportedRows(page);
   });
 
-  test('the message offers no import while importing is off', async ({page}) => {
+  test('the message says nothing about importing while importing is off', async ({page}) => {
     await stackSetting(page, IMPORTS, (route) =>
       fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
     );
     await page.goto('/accounts');
     await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
-    await expect(addDataPage(page).noBankSync).toBeVisible();
+    const {root, noBankSync} = addDataPage(page);
+    await expect(noBankSync).toBeVisible();
     await expect(page.getByRole('button', {name: 'Import a statement file'})).toHaveCount(0);
+    await expect(root.getByText('You can import statement files until then.')).toHaveCount(0);
   });
 });
 

@@ -152,14 +152,20 @@ export function NoBankSync({
   onImport?: () => void;
   awaitsImportAnswer: boolean;
 }) {
+  const offersImport = onImport || awaitsImportAnswer;
+  const untilKnown = onImport ? undefined : 'invisible';
   return (
     <StepPage
       kicker='Connect a bank'
       title="Bank sync isn't available yet"
-      intro='You can import statement files until then.'
+      intro={
+        offersImport && (
+          <span className={untilKnown}>You can import statement files until then.</span>
+        )
+      }
       foot={
-        (onImport || awaitsImportAnswer) && (
-          <Button onClick={onImport} className={onImport ? undefined : 'invisible'}>
+        offersImport && (
+          <Button onClick={onImport} className={untilKnown}>
             Import a statement file
           </Button>
         )
