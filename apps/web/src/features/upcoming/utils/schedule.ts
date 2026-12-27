@@ -6,7 +6,7 @@ import {
   type RecurringSeriesLists,
 } from '@wisp/contracts';
 
-import {allSeries} from '@/features/banking/utils/hidden-series';
+import {allSeries, hasMonths} from '@/features/banking/utils/hidden-series';
 import {isCounted} from '@/features/banking/utils/recurring-format';
 import {
   type MonthItem,
@@ -112,7 +112,7 @@ export function scheduleOf(lists: RecurringSeriesLists, today: string): Schedule
       paid: month.filter(({kind}) => kind === 'paid').reverse(),
       totalCents: sumCents(window),
       unconverted: unconvertedCount,
-      isUpdating: series.some((one) => isCounted(one) && one.thisMonth === null),
+      isUpdating: series.some((one) => hasMonths(one) && one.thisMonth === null),
     };
   };
 

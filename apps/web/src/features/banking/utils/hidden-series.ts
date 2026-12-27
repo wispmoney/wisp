@@ -14,9 +14,12 @@ const paidOnly = ({thisMonth, nextMonth}: Months): Months => ({
   dueAfterNextMonth: [],
 });
 
+export const hasMonths = (series: RecurringSeries) =>
+  isCounted(series) || (series.cancellation !== null && !series.hidden);
+
 function shownMonths(series: RecurringSeries, known: Months): Months {
-  if (isCounted(series)) return known;
-  return series.cancellation && !series.hidden ? paidOnly(known) : NO_MONTHS;
+  if (!hasMonths(series)) return NO_MONTHS;
+  return isCounted(series) ? known : paidOnly(known);
 }
 
 export const allSeries = ({expenses, income}: RecurringSeriesLists) => [

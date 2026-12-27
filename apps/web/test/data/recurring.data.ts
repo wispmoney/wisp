@@ -70,21 +70,21 @@ function followingMonth(month: string) {
 
 function recurringList(entries: RecurringSeries[], month: string): RecurringSeriesList {
   const shown = entries.map((entry) =>
-    !entry.hidden && entry.status === 'ACTIVE'
+    !entry.hidden && (entry.status === 'ACTIVE' || entry.cancellation)
       ? entry
       : {...entry, thisMonth: null, nextMonth: null},
   );
   const months = shown.flatMap(({thisMonth}) => (thisMonth ? [thisMonth] : []));
   const nextMonths = shown.flatMap(({nextMonth}) => (nextMonth ? [nextMonth] : []));
-  const total = shown
-    .filter(({thisMonth}) => thisMonth !== null)
-    .reduce((cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100), 0);
+  const counted = shown.filter(({hidden, status}) => !hidden && status === 'ACTIVE');
+  const total = counted.reduce(
+    (cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100),
+    0,
+  );
   return {
     series: [...shown].sort((a, b) => Number(a.hidden) - Number(b.hidden)),
     monthlyTotal: (total / 100).toFixed(2),
-    unconvertedCount: shown.filter(
-      ({thisMonth, monthlyEquivalent}) => thisMonth !== null && monthlyEquivalent === null,
-    ).length,
+    unconvertedCount: counted.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
     thisMonth: {
       month,
       paid: sum(months.flatMap(({paid}) => paid)),

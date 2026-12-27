@@ -50,6 +50,7 @@ function readOn(today: string, bills: Bill[]) {
       cadence: 'MONTHLY',
       status: 'ACTIVE',
       hidden: false,
+      cancellation: null,
       monthlyEquivalent: amount,
       nextExpectedDate: [...late, ...due, ...next, ...beyond, ...after][0],
       ...bill,
@@ -219,8 +220,16 @@ describe('a payment hidden or counted again in the saved list', () => {
     expect(withHidden(read(!hidden), 'Phone', hidden, months)).toEqual(read(hidden));
   });
 
-  test('counted again without known days leaves its kind updating', () => {
-    const lists = withHidden(read(true), 'Phone', false, phoneIn(read(true)));
+  test.each([
+    {name: 'a payment', saved: read(true)},
+    {
+      name: 'a cancelled bill',
+      saved: readOn(TODAY, [
+        {name: 'Phone', status: 'ENDED', cancellation: CANCELLATION, hidden: true},
+      ]),
+    },
+  ])('$name counted again without known days leaves its kind updating', ({saved}) => {
+    const lists = withHidden(saved, 'Phone', false, phoneIn(saved));
     const {EXPENSE, INCOME} = scheduleOf(lists, TODAY);
     expect(EXPENSE.isUpdating).toBe(true);
     expect(INCOME.isUpdating).toBe(false);
