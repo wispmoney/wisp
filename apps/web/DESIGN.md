@@ -99,7 +99,8 @@ A round mark starts a row and only decorates. One shared part draws each kind.
 A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row, like a category page's category.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line; only that row grows.
-- A row's signs are quiet, and never add a line or push the category away (`RowSigns`). A clock right after the name means pending; the name is cut before it. Then come note, tags and the recurring sign, which goes first when room is short; then the account gives way. With columns they stand beside or under the name, the first tag by name, then "+2"; elsewhere after the category.
+- A row's signs never add a line or push the category away (`RowSigns`). A clock right after the name means pending and always stays. Note, tags and the recurring sign stand beside or under the name with columns, the first tag by name, then "+2"; elsewhere after the category, tags as icon and count.
+- Without room the recurring sign goes first, then the tag's name (ellipsis, then icon and count), then the account. No sign is cut.
 - A sign can't be pressed. It says what it is under the pointer, on keyboard focus and in the row's name; on a phone the details do.
 - Own transfers and currency exchanges have one row, Type, in their details, and In totals only when left out or on a hidden account.
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview, as on Home, ends in a link. Back returns to the same place.

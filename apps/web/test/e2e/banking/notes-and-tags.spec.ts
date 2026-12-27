@@ -759,6 +759,9 @@ test.describe('notes and tags', () => {
         page,
         'Return ticket for the Example Conference, second class, booked with a long reference',
       );
+      const icon = await boxOf(details.note.locator('svg'));
+      const text = await boxOf(details.note.getByText('Return ticket'));
+      expect(text.x).toBeGreaterThanOrEqual(icon.x + icon.width);
       await expectNoHorizontalOverflow(page);
       const box = (await details.tags.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(320);

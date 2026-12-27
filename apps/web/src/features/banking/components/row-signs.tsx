@@ -22,12 +22,12 @@ const TagLabels = ({tags}: Pick<Signed, 'tags'>) => (
 );
 
 const SIGN =
-  'flex h-lh min-w-0 items-center gap-1 text-ink-quiet [&_svg]:size-sign [&_svg]:shrink-0 [&_svg]:icon-stroke';
+  'flex h-lh shrink-0 items-center gap-1 text-ink-quiet [&_svg]:size-sign [&_svg]:shrink-0 [&_svg]:icon-stroke';
 
 function Sign({kind, says, children}: {kind: string; says: ReactNode; children: ReactNode}) {
   return (
     <Tooltip label={says} side='bottom'>
-      <span data-sign={kind} className={SIGN}>
+      <span aria-hidden data-sign={kind} className={SIGN}>
         {children}
       </span>
     </Tooltip>
@@ -55,7 +55,7 @@ export function SignedTitle({name, transaction}: {name: string; transaction: Sig
         {name}
       </span>
       {pending && (
-        <span aria-hidden className='flex shrink-0 text-detail'>
+        <span className='flex shrink-0 text-detail'>
           <Sign kind='pending' says={PENDING_SIGN}>
             <Clock />
           </Sign>
@@ -76,6 +76,46 @@ export function SignedTitle({name, transaction}: {name: string; transaction: Sig
   );
 }
 
+export const FitsOrGone = ({children}: {children: ReactNode}) => (
+  <span className="flex h-lh max-w-max min-w-0 flex-1 basis-0 flex-wrap overflow-hidden before:h-lh before:content-['']">
+    {children}
+  </span>
+);
+
+function FirstTagName({tags: [first, ...rest]}: Pick<Signed, 'tags'>) {
+  return (
+    <span className='flex h-lh min-w-0 flex-wrap content-end overflow-hidden'>
+      <span
+        className={cn(
+          'flex h-lh max-w-max min-w-0 takes-room-first items-center gap-1',
+          rest.length > 0 ? 'basis-21' : 'basis-15',
+        )}
+      >
+        <span className='flex max-w-row-tag min-w-0'>
+          <TagLabel tag={first} size='row' />
+        </span>
+        {rest.length > 0 && (
+          <span className='shrink-0 text-tag-row tabular-nums'>+{rest.length}</span>
+        )}
+      </span>
+      <span className='flex w-0 grow'>
+        <FitsOrGone>
+          <TagCount tags={[first, ...rest]} />
+        </FitsOrGone>
+      </span>
+    </span>
+  );
+}
+
+function TagCount({tags}: Pick<Signed, 'tags'>) {
+  return (
+    <span className='flex h-lh shrink-0 items-center gap-1'>
+      <Tag className={cn('text-(--tag)', TAG_COLOR_META[tags[0].color].className)} />
+      {tags.length > 1 && <span className='text-tag-row tabular-nums'>{tags.length}</span>}
+    </span>
+  );
+}
+
 export function RowSigns({
   transaction: {note, tags, recurring},
   tagsAs,
@@ -85,47 +125,34 @@ export function RowSigns({
   tagsAs: 'label' | 'count';
   children?: ReactNode;
 }) {
-  const [first, ...rest] = tags;
-  const more = tagsAs === 'label' ? rest.length : tags.length;
+  const hasTags = tags.length > 0;
   return (
     <span className="grid min-w-0 overflow-hidden *:col-start-1 *:row-start-1 before:col-start-1 before:row-start-1 before:content-['\00a0'/'']">
       <span className='flex h-0 min-w-0 flex-wrap content-start'>
-        <span className='flex max-w-full min-w-0 flex-wrap items-center'>
-          {children && (
-            <span className='flex max-w-max min-w-0 flex-1 basis-14 items-center'>{children}</span>
+        <span className="flex max-w-full min-w-0 flex-wrap items-center before:h-lh before:content-['']">
+          {children}
+          {note && (
+            <span className={cn('shrink-0', children && 'pl-1.75')}>
+              <Sign kind='note' says={<NoteText>{note}</NoteText>}>
+                <StickyNote />
+              </Sign>
+            </span>
           )}
-          {(note || first) && (
+          {hasTags && (
             <span
-              aria-hidden
-              className={cn('flex min-w-0 shrink-0 items-center gap-1.5', children && 'pl-1.75')}
+              className={cn(
+                tagsAs === 'label' ? 'max-w-max min-w-0 flex-1 basis-0' : 'shrink-0',
+                note ? 'pl-1.5' : children && 'pl-1.75',
+              )}
             >
-              {note && (
-                <Sign kind='note' says={<NoteText>{note}</NoteText>}>
-                  <StickyNote />
-                </Sign>
-              )}
-              {first && (
-                <Sign kind='tags' says={<TagLabels tags={tags} />}>
-                  {tagsAs === 'label' ? (
-                    <span className='flex max-w-row-tag min-w-0'>
-                      <TagLabel tag={first} size='row' />
-                    </span>
-                  ) : (
-                    <Tag className={cn('text-(--tag)', TAG_COLOR_META[first.color].className)} />
-                  )}
-                  {rest.length > 0 && (
-                    <span className='text-tag-row tabular-nums'>
-                      {tagsAs === 'label' && '+'}
-                      {more}
-                    </span>
-                  )}
-                </Sign>
-              )}
+              <Sign kind='tags' says={<TagLabels tags={tags} />}>
+                {tagsAs === 'label' ? <FirstTagName tags={tags} /> : <TagCount tags={tags} />}
+              </Sign>
             </span>
           )}
         </span>
         {recurring && (
-          <span aria-hidden className={cn((children || note || first) && 'pl-1.5')}>
+          <span className={cn((children || note || hasTags) && 'pl-1.5')}>
             <Sign kind='recurring' says={RECURRING_SIGN}>
               <Repeat />
             </Sign>

@@ -994,8 +994,8 @@
   }
 }
 
-@utility gives-way {
-  flex-shrink: 1000000000;
+@utility takes-room-first {
+  flex-grow: 1000000000;
 }
 
 @utility clip-room {

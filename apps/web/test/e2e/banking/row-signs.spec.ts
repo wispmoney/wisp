@@ -12,6 +12,7 @@ import {
 } from '../../fixtures';
 import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
 import {atLargeText, atUsualText, expectNoHorizontalOverflow} from '../../utils/layout';
+import {signsOf} from '../../utils/signs';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
@@ -125,6 +126,60 @@ test('a payment with a note, nine tags, a long name and a second amount that is 
   }
 });
 
+for (const width of [1440, 1000, 390, 320])
+  test(`at ${width}px every sign is whole, a name that ends in an ellipsis, or gone, wherever payments are listed`, async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(90_000);
+    const names = ['Weekend with friends', 'Work expenses', 'Gym', 'Reimbursable by the insurance'];
+    const payments = ['Example Hotel', 'Example Railway Station Kiosk', 'Example Taxi'].flatMap(
+      (name, payee) =>
+        names.map((_, index) => ({
+          amount: `-${(payee + 1) * 1000 + index}.45`,
+          bookingDate: `2026-10-${10 - payee}`.replace(/-(\d)$/, '-0$1'),
+          counterpartyName: name,
+          description: name,
+          category: 'TRAVEL' as const,
+          categoryStatus: 'COMPLETED' as const,
+          note: index === 2 ? undefined : 'Split with the neighbours',
+          tags: [...names.slice(index), ...names.slice(0, index)]
+            .slice(0, index === 1 ? 1 : 4)
+            .map((tag) => ({name: tag, color: TAG_COLORS[names.indexOf(tag)]})),
+        })),
+    );
+    await bankData({
+      accounts: ['Example Household Account', 'Example Savings Account'].map((alias, index) => ({
+        alias,
+        transactionsFetchedThrough: '2026-10-12',
+        transactions: payments.filter((_, payment) => payment % 2 === index),
+      })),
+    });
+    await page.clock.setFixedTime('2026-10-12T10:00:00Z');
+    await page.setViewportSize({width, height: 900});
+    const amount = encodeURIComponent('{"by":"amount","order":"DESC"}');
+    const main = page.getByRole('main');
+    for (const [path, scope] of [
+      ['/transactions', main],
+      [`/transactions?sort=${amount}`, main],
+      ['/trends/categories/TRAVEL', page.getByRole('region', {name: 'Transactions'})],
+      ['/', main],
+    ] as const) {
+      await page.goto(path);
+      const rows = scope.getByRole('listitem').filter({has: page.locator('[data-title-text]')});
+      await expect(rows.first()).toBeVisible();
+      for (const [size, at] of [
+        ['usual', atUsualText],
+        ['150%', atLargeText],
+      ] as const)
+        await at(page, async () => {
+          const {signs, faults} = await signsOf(rows);
+          expect(faults, `${path}, ${size} text`).toEqual([]);
+          expect(signs.length, `${path}, ${size} text`).toBeGreaterThan(0);
+        });
+    }
+  });
+
 const wholeSigns = (row: Locator) =>
   row.locator('[data-sign]').evaluateAll((signs) =>
     signs.flatMap((sign) => {
@@ -184,7 +239,7 @@ test("a row's signs say what they are under the pointer, and all together a mome
     new RegExp(`, pending, recurring payment, note: ${note}, tagged Italy, Rome trip `),
   );
   await expect(hotel.open.locator('[data-sign=tags]').filter({visible: true})).toHaveText(
-    'Italy+1',
+    /^Italy\+1/,
   );
   for (const [kind, says] of [
     ['pending', 'Pending'],

@@ -436,11 +436,14 @@ export const brokenAmounts = (scope: Page | Locator) =>
         // Browsers: a field's value scrolls inside it rather than wrapping.
         .filter((element) => !(element instanceof HTMLInputElement))
         .filter((element) => {
-          const sign = element.closest('[data-sign]');
-          const line = sign?.closest('.overflow-hidden');
-          return (
-            !line || sign!.getBoundingClientRect().top < line.getBoundingClientRect().bottom - 1
-          );
+          if (!element.closest('[data-sign]')) return true;
+          const text = element.getBoundingClientRect();
+          for (let box = element.parentElement; box && box !== root; box = box.parentElement) {
+            if (!box.matches('.overflow-hidden')) continue;
+            const line = box.getBoundingClientRect();
+            if (text.top >= line.bottom - 1 || text.bottom <= line.top + 1) return false;
+          }
+          return true;
         })
         .filter((element) => {
           const range = document.createRange();

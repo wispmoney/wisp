@@ -9,7 +9,7 @@ import {signedAmount} from '@/utils/format-currency';
 import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
 import {hasSigns, spokenSigns} from '../utils/spoken-signs';
 import {type SecondAmount, categoryOf} from '../utils/transaction-lines';
-import {RowSigns, SignedTitle} from './row-signs';
+import {FitsOrGone, RowSigns, SignedTitle} from './row-signs';
 
 const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
 
@@ -60,7 +60,7 @@ export function drawTransaction({
       <span data-testid='ledger-row-meta'>
         <RowSigns transaction={signed} tagsAs='count'>
           {labels.length > 0 && (
-            <span className='min-w-0 truncate'>
+            <span className='max-w-max min-w-0 takes-room-first basis-14 truncate'>
               {labels.map((label, index) => (
                 <Fragment key={index}>
                   {index > 0 && ' · '}
@@ -70,13 +70,15 @@ export function drawTransaction({
             </span>
           )}
           {account && (
-            <span className='flex h-lh min-w-0 gives-way flex-wrap overflow-hidden'>
-              <span className='w-px' />
-              <span className='max-w-max min-w-0 flex-1 basis-14 truncate whitespace-pre'>
+            <FitsOrGone>
+              <span
+                data-row-account
+                className='max-w-max min-w-0 flex-1 basis-14 truncate whitespace-pre'
+              >
                 {labels.length > 0 && ' · '}
                 {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
               </span>
-            </span>
+            </FitsOrGone>
           )}
         </RowSigns>
       </span>
