@@ -648,10 +648,6 @@
   --text-question--line-height: 1.1;
   --text-question--letter-spacing: -0.04em;
   --text-question--font-weight: 500;
-  --text-selection: 0.9rem;
-  --text-selection--line-height: 1.5;
-  --text-selection--letter-spacing: -0.017em;
-  --text-selection--font-weight: 450;
   --text-bar-count: 0.9rem;
   --text-bar-count--line-height: 1.23;
   --text-bar-count--letter-spacing: -0.028em;
@@ -2870,7 +2866,6 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-group-head: 42px;
       --text-group-title: 1.27rem;
       --text-question: 1.12rem;
-      --text-selection: 0.86rem;
       --text-preview: 0.84rem;
       --text-preview--letter-spacing: -0.019em;
       --text-preview-amount: 0.84rem;
