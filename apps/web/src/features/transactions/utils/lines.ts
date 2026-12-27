@@ -54,6 +54,17 @@ export function summaryFigure(
   return {label: 'Left over', text: signedAmount(Number(net), currency)};
 }
 
+export const missingAmountsOf = ({
+  excluded,
+  baseCurrency,
+}: Pick<BankTransactionTotals, 'excluded' | 'baseCurrency'>) => ({
+  count: excluded.missingBaseAmount,
+  currency: baseCurrency,
+  to: '/transactions' as const,
+  search: (prev: object) => ({...prev, baseAmount: 'MISSING' as const}),
+  'data-testid': 'missing-base-amounts-link',
+});
+
 export type SecondAmount =
   {state: 'known'; label: string; text: string} | {state: 'waiting'; text: string};
 export type MainCurrency =

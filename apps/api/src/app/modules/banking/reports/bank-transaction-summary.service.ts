@@ -666,7 +666,7 @@ export class BankTransactionSummaryService {
 				complete: last < asOf && last <= lastDay,
 				total: counted.length > 0 ? sumBalances(counted) : null,
 				unknownBalances: accounts.filter((row) => row.unknown).length,
-				accounts: accounts.map((row) => ({id: row.id, balance: row.balance, ownBalance: row.ownBalance})),
+				accounts: accounts.map(({id, balance, ownBalance, unknown}) => ({id, balance, ownBalance, unknown})),
 			});
 		}
 		return {baseCurrency, interval, periods};

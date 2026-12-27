@@ -11,10 +11,8 @@ import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {
   byCategory,
   categoryRows,
-  chosenAddress,
   groupBy,
   listedDates,
-  showTab,
   spent,
   spentFigure,
 } from '../../utils/trends';
@@ -72,7 +70,7 @@ for (const width of [390, 1440])
         .click(),
     );
     await page.goBack();
-    const missing = page.getByRole('link', {name: '1 transaction not counted yet'});
+    const missing = page.getByRole('link', {name: "1 transaction isn't included in EUR totals"});
     await listed(() => missing.click());
     await expect(page.getByText('Example Travel Shop')).toBeVisible();
     await page.goBack();
@@ -98,25 +96,6 @@ test('the account chooser counts only the ticked accounts', async ({page}) => {
   await expect(spentFigure(page)).toContainText('€0.00');
   await expect(page.getByRole('main')).toContainText('No spending in this period.');
   expect(accountsOf(page)).toHaveLength(1);
-});
-
-test('Cash flow says it knows all accounts only, and offers the month for all of them', async ({
-  page,
-}) => {
-  await page.goto('/trends');
-  await page.getByRole('button', {name: 'Leave out Savings'}).click();
-  await expect(chooser(page)).toHaveAccessibleName('Accounts, 1 chosen');
-  await page.goto(`/trends?period=2026-09-01&${chosenAddress(accountsOf(page)!)}`);
-  await showTab(page, 'Cash flow').click();
-  const unknown = page.getByRole('region', {name: 'No cash flow for this choice yet'});
-  await expect(unknown).toContainText(
-    'Cash flow shows whole calendar months and years, for all accounts.',
-  );
-  await unknown.getByRole('link', {name: 'Show September 2026 for all accounts'}).click();
-  await expect(page.getByRole('region', {name: 'Left over in September 2026'})).toContainText('€');
-  await expect(chooser(page)).toHaveAccessibleName('Accounts, all');
-  await page.goBack();
-  await expect(unknown).toBeVisible();
 });
 
 const STAGGER: [string, number][] = [

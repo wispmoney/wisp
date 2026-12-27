@@ -229,7 +229,7 @@ A label an owner makes and puts on any of their transactions, across categories,
 _Avoid_: label, group, project
 
 **Trends**:
-The page that compares an owner's spending over a period with usual and shows what it went on, by category, **merchant** or **tag**. Its address is `/trends`.
+The page that compares an owner's spending, income, **left over** or balance over a period with an earlier one, and shows what it is made of. Its address is `/trends`.
 _Avoid_: Insights, analytics, reports
 
 **Two-factor authentication**:

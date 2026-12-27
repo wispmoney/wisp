@@ -179,11 +179,11 @@ test('a category’s total in a month matches its transactions in Transactions',
 });
 
 test('an income source in a month matches its transactions in Transactions', async ({page}) => {
-  await page.goto('/trends?tab=cash&period=2026-08-01');
+  await page.goto('/trends?view=income&period=2026-08-01');
   const source = page
-    .getByRole('region', {name: /^Where your money went/})
+    .getByRole('region', {name: 'From whom'})
     .getByRole('link', {name: /Example Employer/});
-  await expect(source).toContainText('€2,000');
+  await expect(source).toContainText('€2,000.00');
   await source.click();
   await expect(page).toHaveURL(/\/transactions/);
   const search = new URL(page.url()).searchParams;

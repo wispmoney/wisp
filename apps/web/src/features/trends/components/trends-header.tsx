@@ -10,12 +10,14 @@ import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
 import type {ShownPeriod} from '@/features/banking/utils/shown-period';
 
-import type {TrendsSearch} from '../types/trends-search';
+import type {TrendsSearch, TrendsView} from '../types/trends-search';
 
 const TABS = [
   {value: 'spending', label: 'Spending'},
-  {value: 'cash', label: 'Cash flow'},
-];
+  {value: 'income', label: 'Income'},
+  {value: 'left-over', label: 'Left over'},
+  {value: 'balance', label: 'Balance'},
+] satisfies {value: TrendsView; label: string}[];
 
 export const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
 
@@ -26,10 +28,10 @@ type TrendsHeaderProps = {
   startDay: number;
   firstDate: string | undefined;
   accounts: string[] | undefined;
-  tab: TrendsSearch['tab'];
+  view: TrendsView;
   onPeriod: (period: ReportPeriodQuery) => void;
   onAccounts: (accounts: string[] | undefined) => void;
-  onTab: (tab: TrendsSearch['tab']) => void;
+  onView: (view: TrendsSearch['view']) => void;
   onAboutToOpen: (period: ShownPeriod) => void;
 };
 
@@ -40,10 +42,10 @@ export function TrendsHeader({
   startDay,
   firstDate,
   accounts,
-  tab,
+  view,
   onPeriod,
   onAccounts,
-  onTab,
+  onView,
   onAboutToOpen,
 }: TrendsHeaderProps) {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
@@ -72,8 +74,10 @@ export function TrendsHeader({
       </header>
       <PageSwitch
         label='Show'
-        value={tab ?? 'spending'}
-        onValueChange={(next) => onTab(next === 'cash' ? 'cash' : undefined)}
+        value={view}
+        onValueChange={(next) =>
+          onView(next === 'spending' ? undefined : (next as TrendsSearch['view']))
+        }
         items={TABS}
       />
       <AccountChooser

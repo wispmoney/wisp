@@ -8,7 +8,7 @@ export function useKeptRoom(scope: string) {
   return {
     minHeight: (isHere && room.height) || undefined,
     keepWhole: (area: HTMLElement | null) =>
-      setRoom({scope, height: area?.offsetHeight ?? 0, isWhole: true}),
+      setRoom({scope, height: area?.getBoundingClientRect().height ?? 0, isWhole: true}),
     keepPlace: (area: HTMLElement | null) => {
       if (isHere && room.isWhole) setRoom({scope, height: roomToStay(area), isWhole: false});
     },

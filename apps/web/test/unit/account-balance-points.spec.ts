@@ -9,7 +9,12 @@ const period = (end: string, balances: Record<string, string | null>, complete =
   complete,
   total: null,
   unknownBalances: 0,
-  accounts: Object.entries(balances).map(([id, ownBalance]) => ({id, balance: null, ownBalance})),
+  accounts: Object.entries(balances).map(([id, ownBalance]) => ({
+    id,
+    balance: null,
+    ownBalance,
+    unknown: false,
+  })),
 });
 
 test("an account's balance line is in its own currency, starts where its history does and keeps later gaps", () => {

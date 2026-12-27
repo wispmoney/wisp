@@ -3,11 +3,6 @@ import {ChevronDown} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
-import {
-  type ShownPeriod,
-  comparisonLabel,
-  comparisonsOf,
-} from '@/features/banking/utils/shown-period';
 
 const LOOK = {variant: 'text', trailingIcon: <ChevronDown aria-hidden />} as const;
 
@@ -19,17 +14,14 @@ export function ComparisonRoom({name}: {name: string}) {
   );
 }
 
-export function ComparisonChoice({
-  period,
-  value,
-  name,
-  onChange,
-}: {
-  period: ShownPeriod;
+type ComparisonChoiceProps = {
+  options: readonly {value: SpendingComparison; label: string}[];
   value: SpendingComparison;
   name: string;
   onChange: (value: SpendingComparison) => void;
-}) {
+};
+
+export function ComparisonChoice({options, value, name, onChange}: ComparisonChoiceProps) {
   return (
     <Menu
       title='Compare with'
@@ -40,9 +32,9 @@ export function ComparisonChoice({
       }
     >
       <MenuRadioGroup value={value} onValueChange={(next) => onChange(next as SpendingComparison)}>
-        {comparisonsOf(period).map((one) => (
-          <MenuRadioItem key={one} value={one}>
-            {comparisonLabel(period, one)}
+        {options.map((option) => (
+          <MenuRadioItem key={option.value} value={option.value}>
+            {option.label}
           </MenuRadioItem>
         ))}
       </MenuRadioGroup>

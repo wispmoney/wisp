@@ -4,14 +4,9 @@
       "count": 3
     }
   },
-  "src/components/charts/chart-slider.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/components/charts/data-tip.tsx": {
     "design/values": {
-      "count": 8
+      "count": 1
     }
   },
   "src/components/charts/panel-bar-chart.tsx": {
@@ -541,11 +536,6 @@
       "count": 29
     }
   },
-  "src/features/trends/components/balance-figure.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
   "src/features/trends/components/category-bars.tsx": {
     "design/values": {
       "count": 18
@@ -554,41 +544,6 @@
   "src/features/trends/components/category-page.tsx": {
     "design/values": {
       "count": 17
-    }
-  },
-  "src/features/trends/components/left-over-bars.tsx": {
-    "design/values": {
-      "count": 17
-    }
-  },
-  "src/features/trends/components/left-over-months.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/features/trends/components/money-flow-diagram.tsx": {
-    "design/values": {
-      "count": 10
-    }
-  },
-  "src/features/trends/components/money-flow-lists.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/trends/components/money-flow-section.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
-  "src/features/trends/components/money-flow.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
-  "src/features/trends/components/period-figure.tsx": {
-    "design/values": {
-      "count": 6
     }
   },
   "src/features/trends/components/period-picker.tsx": {
