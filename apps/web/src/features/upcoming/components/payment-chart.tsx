@@ -22,10 +22,12 @@ export function PaymentChart({
   points,
   picked,
   onPick,
+  onPoint,
   onTable,
 }: ChartProps & {
   picked: number | null;
   onPick: (index: number | null) => void;
+  onPoint: (index: number | null) => void;
   onTable: () => void;
 }) {
   return (
@@ -35,6 +37,7 @@ export function PaymentChart({
       at={picked ?? points.length - 1}
       isPicked={picked !== null}
       onPick={onPick}
+      onPoint={onPoint}
       label={chartSummary(series, points)}
       onTable={onTable}
     />

@@ -49,6 +49,50 @@ const labelFaults = (page: Page) =>
     }),
   );
 
+const placesIn = (part: Locator) =>
+  part.evaluate((element) =>
+    [...element.querySelectorAll('[role="slider"], button')].map((one) => {
+      const {x, y, width, height} = one.getBoundingClientRect();
+      return [x, y, width, height].map(Math.round).join();
+    }),
+  );
+
+const readingPlaces = (part: Locator) =>
+  part.locator('[data-chart-reading]').evaluate(async (reading) => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const startOf = (element: Element) => {
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const words = document.createRange();
+      words.selectNodeContents(texts.nextNode()!);
+      const {x, y} = words.getClientRects()[0];
+      return `${Math.round(x)}, ${Math.round(y)}`;
+    };
+    const {x, y, width, height} = reading.getBoundingClientRect();
+    return [
+      `reading ${[x, y, width, height].map(Math.round).join()}`,
+      `name ${startOf(reading.querySelector('p > span')!)}`,
+      ...[...reading.querySelectorAll('b')].map((amount, i) => `amount ${i}: ${startOf(amount)}`),
+      ...[...reading.querySelectorAll('a')].map((link) => `link ${startOf(link)}`),
+    ];
+  });
+
+const throughBottomOf = async (page: Page, part: Locator, shownIn: string) => {
+  const {x, y, height} = await boxOf(slider(part));
+  const seen: string[] = [];
+  for (let below = -6; below <= 40; below += 2) {
+    const at = {x: x + 2, y: y + height + below};
+    await page.mouse.move(at.x, at.y);
+    const now = await part.locator(shownIn).evaluate(async (reading, {x, y}) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const {cursor} = getComputedStyle(document.elementFromPoint(x, y)!);
+      const name = /^(\d+ )?[A-Z][a-z]+( \d{4})?/.exec(reading.textContent)?.[0];
+      return `${cursor} ${name}`;
+    }, at);
+    if (now !== seen[seen.length - 1]) seen.push(now);
+  }
+  return seen;
+};
+
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 test.describe('reading a chart', () => {
@@ -59,13 +103,7 @@ test.describe('reading a chart', () => {
     const part = bars(page, 'Every state');
     const chart = slider(part);
     const reading = part.locator('[data-chart-reading]');
-    const places = () =>
-      part.evaluate((element) =>
-        [...element.querySelectorAll('[role="slider"], button')].map((one) => {
-          const {x, y, width, height} = one.getBoundingClientRect();
-          return [x, y, width, height].map(Math.round).join();
-        }),
-      );
+    const places = () => placesIn(part);
     const at = await inside(chart);
     const requests: string[] = [];
     page.on('request', (request) => {
@@ -128,6 +166,136 @@ test.describe('reading a chart', () => {
       'href',
       /\/transactions$/,
     );
+  });
+
+  for (const {kind, section, partOf, shownIn, first, pressed, before, latest} of [
+    {
+      kind: 'bars',
+      section: 'period-bars',
+      partOf: (page: Page) => bars(page, 'Every state'),
+      shownIn: '[data-chart-reading]',
+      first: 'April 2026',
+      pressed: 'June 2026',
+      before: 'May 2026',
+      latest: 'October 2026',
+    },
+    {
+      kind: 'line',
+      section: 'line-chart',
+      partOf: (page: Page) => line(page, 'Balance crossing zero'),
+      shownIn: '[data-chart-pin]',
+      first: '1 Oct',
+      pressed: '12 Oct',
+      before: '11 Oct',
+      latest: '31 Oct',
+    },
+  ])
+    test(`${kind}: pointing with the mouse reads, and leaving, a key, scrolling or another window goes back to the pressed one`, async ({
+      page,
+    }) => {
+      await openCatalogue(page, {sections: [section]});
+      const part = partOf(page);
+      const chart = slider(part);
+      const reading = part.locator(shownIn);
+      const at = await inside(chart);
+      const point = (share: number) => page.mouse.move(at(share).x, at(share).y);
+      const leave = async () => page.mouse.move(at(0.5).x, (await boxOf(chart)).y - 12);
+      const cursors = () =>
+        chart.evaluate((area) => [
+          ...new Set([area, ...area.querySelectorAll('*')].map((e) => getComputedStyle(e).cursor)),
+        ]);
+      const requests: string[] = [];
+      page.on('request', (request) => requests.push(request.url()));
+      const places = await placesIn(part);
+
+      await point(0.01);
+      await expect(reading).toContainText(first);
+      await expect(chart).toHaveAttribute('aria-valuetext', new RegExp(`^${latest}`));
+      const wayOut = await throughBottomOf(page, part, shownIn);
+      expect(wayOut).toEqual([`pointer ${first}`, `auto ${latest}`]);
+      await point(0.01);
+      await expect(reading).toContainText(first);
+      await leave();
+      await expect(reading).toContainText(latest);
+
+      await point(0.3);
+      expect(await cursors()).toEqual(['pointer']);
+      await page.mouse.down();
+      await point(0.36);
+      expect(await cursors()).toEqual(['pointer']);
+      await page.mouse.up();
+      await expect(reading).toContainText(pressed);
+      await point(0.01);
+      await expect(reading).toContainText(first);
+      expect(await placesIn(part)).toEqual(places);
+      await leave();
+      await expect(reading).toContainText(pressed);
+      expect(requests).toEqual([]);
+
+      await point(0.01);
+      await expect(reading).toContainText(first);
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await expect(reading).toContainText(pressed);
+      await point(0.015);
+      await expect(reading).toContainText(first);
+      await chart.press('ArrowLeft');
+      await expect(reading).toContainText(before);
+
+      await point(0.9);
+      await expect(reading).not.toContainText(before);
+      await page.mouse.wheel(0, 40);
+      await expect(reading).toContainText(before);
+    });
+
+  for (const [text, atText] of [
+    ['usual text', atUsualText],
+    ['150% text', atLargeText],
+  ] as const)
+    test(`pointing along the bars moves no name, amount or link above them, at ${text}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 1000, height: 722});
+      await openCatalogue(page, {sections: ['period-bars']});
+      await atText(page, async () => {
+        for (const [state, figures, widths] of [
+          ['Every state', 1, [300, 480]],
+          ['Twelve months, money out and in', 2, [480]],
+          ['Twenty-six weeks', 1, [480]],
+        ] as const)
+          for (const width of widths) {
+            const part = bars(page, state);
+            await part.evaluate((element, px) => (element.style.width = `${px}px`), width);
+            const chart = slider(part);
+            const at = await inside(chart);
+            const count = Number(await chart.getAttribute('aria-valuemax'));
+            const places = new Set<string>();
+            for (let bar = 0; bar < count; bar++) {
+              await page.mouse.move(at((bar + 0.5) / count).x, at(0).y);
+              for (const place of await readingPlaces(part)) places.add(place);
+            }
+            expect([...places].sort(), `${state}, ${width} px`).toHaveLength(figures + 3);
+          }
+      });
+    });
+
+  test('a pen held over a chart reads nothing until it touches it', async ({page}) => {
+    await openCatalogue(page, {sections: ['period-bars']});
+    const part = bars(page, 'Every state');
+    const at = await inside(slider(part));
+    const reading = part.locator('[data-chart-reading]');
+    const pen = {pointerType: 'pen', pointerId: 7, isPrimary: true, clientX: at(0.01).x};
+    const shown = () =>
+      reading.evaluate(
+        (element) =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(element.textContent))),
+          ),
+      );
+    await slider(part).dispatchEvent('pointermove', pen);
+    expect(await shown()).toContain('October 2026');
+    await slider(part).dispatchEvent('pointerdown', pen);
+    await slider(part).dispatchEvent('pointerup', pen);
+    expect(await shown()).toContain('April 2026');
   });
 
   test('keys walk a line day by day or a week at a time, past days without data', async ({

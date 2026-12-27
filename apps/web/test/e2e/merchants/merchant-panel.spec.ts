@@ -166,7 +166,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('its chart puts a pressed month in the total until something else is pressed, and Back from that month’s transactions returns to it', async ({
+  test('its chart puts the month the mouse points at in the total, and a pressed one until something else is pressed, and Back from that month’s transactions returns to it', async ({
     page,
   }) => {
     const {details, merchant} = await openBurger(page);
@@ -175,6 +175,11 @@ test.describe('a merchant opened from its category on a phone', () => {
     await expect(reading).toHaveText(/^October 2026, so far\s*€30\.40$/);
     await wheelTo(details.root, details.openTable, 200);
     const place = await boxOf(details.chart);
+    const {x, y} = await boxOf(bars.nth(9));
+    await page.mouse.move(x + 1, y + 1);
+    await expect(details.total).toHaveText('€40.00');
+    await details.openTable.hover();
+    await expect(details.total).toHaveText('€90.40');
     await pressBar(details, 9);
     await expect(details.total).toHaveText('€40.00');
     await expect(details.caption).toHaveText('Spent · August 2026');

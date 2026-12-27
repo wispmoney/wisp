@@ -11,7 +11,8 @@ import {
 import {withRows} from '../../data/spending-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, merchantPanel, test} from '../../fixtures';
 import {failLaterPages, holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
-import {skipClock} from '../../utils/clock';
+import {nextFrames} from '../../utils/bank-refresh';
+import {requestsAnswered, skipClock} from '../../utils/clock';
 import {
   atLargeText,
   atUsualText,
@@ -23,6 +24,7 @@ import {
   wheelPage,
 } from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
+import {recordQueries} from '../../utils/requests';
 import {
   categoryPeriods,
   categoryRows,
@@ -307,6 +309,7 @@ test('the chosen accounts come along from Trends, and transactions without an ex
 
   await page.goto(`/trends/categories/SHOPPING?span=month&${chosen}`);
   await expect(page.getByText('No Shopping transactions counted in this period.')).toBeVisible();
+  await expect(page.getByText('No merchants counted in this period.')).toBeVisible();
   const missing = page.getByRole('link', {name: "1 transaction isn't included in EUR totals"});
   await missing.click();
   await expect(page.getByText('Example Travel Shop')).toBeVisible();
@@ -355,7 +358,7 @@ test('a month whose only payment has no exchange rate never says it has none whi
   await expect(transactions.getByRole('alert')).toHaveCount(0);
 });
 
-test('a payment that leaves the category elsewhere leaves a list of two pages together with its amount, and the reader keeps their place', async ({
+test('a payment that leaves the category elsewhere leaves a list of two pages together with its amount, the reader keeps their place, and a list up to another day is asked for once', async ({
   page,
   bankData,
 }) => {
@@ -385,6 +388,26 @@ test('a payment that leaves the category elsewhere leaves a list of two pages to
   await expect(moved).toHaveCount(0);
   await expect(rows).toHaveCount(100);
   await expect(page.locator(':focus')).toBeInViewport();
+
+  const inNewList = (query: URLSearchParams) => query.get('filter[date][to]') === '2026-11-03';
+  const asked = recordQueries(page, /\/bank-transactions$/, inNewList).all;
+  await bankData({
+    syncedAt: '2026-11-03T11:00:00.000Z',
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-03',
+        transactions: [paid('2026-10-02', '-3.00', 'Example Kiosk', 'GROCERIES')],
+      },
+    ],
+  });
+  await skipClock(page, 31_000);
+  await expect(amount).toHaveText('€12,254.00');
+  await expect(rows.filter({hasText: 'Example Kiosk'})).toHaveCount(1);
+  await nextFrames(page);
+  await requestsAnswered(page);
+  const pages = asked.map((query) => query.get('pagination[pageIndex]'));
+  expect(['0', '0,1']).toContain(pages.join());
+  await expect(rows).toHaveCount(50 * pages.length);
 });
 
 test('merchants and transactions that cannot load say so on their own, and an unknown category opens Trends', async ({
