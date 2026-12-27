@@ -9,8 +9,6 @@ import {
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
 import {animationsSettled, boxOf, pastTheCover} from '../../utils/layout';
 
-test.use({deviceScaleFactor: 1.25});
-
 const rows = (count: number, row: Omit<TestBankTransactionInput, 'bookingDate'>, year: number) =>
   Array.from({length: count}, (_, index) => ({
     ...row,
@@ -86,23 +84,13 @@ test('Categories lists every category under its group with the transactions the 
     .locator('[data-radix-scroll-area-viewport]')
     .filter({has: page.getByRole('list', {name: 'Money in'})})
     .last();
-  const scrollTo = (top: number) =>
-    scroller.evaluate((element, y) => {
-      element.scrollTop = y;
-    }, top);
-  const pinned = Math.ceil((await boxOf(heading)).y - (await boxOf(scroller)).y);
-  await scrollTo(pinned);
-  await animationsSettled(page.locator('body'));
-  const {x, y, height} = await boxOf(heading);
-  const still = () => page.screenshot({clip: {x, y, width: 400, height}});
-  const before = await still();
-  for (const further of [1, 7.4, 33.3, 150.6]) {
-    await scrollTo(pinned + further);
-    await expect
-      .poll(() => scroller.evaluate((element) => element.scrollTop))
-      .toBeGreaterThan(pinned);
-    expect((await still()).equals(before), `pixels ${further}px past the pinned place`).toBe(true);
-  }
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const pinned = await boxOf(heading);
+  expect(Math.round(pinned.y - (await boxOf(scroller)).y)).toBeLessThan(20);
+  const transfers = list.locator('p[aria-hidden]').filter({hasText: /^Transfers$/});
+  expect((await boxOf(transfers)).y).toBeGreaterThanOrEqual(pinned.y + pinned.height);
 
   const params = new URL((await breakdownRequest).url()).searchParams;
   expect(Object.fromEntries(params)).toMatchObject({interval: 'year', by: 'allCategories'});

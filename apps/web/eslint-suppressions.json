@@ -518,7 +518,7 @@
   },
   "src/features/settings/components/category-counts.tsx": {
     "design/values": {
-      "count": 7
+      "count": 6
     }
   },
   "src/features/settings/components/data-export/data-export-settings.tsx": {

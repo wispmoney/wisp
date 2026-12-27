@@ -37,12 +37,7 @@ export function CategoryCounts({headingId}: {headingId: string}) {
     groups.push({label: 'Other', keys: [BANK_TRANSACTION_UNCATEGORIZED]});
 
   return (
-    <section
-      aria-labelledby={headingId}
-      // Safari: scrolls a scroll container by keyboard only if it can take focus.
-      tabIndex={0}
-      className='min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-    >
+    <section aria-labelledby={headingId} className='min-w-0'>
       {isError ? (
         <LoadErrorState
           size='section'
@@ -59,7 +54,7 @@ export function CategoryCounts({headingId}: {headingId: string}) {
                   aria-hidden='true'
                   className={cn(
                     CATEGORY_GROUP_LABEL,
-                    'pinned-card -top-(--under-lid) z-4 mt-3.5 py-1.5 [@media(max-height:30rem)]:top-auto',
+                    'pinned-paper top-10 z-4 mt-3.5 py-1.5 short:top-auto',
                   )}
                 >
                   {group.label}
