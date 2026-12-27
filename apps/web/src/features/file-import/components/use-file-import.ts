@@ -99,7 +99,10 @@ const isImported = (step: ImportStep): step is ImportedStep =>
   step.kind === 'opening' || 'summary' in step;
 
 export type ImportPlace = {
-  show: (address: ImportAddress, options?: {replace?: boolean; returns?: boolean}) => void;
+  show: (
+    address: ImportAddress,
+    options?: {replace?: boolean; returns?: boolean; staysPut?: boolean},
+  ) => void;
   close: () => void;
   missing: () => void;
   isFirstRun: () => boolean;
@@ -178,6 +181,7 @@ export function useFileImport(place: ImportPlace) {
   const kept = useRef(new Map<string, ImportStep>());
   const reading = useRef(0);
   const openRef = useRef(false);
+  const firstRunRef = useRef(false);
   const bankRef = useRef<PickedBankId>(null);
   const showsCurrent = useCallback(() => openRef.current && importedRef.current === null, []);
   const putCurrent = useCallback((next: ImportStep) => {
@@ -193,8 +197,12 @@ export function useFileImport(place: ImportPlace) {
       if (next.kind === 'choose' && next.files.length === 0) kept.current.clear();
       const address = importAddress(next, bankRef.current);
       if (KEPT.includes(next.kind)) kept.current.set(addressKey(address), next);
+      const isCheck = (step: ImportStep) =>
+        step.kind === 'found' ||
+        (step.kind === 'importing' && !(step.fillsHome && firstRunRef.current));
+      const staysPut = isCheck(currentRef.current) && isCheck(next);
       putCurrent(next);
-      if (showsCurrent()) place.show(address, {returns: isReturn(next)});
+      if (showsCurrent()) place.show(address, {returns: isReturn(next), staysPut});
     },
     [place, putCurrent, showsCurrent],
   );
@@ -217,7 +225,6 @@ export function useFileImport(place: ImportPlace) {
     [advance, place, putImported],
   );
   const [firstRun, setFirstRunState] = useState(false);
-  const firstRunRef = useRef(false);
   const [bankId, setBankIdState] = useState<PickedBankId>(null);
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const {currentAccount} = useCurrentAccount({skipFetch: true});

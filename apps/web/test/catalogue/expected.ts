@@ -542,6 +542,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'primary-hover', both: {filter: 'brightness(0.93)'}},
     {sample: 'primary-press', ...PRESS},
     {sample: 'primary-disabled', both: {opacity: '0.5'}},
+    {sample: 'primary-locked', both: {opacity: '0.5'}},
+    {sample: 'soft-locked', both: {opacity: '0.5'}},
     {
       sample: 'primary-focus',
       part: '::after',
@@ -2008,6 +2010,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'select-field-hover', part: 'svg', ...paint('color', ACTION)},
     {sample: 'select-field-press', part: 'button', ...PRESS},
     {sample: 'select-field-disabled', part: 'button', both: {opacity: '0.5'}},
+    {sample: 'select-field-busy', part: 'button', both: {opacity: '0.5'}},
     {
       sample: 'select-text-shown',
       part: '[role=alert]',
@@ -3043,6 +3046,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'negative-hover', both: {filter: 'brightness(0.93)'}},
     {sample: 'negative-press', ...PRESS, wide: {opacity: '0.85'}},
     {sample: 'negative-disabled', both: {opacity: '0.5'}},
+    {sample: 'negative-locked', both: {opacity: '0.5'}},
     {
       sample: 'negative-focus',
       part: '::after',

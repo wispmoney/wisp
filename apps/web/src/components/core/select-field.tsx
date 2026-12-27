@@ -112,6 +112,7 @@ export function SelectField(props: SelectFieldProps) {
         'items-center font-text',
         'transition-[color,scale,opacity] duration-press',
         LOOKS[look],
+        busy && look === 'field' && 'opacity-50',
       )}
     >
       {mark}

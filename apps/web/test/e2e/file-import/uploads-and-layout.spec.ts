@@ -47,6 +47,8 @@ import {
   atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
+  pageScroller,
+  scrollSettled,
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
@@ -591,6 +593,46 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
         release();
       }
       await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
+    });
+
+  for (const width of [390, 1440])
+    test(`at ${width}px, a scrolled check stays where it is while its import fails, and again on Try again`, async ({
+      page,
+    }) => {
+      await mockWorstCaseImport(page);
+      await errorReply(page, `${API_URL}/bank-imports`, {
+        method: 'POST',
+        times: 2,
+        body: {statusCode: 500, message: 'Server error'},
+      });
+      await page.setViewportSize({width, height: 700});
+      await page.goto('/accounts');
+      const dialog = await openImport(page);
+      await dropTwelve(dialog);
+      await dialog.getByRole('button', {name: 'Chosen files 12'}).click();
+      const scroller = pageScroller(page);
+      const scrolled = () => scroller.evaluate((element) => Math.round(element.scrollTop));
+      const button = dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/});
+      await wheelIntoView(page, statementImport(page).chosenFiles.last());
+      await wheelIntoView(page, button);
+      await scrollSettled(scroller);
+      const before = await scrolled();
+      expect(before).toBeGreaterThan(200);
+
+      const again = dialog.getByRole('button', {name: 'Try again'});
+      const failure = dialog.getByRole('alert').filter({hasText: "Couldn't import these files"});
+      for (const press of [button, again]) {
+        const answered = page.waitForResponse(
+          (response) =>
+            response.url() === `${API_URL}/bank-imports` && response.request().method() === 'POST',
+        );
+        await press.click();
+        await answered;
+        await expect(failure).toBeVisible();
+        await expectInsideViewport(page, again);
+        await expectInsideViewport(page, failure);
+        expect(await scrolled()).toBeGreaterThanOrEqual(before);
+      }
     });
 
   test('keeps the import summary, its balance field and its rows not added inside 320px', async ({
