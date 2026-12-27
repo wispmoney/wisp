@@ -47,23 +47,21 @@ No copy calls import a fallback or assumes a bank is connected.
   answers about saving, the check says it may have gone through.
 - **Waiting steps.** Check before you import, the account question and the columns survive leaving, with what was typed
   and chosen. **Continue** and **Import a file** on Accounts reopen them; **Import statements** starts over.
-- **First run.** From the empty Home, the page closes on the filled Home once the account list has the new
-  accounts, and the summary arrives as the notice.
+- **First run.** From the empty Home, the summary shows once the account list has the new accounts, with the filled Home
+  behind it. The notice comes only after leaving.
 - **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns, and so does a failure, whose button shows the wait. A drop is all or nothing, so whatever stops it
   shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one
   refused and says the others can go without it.
   All its words come from `src/features/file-import/utils/refusal-copy.ts`; the API's own refusals are worded in
   `@wisp/contracts`. An empty file and a drop over `BANK_IMPORT_DROP_LIMITS` are refused before uploading. A file without
   transactions is refused after reading.
-- **Summary.** Rows on days bank sync is final for that the bank never sent sit under the counts as
-  one fold, never in the attention tone or counted as a possible duplicate: nothing waits for the user.
-  It adds per row or per group, never every row at once. Only the summary, not the imports list, shows
-  rows a later sync removed.
+- **Summary.** Asks for one missing balance; the others are entered on Accounts. Rows the bank never sent, on
+  days bank sync is final for, sit in a fold, never in the attention tone. Add per row or per group, never all at once. Only the summary shows
+  rows a later sync removed. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
 - **Account question.** Native radio rows, so arrow keys move between them. Back leads to the files, still chosen.
-- **Possible duplicates** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
-  preselected, and a saved answer is final. When every row is on a synced account, a line says
-  the bank has usually sent them already, so any can be skipped. Answers save one at a time, so the
-  last summary the API returns is the newest.
+- **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
+  with its own address; answers live in memory until the last page saves them for good, one at a time, so
+  the last summary the API returns is the newest.
 - **Imports list.** In Settings › Your data (every import), and in an account's panel for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Its confirmation names the imported accounts going with it.

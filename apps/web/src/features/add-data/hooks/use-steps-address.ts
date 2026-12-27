@@ -12,9 +12,11 @@ import type {Origin} from '@/utils/connecting-bank';
 
 import {ADD_DATA_PATH, type AddDataSearch, givesWay} from '../utils/add-data-address';
 
+type Under = {key: string; index: number};
+
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    addData?: {from: Origin | null; before: string | null; turn: number};
+    addData?: {from: Origin | null; before: string | null; under?: Under | null; turn: number};
   }
 }
 
@@ -22,6 +24,7 @@ type Place = {
   key: string;
   step: AddDataSearch['step'];
   before: string | null;
+  under: Under | null;
   from: Origin | null;
   turn: number;
 };
@@ -71,22 +74,32 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
       expectedRef.current = key;
       leavingRef.current = false;
       if (place && place.before === key && !replace) {
-        placeRef.current = {...place, key, step: to.step, before: null};
+        placeRef.current = {...place, key, step: to.step, before: null, under: null};
         return whenLoaded(router, () => router.history.back());
+      }
+      const index = entry.state.__TSR_index;
+      if (place && place.under?.key === key && !replace) {
+        const steps = place.under.index - index;
+        placeRef.current = {...place, key, step: to.step, before: null, under: null};
+        return whenLoaded(router, () => router.history.go(steps));
       }
       const replaces = replace ?? (place !== null && givesWay(place.step));
       const ends = to.step === 'importing';
-      const under = replaces ? (place?.before ?? null) : (place?.key ?? null);
+      const before = replaces ? (place?.before ?? null) : (place?.key ?? null);
+      const startsSeries = place !== null && place.before !== null && givesWay(place.step);
+      const beneath = startsSeries ? {key: place.before!, index: index - 1} : null;
+      const under = place?.under ?? (replaces ? null : beneath);
       const next = {
         key,
         step: to.step,
-        before: ends ? null : under,
+        before: ends ? null : before,
+        under: ends || !givesWay(to.step) ? null : under,
         turn: replaces ? (place?.turn ?? 0) + (returns ? -1 : 1) : 0,
         from:
           place?.from ??
           (from === undefined && !place
             ? {
-                index: entry.state.__TSR_index,
+                index,
                 href: entry.href,
                 firstRun: isFirstRun.current,
               }
@@ -99,7 +112,12 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
           search: to,
           state: (previous) => ({
             ...previous,
-            addData: {from: next.from, before: next.before, turn: next.turn},
+            addData: {
+              from: next.from,
+              before: next.before,
+              under: next.under,
+              turn: next.turn,
+            },
           }),
           replace: replaces,
           resetScroll: !staysPut,
@@ -157,6 +175,7 @@ export function useFollowedAddress(
       key,
       step: search.step,
       before: shown.state.addData?.before ?? null,
+      under: shown.state.addData?.under ?? null,
       from: shown.state.addData?.from ?? null,
       turn: shown.state.addData?.turn ?? 0,
     };

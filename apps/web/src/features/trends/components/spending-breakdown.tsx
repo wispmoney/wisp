@@ -87,7 +87,7 @@ export function SpendingBreakdown({
   useLayoutEffect(() => {
     if (isGroupedReady) keepPlace();
   }, [by, isGroupedReady]);
-  const grown = useGrownList(`${shownBy} ${round}`);
+  const grown = useGrownList('report', `${shownBy} ${round}`);
   const wide = useWide();
   const prefetch = usePrefetchReport(today);
   const [remembered] = useState(trendsRows);

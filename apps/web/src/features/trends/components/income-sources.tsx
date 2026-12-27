@@ -29,7 +29,7 @@ export function IncomeSources({
   const {today, period, choice, round, isTogether} = figures;
   const {data, read} = useSources(today, choice, sourcesInterval(period));
   const failure = useHeldFailure(read, {scope: round, section: {missing: !data, reads: []}});
-  const grown = useGrownList(`sources ${round}`);
+  const grown = useGrownList('sources', `${round}`);
   const [{sources: remembered}] = useState(trendsRows);
   const sources = data && incomeSources(data);
   const count = sources?.length ?? 0;

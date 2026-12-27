@@ -151,7 +151,7 @@
   },
   "src/features/accounts/components/account-panel.tsx": {
     "design/values": {
-      "count": 16
+      "count": 15
     }
   },
   "src/features/accounts/components/accounts-list.tsx": {
@@ -311,39 +311,9 @@
       "count": 71
     }
   },
-  "src/features/file-import/api/use-bank-import-doubtful-rows.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/file-import/api/use-bank-import-never-sent-rows.ts": {
-    "queries/shared-options": {
-      "count": 2
-    }
-  },
   "src/features/file-import/components/account-balance.tsx": {
     "design/values": {
-      "count": 10
-    }
-  },
-  "src/features/file-import/components/doubtful-rows-review.tsx": {
-    "design/values": {
-      "count": 23
-    }
-  },
-  "src/features/file-import/components/import-summary.tsx": {
-    "design/values": {
-      "count": 17
-    }
-  },
-  "src/features/file-import/components/imports-list.tsx": {
-    "design/values": {
-      "count": 11
-    }
-  },
-  "src/features/file-import/components/never-sent-rows.tsx": {
-    "design/values": {
-      "count": 16
+      "count": 6
     }
   },
   "src/features/notifications/api/use-notifications.ts": {

@@ -449,6 +449,7 @@ const FIGURE_SIZES = [
   ['total', {rest: 56.16, wide: 61.6, fitted: 14.27}],
   ['side-total', {rest: 40.32, wide: 40.32, fitted: 14.04}],
   ['figure', {rest: 40.8, wide: 33.28, fitted: 14.04}],
+  ['step-count', {rest: 31.2, wide: 32, fitted: 14.04}],
   ['portfolio', {rest: 18, wide: 18, fitted: 12.02}],
   ['stat', {rest: 21.12, wide: 18.56, fitted: 12.02}],
   ['amount', {rest: 15.36, wide: 13.76, fitted: 12.02}],
@@ -1146,6 +1147,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'money-words-fitted', part: '.figure', both: {fontSize: 12.02}},
     {sample: 'hold-room', both: {width: 176, height: 86.44}},
     {sample: 'hold-room-text', both: {width: 176, height: 86.44}},
+    {
+      sample: 'keeps-room',
+      part: '[role=status]',
+      both: {height: 44, fontSize: 12.8},
+      wide: {height: 34},
+      ...paint('color', COLOURS['ink-quiet']),
+    },
     {
       sample: 'hold-room-end',
       part: ':scope > div',
@@ -1998,6 +2006,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'input + span',
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'amount-action',
+      part: 'button',
+      both: {height: 46, borderRadius: '16px'},
+      wide: {height: 40, borderRadius: '12px'},
     },
     ...['copy', 'amount', 'code'].map((kind) => ({
       sample: `${kind}-focus`,
@@ -3348,6 +3362,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
+    {
+      sample: 'row-line-wraps',
+      part: '.text-detail',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
     {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 0}, wide: {paddingTop: 24}},
     {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
     {
@@ -3561,7 +3581,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'step-page-holds-foot',
       opener: 'step-page-holds-foot-open',
       part: '.step-holds-foot > .step-foot',
-      both: {width: 350, height: 110.27},
+      both: {width: 370, height: 110.27},
       wide: {width: 438.66, height: 104.27},
     },
     {

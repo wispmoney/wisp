@@ -4,21 +4,25 @@ import {useKeepInEntry, useShownEntry} from './use-shown-entry';
 
 export const ROWS_AT_ONCE = 50;
 
-type GrownList = {list: string; count: number};
+type GrownList = {shows: string; count: number};
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    grownList?: GrownList;
+    grownLists?: Record<string, GrownList>;
   }
 }
 
-export const keptGrownList = ({grownList}: HistoryState): HistoryState => ({grownList});
+export const keptGrownList = ({grownLists}: HistoryState): HistoryState => ({grownLists});
 
-export function useGrownList(list: string) {
+export function useGrownList(place: string, shows = place) {
   const keep = useKeepInEntry();
-  const {grownList} = useShownEntry();
-  const count = grownList?.list === list ? grownList.count : ROWS_AT_ONCE;
-  const showMore = () => void keep({state: {grownList: {list, count: count + ROWS_AT_ONCE}}});
+  const {grownLists} = useShownEntry();
+  const grown = grownLists?.[place];
+  const count = grown?.shows === shows ? grown.count : ROWS_AT_ONCE;
+  const showMore = () =>
+    void keep({
+      state: {grownLists: {...grownLists, [place]: {shows, count: count + ROWS_AT_ONCE}}},
+    });
   return {count, showMore};
 }
 
