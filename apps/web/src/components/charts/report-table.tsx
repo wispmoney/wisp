@@ -22,6 +22,7 @@ type ReportTableProps = {
   columns: string[];
   rows: ReportRow[];
   longest: FigureText;
+  noData?: string;
   'data-testid'?: string;
 };
 
@@ -61,6 +62,7 @@ export function ReportTable({
   columns,
   rows,
   longest,
+  noData = 'No data',
   'data-testid': testId,
 }: ReportTableProps) {
   const {row: nameRoom, name: nameWidth} = NAME_ROOM[names.room];
@@ -125,7 +127,7 @@ export function ReportTable({
                   colSpan={columns.length}
                   className='col-span-full text-right text-ink-quiet'
                 >
-                  No data
+                  {noData}
                 </td>
               ) : (
                 cells.map((cell, index) => (

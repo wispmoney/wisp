@@ -45,10 +45,10 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
 const mainCurrency = (page: Page) =>
-  settingsDialog(page).root.getByRole('combobox', {name: 'Main currency'});
+  settingsDialog(page).root.getByRole('button', {name: /^Main currency /});
 const currencyPicker = (setup: Locator) => setup.getByRole('button', {name: /^Main currency /});
 const searchCurrencies = (list: Locator) =>
-  list.getByRole('searchbox', {name: 'Search currencies'});
+  list.getByRole('combobox', {name: 'Search by code or name'});
 
 const QUESTION = 'Which currency should totals use?';
 
@@ -525,10 +525,10 @@ test.describe('choosing the main currency', () => {
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
 
     await page.goto('/settings/profile');
-    await expect(mainCurrency(page)).toHaveText('BGN');
+    await expect(mainCurrency(page)).toContainText('BGN');
     await mainCurrency(page).click();
     const list = currencyList(page);
-    await expect(list.getByRole('button', {name: 'EUR Euro'})).toBeVisible();
+    await expect(list.getByRole('option', {name: 'EUR · Euro'})).toBeVisible();
     await expect(list.locator('[aria-current="true"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -632,20 +632,20 @@ test.describe('choosing the main currency', () => {
     }) => {
       await page.goto('/settings/profile');
       const edit = mainCurrency(page);
-      await expect(edit).toHaveText('Not chosen yet');
+      await expect(edit).toContainText('Not chosen yet');
 
       await edit.click();
       const list = currencyList(page);
       await expect(list).toContainText(
         'Totals and charts add up amounts in this currency. Each account and transaction stays in its own currency.',
       );
-      await expect(list.locator('[aria-current="true"]')).toHaveCount(0);
+      await expect(list.getByRole('option', {selected: true})).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(list).toBeHidden();
       await expect(settingsDialog(page).root).toBeVisible();
       await expect(edit).toBeFocused();
       await page.reload();
-      await expect(edit).toHaveText('Not chosen yet');
+      await expect(edit).toContainText('Not chosen yet');
     });
 
     test('a currency chosen from the list shows Saving… in place, then the currency', async ({
@@ -655,27 +655,27 @@ test.describe('choosing the main currency', () => {
       await page.goto('/settings/profile');
       const edit = mainCurrency(page);
       const list = currencyList(page);
-      await expect(edit).toHaveText('Not chosen yet');
+      await expect(edit).toContainText('Not chosen yet');
 
       await edit.click();
       await searchCurrencies(list).fill('pound');
-      const row = settingsDialog(page).root.locator('#setting-main-currency');
+      const row = settingsDialog(page).root.locator('[data-setting="main-currency"]');
       const before = await row.boundingBox();
       const release = await holdRequests(page, `${API_URL}/reporting-currency`, {method: 'PUT'});
       try {
-        await list.getByRole('button', {name: 'GBP British Pound'}).click();
+        await list.getByRole('option', {name: 'GBP · British Pound'}).click();
         await expect(list).toBeHidden();
-        await expect(edit).toHaveText('Saving…');
+        await expect(edit).toContainText('Saving…');
         expect(layoutShifts(before, await row.boundingBox())).toEqual([]);
         await expect(edit).toHaveAttribute('aria-disabled', 'true');
       } finally {
         release();
       }
-      await expect(edit).toHaveText('GBP');
+      await expect(edit).toContainText('GBP');
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
       await page.reload();
-      await expect(edit).toHaveText('GBP');
+      await expect(edit).toContainText('GBP');
     });
 
     test('the list marks the saved currency, and picking it again closes the list', async ({
@@ -686,13 +686,13 @@ test.describe('choosing the main currency', () => {
       await page.goto('/settings/profile');
       const edit = mainCurrency(page);
       const list = currencyList(page);
-      await expect(edit).toHaveText('GBP');
+      await expect(edit).toContainText('GBP');
       await edit.click();
-      await expect(list.getByRole('button', {name: 'GBP British Pound'})).toHaveAttribute(
-        'aria-current',
+      await expect(list.getByRole('option', {name: 'GBP · British Pound'})).toHaveAttribute(
+        'aria-selected',
         'true',
       );
-      await list.getByRole('button', {name: 'GBP British Pound'}).click();
+      await list.getByRole('option', {name: 'GBP · British Pound'}).click();
       await expect(list).toBeHidden();
     });
 
@@ -704,7 +704,7 @@ test.describe('choosing the main currency', () => {
         await loginForm(otherPage).logIn(freshAccount.email, freshAccount.password);
         await home(otherPage).arrived();
         await otherPage.goto('/settings/profile');
-        await expect(mainCurrency(otherPage)).toHaveText('GBP');
+        await expect(mainCurrency(otherPage)).toContainText('GBP');
       } finally {
         await other.close();
       }
@@ -725,10 +725,10 @@ test.describe('choosing the main currency', () => {
     await mainCurrency(page).click();
     const list = currencyList(page);
     await searchCurrencies(list).fill('pound');
-    await list.getByRole('button', {name: 'GBP British Pound'}).click();
+    await list.getByRole('option', {name: 'GBP · British Pound'}).click();
     await expect(list).toBeHidden();
     await expect(toasts(page)).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
-    await expect(mainCurrency(page)).toHaveText('Not chosen yet');
+    await expect(mainCurrency(page)).toContainText('Not chosen yet');
   });
 });

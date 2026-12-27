@@ -41,6 +41,7 @@ import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options'
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
@@ -64,19 +65,21 @@ const toggled = <T,>(values: readonly T[] | undefined, value: T) =>
 const orNone = <T,>(values: T[]) => (values.length > 0 ? values : undefined);
 
 export function DatesPane({filters, onChange, today}: PaneProps & {today: string}) {
+  const calendar = {today, startDay: useMonthStartDay()};
   const presets = [
     {value: ALL_TIME, label: 'All time', from: '', to: ''},
-    ...DATE_FILTER_PRESETS.map(({label, getRange}) => ({
+    ...DATE_FILTER_PRESETS.map(({label, getRange, getDates}) => ({
       value: label,
       label,
-      ...getRange(today),
+      note: getDates?.(calendar),
+      ...getRange(calendar),
     })),
   ];
   const range = filters.date;
   const error = datesError(filters);
   const [value, setValue] = useState<DateRangeValue>(() => ({
     preset:
-      range?.from || range?.to ? (findDateFilterPreset(range, today)?.label ?? null) : ALL_TIME,
+      range?.from || range?.to ? (findDateFilterPreset(range, calendar)?.label ?? null) : ALL_TIME,
     from: range?.from ?? '',
     to: range?.to ?? '',
   }));

@@ -35,11 +35,14 @@ async function chooseInSettings(page: Page) {
     .getByRole('region', {name: 'Main currency'})
     .getByRole('link', {name: 'Settings', exact: true})
     .click();
-  const row = page.getByRole('combobox', {name: 'Main currency'});
+  const row = page.getByRole('button', {name: /^Main currency /});
   await expect(row).toBeFocused();
   await expect(row).toBeInViewport();
   await row.click();
-  await page.getByRole('dialog').getByRole('button', {name: /^GBP/}).click();
+  await page
+    .getByRole('dialog', {name: 'Main currency'})
+    .getByRole('option', {name: /^GBP/})
+    .click();
   await expect(row).toContainText('GBP');
 }
 

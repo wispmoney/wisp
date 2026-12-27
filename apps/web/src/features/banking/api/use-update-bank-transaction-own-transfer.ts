@@ -22,13 +22,14 @@ export const OTHER_SIDE_MARKED =
   "The other side is still an own transfer. If it isn't one, change it there too.";
 const UNMARKED_ONE_SIDE = 'Unmarked. It counts toward income or spending again.';
 
-export const useUpdateBankTransactionOwnTransfer = () => {
+export const useUpdateBankTransactionOwnTransfer = ({savesChange = true} = {}) => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<
     BankTransaction,
     HttpError,
     UpdateBankTransactionOwnTransferInput
   >({
+    meta: {savesChange},
     mutationFn: ({id, override, counterpartId, quietIfUnanswered}) =>
       writeTransactions(queryClient, {
         kind: 'transfer',

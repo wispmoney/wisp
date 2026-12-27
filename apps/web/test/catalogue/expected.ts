@@ -1760,6 +1760,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       darkWide: {color: '#849ddd'},
     },
     {sample: 'add-tag', both: {height: 44, marginLeft: -12, paddingLeft: 12}, wide: {height: 34}},
+    {sample: 'choice-note', both: {height: 51}, wide: {height: 44}},
+    {
+      sample: 'choice-note',
+      part: ':scope > span > span:last-child',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
     {
       sample: 'choice-bones',
       part: '[role="status"] > :last-child',
@@ -1904,6 +1911,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'search-folded', both: {height: 52}, wide: {height: 46}},
     {sample: 'search-folded-off', part: '[data-folded]', both: {opacity: '0.5'}},
     {sample: 'search-off', part: '[role=option]', both: {opacity: '0.5'}},
+    {sample: 'search-offline', part: '[role=option]', both: {opacity: '0.5'}},
     {sample: 'search-saving', part: '[data-saving]', ...paint('color', INK_QUIET)},
     {sample: 'search-failed', part: '.text-negative', ...paint('color', COLOURS.negative)},
     {
@@ -2680,6 +2688,79 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 87.3},
       ...paint('backgroundColor', SURFACE),
     },
+  ],
+  'Day grid': [
+    {
+      sample: 'day-grid',
+      part: '[data-day="25"]',
+      both: {height: 44, borderRadius: '11px', fontFamily: GEIST, textAlign: 'center'},
+      wide: {height: 36},
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+    {
+      sample: 'day-grid-none',
+      part: '[data-day="28"]',
+      both: {height: 44},
+      wide: {height: 36},
+      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK)),
+    },
+    {sample: 'day-grid-hover', part: '[data-day="9"]', ...paint('backgroundColor', ROW_HOVER)},
+    {
+      sample: 'day-grid-press',
+      part: '[data-day="9"]',
+      ...paint('backgroundColor', ROW_SELECTED),
+    },
+    {
+      sample: 'day-grid-focus',
+      part: '[data-day="9"]',
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: -2},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'day-grid-chosen-focus',
+      part: '[data-day="9"]',
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
+      wide: {outlineOffset: 1},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'day-grid-busy',
+      part: '[data-day="9"]',
+      ...paint('backgroundColor', ACTION),
+    },
+  ],
+  'Choice by picture': [
+    {
+      sample: 'picture-choice',
+      part: '[aria-checked="true"]',
+      both: {fontFamily: GEIST},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'picture-choice',
+      part: '[aria-checked="true"] > [data-picture]',
+      both: {borderRadius: '11px', outlineWidth: 2},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'picture-choice',
+      part: '[aria-checked="false"] > [data-picture]',
+      both: {outlineWidth: 1},
+      ...paint('outlineColor', RULE),
+    },
+    {
+      sample: 'picture-choice-hover',
+      part: '[data-force] > [data-picture]',
+      ...paint('outlineColor', INK_QUIET),
+    },
+    {
+      sample: 'picture-choice-focus',
+      part: '[data-force]',
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
+      wide: {outlineOffset: 1},
+      ...paint('outlineColor', ACTION),
+    },
+    {sample: 'picture-choice-press', part: '[data-force]', ...PRESS},
   ],
   'Facts and settings': [
     {sample: 'mark-room', both: {height: 73}, wide: {height: 62}},

@@ -61,7 +61,7 @@ export const useCurrentAccount = ({skipFetch = false} = {}) => {
     enabled: !skipFetch,
     refetchOnMount: ({state}) => !loadedThisPage(state.dataUpdatedAt),
     retryOnMount: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: 'always',
   });
 
   const isAuthenticated = !!data && error?.status !== 401;

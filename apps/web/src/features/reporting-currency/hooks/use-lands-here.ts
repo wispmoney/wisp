@@ -8,15 +8,15 @@ declare module '@tanstack/react-router' {
   }
 }
 
-export const MAIN_CURRENCY_ROW = 'setting-main-currency';
+export const MAIN_CURRENCY_ROW = 'main-currency';
 
-export function useLandsHere(id: string, isReady: boolean) {
+export function useLandsHere(setting: string, isReady: boolean) {
   const {landsOn, __TSR_key: entry} = useShownEntry();
-  const lands = isReady && landsOn === id;
+  const lands = isReady && landsOn === setting;
   useEffect(() => {
     if (!lands) return;
-    const control = document.getElementById(id)?.querySelector('button');
-    control?.scrollIntoView({block: 'center'});
-    control?.focus({preventScroll: true});
-  }, [lands, entry, id]);
+    const row = document.querySelector<HTMLElement>(`[data-setting="${setting}"]`);
+    row?.scrollIntoView({block: 'center'});
+    row?.focus({preventScroll: true});
+  }, [lands, entry, setting]);
 }
