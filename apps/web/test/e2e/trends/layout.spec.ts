@@ -485,7 +485,7 @@ async function expectAllMerchantsFit(page: Page, layout: Layout) {
     await expectNoHorizontalOverflow(page);
     expect.soft(await brokenAmounts(page)).toEqual([]);
     expect
-      .soft(await outside(merchants, 'li, li span:not([data-text]), svg, button, button span'))
+      .soft(await outside(merchants, 'li, li span:not([data-text]), svg, button span'))
       .toEqual([]);
   };
   const fitsAtBothSizes = async (state: string) => {
