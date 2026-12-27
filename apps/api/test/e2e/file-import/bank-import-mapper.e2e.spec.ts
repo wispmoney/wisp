@@ -27,6 +27,8 @@ enableFileImportMapperE2e();
 
 const DEBIT_CREDIT_CONTENT = ['Example', 'Beispiel', 'Miete', 'Gehalt', '2026', '12,50', '2.500', 'DE89', '3704'];
 
+const ONE_DATE = {readAs: {'DD.MM.YYYY': '2026-03-02'}, isDayCount: false};
+
 describe('Bank import column mapper', () => {
 	jest.setTimeout(60_000);
 
@@ -53,6 +55,7 @@ describe('Bank import column mapper', () => {
 			id: expect.any(String),
 			expiresAt: expect.any(String),
 			bankName: 'Example Bank',
+			banks: [],
 			currencyNeeded: false,
 			defaultCurrency: 'EUR',
 			mapping: {
@@ -72,15 +75,28 @@ describe('Bank import column mapper', () => {
 				dateFormat: 'DD.MM.YYYY',
 			},
 			fileColumns: [
-				{column: 1, header: 'Buchungstag', example: '02.03.2026'},
-				{column: 2, header: 'Valuta', example: '02.03.2026'},
-				{column: 3, header: 'Auftraggeber/Empfänger', example: 'Example Shop GmbH'},
-				{column: 4, header: 'Verwendungszweck', example: 'Kartenzahlung Example Shop'},
-				{column: 5, header: 'Soll', example: '12,50'},
-				{column: 6, header: 'Haben', example: '2.500,00'},
-				{column: 7, header: 'Währung', example: 'EUR'},
+				{column: 1, header: 'Buchungstag', example: '02.03.2026', ...ONE_DATE},
+				{column: 2, header: 'Valuta', example: '02.03.2026', ...ONE_DATE},
+				{
+					column: 3,
+					header: 'Auftraggeber/Empfänger',
+					example: 'Example Shop GmbH',
+					readAs: {},
+					isDayCount: false,
+				},
+				{
+					column: 4,
+					header: 'Verwendungszweck',
+					example: 'Kartenzahlung Example Shop',
+					readAs: {},
+					isDayCount: false,
+				},
+				{column: 5, header: 'Soll', example: '12,50', readAs: {}, isDayCount: false},
+				{column: 6, header: 'Haben', example: '2.500,00', readAs: {}, isDayCount: false},
+				{column: 7, header: 'Währung', example: 'EUR', readAs: {}, isDayCount: false},
 			],
-			dateExample: {written: '02.03.2026', date: '2026-03-02'},
+			version: expect.any(String),
+			dateExample: {written: '02.03.2026', date: '2026-03-02', ...ONE_DATE},
 			dateCheck: null,
 			endCheck: null,
 			preview: {
@@ -172,9 +188,9 @@ describe('Bank import column mapper', () => {
 		await importFile(agent, localAccountStatement('EXMPDEFF', [debit('1.00', '2026-03-02', 'Example Shop')]));
 		mapLayout.mockResolvedValueOnce(ANSWER.balance);
 		const next = await propose(agent, BALANCE_CSV).expect(201);
-		expect((await banksFor(agent, next.body.id).expect(200)).body).toEqual({
-			banks: ['Example Bank', 'example credit union', 'Example Savings Bank', 'ing', 'Knab'],
-		});
+		const banks = ['Example Bank', 'example credit union', 'Example Savings Bank', 'ing', 'Knab'];
+		expect(next.body.banks).toEqual(banks);
+		expect((await banksFor(agent, next.body.id).expect(200)).body).toEqual({banks});
 		await banksFor(agent, proposed.body.id).expect(409, layoutRefusal(409, 'preview_closed'));
 
 		const other = await createOwner();

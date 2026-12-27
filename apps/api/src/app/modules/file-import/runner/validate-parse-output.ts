@@ -23,8 +23,9 @@ import {
 	MAX_MASKED_CELL_LENGTH,
 	isPlainWord,
 } from '../parsers/tables/table-mask';
-import {MAX_EXAMPLE_LENGTH, TableSample, TableShape} from '../parsers/tables/table-sample';
+import {MAX_EXAMPLE_LENGTH, TableExample, TableSample, TableShape} from '../parsers/tables/table-sample';
 import {CURRENCY_CODE, ISO_CURRENCY_CODES} from '../parsers/values/currency-codes';
+import {DATE_PATTERNS, isCalendarDate} from '../parsers/values/dates';
 import {PreviewChildOutput, SampleChildOutput} from './parse-runner.protocol';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -267,7 +268,7 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 			sample.continuationColumn === null ? null : whole(sample.continuationColumn, 0, columnCount - 1),
 		textSpills: sample.textSpills,
 		rowCount: whole(sample.rowCount, 1, Number.MAX_SAFE_INTEGER),
-		examples: list(sample.examples, columnCount).map((value) => singleSpacedText(value, 2 * MAX_EXAMPLE_LENGTH)),
+		examples: list(sample.examples, columnCount).map(validateExample),
 		masked: {
 			header: maskedHeader,
 			linesAbove: list(masked.linesAbove, 10).map((value) => {
@@ -290,6 +291,19 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 	if (validated.masked.rows.some((row) => row.length > columnCount)) throw new ParseRefusal('parse_failed');
 	if (validated.masked.columnShapes.length !== columnCount) throw new ParseRefusal('parse_failed');
 	return {ok: true, sample: validated};
+}
+
+function validateExample(value: unknown): TableExample | null {
+	if (value === null) return null;
+	const example = asRecord(value);
+	const text = singleSpacedText(example.text, 2 * MAX_EXAMPLE_LENGTH);
+	const readAs = Object.entries(asRecord(example.readAs));
+	if (text === null || typeof example.isDayCount !== 'boolean') throw new ParseRefusal('parse_failed');
+	if (
+		readAs.some(([format, date]) => !(format in DATE_PATTERNS) || typeof date !== 'string' || !isCalendarDate(date))
+	)
+		throw new ParseRefusal('parse_failed');
+	return {text, readAs: Object.fromEntries(readAs), isDayCount: example.isDayCount};
 }
 
 export function validatePreviewOutput(output: unknown, layout: CsvLayout): PreviewChildOutput {

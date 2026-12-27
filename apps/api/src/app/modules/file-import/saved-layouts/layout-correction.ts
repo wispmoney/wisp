@@ -72,9 +72,10 @@ export function correctLayout(
 		byField.set(entry.field, [...(byField.get(entry.field) ?? []), {...entry, index}]);
 	}
 	for (const [column, fields] of byColumn) {
-		const pendingOnDate =
-			fields.length === 2 && fields.includes('pending') && fields.some((field) => DATE_FIELDS.has(field));
-		if (fields.length > 1 && !pendingOnDate) throw refuse('column_used_twice', {column});
+		const pendingOnDate = fields.includes('pending') && fields.some((field) => DATE_FIELDS.has(field));
+		const nameAndDescription = fields.includes('counterparty') && fields.includes('description');
+		if (fields.length > 1 && !(fields.length === 2 && (pendingOnDate || nameAndDescription)))
+			throw refuse('column_used_twice', {column});
 	}
 	const one = (field: BankImportLayoutField): number | undefined => {
 		const entries = byField.get(field) ?? [];

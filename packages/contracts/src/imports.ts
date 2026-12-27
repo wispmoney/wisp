@@ -483,6 +483,18 @@ export type BankImportLayoutMapping = {
 	dateFormat: BankImportDateFormat;
 };
 
+/** What a cell reads as in each date format that fits it, as `YYYY-MM-DD`; empty when no format fits. */
+export type BankImportDateReadings = Partial<Record<BankImportDateFormat, string>>;
+
+/** One date of the file: as written, as read, and as every other date format would read it. */
+export type BankImportDateExample = {
+	written: string;
+	date: string;
+	readAs: BankImportDateReadings;
+	/** A workbook's count of days, which its owner sees as a date and never as `written`. */
+	isDayCount: boolean;
+};
+
 /** A column of the file, whether the mapping uses it or not. */
 export type BankImportFileColumn = {
 	/** 1-based, as in `BankImportLayoutColumn`. */
@@ -494,6 +506,10 @@ export type BankImportFileColumn = {
 	 * when every cell is empty. Returned once and never stored.
 	 */
 	example: string | null;
+	/** The example as a date. A workbook reads any number as a count of days, also an amount. */
+	readAs: BankImportDateReadings;
+	/** A workbook's column of day counts with a heading that names a date: its owner sees dates, never `example`. */
+	isDayCount: boolean;
 };
 
 /** A row of the owner's file as Wisp would store it. Amounts are signed decimal strings. */
@@ -539,15 +555,19 @@ export type BankImportLayoutProposal = {
 	expiresAt: string;
 	/** The bank the model took the file to be from, at most 60 characters; null when it could not tell. */
 	bankName: string | null;
+	/** The owner's own banks, as in `BankImportBanks`. */
+	banks: string[];
 	/** The file states no currency: the owner picks one; the preview uses `defaultCurrency` until then. */
 	currencyNeeded: boolean;
 	/** The owner's base currency, else EUR. */
 	defaultCurrency: string;
 	mapping: BankImportLayoutMapping;
+	/** Names this reading of the file, for its confirmation: a correction gives another one. */
+	version: string;
 	/** Every column the mapping can use, in the file's order. */
 	fileColumns: BankImportFileColumn[];
-	/** One date as written and as read: the one in `dateCheck` when that is set. A workbook can write a date as a day number. */
-	dateExample: {written: string; date: string};
+	/** One date as written and as read: the one in `dateCheck` when that is set. */
+	dateExample: BankImportDateExample;
 	/** When every date reads day first as well as month first: one date as written and as read, for the owner to check. */
 	dateCheck: {written: string; date: string} | null;
 	/**
@@ -566,7 +586,7 @@ export type BankImportLayoutCorrectionColumn = Omit<BankImportLayoutColumn, 'hea
  * `POST /bank-imports/layout-proposals/:proposalId/correct` (200): the proposal's own file again, multipart field
  * `files`, and the multipart field `mapping`, this shape as JSON. It says which column holds what and how amounts and
  * dates are written, as `BankImportLayoutMapping` does, so a proposal's mapping can be sent back changed. A column holds
- * one field, except that `pending` may share a date's column; each field takes one column, except `description`, and
+ * one field, except that `pending` may share a date's column and `counterparty` may share `description`'s; each field takes one column, except `description`, and
  * `counterparty` and `counterpartyAccount` with one column per direction (`onlyFor`). The fields `amount` names are
  * required, and so is `date`. Answered with `BankImportCorrectedLayoutProposal`; refused with 400 when a column is used
  * twice, a field is missing, or a date or amount of the file does not read. No model call is made and the day's
@@ -594,10 +614,10 @@ export const correctBankImportLayoutProposalRequestSchema = z.object({
 }) satisfies z.ZodType<CorrectBankImportLayoutProposalRequest>;
 
 /**
- * The proposal's file read with the corrected columns: what `BankImportLayoutProposal` holds, except the bank name and
- * the file's columns, which a correction doesn't change.
+ * The proposal's file read with the corrected columns: what `BankImportLayoutProposal` holds, except the bank name, the
+ * owner's banks and the file's columns, which a correction doesn't change.
  */
-export type BankImportCorrectedLayoutProposal = Omit<BankImportLayoutProposal, 'bankName' | 'fileColumns'>;
+export type BankImportCorrectedLayoutProposal = Omit<BankImportLayoutProposal, 'bankName' | 'banks' | 'fileColumns'>;
 
 /** `POST /bank-imports/layout-proposals/:proposalId/confirm`, answered with the saved `BankImportLayout` (201). */
 export const confirmBankImportLayoutProposalRequestSchema = z.object({
@@ -610,6 +630,8 @@ export const confirmBankImportLayoutProposalRequestSchema = z.object({
 		.string()
 		.regex(/^[A-Z]{3}$/)
 		.optional(),
+	/** The proposal's `version` the owner checked; another one stored by now is `preview_changed`. Without it the stored one is saved. */
+	version: z.string().max(64).optional(),
 });
 export type ConfirmBankImportLayoutProposalRequest = z.output<typeof confirmBankImportLayoutProposalRequestSchema>;
 
@@ -839,7 +861,8 @@ export const BANK_IMPORT_REQUEST_ERROR_MESSAGES: Record<BankImportRequestErrorCo
  * Why a layout preview, its correction or a saved layout was refused.
  * - Not found (404): `preview_not_found`, `layout_not_found`.
  * - The preview (409): Wisp hasn't worked out its columns yet (`preview_pending`), it was confirmed, rejected or failed
- *   (`preview_closed`), or its columns no longer make a layout Wisp can save (`preview_unusable`).
+ *   (`preview_closed`), or its columns no longer make a layout Wisp can save (`preview_unusable`), or a
+ *   correction changed them since the version its confirmation names (`preview_changed`).
  * - The correction (400): it was sent with another file (`other_file`), it names a column the file lacks (`column_not_in_file`) or one column twice (`column_used_twice`),
  *   both with `column`, it leaves out the date (`date_column_missing`), the amount (`amount_column_missing`), the
  *   amount or the direction (`direction_columns_missing`), money out or money in (`money_columns_missing`), the
@@ -848,24 +871,27 @@ export const BANK_IMPORT_REQUEST_ERROR_MESSAGES: Record<BankImportRequestErrorCo
  * - Confirming (400): the bank name is of a bank whose own exports Wisp reads already (`bank_name_reserved`, with
  *   `bank`), or the currency is missing (`currency_needed`).
  */
-export type BankImportLayoutErrorCode =
-	| 'preview_not_found'
-	| 'layout_not_found'
-	| 'preview_pending'
-	| 'preview_closed'
-	| 'preview_unusable'
-	| 'other_file'
-	| 'column_not_in_file'
-	| 'column_used_twice'
-	| 'date_column_missing'
-	| 'amount_column_missing'
-	| 'direction_columns_missing'
-	| 'money_columns_missing'
-	| 'direction_words_missing'
-	| 'balance_side_missing'
-	| 'layout_unreadable'
-	| 'bank_name_reserved'
-	| 'currency_needed';
+export const BANK_IMPORT_LAYOUT_ERROR_CODES = [
+	'preview_not_found',
+	'layout_not_found',
+	'preview_pending',
+	'preview_closed',
+	'preview_unusable',
+	'preview_changed',
+	'other_file',
+	'column_not_in_file',
+	'column_used_twice',
+	'date_column_missing',
+	'amount_column_missing',
+	'direction_columns_missing',
+	'money_columns_missing',
+	'direction_words_missing',
+	'balance_side_missing',
+	'layout_unreadable',
+	'bank_name_reserved',
+	'currency_needed',
+] as const;
+export type BankImportLayoutErrorCode = (typeof BANK_IMPORT_LAYOUT_ERROR_CODES)[number];
 
 export type BankImportLayoutError = ErrorResponse<BankImportLayoutErrorCode> & {column?: number; bank?: string};
 
@@ -885,6 +911,8 @@ export function bankImportLayoutErrorMessage({
 			return 'This preview is no longer open.';
 		case 'preview_unusable':
 			return "Can't use this preview anymore. Work out the columns again.";
+		case 'preview_changed':
+			return 'These columns were changed in the meantime. Check the transactions again.';
 		case 'other_file':
 			return 'Choose the file these columns were worked out for.';
 		case 'column_not_in_file':

@@ -7,14 +7,7 @@ import {readWorkbook} from '../containers/workbook';
 import {type WorkbookSheet} from '../containers/workbook-sheet';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from '../parse-result';
 import {CURRENCY_CODE} from '../values/currency-codes';
-import {
-	DATE_PATTERNS,
-	DIGITS_OF_DATE,
-	type DateSystem,
-	MONTH_NUMBERS,
-	isCalendarDate,
-	serialDate,
-} from '../values/dates';
+import {DIGITS_OF_DATE, type DateSystem, serialDate, tryParseDate} from '../values/dates';
 import {Decimal, amountScale, formatUnits, parseDecimal, parseWorkbookNumber} from '../values/decimal';
 import {balancesAfter, runningBalanceHolds} from '../values/statement-balance';
 import {
@@ -891,20 +884,6 @@ function holdsDateOrItsStart(line: readonly TableCell[], layout: CsvLayout): boo
 function hasBookingDate(cells: readonly TableCell[], layout: CsvLayout): boolean {
 	const cell = cells[layout.bookingDate];
 	return cell !== undefined && dateOf(cell, layout) !== null;
-}
-
-function tryParseDate(text: string, format: BankImportDateFormat): string | null {
-	const {pattern, order, shortYear} = DATE_PATTERNS[format];
-	const parts = pattern.exec(text);
-	if (!parts) return null;
-	let year = parts[order[0]];
-	if (shortYear) {
-		const full = 2000 + Number(year);
-		year = String(full > new Date().getUTCFullYear() + 1 ? full - 100 : full);
-	}
-	const month = MONTH_NUMBERS[parts[order[1]].toLowerCase()] ?? parts[order[1]];
-	const date = `${year}-${month.padStart(2, '0')}-${parts[order[2]].padStart(2, '0')}`;
-	return isCalendarDate(date) ? date : null;
 }
 
 function counterpartyIban(value: string | null): string | null {

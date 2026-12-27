@@ -82,3 +82,39 @@ export const DATE_PATTERNS: Record<BankImportDateFormat, DatePattern> = {
 	'DD MMM YY': datePattern(String.raw`(\d{1,2})[ -]${MONTH}[ -](\d{2})`, [3, 2, 1], true),
 	'YYYY.MM.DD': datePattern(String.raw`(\d{4})\.(\d{1,2})\.(\d{1,2})\.?`, [1, 2, 3]),
 };
+
+export function tryParseDate(text: string, format: BankImportDateFormat): string | null {
+	const {pattern, order, shortYear} = DATE_PATTERNS[format];
+	const parts = pattern.exec(text);
+	if (!parts) return null;
+	let year = parts[order[0]];
+	if (shortYear) {
+		const full = 2000 + Number(year);
+		year = String(full > new Date().getUTCFullYear() + 1 ? full - 100 : full);
+	}
+	const month = MONTH_NUMBERS[parts[order[1]].toLowerCase()] ?? parts[order[1]];
+	const date = `${year}-${month.padStart(2, '0')}-${parts[order[2]].padStart(2, '0')}`;
+	return isCalendarDate(date) ? date : null;
+}
+
+export type DateReadings = Partial<Record<BankImportDateFormat, string>>;
+const DATE_FORMATS = Object.keys(DATE_PATTERNS) as BankImportDateFormat[];
+
+export function dateReadings(text: string): DateReadings {
+	return Object.fromEntries(
+		DATE_FORMATS.flatMap((format) => {
+			const date = tryParseDate(text, format);
+			return date ? [[format, date]] : [];
+		}),
+	);
+}
+
+export const readInEveryFormat = (date: string): DateReadings =>
+	Object.fromEntries(DATE_FORMATS.map((format) => [format, date]));
+
+const DAY_COUNT = /^\d+(?:\.\d+)?$/;
+
+export function workbookDateReadings(text: string, system: DateSystem): DateReadings {
+	const date = DAY_COUNT.test(text) ? serialDate(Number(text), system) : null;
+	return date ? readInEveryFormat(date) : dateReadings(text);
+}

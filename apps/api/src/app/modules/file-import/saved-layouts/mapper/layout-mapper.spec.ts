@@ -120,7 +120,9 @@ describe('LayoutMapper', () => {
 		expect(sent.columns[6]).toEqual({shapes: ['AAA'], sameValue: true});
 		expect(LAYOUT_MAPPER_INSTRUCTIONS).toMatch(/columns lists/);
 		for (const value of FIXTURE_CONTENT) expect(body).not.toContain(value);
-		const examples = sampleTable(FIXTURE)!.examples.slice(0, 6);
+		const examples = sampleTable(FIXTURE)!
+			.examples.slice(0, 6)
+			.map((example) => example!.text);
 		expect(examples).toEqual([
 			'02.03.2026',
 			'02.03.2026',
