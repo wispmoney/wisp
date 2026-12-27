@@ -1087,7 +1087,7 @@ function shownContinuation(
 ): RecurringContinuation | null {
 	if (!continuation) return null;
 	const {linked, older, newer} = continuation;
-	if (linked ? entry === older || entry === newer : entry !== newer) return null;
+	if (!linked && entry.key !== newer.key) return null;
 	return {previousName: older.name, previousFirstDate: older.firstDate, previousLastDate: older.lastDate, linked};
 }
 
