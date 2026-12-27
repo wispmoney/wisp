@@ -227,6 +227,7 @@ for (const {width, height, at, text} of [
       expect(layoutShifts(top, (await boxOf(chart)).y)).toEqual([]);
       await dayByDay.click();
       await expect(dayTable).toBeVisible();
+      await animationsSettled(dayTable);
       expect(await splitFigures(dayTable)).toEqual([]);
       expect(await touchingCells(dayTable)).toEqual([]);
     });
