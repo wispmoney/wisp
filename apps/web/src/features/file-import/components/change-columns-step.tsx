@@ -153,7 +153,7 @@ export function ChangeColumnsStep({
             />
             {(kind === 'signed' || kind === 'positiveOut') && (
               <ChoiceRow
-                label='An amount with a minus is'
+                label='Minus means'
                 value={draft.minusMeans}
                 options={MINUS_MEANS}
                 busy={busy}
@@ -265,10 +265,10 @@ function ChoiceRow({
   onChoose: (value: string) => void;
 }) {
   return (
-    <li>
+    <li className='py-2'>
       <PropertyControl
         label={
-          <span className='block py-1.5'>
+          <span className='block'>
             <span className='block text-row text-ink'>{label}</span>
             {detail && <span className='mt-0.5 block text-detail text-ink-quiet'>{detail}</span>}
           </span>

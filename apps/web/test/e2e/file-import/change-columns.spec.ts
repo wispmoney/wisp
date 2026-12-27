@@ -107,9 +107,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     });
     const name = changes.choice('Auftraggeber/Empfänger');
     await expect(name).toHaveAccessibleName('Auftraggeber/Empfänger, Not used');
-    await expect(dialog.getByRole('listitem').filter({has: name})).toContainText(
-      'Example Shop GmbH',
-    );
+    await expect(changes.row('Auftraggeber/Empfänger')).toContainText('Example Shop GmbH');
     await name.focus();
     await page.keyboard.press('Enter');
     const options = page.getByRole('menuitemradio');
@@ -154,11 +152,11 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
         ],
       },
     });
-    await expect(changes.choice('An amount with a minus is')).toBeVisible();
+    await expect(changes.choice('Minus means')).toBeVisible();
     await changes.choose('Soll', 'Money out');
     await expect(changes.problem).toHaveText('Choose the money out and money in columns.');
     await expect(changes.show).toBeDisabled();
-    await expect(changes.choice('An amount with a minus is')).toHaveCount(0);
+    await expect(changes.choice('Minus means')).toHaveCount(0);
     await changes.choose('Haben', 'Money in');
     await expect(changes.problem).toHaveText('');
     await changes.show.click();
@@ -272,7 +270,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await reopenImport(page);
     await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Value date');
 
-    await page.goBack();
+    await addDataPage(page).back.click();
     await expect(check.confirm).toBeEnabled();
     await check.howRead.click();
     await expect(check.fact('Value date')).toHaveCount(0);
@@ -289,13 +287,11 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
       ),
     });
     const first = dialog.getByRole('definition').filter({hasText: '2 March 2026'});
-    const row = (label: string) =>
-      dialog.getByRole('listitem').filter({has: changes.choice(label)});
     await expect(first).toBeVisible();
     await expect(changes.dates).toHaveCount(0);
-    await expect(row('Buchungstag')).toContainText('2 March 2026');
+    await expect(changes.row('Buchungstag')).toContainText('2 March 2026');
     await changes.choose('Valuta', 'Value date');
-    await expect(row('Valuta')).toContainText('2 March 2026');
+    await expect(changes.row('Valuta')).toContainText('2 March 2026');
     await expect(dialog.getByText('46083')).toHaveCount(0);
     await page.goBack();
     await expect(check.confirm).toBeEnabled();

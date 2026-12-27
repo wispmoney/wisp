@@ -327,11 +327,14 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(bank).toHaveCount(0);
     await expect(confirm).toBeDisabled();
+    const tryAgain = dialog.getByRole('button', {name: 'Try again'});
+    await tryAgain.scrollIntoViewIfNeeded();
+    await animationsSettled(dialog);
     const confirmAt = await boxOf(confirm);
 
     const release = await holdRequests(page, `${API_URL}/bank-imports/layout-proposals/*/banks`);
     try {
-      await dialog.getByRole('button', {name: 'Try again'}).click();
+      await tryAgain.click();
       await expect(dialog.getByRole('button', {name: 'Trying again…'})).toBeVisible();
       expect(layoutShifts(confirmAt, await boxOf(confirm))).toEqual([]);
     } finally {

@@ -1,15 +1,17 @@
-import type {Page} from '@playwright/test';
+import {type Page, expect} from '@playwright/test';
 
 import {addDataPage} from './add-data-page';
 
 export function columnChanges(page: Page) {
   const {root} = addDataPage(page);
-  const choice = (label: string) =>
-    root.getByRole('listitem').getByRole('button', {name: new RegExp(`^${label}, `)});
+  const named = (label: string) => page.getByRole('button', {name: new RegExp(`^${label}, `)});
+  const row = (label: string) => root.getByRole('listitem').filter({has: named(label)});
+  const choice = (label: string) => row(label).getByRole('button');
   return {
     heading: root.getByRole('heading', {name: 'Change columns'}),
     open: root.getByRole('button', {name: 'Change columns'}),
     dates: root.getByRole('table', {name: 'Dates'}),
+    row,
     choice,
     word: (direction: 'out' | 'in') =>
       root.getByRole('textbox', {name: `Word in the file for money ${direction}`}),
@@ -18,6 +20,7 @@ export function columnChanges(page: Page) {
     async choose(label: string, option: string) {
       await choice(label).click();
       await page.getByRole('menuitemradio', {name: option, exact: true}).click();
+      await expect(page.getByRole('menu')).toHaveCount(0);
     },
   };
 }

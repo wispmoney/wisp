@@ -179,6 +179,14 @@ const noticeTitle = (failure: ShownFailure) => {
 const isReturn = (step: ImportStep) =>
   step.kind === 'choose' || (step.kind === 'found' && step.failure !== undefined);
 
+const checkOf = ({files, file, failure, proposal, typed}: ChangeColumnsStep): ColumnsStep => ({
+  kind: 'preview',
+  files,
+  file,
+  failure,
+  proposal,
+  typed,
+});
 const KEPT: readonly ImportStep['kind'][] = ['choose', 'found', 'question', 'preview', 'change'];
 
 export function useFileImport(place: ImportPlace) {
@@ -286,10 +294,12 @@ export function useFileImport(place: ImportPlace) {
   );
 
   const reopen = useCallback(
-    (next: ImportStep) =>
-      BUSY.includes(currentRef.current.kind) || isSameStep(currentRef.current, next)
-        ? show(currentRef.current)
-        : show(next),
+    (next: ImportStep) => {
+      const isHere = BUSY.includes(currentRef.current.kind) || isSameStep(currentRef.current, next);
+      const step = isHere ? currentRef.current : next;
+      if (step.kind === 'change') show(checkOf(step));
+      show(step);
+    },
     [show],
   );
 
@@ -550,7 +560,7 @@ export function useFileImport(place: ImportPlace) {
 
   const correctColumns = useCallback(
     async (step: ChangeColumnsStep, mapping: CorrectBankImportLayoutProposalRequest) => {
-      const {files, file, failure, proposal, typed} = step;
+      const {files, file, proposal} = step;
       const isLeft = () => {
         const now = currentRef.current;
         return now.kind !== 'change' || now.proposal !== proposal;
@@ -562,9 +572,9 @@ export function useFileImport(place: ImportPlace) {
           mapping,
         });
         if (isLeft()) return;
-        const read = {files, file, failure, typed, proposal: {...proposal, ...corrected}};
+        const read = checkOf({...step, proposal: {...proposal, ...corrected}});
         keepTyped({...read, kind: 'change'});
-        advance({...read, kind: 'preview'});
+        advance(read);
       } catch (error) {
         if (isLeft()) return;
         const refused = toFailure(error, {mapper, file});

@@ -12,7 +12,7 @@ export function PreviewRow({
   value: ReactNode;
 }) {
   return (
-    <div className='flex min-h-preview-row items-center gap-2.5 font-text text-preview text-ink'>
+    <div className='flex min-h-preview-row items-center gap-2.5 py-1 font-text text-preview text-ink'>
       {leading}
       <span className='min-w-0 flex-1'>
         <span className='block truncate'>{title}</span>
