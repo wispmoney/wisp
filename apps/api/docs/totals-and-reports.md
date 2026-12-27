@@ -61,7 +61,7 @@ Details:
 - A kept account's synced days can lack a balance: its last one is from another day, or the bank was linked again later.
 - Without one before uncovered days, no earlier day has a balance.
 - A gap's amount is never subtracted: its statement would count it twice.
-- A typed balance covers none.
+- A typed balance covers no days.
 
 ## Stands out
 
@@ -77,4 +77,4 @@ Limits are in `src/app/modules/banking/reports/stands-out.ts`. What a line can s
 `src/app/modules/banking/reports/data-coverage.service.ts`:
 
 - A hidden account covers nothing. An account covers from its first transaction, or the earlier day its sync coverage starts, through the newer of its last successful transactions fetch and its imports' newest booking day, never after `asOf`.
-- Only these gaps are left out: between two imported statements whose balances do not follow on, and between sync coverage and the last sync before (`bank-sync-and-alerts.md`, "The last sync of an account"). An import fills that break between its first and last payments, a statement between its own days. A statement gap's ends are the statements' own days and not missing; an end the importer cut where sync coverage starts or stops is missing itself. Days in sync coverage always count.
+- Only these missing days are left out: between two imported statements whose balances do not follow on, and between sync coverage and the last sync before (`bank-sync-and-alerts.md`, "The last sync of an account"). What any file covers isn't missing (`file-import.md`, "Final days and writing"). A statement gap's ends are the statements' own days and not missing; an end the importer cut where sync coverage starts or stops is missing itself. Days in sync coverage always count.

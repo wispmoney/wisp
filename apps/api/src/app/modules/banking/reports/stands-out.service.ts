@@ -33,7 +33,7 @@ import {
 
 type Counted = Pick<CategoryComparison, 'grid' | 'start' | 'through' | 'usualStarts' | 'accounts'> & {
 	bankAccountIds: Report['bankAccountIds'];
-	gaps: Report['gaps'];
+	missingDays: Report['missingDays'];
 };
 
 @Injectable()
@@ -64,17 +64,17 @@ export class StandsOutService {
 			usualStarts,
 			accounts: new Map(report.bankAccountIds.map((id) => [id, covered.accounts.get(id) ?? []])),
 			bankAccountIds: report.bankAccountIds,
-			gaps: report.gaps,
+			missingDays: report.missingDays,
 		});
 		return {...items, interval: grid.interval, ...period, scope: report.describe(period, usualStarts[0] ?? start)};
 	}
 
 	private async pick(owner: ReportingOwner, covered: CoveredDays, counted: Counted): Promise<StandsOut> {
-		const {start, bankAccountIds, through, gaps} = counted;
+		const {start, bankAccountIds, through, missingDays} = counted;
 		const month = start.slice(0, 7);
 		const baseCurrency = totalsCurrency(owner);
 		if (baseCurrency === null || through === null) return {baseCurrency, month, items: []};
-		const bills = await this.recurringSeriesService.findBills(owner.id, {through, gaps}, bankAccountIds);
+		const bills = await this.recurringSeriesService.findBills(owner.id, {through, missingDays, bankAccountIds});
 		const active = bills.shownInAccounts.filter(({status}) => status === 'ACTIVE');
 
 		const priceRises = active.flatMap((entry) => {

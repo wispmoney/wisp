@@ -44,11 +44,7 @@ export class RecurringChangesService {
 			this.dataCoverageService.findCovered(owner, asOf),
 		]);
 		const counted = countedBy(report, asOf);
-		const {shownInAccounts} = await this.recurringSeriesService.findBills(
-			accountId,
-			counted,
-			counted.bankAccountIds,
-		);
+		const {shownInAccounts} = await this.recurringSeriesService.findBills(accountId, counted);
 		const inPeriod = (date: string) => start <= date && date <= end;
 		const changed = shownInAccounts.flatMap((entry) => {
 			const change = priceChangeIn(entry.priceHistory ?? [], inPeriod);

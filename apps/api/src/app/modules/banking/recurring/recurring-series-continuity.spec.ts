@@ -3,7 +3,8 @@ import {
 	type RecurringCandidate,
 	detectRecurringSeries,
 	detectUndatedRecurringSeries,
-	dueOutsideGaps,
+	expectedDatesThrough,
+	outsideMissingDays,
 } from './recurring-series-detection';
 
 const TODAY = '2026-10-17';
@@ -221,7 +222,13 @@ describe('detectRecurringSeries', () => {
 	});
 
 	it.each([
-		{name: 'the day before them', gap: ['2026-07-02', '2026-09-20'], due: '2026-07-01'},
+		{name: 'the last synced day before them', gap: ['2026-07-02', '2026-09-20'], due: '2026-10-01'},
+		{
+			name: 'a day so shortly before them that it had not ended',
+			gap: ['2026-07-07', '2026-09-20'],
+			due: '2026-10-01',
+		},
+		{name: 'a day so long before them that it had ended', gap: ['2026-07-08', '2026-09-20'], due: '2026-07-01'},
 		{name: 'their first day', gap: ['2026-07-01', '2026-07-01'], due: '2026-08-01'},
 		{name: 'the middle of them', gap: ['2026-06-15', '2026-09-20'], due: '2026-10-01'},
 		{name: 'their last day', gap: ['2026-06-15', '2026-07-01'], due: '2026-08-01'},
@@ -229,14 +236,28 @@ describe('detectRecurringSeries', () => {
 	])('is due on its first date outside missing days, when it was due on $name', ({gap: [from, to], due}) => {
 		const [entry] = detectUndatedRecurringSeries(monthly(1, ['2026-03', '2026-04', '2026-05', '2026-06'], '20.00'));
 
-		expect(dueOutsideGaps(entry, [{from, to}]).nextExpectedDate).toBe(due);
+		expect(outsideMissingDays(entry, [{from, to}]).nextExpectedDate).toBe(due);
+	});
+
+	it('expects no weekly payment on missing days, however many of its dates they hold', () => {
+		const rows = ['2026-08-04', '2026-08-11', '2026-08-18', '2026-08-25'].map((date) => payment(date, '15.00'));
+		const [entry] = detectUndatedRecurringSeries(rows);
+		const missingDays = [
+			{from: '2026-09-02', to: '2026-09-19'},
+			{from: '2026-09-29', to: '2026-09-30'},
+		];
+
+		expect(expectedDatesThrough(outsideMissingDays(entry, missingDays), '2026-10-10')).toEqual([
+			'2026-09-22',
+			'2026-10-06',
+		]);
 	});
 
 	it('is due a year later when the due date of a yearly payment is missing', () => {
 		const rows = ['2023-05-10', '2024-05-10', '2025-05-10'].map((date) => payment(date, '60.00'));
 		const [entry] = detectUndatedRecurringSeries(rows);
 
-		expect(dueOutsideGaps(entry, [{from: '2026-05-01', to: '2026-05-10'}]).nextExpectedDate).toBe('2027-05-10');
+		expect(outsideMissingDays(entry, [{from: '2026-05-01', to: '2026-05-10'}]).nextExpectedDate).toBe('2027-05-10');
 	});
 
 	it('is active again when a late payment arrives after the series had stopped', () => {

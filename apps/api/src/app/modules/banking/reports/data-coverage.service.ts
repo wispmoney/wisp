@@ -10,7 +10,7 @@ import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BANK_CONNECTION_PROVIDERS, UNFINISHED_AUTHORIZATION_STATUSES} from '../banking-sync.constants';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LastAccountSyncService} from '../sync/last-account-sync.service';
-import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
+import {type AccountImportCoverage, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {mergeRanges, withoutGaps} from './date-ranges';
 
 export type CoverageOwner = Pick<Account, 'id'>;
@@ -75,7 +75,7 @@ export class DataCoverageService {
 		asOf: string,
 		manager: EntityManager,
 	): Promise<AccountCoverage[]> {
-		const [accounts, imports] = await Promise.all([
+		const [accounts, imports, lastDays] = await Promise.all([
 			manager
 				.getRepository(BankAccount)
 				.createQueryBuilder('bank_account')
@@ -99,50 +99,62 @@ export class DataCoverageService {
 				.addOrderBy('bank_account.createdAt', 'ASC')
 				.getRawMany<StoredCoverage>(),
 			this.importedRowRecords.records.findImportCoverage(manager, owner.id),
+			this.lastAccountSync.findLastDaysBeforeCoverage(manager, owner.id),
 		]);
-		const breaks = await this.findBreaks(manager, owner.id, accounts);
 		return accounts.map((account) => {
-			const imported = imports.find(({bankAccountId}) => bankAccountId === account.id);
+			const imported = imports.filter(({bankAccountId}) => bankAccountId === account.id);
 			const source: DataCoverageSource = account.provider === BANK_CONNECTION_PROVIDERS.FILE ? 'file' : 'sync';
-			const through = newest([account.fetchedThrough, imported?.through ?? null]);
+			const through = newest([account.fetchedThrough, ...imported.map((each) => each.through)]);
 			if (!through) return {bankAccountId: account.id, source, ranges: []};
 			const from = oldest([account.firstDate, account.syncCoveredFrom]) ?? through;
-			const sync =
-				account.syncCoveredFrom && account.syncCoveredThrough
-					? {
-							from: account.syncCoveredFrom,
-							to: account.syncCoveredThrough < through ? account.syncCoveredThrough : through,
-						}
-					: null;
-			const synced = (day: string) => !!sync && sync.from <= day && day <= sync.to;
-			const gaps = (imported?.gaps ?? []).map((gap) => ({
-				from: synced(addDays(gap.from, -1)) ? gap.from : addDays(gap.from, 1),
-				to: synced(addDays(gap.to, 1)) ? gap.to : addDays(gap.to, -1),
-			}));
-			gaps.push(...withoutGaps(breaks.get(account.id) ?? [], imported?.imports ?? []));
-			const ranges = withoutGaps(mergeRanges([{from, to: through}], asOf), gaps);
-			return {bankAccountId: account.id, source, ranges: mergeRanges(sync ? [...ranges, sync] : ranges, asOf)};
+			const missing = withoutGaps(uncoveredDays(account, imported, lastDays.get(account.id) ?? null), [
+				...syncedDays(account),
+				...imported.flatMap((each) => daysOfFiles(account, each)),
+			]);
+			return {
+				bankAccountId: account.id,
+				source,
+				ranges: withoutGaps(mergeRanges([{from, to: through}], asOf), missing),
+			};
 		});
 	}
+}
 
-	private async findBreaks(
-		manager: EntityManager,
-		ownerId: Account['id'],
-		accounts: readonly StoredCoverage[],
-	): Promise<Map<BankAccount['id'], DateRange[]>> {
-		const breaks = new Map<BankAccount['id'], DateRange[]>();
-		for (const {id: bankAccountId, syncCoveredFrom} of accounts) {
-			if (!syncCoveredFrom) continue;
-			const lastSync = await this.lastAccountSync.findBefore(manager, {
-				ownerId,
-				bankAccountId,
-				day: syncCoveredFrom,
-			});
-			if (lastSync)
-				breaks.set(bankAccountId, [{from: addDays(lastSync.through, 1), to: addDays(syncCoveredFrom, -1)}]);
-		}
-		return breaks;
-	}
+function syncedDays({syncCoveredFrom: from, syncCoveredThrough: to}: StoredCoverage): DateRange[] {
+	return from && to ? [{from, to}] : [];
+}
+
+function uncoveredDays(
+	account: StoredCoverage,
+	imported: readonly AccountImportCoverage[],
+	lastSyncedBefore: string | null,
+): DateRange[] {
+	const {syncCoveredFrom} = account;
+	const beforeCoverage =
+		syncCoveredFrom && lastSyncedBefore
+			? [{from: addDays(lastSyncedBefore, 1), to: addDays(syncCoveredFrom, -1)}]
+			: [];
+	return [...imported.flatMap(({gaps}) => gaps.map((gap) => daysInGap(account, gap))), ...beforeCoverage].filter(
+		({from, to}) => from <= to,
+	);
+}
+
+function daysInGap(account: StoredCoverage, gap: DateRange): DateRange {
+	const isSynced = (day: string) => syncedDays(account).some(({from, to}) => from <= day && day <= to);
+	return {
+		from: isSynced(addDays(gap.from, -1)) ? gap.from : addDays(gap.from, 1),
+		to: isSynced(addDays(gap.to, 1)) ? gap.to : addDays(gap.to, -1),
+	};
+}
+
+// apps/api/docs/file-import.md, "Final days and writing": each file covers its own first to last day; an older import counts as one file.
+function daysOfFiles(account: StoredCoverage, {files, gaps, olderFrom, through}: AccountImportCoverage): DateRange[] {
+	if (!olderFrom || !through || olderFrom > through) return files;
+	const older = withoutGaps(
+		[{from: olderFrom, to: through}],
+		gaps.map((gap) => daysInGap(account, gap)),
+	);
+	return [...files, ...older];
 }
 
 function oldest(days: ReadonlyArray<string | null>): string | null {

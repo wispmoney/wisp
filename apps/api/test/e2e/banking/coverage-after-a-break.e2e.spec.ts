@@ -1,10 +1,13 @@
 import type {ScopedBankTransactionSummary, ScopedRecurringSeriesLists} from '@wisp/contracts';
 import type TestAgent from 'supertest/lib/agent';
 
-import {type CamtStatement, EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {addDays} from '@core/time/days';
+
+import {type CamtStatement, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {type Sync, connectedBank} from '../../utils/bank-syncs';
-import {importFile} from '../../utils/import-utils';
+import {importFiles} from '../../utils/import-utils';
+import {createOwner} from '../../utils/owner';
 import {RECURRING, SUMMARY, scopeTo} from '../../utils/report-utils';
 
 enableFileImportE2e();
@@ -93,21 +96,35 @@ describe('Covered days around a break in a bank connection', () => {
 			reference: bookingDate,
 		}));
 
-	it.each<{name: string; statement: CamtStatement; missing: Array<[from: string, to: string]>}>([
+	const SYNCED_IN_FEBRUARY: CamtStatement['entries'] = [
+		{amount: '30.00', indicator: 'DBIT', bookingDate: '2020-02-10', info: 'Example Shop'},
+	];
+	const fileWith = (statements: CamtStatement[]) =>
+		Buffer.from(camt053(statements.map((statement, index) => ({sequence: String(index + 1), ...statement}))));
+	const halfOfTheBreak: CamtStatement = {
+		opening: '500.00',
+		openingDate: '2020-03-01',
+		entries: paidOn('2020-05-05'),
+		closing: '493.00',
+		closingDate: '2020-06-01',
+	};
+	const lastMonth: CamtStatement = {
+		opening: '400.00',
+		openingDate: '2020-08-01',
+		entries: paidOn('2020-08-20'),
+		closing: '393.00',
+		closingDate: '2020-09-08',
+	};
+
+	it.each<{name: string; uploads: CamtStatement[][][]; missing: Array<[from: string, to: string]>}>([
 		{
 			name: 'a statement for the whole break',
-			statement: {
-				opening: '500.00',
-				openingDate: '2020-03-01',
-				entries: paidOn('2020-05-05'),
-				closing: '493.00',
-				closingDate: '2020-09-08',
-			},
+			uploads: [[[{...halfOfTheBreak, closingDate: '2020-09-08'}]]],
 			missing: [],
 		},
 		{
 			name: 'a file without balances, with quiet days between its payments',
-			statement: {entries: paidOn('2020-03-20', '2020-05-05', '2020-08-20')},
+			uploads: [[[{entries: paidOn('2020-03-20', '2020-05-05', '2020-08-20')}]]],
 			missing: [
 				['2020-03-02', '2020-03-19'],
 				['2020-08-21', '2020-09-05'],
@@ -115,23 +132,71 @@ describe('Covered days around a break in a bank connection', () => {
 		},
 		{
 			name: 'a statement for the first half',
-			statement: {
-				opening: '500.00',
-				openingDate: '2020-03-01',
-				entries: paidOn('2020-05-05'),
-				closing: '493.00',
-				closingDate: '2020-06-01',
-			},
+			uploads: [[[halfOfTheBreak]]],
 			missing: [['2020-06-02', '2020-09-05']],
 		},
-	])('names only the days still missing after importing $name', async ({statement, missing}) => {
+		{
+			name: 'a file of two accounts whose first payment here was synced already',
+			uploads: [
+				[
+					[
+						{entries: [...SYNCED_IN_FEBRUARY, ...paidOn('2020-08-20')]},
+						{iban: OTHER_EXAMPLE_IBAN, entries: paidOn('2020-04-04')},
+					],
+				],
+			],
+			missing: [['2020-08-21', '2020-09-05']],
+		},
+		{
+			name: 'two files without balances in one upload, with months between them',
+			uploads: [
+				[[{entries: paidOn('2020-03-02', '2020-03-31')}], [{entries: paidOn('2020-08-01', '2020-09-05')}]],
+			],
+			missing: [['2020-04-01', '2020-07-31']],
+		},
+		{
+			name: 'one file with two statements that leave days out',
+			uploads: [[[halfOfTheBreak, lastMonth]]],
+			missing: [['2020-06-02', '2020-07-31']],
+		},
+		{
+			name: 'two statements that leave days out, and later a file without balances for those days',
+			uploads: [[[halfOfTheBreak], [lastMonth]], [[{entries: paidOn('2020-06-02', '2020-07-31')}]]],
+			missing: [],
+		},
+	])('names only the days still missing after importing $name', async ({uploads, missing}) => {
 		const {agent, bankAccountId, sync} = await connectedBank({iban: EXAMPLE_IBAN});
 		for (const each of [MARCH, SEPTEMBER]) await sync(each);
 
-		await importFile(agent, Buffer.from(camt053([statement])));
+		for (const files of uploads) await importFiles(agent, files.map(fileWith)).expect(201);
 
 		const {scope} = await periodOf(agent, 'year', '2020-01-01');
-		expect(scope.missingDays).toEqual(missing.map(([from, to]) => ({bankAccountId, from, to})));
+		expect(scope.missingDays.filter((days) => days.bankAccountId === bankAccountId)).toEqual(
+			missing.map(([from, to]) => ({bankAccountId, from, to})),
+		);
+	});
+
+	it('names no day missing on an imported account once a later import brings the days between two statements', async () => {
+		const {agent} = await createOwner();
+		await importFiles(agent, [[halfOfTheBreak], [lastMonth]].map(fileWith)).expect(201);
+		const missing = async () =>
+			(await periodOf(agent, 'year', '2020-01-01')).scope.missingDays.map(({from, to}) => [from, to]);
+		expect(await missing()).toEqual([['2020-06-02', '2020-07-31']]);
+
+		await importFiles(agent, [fileWith([{entries: paidOn('2020-06-02', '2020-07-31')}])]).expect(201);
+
+		expect(await missing()).toEqual([]);
+	});
+
+	it('names no day missing when a bank without balances was synced every day before its first complete sync', async () => {
+		const {agent, sync} = await connectedBank();
+		const days = Array.from({length: 10}, (_, index) => addDays('2020-03-01', index));
+		for (const on of days) await sync({on, payments: [[on, '-5.00']], brings: 'an unreadable payment too'});
+		await sync({on: '2020-03-11', payments: [['2020-03-11', '-5.00']]});
+
+		const {scope} = await periodOf(agent, 'year', '2020-01-01');
+
+		expect(scope.missingDays).toEqual([]);
 	});
 
 	it('expects a bill due in the missing days on its next date after them, and ends it from that date', async () => {

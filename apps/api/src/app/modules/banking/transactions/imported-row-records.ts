@@ -25,7 +25,8 @@ export type AccountImportCoverage = {
 	bankAccountId: BankAccount['id'];
 	through: string | null;
 	gaps: Array<{from: string; to: string}>;
-	imports: Array<{from: string; to: string}>;
+	files: Array<{from: string; to: string}>;
+	olderFrom: string | null;
 };
 
 export type BankBalanceUse = 'restarts' | 'confirms';
