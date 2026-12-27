@@ -72,7 +72,7 @@ for (const {startDay, start, month, back, amount, count} of [
     await details.showTransactions.click();
     const list = transactionList(page);
     await expect(list.rows).toHaveCount(count);
-    await expect(list.summary).toContainText(`Spent ${amount}`);
+    await expect(list.summary).toContainText(`Left over -${amount}`);
   });
 
 test('a month start chosen on another device moves the months and years of the open merchant', async ({

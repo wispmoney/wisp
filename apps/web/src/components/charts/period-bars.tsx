@@ -332,7 +332,7 @@ export function BarsTable({
         rows={bars.map((bar, at) => ({
           key: bar.key,
           cells: [
-            <DetailedName name={bar.tick} detail={stateOf(bar)} />,
+            <DetailedName key='name' name={bar.tick} detail={stateOf(bar)} />,
             ...(isKnown(bar)
               ? [...bar.values, ...beside.map(({values}) => values[at])].map((value) =>
                   wordsOf(value, null),
