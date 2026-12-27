@@ -148,7 +148,7 @@ export const fullMonthHome = () => {
 };
 
 export const waitingToCategorize = (): TestBankDataRequest[] =>
-  Array.from({length: 4}, (_, part) => ({
+  Array.from({length: 2}, (_, part) => ({
     syncedAt: '2026-11-05T11:00:00.000Z',
     accounts: [
       {
@@ -156,7 +156,7 @@ export const waitingToCategorize = (): TestBankDataRequest[] =>
         transactionsFetchedThrough: '2026-11-05',
         transactions: [
           paid('2024-12-01', '1.00', 'Example Interest', 'INCOME'),
-          ...Array.from({length: 310}, (_, index) => ({
+          ...Array.from({length: 620}, (_, index) => ({
             amount: '-1.00',
             bookingDate: `2026-11-0${(index % 4) + 1}`,
             counterpartyName: `Example Shop ${part}-${index}`,
