@@ -46,12 +46,9 @@ export function bulkEditing(page: Page) {
 }
 
 export function transactionsMenu(page: Page) {
-  const menu = page
-    .getByRole('dialog', {name: 'Transactions'})
-    .or(page.getByRole('menu', {name: 'Transactions'}));
+  const menu = page.getByRole('dialog', {name: 'Transactions'});
   const more = page.getByRole('main').getByRole('button', {name: 'More', exact: true});
-  const item = (name: string) =>
-    menu.getByRole('button', {name}).or(menu.getByRole('menuitem', {name}));
+  const item = (name: string) => menu.getByRole('button', {name});
   return {
     menu,
     more,

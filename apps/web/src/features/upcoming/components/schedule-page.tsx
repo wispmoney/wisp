@@ -2,8 +2,8 @@ import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {WordBone} from '@/components/core/line-bone';
+import {PageSwitch} from '@/components/core/page-switch';
 import {ScrollArea} from '@/components/core/scroll-area';
-import {Tabs} from '@/components/core/tabs';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
@@ -159,8 +159,8 @@ export function SchedulePage({
       >
         <section aria-label={SUMMARY[direction]}>
           <div className='flex flex-col gap-x-6 wide:flex-row-reverse wide:items-center wide:justify-between'>
-            <div className='max-wide:pt-3 wide:w-66 wide:max-w-[47%] wide:shrink-0'>
-              <Tabs
+            <div className='wide:w-66 wide:max-w-[47%] wide:shrink-0'>
+              <PageSwitch
                 label='Kind'
                 value={direction}
                 onValueChange={(next) => {

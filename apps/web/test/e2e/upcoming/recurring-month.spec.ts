@@ -20,7 +20,6 @@ import {
   doneThisMonth,
   figureOf,
   hideSwitch,
-  leftThisMonth,
   openListedSeries,
   row,
   section,
@@ -90,7 +89,7 @@ for (const viewport of [
   test.describe(`at ${viewport.width}px`, () => {
     test.use({viewport});
 
-    test('shows what is due in the next 30 days, what is left of the month and the days with payments', async ({
+    test('shows what is due in the next 30 days, what was paid this month and the days with payments', async ({
       page,
     }) => {
       await page.goto('/upcoming');
@@ -98,7 +97,6 @@ for (const viewport of [
       await expect(page.getByRole('tab', {name: 'Bills'})).toHaveAttribute('aria-selected', 'true');
       await expect(figureOf(page)).toContainText('€146.99');
       await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
-      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€117.00');
       await expect(doneThisMonth(page)).toHaveText('Paid in October€29.99');
       await expect(calendarDay(page, '2026-10-12')).toHaveAccessibleName(
         'Monday 12 October, 1 payment, €77.00, late',
@@ -183,7 +181,6 @@ for (const viewport of [
       await expect(page).toHaveURL(/[?&]kind=income/);
       await expect(figureOf(page)).toContainText('€2,500.00');
       await expect(figureOf(page)).toContainText('1 payment in the next 30 days');
-      await expect(leftThisMonth(page)).toHaveText('Still to come in October+€2,500.00');
       await expect(doneThisMonth(page)).toHaveCount(0);
       await expect(section(page, 'Sunday 25 October')).toContainText('Example Employer');
       expect((await boxOf(calendar(page))).y).toBe(calendarTop);
@@ -319,13 +316,11 @@ for (const viewport of [
       await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
       await closeDetails(page);
       await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
-      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€40.00');
       await expect(figureOf(page)).toContainText('€69.99');
       await expect(section(page, 'Late')).toBeHidden();
       await page.getByRole('button', {name: 'Undo'}).click();
       await expect(page.getByText('Hidden from recurring payments.')).toBeHidden();
       await expect(row(section(page, 'Late'), ENERGY)).toBeVisible();
-      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€117.00');
     });
 
     test('All recurring lists what bills cost by category and income beside the page, a payment opens in it, and Back returns to its row', async ({
@@ -441,5 +436,4 @@ test('Undo brings a hidden bill back while Settings is open, and leaves Settings
   await page.keyboard.press('Escape');
   await expect(settingsDialog(page).root).toBeHidden();
   await expect(row(section(page, 'Late'), ENERGY)).toBeVisible();
-  await expect(leftThisMonth(page)).toHaveText('Left to pay in October€117.00');
 });

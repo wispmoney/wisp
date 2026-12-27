@@ -11,7 +11,6 @@ import {
   costOf,
   detail,
   doneThisMonth,
-  leftThisMonth,
   row,
   section,
   showAllRecurring,
@@ -118,7 +117,6 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   );
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await expect(leftThisMonth(page)).toHaveText('Left to pay in October€0.00');
   await expect(doneThisMonth(page)).toHaveText('Paid in October€30.00');
   await expect(
     page.getByText('3 more are left out of the figures until their payments are converted.'),
@@ -165,7 +163,6 @@ for (const width of [1280, 390]) {
     await page.clock.setFixedTime(new Date('2026-10-02T10:00:00Z'));
     await page.goto('/upcoming');
 
-    await expect(leftThisMonth(page)).toHaveText('Left to pay in October€60.00');
     await expect(doneThisMonth(page)).toHaveText('Paid in October€650.00');
     await expect(calendarDay(page, '2026-09-28')).toHaveAccessibleName(/late$/);
     await expect(row(section(page, 'Late'), 'Example Phone')).toContainText(
@@ -215,12 +212,10 @@ for (const {when, crossMidnight} of [
     await expect(row(section(page, 'Late'), 'Example Gym')).toContainText(
       'Expected 13 Jun · 5 days late',
     );
-    await expect(leftThisMonth(page)).toHaveText('Left to pay in June€30.00');
 
     await crossMidnight(page);
     await expect.poll(lastAsOf).toBe('2026-06-19');
     await expect(section(page, 'Late')).toBeHidden();
-    await expect(leftThisMonth(page)).toHaveText('Left to pay in June€0.00');
     await expect(page.getByText('No bills due in the next 30 days')).toBeVisible();
     await showAllRecurring(page);
     await page.getByRole('button', {name: '1 ended'}).click();

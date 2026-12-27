@@ -13,7 +13,6 @@ import {
   type KindSchedule,
   daysPastNextMonth,
   scheduleOf,
-  sumCents,
 } from '../../src/features/upcoming/utils/schedule';
 import {shiftMonth} from '../../src/utils/month';
 
@@ -118,12 +117,12 @@ test('on the 5th, the 30 days cross into next month and the rest of next month i
     later: {'2026-11': ['2026-11-04 Water', '2026-11-05 Gym', '2026-11-28 Phone']},
     paid: ['2026-10-01 Rent'],
   });
-  expect(EXPENSE).toMatchObject({totalCents: 67_000, leftCents: 4_000});
+  expect(EXPENSE).toMatchObject({totalCents: 67_000});
   expect(EXPENSE.later[0].cents).toBe(3_000);
   expect(firstDay).toBe('2026-09-28');
 });
 
-test('on the first of a month with 31 days, a bill due on the 31st is later and still left to pay', () => {
+test('on the first of a month with 31 days, a bill due on the 31st is later', () => {
   const {EXPENSE} = answersOn('2026-10-01', [
     {name: 'Loan', due: ['2026-10-31'], next: ['2026-11-30']},
     {name: 'Phone', due: ['2026-10-30'], next: ['2026-11-30']},
@@ -135,7 +134,7 @@ test('on the first of a month with 31 days, a bill due on the 31st is later and 
       '2026-11': ['2026-11-30 Loan', '2026-11-30 Phone'],
     },
   });
-  expect(EXPENSE).toMatchObject({totalCents: 1_000, leftCents: 2_000});
+  expect(EXPENSE).toMatchObject({totalCents: 1_000});
 });
 
 test('on the last day of January, the 30 days reach the first of March', () => {
@@ -147,7 +146,7 @@ test('on the last day of January, the 30 days reach the first of March', () => {
     coming: ['2027-01-31 Loan', '2027-02-01 Rent', '2027-02-28 Loan', '2027-03-01 Rent'],
     later: {},
   });
-  expect(EXPENSE).toMatchObject({totalCents: 4_000, leftCents: 1_000, isUpdating: false});
+  expect(EXPENSE).toMatchObject({totalCents: 4_000, isUpdating: false});
 });
 
 test('on the last day of January, the figures are updating until the first of March is read', () => {
@@ -155,7 +154,7 @@ test('on the last day of January, the figures are updating until the first of Ma
   expect(scheduleOf(lists, '2027-01-31', undefined).EXPENSE.isUpdating).toBe(true);
 });
 
-test('on 1 March, a bill late since February counts for March and today’s bill is in the 30 days', () => {
+test('on 1 March, a bill late since February stays late, and today’s bill is in the 30 days', () => {
   const {EXPENSE, firstDay} = answersOn('2027-03-01', [
     {name: 'Loan', late: ['2027-02-28'], due: ['2027-03-31'], next: ['2027-04-30']},
     {name: 'Rent', due: ['2027-03-01'], next: ['2027-04-01']},
@@ -165,7 +164,7 @@ test('on 1 March, a bill late since February counts for March and today’s bill
     coming: ['2027-03-01 Rent'],
     later: {'2027-03': ['2027-03-31 Loan'], '2027-04': ['2027-04-01 Rent', '2027-04-30 Loan']},
   });
-  expect(EXPENSE).toMatchObject({totalCents: 1_000, leftCents: 3_000});
+  expect(EXPENSE).toMatchObject({totalCents: 1_000});
   expect(firstDay).toBe('2027-02-28');
 });
 
@@ -199,9 +198,9 @@ test('income and bills keep their own figures, and ended, unconverted and just h
     coming: ['2026-10-20 Gym', '2026-10-20 Hosting'],
     later: {'2026-11': ['2026-11-20 Hosting']},
   });
-  expect(EXPENSE).toMatchObject({totalCents: 1_000, leftCents: 1_000, unconverted: 1});
+  expect(EXPENSE).toMatchObject({totalCents: 1_000, unconverted: 1});
   expect(shown(INCOME).coming).toEqual(['2026-10-25 Salary']);
-  expect(INCOME).toMatchObject({totalCents: 250_000, leftCents: 250_000, unconverted: 0});
+  expect(INCOME).toMatchObject({totalCents: 250_000, unconverted: 0});
 });
 
 describe('a payment hidden or counted again in the saved list', () => {
@@ -239,15 +238,4 @@ describe('a payment hidden or counted again in the saved list', () => {
     const shown = withHidden(withEnded, 'Phone', false, phoneIn(read(false)));
     expect(shown.expenses).toEqual({...withEnded.expenses, series: [{...ended, hidden: false}]});
   });
-});
-
-test('the late, waiting and due payments of this month add up to what is left to pay', () => {
-  const {EXPENSE} = answersOn('2026-10-15', [
-    {name: 'Phone', price: '9.99', late: ['2026-10-08'], next: ['2026-11-08']},
-    {name: 'Water', price: '30.10', due: ['2026-10-14'], next: ['2026-11-14']},
-    {name: 'Box', price: '42.50', cadence: 'WEEKLY', due: ['2026-10-21', '2026-10-28']},
-  ]);
-  const {late, waiting, coming, leftCents} = EXPENSE;
-  const dueThisMonth = coming.filter(({date}) => date < '2026-11-01');
-  expect(sumCents([...late, ...waiting, ...dueThisMonth])).toBe(leftCents);
 });

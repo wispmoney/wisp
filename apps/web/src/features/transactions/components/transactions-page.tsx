@@ -26,7 +26,7 @@ import {GroupTop} from '@/components/core/group-top';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
 import {ListEnd} from '@/components/core/list-end';
-import {Menu, MenuItem} from '@/components/core/menu';
+import {MenuItem, StepMenu} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
@@ -417,7 +417,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
           sort={sort}
           onSort={applySort}
-          onSorting={openSorting}
         />
       </div>
     </header>
@@ -670,7 +669,6 @@ function MoreMenu({
   onSelect,
   sort,
   onSort,
-  onSorting,
 }: {
   filters: BankTransactionSearchParams;
   isEmpty: boolean;
@@ -679,16 +677,14 @@ function MoreMenu({
   onSelect: (opener: HTMLElement | null) => void;
   sort: Sort;
   onSort: (sort: Sort) => void;
-  onSorting: (opener: HTMLElement | null) => void;
 }) {
-  const wide = useWide();
   const [sorts, setSorts] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const exportView = useExportView();
   const lastBulkEdit = useMenuUndo();
   const online = useIsOnline();
   return (
-    <Menu
+    <StepMenu
       title='Transactions'
       onOpenChange={(open) => {
         if (open) setSorts(false);
@@ -725,12 +721,8 @@ function MoreMenu({
       <MenuItem
         icon={<ArrowDownUp />}
         value={sortLabel(sort)}
-        opensDialog
         opensStep
-        onSelect={() => {
-          if (wide) requestAnimationFrame(() => onSorting(trigger.current));
-          else setSorts(true);
-        }}
+        onSelect={() => setSorts(true)}
       >
         {SORT_BY}
       </MenuItem>
@@ -748,7 +740,7 @@ function MoreMenu({
       >
         Export this view
       </MenuItem>
-    </Menu>
+    </StepMenu>
   );
 }
 

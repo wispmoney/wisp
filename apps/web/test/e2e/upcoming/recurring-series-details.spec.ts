@@ -24,7 +24,6 @@ import {
   doneThisMonth,
   expectPropertiesOnOneLine,
   hideSwitch,
-  leftThisMonth,
   openListedSeries,
   openSeries,
   paymentChart,
@@ -150,7 +149,6 @@ for (const viewport of [
       await page.goto('/upcoming');
 
       await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeVisible();
-      await expect(leftThisMonth(page)).toHaveText('Left to pay in October€117.19');
       await expect(doneThisMonth(page)).toHaveText('Paid in October€38.99');
       expect(listReads.filter((url) => url.includes('/recurring-series?'))).toHaveLength(1);
 
@@ -183,7 +181,6 @@ for (const viewport of [
       await page.getByRole('tab', {name: 'Income'}).click();
       await expect(section(page, 'Tuesday 20 October')).toContainText('+€2,200');
       await expect(section(page, 'Sunday 25 October')).toContainText('+€2,500.00');
-      await expect(leftThisMonth(page)).toHaveText('Still to come in October+€4,700.00');
     });
 
     test('a late bill opens its details at its address', async ({page}) => {

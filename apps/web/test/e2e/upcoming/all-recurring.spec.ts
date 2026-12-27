@@ -16,7 +16,6 @@ import {
   detail,
   figureOf,
   hideSwitch,
-  leftThisMonth,
   openListedSeries,
   openSeries,
   row,
@@ -165,14 +164,10 @@ test.describe('with the list beside the page', () => {
     test(`a bill opened from ${place} is hidden, and Undo counts it again, in its switch, the calendar and the figures while they can't be read again`, async ({
       page,
     }) => {
-      const figures = async () => [
-        await figureOf(page).innerText(),
-        await leftThisMonth(page).innerText(),
-      ];
       const day = calendarDay(page, '2026-11-05');
       await page.goto('/upcoming');
       await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
-      const counted = await figures();
+      const counted = await figureOf(page).innerText();
       await open(page);
       await rateLimited(page, LISTS);
       await hideSwitch(page).click();
@@ -186,8 +181,8 @@ test.describe('with the list beside the page', () => {
       await expect(hideSwitch(page)).not.toBeChecked();
       await expect(day).toBeEnabled();
       await close(page);
-      await expect(leftThisMonth(page)).toBeVisible();
-      expect(await figures()).toEqual(counted);
+      await expect(row(section(page, 'Thursday 5 November'), GYM)).toBeVisible();
+      await expect(figureOf(page)).toHaveText(counted, {useInnerText: true});
     });
 
   test('a bill counted again by its switch says the figures are updating until they are read', async ({
@@ -205,8 +200,6 @@ test.describe('with the list beside the page', () => {
       await expect(hideSwitch(page)).not.toBeChecked();
       await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
       await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
-      await closeDetails(page);
-      await expect(leftThisMonth(page)).toContainText('Updating');
     } finally {
       release();
     }

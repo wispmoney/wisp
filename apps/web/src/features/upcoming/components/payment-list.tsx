@@ -3,8 +3,7 @@ import {CalendarDays, CircleAlert} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {FittingText} from '@/components/core/fitting-text';
-import {Fold, FoldLine} from '@/components/core/fold';
-import {WordsBone} from '@/components/core/line-bone';
+import {Fold} from '@/components/core/fold';
 import type {RowDetail} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {GroupBones} from '@/components/shared/group-bones';
@@ -24,7 +23,6 @@ import {
   monthName,
   monthTitle,
   shortDay,
-  signedCents,
   signedTotal,
 } from '../utils/words';
 import {PaidSinceAnswers, SayCancelled} from './cancelled-rows';
@@ -35,10 +33,7 @@ const NOTHING_DUE = {
   EXPENSE: 'No bills due in the next 30 days',
   INCOME: 'No income expected in the next 30 days',
 } as const;
-const MONTH_WORDS = {
-  EXPENSE: {left: 'Left to pay', done: 'Paid'},
-  INCOME: {left: 'Still to come', done: 'Received'},
-} as const;
+const DONE = {EXPENSE: 'Paid', INCOME: 'Received'} as const;
 const ONE_PAYMENT = [1];
 const NOT_COUNTED: Hint = {text: 'Not counted yet'};
 
@@ -75,7 +70,7 @@ export function PaymentList({
   lit,
   onLight,
 }: PaymentListProps) {
-  const {paidSince, waiting, coming, later, paid, leftCents, unconverted, isUpdating} = schedule;
+  const {paidSince, waiting, coming, later, paid, unconverted, isUpdating} = schedule;
   const late = schedule.late.filter(({date}) => date !== day);
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
   const detailOf = (item: MonthItem): RowDetail => {
@@ -103,9 +98,8 @@ export function PaymentList({
     );
   };
   const onDay = day ? itemsOn(schedule, day) : [];
-  const {left, done} = MONTH_WORDS[direction];
+  const done = DONE[direction];
   const month = monthName(today);
-  const leftValue = signedCents(leftCents, direction, currency);
 
   return (
     <div className='flex flex-col gap-2.75'>
@@ -170,75 +164,63 @@ export function PaymentList({
               {leftOutLine(unconverted)}
             </p>
           )}
-          <div>
-            {later.length > 0 && (
-              <Fold title='Later'>
-                <div className='flex flex-col gap-2.75 pb-4'>
-                  {later.map(({month, items, cents}) => (
-                    <PaymentGroup
-                      key={month}
-                      title={monthTitle(month, today)}
-                      value={cents !== null && total(items)}
-                    >
-                      {items.map((item) => {
-                        const {id, series, date} = item;
-                        const isCounted = cents !== null;
-                        const monthly = !isCounted && series.monthlyEquivalent;
-                        const each = monthly
-                          ? {text: `${formatMoney(monthly, currency)} a month`}
-                          : null;
-                        return (
-                          <SeriesRow
-                            key={id}
-                            rows={rows}
-                            series={series}
-                            detail={`${RECURRING_CADENCE_LABELS[series.cadence]} · ${shortDay(date, today)}`}
-                            amount={
-                              isCounted
-                                ? itemAmount(item, currency)
-                                : signed(series, formatAmount(series))
-                            }
-                            hint={isCounted && item.cents === null ? NOT_COUNTED : each}
-                          />
-                        );
-                      })}
-                    </PaymentGroup>
-                  ))}
-                </div>
-              </Fold>
-            )}
-            <FoldLine
-              title={`${left} in ${month}`}
-              value={
-                isUpdating ? (
-                  <>
-                    <span className='sr-only'>Updating</span>
-                    <WordsBone>{leftValue}</WordsBone>
-                  </>
-                ) : (
-                  leftValue
-                )
-              }
-              aboveFold={paid.length > 0}
-            />
-            {paid.length > 0 && (
-              <Fold title={`${done} in ${month}`} value={total(paid)}>
-                <ul className='flex flex-col pb-4'>
-                  {paid.map((item) => (
-                    <SeriesRow
-                      key={item.id}
-                      rows={rows}
-                      series={item.series}
-                      detail={`${done} ${shortDay(item.date, today)}`}
-                      amount={itemAmount(item, currency)}
-                      hint={item.cents === null ? NOT_COUNTED : null}
-                      look='paid'
-                    />
-                  ))}
-                </ul>
-              </Fold>
-            )}
-          </div>
+          {(later.length > 0 || paid.length > 0) && (
+            <div>
+              {later.length > 0 && (
+                <Fold title='Later'>
+                  <div className='flex flex-col gap-2.75 pb-4'>
+                    {later.map(({month, items, cents}) => (
+                      <PaymentGroup
+                        key={month}
+                        title={monthTitle(month, today)}
+                        value={cents !== null && total(items)}
+                      >
+                        {items.map((item) => {
+                          const {id, series, date} = item;
+                          const isCounted = cents !== null;
+                          const monthly = !isCounted && series.monthlyEquivalent;
+                          const each = monthly
+                            ? {text: `${formatMoney(monthly, currency)} a month`}
+                            : null;
+                          return (
+                            <SeriesRow
+                              key={id}
+                              rows={rows}
+                              series={series}
+                              detail={`${RECURRING_CADENCE_LABELS[series.cadence]} · ${shortDay(date, today)}`}
+                              amount={
+                                isCounted
+                                  ? itemAmount(item, currency)
+                                  : signed(series, formatAmount(series))
+                              }
+                              hint={isCounted && item.cents === null ? NOT_COUNTED : each}
+                            />
+                          );
+                        })}
+                      </PaymentGroup>
+                    ))}
+                  </div>
+                </Fold>
+              )}
+              {paid.length > 0 && (
+                <Fold title={`${done} in ${month}`} value={total(paid)}>
+                  <ul className='flex flex-col pb-4'>
+                    {paid.map((item) => (
+                      <SeriesRow
+                        key={item.id}
+                        rows={rows}
+                        series={item.series}
+                        detail={`${done} ${shortDay(item.date, today)}`}
+                        amount={itemAmount(item, currency)}
+                        hint={item.cents === null ? NOT_COUNTED : null}
+                        look='paid'
+                      />
+                    ))}
+                  </ul>
+                </Fold>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>

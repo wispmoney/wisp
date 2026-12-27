@@ -17,8 +17,6 @@ export const costOf = (page: Page) =>
   allRecurring(page).getByRole('region', {name: 'Monthly bills cost about'});
 export const viewTab = (page: Page, name: 'All' | 'Changes' | 'Hidden') =>
   allRecurring(page).getByRole('tab', {name, exact: true});
-export const leftThisMonth = (page: Page) =>
-  page.getByRole('paragraph').filter({hasText: /^(Left to pay|Still to come) in /});
 export const doneThisMonth = (page: Page) =>
   page.getByRole('button', {name: /^(Paid|Received) in /});
 export const calendar = (page: Page) => page.getByRole('group', {name: 'Payment days'});

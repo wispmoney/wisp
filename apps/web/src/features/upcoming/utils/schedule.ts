@@ -39,7 +39,6 @@ export type KindSchedule = {
   later: LaterMonth[];
   paid: MonthItem[];
   totalCents: number;
-  leftCents: number;
   unconverted: number;
   isUpdating: boolean;
 };
@@ -122,7 +121,7 @@ export function scheduleOf(
 
   const kindOf = (
     direction: RecurringSeriesDirection,
-    {series, thisMonth: {remaining}, unconvertedCount}: RecurringSeriesList,
+    {series, unconvertedCount}: RecurringSeriesList,
   ): KindSchedule => {
     const own = (items: MonthItem[]) => items.filter(({series}) => series.direction === direction);
     const month = own(thisMonth);
@@ -139,7 +138,6 @@ export function scheduleOf(
       })),
       paid: month.filter(({kind}) => kind === 'paid').reverse(),
       totalCents: sumCents(window),
-      leftCents: toCents(remaining),
       unconverted: unconvertedCount,
       isUpdating: !past || series.some((one) => isCounted(one) && one.thisMonth === null),
     };

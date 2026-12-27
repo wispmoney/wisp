@@ -34,7 +34,6 @@ import {
   closeButton,
   detail as detailOf,
   figureOf,
-  leftThisMonth,
   paymentChart,
   properties,
   showAllRecurring,
@@ -354,7 +353,6 @@ async function expectUpdatingInPlace(
   const remember = async () => void before.push(await places());
   const expectUpdating = async () => {
     await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
-    await expect(leftThisMonth(page)).toContainText('Updating');
     await expectNoHorizontalOverflow(page);
     const still = before.shift()!.map((edge): unknown => expect.closeTo(edge, 0));
     expect.soft(await places()).toEqual(still);
@@ -476,7 +474,7 @@ test.describe('with worst-case data', () => {
         known: [{...first, hidden: true}, ...others],
         updating: [{...first, ...UNREAD}, ...others],
         settled: page.getByText(`No data yet from ${SLOW_BANK}`).first(),
-        stays: [headings.last(), leftThisMonth(page)],
+        stays: [headings.last()],
       });
       const bill = recurringSeries({
         key: 'a'.repeat(32),
@@ -486,7 +484,7 @@ test.describe('with worst-case data', () => {
       await expectUpdatingInPlace(page, {
         known: [bill],
         updating: [{...bill, ...UNREAD}],
-        settled: leftThisMonth(page),
+        settled: headings,
         stays: [headings],
       });
     });
@@ -615,7 +613,7 @@ for (const {width, text} of [
     } finally {
       release();
     }
-    await expect(leftThisMonth(page)).toContainText('October');
+    await expect(page.getByLabel('Loading recurring payments')).toHaveCount(0);
     await expectLoaded(page);
     expect(layoutShifts(before, await parts())).toEqual([]);
   });
