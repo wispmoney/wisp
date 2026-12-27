@@ -2,7 +2,6 @@ import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
 import {type ReactNode, useState} from 'react';
 import {createPortal} from 'react-dom';
 
-import {TextLink} from '@/components/core/button';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {SideColumn} from '@/components/core/page-columns';
@@ -13,12 +12,9 @@ import {LoadingTogether} from '@/components/shared/list-section';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {DELTA, DeltaRoom} from '@/features/banking/components/spending-comparison';
-import {periodDrill} from '@/features/banking/utils/drill-links';
 import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
-import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import type {Failure} from '@/hooks/use-held-failure';
-import {useOpenerLinks} from '@/hooks/use-opener';
 import {type PickedDay, usePickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
 
@@ -141,52 +137,16 @@ export function UnfinishedNote({text, missing}: {text: string; missing: string})
   );
 }
 
-export function ReadingLabel({
-  children,
-  pace,
-  accounts,
-  countsPayments = true,
-}: {
-  children: string;
-  pace: ScopedSpendingPace | undefined;
-  accounts: string[] | undefined;
-  countsPayments?: boolean;
-}) {
-  const linkFrom = useOpenerLinks(PART);
-  const through = pace?.scope.through;
-  const missing = pace?.excluded.missingBaseAmount ?? 0;
-  const words =
-    missing === 1
-      ? '1 transaction not counted yet'
-      : `${missing.toLocaleString()} transactions not counted yet`;
+export function ReadingLabel({children, note}: {children: string; note?: ReactNode}) {
+  const wide = useWide();
   return (
-    <div className='@container font-text text-delta text-ink-quiet'>
-      <div className='flex justify-between gap-x-4 @max-notice:flex-col'>
-        <div className='flex min-h-link items-center'>
-          <p>
-            <HoldRoom as='text' room={[LONGEST_LABEL]}>
-              {children}
-            </HoldRoom>
-          </p>
-        </div>
-        {pace && through && missing > 0 && (
-          <div className={cn('flex min-h-link items-center', !countsPayments && 'invisible')}>
-            <TextLink
-              look='quiet'
-              {...linkFrom('missing', {
-                to: '/transactions',
-                search: {
-                  ...periodDrill(pace.start, through),
-                  ...chosenAccounts(pace, accounts),
-                  baseAmount: 'MISSING',
-                },
-              })}
-            >
-              {words}
-            </TextLink>
-          </div>
-        )}
-      </div>
+    <div className='flex justify-between gap-x-4 font-text text-delta text-ink-quiet'>
+      <p className='flex min-h-link items-center'>
+        <HoldRoom as='text' room={[LONGEST_LABEL]}>
+          {children}
+        </HoldRoom>
+      </p>
+      {wide && note}
     </div>
   );
 }
@@ -218,6 +178,7 @@ type BreakdownSectionProps = {
   scrollsAs: string;
   scrollLabel?: string;
   isBusy?: boolean;
+  note?: ReactNode;
   children: ReactNode;
 };
 
@@ -228,6 +189,7 @@ export function BreakdownSection({
   scrollsAs,
   scrollLabel = name,
   isBusy = false,
+  note,
   children,
 }: BreakdownSectionProps) {
   const wide = useWide();
@@ -252,7 +214,10 @@ export function BreakdownSection({
           {rows}
         </ScrollArea>
       ) : (
-        rows
+        <>
+          {rows}
+          {note}
+        </>
       )}
     </section>
   );

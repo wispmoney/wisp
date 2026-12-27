@@ -41,6 +41,7 @@ import {
   type ReportFigures,
 } from './report-frame';
 import {SpendingBreakdown} from './spending-breakdown';
+import {UncountedNote} from './uncounted-note';
 
 type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null};
 
@@ -48,14 +49,13 @@ const VIEWS: Record<
   NonNullable<TrendsSearch['view']> | 'spending',
   {
     region: string;
-    words: DataWords;
+    words?: DataWords;
     reading: (figures: ReadingProps) => ReactNode;
     breakdown?: (props: BreakdownProps) => ReactNode;
   }
 > = {
   spending: {
     region: 'Spent',
-    words: {noun: 'data', appears: 'Your spending appears'},
     reading: (figures) => <PeriodSpending {...figures} />,
   },
   income: {
@@ -238,7 +238,7 @@ function PeriodSpending(figures: ReadingProps) {
         failure && <FailedLoad showsCode title="Couldn't load your spending" failure={failure} />
       }
       above={(picked) => (
-        <ReadingLabel pace={pace} accounts={accounts}>
+        <ReadingLabel note={<UncountedNote figures={figures} part={PART} />}>
           {labelOf(picked)}
         </ReadingLabel>
       )}

@@ -8,7 +8,11 @@ import {
   balanceInterval,
   earlierBalanceDays,
 } from '../../src/features/trends/utils/balance-days';
-import {comparedBalance, knownBalances} from '../../src/features/trends/utils/known-balances';
+import {
+  comparedBalance,
+  holdSameAccounts,
+  knownBalances,
+} from '../../src/features/trends/utils/known-balances';
 import {reportScope} from '../data/report-scope.data';
 
 const at = (
@@ -129,7 +133,7 @@ test('an account the report leaves out has no amount, and a rate missing for it 
 const compared = (now: ScopedBankBalanceTrend, before: ScopedBankBalanceTrend) =>
   comparedBalance(knownBalances(now), knownBalances(before));
 
-test('an earlier balance is compared only when it counts and knows the same accounts', () => {
+test('an earlier balance is compared only when it knows as many accounts', () => {
   const now = trend('day', [at('2026-11-05', '2026-11-05', '500.00', 1)]);
   const before = (total: string | null, unknown: number) =>
     trend('day', [at('2026-10-31', '2026-10-31', total, unknown)]);
@@ -137,8 +141,19 @@ test('an earlier balance is compared only when it counts and knows the same acco
   expect(compared(now, before('400.00', 2))).toBeNull();
   expect(compared(now, before(null, 1))).toBeNull();
   expect(compared(now, trend('day', []))).toBeNull();
-  expect(compared(ofBoth(now), ofBoth(before('400.00', 1), ['two', 'one']))).toBe(40_000);
-  expect(compared(ofBoth(now), ofBoth(before('400.00', 1), ['one', 'three']))).toBeNull();
+});
+
+test('two answers hold the same accounts when their balances do, whatever the report names', () => {
+  const both = ofBoth(trend('day', [at('2026-11-05', '2026-11-05', '1000.00')]));
+  const [period] = both.periods;
+  const of = (...ids: string[]) =>
+    knownBalances({
+      ...both,
+      periods: [{...period, accounts: ids.map((id) => ({...BOTH[0], id}))}],
+    });
+  expect(holdSameAccounts(of('one', 'two'), of('two', 'one'))).toBe(true);
+  expect(holdSameAccounts(of('one', 'two'), of('one'))).toBe(false);
+  expect(holdSameAccounts(of('one'), knownBalances({...both, periods: []}))).toBe(true);
 });
 
 test('a balance is compared with none in a gap, and none with a gap of its own', () => {

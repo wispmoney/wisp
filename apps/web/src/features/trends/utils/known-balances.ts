@@ -10,13 +10,13 @@ export type KnownBalance = {
   cents: number | null;
   lacksRate: boolean;
   accounts: AccountBalance[];
+  unknownAccounts: number;
 };
 
 export type KnownBalances = Pick<ScopedBankBalanceTrend, 'baseCurrency' | 'interval'> & {
   scope: ReportScope;
   days: KnownBalance[];
   latest: KnownBalance | undefined;
-  unknownAccounts: number;
 };
 
 export function knownBalances({
@@ -25,7 +25,7 @@ export function knownBalances({
   periods,
   scope,
 }: ScopedBankBalanceTrend): KnownBalances {
-  const unknownAccounts = periods[periods.length - 1]?.unknownBalances ?? 0;
+  const latestUnknown = periods[periods.length - 1]?.unknownBalances;
   const days = periods.map(({start, end, total, unknownBalances, accounts}) => {
     const missing = scope.missingDays
       .filter(({from, to}) => from <= end && end <= to)
@@ -35,28 +35,33 @@ export function knownBalances({
       .map((account) =>
         missing.includes(account.id) ? {id: account.id, balance: null, ownBalance: null} : account,
       );
-    const isKnown = total !== null && missing.length === 0 && unknownBalances === unknownAccounts;
+    const isKnown = total !== null && missing.length === 0 && unknownBalances === latestUnknown;
     return {
       from: start,
       date: end,
       cents: isKnown ? toCents(total) : null,
       lacksRate: total === null && withoutRate(counted).length > 0,
       accounts: counted,
+      unknownAccounts: unknownBalances,
     };
   });
-  return {baseCurrency, interval, scope, days, latest: days[days.length - 1], unknownAccounts};
+  return {baseCurrency, interval, scope, days, latest: days[days.length - 1]};
 }
 
 export const withoutRate = (accounts: AccountBalance[]) =>
   accounts.filter(({balance, ownBalance}) => balance === null && ownBalance !== null);
 
-export function countSameAccounts(now: KnownBalances, before: KnownBalances) {
-  const [ours, theirs] = [now, before].map(({scope}) => [...scope.bankAccountIds].sort().join());
-  return ours === theirs;
-}
+const accountsIn = ({accounts}: KnownBalance) =>
+  accounts
+    .map(({id}) => id)
+    .sort()
+    .join();
+
+export const holdSameAccounts = ({latest}: KnownBalances, {latest: before}: KnownBalances) =>
+  !latest || !before || accountsIn(latest) === accountsIn(before);
 
 export function comparedBalance(now: KnownBalances, before: KnownBalances) {
   const hasGap = now.scope.missingDays.length > 0 || before.scope.missingDays.length > 0;
-  if (hasGap || !now.latest || !countSameAccounts(now, before)) return null;
-  return now.unknownAccounts === before.unknownAccounts ? (before.latest?.cents ?? null) : null;
+  if (hasGap || !now.latest || !before.latest) return null;
+  return now.latest.unknownAccounts === before.latest.unknownAccounts ? before.latest.cents : null;
 }

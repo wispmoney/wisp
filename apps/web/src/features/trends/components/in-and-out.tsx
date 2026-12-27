@@ -6,14 +6,15 @@ import type {ReactNode} from 'react';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {Mark} from '@/components/core/mark';
 import {LoadingRows} from '@/components/shared/list-section';
-import {flowLinks} from '@/features/banking/utils/spending-days';
+import {flowLinks, ninesOver} from '@/features/banking/utils/spending-days';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
 import {BreakdownPlace, BreakdownSection, PART, type ReportFigures} from './report-frame';
-import {BreakdownText, ReportRows} from './report-rows';
+import {PART as BREAKDOWN, BreakdownText, ReportRows} from './report-rows';
+import {UncountedNote} from './uncounted-note';
 
 const NAME = 'In and out';
 
@@ -30,8 +31,6 @@ const flowsOf = (pace: ScopedSpendingPace, chosen: string[] | undefined) => {
 const SO_FAR = {in: 'In so far', out: 'Out so far'} as const;
 type Side = keyof typeof SO_FAR;
 
-const AMOUNT_WITH_ROOM = 999_999.99;
-
 function FlowPair({
   amounts,
   currency,
@@ -43,7 +42,7 @@ function FlowPair({
   wrap: (side: Side, look: string, figure: ReactNode) => ReactNode;
   'data-testid'?: string;
 }) {
-  const sample = formatMoney(AMOUNT_WITH_ROOM, currency);
+  const sample = formatMoney(ninesOver([]) / 100, currency);
   const {in: came = sample, out: went = sample} = amounts ?? {};
   const longest = longestOf([{text: came}, {text: went}]);
   const figure = (side: Side, amount: string) => (
@@ -61,12 +60,7 @@ function FlowPair({
     </div>
   );
   return (
-    <FigureRoom
-      as='pair'
-      longest={longestOf([{text: sample}, longest])}
-      className='w-full pb-1'
-      {...data}
-    >
+    <FigureRoom as='pair' longest={{text: sample}} className='w-full pb-3.5' {...data}>
       {figure('in', came)}
       {figure('out', went)}
     </FigureRoom>
@@ -114,12 +108,13 @@ export function LeftOverSoFar({
 }
 
 export function InAndOut({
-  figures: {pace, choice, failure, isTogether},
+  figures,
   columns,
 }: {
   figures: ReportFigures;
   columns: HTMLElement | null;
 }) {
+  const {pace, choice, failure, isTogether} = figures;
   const flows = pace && flowsOf(pace, choice.accounts);
   const rows = () => {
     if (flows)
@@ -144,7 +139,11 @@ export function InAndOut({
   };
   return (
     <BreakdownPlace columns={columns} label={NAME} isTogether={isTogether} count={2}>
-      <BreakdownSection name={NAME} scrollsAs={NAME}>
+      <BreakdownSection
+        name={NAME}
+        scrollsAs={NAME}
+        note={<UncountedNote figures={figures} part={BREAKDOWN} />}
+      >
         {rows()}
       </BreakdownSection>
     </BreakdownPlace>

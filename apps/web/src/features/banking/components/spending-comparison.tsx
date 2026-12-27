@@ -10,8 +10,8 @@ import {longDayLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
-import type {ReadingDay, ReadingDays} from '../utils/reading-days';
-import {missingDaysNotes, newAccountNote} from '../utils/scope-notes';
+import type {ReadingDay} from '../utils/reading-days';
+import {newAccountNote} from '../utils/scope-notes';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
   type SpendingDays,
@@ -22,6 +22,7 @@ import {
   ninesOver,
   spendingDays,
 } from '../utils/spending-days';
+import {type Uncompared, uncomparedIn} from '../utils/uncompared';
 
 export type NewAccounts = ReportScope['newAccounts'];
 type Names = (id: string) => string;
@@ -62,15 +63,10 @@ export function DeltaRoom({
   const nines = ninesOver(comparedCents(room));
   const counted = room.flatMap((of) => {
     const {counted, comparison} = spendingDays(of, {against: against.value, today});
-    return counted ? [{comparison, ...counted, missingDays: of.scope.missingDays}] : [];
+    return counted ? [{...counted, uncompared: uncomparedIn(comparison, of.scope, names)}] : [];
   });
-  const upTo = (cents: number): Compared => ({
-    comparison: 'compared',
-    compared: cents,
-    through: 2 * cents,
-    missingDays: [],
-  });
-  const tooLittle: Compared = {...upTo(0), comparison: 'too-little-history', compared: null};
+  const upTo = (cents: number): Compared => ({compared: cents, through: 2 * cents});
+  const tooLittle: Compared = {compared: null, through: 0, uncompared: 'too-little-history'};
   const roomNamed = (name: string, title = name) => ({
     ...against,
     name,
@@ -113,10 +109,9 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
     if (!day.known) return `No data for ${longDayLabel(day.date)}`;
     return (
       <Comparison
-        comparison={reading.comparison}
+        uncompared={uncomparedIn(reading.comparison, pace.scope, names)}
         compared={day.compared}
         through={day.through}
-        missingDays={pace.scope.missingDays}
         newAccounts={newAccountsOf(pace, against.value)}
         currency={pace.baseCurrency}
         isDrawn
@@ -137,24 +132,24 @@ const distinct = (accounts: NewAccounts) => [
   ...new Map(accounts.map((account) => [account.bankAccountId, account])).values(),
 ];
 
-type Compared = Pick<ReadingDays, 'comparison'> &
-  Pick<ReadingDay, 'compared' | 'through'> &
-  Pick<ReportScope, 'missingDays'>;
+type Compared = Pick<ReadingDay, 'compared' | 'through'> & {uncompared?: Uncompared};
 
 const SENTENCES = {
   waiting: 'Compared with',
   failed: 'Not compared with',
   'only-the-total': 'Only the total is compared with',
-  uncountable: 'Not compared with',
   'too-little-history': 'Not enough history to compare with',
 } as const;
 
+function wordsAround(why: Uncompared): [before: string, after?: string] {
+  if (typeof why === 'string') return [SENTENCES[why]];
+  return [SENTENCES.failed, 'missingDays' in why ? `. ${why.missingDays}` : `, ${why.missingRate}`];
+}
+
 export function Comparison({
-  comparison,
-  progress,
+  uncompared,
   compared,
   through,
-  missingDays,
   newAccounts,
   currency,
   names,
@@ -163,9 +158,7 @@ export function Comparison({
   isDrawn = false,
   moreIsGood = false,
   joins,
-  because,
 }: Compared & {
-  progress?: 'waiting' | 'failed' | 'only-the-total';
   newAccounts: NewAccounts;
   currency: string | null;
   names: Names;
@@ -174,20 +167,16 @@ export function Comparison({
   isDrawn?: boolean;
   moreIsGood?: boolean;
   joins?: 'on';
-  because?: string;
 }) {
   const other = choice ?? name;
-  const joined = !progress && newAccounts.length > 0 && (
+  const isUnsettled =
+    uncompared === 'waiting' || uncompared === 'failed' || uncompared === 'only-the-total';
+  const joined = !isUnsettled && newAccounts.length > 0 && (
     <span className='basis-full'>
       {newAccounts.map((account) => newAccountNote(account, names)).join('. ')}
     </span>
   );
-  const isCompared =
-    !progress &&
-    comparison === 'compared' &&
-    compared !== null &&
-    through !== null &&
-    currency !== null;
+  const isCompared = !uncompared && compared !== null && through !== null && currency !== null;
   const exact = isCompared ? through - compared : 0;
   const isSmall =
     roundsSmallChanges && wholePeriod !== undefined && !isNotableAgainst(exact, wholePeriod);
@@ -195,12 +184,9 @@ export function Comparison({
   const same = exact === 0 ? 'Same' : 'About the same';
   const more = difference > 0;
   const Trend = more ? TrendingUp : TrendingDown;
-  const isMissing = !progress && comparison === 'missing-days';
-  const isExplained = !progress && !isMissing && !isCompared && because !== undefined;
-  const uncompared = isMissing || isExplained ? 'uncountable' : 'too-little-history';
-  const sentence = isCompared
-    ? [difference === 0 ? 'as' : 'than', joins].filter(Boolean).join(' ')
-    : SENTENCES[progress ?? uncompared];
+  const [before, after] = isCompared
+    ? [[difference === 0 ? 'as' : 'than', joins].filter(Boolean).join(' ')]
+    : wordsAround(uncompared ?? 'too-little-history');
   return (
     <>
       <span
@@ -222,9 +208,8 @@ export function Comparison({
           </span>
         )}{' '}
         <span className='text-ink-quiet'>
-          {sentence} {other}
-          {isMissing && `. ${missingDaysNotes(missingDays, names)}`}
-          {isExplained && `, ${because}`}
+          {before} {other}
+          {after}
         </span>
       </span>{' '}
       {isCompared && (
@@ -235,7 +220,7 @@ export function Comparison({
           </span>
         </span>
       )}
-      {progress === 'waiting' && <WordBone className='w-26' />} {joined}
+      {uncompared === 'waiting' && <WordBone className='w-26' />} {joined}
     </>
   );
 }
