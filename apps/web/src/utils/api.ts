@@ -131,8 +131,10 @@ export const getSessionSignal = () => sessionController.signal;
 
 const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
 const ACCOUNT_SIGNAL_KEY = 'wisp-logout-signal';
+const ANSWER_HANDOVER_MS = 250;
 
 let logoutRequest: Promise<void> | undefined;
+let logoutTry: AbortController | undefined;
 let unpersistedLogout = false;
 
 let pageLeft = false;
@@ -164,9 +166,16 @@ export function onAccountChangeElsewhere(
   });
 }
 
-export function keepRestoredPageForLogout() {
+export function finishLogoutOnRestoredPage() {
   if (!unpersistedLogout) return false;
   pageLeft = false;
+  const staleTry = logoutTry;
+  logoutTry = undefined;
+  // Chrome: hands over an answer that came while the page was frozen just after its pageshow.
+  window.setTimeout(() => staleTry?.abort(), ANSWER_HANDOVER_MS);
+  void Promise.allSettled([logoutRequest])
+    .then(completePendingLogout)
+    .catch(() => {});
   return true;
 }
 
@@ -181,12 +190,14 @@ export async function completePendingLogout() {
     await navigator.locks.request('wisp-logout', async () => {
       if (pageLeft || !hasPendingLogout()) return;
       if (!onlineManager.isOnline()) throw new NetworkError();
+      const thisTry = new AbortController();
+      logoutTry = thisTry;
       const response = await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
         credentials: 'include',
-        signal: AbortSignal.timeout(15000),
+        signal: anySignal([thisTry.signal, AbortSignal.timeout(15000)]),
       }).catch(() => {
-        onlineManager.setOnline(false);
+        if (logoutTry === thisTry) onlineManager.setOnline(false);
         throw new NetworkError();
       });
       if (!response.ok && response.status !== 401) {

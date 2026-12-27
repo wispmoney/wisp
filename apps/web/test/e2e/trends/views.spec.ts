@@ -472,11 +472,7 @@ test('nothing moves while the next visit to a view loads', async ({page, bankDat
   await open(page, bankData, `view=income&${MARCH}`);
   await expect(breakdownRows(page, 'From whom')).toHaveCount(1);
   await expect(spent(page).chart).toHaveCount(0);
-  const places = async () => [
-    (await boxOf(page.getByRole('main').getByTestId('chart-room'))).y,
-    (await boxOf(page.getByRole('heading', {name: 'From whom'}))).y,
-  ];
-  const loaded = await places();
+  const loaded = await places(page);
   const release = await holdRequests(
     page,
     /\/bank-transactions\/(spending-pace|period-spending|summary|breakdown)\?/,

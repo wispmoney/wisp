@@ -53,6 +53,7 @@ export function ReportRows<Item>({items, rowOf, grown}: ReportRowsProps<Item>) {
         <RowList>
           {rows.map((row) => (
             <SpendingRow
+              keepsDetail
               key={row.key}
               link={row.link}
               opener={row.key}
