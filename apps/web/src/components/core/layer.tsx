@@ -15,6 +15,7 @@ import {
 import {createPortal} from 'react-dom';
 
 import {cn} from '@/utils/cn';
+import {isHeldKey} from '@/utils/is-held-key';
 
 import {IconButton} from './icon-button';
 import {announceMovedContent} from './moved-content';
@@ -24,6 +25,7 @@ import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
+import {useStepFocus} from './use-step-focus';
 import {useWide} from './use-wide';
 
 type Presentation = 'sheet' | 'popover' | 'panel' | 'dialog';
@@ -59,8 +61,6 @@ const openerOf = (opener: LayerProps['opener']) =>
 const MEANT_TO_CLOSE = new Set(['close-press', 'escape-key']);
 
 type ChangeDetails = {reason: string; event: Event; cancel: () => void};
-
-const STEP_OPENER = 'button, a, input, [role="option"]';
 
 const openPanels: HTMLElement[] = [];
 
@@ -114,8 +114,11 @@ function Body({
   );
 }
 
+const GROUND = {paper: 'scroll-lid-paper', card: 'scroll-lid-card'};
+
 type HeaderProps = {
   presentation: Presentation;
+  ground?: keyof typeof GROUND;
   title: string;
   titleRef?: RefObject<HTMLHeadingElement | null>;
   titleId?: string;
@@ -128,6 +131,7 @@ type HeaderProps = {
 
 export function LayerHeader({
   presentation,
+  ground = 'paper',
   title,
   titleRef,
   titleId,
@@ -152,7 +156,8 @@ export function LayerHeader({
     <header
       aria-hidden={decorative || undefined}
       className={cn(
-        'scroll-lid-paper flex shrink-0 items-center [--lid-past:var(--spacing-past-pinned)]',
+        'flex shrink-0 items-center [--lid-past:var(--spacing-past-pinned)]',
+        GROUND[ground],
         HEADER[presentation],
       )}
     >
@@ -274,6 +279,7 @@ export function Layer({
   };
   const change = ignoresNotices((next: boolean, details: ChangeDetails) => {
     if (next) return;
+    if (isHeldKey(details.event)) return details.cancel();
     if (locked || (showsOnce && !MEANT_TO_CLOSE.has(details.reason))) return details.cancel();
     const pressesOutside = presentation === 'popover' && details.reason === 'outside-press';
     const ownButton = pressesOutside ? openerOf(opener) : null;
@@ -492,7 +498,8 @@ function Panel({
     const escape = (event: globalThis.KeyboardEvent) => {
       const layer = (event.target as Element).closest?.('[data-layer]');
       const fromOtherLayer = layer && layer.getAttribute('data-layer') !== 'panel';
-      if (event.key !== 'Escape' || event.defaultPrevented || fromOtherLayer) return;
+      if (event.key !== 'Escape' || isHeldKey(event) || event.defaultPrevented || fromOtherLayer)
+        return;
       if (openPanels[openPanels.length - 1] !== self) return;
       event.preventDefault();
       latestOnEscape.current();
@@ -556,85 +563,3 @@ function usePressOnOpener(open: boolean, opener: LayerProps['opener'], onPress: 
     return () => document.removeEventListener('click', press, true);
   }, [open]);
 }
-
-const topOf = (element: HTMLElement) => element.getBoundingClientRect().top;
-
-function useStepFocus(
-  open: boolean,
-  title: string,
-  titleRef: RefObject<HTMLHeadingElement | null>,
-  body: HTMLElement,
-) {
-  const pressed = useRef<StepOpener | null>(null);
-  useEffect(() => {
-    const remember = (event: Event) => {
-      const control = (event.target as Element).closest<HTMLElement>(STEP_OPENER);
-      if (control)
-        pressed.current = {
-          control,
-          name: openerName(control),
-          index: [...body.querySelectorAll(STEP_OPENER)].indexOf(control),
-          top: topOf(control),
-        };
-    };
-    const forget = () => (pressed.current = null);
-    body.addEventListener('click', remember, true);
-    document.addEventListener('click', forget);
-    return () => {
-      body.removeEventListener('click', remember, true);
-      document.removeEventListener('click', forget);
-    };
-  }, [body]);
-  const openedFrom = useRef(new Map<string, StepOpener>());
-  const shown = useRef<string | null>(null);
-  const steps = useRef<{title: string; opener: StepOpener | undefined}[]>([]);
-  useEffect(() => {
-    if (!open) {
-      steps.current = [];
-      shown.current = null;
-      return;
-    }
-    if (shown.current === null || shown.current === title) {
-      shown.current = title;
-      return;
-    }
-    const earlier = steps.current.findIndex((step) => step.title === title);
-    let target: HTMLElement | null = null;
-    let pressedAt: number | undefined;
-    if (earlier >= 0) {
-      target = findOpener(body, steps.current[earlier].opener);
-      pressedAt = steps.current[earlier].opener?.top;
-      steps.current.length = earlier;
-    } else {
-      const opener = pressed.current ?? openedFrom.current.get(title);
-      if (opener) openedFrom.current.set(title, opener);
-      steps.current.push({title: shown.current, opener});
-    }
-    shown.current = title;
-    const place = target ?? titleRef.current;
-    place?.focus({preventScroll: true});
-    const showPlace = () => {
-      const standsWherePressed =
-        target && pressedAt !== undefined && Math.abs(topOf(target) - pressedAt) < 1;
-      if (!standsWherePressed) place?.scrollIntoView({block: 'nearest'});
-    };
-    showPlace();
-    // Base UI: scrolls a new list to its ticked option in the next frame.
-    let frame = 0;
-    queueMicrotask(() => (frame = requestAnimationFrame(showPlace)));
-    return () => cancelAnimationFrame(frame);
-  }, [open, title, titleRef, body]);
-}
-
-type StepOpener = {control: HTMLElement; name: string | null; index: number; top: number};
-
-const openerName = ({dataset, textContent}: HTMLElement) => dataset.opens ?? textContent;
-
-const findOpener = (body: HTMLElement, opener: StepOpener | undefined) => {
-  if (!opener) return null;
-  if (opener.control.isConnected) return opener.control;
-  const controls = [...body.querySelectorAll<HTMLElement>(STEP_OPENER)];
-  const inPlace = controls[opener.index];
-  if (inPlace && openerName(inPlace) === opener.name) return inPlace;
-  return controls.find((control) => openerName(control) === opener.name) ?? inPlace ?? null;
-};

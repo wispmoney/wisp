@@ -350,7 +350,11 @@ export function worstCaseRecurring(): ScopedRecurringSeriesLists {
   );
 }
 
-export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeriesLists) {
+export async function mockRecurringPage(
+  page: Page,
+  lists: ScopedRecurringSeriesLists,
+  slowBank = SLOW_BANK,
+) {
   await mockApi<Account>(
     page,
     '**/accounts/me',
@@ -365,7 +369,7 @@ export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeries
     currency: lists.expenses.baseCurrency,
   });
   await page.route('**/bank-connections/*/refresh', (route) => route.fulfill({status: 204}));
-  await mockBankConnections(page, [MOCK_CONNECTION, SLOW_CONNECTION]);
+  await mockBankConnections(page, [MOCK_CONNECTION, {...SLOW_CONNECTION, aspspName: slowBank}]);
   await mockApi<DataCoverage>(page, '**/bank-connections/coverage?**', {
     from: '2026-01-01',
     to: '2026-10-14',

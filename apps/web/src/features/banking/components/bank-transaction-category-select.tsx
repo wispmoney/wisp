@@ -26,7 +26,7 @@ import {
   BankTransactionCategoryCommand,
   BankTransactionCategoryOption,
 } from './bank-transaction-category-command';
-import {useStartCategoryDraft} from './bank-transaction-category-draft';
+import {returnPlaceOf, useStartCategoryDraft} from './bank-transaction-category-draft';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {BankTransactionCategorySheet} from './bank-transaction-category-sheet';
 
@@ -49,6 +49,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   const statusLabel = formatBankTransactionCategoryStatus(transaction.categoryStatus);
   const sourceLabel = formatBankTransactionCategorySource(transaction.categorySource);
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const busy = isPending || isChecking;
   const statusText = () => {
     if (isChecking) return 'Checking other transactions…';
@@ -75,12 +76,13 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
     }).catch(ignoreReportedError);
 
   const handleValueChange = (value: string) => {
-    if (!isBankTransactionCategory(value)) return;
+    if (!isBankTransactionCategory(value) || !triggerRef.current) return;
+    const from = returnPlaceOf(triggerRef.current);
     previewBankTransactionCategory(
       {id: transaction.id, category: value},
       {
         onSuccess: (impact) => {
-          if (impact.transactions.length > 0) startDraft({category: value, impact});
+          if (impact.transactions.length > 0) startDraft({category: value, impact}, from);
           else void save(value);
         },
         onError: (error) => {
@@ -123,6 +125,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   };
   const trigger = (
     <PickerTrigger
+      ref={triggerRef}
       variant='quiet'
       id={selectId}
       aria-expanded={open}

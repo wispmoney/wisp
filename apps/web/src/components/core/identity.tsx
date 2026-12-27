@@ -5,7 +5,7 @@ import {cn} from '@/utils/cn';
 import {WordBone} from './line-bone';
 
 const IDENTITY = 'flex flex-col items-center text-center font-text text-balance';
-const IDENTITY_TITLE = 'line-clamp-2 font-display text-identity wrap-anywhere text-ink';
+const IDENTITY_TITLE = 'font-display text-identity wrap-anywhere text-ink';
 export const IDENTITY_MARK = 'size-identity-mark wide:size-identity-mark-wide';
 
 export function MarkRoom({className, children}: {className?: string; children: ReactNode}) {
@@ -34,7 +34,7 @@ export function Identity({kind, mark, title, caption, amount}: IdentityProps) {
         </p>
       )}
       <MarkRoom>{mark}</MarkRoom>
-      <h3 className={IDENTITY_TITLE}>{title}</h3>
+      <h3 className={cn(IDENTITY_TITLE, 'line-clamp-2')}>{title}</h3>
       {caption && (
         <p className='mt-0.5 text-identity-meta wrap-anywhere text-ink-quiet'>{caption}</p>
       )}
@@ -74,6 +74,7 @@ type SteadyIdentityProps = {
   mark: ReactNode;
   title: string;
   titleRef?: Ref<HTMLHeadingElement>;
+  wholeTitle?: boolean;
   amount: ReactNode;
   amountRef?: Ref<HTMLParagraphElement>;
   children: ReactNode;
@@ -83,6 +84,7 @@ export function SteadyIdentity({
   mark,
   title,
   titleRef,
+  wholeTitle = false,
   amount,
   amountRef,
   children,
@@ -95,7 +97,11 @@ export function SteadyIdentity({
         ref={titleRef}
         id={titleId}
         tabIndex={-1}
-        className={cn(IDENTITY_TITLE, 'outline-none low:line-clamp-1')}
+        className={cn(
+          IDENTITY_TITLE,
+          'outline-none',
+          !wholeTitle && 'line-clamp-2 low:line-clamp-1',
+        )}
       >
         {title}
       </h3>

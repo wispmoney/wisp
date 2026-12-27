@@ -31,7 +31,12 @@ import {
   SteadyIdentityBones,
 } from '@/components/core/identity';
 import {Mark} from '@/components/core/mark';
-import {PropertyControl, PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {
+  PropertyControl,
+  PropertyGroup,
+  PropertyRow,
+  SteadyPropertyRow,
+} from '@/components/core/property-row';
 import {Row, RowLink, RuledRowBones} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {Select} from '@/components/core/select';
@@ -156,6 +161,16 @@ function PropertyRows() {
             }
           />
           <NameRow />
+        </PropertyGroup>
+      </Specimen>
+      <Specimen state='A fact that keeps the height of its longest value while it loads'>
+        <PropertyGroup>
+          <div data-sample='property-steady'>
+            <SteadyPropertyRow label='How often' value='About weekly' longest='About 3× a month' />
+          </div>
+          <div data-sample='property-steady-loading'>
+            <SteadyPropertyRow loading label='How often' longest='About 3× a month' />
+          </div>
         </PropertyGroup>
       </Specimen>
       <Specimen state='Label with a line under it; pressing either opens the choice'>
@@ -346,6 +361,20 @@ function PropertyRows() {
             </SteadyIdentity>
           </div>
         ))}
+        <div data-sample='steady-whole'>
+          <SteadyIdentity
+            wholeTitle
+            mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
+            title={LONG_NAME.repeat(3)}
+            amount={
+              <Figure size='figure' longest={{text: '−€11.71'}}>
+                −€11.71
+              </Figure>
+            }
+          >
+            18 payments
+          </SteadyIdentity>
+        </div>
         <div data-sample='steady-loading'>
           <SteadyIdentityBones />
         </div>

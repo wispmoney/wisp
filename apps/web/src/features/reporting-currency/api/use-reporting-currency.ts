@@ -79,6 +79,11 @@ export function useReportingCurrency() {
   return query;
 }
 
+export function useKnownCurrency() {
+  const settings = useReportingCurrency();
+  return reportingCurrencyKnown(settings) ? settings.data : 'loading';
+}
+
 export function figuresCurrencyAccepted(
   settings: ReportingCurrency | undefined,
   currency: string | null | undefined,
