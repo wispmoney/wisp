@@ -50,7 +50,7 @@ export function DayGrid({label, last, value, onValueChange, busy = false}: DayGr
       role='radiogroup'
       aria-label={label}
       aria-disabled={busy || undefined}
-      className='grid grid-cols-7 gap-0.5'
+      className='grid grid-cols-7 gap-0.5 max-wide:-mx-2 max-wide:gap-x-0'
     >
       {days.map((day) => (
         <button
