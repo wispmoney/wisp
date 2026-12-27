@@ -2,7 +2,7 @@ import type {Page, Request} from '@playwright/test';
 
 import {nextFrames} from './bank-refresh';
 
-async function requestsAnswered(page: Page) {
+export async function requestsAnswered(page: Page) {
   const answered = new Set<Request>();
   for (;;) {
     const open = (await page.requests()).filter(

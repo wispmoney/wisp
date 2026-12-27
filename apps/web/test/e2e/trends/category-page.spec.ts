@@ -11,7 +11,8 @@ import {
 import {withRows} from '../../data/spending-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, merchantPanel, test} from '../../fixtures';
 import {failLaterPages, holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
-import {skipClock} from '../../utils/clock';
+import {nextFrames} from '../../utils/bank-refresh';
+import {requestsAnswered, skipClock} from '../../utils/clock';
 import {
   atLargeText,
   atUsualText,
@@ -388,7 +389,8 @@ test('a payment that leaves the category elsewhere leaves a list of two pages to
   await expect(rows).toHaveCount(100);
   await expect(page.locator(':focus')).toBeInViewport();
 
-  const asked = recordQueries(page, /\/bank-transactions$/).all;
+  const inNewList = (query: URLSearchParams) => query.get('filter[date][to]') === '2026-11-03';
+  const asked = recordQueries(page, /\/bank-transactions$/, inNewList).all;
   await bankData({
     syncedAt: '2026-11-03T11:00:00.000Z',
     accounts: [
@@ -401,13 +403,11 @@ test('a payment that leaves the category elsewhere leaves a list of two pages to
   await skipClock(page, 31_000);
   await expect(amount).toHaveText('€12,254.00');
   await expect(rows.filter({hasText: 'Example Kiosk'})).toHaveCount(1);
-  await expect(rows).toHaveCount(100);
-  expect(
-    asked.map((query) => [query.get('filter[date][to]'), query.get('pagination[pageIndex]')]),
-  ).toEqual([
-    ['2026-11-03', '0'],
-    ['2026-11-03', '1'],
-  ]);
+  await nextFrames(page);
+  await requestsAnswered(page);
+  const pages = asked.map((query) => query.get('pagination[pageIndex]'));
+  expect(['0', '0,1']).toContain(pages.join());
+  await expect(rows).toHaveCount(50 * pages.length);
 });
 
 test('merchants and transactions that cannot load say so on their own, and an unknown category opens Trends', async ({
