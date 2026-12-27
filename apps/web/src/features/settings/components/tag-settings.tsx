@@ -11,7 +11,6 @@ import {type ReactNode, useEffect, useId, useState} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {notice} from '@/components/core/notice';
 import {SelectField} from '@/components/core/select-field';
-import {FailureAlert} from '@/components/shared/failure-alert';
 import {ListBones} from '@/components/shared/list-bones';
 import {TextBone} from '@/components/shared/loading';
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -52,6 +51,9 @@ import {useOpenSettingsForm, useSettingsForm, useStepBack} from './use-settings-
 const transactionCount = (count: number) =>
   `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`;
 
+const CREATE_FAILED = "Couldn't create the tag. Try again.";
+const SAVE_FAILED = "Couldn't save the tag. Try again.";
+const MERGE_FAILED = "Couldn't merge the tags. Try again.";
 const NO_TAGS = 'No tags yet. Create one here or from a transaction.';
 
 export function TagSettings() {
@@ -164,7 +166,7 @@ export function TagCreateForm() {
       await createTag({name: trimmed, color});
       form.close();
     } catch (error) {
-      const message = tagSaveFailure(error, "Couldn't create the tag. Try again.");
+      const message = tagSaveFailure(error, CREATE_FAILED);
       if (!message) return;
       if (!form.isLive()) notice.failure(message);
       else if (tagNameTaken(error)) setNameProblem(message);
@@ -181,7 +183,6 @@ export function TagCreateForm() {
         void create();
       }}
     >
-      {failure && <FailureAlert>{failure}</FailureAlert>}
       <NameField
         value={name}
         disabled={isPending}
@@ -192,7 +193,7 @@ export function TagCreateForm() {
         }}
       />
       <ColorChoice value={color} disabled={isPending} onChange={setChosenColor} />
-      <SettingsFormActions>
+      <SettingsFormActions failure={{text: failure, room: [CREATE_FAILED]}}>
         <Button type='submit' disabled={isPending}>
           {isPending ? <PendingLabel>Creating…</PendingLabel> : 'Create tag'}
         </Button>
@@ -252,7 +253,7 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
       await updateTag({id: tag.id, ...(renamed && {name: trimmed}), ...(recoloured && {color})});
       form.close();
     } catch (error) {
-      const message = tagSaveFailure(error, "Couldn't save the tag. Try again.");
+      const message = tagSaveFailure(error, SAVE_FAILED);
       if (!message) return;
       if (!form.isLive()) notice.failure(message);
       else if (tagNameTaken(error)) setNameProblem(message);
@@ -276,7 +277,6 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
           void save();
         }}
       >
-        {failure && <FailureAlert>{failure}</FailureAlert>}
         <NameField
           autoFocus={!isMobile}
           value={name}
@@ -288,7 +288,7 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
           }}
         />
         <ColorChoice value={color} disabled={busy} onChange={setColor} />
-        <SettingsFormActions>
+        <SettingsFormActions failure={{text: failure, room: [SAVE_FAILED]}}>
           <Button type='submit' disabled={busy}>
             {isSaving ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
           </Button>
@@ -394,9 +394,8 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
       notice(`Merged ${tag.name} into ${target.name}`);
     } catch (error) {
       if (wasToasted(error)) return;
-      const message = "Couldn't merge the tags. Try again.";
-      if (form.isLive()) setFailure(message);
-      else notice.failure(message);
+      if (form.isLive()) setFailure(MERGE_FAILED);
+      else notice.failure(MERGE_FAILED);
     }
   };
 
@@ -427,7 +426,6 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
         void merge();
       }}
     >
-      {failure && <FailureAlert>{failure}</FailureAlert>}
       {overlap.error && !wasToasted(overlap.error) && (
         <Alert role='alert' variant='destructive'>
           <CloudOff aria-hidden='true' />
@@ -478,7 +476,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
         )}
         <span className='wrap-anywhere text-foreground'>{tag.name}</span> will be deleted.
       </p>
-      <SettingsFormActions>
+      <SettingsFormActions failure={{text: failure, room: [MERGE_FAILED]}}>
         <Button type='submit' disabled={busy || overlap.isLoading}>
           {isMerging ? <PendingLabel>Merging…</PendingLabel> : 'Merge tag'}
         </Button>

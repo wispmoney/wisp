@@ -115,8 +115,7 @@ export function PasswordReauthForm({
     content = (
       <>
         {fields}
-        {failureAlert}
-        <SettingsFormActions>
+        <SettingsFormActions failure={failure ? {text: rootError, room: [failure]} : undefined}>
           {submitButton('')}
           <Button variant='outline' type='button' onClick={onCancel} disabled={isPending}>
             Cancel

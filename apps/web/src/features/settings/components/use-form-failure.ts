@@ -15,5 +15,5 @@ export function useFormFailure(message: string) {
       report(error);
     };
   }, [attemptAt, isLive, trackOpen]);
-  return {failed, attempt};
+  return {text: failed && message, room: [message] as const, attempt};
 }

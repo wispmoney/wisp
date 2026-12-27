@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {Tag, TagSaveRequest} from '@wisp/contracts';
 
 import {
@@ -11,7 +11,7 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {authenticatorCode} from '../../utils/two-factor';
 
@@ -144,6 +144,63 @@ for (const {what, path, open, title, name, submit, url, method, said} of [
     expect(await countAfterToasts(page, page.getByText(said))).toBe(1);
   });
 
+for (const {title, path, submit, url, said, fill} of [
+  {
+    title: 'New access token',
+    path: '/settings/integrations',
+    submit: 'Create token',
+    url: '/personal-access-tokens',
+    said: "Couldn't create your token. Try again.",
+    fill: (form: Locator, password: string) =>
+      form.getByLabel('Current password', {exact: true}).fill(password),
+  },
+  {
+    title: 'New tag',
+    path: '/settings/tags',
+    submit: 'Create tag',
+    url: '/tags',
+    said: "Couldn't create the tag. Try again.",
+    fill: () => Promise.resolve(),
+  },
+])
+  for (const width of [390, 1440])
+    test(`at ${width}px, "${title}" stays in place while it sends, fails and tries again`, async ({
+      page,
+      freshAccount,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await page.goto(path);
+      await page.getByRole('button', {name: /^New (token|tag)$/}).click();
+      const form = settingsDialog(page).form(title);
+      const name = form.getByLabel('Name', {exact: true});
+      await name.fill('Example');
+      await fill(form, freshAccount.password);
+      await animationsSettled(form);
+      const places = async () => ({
+        window: await boxOf(form),
+        title: await boxOf(form.getByRole('heading', {name: title})),
+        name: await boxOf(name),
+        submit: (await boxOf(form.locator('button[type=submit]'))).y,
+      });
+      const before = await places();
+      for (const failed of [0, 1]) {
+        const release = await holdRequests(page, `${API_URL}${url}`, {
+          method: 'POST',
+          then: (route) => fulfillError(route, 500),
+        });
+        try {
+          await form.getByRole('button', {name: submit, exact: true}).click();
+          await expect(form.getByRole('button', {name: 'Creating…'})).toBeVisible();
+          expect(layoutShifts(before, await places()), `sending, ${failed} failed`).toEqual([]);
+        } finally {
+          release();
+        }
+        await expect(form.getByRole('alert')).toHaveText(said);
+        expect(layoutShifts(before, await places()), `${failed + 1} failed`).toEqual([]);
+        await page.unroute(`${API_URL}${url}`);
+      }
+    });
+
 test('backup codes are gone after Back and Forward while the form moves away', async ({
   page,
   freshAccount,
@@ -193,7 +250,7 @@ test('a tag opened by its address says so when it fails to load, also while tryi
   await expect(form.getByLabel('Name', {exact: true})).toHaveValue('Example tag');
 });
 
-test('a form keeps what was typed as the window crosses 1000px, and Escape closes the form, then Settings', async ({
+test('a form keeps what was typed as the window crosses 1000px, and Escape closes the form, back to its button, then Settings', async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
@@ -213,6 +270,7 @@ test('a form keeps what was typed as the window crosses 1000px, and Escape close
   await page.keyboard.press('Escape');
   await expect(form).toBeHidden();
   await expect(settingsDialog(page).title('Security')).toBeVisible();
+  await expect(securitySettings(page).changePassword).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/help$/);
 });

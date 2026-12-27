@@ -130,7 +130,7 @@ test.describe('Account Settings: Name change', () => {
     const release = await holdRequests(page, '**/accounts/me', {method: 'PATCH'});
     try {
       await profileSettings(page).saveName.click();
-      await expect(form.getByRole('alert')).toHaveCount(0);
+      await expect(form.getByRole('alert')).toBeEmpty();
       await settingsDialog(page).closeForm.click();
       await expect(form).toBeHidden();
     } finally {

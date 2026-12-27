@@ -2,7 +2,6 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {useEffect, useRef} from 'react';
 import {useForm} from 'react-hook-form';
 
-import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
@@ -51,7 +50,6 @@ export function NameChangeForm() {
         <p className='text-body-small text-muted-foreground'>
           Shown across the app and used to greet you in emails.
         </p>
-        {failure.failed && <FailureAlert>{NAME_SAVE_FAILED}</FailureAlert>}
         <FormField
           control={form.control}
           name='name'
@@ -72,7 +70,7 @@ export function NameChangeForm() {
             </FormItem>
           )}
         />
-        <SettingsFormActions>
+        <SettingsFormActions failure={failure}>
           <Button type='submit' disabled={isPending} data-testid='save-name-button'>
             {isPending ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
           </Button>

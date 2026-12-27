@@ -238,9 +238,9 @@ test.describe('First run', () => {
       await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
     });
 
-  for (const {name, path, shown} of [
+  for (const {name, path, shown, last = shown} of [
     {name: 'Home', path: '/', shown: 'Needs you'},
-    {name: 'Spending', path: '/trends', shown: 'Trends'},
+    {name: 'Spending', path: '/trends', shown: 'Trends', last: 'Merchant'},
     {name: 'Cash flow', path: '/trends?tab=cash', shown: 'Trends'},
     {name: 'a category', path: '/trends/categories/GROCERIES', shown: 'Groceries'},
   ])
@@ -258,6 +258,7 @@ test.describe('First run', () => {
       try {
         await page.goto(path);
         await expect(main.getByRole('heading', {name: shown, exact: true})).toBeVisible();
+        await expect(main.getByText(last, {exact: true}).first()).toBeVisible();
         await expect.poll(async () => (await shape()).loading).toBeGreaterThan(0);
         const before = await shape();
         const reads = [...figures.held];

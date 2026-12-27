@@ -6,7 +6,6 @@ import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {type UseFormReturn, useForm} from 'react-hook-form';
 import {z} from 'zod';
 
-import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {GroupHeading} from '@/components/shared/property-list';
 import {TextAction} from '@/components/shared/text-action';
@@ -94,6 +93,13 @@ export function TwoFactorSetupForm() {
   );
 }
 
+const ENABLE_FAILED = "Couldn't turn on two-factor authentication. Try again.";
+const SETUP_CLOSED = ['two_factor_setup_expired', 'two_factor_already_on'] as const;
+const ENABLE_FAILURES = [
+  ENABLE_FAILED,
+  ...SETUP_CLOSED.map((code) => AUTH_ERROR_MESSAGES[code]),
+] as const;
+
 const invalidCode = (error: unknown) => errorCode(error, ['two_factor_setup_code_invalid']);
 
 function StepDescription({children}: {children: ReactNode}) {
@@ -153,10 +159,12 @@ function AuthenticatorStep({
   useFocusRefusedField(form, 'code', enable.isPending);
   const isPhone = useIsMobile();
   const [qrShown, setQrShown] = useState(false);
-  const setupClosed = errorCode(enable.error, [
-    'two_factor_setup_expired',
-    'two_factor_already_on',
-  ]);
+  const setupClosed = errorCode(enable.error, SETUP_CLOSED);
+  const enableFailure =
+    enable.isError &&
+    !invalidCode(enable.error) &&
+    !wasToasted(enable.error) &&
+    (setupClosed ? AUTH_ERROR_MESSAGES[setupClosed] : ENABLE_FAILED);
   // ISO/IEC 18004: a QR code needs a light quiet zone 4 modules wide.
   const qrCode = (
     <QRCodeSVG
@@ -222,14 +230,7 @@ function AuthenticatorStep({
             />
           </Step>
         </Steps>
-        {enable.isError && !invalidCode(enable.error) && !wasToasted(enable.error) && (
-          <FailureAlert>
-            {setupClosed
-              ? AUTH_ERROR_MESSAGES[setupClosed]
-              : "Couldn't turn on two-factor authentication. Try again."}
-          </FailureAlert>
-        )}
-        <SettingsFormActions>
+        <SettingsFormActions failure={{text: enableFailure, room: ENABLE_FAILURES}}>
           <Button type='submit' disabled={enable.isPending} data-testid='two-factor-enable-submit'>
             {enable.isPending ? <PendingLabel>Turning on…</PendingLabel> : 'Turn on'}
           </Button>

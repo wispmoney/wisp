@@ -1,7 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useForm} from 'react-hook-form';
 
-import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
@@ -43,7 +42,6 @@ export function PasswordChangeForm() {
   return (
     <Form {...form}>
       <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
-        {failure.failed && <FailureAlert>{PASSWORD_CHANGE_FAILED}</FailureAlert>}
         <FormField
           control={form.control}
           name='currentPassword'
@@ -82,7 +80,7 @@ export function PasswordChangeForm() {
             disabled={isPending}
           />
         )}
-        <SettingsFormActions>
+        <SettingsFormActions failure={failure}>
           <Button type='submit' disabled={isPending} data-testid='change-password-confirm'>
             {isPending ? <PendingLabel>Changing password…</PendingLabel> : 'Change password'}
           </Button>

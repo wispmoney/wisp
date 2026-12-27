@@ -501,7 +501,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
   await expect(dialog).toBeHidden();
   await trigger.click();
-  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog.getByRole('alert')).toBeEmpty();
   await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
   fail = null;
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);

@@ -17,6 +17,12 @@ const namedAlike = (name: string) =>
     (element) => isShown(element) && nameOf(element) === name,
   );
 
+export function openerFinder(opener: HTMLElement) {
+  const name = nameOf(opener);
+  const nth = Math.max(0, namedAlike(name).indexOf(opener));
+  return () => (opener.isConnected ? opener : namedAlike(name)[nth]);
+}
+
 const never = () => false;
 
 export function useReturnFocus(fallback: string, returnsToOpener: (move: Move) => boolean = never) {

@@ -83,6 +83,9 @@ const currentLabels = (nav: Locator) =>
 const fillOf = (row: Locator) =>
   row.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
 
+const edgeOf = (row: Locator) =>
+  row.evaluate((element) => getComputedStyle(element, '::before').borderTopStyle);
+
 const scrollTop = (page: Page) => pageScroller(page).evaluate((element) => element.scrollTop);
 
 async function scrollPage(page: Page, top: number) {
@@ -359,7 +362,7 @@ test.describe('Settings screens', () => {
   test.describe('by touch on a wide screen', () => {
     test.use({hasTouch: true, isMobile: true, viewport: DESKTOP});
 
-    test('every place in the list is 44px high, and the open one is tinted', async ({
+    test('every place in the list is 44px high, and the open one is tinted, or edged in forced colours', async ({
       page,
       browserName,
     }) => {
@@ -371,6 +374,9 @@ test.describe('Settings screens', () => {
       for (const link of await list.getByRole('link').all())
         expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
       expect(await fillOf(section('Security'))).not.toBe(await fillOf(section('Appearance')));
+      await page.emulateMedia({forcedColors: 'active'});
+      expect(await edgeOf(section('Security'))).toBe('solid');
+      expect(await edgeOf(section('Appearance'))).toBe('none');
     });
   });
 

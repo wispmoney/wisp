@@ -3,7 +3,6 @@ import {useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {SelectField} from '@/components/core/select-field';
-import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
@@ -32,6 +31,8 @@ import {
 import {SettingsFormActions} from '../settings-form-actions';
 import {useSettingsForm} from '../use-settings-form';
 import {CopyField} from './copy-field';
+
+const CREATE_FAILED = "Couldn't create your token. Try again.";
 
 export function CreateTokenForm({
   defaultExpiresInDays = 90,
@@ -139,10 +140,12 @@ export function CreateTokenForm({
             disabled={create.isPending}
           />
         )}
-        {create.isError && !wasToasted(create.error) && !reauthRefused && (
-          <FailureAlert>Couldn&apos;t create your token. Try again.</FailureAlert>
-        )}
-        <SettingsFormActions>
+        <SettingsFormActions
+          failure={{
+            text: create.isError && !wasToasted(create.error) && !reauthRefused && CREATE_FAILED,
+            room: [CREATE_FAILED],
+          }}
+        >
           <Button type='submit' disabled={create.isPending}>
             {create.isPending ? <PendingLabel>Creating…</PendingLabel> : 'Create token'}
           </Button>

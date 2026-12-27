@@ -507,7 +507,7 @@ test.describe('notes and tags', () => {
       }) => {
         const {dialog, confirm} = await openMerge(page);
         await confirm.click();
-        await expect(dialog.getByRole('alert')).toHaveText('Choose a tag.');
+        await expect(dialog.getByRole('alert').filter({hasText: /./})).toHaveText('Choose a tag.');
         expect(await countAfterToasts(page, page.getByText('Choose a tag.'))).toBe(1);
         await dialog.getByRole('button', {name: /^Merge into /}).click();
         await expect(page.getByRole('option', {name: 'Italy'})).toBeVisible();
@@ -632,7 +632,7 @@ test.describe('notes and tags', () => {
     await expect(name).toBeFocused();
     await expect(form.getByRole('radio', {name: 'Blue'})).toBeChecked();
     await create.click();
-    await expect(form.getByRole('alert')).toHaveText('Enter a name.');
+    await expect(form.getByRole('alert').filter({hasText: /./})).toHaveText('Enter a name.');
     expect(await countAfterToasts(page, page.getByText('Enter a name.'))).toBe(1);
     await expectAccessible(page);
 
@@ -673,7 +673,9 @@ test.describe('notes and tags', () => {
     await newTag.click();
     await name.fill('example TRIP');
     await create.click();
-    await expect(form.getByRole('alert')).toHaveText('You already have a tag with this name.');
+    await expect(form.getByRole('alert').filter({hasText: /./})).toHaveText(
+      'You already have a tag with this name.',
+    );
     expect(
       await countAfterToasts(page, page.getByText('You already have a tag with this name.')),
     ).toBe(1);

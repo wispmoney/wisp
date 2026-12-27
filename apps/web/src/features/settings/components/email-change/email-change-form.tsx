@@ -3,7 +3,6 @@ import type {Account} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
-import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
@@ -101,7 +100,6 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
           <span className='break-all text-foreground'>{currentEmail}</span>, stays active until you
           confirm.
         </p>
-        {failure.failed && <FailureAlert>{EMAIL_CHANGE_FAILED}</FailureAlert>}
         <FormField
           control={form.control}
           name='newEmail'
@@ -147,7 +145,9 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
             disabled={isPending}
           />
         )}
-        <SettingsFormActions>
+        <SettingsFormActions
+          failure={{text: failure.failed && EMAIL_CHANGE_FAILED, room: [EMAIL_CHANGE_FAILED]}}
+        >
           <Button type='submit' disabled={isPending} data-testid='send-verification-link-button'>
             {isPending ? <PendingLabel>Sending…</PendingLabel> : 'Send verification link'}
           </Button>

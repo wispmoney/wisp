@@ -69,7 +69,7 @@ export function FormSheet({
       locked={held}
       onClose={form.close}
       onBack={goBack}
-      opener={() => (opener.current?.isConnected ? opener.current : heading.current)}
+      opener={() => opener.current?.() ?? heading.current}
     >
       <SettingsFormContext value={form}>
         <div key={opening.id} className='pt-2'>

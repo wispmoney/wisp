@@ -10,6 +10,8 @@ import {
   useState,
 } from 'react';
 
+import {openerFinder} from '@/hooks/use-return-focus';
+
 import type {SettingsSectionKey} from '../sections';
 import {type OpenedForm, openedForm} from '../utils/settings-search';
 
@@ -101,12 +103,12 @@ export function useSettingsForms(section: SettingsSectionKey | undefined) {
     [],
   );
   const [step, setStep] = useState<{id: number | undefined; goBack: () => void}>();
-  const opener = useRef<HTMLElement | null>(null);
+  const opener = useRef<() => HTMLElement | undefined>(undefined);
 
   const open = useCallback<OpenForm>(
     (form, from) => {
       const replace = router.latestLocation.search.form !== undefined;
-      if (!replace) opener.current = from ?? null;
+      if (!replace) opener.current = from && openerFinder(from);
       void navigate({
         to: '.',
         search: form,
