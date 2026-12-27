@@ -2,7 +2,7 @@ import type {BankImportDoubtfulRow, BankImportSummary} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
-import {MoneyWords} from '@/components/core/figure';
+import {FigureRoom, MoneyWords} from '@/components/core/figure';
 import {FailingLine} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LoadedListEnd} from '@/components/core/list-end';
@@ -142,9 +142,11 @@ export function SaveAnswers({
                   look='wrapped'
                   title={fileRowName(row.row)}
                   detail={
-                    <MoneyWords size='detail'>
-                      {`${dayWords(fileRowDate(row.row))} · ${amountOf(row.row)}`}
-                    </MoneyWords>
+                    <FigureRoom longest={{text: amountOf(row.row)}}>
+                      <MoneyWords size='detail'>
+                        {`${dayWords(fileRowDate(row.row))} · ${amountOf(row.row)}`}
+                      </MoneyWords>
+                    </FigureRoom>
                   }
                   value={
                     <span

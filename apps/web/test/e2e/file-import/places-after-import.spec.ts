@@ -176,6 +176,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     const save = page.getByRole('button', {name: 'Save answers'});
     const gap = async () => (await boxOf(save)).y - (await boxOf(review.saving)).y;
     const before = await gap();
+    expect(before).toBeGreaterThan((await boxOf(review.saving)).height);
     await wheelPage(review.answers.first(), 5000);
     await scrollSettled(pageScroller(page));
     await expectInsideViewport(page, review.answers.last());
