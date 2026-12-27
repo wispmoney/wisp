@@ -1,43 +1,122 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
-import {useLayoutEffect, useRef} from 'react';
 
 import {TextLink} from '@/components/core/button';
-import {TransactionLinks} from '@/features/transactions/components/transaction-links';
+import {HoldRoom} from '@/components/core/hold-room';
+import {RowList} from '@/components/core/row-list';
+import {useWide} from '@/components/core/use-wide';
+import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
+import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
+import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {DatedRoom} from '@/features/transactions/components/dated-room';
+import {TransactionRow} from '@/features/transactions/components/transaction-row';
 import {useOpenerLinks} from '@/hooks/use-opener';
 
-import {rememberSectionCounts, roomOf} from '../utils/section-counts';
-import {HomeSection} from './home-section';
+import {NOTHING_THAT_DAY, inOtherYear, latestHeading} from '../utils/section-names';
+import {SectionRowBones} from './home-bones';
+import {HomeSection, SectionNote} from './home-section';
+import {RememberedRoom} from './remembered-room';
 
 export function LatestTransactions({
   transactions,
+  headedTo,
+  pickedDay,
   today,
+  withYear,
+  all,
+  roomFor,
+  remembersAs,
+  nothing,
 }: {
   transactions: BankTransaction[];
+  headedTo: string | undefined;
+  pickedDay: string | undefined;
   today: string;
+  withYear: boolean;
+  all: TransactionsSearch;
+  roomFor: number;
+  remembersAs: 'latest' | 'chosenLatest';
+  nothing: string;
 }) {
-  const linkFrom = useOpenerLinks('latest');
-  const list = useRef<HTMLUListElement>(null);
-  useLayoutEffect(() => {
-    rememberSectionCounts({latestRoom: roomOf(list.current)});
-  });
-  if (transactions.length === 0) return null;
+  const isNothingThatDay = pickedDay !== undefined && transactions[0]?.date !== pickedDay;
   return (
-    <HomeSection part='latest' action={<AllTransactionsLink />}>
-      <TransactionLinks
-        ref={list}
-        transactions={transactions}
-        today={today}
-        linkTo={(id) => linkFrom(id, {to: '/transactions', search: {transactionId: id}})}
-      />
+    <HomeSection
+      part='latest'
+      note={isNothingThatDay && NOTHING_THAT_DAY}
+      {...latestHeading(headedTo, today)}
+      action={<AllTransactionsLink search={all} />}
+    >
+      <RememberedRoom as={`${remembersAs}Room`} isRemembered={pickedDay === undefined}>
+        <HoldRoom
+          room={
+            roomFor > transactions.length
+              ? [<SectionRowBones key='rows' part='latest' count={roomFor} still />]
+              : []
+          }
+        >
+          {transactions.length === 0 ? (
+            <SectionNote>{pickedDay ? 'No transactions yet by then.' : nothing}</SectionNote>
+          ) : (
+            <TransactionLines
+              search={all}
+              transactions={transactions}
+              pickedDay={pickedDay}
+              today={today}
+              withYear={withYear}
+            />
+          )}
+        </HoldRoom>
+      </RememberedRoom>
     </HomeSection>
   );
 }
 
-export function AllTransactionsLink() {
+function TransactionLines({
+  search,
+  transactions,
+  pickedDay,
+  today,
+  withYear,
+}: {
+  search: TransactionsSearch;
+  transactions: BankTransaction[];
+  pickedDay: string | undefined;
+  today: string;
+  withYear: boolean;
+}) {
+  const wide = useWide();
+  const linkFrom = useOpenerLinks('latest');
+  const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
+  return (
+    <DatedRoom withYear={withYear} longest={longest}>
+      <RowList>
+        {items.map(({transaction, account, isAccountAwaited, second}) => (
+          <TransactionRow
+            key={transaction.id}
+            transaction={transaction}
+            account={account}
+            isAccountAwaited={isAccountAwaited}
+            second={second}
+            dated={{
+              withYear: inOtherYear(transaction.date, today),
+              onSecondLine: !wide,
+              standsOut: transaction.date === pickedDay,
+            }}
+            link={linkFrom(transaction.id, {
+              to: '/transactions',
+              search: {...search, transactionId: transaction.id},
+            })}
+          />
+        ))}
+      </RowList>
+    </DatedRoom>
+  );
+}
+
+export function AllTransactionsLink({search}: {search: TransactionsSearch}) {
   const linkFrom = useOpenerLinks('latest');
   return (
-    <TextLink {...linkFrom('all', {to: '/transactions'})}>
+    <TextLink {...linkFrom('all', {to: '/transactions', search})}>
       All
       <ChevronRight aria-hidden />
     </TextLink>

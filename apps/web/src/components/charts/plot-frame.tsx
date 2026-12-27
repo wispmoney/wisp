@@ -1,9 +1,10 @@
 import type {ReactNode} from 'react';
 
+import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {useWide} from '@/components/core/use-wide';
 
 import {SHARE_OF_SLOT, WIDEST} from './bar-shapes';
-import {PLOT_WIDTH, axisLabels, shareFromTop} from './value-scale';
+import {PLOT_HEIGHT, PLOT_WIDTH, axisLabels, shareFromTop, valueScale} from './value-scale';
 
 const SMALLEST_AXIS = {cents: 150_000, counts: 100};
 
@@ -12,10 +13,18 @@ type PlotFrameProps = {
   y: (cents: number) => number;
   roomFor?: readonly number[];
   currency: string | null;
+  isLoading?: boolean;
   children: ReactNode;
 };
 
-export function PlotFrame({ticks, y, roomFor = [], currency, children}: PlotFrameProps) {
+export function PlotFrame({
+  ticks,
+  y,
+  roomFor = [],
+  currency,
+  isLoading = false,
+  children,
+}: PlotFrameProps) {
   const wide = useWide();
   const smallest = currency === null ? SMALLEST_AXIS.counts : SMALLEST_AXIS.cents;
   const labels = axisLabels(ticks, currency, wide);
@@ -43,7 +52,7 @@ export function PlotFrame({ticks, y, roomFor = [], currency, children}: PlotFram
             className='absolute right-0 -translate-y-1/2 whitespace-nowrap'
             style={{top: shareFromTop(y(tick))}}
           >
-            {labels[index]}
+            {isLoading ? <BoneOver>{labels[index]}</BoneOver> : labels[index]}
           </span>
         ))}
       </div>
@@ -52,17 +61,46 @@ export function PlotFrame({ticks, y, roomFor = [], currency, children}: PlotFram
   );
 }
 
-type ChartRoomProps = {loadingIn?: undefined} | {loadingIn: string | null; bars: number};
+type ChartRoomProps = {loadingIn?: undefined} | {loadingIn: string | null; bars?: number};
 
 export function ChartRoom(props: ChartRoomProps) {
-  if (props.loadingIn !== undefined)
-    return <PlotBones count={props.bars} currency={props.loadingIn} />;
-  return <div data-testid='chart-room' className='mb-chart-after h-chart' />;
+  if (props.loadingIn === undefined)
+    return <div data-testid='chart-room' className='mb-chart-after h-chart' />;
+  return props.bars === undefined ? (
+    <LineBones currency={props.loadingIn} />
+  ) : (
+    <BarBones count={props.bars} currency={props.loadingIn} />
+  );
+}
+
+const LOADING_SCALE = valueScale([0, 2 * SMALLEST_AXIS.cents], {zero: 'always'});
+const LOADING_DATES = 3;
+
+function LineBones({currency}: {currency: string | null}) {
+  const {ticks, y} = LOADING_SCALE;
+  return (
+    <PlotFrame isLoading ticks={ticks} y={y} currency={currency}>
+      <div aria-hidden className='relative'>
+        <svg
+          viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`}
+          preserveAspectRatio='none'
+          className='absolute inset-0 size-full overflow-visible'
+        >
+          <GridLines ticks={ticks} y={y} />
+        </svg>
+        <div className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] flex h-[1lh] justify-between text-tick'>
+          {Array.from({length: LOADING_DATES}, (_, index) => (
+            <WordBone key={index} className='w-9' />
+          ))}
+        </div>
+      </div>
+    </PlotFrame>
+  );
 }
 
 const BONE_HEIGHTS = [56, 72, 48, 64, 80, 52, 68, 60, 44, 76, 58, 70];
 
-function PlotBones({count, currency}: {count: number; currency: string | null}) {
+function BarBones({count, currency}: {count: number; currency: string | null}) {
   return (
     <PlotFrame ticks={[]} y={() => 0} currency={currency}>
       <div aria-hidden data-bar-bones='' className='flex items-end'>

@@ -458,6 +458,19 @@ test('Try again beside a narrow one-line failure is one line high, and stays so 
   });
 });
 
+test('a failure in a header is as high with a long title as with a short one, also while it tries again', async ({
+  page,
+}) => {
+  await openSections(page, {sections: ['failed-loads']});
+  const usual = await boxOf(sample(page, 'failed-header'));
+  const long = sample(page, 'failed-header-long');
+  expect(layoutShifts(usual.height, (await boxOf(long)).height)).toEqual([]);
+  const retry = long.getByRole('button');
+  await retry.click();
+  await expect(retry).toHaveAttribute('aria-busy', 'true');
+  expect(layoutShifts(usual.height, (await boxOf(long)).height)).toEqual([]);
+});
+
 test('a control that wraps under its label starts below it, and keeps clear of the action beside it', async ({
   page,
 }) => {

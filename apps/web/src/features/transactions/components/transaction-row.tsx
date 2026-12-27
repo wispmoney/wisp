@@ -1,14 +1,15 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {Circle, CircleCheck} from 'lucide-react';
-import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
+import {Fragment, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react';
 
 import {WordsBone} from '@/components/core/line-bone';
-import {Row} from '@/components/core/row';
+import {Row, RowLink} from '@/components/core/row';
 import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
 import {drawTransaction, shownCategoryOf} from '@/features/banking/components/transaction-drawing';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {type SecondAmount} from '@/features/banking/utils/transaction-lines';
 import {useLongPress} from '@/hooks/use-long-press';
+import type {OpenerLink} from '@/hooks/use-opener';
 import {cn} from '@/utils/cn';
 
 import {shortDate} from '../utils/lines';
@@ -20,16 +21,22 @@ export type RowPicking = {
   toggle: (id: string, options?: {range?: boolean; from?: HTMLElement}) => void;
 };
 
+type Dated = {withYear: boolean; onSecondLine?: boolean; standsOut?: boolean};
 type TransactionRowProps = {
   transaction: BankTransaction;
   account: string | null;
   isAccountAwaited: boolean;
   second?: SecondAmount;
-  dated: false | {withYear: boolean};
-  open: boolean;
-  picking?: RowPicking;
-  onOpen: (id: string, trigger: HTMLButtonElement) => void;
-};
+  dated: false | Dated;
+} & (
+  | {link: OpenerLink; open?: undefined; picking?: undefined; onOpen?: undefined}
+  | {
+      link?: undefined;
+      open: boolean;
+      picking?: RowPicking;
+      onOpen: (id: string, trigger: HTMLButtonElement) => void;
+    }
+);
 
 const QUICK_PICK =
   'hit-area focus-inside pointer-events-auto grid size-full place-items-center rounded-full [&_svg]:icon-stroke';
@@ -40,7 +47,8 @@ export function TransactionRow({
   isAccountAwaited,
   second,
   dated,
-  open,
+  link,
+  open = false,
   picking,
   onOpen,
 }: TransactionRowProps) {
@@ -51,10 +59,59 @@ export function TransactionRow({
   const longPress = useLongPress((row) => picking?.toggle(transaction.id, {from: row}));
   const shownCategory = shownCategoryOf(transaction);
 
+  const drawn = drawTransaction({
+    transaction,
+    account,
+    isAccountAwaited,
+    second,
+    dateBefore: dated && !dated.onSecondLine ? date : undefined,
+  });
+  const shownDate = dated && (
+    <span className={cn(dated.standsOut && 'font-medium text-ink')}>{date}</span>
+  );
+  const drawing = {
+    ...drawn,
+    leading: (
+      <span
+        className={cn(
+          'contents',
+          picking?.active
+            ? '*:invisible'
+            : picking &&
+                'group-has-[[role=checkbox]:focus-visible]/item:*:invisible pointer-fine:group-hover/item:*:invisible',
+        )}
+      >
+        <PaymentMark transaction={transaction} />
+      </span>
+    ),
+    ...(dated && dated.onSecondLine
+      ? {
+          detail: (
+            <>
+              {shownDate} · {drawn.detail}
+            </>
+          ),
+        }
+      : {
+          lead: shownDate ? <span aria-hidden>{shownDate}</span> : undefined,
+          cells: [
+            <Fragment key='category'>
+              <CategoryMark transaction={transaction} size='cell' />
+              <span data-testid='ledger-row-category'>{shownCategory}</span>
+            </Fragment>,
+            account ? (
+              <span key='account' data-testid='ledger-row-account'>
+                {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
+              </span>
+            ) : null,
+          ] as [ReactNode, ReactNode],
+        }),
+  };
+
   const click = (event: MouseEvent<HTMLButtonElement>) => {
     if (longPress.endsLongPress()) return;
     if (picking?.active) picking.toggle(transaction.id, {range: event.shiftKey});
-    else onOpen(transaction.id, event.currentTarget);
+    else onOpen?.(transaction.id, event.currentTarget);
   };
   const pickWithKeys = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (!picking || !event.shiftKey || event.key !== ' ') return;
@@ -67,45 +124,28 @@ export function TransactionRow({
     <li
       data-testid={`bank-transaction-row-${transaction.id}`}
       data-picked-row={picked || undefined}
-      className='group/item @container/rows relative min-h-row data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]'
-      {...longPress.handlers}
+      className={cn(
+        'group/item @container/rows relative min-h-row data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]',
+        picking && 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
+      )}
+      {...(picking && longPress.handlers)}
     >
-      <Row
-        selected={open}
-        aria-pressed={picked}
-        data-picked={picked || undefined}
-        aria-disabled={(picking?.active && picking.isLocked) || undefined}
-        aria-keyshortcuts={picking ? 'Shift+Space' : undefined}
-        onClick={click}
-        onKeyDown={pickWithKeys}
-        onKeyUp={pickWithKeys}
-        lead={date === null ? undefined : <span aria-hidden>{date}</span>}
-        leading={
-          <span
-            className={cn(
-              'contents',
-              picking?.active
-                ? '*:invisible'
-                : 'group-has-[[role=checkbox]:focus-visible]/item:*:invisible pointer-fine:group-hover/item:*:invisible',
-            )}
-          >
-            <PaymentMark transaction={transaction} />
-          </span>
-        }
-        cells={[
-          <Fragment key='category'>
-            <CategoryMark transaction={transaction} size='cell' />
-            <span data-testid='ledger-row-category'>{shownCategory}</span>
-          </Fragment>,
-          account ? (
-            <span key='account' data-testid='ledger-row-account'>
-              {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
-            </span>
-          ) : null,
-        ]}
-        {...drawTransaction({transaction, account, isAccountAwaited, second, dateBefore: date})}
-        data-transaction-row
-      />
+      {link ? (
+        <RowLink look='list' {...drawing} {...link} data-transaction-row />
+      ) : (
+        <Row
+          selected={open}
+          aria-pressed={picked}
+          data-picked={picked || undefined}
+          aria-disabled={(picking?.active && picking.isLocked) || undefined}
+          aria-keyshortcuts={picking ? 'Shift+Space' : undefined}
+          onClick={click}
+          onKeyDown={pickWithKeys}
+          onKeyUp={pickWithKeys}
+          {...drawing}
+          data-transaction-row
+        />
+      )}
       {picking && (
         <span
           className={cn(

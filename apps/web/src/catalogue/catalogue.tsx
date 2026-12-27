@@ -28,6 +28,7 @@ import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
 
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
+import {ChartRoom} from '@/components/charts/plot-frame';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Button, InlineAction, LinkEnd, ListAnchor, TextLink} from '@/components/core/button';
@@ -39,19 +40,20 @@ import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
 import {LayerHeader} from '@/components/core/layer';
-import {LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
+import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
 import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {MessageHeading, SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
+import {ShareBar, type SharePart} from '@/components/core/share-bar';
 import {SidePlace} from '@/components/core/side-place';
-import {SmallCents, Total} from '@/components/core/total';
+import {SmallCents, Total, TotalBone} from '@/components/core/total';
 import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
@@ -81,6 +83,15 @@ import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
 import {StepParts} from './step-parts';
 
+const DATED_BONES: RowWords[] = [
+  {
+    lead: '30 Sep',
+    title: 'Example Market',
+    detail: '30 Sep · Groceries',
+    value: '-€100.00',
+    cells: ['Groceries', 'Example account'],
+  },
+];
 const BAR = {
   label: 'Sample selection',
   matching: 1284,
@@ -205,8 +216,6 @@ const VALUES = [
   'spacing-glyph',
   'spacing-soft-glyph',
   'spacing-focus-offset',
-  'spacing-bone-strip',
-  'spacing-bone-mark',
   'focus-width',
   'press-scale',
   'press-opacity',
@@ -399,6 +408,13 @@ function FigureColumn({
   );
 }
 
+const SHARES: SharePart[] = [
+  {key: 'housing', size: 600, tone: 'var(--color-category-housing)'},
+  {key: 'none', size: 0, tone: 'var(--color-category-transportation)'},
+  {key: 'groceries', size: 300, tone: 'var(--color-category-groceries)'},
+  {key: 'uncategorized', size: 100},
+];
+
 export function Catalogue() {
   const dark = document.documentElement.classList.contains('dark');
   return (
@@ -566,6 +582,47 @@ export function Catalogue() {
                   </Button>
                 }
               />
+            </div>
+          </Specimen>
+          <Specimen state='Section heading with a note, and where the note takes a line of its own'>
+            <div className='flex flex-col'>
+              {(
+                [
+                  ['section-heading-note', 'max-w-100'],
+                  ['section-heading-note-below', 'max-w-52'],
+                ] as const
+              ).map(([sample, width]) => (
+                <div key={sample} data-sample={sample} className={width}>
+                  <SectionHeading title='Up to 10 Jun' note='Nothing that day' />
+                </div>
+              ))}
+              <div data-sample='section-heading-note-action' className='max-w-64'>
+                <SectionHeading
+                  title='Up to 10 Jun'
+                  note='Nothing that day'
+                  action={
+                    <Button variant='text' trailingIcon={<ChevronRight />}>
+                      All
+                    </Button>
+                  }
+                />
+              </div>
+            </div>
+          </Specimen>
+          <Specimen state='Bar of shares: whole, up to a day, one share, nothing yet'>
+            <div className='flex w-60 flex-col gap-3'>
+              {(
+                [
+                  ['share-bar', 1, SHARES],
+                  ['share-bar-part', 0.5, SHARES],
+                  ['share-bar-one', 1, SHARES.slice(0, 1)],
+                  ['share-bar-empty', 0, []],
+                ] as const
+              ).map(([sample, filled, parts]) => (
+                <div key={sample} data-sample={sample}>
+                  <ShareBar filled={filled} parts={[...parts]} />
+                </div>
+              ))}
             </div>
           </Specimen>
           <Specimen state='Heading of a message'>
@@ -1477,6 +1534,26 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Dated row with a category cell and no account from 1000 px'>
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-dated-one'
+                className='[--lead-width:var(--spacing-date)]'
+                lead='18 Jun'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title='Example Shop'
+                detail='Groceries'
+                cells={[
+                  <Fragment key='category'>
+                    <Mark size='cell' icon={<ShoppingBasket />} />
+                    <span>Groceries</span>
+                  </Fragment>,
+                  null,
+                ]}
+                value='−€11.71'
+              />
+            </div>
+          </Specimen>
           <Specimen state='Second amount'>
             <div className='@container/rows'>
               <Row
@@ -1666,6 +1743,21 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Page columns whose side column scrolls with the page'>
+            <div data-sample='page-columns-scroll'>
+              <PageColumns
+                sideScrolls
+                main={<GroupHeading title='Main column' value='−€42.10' />}
+                side={<GroupHeading title='Side column' value='+€12.00' />}
+              />
+            </div>
+            <div data-sample='side-column-scroll' className='wide:grid wide:grid-cols-2'>
+              <GroupHeading title='Main column' value='−€42.10' />
+              <SideColumn scrolls>
+                <GroupHeading title='Side column' value='+€12.00' />
+              </SideColumn>
+            </div>
+          </Specimen>
           <Specimen state='Page title row, at rest and with the page scrolled under it'>
             <div className='flex flex-col gap-3'>
               <div data-sample='page-title-row'>
@@ -1825,7 +1917,7 @@ export function Catalogue() {
               </div>
               <div data-sample='list-end-cells'>
                 <ListEnd
-                  cells
+                  bones={<RowBones count={2} cells />}
                   pages={{...NEXT_PAGES, isFetchingNextPage: true}}
                   loaded={50}
                   noun='transactions'
@@ -1950,6 +2042,59 @@ export function Catalogue() {
           <div data-sample='bones-cells'>
             <RowBones count={2} cells />
           </div>
+        </Specimen>
+        <Specimen state='Of rows with a date and cells from 1000 px'>
+          <div data-sample='bones-dated'>
+            <RowBones count={2} rows={DATED_BONES} />
+          </div>
+        </Specimen>
+        <Specimen state='The same without an account'>
+          <div data-sample='bones-dated-one'>
+            <RowBones
+              count={2}
+              rows={DATED_BONES.map((row) => ({...row, cells: ['Groceries', undefined]}))}
+            />
+          </div>
+        </Specimen>
+        <Specimen state='Of rows with one line'>
+          <div data-sample='bones-line' className='wide:w-1/2'>
+            <RowBones count={2} rows={[{title: 'Groceries', value: '€100.00'}]} />
+          </div>
+        </Specimen>
+        <Specimen state='Of rows whose words wrap'>
+          <div data-sample='bones-wrapped' className='w-60'>
+            <RowBones
+              count={1}
+              columns={1}
+              look='wrapped'
+              rows={[{title: 'Example words that need a second line', detail: 'Example words'}]}
+            />
+          </div>
+        </Specimen>
+        <Specimen state='Over words that are not known to come'>
+          <p data-sample='bones-over' className='font-text text-row'>
+            <BoneOver>Example words</BoneOver>
+          </p>
+        </Specimen>
+        <Specimen state='A large total, and a chart'>
+          <div data-sample='bones-total'>
+            <TotalBone />
+          </div>
+          <div data-sample='bones-chart' className='wide:w-1/2'>
+            <ChartRoom loadingIn='EUR' />
+          </div>
+        </Specimen>
+        <Specimen state='Rows of another shape, in the same grid'>
+          <div data-sample='bones-grid' className='wide:w-1/2'>
+            <BoneGrid count={2} columns={1} still>
+              {() => <WordBone words='Example words' />}
+            </BoneGrid>
+          </div>
+        </Specimen>
+        <Specimen state='As wide as words, on as many lines'>
+          <p data-sample='bones-lines' className='w-40 font-text text-row'>
+            <WordBone words='Example words that need two lines' />
+          </p>
         </Specimen>
         <Specimen state='A shape, and a word in a line of text'>
           <div data-sample='bones-shape'>

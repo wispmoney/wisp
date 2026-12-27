@@ -5,12 +5,14 @@ import {cn} from '@/utils/cn';
 export function WidestLabel({
   labels,
   icon,
-  holdsHeight = false,
+  inLines = false,
+  holdsHeight = inLines,
   className,
   children,
 }: {
   labels: string[];
   icon?: ReactNode;
+  inLines?: boolean;
   holdsHeight?: boolean;
   className?: string;
   children: ReactNode;
@@ -18,7 +20,12 @@ export function WidestLabel({
   const beside = icon !== undefined && 'flex items-center gap-link-gap';
   return (
     <span
-      className={cn('grid *:col-start-1 *:row-start-1', holdsHeight && 'items-center', className)}
+      className={cn(
+        'grid *:col-start-1 *:row-start-1',
+        holdsHeight && 'items-center',
+        inLines && 'leading-control-line whitespace-pre-line',
+        className,
+      )}
     >
       {labels.map((label) => (
         <span

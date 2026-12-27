@@ -268,8 +268,16 @@ test('a day is read on the line and in the table, and Back from its transactions
   await page.goBack();
   await expect(label).toHaveText('Spent, to 10 Mar');
   await expect(page.getByRole('button', {name: 'Day by day'})).toBeFocused();
-  await page.getByRole('button', {name: 'Next month'}).click();
+  await page.getByRole('button', {name: 'Day by day'}).click();
+  await page
+    .getByRole('row', {name: /^31 Mar/})
+    .getByRole('link')
+    .last()
+    .click();
+  await expect(page).toHaveURL(/\/transactions\?/);
+  await page.goBack();
   await expect(label).toHaveText('Spent');
+  await expect(page).not.toHaveURL(/[?&]day=/);
 });
 
 test('Back from every link on the page returns to the picked day, and a day put away stays away', async ({
