@@ -424,7 +424,7 @@ test.describe('First run', () => {
     await expect(page.getByText('Statements imported')).toBeVisible();
   });
 
-  test('a first import that finishes while another step is open shows its result, and Done leads to the filled Home', async ({
+  test('a first import that finishes while another step is open shows its result, and Go to Home leads to the filled Home', async ({
     page,
     freshAccount: _account,
   }) => {
