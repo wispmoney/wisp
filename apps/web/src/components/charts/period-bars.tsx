@@ -33,8 +33,12 @@ import {ReportTable} from './report-table';
 import {useRowPlaces} from './use-row-places';
 import {PLOT_HEIGHT, paymentScale, valueScale} from './value-scale';
 
-type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'description' | 'onOpen'> &
-  BarsLook & {bars: PeriodBar[] | undefined; onTable?: () => void};
+type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'description' | 'onOpen' | 'onPoint'> &
+  BarsLook & {
+    bars: PeriodBar[] | undefined;
+    onPoint?: ReadingAreaProps['onPoint'];
+    onTable?: () => void;
+  };
 
 const BAR_TOP = 8;
 
@@ -46,12 +50,15 @@ export function PeriodBars({
   currency,
   linkLabel,
   by,
+  onPoint,
   onTable,
   ...reading
 }: PeriodBarsProps) {
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const link = useRef<HTMLAnchorElement>(null);
+  const [pointed, setPointed] = useState<number | null>(null);
+  const shown = pointed ?? reading.at;
   const bar = bars?.[reading.at];
   const known = (bars ?? []).filter(isKnown);
   const values = known.flatMap(({values}) => values);
@@ -71,9 +78,8 @@ export function PeriodBars({
     <>
       <BarsFrame
         {...look}
-        values={values}
-        bar={bar}
-        at={reading.at}
+        bars={bars}
+        at={shown}
         isLoading={!bars}
         soFar={known.some(({state}) => state === 'so-far')}
         linkRef={link}
@@ -84,6 +90,11 @@ export function PeriodBars({
             <BarsPlot
               {...reading}
               {...scale}
+              shown={shown}
+              onPoint={(index) => {
+                setPointed(index);
+                onPoint?.(index);
+              }}
               bars={bars}
               series={series}
               usual={usual?.cents ?? null}
@@ -134,6 +145,7 @@ function spokenBar(
 
 function BarsPlot({
   bars,
+  shown,
   series,
   usual,
   steps,
@@ -143,6 +155,7 @@ function BarsPlot({
   ...reading
 }: ReadingAreaProps & {
   bars: PeriodBar[];
+  shown: number;
   series: readonly BarSeries[];
   usual: number | null;
   steps: readonly BesideBars[];
@@ -177,20 +190,14 @@ function BarsPlot({
         {bars.length > 0 && (
           <g data-chart-read=''>
             <rect
-              x={slot * reading.at}
+              x={slot * shown}
               width={slot}
               y={top}
               height={height - top}
               rx='4'
               fill='var(--color-tint)'
             />
-            <rect
-              x={slot * reading.at}
-              width={slot}
-              y={height}
-              height='2'
-              fill='var(--color-action)'
-            />
+            <rect x={slot * shown} width={slot} y={height} height='2' fill='var(--color-action)' />
           </g>
         )}
         <GridLines ticks={ticks} y={down} width={width} />

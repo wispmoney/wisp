@@ -240,7 +240,7 @@ test("on a desktop, a payment's tag picker keeps its size and place while the ta
     release();
   }
   await expect(option('Example trip')).toHaveAttribute('aria-selected', 'true');
-  await expect(option('Example trip').locator('.mark-tag')).toBeVisible();
+  await expect(option('Example trip').locator('[data-tag-label]')).toBeVisible();
   await expect(save).toBeDisabled();
   for (const name of ['Example holiday with friends', 'Example work']) {
     await option(name).click();
@@ -376,8 +376,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const box = await boxOf(tags);
       expect(box.x + box.width).toBeLessThanOrEqual(320);
       const value = await boxOf(details.property('Paid from').getByRole('definition'));
-      const dot = await boxOf(tags.locator('li').first().locator('[aria-hidden]').first());
-      expect(Math.abs(dot.x - value.x), "a tag's dot lines up with the values").toBeLessThan(1);
+      const label = await boxOf(tags.locator('[data-tag-label]').first());
+      expect(Math.abs(label.x - value.x), "a tag's label lines up with the values").toBeLessThan(1);
     });
 
     test('takes the focus and keeps Tab inside, closes on Escape and leaves the payment open', async ({
