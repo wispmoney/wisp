@@ -152,6 +152,7 @@ export function SaveAnswers({
           />
         </>
       }
+      holdsFoot
       foot={
         <>
           <Button

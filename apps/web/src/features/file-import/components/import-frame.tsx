@@ -13,7 +13,7 @@ export function ImportFrame({
   description?: ReactNode;
   body?: ReactNode;
   footer?: ReactNode;
-} & Pick<ComponentProps<typeof StepPage>, 'art' | 'side' | 'foot'>) {
+} & Pick<ComponentProps<typeof StepPage>, 'art' | 'side' | 'foot' | 'holdsFoot'>) {
   return (
     <StepPage
       kicker='Statements'

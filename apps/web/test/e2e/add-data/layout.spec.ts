@@ -11,13 +11,14 @@ import {
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
 import {fileRow} from '../../data/bank-import-file-row.data';
-import {addDataPage, expect, sidebar, test} from '../../fixtures';
+import {addDataPage, duplicates, expect, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {keepConnectingBank} from '../../utils/bank-connections';
 import {
   CHECKING,
   created,
+  expectInsideViewport,
   importFound,
   importSummary,
   mockFileImport,
@@ -142,29 +143,28 @@ test.describe('Add data', () => {
   });
 
   for (const text of [atUsualText, atLargeText])
-    test(`on a desktop, Save answer stands on the line pinned under it ${text === atUsualText ? 'at usual text' : 'at 150% text'}`, async ({
+    test(`on a desktop, the answers are saved from under the title, however many there are ${text === atUsualText ? 'at usual text' : 'at 150% text'}`, async ({
       page,
     }) => {
       await page.setViewportSize({width: 1440, height: 800});
-      const summary = importSummary({rowsDoubtful: 8});
+      const summary = importSummary({rowsDoubtful: 40});
       await mockFileImport(page, {
         imports: [summary],
-        doubtfulRows: Array.from({length: 8}, (_, index) => ({
+        doubtfulRows: Array.from({length: 40}, (_, index) => ({
           ...DOUBTFUL_ROW,
-          id: `00000000-0000-4000-8000-00000000080${index}`,
+          id: `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
         })),
       });
       await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
-      const {root} = addDataPage(page);
-      const save = root.getByRole('button', {name: 'Save answer'});
-      await expect(save).toBeVisible();
-      await animationsSettled(root);
+      const review = duplicates(page);
+      await review.separate.click();
+      await review.later.click();
+      await expect(review.answers).toHaveCount(40);
+      await animationsSettled(addDataPage(page).root);
       await text(page, async () => {
-        const [bar, line] = await Promise.all([
-          boxOf(save.locator('..')),
-          boxOf(root.locator('footer')),
-        ]);
-        expect(bar.y + bar.height).toBeCloseTo(line.y, 0);
+        await expectInsideViewport(page, review.save);
+        const [title, save] = await Promise.all([boxOf(review.saving), boxOf(review.save)]);
+        expect(save.y).toBeGreaterThanOrEqual(title.y + title.height);
       });
     });
 
