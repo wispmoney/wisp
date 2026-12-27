@@ -212,6 +212,9 @@ export function categoryLabel(key: string) {
   );
 }
 
+export const categoryColour = (key: string | null) =>
+  key === 'NEEDS_REVIEW' ? undefined : BANK_TRANSACTION_CATEGORY_META[key as CategoryKey]?.color;
+
 export const PICKABLE_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
   (category) => category !== 'NEEDS_REVIEW',
 );

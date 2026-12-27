@@ -5,12 +5,13 @@ import type {
 import {type ReactNode, useState} from 'react';
 
 import {LoadingBars} from '@/components/charts/bars-frame';
-import type {BarsLook, PeriodBar} from '@/components/charts/period-bar';
+import type {BarSeries, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
 import {DELTA} from '@/features/banking/components/spending-comparison';
+import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
   joinedAccounts,
   missingDaysNote,
@@ -30,7 +31,7 @@ import {PART, ReadingLabel} from './report-frame';
 import {UncountedLink} from './uncounted-note';
 
 const ABOVE_BARS = 'pt-5';
-const SERIES: BarsLook['series'] = [{label: 'Spent', tone: 'out'}];
+const SPENT: BarSeries = {label: 'Spent', tone: 'out'};
 const AVERAGE = 'Average month';
 const BAR_BONES = 12;
 
@@ -73,8 +74,7 @@ export function LoadingCategorySpending({
         <div className={ABOVE_BARS}>
           <LoadingBars
             count={BAR_BONES}
-            series={SERIES}
-            usual={{label: AVERAGE, cents: null}}
+            series={[SPENT]}
             currency={currency}
             linkLabel='Open in Trends'
             by='month'
@@ -168,9 +168,11 @@ export function CategorySpending({
           <PeriodBars
             label={`Spent per ${by}, ${bars[0].name} to ${last.name}`}
             bars={drawn}
-            series={SERIES}
+            series={[{...SPENT, colour: categoryColour(category)}]}
             usual={
-              by === 'month' && average !== null ? {label: AVERAGE, cents: average} : undefined
+              by === 'month' && average !== null
+                ? {label: AVERAGE, short: 'Average', cents: average}
+                : undefined
             }
             currency={currency}
             linkLabel={by === 'month' ? 'Open in Trends' : 'Open year'}

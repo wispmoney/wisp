@@ -27,7 +27,9 @@ const labelFaults = (page: Page) =>
         [...part.querySelectorAll<HTMLElement>(selector)]
           .filter((one) => getComputedStyle(one).visibility === 'visible')
           .map((one) => ({text: one.textContent, box: one.getBoundingClientRect()}));
-      const rows = visible('[data-chart-labels] > *');
+      const rows = visible('[data-chart-labels] > *, [data-chart-pin]').sort(
+        (one, other) => one.box.left - other.box.left,
+      );
       const axis = visible('[data-chart-axis] > span');
       const plot = part.querySelector('[role="slider"], [role="img"]')?.getBoundingClientRect();
       return [
@@ -101,9 +103,12 @@ test.describe('reading a chart', () => {
       'October 2026, so far, Spent €610.10, Average month €1,035.00',
     );
     await expect(reading).toContainText('October 2026, so far €610.10');
+    const pin = part.locator('[data-chart-pin]');
+    await expect(pin).toHaveText('Oct');
 
     await page.mouse.click(at(2.5 / 7).x, at(0).y);
     await expect(reading).toContainText('June 2026, some days missing €1,120.50');
+    await expect(pin).toHaveText('Jun');
     await page.mouse.move(at(2.5 / 7).x, at(0).y);
     await page.mouse.down();
     await page.mouse.move(at(3.5 / 7).x, at(0).y, {steps: 4});
@@ -446,7 +451,7 @@ test('a flat line and a day alone have ink, and a value carried on has a fainter
 });
 
 for (const theme of THEMES)
-  test(`${theme}: the keyboard outline lies whole above the bars, and the usual line has an edge on them`, async ({
+  test(`${theme}: the keyboard outline lies whole above the bars, and the usual line passes behind them`, async ({
     page,
   }) => {
     await openCatalogue(page, {sections: ['period-bars'], theme});
@@ -474,18 +479,19 @@ for (const theme of THEMES)
         ).toBe(true);
       }
     }
-    const paper = await tokenOf(page, 'paper');
-    const usual = await boxOf(bars(page, 'Every state').getByTestId('usual-line'));
-    const bar = await boxOf(bars(page, 'Every state').locator('[data-bar="complete"]').last());
-    const across = await coloursIn(page, {
-      x: Math.round(bar.x + bar.width / 2),
-      y: Math.round(usual.y + usual.height / 2) - 5,
-      width: 1,
-      height: 10,
-    });
-    expect(across.some((pixel) => isLike(pixel, paper))).toBe(true);
-    expect(isLike(across[0], paper)).toBe(false);
-    expect(isLike(across[9], paper)).toBe(false);
+    const part = bars(page, 'Every state');
+    const usual = await tokenOf(page, 'usual');
+    const lineBox = await boxOf(part.getByTestId('usual-line'));
+    const hasLine = async (x: number, width: number) => {
+      const y = Math.round(lineBox.y + lineBox.height / 2) - 5;
+      const pixels = await coloursIn(page, {x: Math.round(x), y, width, height: 10});
+      return pixels.some((pixel) => isLike(pixel, usual));
+    };
+    const bar = await boxOf(part.locator('[data-bar="complete"]').last());
+    expect(await hasLine(bar.x + 6, Math.floor(bar.width) - 12)).toBe(false);
+    expect(await hasLine(bar.x + bar.width + 2, 9)).toBe(true);
+    await expect(part.locator('[data-usual-name]')).toHaveText('Average');
+    await expect(part.getByRole('list')).toHaveCount(0);
   });
 
 for (const width of [320, 1440])

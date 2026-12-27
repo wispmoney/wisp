@@ -1315,7 +1315,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 334},
     })),
     {
-      sample: '[data-bars="Every state"]',
+      sample: '[data-bars="Twelve months, money out and in"]',
       part: 'ul',
       both: {fontFamily: GEIST, fontSize: 12.8},
       ...paint('color', INK_QUIET),

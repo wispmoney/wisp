@@ -1,6 +1,5 @@
 import {centsMoney, formatWholeMoney} from '@/utils/money';
 
-import {BAR_EDGE} from './bar-shapes';
 import type {ChartLink} from './chart-link';
 
 export type BarState = 'complete' | 'so-far' | 'partly-covered';
@@ -10,14 +9,15 @@ export type PeriodBar = {key: string; tick: string; name: string} & (
   | {state: 'no-data'}
 );
 
-export type BarSeries = {label: string; tone: 'out' | 'in' | 'count'};
+export type BarSeries = {label: string; tone: 'out' | 'in' | 'count'; colour?: string};
 export type BesideBars = {label: string; values: readonly number[]; drawnAs?: 'steps'};
 
-export const TONE = {
+const TONE = {
   out: 'var(--color-spending)',
   in: 'var(--color-positive)',
-  count: 'var(--color-ink-faint)',
+  count: 'var(--color-ink-quiet)',
 } as const;
+const colourOf = ({tone, colour = TONE[tone]}: BarSeries) => colour;
 export const PERIODS = {
   week: {title: 'Week by week', name: 'Week'},
   month: {title: 'Month by month', name: 'Month'},
@@ -34,7 +34,7 @@ export const isKnown = (bar: PeriodBar): bar is Known => bar.state !== 'no-data'
 
 export type BarsLook = {
   series: readonly [BarSeries] | readonly [BarSeries, BarSeries];
-  usual?: {label: string; cents: number | null};
+  usual?: {label: string; short?: string; cents: number | null};
   beside?: readonly BesideBars[];
   currency: string | null;
   linkLabel?: string;
@@ -83,12 +83,7 @@ export const longestFigures = (
     ),
   }));
 
-export const edgeOf = (state: BarState) => (state === 'complete' ? 0 : BAR_EDGE);
+export type BarPart = 'tip' | 'head' | 'foot' | 'open';
 
-export function barLook(state: BarState, tone: BarSeries['tone'], ids: string) {
-  const colour = TONE[tone];
-  if (state === 'complete') return {fill: colour};
-  const edge = {stroke: colour, strokeWidth: BAR_EDGE};
-  if (state === 'so-far') return {...edge, fill: colour, fillOpacity: 0.14};
-  return {...edge, fill: `url(#${ids}-${tone})`};
-}
+export const barShade = (series: BarSeries, part: BarPart, isChosen = false) =>
+  `color-mix(in srgb, ${colourOf(series)} var(--bar-${isChosen ? 'chosen-' : ''}${part}), var(--color-paper))`;

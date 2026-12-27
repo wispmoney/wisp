@@ -227,14 +227,22 @@ const BARS: {
   beside?: BarsProps['beside'];
   currency?: null;
 }[] = [
-  {state: 'Every state', bars: EVERY_STATE, usual: {label: 'Average month', cents: 103_500}},
-  {state: 'Loading', bars: undefined, usual: {label: 'Average month', cents: null}},
-  {state: 'No periods', bars: [], usual: {label: 'Average month', cents: null}},
+  {
+    state: 'Every state',
+    bars: EVERY_STATE,
+    usual: {label: 'Average month', short: 'Average', cents: 103_500},
+  },
+  {
+    state: 'Loading',
+    bars: undefined,
+    usual: {label: 'Average month', short: 'Average', cents: null},
+  },
+  {state: 'No periods', bars: [], usual: {label: 'Average month', short: 'Average', cents: null}},
   {state: 'One payment', bars: monthBars([[1_299]])},
   {
     state: 'Usual above every bar',
     bars: monthBars(amounts(6, 60_000, 12_000)),
-    usual: {label: 'Average month', cents: 148_000},
+    usual: {label: 'Average month', short: 'Average', cents: 148_000},
   },
   {
     state: 'Refunds larger than the spending',
@@ -253,7 +261,7 @@ const BARS: {
       wave(24, 210_000, 60_000).map((cents, i) => [cents, 260_000 + (i % 4) * 9_000]),
     ),
     series: [OUT, IN],
-    usual: {label: 'Average month', cents: 214_000},
+    usual: {label: 'Average month', short: 'Average', cents: 214_000},
   },
   {
     state: 'Payments, two in one month',
@@ -520,7 +528,7 @@ export function ReportParts() {
               <LoadingBars
                 count={6}
                 series={[{label: 'Spent', tone: 'out'}]}
-                usual={{label: 'Average month', cents: 41_310}}
+                usual={{label: 'Average month', short: 'Average', cents: 41_310}}
                 currency='EUR'
                 by='month'
                 linkLabel='Show transactions'

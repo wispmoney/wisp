@@ -328,6 +328,14 @@
   --color-ribbon-rose: #ce4973;
   --color-ribbon-glint: #fa93ac;
   --color-usual: #887782;
+  --bar-tip: 80%;
+  --bar-head: 54%;
+  --bar-foot: 44%;
+  --bar-open: 18%;
+  --bar-chosen-tip: 100%;
+  --bar-chosen-head: 88%;
+  --bar-chosen-foot: 78%;
+  --bar-chosen-open: 66%;
   --color-grid: #e7dde1;
   --color-bloom-start: #9244b3;
   --color-bloom-end: #ad365f;
@@ -2940,6 +2948,13 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-row-selected: #241b20;
     --color-spending: #ff93ad;
     --color-usual: #a1919c;
+    --bar-tip: 58%;
+    --bar-head: 41%;
+    --bar-foot: 33%;
+    --bar-open: 13%;
+    --bar-chosen-head: 80%;
+    --bar-chosen-foot: 70%;
+    --bar-chosen-open: 56%;
     --color-grid: #383136;
     --color-bloom-start: #d298f0;
     --color-bloom-end: #ffb7a3;

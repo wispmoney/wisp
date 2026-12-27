@@ -431,6 +431,35 @@ for (const context of CONTEXTS) {
   });
 }
 
+for (const context of CONTEXTS)
+  test(`the tip or outline of every bar stands out on the page, and a chosen body does too: ${contextName(context)}`, () => {
+    const strength = (part: string) =>
+      (context.theme === 'dark' ? designBlocks.dark.get(`--bar-${part}`) : undefined) ??
+      designBlocks.values.get(`--bar-${part}`)!;
+    const tones = [
+      ...['spending', 'positive', 'ink-quiet'].map((name) => ({
+        name,
+        colour: designColour(name, context),
+      })),
+      ...CATEGORIES.map((category) => ({
+        name: category,
+        colour: utility(`category-${category}`, context.theme),
+      })),
+    ];
+    const failures = tones.flatMap(({name, colour}) =>
+      ['tip', 'chosen-tip', 'chosen-head'].flatMap((part) => {
+        const shown = mixed(
+          `color-mix(in srgb, var(--tone) ${strength(part)}, var(--color-paper))`,
+          context,
+          () => colour,
+        );
+        const ratio = contrast(shown, designColour('paper', context));
+        return ratio < GRAPHIC ? [`${name}, ${part}: ${ratio.toFixed(2)}:1`] : [];
+      }),
+    );
+    expect(failures).toEqual([]);
+  });
+
 test('every design colour has a value in the dark theme of its own', () => {
   const colours = [...designBlocks.values.keys()].filter(
     (property) => property.startsWith('--color-') && /^#/.test(designBlocks.values.get(property)!),

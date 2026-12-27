@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {useWide} from '@/components/core/use-wide';
 
-import {SHARE_OF_SLOT, WIDEST} from './bar-shapes';
+import {CORNER, SHARE_OF_SLOT, WIDEST} from './bar-shapes';
 import {PLOT_HEIGHT, PLOT_WIDTH, axisLabels, shareFromTop, valueScale} from './value-scale';
 
 const SMALLEST_AXIS = {cents: 150_000, counts: 100};
@@ -119,6 +119,7 @@ function BarBones({count, currency}: {count: number; currency: string | null}) {
               style={{
                 width: `${SHARE_OF_SLOT * 100}%`,
                 maxWidth: WIDEST,
+                borderRadius: `${CORNER}px ${CORNER}px 0 0`,
                 height: `${BONE_HEIGHTS[index % BONE_HEIGHTS.length]}%`,
               }}
             />
