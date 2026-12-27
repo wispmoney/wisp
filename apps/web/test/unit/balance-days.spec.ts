@@ -1,6 +1,7 @@
 import type {BankBalanceTrendPeriod, ScopedBankBalanceTrend} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
+import {shownPeriod} from '../../src/features/banking/utils/shown-period';
 import type {TrendsSearch} from '../../src/features/trends/types/trends-search';
 import {
   balanceDays,
@@ -8,7 +9,6 @@ import {
   comparedBalance,
   earlierBalanceDays,
 } from '../../src/features/trends/utils/balance-days';
-import {shownPeriod} from '../../src/features/trends/utils/shown-period';
 import {reportScope} from '../data/report-scope.data';
 
 const at = (

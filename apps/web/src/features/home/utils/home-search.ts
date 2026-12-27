@@ -1,9 +1,9 @@
 import {z} from 'zod';
 
-import {accountsParam, dayParam} from '@/features/banking/types/report-search';
+import {accountsParam, dayParam, periodParams} from '@/features/banking/types/report-search';
 
 export const homeSearchSchema = z.object({
-  period: dayParam,
+  ...periodParams,
   day: dayParam,
   accounts: accountsParam,
 });
