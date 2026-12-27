@@ -55,7 +55,7 @@ function openedPeriod(search: CategorySearch, calendar: Calendar) {
 export function categoryPeriod(search: CategorySearch, calendar: Calendar): CategoryPeriod {
   const thisMonth = shownPeriod({}, calendar);
   const opened = openedPeriod(search, calendar);
-  const isThisMonth = opened?.start === thisMonth.start && opened.end === thisMonth.end;
+  const isThisMonth = opened?.interval === 'month' && opened.start === thisMonth.start;
   if (opened && !isThisMonth) {
     const key = opened.interval === 'year' ? yearKey(opened) : 'opened';
     return {key, name: opened.name, start: opened.start, end: opened.end, opened};
