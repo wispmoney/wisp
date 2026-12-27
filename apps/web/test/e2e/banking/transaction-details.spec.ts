@@ -142,7 +142,7 @@ test.describe('the transaction list and its details', () => {
     await list.search.fill('does not exist');
     await expect.poll(() => searches.last()?.get('filter[search]')).toBe('does not exist');
     await expect(page.getByRole('heading', {name: 'No matches', exact: true})).toBeVisible();
-    await expect(page.getByText('Try a merchant, note or exact amount.')).toBeVisible();
+    await expect(page.getByText('Try a merchant, note, date or exact amount.')).toBeVisible();
     await expect(list.totals).toHaveCount(0);
 
     await page.getByRole('button', {name: 'Clear search and filters'}).click();

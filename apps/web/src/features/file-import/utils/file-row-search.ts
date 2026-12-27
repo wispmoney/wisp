@@ -1,0 +1,30 @@
+import {type BankImportPreviewRow, searchedAmount, searchedDay} from '@wisp/contracts';
+
+export type SearchableRow = Pick<BankImportPreviewRow, 'date' | 'name' | 'amount' | 'account'>;
+
+export function searchableRows(rows: readonly SearchableRow[], accountNames: readonly string[]) {
+  return rows.map(({date, name, amount, account}) => ({
+    date,
+    amount: Math.abs(Number(amount)),
+    text: [name, accountNames.length > 1 && accountNames[account]]
+      .filter(Boolean)
+      .join('\n')
+      .toLowerCase(),
+  }));
+}
+
+export function rowSearch(search: string) {
+  const query = search.trim().toLowerCase();
+  const amount = searchedAmount(search);
+  const day = searchedDay(query);
+  const isOnDay = (date: string) => {
+    const [year, month, dayOfMonth] = date.split('-').map(Number);
+    return (
+      day?.day === dayOfMonth && day.month === month && (day.year === null || day.year === year)
+    );
+  };
+  return (row: ReturnType<typeof searchableRows>[number]) =>
+    row.text.includes(query) ||
+    (amount !== null && row.amount === Number(amount)) ||
+    (row.date !== null && isOnDay(row.date));
+}
