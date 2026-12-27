@@ -18,7 +18,7 @@ import './assets/fonts/fonts.css';
 import './index.css';
 import {queryClient, signOutHere} from './query-client';
 import {router} from './router';
-import {HttpError, completePendingLogout, keepRestoredPageForLogout, leavePage} from './utils/api';
+import {HttpError, finishLogoutOnRestoredPage, leavePage} from './utils/api';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
@@ -51,10 +51,7 @@ window.addEventListener('pagehide', (event) => {
 });
 window.addEventListener('pageshow', (event) => {
   if (!event.persisted) return;
-  if (keepRestoredPageForLogout()) {
-    void completePendingLogout().catch(() => {});
-    return;
-  }
+  if (finishLogoutOnRestoredPage()) return;
   document.documentElement.style.visibility = 'hidden';
   location.reload();
 });

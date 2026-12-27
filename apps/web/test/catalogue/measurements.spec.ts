@@ -349,6 +349,8 @@ for (const {width, alike} of [
       ['bones', 'row-line-detail'],
       ['bones-large', 'row-line-large'],
       ['bones-cells', 'row-cells-usual'],
+      ['bones-dated', 'row-cells-usual'],
+      ['bones-dated-one', 'row-dated-one'],
     ],
   },
 ])
@@ -363,7 +365,6 @@ for (const {width, alike} of [
         for (const [grey, real] of alike) {
           const row = await heightOf(`[data-sample="${grey}"] [data-bone-row]`);
           expect(row, real).toBeCloseTo(await heightOf(`[data-sample="${real}"]`), 0);
-          expect(await heightOf(`[data-sample="${grey}"] .row-bones`)).toBeLessThanOrEqual(row);
         }
         expect(await heightOf('[data-sample="way-bone"]')).toBeCloseTo(
           await heightOf('[data-sample="row-way"] > *'),

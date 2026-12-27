@@ -49,6 +49,9 @@ export const useTwoFactorEnabled = () =>
 export const useIsOperator = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.isOperator === true;
 
+export const useAccountCurrency = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.baseCurrency;
+
 export const useCurrentAccountId = () => useCurrentAccount({skipFetch: true}).currentAccount?.id;
 
 export const useCurrentAccount = ({skipFetch = false} = {}) => {

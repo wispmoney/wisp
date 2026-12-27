@@ -10,6 +10,7 @@ type PageColumnsProps = {
   main: ReactNode;
   side?: ReactNode;
   sideLabel?: string;
+  sideScrolls?: boolean;
   className?: string;
 };
 
@@ -73,17 +74,33 @@ export function TitleRow({ref, children}: {ref?: Ref<HTMLElement>; children: Rea
   );
 }
 
-export function SideColumn({label, children}: {label?: string; children: ReactNode}) {
+export function SideColumn({
+  label,
+  scrolls = false,
+  children,
+}: {
+  label?: string;
+  scrolls?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'>
-      <aside aria-label={label} className='sticky top-6 flex flex-col'>
+      <aside aria-label={label} className={cn('flex flex-col', !scrolls && 'sticky top-6')}>
         {children}
       </aside>
     </div>
   );
 }
 
-export function PageColumns({ref, minHeight, main, side, sideLabel, className}: PageColumnsProps) {
+export function PageColumns({
+  ref,
+  minHeight,
+  main,
+  side,
+  sideLabel,
+  sideScrolls,
+  className,
+}: PageColumnsProps) {
   return (
     <div
       ref={ref}
@@ -94,7 +111,11 @@ export function PageColumns({ref, minHeight, main, side, sideLabel, className}: 
       )}
     >
       <div className='min-w-0'>{main}</div>
-      {side && <SideColumn label={sideLabel}>{side}</SideColumn>}
+      {side && (
+        <SideColumn label={sideLabel} scrolls={sideScrolls}>
+          {side}
+        </SideColumn>
+      )}
     </div>
   );
 }

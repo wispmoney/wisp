@@ -1,6 +1,6 @@
 import {type HistoryState, useNavigate, useRouteContext, useRouter} from '@tanstack/react-router';
 
-type Kept = {search?: {day: string | undefined}; state?: HistoryState};
+export type Kept = {search?: Record<string, string | undefined>; state?: HistoryState};
 
 export const withoutOpener = <State extends HistoryState>(state: State): State => ({
   ...state,
