@@ -320,10 +320,18 @@ test('a restored page signs out at once and sends its unfinished logout again, w
     await expect(page.getByText(firstAccount.name)).toHaveCount(0);
     await expect.poll(() => readSavedData(page)).toBeNull();
     expect(await serverSessionStatus(page)).toBe(200);
+
+    const otherTab = await context.newPage();
+    await openProfile(otherTab, firstAccount);
+    await expect
+      .poll(async () => JSON.stringify(await readSavedData(page)))
+      .toContain(firstAccount.email);
+    await otherTab.close();
   } finally {
     releaseTry();
   }
   await expect.poll(() => serverSessionStatus(page)).toBe(401);
+  await expect.poll(() => readSavedData(page)).toBeNull();
   expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
     JSON.stringify(['visible']),
   );
