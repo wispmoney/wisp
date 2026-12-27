@@ -421,14 +421,15 @@ function LinkRows() {
           secondValue='−€11.71'
         />
       </Specimen>
-      <Specimen state='A second value that stays whole: in full, short, and with nothing beside it'>
+      <Specimen state='A second value that stays whole: in full, short, on a line of its own, and with nothing beside it'>
         {(
           [
-            ['row-link-difference', 'w-80', '37%'],
-            ['row-link-difference-short', 'w-56', '37%'],
-            ['row-link-difference-alone', 'w-80', undefined],
+            ['row-link-difference', 'w-80', '37%', '€148.97 more'],
+            ['row-link-difference-short', 'w-52', '37%', '€148.97 more'],
+            ['row-link-difference-below', 'w-52', '37%', '€123,456,789.01 more'],
+            ['row-link-difference-alone', 'w-80', undefined, '€148.97 more'],
           ] as const
-        ).map(([sample, width, detail]) => (
+        ).map(([sample, width, detail, difference]) => (
           <div key={sample} className={cn('@container/rows max-w-full', width)}>
             <RowLink
               data-sample={sample}
@@ -439,7 +440,10 @@ function LinkRows() {
               detail={detail}
               value='€800.00'
               wholeSecondValue={
-                <FittingText texts={[{text: '€148.97 more than usual'}, {text: '€148.97 more'}]} />
+                <FittingText
+                  keepsLast
+                  texts={[{text: `${difference} than usual`}, {text: difference}]}
+                />
               }
             />
           </div>

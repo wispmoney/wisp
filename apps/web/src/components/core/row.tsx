@@ -67,7 +67,8 @@ const NARROW = {
   value: 'folded-row:order-1 folded-row:ml-auto',
   values: 'folded-row:contents',
   secondValue: 'folded-row:order-5 folded-row:mt-0 folded-row:ml-auto',
-  wholeSecondValue: 'min-w-0 folded-row:order-5 folded-row:flex-1 folded-row:text-right',
+  wholeSecondValue:
+    'mt-0.75 min-w-0 folded-row:order-5 folded-row:flex-[1_1_auto] folded-row:text-right',
   secondValueUnderValue:
     'folded-row:order-1 folded-row:mt-0 folded-row:basis-full folded-row:text-right',
   lead: 'folded-row:order-3',
@@ -82,7 +83,9 @@ const SECOND_LINE =
 export function PendingTitle({children}: {children: ReactNode}) {
   return (
     <span data-pending className='flex flex-wrap items-center gap-x-1.5'>
-      <span className='max-w-max min-w-0 flex-1 basis-pending-name truncate'>{children}</span>{' '}
+      <span className='end-room max-w-max min-w-0 flex-1 basis-pending-name truncate'>
+        {children}
+      </span>{' '}
       <span
         className={cn(
           'flex h-lh max-w-full shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden',
@@ -119,9 +122,11 @@ export function RowLine({
       <span className='flex min-w-0 items-center gap-row-gap'>
         {leading}
         <span className='min-w-0'>
-          <span className='block truncate'>{title}</span>
+          <span className='end-room block truncate'>{title}</span>
           {detail && (
-            <span className='mt-0.75 block truncate text-detail text-ink-quiet'>{detail}</span>
+            <span className='end-room mt-0.75 block truncate text-detail text-ink-quiet'>
+              {detail}
+            </span>
           )}
         </span>
       </span>
@@ -195,14 +200,14 @@ function drawList({
           <span className={cn('min-w-0', hasSecondLine && ['flex-1', NARROW.text])}>
             <span
               ref={titleRef}
-              className={cn('relative block truncate', hasSecondLine && NARROW.title)}
+              className={cn('relative end-room block truncate', hasSecondLine && NARROW.title)}
             >
               {title}
             </span>
             {detail && (
               <span
                 className={cn(
-                  'mt-0.75 block truncate',
+                  'end-room mt-0.75 block truncate',
                   SECOND_LINE,
                   NARROW.detail,
                   !wholeSecondValue && NARROW.detailTakesRoom,

@@ -13,7 +13,7 @@ import {
   withRows,
   withTripInMarch,
 } from '../../data/spending-bank-data.data';
-import {expect, test, transactionList} from '../../fixtures';
+import {expect, home, test, transactionList} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
@@ -132,6 +132,27 @@ test('each grouping and each period starts with its first rows, another comparis
   await expect(merchants).toHaveCount(14);
   await page.goBack();
   await expect(merchants).toHaveCount(GROWN_ROWS);
+});
+
+test('in a short window the merchants scroll with the page, and more come only when someone scrolls', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+  const list = byMerchant(page).getByRole('listitem');
+  await expect(list).toHaveCount(FIRST_ROWS);
+  await page.setViewportSize({width: 1440, height: 280});
+  await nextFrames(page);
+  await nextFrames(page);
+  await expect(list).toHaveCount(FIRST_ROWS);
+  await page.reload();
+  await expect(list).not.toHaveCount(0);
+  await expectLoaded(page);
+  await nextFrames(page);
+  await nextFrames(page);
+  await expect(list).toHaveCount(FIRST_ROWS);
+  await growList(list);
 });
 
 test('while the merchants load again, their list keeps the room of its first rows', async ({
@@ -561,6 +582,7 @@ test('on a phone, a merchant closes onto the grown list where it was, and Back f
     .getByRole('link', {name: 'Home', exact: true})
     .click();
   await expect(page).toHaveURL('/');
+  await home(page).arrived();
   await page.goBack();
   await expect(list).toHaveCount(GROWN_ROWS);
   await expect.poll(() => scrollTop(pageScroller(page))).toBe(before);

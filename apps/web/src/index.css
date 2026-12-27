@@ -965,6 +965,11 @@
   }
 }
 
+@utility end-room {
+  margin-inline-end: -0.1em;
+  padding-inline-end: 0.1em;
+}
+
 @utility figure {
   --figure-ems: max(
     1,

@@ -1,6 +1,6 @@
 import {useEffect, useEffectEvent, useRef} from 'react';
 
-import {scrollerOf} from '@/utils/scroller-of';
+import {overflowingScrollerOf} from '@/utils/scroller-of';
 
 import {Button} from './button';
 import {RowBones} from './row-bones';
@@ -32,14 +32,23 @@ function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
   useEffect(() => {
     const node = edge.current;
     if (!node || !isWatched) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) near();
-      },
-      {root: scrollerOf(node), rootMargin: AHEAD},
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
+    let observer: IntersectionObserver | undefined;
+    const watch = () => {
+      observer?.disconnect();
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) near();
+        },
+        {root: overflowingScrollerOf(node), rootMargin: AHEAD},
+      );
+      observer.observe(node);
+    };
+    watch();
+    window.addEventListener('resize', watch);
+    return () => {
+      window.removeEventListener('resize', watch);
+      observer?.disconnect();
+    };
   }, [shown, isWatched, wide]);
   return <span ref={edge} aria-hidden className='block h-px' />;
 }

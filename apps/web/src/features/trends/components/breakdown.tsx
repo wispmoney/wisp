@@ -1,4 +1,4 @@
-import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
+import type {ScopedPeriodSpending} from '@wisp/contracts';
 import {type ReactNode, type SyntheticEvent, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
@@ -9,6 +9,7 @@ import {Tabs, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingRows} from '@/components/shared/list-section';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
+import type {Against} from '@/features/banking/utils/against';
 import {type GrownRows, ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import type {Failure} from '@/hooks/use-held-failure';
 
@@ -28,8 +29,7 @@ type BreakdownProps = {
   today: string;
   period: ShownPeriod;
   choice: ReportChoice;
-  comparison: SpendingComparison;
-  comparedWith: string;
+  against: Against;
   grouping: ReturnType<typeof useGrouping>;
   spending: ScopedPeriodSpending | undefined;
   merchants: ReturnType<typeof useMerchants>['data'];
@@ -48,8 +48,7 @@ export function Breakdown({
   today,
   period,
   choice,
-  comparison,
-  comparedWith,
+  against,
   grouping: {by, offersTags, isKnown, isByKnown, sectionName},
   spending,
   merchants,
@@ -71,7 +70,7 @@ export function Breakdown({
     const next = tab?.dataset.grouping;
     if (next === 'merchant' || next === 'tag') prefetch.grouping(choice, next);
   };
-  const shared = {period, comparison, comparedWith};
+  const shared = {period, against};
   const {accounts} = choice;
   const rows: Record<Grouping, ReactNode> = {
     category: spending && <CategoryRows answer={spending} accounts={accounts} {...shared} />,

@@ -1,3 +1,4 @@
+import type {Locator} from '@playwright/test';
 import type {ErrorResponse} from '@wisp/contracts';
 
 import {
@@ -176,22 +177,58 @@ test('the period chooser opens a week, a quarter and own days, each with the com
   await expect(rows(page).filter({hasText: 'Groceries'})).toHaveText(
     'Groceries22%€500.00€500.00 more than 17 Feb – 4 Mar',
   );
-  await page.setViewportSize({width: 320, height: 900});
-  const narrow = rows(page).filter({hasText: 'Groceries'});
-  await expect(narrow.getByText('€500.00 more than 17 Feb – 4 Mar', {exact: true})).toBeVisible();
-  await atLargeText(page, async () => {
-    await expect(narrow.getByText('€500.00 more', {exact: true})).toBeVisible();
-    await expect(narrow.getByRole('link')).toHaveAccessibleName(
-      /€500\.00 €500\.00 more than 17 Feb – 4 Mar$/,
-    );
-  });
-  await page.setViewportSize({width: 1280, height: 720});
   const range = page.getByRole('link', {name: 'Every transaction, 5 – 20 Mar'});
   expect(await listedDates(page, () => range.click())).toEqual(['2026-03-05', '2026-03-20']);
   await page.goBack();
   await expect(range).toBeFocused();
   const groceries = rows(page).filter({hasText: 'Groceries'}).getByRole('link');
   expect(await listedDates(page, () => groceries.click())).toEqual(['2026-03-05', '2026-03-20']);
+});
+
+test('a difference names its comparison, shortens as a whole, and takes a line of its own before anything is cut', async ({
+  page,
+  bankData,
+}) => {
+  const data = withRows(
+    cashFlowBankData(),
+    paid('2025-12-20', '-50.00', 'Example Clinic', 'HEALTH'),
+    paid('2026-01-20', '-550.00', 'Example Clinic', 'HEALTH'),
+    paid('2025-12-20', '-10.00', 'Example Airline', 'TRAVEL'),
+    paid('2026-01-20', '-123456799.01', 'Example Airline', 'TRAVEL'),
+  );
+  await page.setViewportSize({width: 1440, height: 900});
+  await openTrends(
+    page,
+    bankData,
+    data,
+    '/trends?period=2026-01-13&interval=custom&compare=previous&to=2026-02-08',
+  );
+  const usual = rows(page).filter({hasText: 'Health'});
+  const large = rows(page).filter({hasText: 'Travel'});
+  const words = (row: Locator) => row.locator('[data-shown]');
+  const isBelowShare = async (row: Locator) => {
+    const share = await boxOf(row.getByText(/^(<1|\d+)%$/));
+    return (await boxOf(words(row))).y >= share.y + share.height;
+  };
+  const expectShort = async () => {
+    await expect(words(usual)).toHaveText('€500.00 more');
+    await expect(words(large)).toHaveText('€123,456,789.01 more');
+    expect(await isBelowShare(usual)).toBe(false);
+  };
+  await expect(words(usual)).toHaveText('€500.00 more than 17 Dec 2025 – 12 Jan 2026');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({width, height: 900});
+    await expectShort();
+    await expect(usual.getByRole('link')).toHaveAccessibleName(
+      /€560\.00 €500\.00 more than 17 Dec 2025 – 12 Jan 2026$/,
+    );
+  }
+  await atLargeText(page, async () => {
+    await expectShort();
+    expect(await isBelowShare(large)).toBe(true);
+    expect((await boxOf(words(large))).height).toBe((await boxOf(words(usual))).height);
+    expect(await words(large).evaluate((line) => line.scrollWidth - line.clientWidth)).toBe(0);
+  });
 });
 
 test('a day is read on the line and in the table, and Back from its transactions returns to it', async ({

@@ -5,7 +5,9 @@ import {useMeasured, widthOf} from './use-measured';
 type FittingCandidate = {text: string; cutAt?: string};
 export type FittingTexts = readonly [FittingCandidate, ...FittingCandidate[]];
 
-export function FittingText({texts, whole = false}: {texts: FittingTexts; whole?: boolean}) {
+type FittingTextProps = {texts: FittingTexts; whole?: boolean; keepsLast?: boolean};
+
+export function FittingText({texts, whole = false, keepsLast = false}: FittingTextProps) {
   const line = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState(0);
   const needed = texts.map(({text, cutAt = text}) => cutAt);
@@ -14,7 +16,7 @@ export function FittingText({texts, whole = false}: {texts: FittingTexts; whole?
     [whole, ...needed].join('\n'),
     (element) => [...element.querySelectorAll('[data-text]')],
     (element, candidates) => {
-      const room = widthOf(element);
+      const room = widthOf(element) - parseFloat(getComputedStyle(element).paddingRight);
       const fits = candidates.findIndex((text) => widthOf(text) <= room);
       setAt(fits < 0 ? candidates.length - Number(!whole) : fits);
     },
@@ -25,12 +27,23 @@ export function FittingText({texts, whole = false}: {texts: FittingTexts; whole?
     <span
       ref={line}
       data-shortened={shown !== full || undefined}
-      className='relative block overflow-hidden'
+      className='relative end-room block overflow-hidden'
     >
       {shown !== full && <span className='sr-only'>{full}</span>}
-      <span aria-hidden={shown !== full || undefined} className='block truncate'>
+      <span
+        data-shown
+        aria-hidden={shown !== full || undefined}
+        className={keepsLast ? 'block w-0 min-w-full' : 'end-room block truncate'}
+      >
         {shown}
       </span>
+      {keepsLast && (
+        <span
+          aria-hidden
+          data-least={texts[texts.length - 1].text}
+          className='invisible block h-0 whitespace-nowrap after:content-[attr(data-least)]'
+        />
+      )}
       {needed.map((text, index) => (
         <span
           key={index}

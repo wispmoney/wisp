@@ -172,8 +172,7 @@ export function SpendingReport({
       today={today}
       period={period}
       choice={choice}
-      comparison={comparison}
-      comparedWith={against.name}
+      against={against}
       grouping={grouping}
       spending={spending}
       merchants={merchants.data}

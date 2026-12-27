@@ -5,7 +5,14 @@ import {periodListsBankData, tagSpendingBankData} from '../../data/spending-bank
 import {expect, test} from '../../fixtures';
 import {holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, expectLoaded, pageScroller, setTextSize, wheelPage} from '../../utils/layout';
+import {
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  pageScroller,
+  setTextSize,
+  wheelPage,
+} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {
   type BankData,
@@ -18,7 +25,7 @@ import {
   watchGrouping,
 } from '../../utils/trends';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const every = (page: Page) => page.getByRole('link', {name: /^Every transaction /});
 
@@ -40,6 +47,7 @@ for (const {width, by, count} of [
     await openTrends(page, bankData, periodListsBankData(), `/trends?period=2026-03-01&by=${by}`);
     await expect(list).toHaveCount(count);
     await expect(every(page)).toBeVisible();
+    await expectLoaded(page);
     const places = async () => {
       const [list, heading, link] = await Promise.all([
         boxOf(grouped),
@@ -61,13 +69,13 @@ for (const {width, by, count} of [
     try {
       await page.reload();
       await expect(page.getByText(`Loading spending by ${by}`)).toBeAttached();
-      expect(await boxOf(grouped.getByRole('heading'))).toMatchObject({y: loaded.tops[0]});
-      expect(await boxOf(every(page))).toMatchObject({y: loaded.tops[1]});
+      expect(layoutShifts(loaded.tops, (await places()).tops)).toEqual([]);
     } finally {
       for (const release of releases) release();
     }
     await expect(list).toHaveCount(count);
-    expect(await places()).toEqual(loaded);
+    await expectLoaded(page);
+    expect(layoutShifts(loaded, await places())).toEqual([]);
     expect(await movedPlaces(page)).toEqual([]);
   });
 
