@@ -7,6 +7,7 @@ import type {
   BankImportPreview,
   BankImportSummary,
   ConfirmBankImportLayoutProposalRequest,
+  CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 import {useCallback, useRef, useState} from 'react';
 
@@ -21,8 +22,14 @@ import {HttpError, NetworkError, SessionChangedError, wasToasted} from '@/utils/
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {LostImportError, useImportFiles} from '../api/use-import-files';
-import {useConfirmLayout, useProposeLayout, useRejectLayout} from '../api/use-layout-proposals';
+import {
+  useConfirmLayout,
+  useCorrectLayout,
+  useProposeLayout,
+  useRejectLayout,
+} from '../api/use-layout-proposals';
 import {usePreviewFiles} from '../api/use-preview-files';
+import type {ColumnsDraft} from '../utils/columns-draft';
 import {importedAccountIds, typedAlias} from '../utils/found-accounts';
 import {summaryTitle} from '../utils/import-format';
 import {type PickedBankId, isPickable, likelyPickerCountry} from '../utils/picked-bank';
@@ -64,6 +71,7 @@ type ColumnsStep = {
   proposal: BankImportLayoutProposal;
   typed?: {bank?: string; otherBankName?: string; currency?: string};
 };
+export type ChangeColumnsStep = Omit<ColumnsStep, 'kind'> & {kind: 'change'; draft?: ColumnsDraft};
 
 type ChooseStep = {
   kind: 'choose';
@@ -84,6 +92,7 @@ export type ImportStep =
   | QuestionStep
   | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
   | ColumnsStep
+  | ChangeColumnsStep
   | {kind: 'summary'; summary: BankImportSummary}
   | {kind: 'review'; summary: BankImportSummary; count: number}
   | {kind: 'remove'; summary: BankImportSummary}
@@ -114,7 +123,7 @@ const LOST: ImportStep = {...FRESH, lost: true};
 
 export const BUSY: readonly ImportStep['kind'][] = ['reading', 'importing', 'proposing'];
 
-const WAITING: readonly ImportStep['kind'][] = ['found', 'question', 'preview'];
+const WAITING: readonly ImportStep['kind'][] = ['found', 'question', 'preview', 'change'];
 
 const isUnsettled = (step: ImportStep) =>
   BUSY.includes(step.kind) ||
@@ -127,6 +136,7 @@ const isSameStep = (one: ImportStep, other: ImportStep) =>
 export const ACCOUNT_QUESTION_TITLE = 'Which account is this?';
 export const FOUND_TITLE = 'Check before you import';
 export const COLUMNS_TITLE = 'Check the columns';
+export const CHANGE_COLUMNS_TITLE = 'Change columns';
 const IMPORT_FAILED_TITLE = "Couldn't import these files";
 
 const NOTICE_IDS = {
@@ -169,7 +179,7 @@ const noticeTitle = (failure: ShownFailure) => {
 const isReturn = (step: ImportStep) =>
   step.kind === 'choose' || (step.kind === 'found' && step.failure !== undefined);
 
-const KEPT: readonly ImportStep['kind'][] = ['choose', 'found', 'question', 'preview'];
+const KEPT: readonly ImportStep['kind'][] = ['choose', 'found', 'question', 'preview', 'change'];
 
 export function useFileImport(place: ImportPlace) {
   const queryClient = useQueryClient();
@@ -202,12 +212,17 @@ export function useFileImport(place: ImportPlace) {
         (step.kind === 'importing' && !(step.fillsHome && firstRunRef.current));
       const staysPut = isCheck(currentRef.current) && isCheck(next);
       putCurrent(next);
-      if (showsCurrent()) place.show(address, {returns: isReturn(next), staysPut});
+      if (showsCurrent())
+        place.show(address, {
+          returns: isReturn(next),
+          staysPut,
+          ...(next.kind === 'change' && {replace: false}),
+        });
     },
     [place, putCurrent, showsCurrent],
   );
   const keepTyped = useCallback(
-    (next: Extract<ImportStep, {kind: 'found' | 'question' | 'preview'}>) => {
+    (next: Extract<ImportStep, {kind: 'found' | 'question' | 'preview' | 'change'}>) => {
       kept.current.set(addressKey(importAddress(next, bankRef.current)), next);
       putCurrent(next);
     },
@@ -238,6 +253,7 @@ export function useFileImport(place: ImportPlace) {
   const {previewFiles} = usePreviewFiles();
   const {updateBankAccount} = useUpdateBankAccount();
   const {proposeLayout} = useProposeLayout();
+  const {correctLayout} = useCorrectLayout();
   const {confirmLayout} = useConfirmLayout();
   const {rejectLayout} = useRejectLayout();
   const {data: mapper = false} = useQuery({
@@ -522,6 +538,43 @@ export function useFileImport(place: ImportPlace) {
       setStep({kind: 'choose', files: step.files, failure: step.failure});
   }, [setStep]);
 
+  const changeColumns = useCallback(
+    (step: ColumnsStep) => {
+      const opened: ChangeColumnsStep = {...step, kind: 'change'};
+      const before = kept.current.get(addressKey(importAddress(opened, bankRef.current)));
+      const isSameLayout = before?.kind === 'change' && before.proposal === step.proposal;
+      advance(isSameLayout ? {...opened, draft: before.draft} : opened);
+    },
+    [advance],
+  );
+
+  const correctColumns = useCallback(
+    async (step: ChangeColumnsStep, mapping: CorrectBankImportLayoutProposalRequest) => {
+      const {files, file, failure, proposal, typed} = step;
+      const isLeft = () => {
+        const now = currentRef.current;
+        return now.kind !== 'change' || now.proposal !== proposal;
+      };
+      try {
+        const corrected = await correctLayout({
+          proposalId: proposal.id,
+          file: files[file - 1],
+          mapping,
+        });
+        if (isLeft()) return;
+        const read = {files, file, failure, typed, proposal: {...proposal, ...corrected}};
+        keepTyped({...read, kind: 'change'});
+        advance({...read, kind: 'preview'});
+      } catch (error) {
+        if (isLeft()) return;
+        const refused = toFailure(error, {mapper, file});
+        if (refused.kind !== 'refused' || refused.code !== 'layout_proposal_expired') throw error;
+        showFailure(refused, files, refused.mapFile !== null);
+      }
+    },
+    [advance, correctLayout, keepTyped, mapper, showFailure],
+  );
+
   const confirmProposal = useCallback(
     async (
       step: Extract<ImportStep, {kind: 'preview'}>,
@@ -693,6 +746,8 @@ export function useFileImport(place: ImportPlace) {
     openImported,
     propose,
     cancelProposal,
+    changeColumns,
+    correctColumns,
     confirmProposal,
     rejectProposal,
     refuseFolder,

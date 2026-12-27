@@ -31,6 +31,7 @@ const GIVES_WAY: readonly AddDataSearch['step'][] = [
   'check',
   'account',
   'columns',
+  'change',
   'importing',
   'duplicates',
   'remove',

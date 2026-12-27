@@ -1,8 +1,10 @@
 import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {
+  BankImportCorrectedLayoutProposal,
   BankImportLayout,
   BankImportLayoutProposal,
   ConfirmBankImportLayoutProposalRequest,
+  CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 
 import {api} from '@/utils/api';
@@ -32,6 +34,30 @@ export function useProposeLayout() {
       queryClient.prefetchQuery({...bankImportBanksQueryOptions(id), retry: false}),
   });
   return {proposeLayout: mutateAsync};
+}
+
+export function useCorrectLayout() {
+  const {mutateAsync} = useMutation({
+    mutationFn: ({
+      proposalId,
+      file,
+      mapping,
+    }: {
+      proposalId: string;
+      file: File;
+      mapping: CorrectBankImportLayoutProposalRequest;
+    }) => {
+      const form = new FormData();
+      form.append('files', file);
+      form.append('mapping', JSON.stringify(mapping));
+      return api.post<BankImportCorrectedLayoutProposal>(
+        `/bank-imports/layout-proposals/${proposalId}/correct`,
+        form,
+        {failsInPlace: true},
+      );
+    },
+  });
+  return {correctLayout: mutateAsync};
 }
 
 export function useConfirmLayout() {
