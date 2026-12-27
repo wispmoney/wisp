@@ -1,5 +1,7 @@
 import type {AnyRouter, ParsedLocation, RouterHistory} from '@tanstack/react-router';
 
+import {heightOf} from '@/components/core/use-measured';
+
 export const PAGE_SCROLLER = '[data-page-scroller]';
 
 export function pageScroller(): HTMLElement | null {
@@ -78,18 +80,26 @@ function openAt(top: number) {
   const needed = top + scroller.clientHeight;
   const release = () => {
     sizes.disconnect();
+    changes.disconnect();
     content.style.minHeight = '';
     releaseRoom = null;
   };
   // WebKit: lays out a new size container empty at first, so without this room the page loses its place.
   const keepRoomWhileFilled = () => {
+    const filled = [...content.children].reduce((sum, part) => sum + heightOf(part), 0);
+    if (releaseRoom && filled >= needed) return;
     content.style.minHeight = '';
     if (scroller.scrollHeight < needed - 1) release();
-    else content.style.minHeight = `${needed}px`;
+    else {
+      content.style.minHeight = `${needed}px`;
+      releaseRoom = release;
+    }
   };
   const sizes = new ResizeObserver(keepRoomWhileFilled);
+  // WebKit: reports a new size up to three frames late, so a change of content is measured at once.
+  const changes = new MutationObserver(keepRoomWhileFilled);
   for (const part of content.children) sizes.observe(part);
-  releaseRoom = release;
+  changes.observe(content, {childList: true, subtree: true});
   keepRoomWhileFilled();
   scroller.scrollTop = top;
 }
