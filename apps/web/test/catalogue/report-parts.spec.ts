@@ -164,6 +164,10 @@ test.describe('reading a chart', () => {
       const at = await inside(chart);
       const point = (share: number) => page.mouse.move(at(share).x, at(share).y);
       const leave = async () => page.mouse.move(at(0.5).x, (await boxOf(chart)).y - 12);
+      const cursors = () =>
+        chart.evaluate((area) => [
+          ...new Set([area, ...area.querySelectorAll('*')].map((e) => getComputedStyle(e).cursor)),
+        ]);
       const requests: string[] = [];
       page.on('request', (request) => requests.push(request.url()));
       const places = await placesIn(part);
@@ -174,7 +178,12 @@ test.describe('reading a chart', () => {
       await leave();
       await expect(reading).toContainText(latest);
 
-      await page.mouse.click(at(0.36).x, at(0.36).y);
+      await point(0.3);
+      expect(await cursors()).toEqual(['pointer']);
+      await page.mouse.down();
+      await point(0.36);
+      expect(await cursors()).toEqual(['pointer']);
+      await page.mouse.up();
       await expect(reading).toContainText(pressed);
       await point(0.01);
       await expect(reading).toContainText(first);

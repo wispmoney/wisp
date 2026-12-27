@@ -98,7 +98,7 @@ export function ReadingArea({
         aria-valuenow={at + 1}
         aria-valuetext={valueText}
         aria-describedby={description && descriptionId}
-        className={cn(CHART_TOUCH_AREA, 'relative cursor-crosshair outline-none')}
+        className={cn(CHART_TOUCH_AREA, 'relative cursor-pointer outline-none')}
         {...data}
         {...handlers}
         onPointerDown={(event) => {

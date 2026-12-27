@@ -80,7 +80,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them. One that can't be used now keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
-- The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts, an arrow on anything off or busy.
+- The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are plain ink.
 
@@ -108,7 +108,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 ## Charts
 
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
-- Pointing, dragging, arrow keys, Home and End read a chart. When the mouse leaves, the pressed or latest day returns. The reading's own figures, also a headline amount, follow the mouse; sections with their own heading await a press. The page scrolls under the finger.
+- Pointing, dragging, arrow keys, Home and End read a chart. The mouse is a hand: a press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts too, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.
 - A balance's axis holds zero only when near it.
