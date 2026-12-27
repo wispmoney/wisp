@@ -33,7 +33,7 @@ export function DuplicatesStep({
   const forgetAnswered = useForgetAnsweredRows(summary.id);
   const read = useBankImportDoubtfulRows(summary.id);
   const failure = useHeldFailure(read);
-  const known = useKnownAccounts();
+  const {known} = useKnownAccounts();
   const {data: rows} = read;
   const leave = () => onDone(summary);
   const back = (

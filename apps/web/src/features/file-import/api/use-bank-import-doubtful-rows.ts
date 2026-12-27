@@ -11,7 +11,6 @@ import type {
   BankImportSummary,
   ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
-import {useEffect, useState} from 'react';
 
 import {api} from '@/utils/api';
 
@@ -39,18 +38,8 @@ export function useBankImportDoubtfulRows(importId: string) {
   return useQuery(doubtfulRowsQueryOptions(importId));
 }
 
-const LONGEST_WAIT_FOR_MATCHES = 1000;
-
 export function useBankImportDecidedRows(importId: string) {
-  const read = useQuery(decidedRowsQueryOptions(importId));
-  const [isLate, setLate] = useState(false);
-  const isLoading = read.isPending && read.fetchStatus === 'fetching';
-  useEffect(() => {
-    if (!isLoading) return;
-    const timer = window.setTimeout(() => setLate(true), LONGEST_WAIT_FOR_MATCHES);
-    return () => window.clearTimeout(timer);
-  }, [isLoading]);
-  return {read, isLate, isAwaited: isLoading && !isLate};
+  return useQuery(decidedRowsQueryOptions(importId));
 }
 
 export function startWithoutAnswers(queryClient: QueryClient, importId: string) {

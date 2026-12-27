@@ -7,27 +7,27 @@ import {Row} from '@/components/core/row';
 
 import {possibleDuplicates} from '../utils/import-format';
 import {BalanceQuestion} from './balance-question';
-import {DecidedMatches, type Matches} from './decided-matches';
+import {DecidedMatches} from './decided-matches';
 import {ImportAccounts} from './import-accounts';
 import {ImportReminder} from './import-reminder';
 import {NeverSentRows} from './never-sent-rows';
 import {StatementGaps} from './statement-gaps';
-import {useKnownAccounts} from './use-known-accounts';
+import type {SummaryReads} from './use-summary-reads';
 
 const SECTION = 'py-3.5 first:pt-0';
 
 export function ImportSummaryBody({
   summary,
+  known,
   matches,
+  keepsRoom,
   onReview,
   onImport,
 }: {
   summary: BankImportSummary;
-  matches: Matches;
   onReview: () => void;
   onImport: () => void;
-}) {
-  const known = useKnownAccounts();
+} & Omit<SummaryReads, 'isWaiting'>) {
   const [asksBalance] = useState(summary.accountsWithoutBalance.length > 0);
   const [neverSentAdded, setNeverSentAdded] = useState<ReadonlySet<string>>(new Set());
   const neverSent = {
@@ -70,7 +70,7 @@ export function ImportSummaryBody({
       </div>
       <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />
       <NeverSentRows summary={summary} kind='removed_by_sync' {...neverSent} />
-      <DecidedMatches {...matches} />
+      <DecidedMatches read={matches} keepsRoom={keepsRoom} />
     </div>
   );
 }

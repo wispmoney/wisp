@@ -14,8 +14,8 @@ export type KnownAccount = {
 };
 
 export function useKnownAccounts() {
-  const {data: connections} = useQuery(bankConnectionsQueryOptions);
-  return useMemo(() => {
+  const {data: connections, isFetching} = useQuery(bankConnectionsQueryOptions);
+  const known = useMemo(() => {
     const names = accountNames((connections ?? []).flatMap(({bankAccounts}) => bankAccounts));
     const accounts = new Map<string, KnownAccount>();
     for (const connection of connections ?? []) {
@@ -29,6 +29,7 @@ export function useKnownAccounts() {
     }
     return accounts;
   }, [connections]);
+  return {known, isFetching};
 }
 
 export function importAccountName(

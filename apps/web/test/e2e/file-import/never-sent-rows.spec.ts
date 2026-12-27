@@ -9,6 +9,7 @@ import {
 } from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
+import {fileRow} from '../../data/bank-import-file-row.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -298,7 +299,7 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await mockBankConnections(page, [MOCK_CONNECTION]);
   });
 
-  test('a group too large for one request refused partway names what is left, shows rows added in another tab, and adds the rest on the next try', async ({
+  test('a group too large for one request refused partway names what is left and adds it on the next try', async ({
     page,
   }) => {
     const pocket = Array.from(
@@ -320,23 +321,17 @@ test.describe('rows a bank never sent, against a mocked API', () => {
         },
       }),
     );
-    const fee: BankImportNeverSentRow = {
-      ...pocket[0],
-      id: '00000000-0000-4000-8000-100000000000',
-      row: {...pocket[0].row, amount: '-30.00', counterpartyName: null, description: 'Example Fee'},
-    };
-    const rows = [...pocket, fee];
     const api = await mockFileImport(page, {
       uploads: [
         created(
           importSummary({
             rowsAdded: 0,
             rowsDoubtful: 0,
-            rowsNotInBank: pocket.length + 1,
+            rowsNotInBank: pocket.length,
           }),
         ),
       ],
-      neverSentRows: rows,
+      neverSentRows: pocket,
       failAdds: {1: 409},
     });
     const last = pocket[BANK_IMPORT_MAX_ROWS_PER_ADD].id;
@@ -349,16 +344,14 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('june.xml')]);
     await importFound(dialog);
     const summaryBody = dialog;
-    await summaryBody.getByRole('button', {name: '502 rows not added'}).click();
-    const {rows: list, groups} = statementImport(page).neverSent('Rows not added');
-    const group = groups.first();
+    await summaryBody.getByRole('button', {name: '501 rows not added'}).click();
+    const group = statementImport(page).neverSent('Rows not added').groups.first();
 
     await group.getByRole('button', {name: 'Add 501 from Example Pocket'}).click();
     try {
       await expect(group.getByRole('listitem').first().getByRole('status')).toHaveText('Added');
       await expect(group.getByRole('button', {name: 'Adding…'})).toBeDisabled();
     } finally {
-      api.added.add(fee.id);
       release();
     }
     await expect(group).toContainText("Couldn't add the transaction. Try again.");
@@ -368,19 +361,49 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await again.click();
     await expect(again).toHaveCount(0);
     await expect(group).not.toContainText("Couldn't add");
-    await expect(groups).toHaveCount(1);
-    await expect(async () => {
-      await wheelIntoView(page, list.getByRole('listitem').last());
-      await expect(groups).toHaveCount(2, {timeout: 500});
-    }).toPass();
-    await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
-    await expect(list.getByRole('button', {name: /^Add /})).toHaveCount(0);
-    await expect(group.getByRole('listitem').last().getByRole('status')).toHaveText('Added');
+    await expect(group.getByRole('button', {name: /^Add /})).toHaveCount(0);
     expect(api.adds.map(({rowIds}) => rowIds)).toEqual([
       pocket.slice(0, BANK_IMPORT_MAX_ROWS_PER_ADD).map(({id}) => id),
       [last],
       [last],
     ]);
+  });
+
+  test('missing rows load further groups while scrolling, and show the ones another tab added', async ({
+    page,
+  }) => {
+    const missing = (index: number, row: Partial<BankImportNeverSentRow['row']>) => ({
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      kind: 'not_in_bank' as const,
+      bankAccountId: CHECKING.id,
+      row: {
+        ...fileRow({date: '2026-06-02', amount: '-0.50', description: 'Round-up'}),
+        counterpartyName: 'Example Pocket',
+        ...row,
+      },
+    });
+    const pocket = Array.from({length: 60}, (_, index) => missing(index, {}));
+    const fee = missing(60, {counterpartyName: null, description: 'Example Fee'});
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 61});
+    const api = await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: [...pocket, fee],
+      failAdds: {0: 409},
+    });
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    await addDataPage(page).root.getByRole('button', {name: '61 rows not added'}).click();
+    await expect(page.getByText('61 rows in 2 groups, largest first')).toBeVisible();
+    const {rows: list, groups} = statementImport(page).neverSent('Rows not added');
+    api.added.add(pocket[0].id);
+    api.added.add(fee.id);
+    await groups.first().getByRole('button', {name: 'Add 60 from Example Pocket'}).click();
+    await expect(
+      groups.first().getByRole('button', {name: 'Try again: Add 59 from Example Pocket'}),
+    ).toBeVisible();
+    await expect(groups.first().getByRole('status')).toHaveText('Added');
+    await wheelIntoView(page, list.getByRole('listitem').nth(50));
+    await expect(groups).toHaveCount(2);
+    await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
   });
 
   test('shows the rows a later sync removed in the import summary only, and adds them back by row or by group', async ({

@@ -9,7 +9,6 @@ import {Mark} from '@/components/core/mark';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useMounted} from '@/hooks/use-mounted';
 
-import {useBankImportDecidedRows} from '../api/use-bank-import-doubtful-rows';
 import {formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
 import {countsIn} from '../utils/preview-counts';
 import {ImportFrame} from './import-frame';
@@ -17,6 +16,7 @@ import {ImportSummaryBody} from './import-summary';
 import {LoadingImport} from './opening-import';
 import {type ImportStep} from './use-file-import';
 import {REMOVE_FAILED, useRemoveImport} from './use-remove-import';
+import {useSummaryReads} from './use-summary-reads';
 
 export function SummaryStep({
   summary,
@@ -31,7 +31,7 @@ export function SummaryStep({
   onImport: () => void;
   onClose: () => void;
 }) {
-  const matches = useBankImportDecidedRows(summary.id);
+  const {isWaiting, ...reads} = useSummaryReads(summary);
   const counts = countsIn({...summary, rowsNotInBank: 0});
   const range = formatDateRange(summary.dateFrom, summary.dateTo);
   return (
@@ -46,20 +46,20 @@ export function SummaryStep({
       }
       side={counts.length > 1 && <CountStrip counts={counts} />}
       body={
-        matches.isAwaited ? (
+        isWaiting ? (
           <LoadingImport />
         ) : (
           <ImportSummaryBody
             key={summary.id}
             summary={summary}
-            matches={matches}
+            {...reads}
             onReview={() => onStep({kind: 'review', summary, at: 1, answers: {}})}
             onImport={onImport}
           />
         )
       }
       foot={
-        !matches.isAwaited && (
+        !isWaiting && (
           <>
             <Button onClick={onClose}>
               {originName === 'Home' ? 'Go to Home' : `Back to ${originName}`}

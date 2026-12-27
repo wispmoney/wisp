@@ -69,7 +69,7 @@ export function ImportRow({
   except?: string;
   onOpen: (event: MouseEvent<HTMLElement>) => void;
 }) {
-  const known = useKnownAccounts();
+  const {known} = useKnownAccounts();
   const others = summary.accounts
     .filter(({id}) => id !== except)
     .map((account) => importAccountName(account, known))

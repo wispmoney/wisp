@@ -171,6 +171,7 @@ export function FileImportSteps({
   if (step.kind === 'summary')
     return (
       <SummaryStep
+        key={shown!.id}
         summary={shown!}
         originName={originName}
         onStep={setStep}

@@ -17,10 +17,10 @@ import {
 } from '../utils/duplicate-answers';
 import {formatCount} from '../utils/import-format';
 
-export type Matches = Pick<ReturnType<typeof useBankImportDecidedRows>, 'read' | 'isLate'>;
+type Read = ReturnType<typeof useBankImportDecidedRows>;
 
-export function DecidedMatches({read, isLate}: Matches) {
-  if (!isLate) return <MatchesFold read={read} />;
+export function DecidedMatches({read, keepsRoom}: {read: Read; keepsRoom: boolean}) {
+  if (!keepsRoom) return <MatchesFold read={read} />;
   return (
     <div className='min-h-fold'>
       <MatchesFold read={read} />
@@ -28,7 +28,7 @@ export function DecidedMatches({read, isLate}: Matches) {
   );
 }
 
-function MatchesFold({read}: Pick<Matches, 'read'>) {
+function MatchesFold({read}: {read: Read}) {
   const failure = useHeldFailure(read);
   if (failure)
     return <FailedLoad size='line' title="Couldn't load your matches" failure={failure} />;

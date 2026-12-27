@@ -12,7 +12,7 @@ export const REMOVE_FAILED = "Couldn't remove the import. Try again.";
 
 export function useRemoveImport() {
   const {removeBankImport, isPending} = useRemoveBankImport();
-  const known = useKnownAccounts();
+  const {known} = useKnownAccounts();
   const {data: reminders} = useImportReminders();
 
   const describe = (summary: BankImportSummary) =>
