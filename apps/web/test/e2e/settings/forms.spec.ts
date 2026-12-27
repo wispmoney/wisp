@@ -179,10 +179,7 @@ type FailingForm = {
   said: string;
 };
 
-async function expectFailuresInPlace(
-  page: Page,
-  {form, still, keeps, submit, busy, url, method, said}: FailingForm,
-) {
+async function formInPlace(page: Page, {form, still, keeps, submit}: FailingForm) {
   await animationsSettled(form);
   const send = form.getByRole('button', {name: submit, exact: true});
   const places = async () => ({
@@ -199,26 +196,47 @@ async function expectFailuresInPlace(
     await expect(send).toBeEnabled();
     expect(await countAfterToasts(page, toasts(page)), text).toBe(0);
   };
-  const failures: [string, (route: Route) => Promise<void>][] = [
-    [said, (route) => fulfillError(route, 500)],
-    [
-      'Too many requests. Wait 30 seconds.',
-      (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
-    ],
-    ["Couldn't confirm it. Check if it worked.", (route) => route.abort()],
-  ];
+  const expectStill = async (when: string) =>
+    expect(layoutShifts(before, await places()), when).toEqual([]);
+  return {send, expectSaid, expectStill};
+}
+
+async function expectSaidAfter(
+  page: Page,
+  failing: FailingForm,
+  failures: [string, (route: Route) => Promise<void>][],
+) {
+  const {form, busy, url, method} = failing;
+  const {send, expectSaid, expectStill} = await formInPlace(page, failing);
   for (const [text, then] of failures) {
     const release = await holdRequests(page, url, {method, then});
     try {
       await send.click();
       await expect(form.getByRole('button', {name: busy})).toBeVisible();
-      expect(layoutShifts(before, await places()), `sending, before: ${text}`).toEqual([]);
+      await expectStill(`sending, before: ${text}`);
     } finally {
       release();
     }
     await expectSaid(text);
     await page.unroute(url);
   }
+  return {send, expectSaid};
+}
+
+async function expectRefusalsInPlace(page: Page, failing: FailingForm) {
+  await expectSaidAfter(page, failing, [
+    [failing.said, (route) => fulfillError(route, 500)],
+    [
+      'Too many requests. Wait 30 seconds.',
+      (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
+    ],
+  ]);
+}
+
+async function expectNoAnswerInPlace(page: Page, failing: FailingForm) {
+  const {send, expectSaid} = await expectSaidAfter(page, failing, [
+    ["Couldn't confirm it. Check if it worked.", (route) => route.abort()],
+  ]);
   await page.context().setOffline(true);
   await send.click();
   await expectSaid("Can't reach Wisp. Try again later.");
@@ -330,16 +348,21 @@ for (const {title, path, open, field, typed, more, submit, busy, url, method, sa
       await input.fill(typed);
       await more(form, freshAccount.password);
       await animationsSettled(form);
-      await expectFailuresInPlace(page, {
+      const failing = {
         form,
         still: input,
         keeps: () => expect(input).toHaveValue(typed),
         ...{submit, busy, url, method, said},
-      });
+      };
+      await expectRefusalsInPlace(page, failing);
+      await expectNoAnswerInPlace(page, failing);
     });
 
-for (const width of [390, 1440]) {
-  test(`at ${width}px, Merge keeps its place and the chosen tag through every failure, and says why only there`, async ({
+for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
+  {width, failure: 'a refusal', expectInPlace: expectRefusalsInPlace},
+  {width, failure: 'no answer', expectInPlace: expectNoAnswerInPlace},
+])) {
+  test(`at ${width}px, Merge keeps its place and the chosen tag through ${failure}, and says why only there`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
@@ -351,7 +374,7 @@ for (const width of [390, 1440]) {
     await target.click();
     await page.getByRole('option', {name: 'Example two'}).click();
     await expect(target).toContainText('Example two');
-    await expectFailuresInPlace(page, {
+    await expectInPlace(page, {
       form,
       still: target,
       keeps: () => expect(target).toContainText('Example two'),
@@ -363,7 +386,7 @@ for (const width of [390, 1440]) {
     });
   });
 
-  test(`at ${width}px, the authenticator code keeps its place through every failure, and says why only there`, async ({
+  test(`at ${width}px, the authenticator code keeps its place through ${failure}, and says why only there`, async ({
     page,
     freshAccount,
   }) => {
@@ -375,7 +398,7 @@ for (const width of [390, 1440]) {
     await press('Continue')(page);
     const code = labelled('6-digit code')(form);
     await code.fill('123456');
-    await expectFailuresInPlace(page, {
+    await expectInPlace(page, {
       form,
       still: code,
       keeps: () => expect(code).toHaveValue('123456'),
