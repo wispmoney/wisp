@@ -8,7 +8,7 @@ export function isCalendarDate(date: string): boolean {
 	return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === date;
 }
 
-export const MONTH_NUMBERS: Record<string, string> = {
+const MONTH_NUMBERS: Record<string, string> = {
 	jan: '01',
 	feb: '02',
 	mar: '03',
