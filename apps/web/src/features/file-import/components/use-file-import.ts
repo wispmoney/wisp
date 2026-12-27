@@ -62,6 +62,7 @@ type ColumnsStep = {
   file: number;
   failure: Refused;
   proposal: BankImportLayoutProposal;
+  typed?: {bank?: string; otherBankName?: string; currency?: string};
 };
 
 type ChooseStep = {
@@ -138,7 +139,7 @@ function toFailure(error: unknown, options: {mapper: boolean; file?: number}): I
       kind: 'failed',
       error: error.reason,
       toasted: false,
-      mayHaveArrived: error.mayHaveArrived,
+      mayHaveArrived: true,
     };
   if (error instanceof HttpError && !(error instanceof NetworkError)) {
     const refusal = toBankImportError(error.status, error.body);
@@ -192,7 +193,7 @@ export function useFileImport(place: ImportPlace) {
     [place, putCurrent, showsCurrent],
   );
   const keepTyped = useCallback(
-    (next: Extract<ImportStep, {kind: 'found' | 'question'}>) => {
+    (next: Extract<ImportStep, {kind: 'found' | 'question' | 'preview'}>) => {
       kept.current.set(addressKey(importAddress(next, bankRef.current)), next);
       putCurrent(next);
     },
@@ -409,7 +410,13 @@ export function useFileImport(place: ImportPlace) {
       const fillsHome = connected !== undefined && hasNoData(connected);
       advance({kind: 'importing', files, found: {...found, names, failure: undefined}, fillsHome});
       try {
-        const summary = await importFiles({files, accountChoices, bankId, importId});
+        const summary = await importFiles({
+          files,
+          accountChoices,
+          bankId,
+          importId,
+          mayHaveArrived: found.failure?.kind === 'failed' && found.failure.mayHaveArrived,
+        });
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
         const fillsShownHome = fillsHome && firstRunRef.current;
@@ -507,15 +514,20 @@ export function useFileImport(place: ImportPlace) {
       step: Extract<ImportStep, {kind: 'preview'}>,
       request: ConfirmBankImportLayoutProposalRequest,
     ) => {
+      const isLeft = () => {
+        const now = currentRef.current;
+        return now.kind !== 'preview' || now.proposal.id !== step.proposal.id;
+      };
       try {
         await confirmLayout({proposalId: step.proposal.id, ...request});
       } catch (error) {
+        if (isLeft()) return;
         const failure = toFailure(error, {mapper, file: step.file});
         if (failure.kind !== 'refused') throw error;
         showFailure(failure, step.files, failure.mapFile !== null);
         return;
       }
-      await run(step.files, {answered: step});
+      if (!isLeft()) await run(step.files, {answered: step});
     },
     [confirmLayout, mapper, run, showFailure],
   );

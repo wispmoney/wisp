@@ -89,6 +89,7 @@ export function FileImportSteps({
         key={answered.proposal.id}
         step={answered}
         isReading={step.kind === 'reading'}
+        onTyped={(typed) => controller.keepTyped({...answered, typed})}
         onConfirm={(request) => controller.confirmProposal(answered, request)}
         onReject={() => controller.rejectProposal(answered)}
       />
@@ -143,7 +144,7 @@ export function FileImportSteps({
         title='Import a file'
         body={
           <div className='grid grid-cols-1 gap-4'>
-            <p role='status' className='flex items-center text-body-small text-muted-foreground'>
+            <p role='status' className='flex items-center font-text text-copy text-ink-soft'>
               <PendingLabel>Working out the columns…</PendingLabel>
             </p>
             <FileList files={[step.files[step.file - 1]]} />

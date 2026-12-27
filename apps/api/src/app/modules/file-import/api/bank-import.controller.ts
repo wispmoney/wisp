@@ -62,12 +62,14 @@ const UNEXPECTED_FIELD = 'Unexpected field.';
 const INVALID_ACCOUNT_ID = 'bankAccountId must be a UUID.';
 const ACCOUNT_FIELDS_COMBINED = 'Send bankAccountId or accountChoices, not both.';
 const ONE_FILE = 'Send exactly one file.';
-const INVALID_IMPORT_ID = 'importId must be a UUID.';
+const INVALID_IMPORT_ID = 'importId must be a version 4 UUID.';
 const INVALID_BANK_ID = 'bankId must name a bank of the list, or other.';
 const UUID_PIPE = new UuidPipe('4');
 const ANY_UUID = z.uuid();
+const UUID_V4 = z.uuidv4();
 const isUuid = (value: unknown): value is string =>
 	typeof value === 'string' && ANY_UUID.safeParse(value.toLowerCase()).success;
+const isImportId = (value: unknown): value is string => UUID_V4.safeParse(value).success;
 
 @Controller('bank-imports')
 @UseGuards(FileImportEnabledGuard)
@@ -92,7 +94,7 @@ export class BankImportController {
 		@Body(BANK_IMPORT_ID_FIELD) importId?: unknown,
 	): Promise<BankImportSummary> {
 		const drop = parseDrop(files, bankAccountId, accountChoices, bankField);
-		if (importId !== undefined && !isUuid(importId)) {
+		if (importId !== undefined && !isImportId(importId)) {
 			throw invalidRequest([{field: BANK_IMPORT_ID_FIELD, rule: INVALID_IMPORT_ID}]);
 		}
 		return this.bankImportService.importFiles(account.id, drop.files, {...drop.request, importId});

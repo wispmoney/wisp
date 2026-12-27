@@ -368,9 +368,8 @@ describe('Bank imports', () => {
 		expect(await fileConnection(other.id)).toBeNull();
 	});
 
-	it('saves an import sent twice under one id once, also when both arrive together, and keeps the id to its owner', async () => {
+	it('saves an import sent again under its id once, also when both arrive together, and it can be removed', async () => {
 		const {id: ownerId, agent} = await createOwner();
-		const other = await createOwner();
 		const importId = randomUUID();
 
 		const together = await Promise.all([
@@ -385,13 +384,32 @@ describe('Bank imports', () => {
 		expect(later.body).toEqual(together[0].body);
 		const {body: list} = await agent.get('/bank-imports').expect(200);
 		expect((list as BankImportList).imports.map(({id}) => id)).toEqual([importId]);
-
-		const taken = await importFiles(other.agent, [ARCHIVE], {importId});
-		expect([taken.status, taken.body]).toEqual([404, refusal(404, 'import_not_found')]);
-		expect(await fileConnection(other.id)).toBeNull();
-		const malformed = await importFiles(agent, [ARCHIVE], {importId: 'first'});
-		expect(malformed.status).toBe(400);
 		expect(await ownerRows(ownerId)).toHaveLength(7);
+
+		await agent.delete(`/bank-imports/${importId}`).set('Origin', ORIGIN).expect(204);
+		expect(await ownerRows(ownerId)).toHaveLength(0);
+	});
+
+	it("refuses the id of another owner's import, saving nothing", async () => {
+		const {agent} = await createOwner();
+		const other = await createOwner();
+		const importId = randomUUID();
+		await importFiles(agent, [ARCHIVE], {importId}).expect(201);
+
+		await importFiles(other.agent, [ARCHIVE], {importId}).expect(404, refusal(404, 'import_not_found'));
+
+		expect(await fileConnection(other.id)).toBeNull();
+	});
+
+	it.each([
+		['no UUID', 'first'],
+		['a UUID of another version', '018f3c1e-7a5b-7c3d-8e9f-0123456789ab'],
+	])('refuses an import id that is %s', async (_, importId) => {
+		const {id: ownerId, agent} = await createOwner();
+
+		await importFiles(agent, [ARCHIVE], {importId}).expect(400);
+
+		expect(await fileConnection(ownerId)).toBeNull();
 	});
 
 	it('gives two simultaneous first drops one imported-files connection', async () => {

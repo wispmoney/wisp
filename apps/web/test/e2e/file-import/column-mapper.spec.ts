@@ -3,7 +3,14 @@ import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
 
 import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {API_URL, addDataPage, expect, sidebar, test} from '../../fixtures';
-import {MALFORMED_REQUEST, errorReply, fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {
+  MALFORMED_REQUEST,
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  rateLimited,
+} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   KNOWN_BANKS,
   LAYOUT_ID,
@@ -16,10 +23,16 @@ import {
   openImport,
   pickAnotherBank,
   refused,
+  reopenImport,
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const proposed =
@@ -333,6 +346,80 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(dialog.getByRole('button', {name: 'Looks right'})).toBeEnabled();
   });
 
+  test('the bank, its typed name and the currency of a column check survive leaving, and are what is saved', async ({
+    page,
+  }) => {
+    const api = await mockFileImport(page, {
+      mapper: true,
+      uploads: [
+        refused({code: 'layout_unknown', file: 1}),
+        created(importSummary({filesCount: 1, format: 'csv'})),
+      ],
+      proposals: [proposed(layoutProposal({currencyNeeded: true}))],
+    });
+    await page.goto('/add-data?step=file');
+    const dialog = addDataPage(page).root;
+    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
+    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+    const preview = dialog.getByRole('group', {name: 'Preview'});
+    const bank = preview.getByLabel('Bank', {exact: true});
+    await bank.click();
+    await page.getByRole('option', {name: 'Other'}).click();
+    await preview.getByLabel('Bank name').fill('Example Savings Bank');
+    await preview.getByLabel('Currency').click();
+    await page
+      .getByRole('dialog', {name: 'Currency'})
+      .getByRole('button', {name: 'GBP British Pound'})
+      .click();
+    await addDataPage(page).leave();
+    await reopenImport(page);
+
+    await expect(bank).toHaveText('Other');
+    await expect(preview.getByLabel('Bank name')).toHaveValue('Example Savings Bank');
+    await expect(preview.getByLabel('Currency')).toHaveText('GBP · British Pound');
+    await dialog.getByRole('button', {name: 'Looks right'}).click();
+    await expect
+      .poll(() => api.confirms)
+      .toEqual([{bankName: 'Example Savings Bank', currency: 'GBP'}]);
+  });
+
+  test('columns confirmed late leave the file chosen meanwhile alone', async ({page}) => {
+    const api = await mockFileImport(page, {
+      mapper: true,
+      uploads: [
+        refused({code: 'layout_unknown', file: 1}),
+        created(importSummary({filesCount: 1})),
+      ],
+      proposals: [proposed(layoutProposal())],
+    });
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    const input = dialog.getByTestId('bank-import-file-input');
+    await input.setInputFiles([statement('export.csv')]);
+    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/layout-proposals/*/confirm`);
+    const check = dialog.getByRole('heading', {name: 'Check before you import'});
+    try {
+      await dialog.getByRole('button', {name: 'Looks right'}).click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await addDataPage(page).leave();
+      await openImport(page);
+      await input.setInputFiles([statement('statement-april.xml')]);
+      await expect(check).toBeVisible();
+    } finally {
+      release();
+    }
+    await (await release.held[0].response())!.finished();
+    await nextFrames(page);
+
+    await expect(check).toBeVisible();
+    await expect(dialog.getByText('statement-april.xml').first()).toBeAttached();
+    expect(api.previews.map((request) => sentForm(request).files)).toEqual([
+      ['export.csv'],
+      ['statement-april.xml'],
+    ]);
+  });
+
   test('on a phone a guessed bank the owner does not have starts as Other with the guess typed in, and another can be picked', async ({
     page,
   }) => {
@@ -506,6 +593,30 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     );
   });
 
+  test('a failed load of Your layouts says so among the files Wisp can read, and Try again lists them', async ({
+    page,
+  }) => {
+    await mockFileImport(page, {
+      mapper: true,
+      layouts: [{id: LAYOUT_ID, bankName: 'Example Bank', createdAt: TODAY.toISOString()}],
+    });
+    let failing = true;
+    await rateLimited(page, `${API_URL}/bank-imports/layouts`, {when: () => failing});
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
+
+    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't load your layouts"});
+    await expect(failed).toBeVisible();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    failing = false;
+    await dialog.getByRole('button', {name: 'Try again'}).click();
+    await expect(dialog.getByRole('list', {name: 'Your layouts'}).getByRole('listitem')).toHaveText(
+      [/^Example Bank/],
+    );
+    await expect(failed).toHaveCount(0);
+  });
+
   test('lists Your layouts under the files Wisp can read, and removes them in place, saying so when that fails', async ({
     page,
   }) => {
@@ -541,7 +652,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       "Couldn't remove Example Bank. Try again.",
     );
     await expect(remove).toBeFocused();
-    expect(await boxOf(removeNext)).toEqual(nextAt);
+    expect(layoutShifts(nextAt, await boxOf(removeNext))).toEqual([]);
 
     await remove.click();
     await expect(yours).toHaveText([/^Example Savings Bank/]);

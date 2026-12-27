@@ -16,28 +16,30 @@ const NO_BANKS: readonly string[] = [];
 export function PreviewStep({
   step,
   isReading,
+  onTyped,
   onConfirm,
   onReject,
 }: {
   step: Extract<ImportStep, {kind: 'preview'}>;
   isReading: boolean;
+  onTyped: (typed: Extract<ImportStep, {kind: 'preview'}>['typed']) => void;
   onConfirm: (request: {bankName: string; currency?: string}) => Promise<void>;
   onReject: () => void;
 }) {
-  const {proposal} = step;
+  const {proposal, typed} = step;
+  const type = (part: typeof typed) => onTyped({...typed, ...part});
   const [isSaving, setIsSaving] = useState(false);
   const pending = isSaving || isReading;
   const bankList = useBankImportBanks(proposal.id, {enabled: !pending});
   const banks = bankList.data ?? NO_BANKS;
-  const [pickedBank, setPickedBank] = useState<string | null>(null);
-  const bankChoice = pickedBank ?? guessedBankChoice(proposal.bankName, banks);
-  const [otherBankName, setOtherBankName] = useState(proposal.bankName ?? '');
+  const bankChoice = typed?.bank ?? guessedBankChoice(proposal.bankName, banks);
+  const otherBankName = typed?.otherBankName ?? proposal.bankName ?? '';
   const bankName = () => {
     if (!bankList.isSuccess) return '';
     if (bankChoice === OTHER_BANK) return otherBankName;
     return bankChoice;
   };
-  const [currency, setCurrency] = useState(proposal.defaultCurrency);
+  const currency = typed?.currency ?? proposal.defaultCurrency;
   const [bankError, setBankError] = useState<string | null>(null);
   const name = bankName().trim();
   const bankOptions = () => {
@@ -77,17 +79,17 @@ export function PreviewStep({
           banks={bankOptions()}
           bankChoice={bankChoice}
           onBankChoice={(value) => {
-            setPickedBank(value);
+            type({bank: value});
             setBankError(null);
           }}
           otherBankName={otherBankName}
           onOtherBankName={(value) => {
-            setOtherBankName(value);
+            type({otherBankName: value});
             setBankError(null);
           }}
           bankError={bankError}
           currency={currency}
-          onCurrency={setCurrency}
+          onCurrency={(value) => type({currency: value})}
           disabled={pending}
         />
       }

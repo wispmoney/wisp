@@ -1,15 +1,11 @@
-import {type QueryClient, useMutation, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankImportSummary} from '@wisp/contracts';
 
-import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
+import {HttpError, NetworkError, SessionChangedError, api, errorCode} from '@/utils/api';
 
 import {isApiServerError} from '../utils/import-availability';
 import type {PickedBankId} from '../utils/picked-bank';
-import {
-  bankImportsQueryOptions,
-  invalidateAfterImportChange,
-  storeImportSummary,
-} from './use-bank-imports';
+import {invalidateAfterImportChange, storeImportSummary} from './use-bank-imports';
 
 export type ImportFilesRequest = {
   files: readonly File[];
@@ -17,14 +13,11 @@ export type ImportFilesRequest = {
   bankId?: PickedBankId;
 };
 
-type ImportRequest = ImportFilesRequest & {importId: string};
+type ImportRequest = ImportFilesRequest & {importId: string; mayHaveArrived?: boolean};
 
 export class LostImportError extends Error {
-  constructor(
-    readonly reason: HttpError,
-    readonly mayHaveArrived: boolean,
-  ) {
-    super('The reply to an import was lost');
+  constructor(readonly reason: unknown) {
+    super('Whether an import arrived is not known');
   }
 }
 
@@ -36,45 +29,43 @@ export function dropForm({files, accountChoices, bankId}: ImportFilesRequest) {
   return form;
 }
 
-const isReplyLost = (error: unknown): error is HttpError => {
+function isReplyLost(error: unknown) {
+  if (error instanceof SessionChangedError) return false;
   if (error instanceof NetworkError) return error.sent;
   return (
-    error instanceof HttpError && error.status >= 500 && !isApiServerError(error.status, error.body)
+    !(error instanceof HttpError) ||
+    (error.status >= 500 && !isApiServerError(error.status, error.body))
   );
-};
-
-async function findImport(queryClient: QueryClient, importId: string, reason: HttpError) {
-  try {
-    const {imports} = await queryClient.fetchQuery({
-      ...bankImportsQueryOptions,
-      networkMode: 'always',
-      retry: false,
-      staleTime: 0,
-    });
-    return imports.find(({id}) => id === importId);
-  } catch (error) {
-    if (isAuthError(error) || error instanceof SessionChangedError) throw error;
-    throw new LostImportError(reason, true);
-  }
 }
 
-async function sendImport(queryClient: QueryClient, {importId, ...request}: ImportRequest) {
+const saysItIsNotSaved = (error: unknown) =>
+  error instanceof SessionChangedError ||
+  (error instanceof HttpError &&
+    !(error instanceof NetworkError) &&
+    error.status < 500 &&
+    error.status !== 429 &&
+    !errorCode(error, ['account_busy', 'import_busy']));
+
+async function sendImport({importId, mayHaveArrived = false, ...request}: ImportRequest) {
   const form = dropForm(request);
   form.append('importId', importId);
+  const send = () => api.post<BankImportSummary>('/bank-imports', form, {failsInPlace: true});
   try {
-    return await api.post<BankImportSummary>('/bank-imports', form, {failsInPlace: true});
+    return await send().catch((error: unknown) => {
+      if (!isReplyLost(error)) throw error;
+      mayHaveArrived = true;
+      return send();
+    });
   } catch (error) {
-    if (!isReplyLost(error)) throw error;
-    const arrived = await findImport(queryClient, importId, error);
-    if (arrived) return arrived;
-    throw new LostImportError(error, error.status === 504);
+    if (!mayHaveArrived || saysItIsNotSaved(error)) throw error;
+    throw new LostImportError(error);
   }
 }
 
 export function useImportFiles() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation({
-    mutationFn: (request: ImportRequest) => sendImport(queryClient, request),
+    mutationFn: sendImport,
     onSuccess: (summary) => {
       storeImportSummary(queryClient, summary);
       void invalidateAfterImportChange(queryClient);
