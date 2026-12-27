@@ -418,18 +418,16 @@ for (const width of [390, 320])
     expect(await isWhole(chips.first())).toBe(true);
     expect(await isWhole(chips.last())).toBe(false);
 
-    await chips
-      .last()
-      .getByRole('button', {name: /^Remove /})
-      .focus();
+    const removeLast = chips.last().getByRole('button', {name: /^Remove /});
+    await removeLast.focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    await expect.poll(() => isWhole(chips.last())).toBe(true);
+    await expect.poll(() => isWhole(removeLast)).toBe(true);
     await expectOneLine();
     await page.keyboard.press('Enter');
     await expect(chips).toHaveCount(9);
-    await expect(chips.last().getByRole('button', {name: /^Remove /})).toBeFocused();
-    await expect.poll(() => isWhole(chips.last())).toBe(true);
+    await expect(removeLast).toBeFocused();
+    await expect.poll(() => isWhole(removeLast)).toBe(true);
 
     const layer = filterPanel(page);
     const amount = chips.filter({hasText: '€'});
