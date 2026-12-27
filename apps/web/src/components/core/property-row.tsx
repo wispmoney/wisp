@@ -2,6 +2,7 @@ import {type ReactNode, useId} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {HoldRoom} from './hold-room';
 import {WordBone} from './line-bone';
 
 const ROW =
@@ -113,6 +114,30 @@ export function PropertyRow({
         )}
       </dd>
     </dl>
+  );
+}
+
+export function SteadyPropertyRow({
+  label,
+  value,
+  longest,
+  loading = false,
+}: {
+  label: string;
+  value?: ReactNode;
+  longest?: ReactNode;
+  loading?: boolean;
+}) {
+  return (
+    <HoldRoom room={longest ? [<PropertyRow key='longest' label={label} value={longest} />] : []}>
+      <div className='flex h-full items-center'>
+        {loading ? (
+          <PropertyRow loading label={<WordBone className='w-20' />} />
+        ) : (
+          <PropertyRow label={label} value={value} />
+        )}
+      </div>
+    </HoldRoom>
   );
 }
 

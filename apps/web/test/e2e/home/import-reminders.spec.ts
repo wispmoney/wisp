@@ -180,9 +180,7 @@ for (const {name, viewport, pickTwelfth} of [
 
       await needs(page).first().getByRole('button', {name: 'Import'}).click();
       const sheet = addDataPage(page).root;
-      await expect(
-        sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
-      ).toBeVisible();
+      await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
       await page.goBack();
       await expect(sheet).toBeHidden();
       await expect(needs(page)).toHaveCount(3);

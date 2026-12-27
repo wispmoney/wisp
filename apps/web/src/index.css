@@ -376,6 +376,10 @@
   --cents-scale: 0.68;
   --text-cents: calc(var(--cents-scale) * 1em);
   --text-cents--letter-spacing: -0.05em;
+  --text-step-count: clamp(1.5rem, 8vw, 2rem);
+  --text-step-count--line-height: 1;
+  --text-step-count--letter-spacing: -0.05em;
+  --text-step-count--font-weight: 500;
   --text-step-title: clamp(2.06rem, 9.3vw, 2.85rem);
   --text-step-title--line-height: 1.07;
   --text-step-title--letter-spacing: -0.052em;
@@ -731,6 +735,7 @@
   --spacing-option-glyph: 24px;
   --spacing-choice: 51px;
   --spacing-short-value: 2.4em;
+  --spacing-count: 5.5rem;
   --spacing-choice-lines: max(
     var(--spacing-choice),
     1.5 * var(--text-choice) + 1.35 * var(--text-detail) + --spacing(3)
@@ -825,6 +830,7 @@
   --spacing-way-mark: 44px;
   --spacing-way: 78px;
   --spacing-step-top: 58px;
+  --spacing-step-foot: max(96px, var(--page-foot, 0px) + 12px);
   --spacing-step-quiet: calc(
     max(var(--spacing-link), 1.5 * var(--text-link)) + 6px + max(env(safe-area-inset-bottom), 8px)
   );
@@ -879,6 +885,7 @@
   --spacing-message: 24rem;
   --spacing-step-side: 36px;
   --spacing-step-columns: 1056px;
+  --spacing-drop-area: 190px;
   --spacing-step-column: 506px;
   --spacing-step-start: clamp(92px, 13svh, 126px);
   --spacing-step-kicker: calc(var(--text-fold--line-height) * var(--text-fold) + --spacing(3));
@@ -949,7 +956,7 @@
   --press-scale: 0.97;
   --dock-small: 0.9;
   --press-opacity: 1;
-  --press-opacity-negative: 1;
+  --press-opacity-readable: 1;
 
   @keyframes arrive {
     from {
@@ -1139,6 +1146,23 @@
   min-height: 100dvh;
   max-width: calc(var(--spacing-step-column) + 2 * var(--spacing-edge));
   padding: env(safe-area-inset-top) var(--spacing-edge) 0;
+  &:has([data-fills-page]) {
+    height: 100dvh;
+    & :is(:has([data-fills-page]), [data-fills-page]) {
+      display: flex;
+      flex: 1 1 0;
+      flex-direction: column;
+      min-height: 0;
+    }
+    & > * > .step-columns {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      padding-bottom: 12px;
+    }
+    & .step-body {
+      align-self: stretch;
+    }
+  }
   @media (width >= 1000px) {
     max-width: calc(var(--spacing-step-columns) + 2 * var(--spacing-step-side));
     padding-inline: var(--spacing-step-side);
@@ -1221,6 +1245,23 @@
   }
 }
 
+@utility list-room {
+  min-width: 0;
+  &:not([data-fills-page]) .list-room-view {
+    overflow: visible !important;
+  }
+  &[data-fills-page] > .list-room-area {
+    flex: 1;
+    min-height: 0;
+    max-height: var(--list-room);
+    margin-inline: calc(var(--spacing-past-pinned) * -1);
+  }
+  &[data-fills-page] .list-room-view {
+    padding-inline: var(--spacing-past-pinned);
+    scroll-padding-block: var(--spacing-focus-room);
+  }
+}
+
 @utility step-foot {
   position: sticky;
   bottom: env(safe-area-inset-bottom);
@@ -1232,6 +1273,10 @@
   margin-top: auto;
   padding: 20px 0 10px;
   background: linear-gradient(transparent, var(--color-paper) 16px);
+  & > :is(button, a) {
+    text-align: center;
+    text-wrap: balance;
+  }
   &::after {
     position: absolute;
     inset: 100% 0 auto;
@@ -1260,6 +1305,10 @@
   display: flex;
   justify-content: center;
   padding: 6px 0 max(env(safe-area-inset-bottom), 8px);
+  & > :is(button, a) {
+    text-align: center;
+    text-wrap: balance;
+  }
   @media (width >= 1000px) {
     position: sticky;
     bottom: 0;
@@ -2798,7 +2847,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --focus-width: 2px;
       --press-scale: 1;
       --press-opacity: 0.8;
-      --press-opacity-negative: 0.85;
+      --press-opacity-readable: 0.85;
     }
   }
   @media (width >= 1000px) and (pointer: coarse) {
@@ -2897,7 +2946,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
   @media (width < 1000px) and (prefers-reduced-motion: reduce) {
     :root {
       --press-opacity: 0.9;
-      --press-opacity-negative: 0.9;
+      --press-opacity-readable: 0.9;
     }
   }
 }

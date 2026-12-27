@@ -81,7 +81,7 @@ function Setup({settings}: {settings: ReportingCurrency}) {
             value={selected}
             options={currencyOptions(settings)}
             search={SEARCH}
-            disabled={isPending}
+            busy={isPending}
             onOpenChange={(open) => {
               if (open) setPicked((before) => before ?? {value: selected});
             }}

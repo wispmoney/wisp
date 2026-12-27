@@ -2,6 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {RecurringContinuationUpdate, ScopedRecurringSeriesLists} from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
+import {mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
@@ -754,3 +755,38 @@ for (const locale of ['en-GB', 'de-DE']) {
     });
   });
 }
+
+test.describe('a bill waiting for its bank', () => {
+  test.use({storageState: {cookies: [], origins: []}});
+
+  for (const width of [320, 390, 1000])
+    test(`at ${width}px with 150% text, the facts of a bill waiting for its bank stay where their grey lines were`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+      await mockRecurringPage(page, worstCaseRecurring(), 'Example Bank');
+      const release = await holdRequests(page, '**/bank-connections/coverage?**');
+      await page.goto('/upcoming');
+      await atLargeText(page, async () => {
+        await row(page, 'ExampleWasserversorgungs').first().getByRole('button').click();
+        const labels = detail(page)
+          .getByRole('status', {name: 'Loading details'})
+          .locator('dl dt')
+          .filter({visible: true});
+        const tops = (all: Locator) =>
+          all.evaluateAll((every) => every.map((one) => one.getBoundingClientRect().top));
+        let waiting;
+        try {
+          await expect(labels.first()).toBeAttached();
+          await animationsSettled(detail(page));
+          waiting = await tops(labels);
+        } finally {
+          release();
+        }
+        await expect(cancelSwitch(page)).toBeVisible();
+        const shown = await tops(properties(page).locator('dt'));
+        expect(layoutShifts(waiting, shown)).toEqual([]);
+      });
+    });
+});

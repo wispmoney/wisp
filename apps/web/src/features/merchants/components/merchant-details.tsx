@@ -9,7 +9,7 @@ import {Figure} from '@/components/core/figure';
 import {Fold} from '@/components/core/fold';
 import {SteadyIdentity, SteadyIdentityBones} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
-import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/property-row';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
 import {StepMovement} from '@/components/core/step-movement';
@@ -31,7 +31,7 @@ import {merchantQueryOptions} from '../api/use-get-merchant';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
 import {type MerchantPeriodsRead, useMerchantPeriods} from '../hooks/use-merchant-periods';
 import {useLeaveMerchant, useMerchantPlace} from '../hooks/use-merchant-place';
-import {merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
+import {FIRST_FACTS, merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
 import {countLabel} from '../utils/merchant-format';
 import type {MerchantInterval} from '../utils/merchant-periods';
 import {MerchantOverTime, MerchantPeriodsTable} from './merchant-over-time';
@@ -86,13 +86,12 @@ export function MerchantDetails({
           <MerchantTotal merchant={merchant} picked={periods.picked} />
           {facts.length > 0 && (
             <PropertyGroup data-facts=''>
-              {facts.map(({label, value, isIncome}) => (
-                <PropertyRow
+              {facts.map(({label, value, longest, isIncome}) => (
+                <SteadyPropertyRow
                   key={label}
                   label={label}
-                  value={
-                    <span className={cn('tabular-nums', isIncome && 'text-positive')}>{value}</span>
-                  }
+                  longest={longest && <FactValue>{longest}</FactValue>}
+                  value={<FactValue isIncome={isIncome}>{value}</FactValue>}
                 />
               ))}
             </PropertyGroup>
@@ -121,6 +120,10 @@ export function MerchantDetails({
       )}
     </StepMovement>
   );
+}
+
+function FactValue({isIncome = false, children}: {isIncome?: boolean; children: string}) {
+  return <span className={cn('tabular-nums', isIncome && 'text-positive')}>{children}</span>;
 }
 
 function MerchantTotal({
@@ -211,8 +214,13 @@ function MerchantBones() {
       <div aria-hidden>
         <SteadyIdentityBones />
         <PropertyGroup>
-          {['w-16', 'w-20', 'w-24', 'w-28'].map((width) => (
-            <PropertyRow key={width} loading label={<WordBone className={width} />} />
+          {Object.entries(FIRST_FACTS).map(([label, longest]) => (
+            <SteadyPropertyRow
+              key={label}
+              loading
+              label={label}
+              longest={<FactValue>{longest}</FactValue>}
+            />
           ))}
         </PropertyGroup>
         <PropertyGroup title={<WordBone className='w-24' />}>

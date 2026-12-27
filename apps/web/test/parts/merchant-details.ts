@@ -17,7 +17,7 @@ export function merchantDetails(root: Locator) {
     total: identity.getByRole('paragraph'),
     figure: identity.getByRole('paragraph').locator(':scope > *'),
     caption: identity.getByText(/^(Spent|Received|Refunded|Not in totals|No data)\b/),
-    facts: facts.locator('dl'),
+    facts: facts.locator('dl').filter({visible: true}),
     factLabels: facts.getByRole('term'),
     factValues: facts.getByRole('definition'),
     foldNames: root.getByRole('button', {name: / names on your statements$/}),

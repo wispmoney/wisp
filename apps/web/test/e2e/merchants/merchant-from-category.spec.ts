@@ -145,7 +145,7 @@ test('a merchant opened by its link is there at once, and closing it stays on th
   await expect(merchantRow(page)).toBeFocused();
 });
 
-for (const width of [390, 1000]) {
+for (const width of [320, 390, 1000]) {
   test(`at ${width}px with 150% text nothing in the merchant moves while its parts load`, async ({
     page,
   }) => {
@@ -160,7 +160,7 @@ for (const width of [390, 1000]) {
     await atLargeText(page, async () => {
       await merchantRow(page).click();
       const details = merchantPanel(page);
-      const labels = details.root.locator('[data-facts] dt, dl dt');
+      const labels = details.root.locator('dl dt').filter({visible: true});
       try {
         await expect(details.root.getByRole('status', {name: 'Loading merchant'})).toBeVisible();
         await animationsSettled(details.root);

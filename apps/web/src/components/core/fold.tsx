@@ -43,14 +43,21 @@ export function Fold({
   name,
   title,
   value,
+  shown,
+  onShownChange,
   children,
 }: {
   name?: string;
   title: ReactNode;
   value?: ReactNode;
   children: ReactNode;
-}) {
-  const [open, toggle] = useFold(name);
+} & (
+  | {shown: boolean; onShownChange: (shown: boolean) => void}
+  | {shown?: undefined; onShownChange?: undefined}
+)) {
+  const [ownOpen, toggleOwn] = useFold(name);
+  const open = shown ?? ownOpen;
+  const toggle = onShownChange ? () => onShownChange(!open) : toggleOwn;
   const contentId = useId();
   return (
     <>

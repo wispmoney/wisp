@@ -607,6 +607,11 @@ export function Catalogue() {
               Show 6 transactions
             </Button>
           </Specimen>
+          <Specimen state='Locked, keeps the focus'>
+            <Button locked data-sample='primary-locked'>
+              Show 6 transactions
+            </Button>
+          </Specimen>
           <Specimen state='Long label in a narrow place, a count, and why it is off'>
             <div className='@container flex w-60 flex-col gap-2'>
               <Button data-sample='primary-long' labelLook='long'>
@@ -680,6 +685,11 @@ export function Catalogue() {
               Delete account
             </Button>
           </Specimen>
+          <Specimen state='Locked, keeps the focus'>
+            <Button locked data-sample='negative-locked' variant='negative'>
+              Delete account
+            </Button>
+          </Specimen>
           <Specimen state='Disabled'>
             <Button data-sample='negative-disabled' disabled variant='negative'>
               Delete account
@@ -689,6 +699,11 @@ export function Catalogue() {
 
         <h3 className='pt-8 pb-3 font-text text-row'>Soft</h3>
         <Specimens>
+          <Specimen state='Locked, keeps the focus'>
+            <Button locked data-sample='soft-locked' variant='soft'>
+              1 – 18 Jun
+            </Button>
+          </Specimen>
           <Specimen state='Default'>
             <Button data-sample='soft' variant='soft' trailingIcon={<ChevronDown />}>
               1 – 18 Jun

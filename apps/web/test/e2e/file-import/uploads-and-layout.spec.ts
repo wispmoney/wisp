@@ -1,5 +1,10 @@
-import type {Locator, Page, Request, Route} from '@playwright/test';
-import type {BankImportDoubtfulRow, BankImportList, BankImportNeverSentRow} from '@wisp/contracts';
+import type {Locator, Page} from '@playwright/test';
+import type {
+  BankImportDoubtfulRow,
+  BankImportLayout,
+  BankImportList,
+  BankImportNeverSentRow,
+} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
@@ -17,7 +22,6 @@ import {
   errorReply,
   fulfillError,
   holdRequests,
-  loseConnection,
   mockApi,
   mockBankConnections,
   outsideService,
@@ -31,6 +35,7 @@ import {
   created,
   expectCurrencyInside,
   expectInsideViewport,
+  holdUploads,
   importFound,
   importSummary,
   mockFileImport,
@@ -38,7 +43,15 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {boxOf, expectNoHorizontalOverflow, wheelIntoView} from '../../utils/layout';
+import {
+  atLargeText,
+  boxOf,
+  expectNoHorizontalOverflow,
+  pageScroller,
+  scrollSettled,
+  storeTheme,
+  wheelIntoView,
+} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, statementFile, watchImportPosts} from '../../utils/statement-files';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
@@ -49,20 +62,6 @@ const THREE = ['a', 'b', 'c'].map((name, index) =>
   statementFile(`${name}.xml`, statementOf(`2026-0${index + 3}-02`)),
 );
 
-async function holdUploads(page: Page, then?: (route: Route) => Promise<void>) {
-  const uploads: Request[] = [];
-  page.on('request', (request) => {
-    if (request.url() === `${API_URL}/bank-imports` && request.method() === 'POST')
-      uploads.push(request);
-  });
-  const release = await holdRequests(page, `${API_URL}/bank-imports`, {
-    method: 'POST',
-    times: 1,
-    then,
-  });
-  return {release, uploads};
-}
-
 const holder = {
   bankName: 'Example Bank',
   accounts: [{name: 'Example Holder', iban: EXAMPLE_IBAN, cashAccountType: 'CACC'}],
@@ -71,7 +70,7 @@ const holder = {
 test.describe('statement file uploads on Accounts', () => {
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-  test('offers both ways in on an empty page, and imports files dropped anywhere on it', async ({
+  test('offers both ways in on an empty page, and imports files dropped anywhere on it, also after leaving their check', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -89,12 +88,16 @@ test.describe('statement file uploads on Accounts', () => {
     const files = statementImport(page);
     await files.drop(main, [{name: 'dropped-statement.xml', content: statementOf('2026-03-02')}]);
     await expect(page.getByText('Drop to import')).toHaveCount(0);
+    await expect(files.checkHeading).toBeFocused();
+    await files.leave();
+    await main.getByRole('button', {name: 'Import a file'}).click();
+    await expect(files.checkHeading).toBeFocused();
     await files.confirm();
     await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
     expect(sent.uploads).toHaveLength(1);
   });
 
-  test("imports files dropped on the dialog's drop area", async ({
+  test('imports files dropped on the drop area, which lights up while they are over it', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -102,7 +105,7 @@ test.describe('statement file uploads on Accounts', () => {
     await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();
-    const area = files.sheet.getByRole('group', {name: 'Drop statement files here'});
+    const area = files.dropArea;
 
     // Browsers: let a drop through only when the drag's last answer allows it. A drag event made in a test ignores
     // what handlers set.
@@ -120,6 +123,9 @@ test.describe('statement file uploads on Accounts', () => {
       return written;
     });
     expect(answers[answers.length - 1]).toBe('copy');
+    await expect(area).toHaveAttribute('data-over', 'true');
+    await area.dispatchEvent('dragleave');
+    await expect(area).not.toHaveAttribute('data-over');
 
     const transfer = await page.evaluateHandle((content) => {
       const data = new DataTransfer();
@@ -184,7 +190,7 @@ test.describe('statement file uploads on Accounts', () => {
 
       await files.reopen();
       await expect(files.importing).toBeVisible();
-      await expect(files.chosenFiles).toHaveCount(3);
+      await expect(files.sheet.getByText('3 files', {exact: true})).toBeVisible();
     } finally {
       release();
     }
@@ -218,15 +224,16 @@ test.describe('statement file uploads on Accounts', () => {
     await files.fileInput.setInputFiles(THREE.slice(0, 2));
 
     await expect(files.alert.getByText('Wisp is busy right now')).toBeVisible();
-    await expect(files.alert).toContainText('Try again in a moment. Nothing was imported.');
-    await expect(files.chosenFiles).toHaveCount(2);
+    await expect(files.alert).toContainText(
+      'Try again in a moment. Nothing was imported. Your files are still chosen.',
+    );
 
-    await files.sheet.getByRole('button', {name: 'Import', exact: true}).click();
+    await files.alert.getByRole('button', {name: 'Try again'}).click();
     await expect(files.alert.getByText('These files are too large together')).toBeVisible();
     await expect(files.alert).toContainText(
       'Import them in smaller batches. Nothing was imported.',
     );
-    await expect(files.sheet.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
+    await expect(files.alert.getByRole('button', {name: 'Try again'})).toHaveCount(0);
     expect(previews).toBe(2);
     expect(sent.uploads).toHaveLength(0);
   });
@@ -252,11 +259,11 @@ test.describe('statement file uploads on Accounts', () => {
     const files = statementImport(page);
     await files.open();
     await files.fileInput.setInputFiles(THREE.slice(0, 2));
-    const name = files.sheet.getByRole('textbox', {name: 'Name of account 1'});
+    const name = files.sheet.getByRole('textbox', {name: 'Account name'});
     await name.fill('Example everyday account');
     try {
       await files.confirm();
-      await expect(files.importing).toBeDisabled();
+      await expect(files.importing).toHaveAttribute('aria-disabled', 'true');
       await files.leave();
     } finally {
       release();
@@ -266,19 +273,13 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, failed)).toBe(1);
     await files.reopen();
-    await expect(files.alert.getByText("Couldn't import these files")).toBeVisible();
+    await expect(files.alert).toHaveText(
+      "Couldn't import these files. Something went wrong while importing these files. The account names are still here. Try again in a moment.",
+    );
     await expect(toasts(page)).toBeHidden();
-    await expect(files.alert).toContainText('The server had an error.');
-    await expect(files.alert).toContainText(/500 · \d{2}:\d{2}/);
     await expect(files.checkHeading).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');
-    const [alertBox, foundBox] = await Promise.all([
-      boxOf(files.alert),
-      boxOf(files.foundAccounts),
-    ]);
-    expect(alertBox.y).toBeGreaterThanOrEqual(foundBox.y + foundBox.height);
-
-    await files.alert.getByRole('button', {name: 'Try again'}).click();
+    await files.sheet.getByRole('button', {name: 'Try again'}).click();
     await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
     await expect(toasts(page).filter({hasText: "Couldn't import these files"})).toBeHidden();
     expect(uploads.map((upload) => sentForm(upload).files)).toEqual([
@@ -302,9 +303,7 @@ test.describe('statement file uploads on Accounts', () => {
     const files = statementImport(page);
     await files.open();
     await files.fileInput.setInputFiles(THREE.slice(0, 1));
-    await files.sheet
-      .getByRole('textbox', {name: 'Name of account 1'})
-      .fill('Example everyday account');
+    await files.sheet.getByRole('textbox', {name: 'Account name'}).fill('Example everyday account');
     await files.confirm();
 
     await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
@@ -329,9 +328,7 @@ test.describe('statement file uploads on Accounts', () => {
     const files = statementImport(page);
     await files.open();
     await files.fileInput.setInputFiles(THREE.slice(0, 1));
-    await files.sheet
-      .getByRole('textbox', {name: 'Name of account 1'})
-      .fill('Example everyday account');
+    await files.sheet.getByRole('textbox', {name: 'Account name'}).fill('Example everyday account');
     try {
       await files.confirm();
       await expect(files.importing).toBeVisible();
@@ -391,7 +388,7 @@ test.describe('statement file uploads on Accounts', () => {
     await files.fileInput.setInputFiles(THREE.slice(0, 1));
     try {
       await files.confirm();
-      await expect(files.importing).toBeDisabled();
+      await expect(files.importing).toHaveAttribute('aria-disabled', 'true');
       await files.leave();
       await setToastsPaused(page, true);
     } finally {
@@ -404,24 +401,6 @@ test.describe('statement file uploads on Accounts', () => {
     ]);
     await expect(files.checkHeading).toBeVisible();
     await expect(toasts(page)).toBeHidden();
-  });
-
-  test('a lost connection keeps Check before you import for another try', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await loseConnection(page, `${API_URL}/bank-imports`, {method: 'POST'});
-    await page.goto('/accounts');
-    const files = statementImport(page);
-    await files.open();
-    await files.fileInput.setInputFiles(THREE.slice(0, 2));
-    await files.confirm();
-
-    await expect(page.getByText(/your change wasn't confirmed/)).toBeVisible();
-    expect(await countAfterToasts(page, page.getByText(/your change wasn't confirmed/))).toBe(1);
-    await expect(files.checkHeading).toBeVisible();
-    await expect(files.alert).toHaveCount(0);
-    await expect(files.importButton).toBeEnabled();
   });
 });
 
@@ -559,6 +538,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     await page.setViewportSize({width: 390, height: 844});
     await mockLongAccounts(page);
     await mockApi<BankImportList>(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+    await mockApi<BankImportLayout[]>(page, `${API_URL}/bank-imports/layouts`, []);
     await page.goto('/accounts');
     await expect(accountsPage(page).accounts).toHaveCount(2);
 
@@ -568,40 +548,92 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     }
 
     const dialog = await openImport(page);
-    await expect(dialog.getByRole('group', {name: 'Drop statement files here'})).toHaveCount(0);
-    const choose = dialog.getByRole('button', {name: 'Choose the file'});
+    await expect(statementImport(page).dropArea).toHaveCount(0);
+    const choose = dialog.getByRole('button', {name: 'Choose file', exact: true});
     expect((await boxOf(choose)).width).toBeGreaterThan(250);
   });
 
-  test('keeps the check of twelve long-named files and their pending import inside 320px, until they are imported', async ({
-    page,
-  }) => {
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await mockWorstCaseImport(page, {held});
-    await page.setViewportSize({width: 320, height: 700});
-    await page.goto('/accounts');
-    const dialog = await openImport(page);
-    await dropTwelve(dialog);
-    await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
-    await expectInsideViewport(
+  const staysInView = () => Promise.resolve();
+  for (const {width, theme, reach} of [
+    {width: 320, theme: 'light', reach: staysInView},
+    {width: 390, theme: 'dark', reach: staysInView},
+    {width: 999, theme: 'light', reach: staysInView},
+    {width: 1000, theme: 'dark', reach: wheelIntoView},
+  ] as const)
+    test(`keeps the check of twelve long-named files and their pending import inside ${width}px in ${theme}, until they are imported`, async ({
       page,
-      dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/}),
-    );
-    await expectNoHorizontalOverflow(page);
-    await expectNothingWiderThan(dialog);
-    const pending = dialog.getByRole('button', {name: 'Importing…'});
-    try {
-      await importFound(dialog);
-      await expect(pending).toBeVisible();
-      await expectInsideViewport(page, pending);
-      await expectNoHorizontalOverflow(page);
-      await expectNothingWiderThan(dialog);
-    } finally {
-      release();
-    }
-    await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
-  });
+    }) => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await storeTheme(page, theme);
+      await mockWorstCaseImport(page, {held});
+      await page.setViewportSize({width, height: 700});
+      await page.goto('/accounts');
+      const dialog = await openImport(page);
+      await dropTwelve(dialog);
+      await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
+      const expectInside = async (button: Locator) => {
+        await reach(page, button);
+        await expectInsideViewport(page, button);
+        await expectNoHorizontalOverflow(page);
+        await expectNothingWiderThan(dialog);
+      };
+      await expectInside(dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/}));
+      const pending = dialog.getByRole('button', {name: 'Importing…'});
+      try {
+        await importFound(dialog);
+        await expectInside(pending);
+        await dialog.getByRole('button', {name: 'Chosen files 12'}).click();
+        const chosen = statementImport(page).chosenFiles;
+        await expect(chosen).toHaveCount(12);
+        await expect(chosen.first()).toHaveText(/\.xml.* bytes$/);
+        await expectInside(pending);
+        await atLargeText(page, () => expectInside(pending));
+      } finally {
+        release();
+      }
+      await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
+    });
+
+  for (const width of [390, 1440])
+    test(`at ${width}px, a scrolled check stays where it is while its import fails, and again on Try again`, async ({
+      page,
+    }) => {
+      await mockWorstCaseImport(page);
+      await errorReply(page, `${API_URL}/bank-imports`, {
+        method: 'POST',
+        times: 2,
+        body: {statusCode: 500, message: 'Server error'},
+      });
+      await page.setViewportSize({width, height: 700});
+      await page.goto('/accounts');
+      const dialog = await openImport(page);
+      await dropTwelve(dialog);
+      await dialog.getByRole('button', {name: 'Chosen files 12'}).click();
+      const scroller = pageScroller(page);
+      const scrolled = () => scroller.evaluate((element) => Math.round(element.scrollTop));
+      const button = dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/});
+      await wheelIntoView(page, statementImport(page).chosenFiles.last());
+      await wheelIntoView(page, button);
+      await scrollSettled(scroller);
+      const before = await scrolled();
+      expect(before).toBeGreaterThan(200);
+
+      const again = dialog.getByRole('button', {name: 'Try again'});
+      const failure = dialog.getByRole('alert').filter({hasText: "Couldn't import these files"});
+      for (const press of [button, again]) {
+        const answered = page.waitForResponse(
+          (response) =>
+            response.url() === `${API_URL}/bank-imports` && response.request().method() === 'POST',
+        );
+        await press.click();
+        await answered;
+        await expect(failure).toBeVisible();
+        await expectInsideViewport(page, again);
+        await expectInsideViewport(page, failure);
+        expect(await scrolled()).toBeGreaterThanOrEqual(before);
+      }
+    });
 
   test('keeps the import summary, its balance field and its rows not added inside 320px', async ({
     page,

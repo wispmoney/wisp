@@ -31,7 +31,12 @@ import {
   SteadyIdentityBones,
 } from '@/components/core/identity';
 import {Mark} from '@/components/core/mark';
-import {PropertyControl, PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {
+  PropertyControl,
+  PropertyGroup,
+  PropertyRow,
+  SteadyPropertyRow,
+} from '@/components/core/property-row';
 import {Row, RowLink, RuledRowBones} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {StateBlock} from '@/components/core/state-block';
@@ -53,8 +58,6 @@ const OUT_OF_REACH = new NetworkError();
 const REFUSED = new HttpError(500, 'Internal Server Error');
 const shownTheme = () => new URLSearchParams(location.search).get('theme') ?? 'light';
 const OFFLINE = {error: null, retry: waits};
-const openFold = (sample: HTMLElement | null) =>
-  sample?.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();
 
 function NameRow() {
   const [name, setName] = useState('Example Person');
@@ -127,6 +130,16 @@ function PropertyRows() {
             }
           />
           <NameRow />
+        </PropertyGroup>
+      </Specimen>
+      <Specimen state='A fact that keeps the height of its longest value while it loads'>
+        <PropertyGroup>
+          <div data-sample='property-steady'>
+            <SteadyPropertyRow label='How often' value='About weekly' longest='About 3× a month' />
+          </div>
+          <div data-sample='property-steady-loading'>
+            <SteadyPropertyRow loading label='How often' longest='About 3× a month' />
+          </div>
         </PropertyGroup>
       </Specimen>
       <Specimen state='Hover, focus, pressed, waiting'>
@@ -223,8 +236,8 @@ function PropertyRows() {
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
         </div>
-        <div data-sample='fold-open' ref={openFold}>
-          <Fold title='Payment details'>
+        <div data-sample='fold-open'>
+          <Fold shown onShownChange={nothing} title='Payment details'>
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
         </div>

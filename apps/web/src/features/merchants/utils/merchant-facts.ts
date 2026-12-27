@@ -7,7 +7,21 @@ import {countLabel, formatFrequency, merchantSummary} from './merchant-format';
 
 const FEWEST_FOR_CHART = 3;
 
-export type MerchantFact = {label: string; value: string; isIncome?: boolean};
+const LONGEST_DATE = formatBankTransactionDate('2026-09-30');
+export const FIRST_FACTS = {
+  Average: formatMoney('8888.88', 'EUR'),
+  'How often': 'About 8× a month',
+  'First payment': LONGEST_DATE,
+  'Latest payment': LONGEST_DATE,
+};
+const LONGEST: Record<string, string> = FIRST_FACTS;
+
+export type MerchantFact = {
+  label: string;
+  value: string;
+  longest?: string;
+  isIncome?: boolean;
+};
 export type MerchantTotal = {text: string; isIncome: boolean; caption: string; scope: string};
 
 export function merchantTotal(merchant: MerchantGroup): MerchantTotal {
@@ -65,7 +79,9 @@ export function merchantFacts(merchant: MerchantGroup): MerchantFact[] {
         value: `${countLabel(notInTotals, 'transaction')}${isOnlyUnconverted ? ' without a converted amount' : ''}`,
       },
   ];
-  return facts.filter((fact) => fact !== false);
+  return facts
+    .filter((fact) => fact !== false)
+    .map((fact) => ({...fact, longest: LONGEST[fact.label]}));
 }
 
 export function statementNames(merchant: MerchantGroup) {

@@ -11,7 +11,7 @@ import {GivesWay} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Identity} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
-import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/property-row';
 import {RowBones} from '@/components/core/row-bones';
 import {Switch} from '@/components/core/switch';
 import {FIRST_PANEL_ROWS, type PanelPaymentsRead} from '@/features/banking/api/use-panel-payments';
@@ -153,7 +153,7 @@ export function RecurringSeriesDetail({
       )}
       <PriceHistory series={series} />
       {awaited.isLoading && isWaiting(series, asOf) ? (
-        <DetailBones />
+        <DetailBones series={series} baseCurrency={baseCurrency} asOf={asOf} awaited={awaited} />
       ) : (
         <>
           <SeriesFacts
@@ -316,14 +316,12 @@ function PriceHistory({series}: {series: RecurringSeries}) {
   );
 }
 
-function DetailBones() {
+function DetailBones(facts: FactsProps) {
   return (
     <div role='status' aria-label='Loading details'>
       <div aria-hidden>
         <PropertyGroup>
-          {['w-20', 'w-12', 'w-16', 'w-20'].map((width, index) => (
-            <PropertyRow key={index} loading label={<WordBone className={width} />} />
-          ))}
+          <FactRows {...facts} loading />
         </PropertyGroup>
         <PropertyGroup>
           {['w-48', 'w-32'].map((width) => (
@@ -358,20 +356,27 @@ function SeriesFacts({opened, ...now}: FactsProps & {opened: RecurringSeries}) {
   );
 }
 
-function FactRows({series, baseCurrency, asOf, awaited}: FactsProps) {
+function FactRows({
+  series,
+  baseCurrency,
+  asOf,
+  awaited,
+  loading = false,
+}: FactsProps & {loading?: boolean}) {
   const {currency, typicalAmount, monthlyEquivalent, flags} = series;
   const isVariable = series.amountKind === 'VARIABLE';
   const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
   return (
     <>
-      <WhenDue series={series} asOf={asOf} awaited={awaited} />
+      <WhenDue series={series} asOf={asOf} awaited={awaited} loading={loading} />
       {isVariable ? (
-        <PropertyRow label='Usually' value={formatWholeMoney(typicalAmount, currency)} />
+        <Fact loading={loading} label='Usually' value={formatWholeMoney(typicalAmount, currency)} />
       ) : (
-        <PropertyRow label={price} value={formatMoney(typicalAmount, currency)} />
+        <Fact loading={loading} label={price} value={formatMoney(typicalAmount, currency)} />
       )}
       {flags.includes('HIGHER_THAN_USUAL') && (
-        <PropertyRow
+        <Fact
+          loading={loading}
           label='Latest payment'
           value={
             <span className={RISE[riseTone(series)]}>
@@ -381,12 +386,14 @@ function FactRows({series, baseCurrency, asOf, awaited}: FactsProps) {
         />
       )}
       {monthlyEquivalent !== null && (
-        <PropertyRow
+        <Fact
+          loading={loading}
           label='Per year'
           value={`${isVariable ? 'about ' : ''}${formatWholeMoney(Number(monthlyEquivalent) * 12, baseCurrency)}`}
         />
       )}
-      <PropertyRow
+      <Fact
+        loading={loading}
         label='Payments'
         value={
           <>
@@ -399,13 +406,33 @@ function FactRows({series, baseCurrency, asOf, awaited}: FactsProps) {
   );
 }
 
-function WhenDue({series, asOf, awaited}: Omit<FactsProps, 'baseCurrency'>) {
+const A_BANK = 'Example Bank';
+
+function Fact({label, value, loading}: {label: string; value: ReactNode; loading: boolean}) {
+  return (
+    <SteadyPropertyRow
+      label={label}
+      value={value}
+      longest={loading ? value : undefined}
+      loading={loading}
+    />
+  );
+}
+
+function WhenDue({
+  series,
+  asOf,
+  awaited,
+  loading,
+}: Omit<FactsProps, 'baseCurrency'> & {loading: boolean}) {
   const {nextExpectedDate: date, lastDate, status, flags} = series;
   const relative = formatRelativeDays(date, asOf);
-  if (status === 'ENDED') return <PropertyRow label='Latest payment' value={weekday(lastDate)} />;
+  if (status === 'ENDED')
+    return <Fact loading={loading} label='Latest payment' value={weekday(lastDate)} />;
   if (flags.includes('LATE'))
     return (
-      <PropertyRow
+      <Fact
+        loading={loading}
         label='Expected'
         value={
           <span className='text-attention'>
@@ -415,9 +442,12 @@ function WhenDue({series, asOf, awaited}: Omit<FactsProps, 'baseCurrency'>) {
       />
     );
   if (isWaiting(series, asOf)) {
-    const banks = awaited.of({id: series.key, series, date, kind: 'coming', cents: null});
+    const banks = loading
+      ? [A_BANK]
+      : awaited.of({id: series.key, series, date, kind: 'coming', cents: null});
     return (
-      <PropertyRow
+      <Fact
+        loading={loading}
         label='Expected'
         value={
           <>
@@ -431,7 +461,8 @@ function WhenDue({series, asOf, awaited}: Omit<FactsProps, 'baseCurrency'>) {
     );
   }
   return (
-    <PropertyRow
+    <Fact
+      loading={loading}
       label='Next payment'
       value={
         <>

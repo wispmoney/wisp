@@ -3,6 +3,7 @@ import {ChevronDown, ChevronRight} from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -18,6 +19,7 @@ import {CHOICE, ChoiceBones, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './
 import {FailedLoad} from './failed-load';
 import {SearchField} from './field';
 import type {FailureInPlace} from './gives-way';
+import {ListRoom} from './list-room';
 import {Mark} from './mark';
 
 export type SearchItem = {
@@ -82,6 +84,7 @@ type Shared = {
   clearable?: boolean;
   folded?: Folded;
   leadsOn?: boolean;
+  ownScroll?: {startsOverWith?: string; placeRef?: RefObject<number>; note?: ReactNode};
 };
 
 type SearchListProps = Shared &
@@ -97,7 +100,7 @@ type SearchListProps = Shared &
 
 export function SearchList(props: SearchListProps) {
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {clearable = false, folded, leadsOn = false, answer} = props;
+  const {clearable = false, folded, leadsOn = false, answer, ownScroll} = props;
   const [fills] = useState(Boolean(answer?.pending || answer?.searches));
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -156,7 +159,7 @@ export function SearchList(props: SearchListProps) {
         })}
         className={cn(
           CHOICE,
-          'scroll-mt-[calc(var(--spacing-search-room)+var(--above-search,0px))] whole:scroll-mt-0',
+          'scroll-mt-[calc(var(--spacing-search-room)+var(--above-search,0px))] in-data-fills-page:scroll-mt-0 whole:scroll-mt-0',
           locked === 'off' && 'opacity-50',
         )}
       >
@@ -164,15 +167,13 @@ export function SearchList(props: SearchListProps) {
           mark={item.mark}
           checked={checked}
           cut={leadsOn}
+          note={item.note}
           failure={
             saves && {text: isSaved ? saves.failure.text : undefined, room: saves.failure.room}
           }
         >
           {item.label}
         </ChoiceLabel>
-        {item.note !== undefined && (
-          <span className='shrink-0 text-detail text-ink-quiet tabular-nums'>{item.note}</span>
-        )}
         {leadsOn && (
           <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
         )}
@@ -182,6 +183,19 @@ export function SearchList(props: SearchListProps) {
       </Combobox.Item>
     );
   };
+  const inRoom = (options: ReactNode) =>
+    ownScroll ? (
+      <ListRoom
+        label={label}
+        startsOverWith={ownScroll.startsOverWith}
+        placeRef={ownScroll.placeRef}
+      >
+        {ownScroll.note}
+        {options}
+      </ListRoom>
+    ) : (
+      options
+    );
   if (folded && !folded.open)
     return (
       <div className={PINNED}>
@@ -270,24 +284,26 @@ export function SearchList(props: SearchListProps) {
             {typeof empty === 'string' ? empty : empty(query.trim())}
           </Combobox.Empty>
         )}
-        <Combobox.List
-          aria-label={label}
-          className={cn(
-            'outline-none',
-            wasFolded && 'transition-opacity duration-change motion-safe:starting:opacity-0',
-          )}
-        >
-          {groups
-            ? ({value: name, items}: ItemGroup) => (
-                <Combobox.Group key={name} items={items}>
-                  <Combobox.GroupLabel className='pt-3 pb-1 font-text text-group text-ink-quiet'>
-                    {name}
-                  </Combobox.GroupLabel>
-                  <Combobox.Collection>{option}</Combobox.Collection>
-                </Combobox.Group>
-              )
-            : option}
-        </Combobox.List>
+        {inRoom(
+          <Combobox.List
+            aria-label={label}
+            className={cn(
+              'outline-none',
+              wasFolded && 'transition-opacity duration-change motion-safe:starting:opacity-0',
+            )}
+          >
+            {groups
+              ? ({value: name, items}: ItemGroup) => (
+                  <Combobox.Group key={name} items={items}>
+                    <Combobox.GroupLabel className='pt-3 pb-1 font-text text-group text-ink-quiet'>
+                      {name}
+                    </Combobox.GroupLabel>
+                    <Combobox.Collection>{option}</Combobox.Collection>
+                  </Combobox.Group>
+                )
+              : option}
+          </Combobox.List>,
+        )}
       </div>
     </Combobox.Root>
   );
