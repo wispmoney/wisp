@@ -17,7 +17,7 @@ import {RowsPage} from './rows-page';
 import type {RowsView} from './use-file-import';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
-const FIRST_BONES = 8;
+const FIRST_BONES = 16;
 
 export function ImportedRowsStep({
   summary,

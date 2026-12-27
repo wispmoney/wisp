@@ -286,7 +286,7 @@ export function AddDataSteps({
         leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
         onClose={back ? close : undefined}
         locked={isStarting || isTellingBank}
-        quiet={<YourData />}
+        quiet={search.step !== 'rows' && <YourData />}
       >
         {shownStep()}
       </StepFrame>

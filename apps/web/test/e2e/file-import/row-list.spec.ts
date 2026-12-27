@@ -161,8 +161,9 @@ test.describe('a drop of 20,000 rows, against a mocked API', () => {
   for (const size of [
     {width: 320, height: 700},
     {width: 1000, height: 800},
+    {width: 1000, height: 500},
   ])
-    test(`at ${size.width}px its rows open, grow and are searched beside a still import button, which imports them from there`, async ({
+    test(`at ${size.width}×${size.height} its rows open, grow and are searched beside a still import button, which imports them from there`, async ({
       page,
       baseURL,
     }) => {
@@ -202,6 +203,7 @@ test.describe('a drop of 20,000 rows, against a mocked API', () => {
       const importAt = await boxOf(files.importButton);
       await wheelIntoView(page, rows.nth(49));
       await expect(rows).toHaveCount(100);
+      await expect(files.importButton).toBeInViewport({ratio: 1});
       await expectNoHorizontalOverflow(page);
       await search.fill('payment 19999');
       await expect(count).toHaveText('1 of 20,000 transactions');
