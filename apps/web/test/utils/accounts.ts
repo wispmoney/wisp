@@ -20,6 +20,7 @@ export function balanceTrend(
         id,
         balance: ((start + step * index) * rate).toFixed(2),
         ownBalance: (start + step * index).toFixed(2),
+        unknown: false,
       })),
     };
   });

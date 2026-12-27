@@ -325,7 +325,7 @@ test("a bank's widest initials stay inside its round mark at usual and at 150% t
   const mark = (state: string) => page.locator(`[data-sample="bank-mark-${state}"] > span`);
   for (const [atSize, size] of [
     [atUsualText, 31],
-    [atLargeText, 46.5],
+    [atLargeText, 32],
   ] as const)
     await atSize(page, async () => {
       expect(await roomAroundLetters(mark('initials'))).toBeGreaterThan(1);

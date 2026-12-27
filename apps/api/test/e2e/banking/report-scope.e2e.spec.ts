@@ -411,8 +411,8 @@ describe('Report scope', () => {
 				total: '1520.00',
 				unknownBalances: 0,
 				accounts: expect.arrayContaining([
-					{id: ids.current, balance: '1020.00', ownBalance: '1020.00'},
-					{id: ids.late, balance: '500.00', ownBalance: '500.00'},
+					{id: ids.current, balance: '1020.00', ownBalance: '1020.00', unknown: false},
+					{id: ids.late, balance: '500.00', ownBalance: '500.00', unknown: false},
 				]),
 			},
 		]);
