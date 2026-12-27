@@ -15,7 +15,7 @@ export function useAwaitedBanks({
   scope,
 }: {
   today: string;
-  coverage: Pick<UseQueryResult<DataCoverage>, 'data' | 'isLoading' | 'isFetched'>;
+  coverage: Pick<UseQueryResult<DataCoverage>, 'data' | 'isLoading' | 'isFetched' | 'isFetching'>;
   scope: ReportScope | undefined;
 }) {
   const names = useAccountNames();
@@ -44,5 +44,6 @@ export function useAwaitedBanks({
     [today, covered, scope, banks, names],
   );
   const isLoading = [coverage, connections].some((read) => read.isLoading && !read.isFetched);
-  return useMemo(() => ({of, isLoading}), [of, isLoading]);
+  const isReading = coverage.isFetching || connections.isFetching;
+  return useMemo(() => ({of, isLoading, isReading}), [of, isLoading, isReading]);
 }

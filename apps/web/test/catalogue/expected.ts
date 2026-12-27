@@ -29,6 +29,7 @@ export type Measured = Partial<{
   position: string;
   textDecorationLine: string;
   textAlign: string;
+  textWrapStyle: string;
   paddingRight: number;
   scrollPaddingTop: number;
   scrollPaddingBottom: number;
@@ -547,6 +548,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'primary-hover', both: {filter: 'brightness(0.93)'}},
     {sample: 'primary-press', ...PRESS},
     {sample: 'primary-disabled', both: {opacity: '0.5'}},
+    {sample: 'primary-locked', both: {opacity: '0.5'}},
+    {sample: 'soft-locked', both: {opacity: '0.5'}},
     {
       sample: 'primary-focus',
       part: '::after',
@@ -777,6 +780,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
       wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
+    {sample: 'header-expanded', ...paint('backgroundColor', TINT)},
     {sample: 'header-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
     {
       sample: 'header-busy',
@@ -1483,9 +1487,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'empty',
       part: 'p',
-      both: {height: 21.61, fontSize: 14.4},
+      both: {height: 21.61, fontSize: 14.4, textWrapStyle: 'balance'},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'page-state', part: ':scope > div > p', both: {textWrapStyle: 'balance'}},
     {sample: 'page-state', part: 'h3', both: {fontFamily: NEWSREADER, fontSize: 22.24}},
     {
       sample: 'full-page',
@@ -1578,6 +1583,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'tall-open',
       part: '[data-progress] > div',
       ...paint('backgroundColor', ACTION),
+    },
+  ],
+  'Tall layer with a side panel': [
+    {
+      sample: SHEET,
+      opener: 'tall-panel-open',
+      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 888},
+      wide: {paddingTop: 0, paddingBottom: 0, width: 181.83, height: 75.61},
     },
   ],
   'Layer that is already open': [
@@ -2048,6 +2061,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button > span',
       ...paint('color', INK_QUIET),
     },
+    {sample: 'select-text-busy', part: 'button', ...paint('color', INK_QUIET)},
     {sample: 'select-text-mark', part: 'button > :first-child', both: {width: 28, height: 21}},
     {
       sample: 'select-text',
@@ -2072,6 +2086,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'select-field-hover', part: 'svg', ...paint('color', ACTION)},
     {sample: 'select-field-press', part: 'button', ...PRESS},
     {sample: 'select-field-disabled', part: 'button', both: {opacity: '0.5'}},
+    {sample: 'select-field-busy', part: 'button', both: {opacity: '0.5'}},
     {
       sample: 'select-text-shown',
       part: '[role=alert]',
@@ -2498,6 +2513,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
+  'All recurring': [
+    {sample: 'fold-kept', part: 'button > svg', both: {rotate: '90deg'}},
+    {sample: 'row-detail-wraps', both: {height: 65.19}, wide: {height: 63.14}},
+  ],
   'Payment calendar': [
     {
       sample: 'payment-calendar',
@@ -2706,7 +2725,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'identity',
       part: 'h3 + p',
-      both: {fontSize: 13.44, fontWeight: '450'},
+      both: {fontSize: 13.44, fontWeight: '450', textWrapStyle: 'balance'},
       wide: {fontSize: 12.64},
       ...paint('color', INK_QUIET),
     },
@@ -3025,6 +3044,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 44, fontSize: 14.4},
     },
     {
+      sample: 'checkbox-busy',
+      both: {opacity: '0.5'},
+    },
+    {
       sample: 'checkbox',
       part: '[data-tick]',
       both: {width: 19, height: 19, borderRadius: '6px'},
@@ -3153,6 +3176,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'negative-hover', both: {filter: 'brightness(0.93)'}},
     {sample: 'negative-press', ...PRESS, wide: {opacity: '0.85'}},
     {sample: 'negative-disabled', both: {opacity: '0.5'}},
+    {sample: 'negative-locked', both: {opacity: '0.5'}},
     {
       sample: 'negative-focus',
       part: '::after',
@@ -3342,6 +3366,45 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'list-end-cells', both: {height: 129}, wide: {height: 103}},
   ],
+  'Getting a file': [
+    {
+      sample: 'drop-area',
+      part: 'button',
+      both: {height: 190, borderRadius: '16px', borderTopWidth: 1},
+      wide: {borderRadius: '12px'},
+    },
+    {sample: 'drop-area-over', part: 'button', ...paint('borderTopColor', ACTION)},
+    {
+      sample: 'count-strip',
+      part: 'dd',
+      both: {fontWeight: '500', letterSpacing: -1.6},
+      wide: {fontSize: 32},
+    },
+    {sample: 'count-strip', part: 'dt', ...paint('color', INK_QUIET)},
+    {sample: 'drop-area-hover', part: 'button', both: {height: 190}},
+    {sample: 'drop-area-press', part: 'button', ...PRESS, wide: {opacity: '0.85'}},
+    {sample: 'drop-area-long', part: 'button', both: {height: 190}},
+    {sample: 'drop-area-focus', part: 'button', ...FOCUS},
+    {sample: 'drop-area-busy', part: 'button', both: {height: 190}},
+    {
+      sample: 'step-panel',
+      part: ':scope > div',
+      both: {borderRadius: '16px', paddingTop: 20, paddingLeft: 20},
+      wide: {borderRadius: '12px'},
+    },
+    {sample: 'step-panel', part: 'h2', both: {fontSize: 15.04}},
+    {sample: 'step-panel-failed', part: '[role=alert] span', ...paint('color', COLOURS.negative)},
+    {
+      sample: 'step-panel-waiting',
+      part: '[role=alert] p',
+      both: {fontSize: 15.04},
+    },
+    {sample: 'step-panel-over', part: '[data-over]', ...paint('borderTopColor', ACTION)},
+    {sample: 'numbered-steps', part: 'li:first-child > span', both: {width: 28, height: 28}},
+    {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
+    {sample: 'numbered-steps-single', both: {height: 37.6}},
+    {sample: 'step-hint', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+  ],
   'Page of steps': [
     {
       sample: 'step-page-first',
@@ -3397,6 +3460,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'h1',
       both: {height: 310.38},
       wide: {height: 342.78},
+    },
+    {
+      sample: 'step-page-side',
+      opener: 'step-page-side-open',
+      part: '.step-lead button',
+      both: {width: 350, height: 190},
+      wide: {width: 438.66},
+    },
+    {
+      sample: 'step-page-list',
+      opener: 'step-page-list-open',
+      part: '.list-room',
+      both: {height: 40 * 51},
+      wide: {height: 598},
     },
     {
       sample: 'scroll-page',
@@ -3488,6 +3565,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'mark-way', both: {width: 44, height: 44}},
     {sample: 'mark-way', part: 'svg', both: {width: 22.44, height: 22.44}},
     {sample: 'way-bone', part: ':scope > div', both: {height: 78, columnGap: 14}},
+    {sample: 'list-room', part: '.list-room', both: {height: 3 * 51}, wide: {height: 3 * 44}},
     {sample: 'search-list-leads-on', part: '[role=option]', both: {height: 51}, wide: {height: 44}},
     {sample: 'search-list-leads-on', part: '[role=option] > svg', both: {width: 16, height: 16}},
   ],

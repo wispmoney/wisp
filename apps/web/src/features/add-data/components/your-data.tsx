@@ -21,10 +21,6 @@ const POINTS = [
     'How to take it or delete it',
     'You can export your data and delete your account yourself in Settings. Backups are deleted within 45 days.',
   ],
-  [
-    'If Wisp stops',
-    "Wisp is new. If it stops, you get at least 30 days' notice by email, so you can export your data.",
-  ],
 ] as const;
 
 export function YourData() {
@@ -32,13 +28,7 @@ export function YourData() {
   const opener = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <Button
-        ref={opener}
-        variant='text'
-        tone='quiet'
-        className='text-center'
-        onClick={() => setOpen(true)}
-      >
+      <Button ref={opener} variant='text' tone='quiet' onClick={() => setOpen(true)}>
         {TITLE}
       </Button>
       <Layer open={open} title={TITLE} opener={() => opener.current} onClose={() => setOpen(false)}>

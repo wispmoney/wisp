@@ -8,6 +8,7 @@ import type {
   BankImportError,
   BankImportLayout,
   BankImportLayoutError,
+  BankImportLayoutProposal,
   BankImportList,
   BankImportNeverSentRow,
   BankImportPreview,
@@ -22,7 +23,7 @@ import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
 import {addDataPage} from '../parts/add-data-page';
 import {sidebar} from '../parts/sidebar';
-import {fulfillError, fulfillJson} from './api-mocks';
+import {fulfillError, fulfillJson, holdRequests} from './api-mocks';
 import {boxOf} from './layout';
 
 export const TODAY = new Date('2026-11-12T10:00:00+01:00');
@@ -380,7 +381,9 @@ export const refused = (
 
 export async function importFound(dialog: Locator) {
   await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
-  await dialog.getByRole('button', {name: /^Import [\d,]+ transactions?$/}).click();
+  await dialog
+    .getByRole('button', {name: /^Import ([\d,]+ transactions?|this file|these files)$/})
+    .click();
 }
 
 export async function expectCurrencyInside(field: Locator, currency: string) {
@@ -396,6 +399,20 @@ export async function expectCurrencyInside(field: Locator, currency: string) {
   expect(box.x + box.width - paddingRight).toBeLessThanOrEqual(suffixBox.x);
 }
 
+export async function holdUploads(page: Page, then?: (route: Route) => Promise<void>) {
+  const uploads: Request[] = [];
+  page.on('request', (request) => {
+    if (request.url() === `${API_URL}/bank-imports` && request.method() === 'POST')
+      uploads.push(request);
+  });
+  const release = await holdRequests(page, `${API_URL}/bank-imports`, {
+    method: 'POST',
+    times: 1,
+    then,
+  });
+  return {release, uploads};
+}
+
 export function sentForm(request: Request) {
   const body = request.postDataBuffer()?.toString('latin1') ?? '';
   const files = [...body.matchAll(/name="files"; filename="([^"]*)"/g)].map((match) => match[1]);
@@ -406,10 +423,16 @@ export function sentForm(request: Request) {
 }
 
 export async function pickAnotherBank(sheet: Locator) {
-  await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-  await sheet.getByRole('button', {name: /^Another bank/}).click();
-  await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
+  await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
+  await sheet.getByRole('option', {name: 'Another bank'}).click();
+  await expect(sheet.getByRole('heading', {name: 'Get your file from your bank'})).toBeVisible();
 }
+
+export const proposed =
+  (proposal: BankImportLayoutProposal, hold?: Promise<void>) => async (route: Route) => {
+    await hold;
+    await fulfillJson<BankImportLayoutProposal>(route, proposal, 201);
+  };
 
 export async function openImport(page: Page) {
   await sidebar(page).addData.click();

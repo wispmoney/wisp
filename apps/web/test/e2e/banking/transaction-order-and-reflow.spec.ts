@@ -732,7 +732,7 @@ test.describe('an account without bank sync', () => {
     await expectNoHorizontalOverflow(page);
     await page.getByRole('main').getByRole('button', {name: 'Import a file'}).click();
     await expect(
-      addDataPage(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
+      addDataPage(page).root.getByRole('heading', {name: 'Find your bank'}),
     ).toBeVisible();
   });
 });

@@ -55,24 +55,24 @@ const VIEWS: Record<
 > = {
   spending: {
     region: 'Spent',
-    words: {noun: 'data', subject: 'Your data', appears: 'Your spending appears'},
+    words: {noun: 'data', appears: 'Your spending appears'},
     reading: (figures) => <PeriodSpending {...figures} />,
   },
   income: {
     region: 'Income',
-    words: {noun: 'income', subject: 'Your income', appears: 'Your income appears'},
+    words: {noun: 'income', appears: 'Your income appears'},
     reading: (figures) => <FlowReading key='income' flow='income' {...figures} />,
     breakdown: (props) => <IncomeSources {...props} />,
   },
   'left-over': {
     region: 'Left over',
-    words: {noun: 'data', subject: 'Left over', appears: 'What is left over appears'},
+    words: {noun: 'data', appears: 'What is left over appears'},
     reading: (figures) => <FlowReading key='left-over' flow='left-over' {...figures} />,
     breakdown: (props) => <InAndOut {...props} />,
   },
   balance: {
     region: 'Balance',
-    words: {noun: 'balance', subject: 'Your balance', appears: 'Your balance appears'},
+    words: {noun: 'balance', appears: 'Your balance appears'},
     reading: (figures) => <BalanceReading {...figures} />,
     breakdown: (props) => <AccountBalances {...props} />,
   },

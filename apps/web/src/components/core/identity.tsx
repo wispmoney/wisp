@@ -4,7 +4,7 @@ import {cn} from '@/utils/cn';
 
 import {WordBone} from './line-bone';
 
-const IDENTITY = 'flex flex-col items-center text-center font-text';
+const IDENTITY = 'flex flex-col items-center text-center font-text text-balance';
 const IDENTITY_TITLE = 'line-clamp-2 font-display text-identity wrap-anywhere text-ink';
 export const IDENTITY_MARK = 'size-identity-mark wide:size-identity-mark-wide';
 
@@ -95,7 +95,7 @@ export function SteadyIdentity({
         ref={titleRef}
         id={titleId}
         tabIndex={-1}
-        className={cn(IDENTITY_TITLE, 'text-balance outline-none low:line-clamp-1')}
+        className={cn(IDENTITY_TITLE, 'outline-none low:line-clamp-1')}
       >
         {title}
       </h3>

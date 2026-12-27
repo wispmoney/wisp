@@ -10,6 +10,7 @@ import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.da
 import {expect, test, transactionList} from '../../fixtures';
 import {failLaterPages, holdRequests} from '../../utils/api-mocks';
 import {
+  animationsSettled,
   atLargeText,
   boxOf,
   expectLoaded,
@@ -21,9 +22,11 @@ import {camt053, importStatements, statementFile} from '../../utils/statement-fi
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 import {
+  allRecurring,
   closeDetails,
   detail,
   monthLabels,
+  openListedSeries,
   openSeries,
   paymentChart,
   properties,
@@ -71,6 +74,7 @@ const listedIds = (page: Page, name: string) =>
 
 async function expectMonthLabelsFit(page: Page) {
   await expectLoaded(paymentChart(page));
+  await animationsSettled(detail(page));
   const chart = await boxOf(paymentChart(page));
   const bars = await Promise.all((await paymentChart(page).locator('[data-bar]').all()).map(boxOf));
   const labels = await Promise.all((await monthLabels(page).all()).map(boxOf));
@@ -186,7 +190,7 @@ for (const {kind, name, rows, year, months} of histories) {
     await page.goto('/upcoming');
     await showAllRecurring(page);
 
-    await openSeries(page, name);
+    await openListedSeries(page, name);
     await expect(properties(page).filter({hasText: 'Per year'})).toHaveText(
       `Per yearabout ${year}`,
     );
@@ -272,7 +276,7 @@ test('a varying bill from a statement file that gives only value dates charts ev
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
   await showAllRecurring(page);
-  await openSeries(page, longHistory);
+  await openListedSeries(page, longHistory);
   await expect(listedPayments(page, longHistory)).toHaveCount(dated.length);
   await expect(paymentChart(page)).toHaveAccessibleName(/^6 payments from 10 May to 10 Oct,/);
 });
@@ -487,10 +491,10 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
   await showAllRecurring(page);
-  await expect(row(page, name)).toContainText('Weekly');
-  await expect(row(page, name)).toContainText('€52.00€12.00 each');
+  await expect(row(allRecurring(page), name)).toContainText('Weekly');
+  await expect(row(allRecurring(page), name)).toContainText('€52.00€12.00 each');
 
-  await openSeries(page, name);
+  await openListedSeries(page, name);
   await detail(page).getByRole('link', {name: 'All 3', exact: true}).click();
   await expect(page).toHaveURL(/[?&]recurringSeriesKey=[0-9a-f]{32}/);
   const list = transactionList(page);

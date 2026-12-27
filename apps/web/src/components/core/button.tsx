@@ -27,17 +27,18 @@ const LABEL_ALIGN = {
 } as const;
 
 const FILLED = cn(
-  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-on-action',
-  'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
+  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-balance text-on-action',
+  'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50',
+  'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-4.5',
 );
 
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
-  negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-negative)]'),
+  negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-readable)]'),
   soft: cn(
     'focus-inside min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
     'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
-    'disabled:opacity-50 [&_svg]:size-soft-glyph',
+    'disabled:opacity-50 aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-soft-glyph',
   ),
   field: cn(
     'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',
@@ -57,7 +58,7 @@ const VARIANTS = {
   ),
   header: cn(
     'focus-inside min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
-    'wide:min-h-layer-button wide:text-control',
+    'wide:min-h-layer-button wide:text-control aria-expanded:bg-tint',
     TEXT_STATES,
   ),
 } as const;

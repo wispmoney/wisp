@@ -1,23 +1,39 @@
-import {CalendarClock, FileUp, Landmark, LogIn} from 'lucide-react';
+import {
+  CalendarClock,
+  CloudOff,
+  FileCheck,
+  FileUp,
+  FileX,
+  Info,
+  Landmark,
+  LogIn,
+} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {Button, InlineLink, TextLink} from '@/components/core/button';
+import {ChoiceBones} from '@/components/core/choice';
+import {CountStrip} from '@/components/core/count-strip';
+import {DropArea} from '@/components/core/drop-area';
 import {TextField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
+import {ListRoom} from '@/components/core/list-room';
 import {Mark} from '@/components/core/mark';
+import {NumberedSteps} from '@/components/core/numbered-steps';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
 import {StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
-import {StepFrame, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
+import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
+import {StepPanel} from '@/components/core/step-panel';
 import {Wordmark} from '@/components/core/wordmark';
 import {useEscape} from '@/hooks/use-escape';
 
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const nothing = () => undefined;
+const LIST_PLACE = {current: 0};
 const LAND = <Mark size='way' tone='var(--color-action)' icon={<Landmark />} />;
 const FILE = <Mark size='way' tone='var(--color-action)' icon={<FileUp />} />;
 
@@ -27,6 +43,12 @@ const LONG_TITLE = `Connect ${LONG_NAME} ${UNBROKEN}`;
 const INTRO = 'You approve access there, then come back here.';
 const OVERLAY = 'fixed inset-0 z-50 bg-paper';
 const LONG_INTRO = `A link is on its way to ${UNBROKEN}@example.com.`;
+
+const STEPS = [
+  'Log in and open your account.',
+  'Click "Download" (above the list), choose the longest period your bank allows and wait for the file.',
+  UNBROKEN,
+];
 
 const FIELDS = (
   <>
@@ -111,6 +133,8 @@ type SampleName =
   | 'step-page-roomy'
   | 'step-page-holds-foot'
   | 'step-page-long'
+  | 'step-page-side'
+  | 'step-page-list'
   | 'scroll-page'
   | 'step-form'
   | 'step-form-low'
@@ -227,6 +251,47 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
       </StepFrame>
     </div>
   ),
+  'step-page-side': (moves) => (
+    <div data-sample='step-page-side' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage
+          kicker='Statements'
+          title='Get your file from Example Bank'
+          art={LAND}
+          side={
+            <DropArea
+              title='Choose files'
+              hint='Drop here or browse'
+              over={false}
+              onClick={nothing}
+            />
+          }
+        >
+          <NumberedSteps label='How to get the file' steps={STEPS} />
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-list': (moves) => (
+    <div data-sample='step-page-list' className={OVERLAY}>
+      <StepFrame {...second(moves)}>
+        <StepPage kicker='Statements' title='Find your bank'>
+          <SearchList
+            leadsOn
+            label='Search many banks'
+            value={null}
+            onValueChange={nothing}
+            empty='No bank with this name'
+            ownScroll={{note: null}}
+            items={Array.from({length: 40}, (_, index) => ({
+              value: `${index}`,
+              label: `Example Bank ${index + 1}`,
+            }))}
+          />
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
   'scroll-page': ({close}) => (
     <div data-sample='scroll-page' className={OVERLAY}>
       <ScrollArea isPage label='Sample page' className='h-dvh'>
@@ -326,6 +391,8 @@ const PAGE_OPENERS: Openers = [
   ['step-page-roomy', 'Room kept for a longer title'],
   ['step-page-holds-foot', 'The way on stays while content arrives'],
   ['step-page-long', 'A long name'],
+  ['step-page-side', 'Something to do under the title'],
+  ['step-page-list', 'A long list that scrolls by itself from 1000 px'],
   ['scroll-page', 'A page that scrolls as a whole'],
 ];
 const FORM_OPENERS: Openers = [
@@ -418,6 +485,13 @@ function Ways() {
           </div>
         </div>
       </Specimen>
+      <Specimen state='The room of a list that fills a page, while it loads'>
+        <div data-sample='list-room'>
+          <ListRoom label='Sample banks' startsOverWith='NL' placeRef={LIST_PLACE}>
+            <ChoiceBones leadsOn label='Loading sample banks…' count={3} />
+          </ListRoom>
+        </div>
+      </Specimen>
       <Specimen state='A list whose choices lead on, with a note at the end'>
         <div data-sample='search-list-leads-on'>
           <SearchList
@@ -438,6 +512,152 @@ function Ways() {
   );
 }
 
+function FileParts() {
+  return (
+    <Specimens>
+      <Specimen state='A place to drop files, and with files over it'>
+        <div className='grid gap-4'>
+          <div data-sample='drop-area'>
+            <DropArea
+              title='Choose files'
+              hint='Drop here or browse'
+              over={false}
+              onClick={nothing}
+            />
+          </div>
+          <div data-sample='drop-area-over'>
+            <DropArea over title='Choose files' hint='Drop here or browse' onClick={nothing} />
+          </div>
+          <div data-sample='drop-area-focus'>
+            <DropArea data-force='focus' title='Choose files' over={false} onClick={nothing} />
+          </div>
+          <div data-sample='drop-area-hover'>
+            <DropArea data-force='hover' title='Choose files' over={false} onClick={nothing} />
+          </div>
+          <div data-sample='drop-area-press'>
+            <DropArea
+              data-force='press'
+              title='Choose files'
+              hint='Drop here or browse'
+              over={false}
+              onClick={nothing}
+            />
+          </div>
+          <div data-sample='drop-area-long'>
+            <DropArea
+              busy
+              title={UNBROKEN}
+              hint='Reading your file'
+              over={false}
+              onClick={nothing}
+            />
+          </div>
+          <div data-sample='drop-area-busy'>
+            <DropArea
+              busy
+              title='statement.csv'
+              hint='Reading your file'
+              over={false}
+              onClick={nothing}
+            />
+          </div>
+        </div>
+      </Specimen>
+      <Specimen state='Counts beside each other, and four of them'>
+        <div className='grid gap-4'>
+          <div data-sample='count-strip'>
+            <CountStrip
+              counts={[
+                {label: 'New', count: 28},
+                {label: 'Already in Wisp', count: 1063},
+                {label: 'Possible duplicates', count: 5},
+              ]}
+            />
+          </div>
+          <div data-sample='count-strip-four'>
+            <CountStrip
+              counts={[
+                {label: 'New', count: 1_234_567},
+                {label: 'Already in Wisp', count: 63},
+                {label: 'Possible duplicates', count: 5},
+                {label: "Not in bank's records", count: 3},
+              ]}
+            />
+          </div>
+        </div>
+      </Specimen>
+      <Specimen state='What came of a file, in the same place'>
+        <div className='grid gap-4'>
+          <div data-sample='step-panel'>
+            <StepPanel
+              tone='action'
+              icon={<FileCheck />}
+              title='Chosen file'
+              actions={<Button>Import</Button>}
+            >
+              statement.csv
+            </StepPanel>
+          </div>
+          <div data-sample='step-panel-failed'>
+            <StepPanel
+              failed
+              icon={<CloudOff />}
+              tone='negative'
+              title="Couldn't import this file"
+              detail='statement.csv'
+              note='No response · 14:02'
+              actions={<Button>Try again</Button>}
+            >
+              The connection was lost. Try again in a moment.
+            </StepPanel>
+          </div>
+          <div data-sample='step-panel-waiting'>
+            <StepPanel
+              failed
+              icon={<CloudOff />}
+              tone='negative'
+              title="Couldn't import this file"
+              waiting={{title: 'Reading your file', detail: 'other-statement.csv'}}
+              actions={
+                <Button busy busyLabel='Reading your file'>
+                  Choose another file
+                </Button>
+              }
+            >
+              The connection was lost. Try again in a moment.
+            </StepPanel>
+          </div>
+          <div data-sample='step-panel-over'>
+            <StepPanel
+              over
+              icon={<FileX />}
+              tone='negative'
+              title={LONG_NAME}
+              detail={UNBROKEN}
+              actions={<Button>Choose another file</Button>}
+            >
+              {UNBROKEN}
+            </StepPanel>
+          </div>
+        </div>
+      </Specimen>
+      <Specimen state='Steps to follow elsewhere, and a hint'>
+        <div data-sample='numbered-steps'>
+          <NumberedSteps label='Sample steps' steps={STEPS} />
+        </div>
+        <div data-sample='step-hint'>
+          <StepHint icon={<Info aria-hidden />}>Excel can change the dates in a file.</StepHint>
+        </div>
+      </Specimen>
+      <Specimen state='A single step'>
+        <div data-sample='numbered-steps-single'>
+          <NumberedSteps label='Sample step' steps={STEPS.slice(0, 1)} />
+        </div>
+      </Specimen>
+    </Specimens>
+  );
+}
+
 export function StepParts() {
   return (
     <>
@@ -452,6 +672,9 @@ export function StepParts() {
       </Chapter>
       <Chapter id='ways' title='Ways to start'>
         <Ways />
+      </Chapter>
+      <Chapter id='file-steps' title='Getting a file'>
+        <FileParts />
       </Chapter>
     </>
   );

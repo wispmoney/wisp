@@ -17,6 +17,8 @@ export function toCents(value: string) {
   return Math.round(Number(value) * 100);
 }
 
+export const centsToDecimal = (cents: number) => (cents / 100).toFixed(2);
+
 export function formatWholeMoney(value: string | number, currency: string | null) {
   return getFormatter(`whole:${currency ?? ''}`, {
     maximumFractionDigits: 0,
