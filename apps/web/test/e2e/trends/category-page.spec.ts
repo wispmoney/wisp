@@ -1,4 +1,5 @@
-import type {Locator} from '@playwright/test';
+import type {Locator, Request} from '@playwright/test';
+import type {BankTransactionCategoryUpdate} from '@wisp/contracts';
 
 import {
   HOME_NOW,
@@ -8,8 +9,9 @@ import {
   paid,
 } from '../../data/home-bank-data.data';
 import {withRows} from '../../data/spending-bank-data.data';
-import {expect, merchantPanel, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, merchantPanel, test} from '../../fixtures';
 import {failLaterPages, holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {
   boxOf,
   expectLoaded,
@@ -317,6 +319,70 @@ test('the chosen accounts come along from Trends, and transactions without an ex
   await expect(last).toBeVisible();
   const above = await boxOf(last);
   expect((await boxOf(missing)).y).toBeGreaterThanOrEqual(above.y + above.height);
+});
+
+test('a month whose only payment has no exchange rate never says it has none while their count loads or fails', async ({
+  page,
+  bankData,
+}) => {
+  await page.clock.setFixedTime(OCTOBER_NOW);
+  const [current] = lateSavingsHome();
+  await bankData(current);
+  let failing = true;
+  const isCount = (request: Request) =>
+    new URL(request.url()).searchParams.get('filter[baseAmount]') === 'MISSING';
+  await rateLimited(page, '**/bank-transactions?**', {when: (one) => failing && isCount(one)});
+  const release = await holdRequests(page, '**/bank-transactions?**', {when: isCount});
+  const transactions = page.getByRole('region', {name: 'Transactions'});
+  const none = transactions.getByText(/^No Shopping transactions/);
+  try {
+    await page.goto('/trends/categories/SHOPPING?span=month');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(categorySpent(page).amount).toHaveText('€0.00');
+    await expectLoaded(page.getByRole('region', {name: 'Top merchants'}));
+    await expect(transactions).toContainText('Loading transactions');
+    await expect(none).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(transactions.getByRole('alert')).toContainText("Couldn't load transactions");
+  await expect(none).toHaveCount(0);
+  failing = false;
+  await transactions.getByRole('button', {name: 'Try again'}).click();
+  await expect(none).toHaveText('No Shopping transactions counted in this period.');
+  await expect(transactions.getByRole('alert')).toHaveCount(0);
+});
+
+test('a payment that leaves the category elsewhere leaves a list of two pages together with its amount, and the reader keeps their place', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await bankData(manyMarkets());
+  await page.clock.install({time: HOME_NOW});
+  await page.goto(`${GROCERIES}?interval=year&period=2026-01-01`);
+  const {amount} = categorySpent(page);
+  await expect(amount).toHaveText('€12,260.00');
+  const rows = page.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
+  await expect(rows).toHaveCount(50);
+  const moved = rows.filter({hasText: 'Example Market 009'});
+  const address = (await moved.getByRole('link').getAttribute('href'))!;
+  const id = new URL(address, page.url()).searchParams.get('transactionId');
+  await wheelPage(page.getByRole('main'), 3000);
+  await expect(rows).toHaveCount(100);
+  const read = rows.nth(60).getByRole('link');
+  await read.focus();
+
+  const elsewhere = await page.request.patch(`${API_URL}/bank-transactions/${id}/category`, {
+    headers: APP_ORIGIN_HEADERS,
+    data: {category: 'SHOPPING'} satisfies BankTransactionCategoryUpdate,
+  });
+  expect(elsewhere.status()).toBe(200);
+  await skipClock(page, 31_000);
+  await expect(amount).toHaveText('€12,251.00');
+  await expect(moved).toHaveCount(0);
+  await expect(rows).toHaveCount(100);
+  await expect(page.locator(':focus')).toBeInViewport();
 });
 
 test('merchants and transactions that cannot load say so on their own, and an unknown category opens Trends', async ({

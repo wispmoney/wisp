@@ -5,6 +5,16 @@ import {categoryPeriod, datesShown} from '../../src/features/trends/utils/catego
 const TODAY = '2026-11-20';
 const CALENDAR = {today: TODAY, startDay: 1};
 
+test('only the month itself is This month: days chosen from its first to its last keep their own place and address', () => {
+  const lastDay = {today: '2026-11-30', startDay: 1};
+  const days = {interval: 'custom', period: '2026-11-01', to: '2026-11-30'} as const;
+  const [chosen, month] = [days, {period: '2026-11-01'}].map((search) =>
+    categoryPeriod(search, lastDay),
+  );
+  expect(month.key).toBe('month');
+  expect([chosen.key, chosen.opened?.query]).toEqual(['opened', days]);
+});
+
 test('the dates name whole months only for a period of whole months, else its days', () => {
   const dates = (search: Parameters<typeof categoryPeriod>[0], through: string) => {
     const period = categoryPeriod(search, CALENDAR);

@@ -7,6 +7,7 @@ import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refres
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
+import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {api} from '@/utils/api';
 
 const paramsOf = (filters: BankTransactionFilterParams) =>
@@ -32,7 +33,13 @@ const uncountedQuery = (filters: BankTransactionFilterParams) =>
     ...FRESHNESS,
   });
 
-export function useUncountedInCategory(filters: BankTransactionFilterParams, enabled: boolean) {
-  const {data} = useQuery({...uncountedQuery({...filters, baseAmount: 'MISSING'}), enabled});
-  return enabled ? data?.total : 0;
+export type Uncounted = {count: number | undefined; failure: Failure | undefined};
+
+export function useUncountedInCategory(
+  filters: BankTransactionFilterParams,
+  enabled: boolean,
+): Uncounted {
+  const query = useQuery({...uncountedQuery({...filters, baseAmount: 'MISSING'}), enabled});
+  const failure = useHeldFailure(query);
+  return enabled ? {count: query.data?.total, failure} : {count: 0, failure: undefined};
 }

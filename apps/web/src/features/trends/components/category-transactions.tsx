@@ -1,5 +1,9 @@
-import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
+import type {
+  BankTransactionCategoryFilterValue,
+  ScopedBankTransactionBreakdown,
+} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
+import {useEffect, useRef} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -21,7 +25,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {wasToasted} from '@/utils/api';
 
-import {useCategoryTransactions} from '../api/use-category-transactions';
+import {type Uncounted, useCategoryTransactions} from '../api/use-category-transactions';
 import {BreakdownText} from './report-rows';
 import {UncountedLink} from './uncounted-note';
 
@@ -63,14 +67,14 @@ export function CategoryTransactions({
   filters,
   hasUncounted,
   uncounted,
-  baseCurrency,
+  months,
   today,
 }: {
   category: BankTransactionCategoryFilterValue;
   filters: TransactionsSearch;
   hasUncounted: boolean;
-  uncounted: number;
-  baseCurrency: string | null;
+  uncounted: Uncounted;
+  months: ScopedBankTransactionBreakdown;
   today: string;
 }) {
   const wide = useWide();
@@ -79,6 +83,13 @@ export function CategoryTransactions({
     hasUncounted ? {...filters, baseAmount: 'PRESENT'} : filters,
   );
   const failure = useHeldFailure(pages);
+  const {refetch} = pages;
+  const listedWith = useRef(months);
+  useEffect(() => {
+    if (listedWith.current === months) return;
+    listedWith.current = months;
+    void refetch();
+  }, [months, refetch]);
   const transactions = [
     ...new Map(
       (pages.data?.pages ?? []).flatMap((page) => page.transactions).map((row) => [row.id, row]),
@@ -89,9 +100,10 @@ export function CategoryTransactions({
   const withYear = isOtherYear(filters.date?.from, today);
 
   const rows = () => {
-    if (!pages.data && failure)
-      return <FailedLoad showsCode title="Couldn't load transactions" failure={failure} />;
-    if (!pages.data)
+    const isUnsure = transactions.length === 0 && uncounted.count === undefined;
+    const unread = pages.data ? isUnsure && uncounted.failure : failure;
+    if (unread) return <FailedLoad showsCode title="Couldn't load transactions" failure={unread} />;
+    if (!pages.data || isUnsure)
       return (
         <div aria-busy>
           <LoadingLabel>Loading transactions</LoadingLabel>
@@ -101,7 +113,8 @@ export function CategoryTransactions({
     if (transactions.length === 0)
       return (
         <BreakdownText>
-          No {categoryLabel(category)} transactions {uncounted > 0 && 'counted '}in this period.
+          No {categoryLabel(category)} transactions {uncounted.count! > 0 && 'counted '}in this
+          period.
         </BreakdownText>
       );
     return (
@@ -160,8 +173,8 @@ export function CategoryTransactions({
       {!wide && (pages.data ?? failure) && (
         <UncountedLink
           endsList
-          count={uncounted}
-          currency={baseCurrency}
+          count={uncounted.count ?? 0}
+          currency={months.baseCurrency}
           search={filters}
           part={PART}
         />
