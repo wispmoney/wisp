@@ -198,7 +198,12 @@ export function AddDataSteps({
         />
       );
     if (!bankSync && BANK_SYNC_STEPS.includes(search.step))
-      return <NoBankSync onImport={importInstead} awaitsImportAnswer={awaitsImportAnswer} />;
+      return (
+        <NoBankSync
+          onImport={importOn ? () => openNew() : undefined}
+          awaitsImportAnswer={awaitsImportAnswer}
+        />
+      );
     if (search.step === 'connect' && bank)
       return <ConfirmConnect bank={bank} onContinue={() => void connect(bank)} {...starting} />;
     if (search.step === 'find' || search.step === 'connect')

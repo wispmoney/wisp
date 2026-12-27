@@ -598,11 +598,12 @@ test.describe('First run without bank sync', () => {
     await expect(connect).toBeVisible();
   });
 
-  test('Import a statement file on that message goes on to its result and ends where Connect a bank was pressed', async ({
+  test('Import a statement file on that message goes on to its result, also with a file that already waits, and ends where Connect a bank was pressed', async ({
     page,
   }) => {
     await page.goto('/accounts');
-    await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
+    const connect = page.getByRole('main').getByRole('button', {name: 'Connect a bank'});
+    await connect.click();
     const importFile = page.getByRole('button', {name: 'Import a statement file'});
     await importFile.click();
     const sheet = addDataPage(page).root;
@@ -614,6 +615,12 @@ test.describe('First run without bank sync', () => {
     const choosing = page.waitForEvent('filechooser');
     await sheet.getByRole('button', {name: 'Choose files'}).click();
     await (await choosing).setFiles(FILE);
+    const addData = addDataPage(page);
+    await expect(addData.heading('Check before you import')).toBeVisible();
+    await addData.leave();
+    await connect.click();
+    await importFile.click();
+    await expect(addData.heading('Check before you import')).toBeVisible();
     await checkAndImport(sheet);
     await expect(addDataPage(page).heading('Statement imported')).toBeFocused();
     await sheet.getByRole('button', {name: 'Back to Accounts'}).click();
