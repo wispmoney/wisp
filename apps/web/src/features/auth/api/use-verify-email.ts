@@ -1,17 +1,18 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useRouter} from '@tanstack/react-router';
 import type {Account, EmailVerifyRequest} from '@wisp/contracts';
-import {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
+import {useCallback, useEffect, useEffectEvent, useState} from 'react';
 
 import {CURRENT_ACCOUNT_KEY, useCurrentAccount} from '@/hooks/use-current-account';
 import {signIn} from '@/query-client';
-import {HttpError, announceAccountChange, api} from '@/utils/api';
+import {type HttpError, api} from '@/utils/api';
 
-import {forgetSignUpPassword, normalizeEmail, signUpPasswordFor} from '../utils/sign-up-password';
-import {type SignUpTabMessage, joinSignUpTabs} from '../utils/sign-up-tabs';
+import {normalizeEmail} from '../utils/normalize-email';
+import {type SignUpAnswer, hearSignUpTabs, tellSignUpTabs} from '../utils/sign-up-tabs';
+import {confirmSignUp, signUpPasswordFor} from './open-sign-up';
 
-const VERIFY_EMAIL_MUTATION_KEY = ['verify-email'];
-const ANSWER_WAIT_MS = {asked: 1000, confirming: 10_000};
+const ASK_AGAIN_MS = 1000;
+const ANSWER_WAIT_MS = {answer: 1000, result: 10_000};
 
 export const useContinueVerified = () => {
   const queryClient = useQueryClient();
@@ -27,50 +28,34 @@ export const useContinueVerified = () => {
   }, [navigate, queryClient, router]);
 };
 
-type VerifyEmailVariables = EmailVerifyRequest & {quiet?: boolean; forTab?: string};
+type VerifyEmailVariables = EmailVerifyRequest & {quiet?: boolean};
 
 type SignUpConfirmation = {email?: string; linkCode?: string; asksOtherTab: boolean};
 
 export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfirmation) {
-  const queryClient = useQueryClient();
   const continueVerified = useContinueVerified();
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const [openedSignedOut] = useState(!currentAccount);
   const [thisTab] = useState(() => crypto.randomUUID());
-  const [asking, setAsking] = useState<keyof typeof ANSWER_WAIT_MS | null>(
-    asksOtherTab ? 'asked' : null,
+  const [waitsFor, setWaitsFor] = useState<keyof typeof ANSWER_WAIT_MS | null>(
+    asksOtherTab ? 'answer' : null,
   );
+  const [wasRefused, setRefused] = useState(false);
   const [isContinuing, setContinuing] = useState(false);
   const [otherTabGoesOn, setOtherTabGoesOn] = useState(false);
-  const tabs = useRef<ReturnType<typeof joinSignUpTabs>>(null);
   const rememberedPassword = signUpPasswordFor(email);
 
   const {mutate: verifyEmail, isPending} = useMutation<Account, HttpError, VerifyEmailVariables>({
-    mutationKey: VERIFY_EMAIL_MUTATION_KEY,
-    mutationFn: async ({email, code, password, quiet}) => {
-      return await api.post<Account>(
-        '/auth/signup/verify',
-        {email, code, password} satisfies EmailVerifyRequest,
-        {quiet, failsInPlace: true},
-      );
-    },
-    onSuccess: async (account, {forTab = thisTab}) => {
-      tabs.current?.tell({kind: 'confirmed', tab: forTab});
-      forgetSignUpPassword();
-      if (forTab !== thisTab) {
-        announceAccountChange(account.id);
-        setOtherTabGoesOn(true);
-        return;
-      }
+    mutationFn: ({quiet, ...request}) => confirmSignUp(request, {tab: thisTab, quiet}),
+    onSuccess: async (account) => {
       signIn(account);
       await continueVerified();
     },
-    onError: () => tabs.current?.tell({kind: 'refused'}),
   });
+  const isGoingOn = isPending || isContinuing;
 
   const goOnHere = async () => {
     setContinuing(true);
-    setAsking(null);
     const account = await api
       .get<Account>('/accounts/me', {expectUnauthorized: true, quiet: true})
       .catch(() => null);
@@ -83,53 +68,47 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
     }
   };
 
-  const onJoined = useEffectEvent(() => {
-    if (asking && linkCode) tabs.current?.tell({kind: 'confirm', tab: thisTab, code: linkCode});
+  const onAnswer = useEffectEvent(({tab, says}: SignUpAnswer) => {
+    if (says === 'confirmed' && tab !== thisTab) return setOtherTabGoesOn(true);
+    if (tab !== thisTab || isGoingOn) return;
+    if (says === 'confirmed') void goOnHere();
+    else if (says === 'confirming') setWaitsFor((current) => current && 'result');
+    else {
+      setWaitsFor(null);
+      setRefused(true);
+    }
   });
-
-  const onMessage = useEffectEvent((message: SignUpTabMessage) => {
-    if (message.kind === 'confirm') {
-      const password = signUpPasswordFor(email);
-      if (password === undefined) return;
-      tabs.current?.tell({kind: 'confirming'});
-      if (queryClient.isMutating({mutationKey: VERIFY_EMAIL_MUTATION_KEY})) return;
-      verifyEmail({email, code: message.code, password, quiet: true, forTab: message.tab});
-    } else if (message.kind === 'confirming') setAsking((current) => current && 'confirming');
-    else if (message.kind === 'refused') setAsking(null);
-    else if (message.tab === thisTab) void goOnHere();
-    else setOtherTabGoesOn(true);
-  });
-
-  const knowsPassword = rememberedPassword !== undefined;
   useEffect(() => {
-    if (!email) return;
-    const joined = joinSignUpTabs(email, {
-      knowsPassword,
-      onJoined: () => onJoined(),
-      onMessage: (message) => onMessage(message),
-    });
-    tabs.current = joined;
-    return () => joined.leave();
-  }, [email, knowsPassword]);
+    if (email) return hearSignUpTabs(email, {onAnswer: (answer) => onAnswer(answer)});
+  }, [email]);
+
+  const asks = rememberedPassword === undefined && !wasRefused && !isGoingOn && !otherTabGoesOn;
+  useEffect(() => {
+    if (!email || !linkCode || !asks) return;
+    const ask = () =>
+      void tellSignUpTabs(email, {tab: thisTab, code: linkCode, askedAt: Date.now()});
+    ask();
+    const timer = window.setInterval(ask, ASK_AGAIN_MS);
+    return () => window.clearInterval(timer);
+  }, [asks, email, linkCode, thisTab]);
 
   useEffect(() => {
-    if (!asking) return;
-    const timer = window.setTimeout(() => setAsking(null), ANSWER_WAIT_MS[asking]);
+    if (!waitsFor) return;
+    const timer = window.setTimeout(() => setWaitsFor(null), ANSWER_WAIT_MS[waitsFor]);
     return () => window.clearTimeout(timer);
-  }, [asking]);
+  }, [waitsFor]);
 
   const foundConfirmed =
     openedSignedOut &&
     !!currentAccount?.isEmailVerified &&
     normalizeEmail(currentAccount.email) === normalizeEmail(email);
-  const isGoingOn = isPending || isContinuing;
 
   return {
     verifyEmail,
     isPending,
     rememberedPassword,
-    isAskingOtherTab: asking !== null || isContinuing,
-    isLeftBehind: !isGoingOn && (otherTabGoesOn || (foundConfirmed && !asking)),
+    isAskingOtherTab: waitsFor !== null || isContinuing,
+    isLeftBehind: !isGoingOn && (otherTabGoesOn || (foundConfirmed && !waitsFor)),
     canBeConfirmedElsewhere: !openedSignedOut && !isGoingOn && !otherTabGoesOn,
   };
 }

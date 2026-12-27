@@ -6,6 +6,7 @@ import {invalidEmailVerifySearchParams} from '../../data/verify-email-params.dat
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
+  createVerifiedAccount,
   expect,
   home,
   loginForm,
@@ -37,8 +38,6 @@ async function signUpIn(page: Page) {
   await expect(verifyEmailForm(page).heading).toBeVisible();
   return {email, code: await EmailUtils.getVerificationCode(email)};
 }
-
-const otherCode = (code: string) => String((Number(code) % 899_999) + 100_001);
 
 function countConfirmations(context: BrowserContext) {
   let count = 0;
@@ -107,10 +106,7 @@ test.describe('Email Verification', () => {
     });
 
   test('shows an error and keeps the form when confirming fails', async ({page}) => {
-    let attempts = 0;
-    page.on('request', (request) => {
-      if (request.method() === 'POST' && request.url().endsWith('/auth/signup/verify')) attempts++;
-    });
+    const attempts = countConfirmations(page.context());
     await errorReply(page, '**/auth/signup/verify', {
       body: {statusCode: 500, message: 'Verification service unavailable'},
     });
@@ -120,7 +116,7 @@ test.describe('Email Verification', () => {
 
     await expectSaidOnce(page, failureAtButton(page, "Couldn't confirm your email. Try again."));
     await verifyEmailForm(page).verify.click();
-    await expect.poll(() => attempts).toBe(2);
+    await expect.poll(attempts).toBe(2);
   });
 
   test.describe('Signup Flow', () => {
@@ -196,7 +192,7 @@ test.describe('Email Verification', () => {
       await expect(page.getByText('You can close this tab.')).toBeVisible();
       expect(confirmations()).toBe(1);
       expect(new Set((await heard()).flatMap(Object.keys))).toEqual(
-        new Set(['kind', 'tab', 'code']),
+        new Set(['tab', 'code', 'askedAt', 'says']),
       );
 
       await verifyEmailForm(page).continueHere.click();
@@ -229,9 +225,12 @@ test.describe('Email Verification', () => {
       const confirmations = countConfirmations(context);
       const confirm = await holdRequests(page, '**/auth/signup/verify');
       const links = [await context.newPage(), await context.newPage()];
-      await Promise.all(links.map((link) => link.goto(verifyEmailUrl({email, code}))));
-      for (const link of links) await expect(verifyEmailForm(link).confirming).toBeVisible();
-      confirm();
+      try {
+        await Promise.all(links.map((link) => link.goto(verifyEmailUrl({email, code}))));
+        for (const link of links) await expect(verifyEmailForm(link).confirming).toBeVisible();
+      } finally {
+        confirm();
+      }
 
       const goesOn = (link: Page) => new URL(link.url()).pathname === '/';
       await expect.poll(() => links.filter(goesOn).length).toBe(1);
@@ -241,36 +240,117 @@ test.describe('Email Verification', () => {
       expect(confirmations()).toBe(1);
     });
 
-    test('the sign-up tab that is confirming its typed code goes on, and a link opened meanwhile says so', async ({
+    test('a typed code logs the person in although they leave the page meanwhile, and a link opened meanwhile says so', async ({
       page,
       context,
     }) => {
       const {email, code} = await signUpIn(page);
       const confirm = await holdRequests(page, '**/auth/signup/verify');
-      await verifyEmailForm(page).enterCode(code);
       const linkTab = await context.newPage();
-      await linkTab.goto(verifyEmailUrl({email, code}));
-      await expect(verifyEmailForm(linkTab).confirming).toBeVisible();
-      confirm();
+      try {
+        await verifyEmailForm(page).enterCode(code);
+        await page.getByRole('link', {name: 'Help', exact: true}).click();
+        await expect(page).toHaveURL(/\/help$/);
+        await linkTab.goto(verifyEmailUrl({email, code}));
+        await expect(verifyEmailForm(linkTab).confirming).toBeVisible();
+      } finally {
+        confirm();
+      }
 
       await home(page).arrived();
       await expect(verifyEmailForm(linkTab).confirmedElsewhere).toBeVisible();
     });
 
-    test('a link whose code has expired asks for the code and the password', async ({
+    test('a link opened just as the sign-up tab went on says the email is confirmed', async ({
       page,
       context,
     }) => {
       const {email, code} = await signUpIn(page);
-      await verifyEmailForm(page).resend.click();
-      await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
+      await verifyEmailForm(page).enterCode(code);
+      await home(page).arrived();
 
       const linkTab = await context.newPage();
-      await linkTab.goto(verifyEmailUrl({email, code: otherCode(code)}));
+      await errorReply(linkTab, `${API_URL}/accounts/me`, {status: 401});
+      await linkTab.goto(verifyEmailUrl({email, code}));
 
-      await expect(verifyEmailForm(linkTab).password).toBeVisible();
+      await expect(verifyEmailForm(linkTab).confirmedElsewhere).toBeVisible();
+    });
+
+    test('a link with a replaced code asks for the password, and one with the new code waits its turn and goes on', async ({
+      page,
+      context,
+    }) => {
+      const {email, code: replaced} = await signUpIn(page);
+      await verifyEmailForm(page).resend.click();
+      await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
+      const code = await EmailUtils.getVerificationCode(email);
+      expect(code).not.toBe(replaced);
+
+      const confirm = await holdRequests(page, '**/auth/signup/verify');
+      const [oldLink, newLink] = [await context.newPage(), await context.newPage()];
+      try {
+        await oldLink.goto(verifyEmailUrl({email, code: replaced}));
+        await expect.poll(() => confirm.held.length).toBe(1);
+        await newLink.goto(verifyEmailUrl({email, code}));
+        await expect(verifyEmailForm(newLink).confirming).toBeVisible();
+      } finally {
+        confirm();
+      }
+
+      await expect(verifyEmailForm(oldLink).password).toBeVisible();
+      await home(newLink).arrived();
+      await expect(verifyEmailForm(oldLink).confirmedElsewhere).toBeVisible();
+    });
+
+    test('the newest sign-up answers a link, also after an earlier sign-up tab was used again', async ({
+      page,
+      context,
+    }) => {
+      const {email} = await signUpIn(page);
+      const newer = await context.newPage();
+      await newer.goto('/signup');
+      await signupForm(newer).signUp({email, password: OTHER_PASSWORD});
+      await expect(verifyEmailForm(newer).heading).toBeVisible();
+      await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
+      const code = await EmailUtils.getVerificationCode(email);
+      await page.getByRole('link', {name: 'Help', exact: true}).click();
+      await expect(page).toHaveURL(/\/help$/);
+      await page.goBack();
       await expect(verifyEmailForm(page).heading).toBeVisible();
-      await expect(page.getByRole('alert').filter({hasText: /./})).toHaveCount(0);
+
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email, code}));
+
+      await home(linkTab).arrived();
+      await expect(verifyEmailForm(newer).confirmedElsewhere).toBeVisible();
+    });
+
+    test('a sign-up tab that wakes after someone else logged in leaves them logged in', async ({
+      page,
+      context,
+      request,
+    }) => {
+      const other = await createVerifiedAccount(request);
+      const wake = await sleepsUntilWoken(page);
+      const {email, code} = await signUpIn(page);
+      const confirmations = countConfirmations(context);
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email, code}));
+      await expect(verifyEmailForm(linkTab).password).toBeVisible();
+      const theirs = await context.newPage();
+      await theirs.goto('/login');
+      await loginForm(theirs).logIn(other.email, other.password);
+      await home(theirs).arrived();
+
+      const checked = page.waitForResponse(`${API_URL}/accounts/me`);
+      await wake();
+      expect((await checked).status()).toBe(200);
+
+      await theirs.reload();
+      await home(theirs).arrived();
+      await sidebar(theirs).settings.click();
+      await expect(profileSettings(theirs).email).toContainText(other.email);
+      expect(confirmations()).toBe(0);
     });
 
     test('a link asks for the password when the open tab signed up with another address', async ({

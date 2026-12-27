@@ -2,9 +2,9 @@ import {createFileRoute, redirect} from '@tanstack/react-router';
 import type {Account} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
+import {signUpPasswordFor} from '@/features/auth/api/open-sign-up';
 import {VerifyEmailPage} from '@/features/auth/components/verify-email/verify-email-page';
 import {searchParamsSchema} from '@/features/auth/types/email-verify.dto';
-import {signUpPasswordFor} from '@/features/auth/utils/sign-up-password';
 import {doesAnotherTabKnowPassword} from '@/features/auth/utils/sign-up-tabs';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {queryClient} from '@/query-client';
