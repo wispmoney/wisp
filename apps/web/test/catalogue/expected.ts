@@ -50,6 +50,7 @@ export type Expectation = {
   opener?: string;
   opensOnHover?: boolean;
   presses?: string;
+  closedBy?: string;
   part?: string;
   both?: Measured;
   wide?: Measured;
@@ -1520,6 +1521,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
       wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 24, paddingBottom: 8, width: 460},
       ...paint('backgroundColor', PAPER),
+    },
+    {
+      sample: SHEET,
+      opener: 'locked-layer-open',
+      closedBy: 'The answer arrives',
+      part: 'header button',
+      both: {opacity: '0.5'},
     },
     {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
     {
