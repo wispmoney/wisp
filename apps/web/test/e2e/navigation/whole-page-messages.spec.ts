@@ -105,8 +105,8 @@ test('an error outside every page shows the same message alone, and Back to Home
   page,
   freshAccount: _account,
 }) => {
-  const mend = await pageCodeThrows(page, '**/assets/settings-dialog-*.js');
-  await page.goto('/settings/profile');
+  const mend = await pageCodeThrows(page, '**/assets/add-data-steps-*.js');
+  await page.goto('/add-data');
   const {title, symbol, reload} = message(page, 'This page stopped working');
   await expect(title).toHaveText('This page stopped working');
   await expect(symbol).toHaveCount(1);
@@ -153,18 +153,18 @@ const OPENS_EITHER_WAY = {
   '/terms': '/terms',
   '/reminder-off': '/reminder-off#example-code',
 };
-const OVER_HOME = 'opens Settings over Home, as /settings/profile does';
+const LIKE_PROFILE = 'stands in the same page as /settings/profile';
 const NOT_OPENED: Record<string, string> = {
   '/settings': 'the parent of every Settings address',
-  '/settings/': OVER_HOME,
-  '/settings/appearance/': OVER_HOME,
-  '/settings/categories/': OVER_HOME,
-  '/settings/data/': OVER_HOME,
-  '/settings/integrations/': OVER_HOME,
-  '/settings/notifications/': OVER_HOME,
-  '/settings/security/': OVER_HOME,
-  '/settings/tags/': OVER_HOME,
-  '/settings/account/': 'moves to Settings › Profile',
+  '/settings/': LIKE_PROFILE,
+  '/settings/appearance/': LIKE_PROFILE,
+  '/settings/categories/': LIKE_PROFILE,
+  '/settings/data/': LIKE_PROFILE,
+  '/settings/integrations/': LIKE_PROFILE,
+  '/settings/notifications/': LIKE_PROFILE,
+  '/settings/security/': LIKE_PROFILE,
+  '/settings/tags/': LIKE_PROFILE,
+  '/settings/plan/': LIKE_PROFILE,
   '/accounts/$accountId': 'moves to Accounts',
   '/bank-connections/': 'moves to Accounts',
   '/bank-transactions/': 'moves to Transactions',

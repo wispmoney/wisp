@@ -1,7 +1,7 @@
 import type {ComponentProps} from 'react';
 
+import {ScrollingGroup} from '@/components/shared/scrolling-group';
 import {TextAction} from '@/components/shared/text-action';
-import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
 
 import {useBankImports} from '../api/use-bank-imports';
 import {ImportsList} from './imports-list';

@@ -1,5 +1,7 @@
 import type {AnyRouter, ParsedLocation, RouterHistory} from '@tanstack/react-router';
 
+import {heightOf} from '@/components/core/use-measured';
+
 import {onReaderInput} from './on-reader-input';
 
 export const PAGE_SCROLLER = '[data-page-scroller]';
@@ -66,6 +68,39 @@ function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
   if (scroller && top !== undefined) scroller.scrollTop = top;
 }
 
+let releaseRoom: (() => void) | null = null;
+
+function openAt(top: number) {
+  const scroller = pageScroller();
+  const content = scroller?.firstElementChild;
+  if (!scroller || !(content instanceof HTMLElement)) return;
+  const needed = top + scroller.clientHeight;
+  const release = () => {
+    sizes.disconnect();
+    changes.disconnect();
+    content.style.minHeight = '';
+    releaseRoom = null;
+  };
+  // WebKit: lays out a new size container empty at first, so without this room the page loses its place.
+  const keepRoomWhileFilled = () => {
+    const filled = [...content.children].reduce((sum, part) => sum + heightOf(part), 0);
+    if (releaseRoom && filled >= needed) return;
+    content.style.minHeight = '';
+    if (scroller.scrollHeight < needed - 1) release();
+    else {
+      content.style.minHeight = `${needed}px`;
+      releaseRoom = release;
+    }
+  };
+  const sizes = new ResizeObserver(keepRoomWhileFilled);
+  // WebKit: reports a new size up to three frames late, so a change of content is measured at once.
+  const changes = new MutationObserver(keepRoomWhileFilled);
+  for (const part of content.children) sizes.observe(part);
+  changes.observe(content, {childList: true, subtree: true});
+  keepRoomWhileFilled();
+  scroller.scrollTop = top;
+}
+
 export const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
 
 export function holdScrollOf(location: ParsedLocation) {
@@ -96,7 +131,9 @@ export function keepPageScrollForBack(router: {
     const tops = held ?? (traversed ? scrollTops.get(entryKey(toLocation)) : undefined);
     traversed = false;
     heldTops = undefined;
-    scrollTo(pageScroller(), tops?.page);
+    releaseRoom?.();
+    if (pathChanged && tops?.page !== undefined) openAt(tops.page);
+    else scrollTo(pageScroller(), tops?.page);
     scrollTo(sideScroller(), tops?.side);
   });
 }

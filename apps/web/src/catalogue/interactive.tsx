@@ -302,6 +302,69 @@ function TallDemo() {
   );
 }
 
+function CentredDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='centred-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Change a name
+      </Button>
+      <Layer centred open={open} title='Change name' opener={opener} onClose={() => setOpen(false)}>
+        <p className='text-copy text-ink-soft'>As high as what is in it</p>
+      </Layer>
+    </>
+  );
+}
+
+function HeldLayersDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState<'waiting' | 'shown'>();
+  const close = () => setOpen(undefined);
+  const layer = {title: 'New access token', onClose: close};
+  return (
+    <div className='flex flex-wrap gap-3'>
+      <Button
+        data-sample='locked-layer-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen('waiting');
+        }}
+      >
+        Create a token
+      </Button>
+      <Button
+        data-sample='once-layer-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen('shown');
+        }}
+      >
+        Show a new token
+      </Button>
+      <Layer {...layer} opener={opener} centred locked open={open === 'waiting'}>
+        <Button variant='text' onClick={close}>
+          The answer arrives
+        </Button>
+      </Layer>
+      <Layer {...layer} opener={opener} centred showsOnce open={open === 'shown'}>
+        <Button variant='text' onClick={close}>
+          Done
+        </Button>
+      </Layer>
+    </div>
+  );
+}
+
 function UnfoldDemo() {
   const [open, setOpen] = useState(false);
   return (
@@ -1612,6 +1675,12 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Full height, one fixed height in a dialog on a wide screen'>
             <TallDemo />
+          </Specimen>
+          <Specimen state='A form, in a dialog on a wide screen'>
+            <CentredDemo />
+          </Specimen>
+          <Specimen state='Held open until an answer arrives; what is shown once stays through a press outside'>
+            <HeldLayersDemo />
           </Specimen>
           <Specimen state='Lines that unfold in place'>
             <UnfoldDemo />

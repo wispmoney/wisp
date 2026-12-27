@@ -571,6 +571,9 @@ export function Catalogue() {
             <div data-sample='page-title'>
               <PageTitle>Transactions</PageTitle>
             </div>
+            <div data-sample='page-title-second'>
+              <PageTitle as='h2'>Security</PageTitle>
+            </div>
           </Specimen>
           <Specimen state='Section heading'>
             <div data-sample='section-heading'>

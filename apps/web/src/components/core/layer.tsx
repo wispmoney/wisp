@@ -43,6 +43,9 @@ export type LayerProps = {
   panel?: HTMLElement | null;
   above?: boolean;
   tall?: boolean;
+  centred?: boolean;
+  locked?: boolean;
+  showsOnce?: boolean;
   progress?: number;
   onClosed?: () => void;
   action?: ReactNode;
@@ -54,6 +57,8 @@ const FOCUS_TRAP = '[role="dialog"]:not([data-layer])';
 
 const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
+
+const MEANT_TO_CLOSE = new Set(['close-press', 'escape-key']);
 
 type ChangeDetails = {reason: string; event: Event; cancel: () => void};
 
@@ -120,6 +125,7 @@ type HeaderProps = {
   decorative?: boolean;
   onBack?: () => void;
   onClose: () => void;
+  locked?: boolean;
   action?: ReactNode;
 };
 
@@ -132,6 +138,7 @@ export function LayerHeader({
   decorative = false,
   onBack,
   onClose,
+  locked = false,
   action,
 }: HeaderProps) {
   const centred = presentation !== 'panel';
@@ -140,6 +147,7 @@ export function LayerHeader({
       variant='soft'
       label='Close'
       icon={<X />}
+      locked={locked}
       tabIndex={decorative ? -1 : undefined}
       className={cn(centred && 'absolute right-0')}
     />
@@ -158,6 +166,7 @@ export function LayerHeader({
           variant='soft'
           label='Back'
           icon={<ArrowLeft />}
+          locked={locked}
           onClick={onBack}
           className={cn(centred && 'absolute left-0')}
         />
@@ -226,6 +235,9 @@ export function Layer({
   panel,
   above = false,
   tall = false,
+  centred = false,
+  locked = false,
+  showsOnce = false,
   progress,
   onClosed,
   action,
@@ -247,7 +259,7 @@ export function Layer({
   useStepFocus(open, title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
-  if (wide && tall && panel === undefined) presentation = 'dialog';
+  if (wide && (centred || (tall && panel === undefined))) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
     const wanted = returnTo?.();
@@ -268,6 +280,7 @@ export function Layer({
   const change = ignoresNotices((next: boolean, details: ChangeDetails) => {
     if (next) return;
     if (isHeldKey(details.event)) return details.cancel();
+    if (locked || (showsOnce && !MEANT_TO_CLOSE.has(details.reason))) return details.cancel();
     const pressesOutside = presentation === 'popover' && details.reason === 'outside-press';
     const ownButton = pressesOutside ? openerOf(opener) : null;
     if (isWithin(ownButton, details.event)) details.cancel();
@@ -296,6 +309,7 @@ export function Layer({
       titleRef={titleRef}
       onBack={onBack}
       onClose={onClose}
+      locked={locked}
       action={action}
     />
   );
@@ -363,8 +377,9 @@ export function Layer({
               ref={marksLayerOpen}
               data-layer='dialog'
               className={cn(
-                'fixed top-1/2 left-1/2 z-40 flex h-tall-dialog-height w-tall-dialog -translate-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
+                'fixed top-1/2 left-1/2 z-40 flex w-tall-dialog -translate-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
                 'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
+                tall ? 'h-tall-dialog-height' : 'max-h-tall-dialog-height',
               )}
             >
               {content}

@@ -8,7 +8,7 @@ import {useCanDropFiles} from '@/features/file-import/components/drop-files';
 import {useAddData} from '../use-add-data';
 
 export function AddFirstData() {
-  const {importOn, bankSync, openImport, openMenu, openConnect, setFirstRun} = useAddData();
+  const {importOn, openImport, openMenu, openConnect, setFirstRun} = useAddData();
   const [offersImport] = useState(importOn);
   const canDrop = useCanDropFiles();
   useEffect(() => {
@@ -30,13 +30,11 @@ export function AddFirstData() {
                 Add data
               </Button>
             )}
-            {offersImport && bankSync && (
-              <span className='flex justify-center'>
-                <Button variant='text' icon={<Landmark aria-hidden />} onClick={openConnect}>
-                  Connect a bank instead
-                </Button>
-              </span>
-            )}
+            <span className='flex justify-center'>
+              <Button variant='text' icon={<Landmark aria-hidden />} onClick={openConnect}>
+                {offersImport ? 'Connect a bank instead' : 'Connect a bank'}
+              </Button>
+            </span>
           </div>
           {offersImport && canDrop && (
             <p className='mt-2.5 text-detail text-pretty text-ink-quiet'>

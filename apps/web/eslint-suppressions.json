@@ -69,6 +69,11 @@
       "count": 5
     }
   },
+  "src/components/shared/list-bones.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
   "src/components/shared/load-more.tsx": {
     "design/values": {
       "count": 1
@@ -306,11 +311,6 @@
       "count": 1
     }
   },
-  "src/features/banking/components/tag-picker.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/features/banking/components/tag-pill.tsx": {
     "design/values": {
       "count": 3
@@ -354,14 +354,6 @@
   "src/features/file-import/components/imports-list.tsx": {
     "design/values": {
       "count": 11
-    },
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/features/file-import/components/imports-settings.tsx": {
-    "layers/imports": {
-      "count": 1
     }
   },
   "src/features/file-import/components/layout-preview.tsx": {
@@ -382,25 +374,16 @@
   "src/features/notifications/components/import-reminders.tsx": {
     "design/values": {
       "count": 3
-    },
-    "layers/imports": {
-      "count": 2
     }
   },
   "src/features/notifications/components/notification-settings.tsx": {
     "design/values": {
       "count": 12
-    },
-    "layers/imports": {
-      "count": 1
     }
   },
   "src/features/reporting-currency/components/reporting-currency-row.tsx": {
     "design/values": {
       "count": 3
-    },
-    "layers/imports": {
-      "count": 1
     }
   },
   "src/features/settings/api/use-ai-allowance.ts": {
@@ -455,7 +438,7 @@
   },
   "src/features/settings/components/category-counts.tsx": {
     "design/values": {
-      "count": 7
+      "count": 6
     }
   },
   "src/features/settings/components/data-export/data-export-settings.tsx": {
@@ -473,11 +456,6 @@
       "count": 7
     }
   },
-  "src/features/settings/components/list-bones.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
   "src/features/settings/components/name-change-form.tsx": {
     "design/values": {
       "count": 2
@@ -486,16 +464,6 @@
   "src/features/settings/components/session/session-card.tsx": {
     "design/values": {
       "count": 6
-    }
-  },
-  "src/features/settings/components/settings-dialog.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
-  "src/features/settings/components/settings-nav.tsx": {
-    "design/values": {
-      "count": 13
     }
   },
   "src/features/settings/components/sign-in-settings.tsx": {
@@ -510,7 +478,7 @@
   },
   "src/features/settings/components/tag-settings.tsx": {
     "design/values": {
-      "count": 25
+      "count": 23
     }
   },
   "src/features/settings/components/theme-switcher.tsx": {

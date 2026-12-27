@@ -39,7 +39,11 @@ function changeAccount(account: Account | null) {
   dropSavedData(queryClient, account);
   if (account) queryClient.setQueryData(CURRENT_ACCOUNT_KEY, account);
   router.update({
-    context: {isAuthenticated: !!account, isEmailVerified: !!account?.isEmailVerified},
+    context: {
+      ...router.options.context,
+      isAuthenticated: !!account,
+      isEmailVerified: !!account?.isEmailVerified,
+    },
   });
 }
 
@@ -86,7 +90,9 @@ const handleAuthError = (error: Error) => {
       CURRENT_ACCOUNT_KEY,
       (account) => account && {...account, isEmailVerified: false},
     );
-    router.update({context: {isAuthenticated: true, isEmailVerified: false}});
+    router.update({
+      context: {...router.options.context, isAuthenticated: true, isEmailVerified: false},
+    });
     void router.navigate({to: '/verify-email'});
   }
 };
@@ -118,7 +124,13 @@ const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknow
   const account = data as Account;
   noteTabAccount(account);
   if (router.options.context.isAuthenticated !== false) return;
-  router.update({context: {isAuthenticated: true, isEmailVerified: account.isEmailVerified}});
+  router.update({
+    context: {
+      ...router.options.context,
+      isAuthenticated: true,
+      isEmailVerified: account.isEmailVerified,
+    },
+  });
   void router.invalidate();
 };
 

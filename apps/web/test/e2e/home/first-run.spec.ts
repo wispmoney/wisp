@@ -172,7 +172,7 @@ test.describe('First run', () => {
     {path: '/', name: 'Home'},
     {path: '/trends', name: 'Trends'},
   ])
-    test(`an empty ${name} offers nothing before Wisp knows importing is off, then only Add data`, async ({
+    test(`an empty ${name} offers nothing before Wisp knows importing is off, then Add data and Connect a bank`, async ({
       page,
       freshAccount: _account,
     }) => {
@@ -195,10 +195,11 @@ test.describe('First run', () => {
       await expect(title).toBeVisible({timeout: 1_500});
       await expect(main.getByRole('button', {name: 'Add data'})).toBeVisible();
       await expect(main.getByRole('button', {name: 'Choose your bank'})).toHaveCount(0);
-      await expect(page.getByRole('button', {name: 'Connect a bank instead'})).toHaveCount(0);
       await expect(page.getByText(dropHint)).toHaveCount(0);
       expect(await dropIsHandled(page)).toBe(true);
       await expect(addDataPage(page).root).toHaveCount(0);
+      await main.getByRole('button', {name: 'Connect a bank', exact: true}).click();
+      await expect(addDataPage(page).heading('Find your bank')).toBeVisible();
     });
 
   for (const {tab, path, answers, shapes} of [
@@ -243,9 +244,9 @@ test.describe('First run', () => {
       await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
     });
 
-  for (const {name, path, shown} of [
+  for (const {name, path, shown, last = shown} of [
     {name: 'Home', path: '/', shown: 'Needs you'},
-    {name: 'Spending', path: '/trends', shown: 'Trends'},
+    {name: 'Spending', path: '/trends', shown: 'Trends', last: 'Merchant'},
     {name: 'Cash flow', path: '/trends?tab=cash', shown: 'Trends'},
     {name: 'a category', path: '/trends/categories/GROCERIES', shown: 'Groceries'},
   ])
@@ -264,6 +265,7 @@ test.describe('First run', () => {
       try {
         await page.goto(path);
         await expect(main.getByRole('heading', {name: shown, exact: true})).toBeVisible();
+        await expect(main.getByText(last, {exact: true}).first()).toBeVisible();
         await expect.poll(async () => (await shape()).loading).toBeGreaterThan(0);
         await page.clock.fastForward(2000);
         const before = await shape();
@@ -302,14 +304,16 @@ test.describe('First run', () => {
     }
   });
 
-  test('an empty Home whose answer about importing is slow offers Add data, and nothing changes when it arrives', async ({
+  test('an empty Home whose answer about importing is slow offers Add data and Connect a bank, and nothing changes when it arrives', async ({
     page,
     freshAccount: _account,
   }) => {
     const main = page.getByRole('main');
     const addData = main.getByRole('button', {name: 'Add data'});
+    const connect = main.getByRole('button', {name: 'Connect a bank', exact: true});
     const offers = async () => ({
       addData: await boxOf(addData),
+      connect: await boxOf(connect),
       fillsIn: await boxOf(home(page).section('What fills in here')),
     });
     const release = await holdRequests(page, IMPORTS, {method: 'GET'});
@@ -317,7 +321,7 @@ test.describe('First run', () => {
       await page.goto('/');
       await expect(home(page).emptyStateTitle).toBeVisible();
       await expect(addData).toBeVisible();
-      await expect(page.getByRole('button', {name: 'Connect a bank instead'})).toHaveCount(0);
+      await expect(connect).toBeVisible();
       await expect(page.getByText(dropHint)).toHaveCount(0);
       const before = await offers();
       const answered = page.waitForResponse(IMPORTS);
@@ -502,23 +506,27 @@ test.describe('First run on an iPhone', () => {
 test.describe('First run without bank sync', () => {
   test.use({serviceWorkers: 'block'});
 
-  test('offers only a statement file on the empty Home at 320px, with no way to a bank', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await page.setViewportSize({width: 320, height: 700});
+  test.beforeEach(async ({page, freshAccount: _account}) => {
     await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
       const response = await route.fetch();
       const account = (await response.json()) as Account;
       await fulfillJson<Account>(route, {...account, bankSyncEnabled: false}, response);
     });
+  });
+
+  test('offers a statement file first on the empty Home at 320px, and connecting a bank beside it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 320, height: 700});
     await page.goto('/');
 
     await expect(home(page).emptyStateTitle).toBeVisible();
     await expect(
       page.getByRole('main').getByRole('button', {name: 'Choose your bank'}),
     ).toBeVisible();
-    await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
+    await expect(
+      page.getByRole('main').getByRole('button', {name: 'Connect a bank instead'}),
+    ).toBeVisible();
     await expect(
       page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem'),
     ).toHaveText([
@@ -533,6 +541,63 @@ test.describe('First run without bank sync', () => {
       'After you import a statement, you can turn on a reminder for its account here.',
     );
     await expectNoHorizontalOverflow(page);
+  });
+
+  for (const {name, path, button} of [
+    {name: 'the empty Home', path: '/', button: 'Connect a bank instead'},
+    {name: 'the empty Trends', path: '/trends', button: 'Connect a bank instead'},
+    {name: 'the empty Transactions', path: '/transactions', button: 'Connect a bank'},
+    {name: 'the empty Accounts', path: '/accounts', button: 'Connect a bank'},
+    {name: 'Add data', path: '/add-data', button: /^Connect a bank/},
+  ])
+    test(`Connect a bank on ${name} opens Plan without asking for the banks, and one Back returns`, async ({
+      page,
+    }) => {
+      const bankLists: string[] = [];
+      page.on('request', (request) => {
+        if (request.url().endsWith('/bank-connections/aspsps')) bankLists.push(request.url());
+      });
+      await page.goto(path);
+      const connect = page.getByRole('main').getByRole('button', {name: button});
+      await connect.click();
+      await expect(page).toHaveURL(/\/settings\/plan$/);
+      await expect(
+        page.getByText("Bank sync isn't available yet. You can import statement files until then."),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('main').getByRole('button', {name: 'Connect a bank'}),
+      ).toHaveCount(0);
+      await page.goBack();
+      await expect(connect).toBeFocused();
+      expect(bankLists).toEqual([]);
+    });
+
+  test('Import a statement file on Plan leads through Add data to a filled Home, and Back returns to Plan', async ({
+    page,
+  }) => {
+    await page.goto('/settings/plan');
+    const importFile = page.getByRole('button', {name: 'Import a statement file'});
+    await importFile.click();
+    const sheet = addDataPage(page).root;
+    await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
+    await page.goBack();
+    await expect(importFile).toBeVisible();
+    await importFile.click();
+    await pickAbnAmro(sheet);
+    const choosing = page.waitForEvent('filechooser');
+    await sheet.getByRole('button', {name: 'Choose files'}).click();
+    await (await choosing).setFiles(FILE);
+    await checkAndImport(sheet);
+    await expect(page.getByText('Imported 1 file')).toBeVisible();
+  });
+
+  test('Plan offers no import while importing is off', async ({page}) => {
+    await stackSetting(page, IMPORTS, (route) =>
+      fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
+    );
+    await page.goto('/settings/plan');
+    await expect(page.getByText(/^Bank sync isn't available yet/)).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Import a statement file'})).toHaveCount(0);
   });
 });
 

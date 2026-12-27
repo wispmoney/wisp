@@ -18,7 +18,9 @@ export const useContinueVerified = () => {
   const navigate = useNavigate();
 
   return useCallback(async () => {
-    router.update({context: {isAuthenticated: true, isEmailVerified: true}});
+    router.update({
+      context: {...router.options.context, isAuthenticated: true, isEmailVerified: true},
+    });
     await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
 
     await navigate({to: '/', replace: true});

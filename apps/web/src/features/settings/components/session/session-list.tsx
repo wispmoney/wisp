@@ -1,14 +1,14 @@
 import {CloudOff} from 'lucide-react';
 
+import {ActionBone, ListBones, RowBone} from '@/components/shared/list-bones';
 import {rateLimitDescription} from '@/components/shared/load-failure';
+import {ScrollingGroup} from '@/components/shared/scrolling-group';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {useKnownSize} from '@/hooks/use-known-size';
 
 import {useGetSessions} from '../../api/use-get-sessions';
-import {ActionBone, ListBones, RowBone} from '../list-bones';
-import {ScrollingGroup} from '../pinned-settings';
 import {SessionCard} from './session-card';
 import {SessionRevokeAllDialog} from './session-revoke-all-dialog';
 

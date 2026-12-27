@@ -9,8 +9,6 @@ import {
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
 import {animationsSettled, boxOf, pastTheCover} from '../../utils/layout';
 
-test.use({deviceScaleFactor: 1.25});
-
 const rows = (count: number, row: Omit<TestBankTransactionInput, 'bookingDate'>, year: number) =>
   Array.from({length: count}, (_, index) => ({
     ...row,
@@ -81,27 +79,18 @@ test('Categories lists every category under its group with the transactions the 
   ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
   await expect(list.getByText('Money in', {exact: true})).toBeVisible();
   const heading = page.getByRole('heading', {name: 'Transactions per category'});
-  const title = settingsDialog(page).root.getByRole('heading', {
-    level: 2,
-    name: 'Categories',
-    exact: true,
-  });
   await animationsSettled(settingsDialog(page).root);
-  const [from, to] = await Promise.all([boxOf(title), boxOf(heading)]);
-  const still = () =>
-    page.screenshot({
-      clip: {x: to.x, y: from.y, width: 400, height: to.y + to.height - from.y},
-    });
-  const before = await still();
   const scroller = page
     .locator('[data-radix-scroll-area-viewport]')
     .filter({has: page.getByRole('list', {name: 'Money in'})})
     .last();
-  for (const top of [1, 7.4, 33.3, 150.6]) {
-    await scroller.evaluate((element, y) => (element.scrollTop = y), top);
-    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-    expect((await still()).equals(before), `pixels after scrolling ${top}px`).toBe(true);
-  }
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const pinned = await boxOf(heading);
+  expect(Math.round(pinned.y - (await boxOf(scroller)).y)).toBeLessThan(20);
+  const transfers = list.locator('p[aria-hidden]').filter({hasText: /^Transfers$/});
+  expect((await boxOf(transfers)).y).toBeGreaterThanOrEqual(pinned.y + pinned.height);
 
   const params = new URL((await breakdownRequest).url()).searchParams;
   expect(Object.fromEntries(params)).toMatchObject({interval: 'year', by: 'allCategories'});

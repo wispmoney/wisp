@@ -20,6 +20,15 @@ type StepMovementProps = {
 };
 
 const SAME_SPOT = 20;
+const TAKES_FOCUS = 'h2, h3, h4, input, button, a[href]';
+
+function takeLostFocus(step: HTMLElement) {
+  const focused = document.querySelector(':focus');
+  if (focused && !focused.contains(step)) return;
+  const place = step.querySelector<HTMLElement>(TAKES_FOCUS);
+  if (place?.matches('h2, h3, h4')) place.tabIndex = -1;
+  place?.focus({preventScroll: true});
+}
 
 const MOVES_IN = {
   on: 'motion-safe:slide-in-from-right-3',
@@ -67,6 +76,11 @@ export function StepMovement({
     if (way === 'back' || !placesItself) endRunningScroll(scroller);
     scroller.scrollTop = tops.current.get(step) ?? 0;
   }, [step, way, placesItself]);
+  useEffect(() => {
+    if (!way) return;
+    const frame = requestAnimationFrame(() => box.current && takeLostFocus(box.current));
+    return () => cancelAnimationFrame(frame);
+  }, [step, way]);
   const lastPress = useRef<{step: string; x: number; y: number} | null>(null);
   const ignoreSecondOfDouble = useEffectEvent((event: MouseEvent) => {
     const {type, detail, clientX: x, clientY: y, target} = event;
@@ -93,6 +107,7 @@ export function StepMovement({
       ref={placed}
       data-step
       className={cn(
+        'min-w-0 grid-cols-1',
         way && [
           'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in',
           MOVES_IN[way],
