@@ -341,44 +341,9 @@
       "count": 11
     }
   },
-  "src/features/file-import/components/layout-preview.tsx": {
-    "design/values": {
-      "count": 21
-    }
-  },
   "src/features/file-import/components/never-sent-rows.tsx": {
     "design/values": {
       "count": 16
-    }
-  },
-  "src/features/merchants/api/use-get-merchant-periods.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/merchants/api/use-get-merchant.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/merchants/api/use-merchant-options.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/merchants/components/merchant-detail.tsx": {
-    "design/values": {
-      "count": 13
-    }
-  },
-  "src/features/merchants/components/merchant-panel.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/merchants/components/merchant-row.tsx": {
-    "design/values": {
-      "count": 4
     }
   },
   "src/features/notifications/api/use-notifications.ts": {

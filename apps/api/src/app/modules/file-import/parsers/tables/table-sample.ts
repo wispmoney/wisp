@@ -1,3 +1,5 @@
+import type {BankImportDateReadings} from '@wisp/contracts';
+
 import {endsWithLineBreak, readCsv} from '../containers/csv';
 import {readWorkbook} from '../containers/workbook';
 import {type WorkbookSheet} from '../containers/workbook-sheet';
@@ -12,12 +14,16 @@ import {
 	decodeTable,
 	detectEncoding,
 	isPendingWord,
+	mayBePending,
 	titlesPendingTable,
 } from './csv-layout';
+import {type TableCell, dateReadings, textCell, toCells, workbookCells} from './table-cell';
 import {MaskedTable, maskTable} from './table-mask';
 
 export type TableShape =
 	{source: 'text'; delimiter: CsvDelimiter; quote: '"' | "'"; encoding: CsvTextEncoding} | {source: 'xlsx'};
+
+export type TableExample = {text: string; readAs: BankImportDateReadings; isDayCount: boolean};
 
 export type TableSample = {
 	shape: TableShape;
@@ -32,8 +38,11 @@ export type TableSample = {
 	continuationColumn: number | null;
 	textSpills: boolean;
 	rowCount: number;
+	examples: (TableExample | null)[];
 	masked: MaskedTable;
 };
+
+export const MAX_EXAMPLE_LENGTH = 60;
 
 const BINARY = /[\u0000-\u0008\u000e-\u001f]/;
 const DIGIT = /\p{Nd}/u;
@@ -43,8 +52,8 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 	const table = findTable(bytes);
 	const measured = table && measureTable(table);
 	if (!measured) return null;
-	const {mask, ...sample} = measured;
-	return {...sample, masked: mask()};
+	const {examples, mask, ...sample} = measured;
+	return {...sample, examples: examples(), masked: mask()};
 }
 
 export function holdsTable(bytes: Uint8Array, sheet: WorkbookSheet | null): boolean {
@@ -52,7 +61,12 @@ export function holdsTable(bytes: Uint8Array, sheet: WorkbookSheet | null): bool
 	return table !== null && measureTable(table) !== null;
 }
 
-function measureTable(table: FoundTable): (Omit<TableSample, 'masked'> & {mask: () => MaskedTable}) | null {
+type MeasuredTable = Omit<TableSample, 'examples' | 'masked'> & {
+	examples: () => TableSample['examples'];
+	mask: () => MaskedTable;
+};
+
+function measureTable(table: FoundTable): MeasuredTable | null {
 	const {shape, records} = table;
 	const text = shape.source === 'text';
 	const columnCount = Math.max(...records.slice(table.start, table.end).map((row) => row.length));
@@ -107,6 +121,13 @@ function measureTable(table: FoundTable): (Omit<TableSample, 'masked'> & {mask: 
 		continuationColumn,
 		textSpills: table.textSpills,
 		rowCount: rows.length,
+		examples: () => {
+			const cells = table
+				.cells()
+				.slice(table.start + firstRow, end)
+				.filter((row) => !continues(row.map(({text}) => text)));
+			return Array.from({length: columnCount}, (_, column) => exampleOf(cells, column, header?.[column] ?? ''));
+		},
 		mask: () =>
 			maskTable({
 				header,
@@ -117,6 +138,22 @@ function measureTable(table: FoundTable): (Omit<TableSample, 'masked'> & {mask: 
 				linesBelow: records.slice(end),
 				columnCount,
 			}),
+	};
+}
+
+function exampleOf(rows: readonly (readonly TableCell[])[], column: number, heading: string): TableExample | null {
+	const filled = rows.filter((row) => (row[column] ?? textCell('')).text.trim() !== '');
+	const counts = filled.find((row) => !mayBePending(row.map(({text}) => text))) ?? filled.at(0);
+	if (!counts) return null;
+	const cell = counts[column];
+	const characters = [...cell.text.trim().replace(/\s+/g, ' ')];
+	return {
+		text:
+			characters.length <= MAX_EXAMPLE_LENGTH
+				? characters.join('')
+				: `${characters.slice(0, MAX_EXAMPLE_LENGTH - 1).join('')}…`,
+		readAs: dateReadings(cell),
+		isDayCount: cell.number && SERIAL_DATE.test(String(Number(cell.text))) && namesDate(heading),
 	};
 }
 
@@ -245,6 +282,7 @@ function looksLikeHeader(row: readonly string[]): boolean {
 type FoundTable = {
 	shape: TableShape;
 	records: string[][];
+	cells: () => TableCell[][];
 	start: number;
 	end: number;
 	textSpills: boolean;
@@ -261,7 +299,7 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 	const encoding = detectEncoding(bytes);
 	const text = decodeTable(bytes, encoding);
 	if (text === null || BINARY.test(text)) return null;
-	let best: (FoundTable & {length: number; columns: number}) | null = null;
+	let best: (Omit<FoundTable, 'cells'> & {length: number; columns: number}) | null = null;
 	for (const quote of ['"', "'"] as const) {
 		for (const delimiter of CSV_DELIMITERS) {
 			let lines: string[][];
@@ -292,16 +330,17 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 			}
 		}
 	}
-	return (
-		best && {
-			shape: best.shape,
-			records: best.records,
-			start: best.start,
-			end: best.end,
-			textSpills: best.textSpills,
-			endsWithLineBreak: best.endsWithLineBreak,
-		}
-	);
+	if (!best) return null;
+	const {records} = best;
+	return {
+		shape: best.shape,
+		records,
+		cells: () => toCells(records),
+		start: best.start,
+		end: best.end,
+		textSpills: best.textSpills,
+		endsWithLineBreak: best.endsWithLineBreak,
+	};
 }
 
 function withSpilledText(records: string[][]): string[][] | null {
@@ -404,19 +443,22 @@ function longestRun(records: readonly string[][]): {start: number; end: number} 
 	return best;
 }
 
-function workbookTable({rows}: WorkbookSheet): FoundTable | null {
-	const {records} = withoutPendingTable(
-		rows.map((row) => {
-			const cells = row.map((cell) => cell?.value ?? '');
-			while (cells.length > 0 && cells[cells.length - 1].trim() === '') cells.pop();
-			return cells;
-		}),
-	);
+function workbookTable(sheet: WorkbookSheet): FoundTable | null {
+	const {records: cells} = withoutPendingTable(workbookCells(sheet));
+	const records = cells.map((row) => row.map(({text}) => text));
 	const width = Math.max(0, ...records.map((row) => row.length));
 	if (width < 2) return null;
 	const start = records.findIndex((row) => row.length === width);
 	let end = start + 1;
 	while (end < records.length && records[end].length >= 2) end++;
 	if (end - start < 2) return null;
-	return {shape: {source: 'xlsx'}, records, start, end, textSpills: false, endsWithLineBreak: null};
+	return {
+		shape: {source: 'xlsx'},
+		records,
+		cells: () => cells,
+		start,
+		end,
+		textSpills: false,
+		endsWithLineBreak: null,
+	};
 }

@@ -35,11 +35,12 @@ export async function runParseChild(input: AsyncIterable<Buffer>): Promise<Parse
 			const validation = validateCsvLayout(request.layout);
 			if (!validation.ok) return {ok: false, code: 'layout_not_mappable'};
 			const read = readCsvLayout(bytes, [validation.layout], {owned: true});
-			if (!read) return {ok: false, code: 'layout_not_mappable'};
+			if (!read?.dateExample) return {ok: false, code: 'layout_not_mappable'};
 			if (read.statements.reduce((rows, statement) => rows + statement.rows.length, 0) > MAX_ROWS_PER_DROP) {
 				return {ok: false, code: 'too_many_rows'};
 			}
-			return {ok: true, statements: read.statements, dateCheck: read.dateCheck, endsInAmount: read.endsInAmount};
+			const {statements, dateExample, dateCheck, endsInAmount} = read;
+			return {ok: true, statements, dateExample, dateCheck, endsInAmount};
 		}
 		if (request?.mode === 'parse' && Array.isArray(request.layouts)) {
 			const owned = request.layouts.flatMap((value): CsvLayout[] => {

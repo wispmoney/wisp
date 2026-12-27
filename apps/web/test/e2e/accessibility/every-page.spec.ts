@@ -94,6 +94,9 @@ const PAGES: PageScan[] = [
       page
         .getByRole('region', {name: 'Top merchants'})
         .getByRole('link', {name: /^Example Bookshop/}),
+      page
+        .getByRole('region', {name: 'Transactions'})
+        .getByRole('link', {name: /^Example Bookshop/}),
     ]),
   },
   {

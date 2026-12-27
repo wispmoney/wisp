@@ -75,6 +75,7 @@ const INK_FAINT = {light: '#7a6f75', dark: '#887e85', lightWide: '#7a6f75', dark
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
+const CARD = {light: '#ffffff', dark: '#1a1a1d', lightWide: '#ffffff', darkWide: '#1a1a1d'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
 const RULE = {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'};
 const DAY_LIT = {light: '#e7e3e5', dark: '#2e2c2e', lightWide: '#e7e4e5', darkWide: '#312f32'};
@@ -1186,6 +1187,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 94.7},
       wide: {height: 73.48},
     },
+    {sample: 'section-heading-action-below', part: ':scope > div', both: {height: 92}},
     {
       sample: 'section-heading-note',
       part: 'div:has(> h2) + div',
@@ -1292,6 +1294,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-bar-bones] span span',
       wide: {width: 40},
     },
+    ...['chart-stage-loading', 'bars-grey'].map((sample) => ({
+      sample,
+      part: '[data-bar-bones]',
+      both: {height: 189},
+      wide: {height: 216},
+    })),
+    ...['chart-stage-loading', 'chart-stage-message'].map((sample) => ({
+      sample,
+      part: ':scope > div',
+      both: {height: 324.31},
+      wide: {height: 334},
+    })),
     {
       sample: '[data-bars="Every state"]',
       part: 'ul',
@@ -1300,6 +1314,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Report table': [
+    {
+      sample: SHEET,
+      opener: '[data-bars="Ten years, with how many transactions"] button',
+      part: 'tbody tr:last-child td:last-child',
+      both: {textAlign: 'right'},
+      ...paint('color', INK),
+    },
     {
       sample: SHEET,
       opener: '[data-bars="Every state"] button',
@@ -2075,6 +2096,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
     {sample: 'select-field-empty', part: 'button > span', ...paint('color', INK_QUIET)},
+    {
+      sample: 'select-locked',
+      part: 'button',
+      both: {height: 44, opacity: '0.5'},
+      wide: {height: 36},
+    },
     {sample: 'select-field-saving', part: 'button > span', ...paint('color', INK_QUIET)},
     {
       sample: 'select-field-error',
@@ -2619,6 +2646,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 254.48},
       wide: {height: 252.33},
     })),
+    {sample: 'steady-whole', part: 'h3', both: {height: 225.5}, wide: {height: 140.94}},
     {sample: 'steady-low', part: ':scope > div', both: {height: 161.28}, wide: {height: 159.13}},
     ...['steady-line', 'steady-long-line'].map((sample) => ({sample, both: {height: 24}})),
     {
@@ -2632,6 +2660,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 46, columnGap: 8, fontFamily: GEIST},
       wide: {height: 39},
     },
+    ...['property-steady', 'property-steady-loading'].map((sample) => ({
+      sample,
+      both: {height: 46},
+      wide: {height: 39},
+    })),
     {
       sample: 'property-fact',
       part: 'dt',
@@ -2656,6 +2689,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
+    {
+      sample: 'property-detail',
+      part: 'label > span:first-child',
+      both: {fontSize: 15.36},
+      wide: {fontSize: 13.76},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'property-detail',
+      part: 'label > span:last-child',
+      both: {fontSize: 12.8, marginTop: 2},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'property-detail', both: {height: 62}},
+    {sample: 'property-group-unruled', part: 'div', both: {borderTopWidth: 0, paddingTop: 10}},
     {sample: 'property-loading', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
     {sample: 'property-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
@@ -2979,17 +3027,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'failed-line-in-row', part: 'div', both: {height: 22, paddingTop: 0, fontSize: 12.8}},
   ],
   'Preview row': [
-    {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},
+    {sample: 'preview-row-bones', part: '.grid', both: {height: 56, columnGap: 10}},
+    {sample: 'preview-row-bones', part: '.grid > span > span', both: {width: 33, height: 33}},
+    {sample: 'preview-row', part: '.grid', both: {height: 56, columnGap: 10}},
     {sample: 'preview-row', part: '[aria-hidden]', both: {width: 33, height: 33}},
     {
       sample: 'preview-row',
-      part: 'span:last-child',
+      part: '[data-detail]',
       both: {fontSize: 12.8, fontWeight: '420', lineHeight: 17.28},
       ...paint('color', INK_QUIET),
     },
     {
       sample: 'preview-row',
-      part: 'div > span:last-child',
+      part: '.grid > span:last-child',
       both: {fontSize: 14.4, fontWeight: '535', lineHeight: 17.71},
       wide: {fontSize: 13.44, lineHeight: 16.53},
       ...paint('color', INK),
@@ -3054,6 +3104,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Select: [
+    {sample: 'select-detail', part: 'button', both: {height: 44}, wide: {height: 36}},
+    {
+      sample: SHEET,
+      opener: 'select-detail',
+      part: '[data-option]:first-of-type',
+      both: {height: 53},
+      wide: {height: 42},
+    },
+    {
+      sample: SHEET,
+      opener: 'select-detail',
+      part: '[data-option]:last-of-type',
+      both: {height: 57.33},
+      wide: {height: 56.14},
+    },
     {
       sample: 'select',
       part: 'button',
@@ -3293,9 +3358,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'page-columns-kept', part: ':scope > div', both: {height: 180}},
     {sample: 'side-column', part: 'div:has(> aside)', wide: {paddingLeft: 38.4}},
     {sample: 'side-column', part: 'aside', both: {position: 'sticky'}},
+    {sample: 'layer-header', part: 'header > button', both: {width: 36, height: 36}},
+    {sample: 'layer-header', part: 'h2', both: {fontSize: 15.36, fontWeight: '580'}},
+    {sample: 'layer-header', part: 'header', ...paint('backgroundColor', PAPER)},
+    {sample: 'layer-header-card', part: 'header', ...paint('backgroundColor', CARD)},
+    {sample: 'side-place', part: ':scope > div > :first-child', both: {position: 'static'}},
+    {
+      sample: 'side-place-taken',
+      part: ':scope > div > :last-child',
+      both: {position: 'sticky'},
+    },
     {sample: 'page-columns-scroll', part: 'aside', both: {position: 'static'}},
     {sample: 'side-column-scroll', part: 'aside', both: {position: 'static'}},
-    {sample: 'scroll-beside', part: '[role=group]', both: {overscrollBehaviorY: 'auto'}},
+    {
+      sample: 'scroll-beside',
+      part: '[role=group]',
+      both: {overscrollBehaviorY: 'auto', position: 'relative'},
+    },
     {
       sample: 'page-title-row',
       part: 'header',
@@ -3445,6 +3524,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
     {sample: 'numbered-steps-single', both: {height: 37.6}},
     {sample: 'step-hint', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+    {sample: 'step-action', part: '[data-form-message]', both: {fontSize: 12.8}},
+    {sample: 'step-hint-working', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+    {sample: 'step-hint-plain', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
+    {sample: 'step-hint-room', part: 'p[role=status]', both: {fontSize: 14.4, paddingBottom: 14}},
+    {
+      sample: 'step-hint-working',
+      part: 'svg',
+      ...paint('color', ACTION),
+    },
   ],
   'Page of steps': [
     {

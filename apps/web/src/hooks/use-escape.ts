@@ -1,8 +1,10 @@
 import {useEffect, useEffectEvent} from 'react';
 
+import {isHeldKey} from '@/utils/is-held-key';
+
 export function useEscape(onEscape: (event: KeyboardEvent) => void) {
   const press = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
+    if (event.key !== 'Escape' || isHeldKey(event) || event.defaultPrevented) return;
     onEscape(event);
   });
   useEffect(() => {

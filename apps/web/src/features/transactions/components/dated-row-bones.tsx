@@ -3,9 +3,10 @@ import type {BankTransaction} from '@wisp/contracts';
 import {FigureRoom} from '@/components/core/figure';
 import {RowBones} from '@/components/core/row-bones';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
+import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import type {FigureText} from '@/utils/figure-text';
 
-import {useListedAmounts} from '../hooks/use-listed-amounts';
 import {DatedRoom} from './dated-room';
 
 const PAYMENTS = [
@@ -19,6 +20,7 @@ export type DatedRows = {
   count: number;
   withYear?: boolean;
   withoutCategory?: boolean;
+  onSecondLine?: boolean;
   still?: boolean;
 };
 
@@ -26,6 +28,7 @@ export function DatedRowBones({
   count,
   withYear = false,
   withoutCategory = false,
+  onSecondLine = false,
   still,
   longest,
 }: DatedRows & {longest?: FigureText}) {
@@ -36,13 +39,16 @@ export function DatedRowBones({
         count={count}
         still={still}
         rows={PAYMENTS.map(({title, category}) => {
-          const [first, second] = [!withoutCategory && category, showsAccounts && ACCOUNT].filter(
+          const date = withYear ? '30 Sep 2026' : '30 Sep';
+          const labels = [!withoutCategory && category, showsAccounts && ACCOUNT].filter(
             (words) => words !== false,
           );
+          if (onSecondLine) return {title, detail: [date, ...labels].join(' · '), value: AMOUNT};
+          const [first, second] = labels;
           return {
-            lead: withYear ? '30 Sep 2026' : '30 Sep',
+            lead: date,
             title,
-            detail: second ? `${first} · ${second}` : first,
+            detail: first && labels.join(' · '),
             value: AMOUNT,
             cells: first ? [first, second] : undefined,
             hasCellMark: !withoutCategory,
@@ -58,14 +64,17 @@ export function NextRowBones({
   byDay,
   withYear,
   withoutCategory,
+  onSecondLine,
 }: {
   after: BankTransaction[];
   byDay: boolean;
   withYear: boolean;
   withoutCategory?: boolean;
+  onSecondLine?: boolean;
 }) {
-  const {longest} = useListedAmounts(after);
-  if (!byDay) return <DatedRowBones count={2} {...{withYear, withoutCategory, longest}} />;
+  const {longest} = useListedAmounts(after, useKnownCurrency());
+  if (!byDay)
+    return <DatedRowBones count={2} {...{withYear, withoutCategory, onSecondLine, longest}} />;
   return (
     <FigureRoom as='column' longest={longest}>
       <RowBones count={2} cells />

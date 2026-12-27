@@ -5,6 +5,7 @@ import {Button, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, LineBone} from '@/components/core/line-bone';
+import {WidestLabel} from '@/components/core/widest-label';
 
 import {barPath} from './bar-shapes';
 import {
@@ -23,6 +24,8 @@ import {
 import {ChartRoom} from './plot-frame';
 
 const LONGEST_NAME = '28 Sep – 4 Oct 2026';
+const LONGEST_WEEK = '28 Dec 2026 – 3 Jan 2027';
+const SWITCHED = [PERIODS.week.title, PERIODS.month.title, PERIODS.year.title];
 const LARGEST_ROOM = {cents: -99_999_999, counts: 99_999};
 const MARK = {width: 8, height: 12};
 
@@ -31,7 +34,7 @@ type BarsFrameProps = BarsLook & {
   bar?: PeriodBar;
   at?: number;
   isLoading?: boolean;
-  hasWords?: boolean;
+  isGrey?: boolean;
   soFar?: boolean;
   linkRef?: RefObject<HTMLAnchorElement | null>;
   onTable?: MouseEventHandler<HTMLButtonElement>;
@@ -49,7 +52,7 @@ export function BarsFrame({
   bar,
   at = 0,
   isLoading = false,
-  hasWords = true,
+  isGrey = false,
   soFar = false,
   linkRef,
   onTable,
@@ -57,6 +60,7 @@ export function BarsFrame({
 }: BarsFrameProps) {
   const line = {series, currency, linkLabel};
   const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
+  const hasLegend = usual !== undefined || series.length + steps.length > 1;
   const roomFor = (known: readonly number[]) => {
     const room = currency === null ? LARGEST_ROOM.counts : LARGEST_ROOM.cents;
     return Math.sign(room) * Math.max(Math.abs(room), ...known.map(Math.abs));
@@ -64,11 +68,18 @@ export function BarsFrame({
   const widest: PeriodBar = {
     key: 'widest',
     tick: '',
-    name: LONGEST_NAME,
+    name: by !== 'payment' && currency !== null ? LONGEST_WEEK : LONGEST_NAME,
     state: 'partly-covered',
     values: series.map(() => roomFor(values)),
     link: linkLabel ? {to: '/'} : undefined,
   };
+  const openTable = (
+    <Button variant='text' disabled={!onTable} onClick={onTable}>
+      <WidestLabel labels={by === 'payment' ? [] : SWITCHED} className='justify-items-end'>
+        {PERIODS[by].title}
+      </WidestLabel>
+    </Button>
+  );
   return (
     <div className='@container font-text'>
       <HoldRoom
@@ -97,30 +108,21 @@ export function BarsFrame({
         <HoldRoom
           room={[<Legend key='full' series={series} steps={steps} usual={usual?.label} soFar />]}
         >
-          {hasWords ? (
-            <Legend series={series} steps={steps} usual={usual?.label} soFar={soFar} />
-          ) : (
+          {isGrey && hasLegend ? (
             <LineBone className='h-3 w-24' />
+          ) : (
+            <Legend series={series} steps={steps} usual={usual?.label} soFar={soFar} />
           )}
         </HoldRoom>
-        {hasWords ? (
-          <Button variant='text' disabled={!onTable} onClick={onTable}>
-            {PERIODS[by].title}
-          </Button>
-        ) : (
-          <span className='text-link'>
-            <BoneOver>{PERIODS[by].title}</BoneOver>
-          </span>
-        )}
+        {isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}
       </div>
     </div>
   );
 }
 
-export function LoadingBars({
-  count,
-  ...look
-}: BarsLook & Pick<BarsFrameProps, 'hasWords'> & {count: number}) {
+type LoadingBarsProps = BarsLook & {count: number; isGrey?: boolean};
+
+export function LoadingBars({count, ...look}: LoadingBarsProps) {
   return (
     <BarsFrame isLoading {...look}>
       <ChartRoom loadingIn={look.currency} bars={count} />

@@ -39,7 +39,7 @@ import {bankNameOf, layoutBankName, reservedBank, reservedLayoutBank} from './ba
 import {correctLayout} from './layout-correction';
 import {IMPORT_CURRENCY_CODES, buildLayout} from './layout-from-answer';
 import {recordLayoutMisses} from './layout-misses';
-import {proposalView} from './layout-preview';
+import {fileColumnsOf, layoutVersion, proposalView} from './layout-preview';
 import {LayoutMapper, LayoutMapperError} from './mapper/layout-mapper';
 import {LayoutAnswer, MAX_MAPPER_INPUT_BYTES, toMapperInput} from './mapper/layout-mapper.contract';
 
@@ -71,7 +71,10 @@ export class BankImportLayoutService {
 			.findOne({where: {id: proposalId, accountId: ownerId}});
 		if (!proposal) throw new BankImportLayoutRefusalError(404, 'preview_not_found');
 		assertOpenProposal(proposal);
-		const {layout} = proposal;
+		return {banks: await this.banksFor(ownerId, proposal.layout)};
+	}
+
+	private async banksFor(ownerId: Account['id'], layout: CsvLayout): Promise<string[]> {
 		const [connections, layouts, fileAccounts] = await Promise.all([
 			this.dataSource.getRepository(BankConnection).find({
 				select: {aspspName: true},
@@ -109,12 +112,10 @@ export class BankImportLayoutService {
 				identityBankName(bankIdentity) === null ? [] : [bankIdentity!],
 			),
 		]);
-		return {
-			banks: [...identities]
-				.map((identity) => spellings.get(identity) ?? identityBankName(identity)!)
-				.filter((bank) => layoutBankName(bank) === bank && reservedLayoutBank(bank, layout) === undefined)
-				.sort((left, right) => left.localeCompare(right, 'en', {sensitivity: 'base'})),
-		};
+		return [...identities]
+			.map((identity) => spellings.get(identity) ?? identityBankName(identity)!)
+			.filter((bank) => layoutBankName(bank) === bank && reservedLayoutBank(bank, layout) === undefined)
+			.sort((left, right) => left.localeCompare(right, 'en', {sensitivity: 'base'}));
 	}
 
 	mapperEnabled(): boolean {
@@ -233,7 +234,14 @@ export class BankImportLayoutService {
 			defaultCurrency,
 			preview,
 		);
-		return {id, expiresAt, bankName: bankNameOf(answer.bankName), ...view};
+		return {
+			id,
+			expiresAt,
+			bankName: bankNameOf(answer.bankName),
+			banks: await this.banksFor(ownerId, validation.layout),
+			fileColumns: fileColumnsOf(validation.layout, sample),
+			...view,
+		};
 	}
 
 	async correct(
@@ -286,6 +294,11 @@ export class BankImportLayoutService {
 		return this.dataSource.transaction(async (manager) => {
 			await lockOwner(manager, ownerId);
 			const proposal = await this.lockProposal(manager, ownerId, proposalId);
+			if (
+				request.version !== undefined &&
+				request.version !== layoutVersion(proposal.layout, proposal.currencyNeeded)
+			)
+				throw new BankImportLayoutRefusalError(409, 'preview_changed');
 			const reservedForLayout = reservedLayoutBank(bankName, proposal.layout);
 			if (reservedForLayout)
 				throw new BankImportLayoutRefusalError(400, 'bank_name_reserved', {bank: reservedForLayout});

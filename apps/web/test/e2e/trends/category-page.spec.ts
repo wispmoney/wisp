@@ -1,3 +1,5 @@
+import type {Locator} from '@playwright/test';
+
 import {
   HOME_NOW,
   OCTOBER_NOW,
@@ -6,9 +8,16 @@ import {
   paid,
 } from '../../data/home-bank-data.data';
 import {withRows} from '../../data/spending-bank-data.data';
-import {expect, test} from '../../fixtures';
+import {expect, merchantPanel, test} from '../../fixtures';
 import {failLaterPages, holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
-import {boxOf, expectLoaded, setTextSize, wheelPage} from '../../utils/layout';
+import {
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  setTextSize,
+  wheelIntoView,
+  wheelPage,
+} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {
   categoryPeriods,
@@ -100,10 +109,11 @@ test('an opened quarter comes first in the strip, a broken period opens 12 month
 
   const merchants = page.getByRole('region', {name: 'Top merchants'});
   await merchants.getByRole('link').click();
-  const merchant = page.getByRole('complementary', {name: 'Merchant'});
+  const merchant = merchantPanel(page);
   await tabs.filter({hasText: '2025'}).click();
   await expect(amount).toHaveText('€6,000.00');
-  await merchant.getByRole('button', {name: 'Close merchant'}).click();
+  await expect(merchant.name('Example Market')).toBeVisible();
+  await merchant.close.click();
   await expect(merchants).toBeVisible();
   await expect(page).toHaveURL(`${GROCERIES}?interval=year&period=2025-01-01`);
 
@@ -380,6 +390,92 @@ test('on a phone, merchants that load after all leave the transactions where the
   await expect(merchants.getByRole('listitem')).toHaveCount(6);
   expect(await roomAbove()).toBeCloseTo(before, 0);
 });
+
+test('with months from the 25th the years start with the first payment, and the strip stays while a failed read is tried again', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    syncedAt: '2026-11-05T11:00:00.000Z',
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-05',
+        transactions: [
+          paid('2025-01-28', '-20.00', 'Example Market', 'GROCERIES'),
+          paid('2026-10-09', '-30.00', 'Example Market', 'GROCERIES'),
+        ],
+      },
+    ],
+  });
+  await startMonthOn(page, 25);
+  await page.clock.setFixedTime(HOME_NOW);
+  const tabs = categoryPeriods(page).getByRole('tab');
+  const chosen = categoryPeriods(page).getByRole('tab', {selected: true});
+  await page.goto(GROCERIES);
+  await expect(tabs).toHaveText(['This month', '6 months', '12 months', '2026', '2025', 'All']);
+
+  await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+  let failing = true;
+  await rateLimited(page, '**/bank-transactions/spending-pace?**', {
+    body: {statusCode: 429, message: 'Too Many Requests'},
+    when: () => failing,
+  });
+  await page.reload();
+  const again = page.getByRole('main').getByRole('button', {name: 'Try again'});
+  await expect(again).toBeVisible();
+  await expect(tabs).toHaveText(['This month', '6 months', '12 months', '2026', 'All']);
+  failing = false;
+  const answers = await holdRequests(page, '**/bank-transactions/spending-pace?**');
+  try {
+    await again.click();
+    await expect.poll(() => answers.held.length).toBeGreaterThan(0);
+    await chosen.focus();
+    await expect(tabs).toHaveCount(5);
+    await expect(chosen).toBeFocused();
+  } finally {
+    answers();
+  }
+  await expect(categorySpent(page).amount).toHaveText('€30.00');
+  await expect(tabs).toHaveCount(6);
+  await expect(chosen).toBeFocused();
+});
+
+for (const [width, text] of [
+  [320, '150%'],
+  [390, '100%'],
+] as const)
+  test(`at ${width}px and ${text} text, with one account, grey transactions stand where the loaded ones come, also for the next page`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await setTextSize(page, text);
+    await bankData(manyMarkets());
+    await page.clock.setFixedTime(HOME_NOW);
+    const list = page.getByRole('region', {name: 'Transactions'});
+    const bones = list.locator('[data-bone-row]');
+    const inRow = async (row: Locator) => {
+      const [room, mark] = [await boxOf(row), await boxOf(row.locator('.size-mark'))];
+      return {mark: mark.x - room.x, markTop: mark.y - room.y, height: room.height};
+    };
+    const next = await holdRequests(page, /bank-transactions\?.*pageIndex%5D=1(&|$)/);
+    const first = await holdRequests(page, /bank-transactions\?.*pageIndex%5D=0(&|$)/);
+    try {
+      await page.goto(GROCERIES);
+      await expect(bones.first()).toBeVisible();
+      const waiting = await inRow(bones.first());
+      first();
+      const row = list.getByRole('listitem').first();
+      await expect(row).toBeVisible();
+      expect(layoutShifts(waiting, await inRow(row))).toEqual([]);
+      await wheelIntoView(page, list.locator('[data-list-end]'));
+      await expect(bones.first()).toBeVisible();
+      expect(layoutShifts(waiting, await inRow(bones.first()))).toEqual([]);
+    } finally {
+      first();
+      next();
+    }
+  });
 
 const STAGGER: [string, number][] = [
   ['**/bank-transactions/cash-flow?**', 100],

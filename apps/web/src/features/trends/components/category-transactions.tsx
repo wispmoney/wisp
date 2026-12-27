@@ -1,21 +1,22 @@
 import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 
-import {TextLink} from '@/components/core/button';
+import {Button, TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
-import {WordBone} from '@/components/core/line-bone';
+import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {ListEnd} from '@/components/core/list-end';
 import {RowList} from '@/components/core/row-list';
 import {SectionHeading} from '@/components/core/section-heading';
 import {useWide} from '@/components/core/use-wide';
 import {ListSection} from '@/components/shared/list-section';
 import {LoadingLabel} from '@/components/shared/loading';
+import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
+import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {DatedRoom} from '@/features/transactions/components/dated-room';
 import {DatedRowBones, NextRowBones} from '@/features/transactions/components/dated-row-bones';
 import {TransactionRow} from '@/features/transactions/components/transaction-row';
-import {useListedAmounts} from '@/features/transactions/hooks/use-listed-amounts';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {wasToasted} from '@/utils/api';
@@ -26,6 +27,7 @@ import {UncountedLink} from './uncounted-note';
 
 const PART = 'transactions';
 const BONES = 8;
+const OPEN = 'Open in Transactions';
 
 const isOtherYear = (from: string | undefined, today: string) =>
   from?.slice(0, 4) !== today.slice(0, 4);
@@ -35,7 +37,16 @@ export function LoadingCategoryTransactions({from, today}: {from: string; today:
     <div aria-busy>
       <LoadingLabel>Loading transactions</LoadingLabel>
       <div aria-hidden>
-        <SectionHeading title={<WordBone className='w-40' />} />
+        <SectionHeading
+          title={<WordBone className='w-40' />}
+          action={
+            <BoneOver>
+              <Button variant='text' trailingIcon={<ChevronRight />}>
+                {OPEN}
+              </Button>
+            </BoneOver>
+          }
+        />
         <DatedRowBones withoutCategory count={BONES} withYear={isOtherYear(from, today)} />
       </div>
     </div>
@@ -68,7 +79,7 @@ export function CategoryTransactions({
       (pages.data?.pages ?? []).flatMap((page) => page.transactions).map((row) => [row.id, row]),
     ).values(),
   ];
-  const {items, longest} = useListedAmounts(transactions);
+  const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
   const thisYear = today.slice(0, 4);
   const withYear = isOtherYear(filters.date?.from, today);
 
@@ -79,7 +90,7 @@ export function CategoryTransactions({
       return (
         <div aria-busy>
           <LoadingLabel>Loading transactions</LoadingLabel>
-          <DatedRowBones withoutCategory count={BONES} withYear={withYear} />
+          <DatedRowBones withoutCategory onSecondLine={!wide} count={BONES} withYear={withYear} />
         </div>
       );
     if (transactions.length === 0)
@@ -112,7 +123,13 @@ export function CategoryTransactions({
           loaded={transactions.length}
           noun='transactions'
           bones={
-            <NextRowBones withoutCategory after={transactions} byDay={false} withYear={withYear} />
+            <NextRowBones
+              withoutCategory
+              onSecondLine={!wide}
+              after={transactions}
+              byDay={false}
+              withYear={withYear}
+            />
           }
           failure={
             pages.isFetchNextPageError && !wasToasted(pages.error)
@@ -129,7 +146,7 @@ export function CategoryTransactions({
       part={PART}
       action={
         <TextLink {...linkFrom('all', {to: '/transactions', search: filters})}>
-          Open in Transactions
+          {OPEN}
           <ChevronRight aria-hidden />
         </TextLink>
       }

@@ -1,7 +1,8 @@
-import {type ReactNode, useId} from 'react';
+import {Fragment, type ReactNode, useId} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {HoldRoom} from './hold-room';
 import {WordBone} from './line-bone';
 
 const ROW =
@@ -9,6 +10,18 @@ const ROW =
 const LABEL = 'max-w-full shrink-0 text-property wrap-anywhere text-ink-quiet';
 const VALUE =
   'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
+
+const SIGNED_AMOUNT = /^[-−+][^ ]*\d/;
+
+function WholeAmounts({children}: {children: ReactNode}) {
+  if (typeof children !== 'string') return children;
+  return children.split(' ').map((word, index) => (
+    <Fragment key={index}>
+      {index > 0 && ' '}
+      {SIGNED_AMOUNT.test(word) ? <span className='whitespace-nowrap'>{word}</span> : word}
+    </Fragment>
+  ));
+}
 
 type SaveState = 'idle' | 'saving' | 'saved';
 
@@ -47,6 +60,8 @@ type PropertyRowProps = Data & {
 
 const TOP = 'items-baseline py-2.5';
 const TALL = '-my-property-room';
+const DETAILED =
+  'min-h-property-detailed flex-nowrap wide:pointer-fine:min-h-property-detailed folded-row:flex-col folded-row:items-stretch folded-row:gap-1.5 folded-row:py-2.5';
 const UNDER_LABEL = 'gap-y-[calc(var(--spacing-property-room)+--spacing(1.5))]';
 
 function SaveNote({state}: {state: SaveState}) {
@@ -80,7 +95,9 @@ export function PropertyRow({
   ) : (
     <>
       {mark}
-      <span className={oneLine ? 'w-0 grow truncate' : 'min-w-0'}>{value}</span>
+      <span className={oneLine ? 'w-0 grow truncate' : 'min-w-0'}>
+        <WholeAmounts>{value}</WholeAmounts>
+      </span>
     </>
   );
   if (onClick)
@@ -116,8 +133,33 @@ export function PropertyRow({
   );
 }
 
+export function SteadyPropertyRow({
+  label,
+  value,
+  longest,
+  loading = false,
+}: {
+  label: string;
+  value?: ReactNode;
+  longest?: ReactNode;
+  loading?: boolean;
+}) {
+  return (
+    <HoldRoom room={longest ? [<PropertyRow key='longest' label={label} value={longest} />] : []}>
+      <div className='flex h-full items-center'>
+        {loading ? (
+          <PropertyRow loading label={<WordBone className='w-20' />} />
+        ) : (
+          <PropertyRow label={label} value={value} />
+        )}
+      </div>
+    </HoldRoom>
+  );
+}
+
 export function PropertyControl({
   label,
+  detail,
   control,
   controlId,
   saveState,
@@ -126,6 +168,7 @@ export function PropertyControl({
   ...data
 }: Data & {
   label: ReactNode;
+  detail?: ReactNode;
   control: ReactNode;
   controlId?: string;
   saveState?: SaveState;
@@ -136,26 +179,42 @@ export function PropertyControl({
   const Label = controlId ? 'label' : 'span';
   return (
     <div
+      data-property-control
       role={controlId ? undefined : 'group'}
       aria-labelledby={controlId ? undefined : labelId}
       className={cn(
         ROW,
-        UNDER_LABEL,
+        detail === undefined ? UNDER_LABEL : DETAILED,
         top && TOP,
         stacksOnPhone &&
           'max-wide:flex-col max-wide:flex-nowrap max-wide:items-stretch max-wide:gap-1.5 max-wide:py-2.5',
       )}
       {...data}
     >
-      <span className='flex max-w-full shrink-0 flex-wrap items-baseline gap-x-2'>
+      <span
+        className={cn(
+          'flex max-w-full flex-wrap items-baseline gap-x-2',
+          detail === undefined ? 'shrink-0' : 'min-w-0 flex-1 folded-row:flex-none',
+        )}
+      >
         <Label id={labelId} htmlFor={controlId} className={LABEL}>
-          {label}
+          {detail === undefined ? (
+            label
+          ) : (
+            <>
+              <span className='block text-row text-ink'>{label}</span>
+              {detail && <span className='mt-0.5 block text-detail'>{detail}</span>}
+            </>
+          )}
         </Label>
         {saveState && <SaveNote state={saveState} />}
       </span>
       <span
         className={cn(
-          'flex min-w-0 flex-[1_1_10rem] flex-wrap items-center justify-end gap-1.5 text-property-value text-ink',
+          'flex min-w-0 flex-wrap items-center justify-end gap-1.5 text-property-value text-ink',
+          detail === undefined
+            ? 'flex-[1_1_10rem]'
+            : 'max-w-3/5 flex-none folded-row:my-0 folded-row:max-w-full folded-row:justify-start',
           TALL,
           stacksOnPhone && 'max-wide:my-0 max-wide:flex-auto max-wide:justify-start',
         )}
@@ -167,15 +226,25 @@ export function PropertyControl({
 }
 
 type PropertyGroupProps = Data & {
+  ruled?: boolean;
   title?: ReactNode;
   detail?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
 };
 
-export function PropertyGroup({title, detail, action, children, ...data}: PropertyGroupProps) {
+export function PropertyGroup({
+  title,
+  detail,
+  action,
+  ruled = true,
+  children,
+  ...data
+}: PropertyGroupProps) {
   const headingId = useId();
-  const rows = <div className='flex flex-col border-t border-rule py-2.5'>{children}</div>;
+  const rows = (
+    <div className={cn('flex flex-col py-2.5', ruled && 'border-t border-rule')}>{children}</div>
+  );
   if (!title) return <div {...data}>{rows}</div>;
   return (
     <section aria-labelledby={headingId} className='font-text' {...data}>

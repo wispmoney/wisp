@@ -9,6 +9,7 @@ import {
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
+import {type PanelPlace, SidePlace} from '@/components/core/side-place';
 import {Tabs, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingRows} from '@/components/shared/list-section';
@@ -23,7 +24,6 @@ import {usePrefetchReport} from '../api/use-prefetch-report';
 import {type Grouping, useGrouping} from '../hooks/use-grouping';
 import type {TrendsSearch} from '../types/trends-search';
 import {trendsRows} from '../utils/remembered-rows';
-import {MerchantColumn} from './merchant-details';
 import {flowAgainst} from './report-against';
 import {BreakdownPlace, BreakdownSection, type ReportFigures} from './report-frame';
 import {BreakdownText, PART} from './report-rows';
@@ -43,7 +43,7 @@ type SpendingBreakdownProps = {
   spending: ScopedPeriodSpending | undefined;
   categoriesFailure: Failure | undefined;
   onGroup: (by: TrendsSearch['by']) => void;
-  onMerchantClose: () => void;
+  merchantPanel: PanelPlace;
 };
 
 export function SpendingBreakdown({
@@ -55,7 +55,7 @@ export function SpendingBreakdown({
   spending,
   categoriesFailure,
   onGroup,
-  onMerchantClose,
+  merchantPanel,
 }: SpendingBreakdownProps) {
   const {today, period, choice, round, isTogether} = figures;
   const against = flowAgainst(figures);
@@ -153,29 +153,27 @@ export function SpendingBreakdown({
       )}
     </div>
   );
-  const isMerchantBeside = wide && search.merchant !== undefined;
+  const section = (
+    <BreakdownSection
+      name={sectionName}
+      title={isByKnown ? sectionName : <WordBone className='w-36' />}
+      tabs={tabs}
+      scrollsAs={`${shownBy} ${round}`}
+      scrollLabel={`Spending by ${shownBy}`}
+      isBusy={isHeld}
+      note={isShown && <UncountedNote endsList figures={figures} part={PART} />}
+    >
+      {content()}
+    </BreakdownSection>
+  );
   return (
     <BreakdownPlace
       columns={columns}
-      label={isMerchantBeside ? 'Merchant' : sectionName}
+      label={sectionName}
       isTogether={isTogether}
       count={remembered.categories}
     >
-      {isMerchantBeside ? (
-        <MerchantColumn id={search.merchant!} onClose={onMerchantClose} />
-      ) : (
-        <BreakdownSection
-          name={sectionName}
-          title={isByKnown ? sectionName : <WordBone className='w-36' />}
-          tabs={tabs}
-          scrollsAs={`${shownBy} ${round}`}
-          scrollLabel={`Spending by ${shownBy}`}
-          isBusy={isHeld}
-          note={isShown && <UncountedNote endsList figures={figures} part={PART} />}
-        >
-          {content()}
-        </BreakdownSection>
-      )}
+      {wide ? <SidePlace list={section} panel={merchantPanel} /> : section}
     </BreakdownPlace>
   );
 }

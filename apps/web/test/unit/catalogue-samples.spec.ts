@@ -32,7 +32,7 @@ const EXCEPTIONS = {
     TextField: ['FieldFrame'],
     PasswordField: ['IconButton variant=field'],
     CopyFieldLook: ['CopyFieldLook hint', 'Button bleeds=start'],
-    SelectField: ['Menu open', 'MenuStartsAtChosen', 'MenuDivider'],
+    SelectField: ['OptionsMenu', 'Menu open', 'MenuStartsAtChosen', 'MenuDivider'],
     FailedLoad: ['InlineAction busyLabel'],
     SearchList: ['SearchField input', 'SearchField fromRow'],
     PaymentCalendar: ['FittingText whole'],

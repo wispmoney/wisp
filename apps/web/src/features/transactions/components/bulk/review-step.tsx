@@ -8,8 +8,9 @@ import {Switch} from '@/components/core/switch';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
+import {signedAmount} from '@/utils/format-currency';
 
-import {shortDate, signedAmount} from '../../utils/lines';
+import {shortDate} from '../../utils/lines';
 import {CategoryChoiceMark, ChosenCategory} from '../details/category-step';
 import {type BulkDraft, similarToChange} from './bulk-draft';
 import {Scope} from './scope';

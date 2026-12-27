@@ -4,6 +4,7 @@ import {type ReactNode, useEffect, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns, UnderTitleRow} from '@/components/core/page-columns';
+import {SidePlace} from '@/components/core/side-place';
 import {TabStrip, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
 import {BandMessage} from '@/components/shared/band-message';
@@ -18,6 +19,7 @@ import {categoryDrill} from '@/features/banking/utils/drill-links';
 import {noData, noPaceData} from '@/features/banking/utils/no-data';
 import {type Calendar, shownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
+import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {
   reportingCurrencyKnown,
   useReportingCurrency,
@@ -31,15 +33,14 @@ import {holdPageScroll} from '@/utils/page-scroller';
 import {useCategoryHistory, useCategoryMerchants} from '../api/report-reads';
 import {useUncountedInCategory} from '../api/use-category-transactions';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
-import {useHistoryMonths} from '../api/use-history-months';
 import type {CategorySearch} from '../types/trends-search';
 import {categoryFigures} from '../utils/category-figures';
 import {categoryPeriod, datesShown, periodChoices} from '../utils/category-periods';
+import {merchantRow} from '../utils/merchant-row';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {CategoryMerchants} from './category-merchants';
 import {CategorySpending, LoadingCategorySpending} from './category-spending';
 import {CategoryTransactions, LoadingCategoryTransactions} from './category-transactions';
-import {MerchantColumn, MerchantSheet} from './merchant-details';
 import {PART} from './report-frame';
 
 const TRANSACTION_BONES = 8;
@@ -68,6 +69,7 @@ export function CategoryReport({
   const wide = useWide();
   const router = useRouter();
   const shown = useShownEntry();
+  const [merchantPlace, setMerchantPlace] = useState<HTMLElement | null>(null);
   useFocusOpener();
 
   const reporting = useReportingCurrency();
@@ -138,9 +140,11 @@ export function CategoryReport({
     router.history.back();
   };
 
-  const whole = useHistoryMonths(today);
-  const firstMonth = whole.history?.months[0];
-  const firstDate = firstMonth ? `${firstMonth}-01` : (whole.history ?? whole.isError) && today;
+  const allFailure = useHeldFailure(all);
+  const [knownStart, setKnownStart] = useState<string>();
+  const dataStart = all.data ? (all.data.firstDate ?? today) : knownStart;
+  if (dataStart !== knownStart) setKnownStart(dataStart);
+  const firstDate = dataStart ?? (allFailure && today);
   const choices = firstDate ? periodChoices(period, firstDate, calendar) : undefined;
   const drill = range && {
     ...categoryDrill(category, range.from, range.to),
@@ -219,6 +223,7 @@ export function CategoryReport({
   };
 
   const hasSide = !missing && !failed;
+  const isOpen = merchant !== undefined;
   return (
     <>
       <PageColumns
@@ -244,11 +249,18 @@ export function CategoryReport({
         }
         side={
           wide &&
-          (merchant ? <MerchantColumn id={merchant} onClose={closeMerchant} /> : hasSide && top)
+          (hasSide || isOpen) && (
+            <SidePlace list={hasSide && top} panel={{ref: setMerchantPlace, isOpen}} />
+          )
         }
-        sideLabel={merchant ? 'Merchant' : 'Top merchants'}
+        sideLabel={hasSide ? 'Top merchants' : undefined}
       />
-      <MerchantSheet id={merchant} onClose={closeMerchant} />
+      <MerchantLayer
+        id={merchant}
+        panel={merchantPlace}
+        openerOf={merchantRow}
+        onClose={closeMerchant}
+      />
     </>
   );
 }

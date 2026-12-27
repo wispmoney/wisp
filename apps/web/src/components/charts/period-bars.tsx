@@ -358,12 +358,13 @@ export function BarsTable({
     },
   });
   const texts = bars.flatMap((bar) => (isKnown(bar) ? bar.values.map(money) : []));
+  const isCounted = bars.some((bar) => isKnown(bar) && bar.transactions !== undefined);
   const usualText = usual && usual.cents !== null ? money(usual.cents) : undefined;
   return (
     <ReportTable
       caption={caption}
       names={{label: PERIODS[by].name, room: 'period'}}
-      columns={series.map(({label}) => label)}
+      columns={[...series.map(({label}) => label), ...(isCounted ? ['Transactions'] : [])]}
       longest={longestOf([money(0), usualText ?? '', ...texts].map((text) => ({text})))}
       rows={[
         ...bars.map((bar) => ({
@@ -371,10 +372,13 @@ export function BarsTable({
           name: bar.name,
           detail: isKnown(bar) ? capitalized(STATE_WORDS[bar.state]) : undefined,
           cells: isKnown(bar)
-            ? bar.values.map((cents) => ({
-                text: money(cents),
-                link: bar.link && follows(bar.link),
-              }))
+            ? [
+                ...bar.values.map((cents) => ({
+                  text: money(cents),
+                  link: bar.link && follows(bar.link),
+                })),
+                ...(isCounted ? [{text: (bar.transactions ?? 0).toLocaleString()}] : []),
+              ]
             : ('no-data' as const),
         })),
         ...(usualText

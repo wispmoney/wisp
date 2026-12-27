@@ -3,10 +3,12 @@ import {parseISO} from 'date-fns';
 
 import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
+import {type ListedTransaction, useListedAmounts} from '@/features/banking/api/use-listed-amounts';
+import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {cn} from '@/utils/cn';
+import {signedAmount} from '@/utils/format-currency';
 
-import {type ListedTransaction, useListedAmounts} from '../hooks/use-listed-amounts';
-import {dayName, dayTitle, signedAmount} from '../utils/lines';
+import {dayName, dayTitle} from '../utils/lines';
 import {DatedRoom} from './dated-room';
 import {type RowPicking, TransactionRow} from './transaction-row';
 
@@ -33,7 +35,7 @@ export function TransactionList({
   picking,
   onOpen,
 }: TransactionListProps) {
-  const {items, longest} = useListedAmounts(transactions);
+  const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
   const now = parseISO(today);
   const clearOfBar = cn(
     'bar-room',

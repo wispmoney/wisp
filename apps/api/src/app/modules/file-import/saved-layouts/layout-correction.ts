@@ -3,18 +3,12 @@ import type {
 	BankImportLayoutField,
 	CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
-import {correctBankImportLayoutProposalRequestSchema} from '@wisp/contracts';
+import {correctBankImportLayoutProposalRequestSchema, mayShareLayoutColumn} from '@wisp/contracts';
 
 import {invalidRequest} from '@core/errors/wisp.error';
 import {invalidSchemaRequest} from '@core/validation/zod-validation.pipe';
 
-import {
-	CSV_DATE_FORMATS,
-	CsvAmount,
-	CsvByDirection,
-	CsvLayout,
-	csvLayoutColumnCount,
-} from '../parsers/tables/csv-layout';
+import {CsvAmount, CsvByDirection, CsvLayout, csvLayoutColumnCount} from '../parsers/tables/csv-layout';
 import {BankImportLayoutRefusalError} from './bank-import-layout-refusal.error';
 
 const refuse = (code: BankImportLayoutErrorCode, details: {column?: number} = {}) =>
@@ -32,12 +26,6 @@ const AMOUNT_FIELDS: Record<CsvAmount['kind'], readonly BankImportLayoutField[]>
 	debitCredit: ['moneyOut', 'moneyIn'],
 };
 const ANY_AMOUNT_FIELD: ReadonlySet<BankImportLayoutField> = new Set(Object.values(AMOUNT_FIELDS).flat());
-const DATE_FIELDS: ReadonlySet<BankImportLayoutField> = new Set([
-	'date',
-	'transactionDate',
-	'valueDate',
-	'settlementDate',
-]);
 const BY_DIRECTION_FIELDS: ReadonlySet<BankImportLayoutField> = new Set(['counterparty', 'counterpartyAccount']);
 
 export const BANK_IMPORT_MAPPING_FIELD = 'mapping';
@@ -53,8 +41,6 @@ export function parseLayoutCorrection(value: unknown): CorrectBankImportLayoutPr
 	}
 	const correction = correctBankImportLayoutProposalRequestSchema.safeParse(parsed);
 	if (!correction.success) throw invalidSchemaRequest(correction.error, [BANK_IMPORT_MAPPING_FIELD]);
-	if (!CSV_DATE_FORMATS.some((format) => format === correction.data.dateFormat))
-		throw refuseMapping('dateFormat', `Must be one of ${CSV_DATE_FORMATS.join(', ')}.`);
 	return correction.data;
 }
 
@@ -80,9 +66,7 @@ export function correctLayout(
 		byField.set(entry.field, [...(byField.get(entry.field) ?? []), {...entry, index}]);
 	}
 	for (const [column, fields] of byColumn) {
-		const pendingOnDate =
-			fields.length === 2 && fields.includes('pending') && fields.some((field) => DATE_FIELDS.has(field));
-		if (fields.length > 1 && !pendingOnDate) throw refuse('column_used_twice', {column});
+		if (!mayShareLayoutColumn(fields)) throw refuse('column_used_twice', {column});
 	}
 	const one = (field: BankImportLayoutField): number | undefined => {
 		const entries = byField.get(field) ?? [];

@@ -1,8 +1,7 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
-import {swipeDrawerDown} from '../../utils/layout';
 import {
   categoryPeriods,
   categorySpent,
@@ -128,51 +127,6 @@ test('a year’s spending adds up its transactions, and a category’s page open
   await expect(page).toHaveURL('/trends?interval=year&period=2026-01-01');
   await expect(shownPeriod(page, '2026')).toBeVisible();
 });
-
-const closeByButton = (_page: Page, panel: Locator) =>
-  panel.getByRole('button', {name: 'Close merchant'}).click();
-async function closeBySwipe(page: Page, panel: Locator) {
-  // Vaul: a drawer takes drags once it has been open half a second.
-  await page.clock.setFixedTime((await page.evaluate(() => Date.now())) + 1000);
-  await swipeDrawerDown(page, panel);
-}
-
-for (const {width, details, close} of [
-  {width: 1440, details: 'complementary', close: closeByButton},
-  {width: 900, details: 'dialog', close: closeByButton},
-  {width: 390, details: 'dialog', close: closeBySwipe},
-] as const)
-  test(`at ${width}px a merchant opens beside its category, also after a reload, and closes back to its row`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height: 844});
-    const address = '/trends/categories/UNCATEGORIZED?interval=year&period=2026-01-01';
-    await page.goto(address);
-    const row = page
-      .getByRole('region', {name: 'Top merchants'})
-      .getByRole('link', {name: new RegExp(`^${LONG_MERCHANT}`)});
-    await row.click();
-    const panel = page.getByRole(details, {name: 'Merchant', exact: true});
-    await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
-    await expect(page).toHaveURL(
-      /\/UNCATEGORIZED\?interval=year&period=2026-01-01&merchant=k_[0-9a-f]+$/,
-    );
-    const id = new URL(page.url()).searchParams.get('merchant')!;
-    await page.reload();
-    await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
-    await close(page, panel);
-    await expect(panel).toHaveCount(0);
-    await expect(page).toHaveURL(address);
-    await expect(row).toBeVisible();
-
-    await page.goto('/upcoming');
-    await page.goto(`${address}&merchant=${id}`);
-    await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
-    await close(page, panel);
-    await expect(panel).toHaveCount(0);
-    await page.goBack();
-    await expect(page).toHaveURL('/upcoming');
-  });
 
 for (const how of ['keyboard', 'mouse', 'touch'] as const)
   test.describe(`by ${how}`, () => {
