@@ -2805,6 +2805,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'property-group-action-room',
       part: 'button',
       both: {height: 44},
+      wide: {height: 34},
     },
     {sample: 'property-group-unruled', part: 'div', both: {borderTopWidth: 0, paddingTop: 10}},
     {sample: 'property-loading', both: {height: 46}, wide: {height: 39}},
