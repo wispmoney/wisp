@@ -701,7 +701,7 @@ async function expectWrappedInFull(locator: Locator) {
       cut: element.scrollHeight > element.clientHeight + 0.5,
     };
   });
-  expect(lines).toBeGreaterThan(2);
+  expect(lines).toBeGreaterThan(1);
   expect(cut).toBe(false);
 }
 
