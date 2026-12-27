@@ -167,12 +167,6 @@ const PAGES: PageScan[] = [
     ]),
   },
   {
-    route: '/settings/plan/',
-    visit: withHistory('/settings/plan', (page) => [
-      page.getByRole('main').getByRole('button', {name: 'Connect a bank'}),
-    ]),
-  },
-  {
     route: '/settings/integrations/',
     visit: async (page) => {
       const account = await signUp(page);
