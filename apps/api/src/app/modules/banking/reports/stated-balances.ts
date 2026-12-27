@@ -12,7 +12,7 @@ export type StatedBalance = {
 	reportedByBank: boolean;
 };
 
-export type UncoveredDays = {bankAccountId: BankAccount['id']; from: string; to: string};
+type UncoveredDays = {bankAccountId: BankAccount['id']; from: string; to: string};
 
 export type StatedBalances = {balances: StatedBalance[]; gaps: UncoveredDays[]};
 
