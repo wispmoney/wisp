@@ -391,7 +391,7 @@ test('while the month has no data yet, Home opens on the month the data runs to,
     'Example HousingNo data yet from Example Bank€1,200.00',
   ]);
   await expect(latest).toHaveAccessibleName('Up to 31 Oct');
-  await expect(latest.getByRole('listitem')).toHaveCount(13);
+  await expect(latest.getByRole('listitem')).toHaveCount(14);
   await expect(latest.getByRole('listitem').first()).toContainText('27 Oct');
 
   await bankData({

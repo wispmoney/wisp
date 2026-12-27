@@ -208,12 +208,15 @@ for (const {width, theme} of layouts) {
   });
 }
 
-for (const width of [1000, 1440])
-  test(`at ${width}px, a full month with five accounts and nothing that needs the owner ends with the latest transactions, below the side column`, async ({
+for (const [width, height] of [
+  [1440, 900],
+  [1480, 687],
+])
+  test(`in a window of ${width} x ${height}px, a full month with five accounts and nothing that needs the owner ends with the latest transactions, below the side column`, async ({
     page,
     bankData,
   }) => {
-    await page.setViewportSize({width, height: 900});
+    await page.setViewportSize({width, height});
     await bankData(fullMonthHome());
     await page.clock.setFixedTime(FULL_MONTH_NOW);
     await page.goto('/');

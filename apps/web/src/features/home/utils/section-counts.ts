@@ -3,7 +3,7 @@ import {hasRowCounts, readRowCounts, rememberRowCounts} from '@/utils/remembered
 import type {HomeSectionKey} from './section-names';
 
 const PAGE = 'home';
-const MOST_LATEST_ROWS = 13;
+const MOST_LATEST_ROWS = 14;
 
 const FIRST = {
   line: 1,
