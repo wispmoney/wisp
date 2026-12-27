@@ -33,7 +33,7 @@ const verifyEmailUrl = (params: object) => withSearchParams('/verify-email', par
 
 async function signUpIn(page: Page) {
   await page.goto('/signup');
-  const email = await signupForm(page).signUp();
+  const email = (await signupForm(page).signUp()).toLowerCase();
   await expect(verifyEmailForm(page).heading).toBeVisible();
   return {email, code: await EmailUtils.getVerificationCode(email)};
 }
@@ -62,16 +62,19 @@ async function listenAsAnotherTab(context: BrowserContext, email: string) {
   return () => listener.evaluate(() => (window as unknown as {heard: object[]}).heard);
 }
 
-/** Chrome: a debugger pause holds a page's script as a frozen tab does; its messages wait. */
-async function putToSleep(page: Page) {
-  const debug = await page.context().newCDPSession(page);
-  await debug.send('Debugger.enable');
-  await debug.send('Debugger.pause');
-  void page.evaluate(() => {}).catch(() => {});
-  return async () => {
-    await debug.send('Debugger.resume');
-    await debug.send('Debugger.disable');
-  };
+/** A sleeping tab hears other tabs only once it wakes. */
+async function sleepsUntilWoken(page: Page) {
+  await page.addInitScript(() => {
+    const woken = new Promise<void>((wake) => Object.assign(window, {wake}));
+    window.BroadcastChannel = class extends BroadcastChannel {
+      override addEventListener(type: string, hear: EventListenerOrEventListenerObject) {
+        super.addEventListener(type, (event) => {
+          void woken.then(() => typeof hear === 'function' && hear(event));
+        });
+      }
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as {wake: () => void}).wake());
 }
 
 test.describe('Email Verification', () => {
@@ -276,10 +279,12 @@ test.describe('Email Verification', () => {
       context,
     }) => {
       await signUpIn(page);
+      const confirmations = countConfirmations(context);
       const linkTab = await context.newPage();
       await linkTab.goto(verifyEmailUrl({email: EmailUtils.uniqueAddress(), code: '123456'}));
       await expect(verifyEmailForm(linkTab).password).toBeVisible();
       await expect(verifyEmailForm(page).heading).toBeVisible();
+      expect(confirmations()).toBe(0);
     });
 
     test('a link is refused with the password of an earlier sign-up, then asks for the newer one', async ({
@@ -311,8 +316,8 @@ test.describe('Email Verification', () => {
       page,
       context,
     }) => {
+      const wake = await sleepsUntilWoken(page);
       const {email, code} = await signUpIn(page);
-      const wake = await putToSleep(page);
       const linkTab = await context.newPage();
       await linkTab.goto(verifyEmailUrl({email, code}));
       await expect(verifyEmailForm(linkTab).confirming).toBeVisible();
