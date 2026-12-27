@@ -1,4 +1,5 @@
 import {FailedLoad} from '@/components/core/failed-load';
+import {LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 
 import {ImportFrame} from './import-frame';
@@ -12,10 +13,19 @@ export function LoadingImport() {
   );
 }
 
-export function OpeningImport({error, onRetry}: {error: unknown; onRetry: () => void}) {
+export function OpeningImport({
+  isSummary,
+  error,
+  onRetry,
+}: {
+  isSummary: boolean;
+  error: unknown;
+  onRetry: () => void;
+}) {
   return (
     <ImportFrame
       title='Your import'
+      art={isSummary && <LineBone className='size-way-mark' />}
       body={
         error === undefined ? (
           <LoadingImport />

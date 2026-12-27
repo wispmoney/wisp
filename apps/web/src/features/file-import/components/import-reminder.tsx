@@ -36,10 +36,6 @@ export function ImportReminder({accountIds}: {accountIds: readonly string[]}) {
   const {trackShown} = failure;
   useEffect(() => trackShown(true), [trackShown]);
 
-  if (loadFailure)
-    return (
-      <FailedLoad size='line' title="Couldn't load the monthly reminder" failure={loadFailure} />
-    );
   const own = reminders.data?.filter(({bankAccountId}) => accountIds.includes(bankAccountId));
   if (own?.length === 0) return null;
   const on = own?.find(({day}) => day !== null);
@@ -57,7 +53,7 @@ export function ImportReminder({accountIds}: {accountIds: readonly string[]}) {
       report(error);
     }
   };
-  return (
+  const shape = (
     <div data-testid='import-reminder'>
       {own ? (
         <Switch
@@ -70,7 +66,7 @@ export function ImportReminder({accountIds}: {accountIds: readonly string[]}) {
           onCheckedChange={(checked) => void save(checked ? day : null)}
         />
       ) : (
-        <Switch loading label={LABEL} waitsFor='Loading the reminder' />
+        <Switch loading label={LABEL} waitsFor='Loading the reminder' failure={failure.inPlace} />
       )}
       <div className={cn(!on && 'invisible')}>
         <SelectField
@@ -81,6 +77,15 @@ export function ImportReminder({accountIds}: {accountIds: readonly string[]}) {
           busy={update.isPending}
           onValueChange={(value) => void save(Number(value))}
         />
+      </div>
+    </div>
+  );
+  if (!loadFailure) return shape;
+  return (
+    <div className='grid items-center *:col-start-1 *:row-start-1'>
+      <FailedLoad size='line' title="Couldn't load the monthly reminder" failure={loadFailure} />
+      <div aria-hidden inert className='invisible'>
+        {shape}
       </div>
     </div>
   );

@@ -56,7 +56,7 @@ export function DuplicatesStep({
             </div>
           )
         }
-        foot={back}
+        foot={failure && back}
       />
     );
   if (rows.length === 0)

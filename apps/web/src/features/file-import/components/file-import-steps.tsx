@@ -62,6 +62,7 @@ export function FileImportSteps({
   if (step.kind === 'opening')
     return (
       <OpeningImport
+        isSummary={step.to === 'summary'}
         error={step.error}
         onRetry={() => void openImported(step.to, step.importId, step.question)}
       />
