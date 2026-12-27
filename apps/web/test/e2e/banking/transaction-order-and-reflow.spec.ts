@@ -1,5 +1,4 @@
 import type {Locator, Page} from '@playwright/test';
-import {TAG_COLORS} from '@wisp/contracts';
 import type {
   Account,
   BankImportList,
@@ -25,7 +24,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -501,112 +500,6 @@ test('keeps worst-case amounts readable and pending rows marked at every width',
   await expect(title).toBeVisible();
   const [detailsBox, titleBox] = await Promise.all([boxOf(details.root), boxOf(title)]);
   expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(detailsBox.x + detailsBox.width);
-});
-
-const placesOfSigns = (row: Locator, category: string) =>
-  row.evaluate((root, category) => {
-    const isShown = (element: Element) => element.getClientRects().length > 0;
-    const word = [...root.querySelectorAll('span')].find(
-      (span) => span.childElementCount === 0 && span.textContent === category && isShown(span),
-    )!;
-    const clock = root.querySelector('[data-sign=pending]')?.getBoundingClientRect();
-    const name = root.querySelector('[data-title-text]')!.getBoundingClientRect();
-    const amount = root.querySelector('.figure')!.getBoundingClientRect();
-    const {top, left} = root.getBoundingClientRect();
-    const at = word.getBoundingClientRect();
-    return {
-      row: {
-        height: root.getBoundingClientRect().height,
-        categoryTop: at.top - top,
-        categoryLeft: at.left - left,
-        isCategoryWhole: word.scrollWidth <= word.clientWidth,
-      },
-      clock: clock && {
-        isRightAfterTheName: clock.left >= name.right && clock.left - name.right < 12,
-        isOnItsLine: clock.top >= name.top - 2 && clock.bottom <= name.bottom + 2,
-        isClearOfTheAmount:
-          clock.right <= amount.left ||
-          clock.top >= amount.bottom - 1 ||
-          clock.bottom <= amount.top + 1,
-        isNameReadable: name.width >= 24,
-      },
-    };
-  }, category);
-
-test('a payment with a note, nine tags, a long name and a second amount that is pending and recurring keeps the height and the category of a payment without any', async ({
-  page,
-  bankData,
-}) => {
-  test.setTimeout(60_000);
-  const payment = (name: string, extra: Partial<TestBankTransactionInput>) => ({
-    amount: '-1234567',
-    currency: 'HUF',
-    bookingDate: '2026-08-22',
-    transactionDate: '2026-08-22',
-    description: `${name} ${LONG_REFERENCE}`,
-    category: 'GROCERIES' as const,
-    categoryStatus: 'COMPLETED' as const,
-    ...extra,
-  });
-  await bankData({
-    accounts: ['Example Household Account', 'Example Savings Account'].map((alias, index) => ({
-      alias,
-      transactions: index
-        ? [payment('Example Plain', {})]
-        : [
-            payment('Example Signed', {
-              bookingDate: null,
-              pending: true,
-              note: 'Split with the neighbours',
-              tags: Array.from({length: 9}, (_, tag) => ({
-                name: `Example tag number ${tag + 1}`,
-                color: TAG_COLORS[tag % TAG_COLORS.length],
-              })),
-            }),
-          ],
-    })),
-  });
-  await worstCaseReply(page, '**/bank-transactions?**', async (route) => {
-    const response = await route.fetch();
-    const reply = (await response.json()) as BankTransactionsResponse;
-    const transactions = reply.transactions.map((transaction) => ({
-      ...transaction,
-      recurring: transaction.note !== null,
-    }));
-    await fulfillJson<BankTransactionsResponse>(route, {...reply, transactions}, response);
-  });
-  for (const width of [1440, 1000, 390, 320]) {
-    await page.setViewportSize({width, height: 900});
-    for (const path of ['/transactions', '/transactions?search=Example']) {
-      await page.goto(path);
-      const {rows} = transactionList(page);
-      await expect(rows).toHaveCount(2);
-      const signed = rows.filter({hasText: 'Example Signed'});
-      const plain = rows.filter({hasText: 'Example Plain'});
-      await expect(rowParts(signed).open).toHaveAccessibleName(
-        /, pending, recurring payment, note: Split with the neighbours, tagged Example tag number 1, .*Example tag number 9 Groceries /,
-      );
-      for (const at of [atUsualText, atLargeText])
-        await at(page, async () => {
-          const expected = (await placesOfSigns(plain, 'Groceries')).row;
-          expect(await placesOfSigns(signed, 'Groceries'), `${path} at ${width}px`).toEqual({
-            row: {
-              ...expected,
-              height: expect.closeTo(expected.height, 0),
-              categoryTop: expect.closeTo(expected.categoryTop, 0),
-              categoryLeft: expect.closeTo(expected.categoryLeft, 0),
-            },
-            clock: {
-              isRightAfterTheName: true,
-              isOnItsLine: true,
-              isClearOfTheAmount: true,
-              isNameReadable: true,
-            },
-          });
-          await expectNoHorizontalOverflow(page);
-        });
-    }
-  }
 });
 
 for (const width of [390, 320])

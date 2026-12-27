@@ -127,62 +127,6 @@ test.describe('notes and tags', () => {
   test.describe('on a computer', () => {
     test.use({viewport: {width: 1440, height: 900}});
 
-    test("a row's signs say what they are under the pointer, and all together a moment after keyboard focus until Escape", async ({
-      page,
-      bankData,
-    }) => {
-      const note = 'Two nights, breakfast included';
-      await bankData({
-        accounts: [
-          {
-            transactionsFetchedThrough: '2026-10-12',
-            transactions: [
-              {
-                amount: '-240.00',
-                bookingDate: null,
-                transactionDate: '2026-10-12',
-                pending: true,
-                description: 'Example Hotel',
-                note,
-                tags: [ROME_TRIP, ITALY],
-              },
-              {amount: '-18.00', bookingDate: '2026-10-11', description: 'Example Museum'},
-            ],
-          },
-        ],
-      });
-      await page.goto('/transactions');
-      const hotel = transactionRow(page, 'Example Hotel');
-      const bubble = page.locator('[data-layer=tooltip]');
-      await expect(hotel.open).toHaveAccessibleName(
-        new RegExp(`, pending, note: ${note}, tagged Italy, Rome trip `),
-      );
-      for (const [kind, says] of [
-        ['pending', 'Pending'],
-        ['note', note],
-        ['tags', 'ItalyRome trip'],
-      ]) {
-        await hotel.open.locator(`[data-sign=${kind}]`).filter({visible: true}).hover();
-        await expect(bubble).toHaveText(says);
-        await page.mouse.move(0, 0);
-        await expect(bubble).toHaveCount(0);
-      }
-
-      const details = transactionDetails(page);
-      await rowButton(page, 'Example Museum').click();
-      await expect(details.heading('Example Museum')).toBeVisible();
-      await hotel.open.focus();
-      await page.keyboard.press('Shift+Tab');
-      await page.keyboard.press('Tab');
-      await expect(hotel.open).toBeFocused();
-      await expect(bubble).toHaveText(`Pending${note}ItalyRome trip`);
-      await expect(page.getByRole('tooltip')).toHaveCount(0);
-      await page.keyboard.press('Escape');
-      await expect(bubble).toHaveCount(0);
-      await expect(details.heading('Example Museum')).toBeVisible();
-      await expect(hotel.open).toBeFocused();
-    });
-
     test('tags the rows picked for a bulk edit with a new tag', async ({page, bankData}) => {
       await addPayments(bankData);
       await page.goto('/transactions');

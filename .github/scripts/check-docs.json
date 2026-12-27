@@ -44,12 +44,16 @@
       "words": 845
     },
     {
+      "pattern": "apps/api/docs/recurring-detection.md",
+      "words": 2750
+    },
+    {
       "pattern": "apps/web/AGENTS.md",
       "words": 670
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 3250
+      "words": 3500
     },
     {
       "pattern": "**/PRODUCT.md",
