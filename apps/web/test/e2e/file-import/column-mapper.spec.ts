@@ -309,6 +309,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
   test("a failed load of the owner's banks says so in the picker's place, and Try again brings the picker back", async ({
     page,
   }) => {
+    await page.setViewportSize({width: 1440, height: 1400});
     await mockFileImport(page, {
       mapper: true,
       uploads: [refused({code: 'layout_unknown', file: 1})],
@@ -328,7 +329,6 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(bank).toHaveCount(0);
     await expect(confirm).toBeDisabled();
     const tryAgain = dialog.getByRole('button', {name: 'Try again'});
-    await tryAgain.scrollIntoViewIfNeeded();
     await animationsSettled(dialog);
     const confirmAt = await boxOf(confirm);
 

@@ -287,19 +287,19 @@ export function useFileImport(place: ImportPlace) {
 
   const show = useCallback(
     (next: ImportStep) => {
+      const isReturning = !openRef.current;
       setOpen(true);
+      if (next.kind === 'change' && isReturning) setStep(checkOf(next));
       setStep(next);
     },
     [setOpen, setStep],
   );
 
   const reopen = useCallback(
-    (next: ImportStep) => {
-      const isHere = BUSY.includes(currentRef.current.kind) || isSameStep(currentRef.current, next);
-      const step = isHere ? currentRef.current : next;
-      if (step.kind === 'change') show(checkOf(step));
-      show(step);
-    },
+    (next: ImportStep) =>
+      BUSY.includes(currentRef.current.kind) || isSameStep(currentRef.current, next)
+        ? show(currentRef.current)
+        : show(next),
     [show],
   );
 
