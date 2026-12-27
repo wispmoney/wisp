@@ -51,6 +51,7 @@ test('a form keeps what was typed as the window crosses 1000px, and Escape close
   await page.setViewportSize(PHONE);
   await expect(current).toHaveValue('example-password');
   await page.setViewportSize(DESKTOP);
+  await expect(page.locator('html')).not.toHaveAttribute('data-dockless');
   await expect(current).toHaveValue('example-password');
 
   await page.keyboard.press('Escape');
