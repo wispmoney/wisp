@@ -1,34 +1,39 @@
 import type {Locator, Page} from '@playwright/test';
+import type {Tag, TestBankDataRequest} from '@wisp/contracts';
 
+import {monthsBetween, paid} from '../../data/home-bank-data.data';
 import {
+  API_URL,
   accountDeletion,
+  accountsPage,
   expect,
   home,
+  loginForm,
   profileSettings,
   securitySettings,
   settingsDialog,
   sidebar,
   test,
+  transactionDetails,
+  transactionList,
 } from '../../fixtures';
 import {slowReplies} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
+import {boxOf, layoutShifts, pageScroller} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block'});
 
-test.beforeEach(async ({freshAccount: _account}) => {});
+const NOW = new Date('2026-11-05T12:00:00.000Z');
+const PHONE = {width: 390, height: 844};
+const DESKTOP = {width: 1280, height: 800};
+const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
 const SECTIONS = [
-  {path: 'profile', label: 'Profile', shows: (page: Page) => profileSettings(page).changeName},
   {
     path: 'security',
     label: 'Security',
     shows: (page: Page) => securitySettings(page).changePassword,
   },
-  {
-    path: 'data',
-    label: 'Your data',
-    shows: (page: Page) => accountDeletion(page).open,
-  },
+  {path: 'data', label: 'Your data', shows: (page: Page) => accountDeletion(page).open},
   {
     path: 'appearance',
     label: 'Appearance',
@@ -56,296 +61,404 @@ const SECTIONS = [
   },
 ] as const;
 
-async function delayRouteCode(page: Page) {
-  await slowReplies(page, /\/assets\/.+\.js$/, 750);
-}
+const twoYears = (): TestBankDataRequest => ({
+  accounts: [
+    {
+      name: 'Everyday account',
+      iban: 'NL91ABNA0417164300',
+      transactions: monthsBetween('2025-01', '2026-10').flatMap((month) => [
+        paid(`${month}-03`, '-85.00', 'Example Market', 'GROCERIES'),
+        paid(`${month}-12`, '-32.50', 'Example Bistro', 'EATING_OUT'),
+        paid(`${month}-19`, '-64.00', 'Example Store', 'SHOPPING'),
+        paid(`${month}-25`, '2400.00', 'Example Employer', 'INCOME'),
+      ]),
+    },
+  ],
+});
 
-function currentLabels(nav: Locator) {
-  return nav
+const currentLabels = (nav: Locator) =>
+  nav
     .locator('a[aria-current="page"]')
     .evaluateAll((links) => links.map((link) => link.textContent?.trim()));
+
+const fillOf = (row: Locator) =>
+  row.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
+
+const edgeOf = (row: Locator) =>
+  row.evaluate((element) => getComputedStyle(element, '::before').borderTopWidth);
+
+const scrollTop = (page: Page) => pageScroller(page).evaluate((element) => element.scrollTop);
+
+async function scrollPage(page: Page, top: number) {
+  await pageScroller(page).evaluate((element, to) => (element.scrollTop = to), top);
+  await expect.poll(() => scrollTop(page)).toBe(top);
 }
 
-async function expectGroups(nav: Locator) {
-  expect(
-    await nav.getByRole('list').evaluateAll((lists) => lists.map((list) => list.ariaLabel)),
-  ).toEqual(['Account', 'App']);
-  for (const label of ['Account', 'App'])
-    await expect(nav.getByText(label, {exact: true})).toBeVisible();
-  await expect(nav.getByRole('list', {name: 'Account'}).getByRole('listitem')).toHaveText([
-    /^Profile/,
-    /^Security/,
-    /^Your data/,
-    /^Billing\s*Coming soon$/,
-  ]);
-  await expect(nav.getByRole('button').last()).toHaveText('Log out');
-  await expect(nav.getByRole('link', {name: /Billing/})).toHaveCount(0);
-  await expect(nav.getByText('Coming soon', {exact: true})).toHaveCount(1);
-  expect(await effectiveOpacity(nav.getByText('Coming soon', {exact: true}))).toBe(1);
-  expect(await effectiveOpacity(nav.getByText('Billing', {exact: true}))).toBeLessThan(1);
+async function recordEmptyPaper(page: Page) {
+  const most = await pageScroller(page).evaluateHandle((scroller) => {
+    const record = {most: 0};
+    const content = scroller.firstElementChild!.lastElementChild!;
+    const measure = () => {
+      const {bottom} = scroller.getBoundingClientRect();
+      const padding = parseFloat(getComputedStyle(scroller.firstElementChild!).paddingBottom);
+      const empty = bottom - content.getBoundingClientRect().bottom - padding;
+      if (scroller.scrollTop > 0) record.most = Math.max(record.most, empty);
+      requestAnimationFrame(measure);
+    };
+    requestAnimationFrame(measure);
+    return record;
+  });
+  return () => most.evaluate((record) => record.most);
 }
 
-const firstLineTop = (dialog: Locator) =>
-  dialog.locator('header').evaluate((header) => {
-    const walker = document.createTreeWalker(header.parentElement!, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.textContent?.trim() || header.contains(node)) continue;
-      if (node.parentElement!.closest('.sr-only')) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const box = range.getBoundingClientRect();
-      if (box.height) return box.top - header.getBoundingClientRect().bottom;
-    }
-    return Number.NaN;
+test.describe('Settings over a page', () => {
+  test.beforeEach(async ({page, bankData}) => {
+    await bankData(twoYears());
+    await page.clock.setFixedTime(NOW);
   });
 
-const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
-
-async function expectClosedOver(page: Page, address: RegExp, underneath: Locator) {
-  await expect(settingsDialog(page).root).toBeHidden();
-  await expect(page).toHaveURL(address);
-  await expect(underneath).toBeVisible();
-}
-
-const enterAnimation = (dialog: Locator) =>
-  dialog.evaluate((element) => getComputedStyle(element).animationName);
-
-async function openHelpScrolled(page: Page) {
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/privacy');
-  await page.goto('/help');
-  const helpHeading = page.getByRole('heading', {level: 1, name: 'Help'});
-  await expect(helpHeading).toBeVisible();
-  const scroller = pageScroller(page);
-  await scroller.evaluate((element) => (element.scrollTop = 600));
-  const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
-  return {helpHeading, gear: sidebar(page).settings, scrollTop};
-}
-
-test.describe('Settings navigation', () => {
-  test('on desktop, Settings opens over the page it is opened from and lists every section in its group, and going back closes it over that page', async ({
+  test('on a phone, each Back undoes one step: the form, the section, the list, and then Home as it was left', async ({
     page,
   }) => {
-    const {helpHeading, gear, scrollTop} = await openHelpScrolled(page);
+    await page.setViewportSize(PHONE);
+    await page.goto('/?period=2026-10-01&day=2026-10-12');
+    const {latest} = home(page);
+    await expect(latest.getByRole('link').first()).toBeVisible();
+    await scrollPage(page, 300);
+    await sidebar(page).settings.click();
+    const settings = settingsDialog(page);
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(settings.title('Settings')).toBeFocused();
+    await expect(settings.close).toHaveText('Home');
 
-    await gear.click();
-    const dialog = settingsDialog(page).root;
-    expect(await enterAnimation(dialog)).not.toBe('none');
-    await animationsSettled(dialog);
-    await expect(page).toHaveURL(/\/settings\/profile$/);
-    await expect(dialog.getByRole('heading', {level: 1})).toHaveText('Settings');
-    await expect(dialog.getByRole('heading', {level: 2, name: 'Profile'})).toBeVisible();
-    await expect(
-      page
-        .getByRole('link', {name: 'Settings', exact: true, includeHidden: true})
-        .filter({visible: true}),
-    ).toHaveAttribute('aria-current', 'page');
-    // Radix: an open dialog hides the page from the accessibility tree.
-    await expect(
-      page
-        .getByRole('navigation', {name: 'Primary', includeHidden: true})
-        .locator('[aria-current="page"]'),
-    ).toHaveCount(0);
-    await expect(page.locator('h1', {hasText: 'Help'})).toBeAttached();
-    expect(await scrollTop()).toBe(600);
-
-    const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
-    await expect(nav.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));
-    await expectGroups(nav);
-    const logOutBox = await boxOf(nav.getByRole('button', {name: 'Log out'}));
-    const dialogBox = await boxOf(dialog);
-    expect(dialogBox.y + dialogBox.height - (logOutBox.y + logOutBox.height)).toBeLessThan(24);
+    await settings.section('Security').click();
+    await expect(page).toHaveURL(/\/settings\/security$/);
+    await expect(settings.title('Security')).toBeFocused();
+    await expect(settings.close).toHaveText('Settings');
+    await securitySettings(page).changePassword.click();
+    const form = settings.form('Change password');
+    await expect(form).toBeVisible();
 
     await page.goBack();
-    await expectClosedOver(page, /\/help$/, helpHeading);
-    expect(await scrollTop()).toBe(600);
-    await expect(gear).toBeFocused();
+    await expect(form).toBeHidden();
+    await expect(page).toHaveURL(/\/settings\/security$/);
+    await expect(securitySettings(page).changePassword).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(settings.section('Security')).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/\?period=2026-10-01&day=2026-10-12$/);
+    await expect(latest).toHaveAccessibleName('Up to 12 Oct');
+    await expect(sidebar(page).settings).toBeFocused();
+    await expect.poll(() => scrollTop(page)).toBe(300);
   });
 
-  test('on desktop, each Settings section opened over a page shows under its own title, marked in the menu, with its first line at one height', async ({
+  test('on desktop, one Back leaves Settings from any section, and Transactions is filtered, scrolled and open as before', async ({
     page,
   }) => {
-    await page.setViewportSize({width: 1440, height: 900});
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/transactions?categories=${encodeURIComponent('["GROCERIES","EATING_OUT"]')}`);
+    const list = transactionList(page);
+    await expect(list.rows.nth(20)).toBeVisible();
+    await scrollPage(page, 600);
+    await list.rows.nth(14).getByRole('button').first().click();
+    const details = transactionDetails(page);
+    await expect(details.root).toBeVisible();
+    const opened = page.url();
+    const top = await scrollTop(page);
+    const gear = sidebar(page).settings;
+    await gear.click();
+    const settings = settingsDialog(page);
+    await expect(settings.title('Profile')).toBeVisible();
+    await expect(settings.close).toHaveText('Transactions');
+    for (const name of ['Security', 'Appearance', 'Tags']) {
+      await settings.section(name).click();
+      await expect(settings.title(name)).toBeVisible();
+    }
+    await gear.click();
+    await expect(settings.title('Profile')).toBeVisible();
+    await settings.list.getByRole('link', {name: 'Help'}).click();
+    await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+    await page.goBack();
+    await expect(settings.title('Profile')).toBeVisible();
+    await expect(settings.list.getByRole('link', {name: 'Help'})).toBeFocused();
+
+    await page.goBack();
+    await expect(page).toHaveURL(opened);
+    await expect(details.root).toBeVisible();
+    await expect(gear).toBeFocused();
+    await expect.poll(() => scrollTop(page)).toBe(top);
+  });
+
+  for (const {stays, isBusy} of [
+    {stays: '', isBusy: false},
+    {stays: ', also while a part of it stays busy', isBusy: true},
+  ])
+    test(`a list that became empty while Settings was open shows no empty paper after Back${stays}`, async ({
+      page,
+      bankData,
+    }) => {
+      const {accounts} = twoYears();
+      const tags = [{name: 'Example tag', color: 'blue' as const}];
+      await bankData({
+        accounts: accounts.map((account) => ({
+          ...account,
+          transactions: account.transactions?.map((one) => ({...one, tags})),
+        })),
+      });
+      await page.setViewportSize(DESKTOP);
+      const [tag] = (await (await page.request.get(`${API_URL}/tags`)).json()) as Tag[];
+      await page.goto(`/transactions?tagIds=${encodeURIComponent(JSON.stringify([tag.id]))}`);
+      await expect(transactionList(page).rows.nth(20)).toBeVisible();
+      await scrollPage(page, 1200);
+      await sidebar(page).settings.click();
+      const settings = settingsDialog(page);
+      await settings.section('Tags').click();
+      await page.getByRole('button', {name: /^Example tag/}).click();
+      await settings.form('Edit tag').getByRole('button', {name: 'Delete tag'}).click();
+      await page.getByRole('alertdialog').getByRole('button', {name: 'Delete tag'}).click();
+      await expect(settings.form('Edit tag')).toBeHidden();
+      await expect(page.getByText('No tags yet.', {exact: false})).toBeVisible();
+
+      await pageScroller(page).evaluate(
+        (scroller, busy) => scroller.firstElementChild!.setAttribute('aria-busy', `${busy}`),
+        isBusy,
+      );
+      const emptyPaper = await recordEmptyPaper(page);
+      await page.goBack();
+      await expect(page.getByText('No matches', {exact: true})).toBeInViewport();
+      await expect.poll(() => scrollTop(page)).toBe(0);
+      expect(await emptyPaper()).toBeLessThanOrEqual(1);
+    });
+
+  test('a search typed but not yet applied is there after Settings', async ({page}) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto('/transactions');
+    const {search, rows} = transactionList(page);
+    await expect(rows.first()).toBeVisible();
+    await page.clock.install({time: NOW});
+    await search.fill('Bistro');
+    await sidebar(page).settings.click();
+    await expect(settingsDialog(page).root).toBeVisible();
+    await page.clock.runFor(1000);
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await page.goBack();
+    await expect(search).toHaveValue('Bistro');
+    await page.clock.runFor(1000);
+    await expect(page).toHaveURL(/\/transactions\?search=Bistro$/);
+    await expect(rows.first()).toContainText('Example Bistro');
+  });
+
+  test('an open account is there after Settings, and Escape returns to the Settings button, also after a reload', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    await accounts.account('Everyday account').click();
+    await expect(accounts.panel).toBeVisible();
+    await sidebar(page).settings.click();
+    await settingsDialog(page).section('Security').click();
+    await expect(settingsDialog(page).title('Security')).toBeVisible();
+    await page.reload();
+    await expect(settingsDialog(page).title('Security')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/accounts\?accountId=/);
+    await expect(accounts.panel).toBeVisible();
+    await expect(sidebar(page).settings).toBeFocused();
+  });
+});
+
+test.describe('Settings screens', () => {
+  test.beforeEach(async ({freshAccount: _account}) => {});
+
+  test('Settings opened from Help is there again after Transactions, a reload and Back, and leaving it returns to Help', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto('/help');
+    await page.getByRole('link', {name: 'Open Security'}).first().click();
+    const settings = settingsDialog(page);
+    await expect(settings.title('Security')).toBeVisible();
+    await expect(settings.close).toHaveText('Help');
+    await sidebar(page).link('Transactions').click();
+    await expect(transactionList(page).title).toBeVisible();
+    await page.reload();
+    await expect(transactionList(page).title).toBeVisible();
+
+    await page.goBack();
+    await expect(settings.title('Security')).toBeVisible();
+    await settings.close.click();
+    await expect(page).toHaveURL(/\/help$/);
+    await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+    await expect(settings.root).toHaveCount(0);
+  });
+
+  test('on desktop, a section opened afresh shows by itself, also with the form of another section in the address, a form opened there is one Back step, and Escape leaves for Home without a Back step', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto('/settings/security?form=new-tag');
+    const settings = settingsDialog(page);
+    await expect(settings.title('Security')).toBeVisible();
+    await expect(settings.form('New tag')).toHaveCount(0);
+    await expect(page).toHaveTitle('Settings · Wisp');
+    await expect(settings.close).toHaveText('Home');
+    await settings.root.getByRole('button', {name: 'Change password'}).click();
+    await expect(settings.form('Change password')).toBeVisible();
+    await page.goBack();
+    await expect(settings.form('Change password')).toBeHidden();
+    await expect(settings.title('Security')).toBeVisible();
+    const entries = await page.evaluate(() => history.length);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(HOME);
+    await expect(settings.root).toHaveCount(0);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+
+  test('on a phone, a section opened afresh leads back to the list and from there Home, without a Back step', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto('/settings/security');
+    const settings = settingsDialog(page);
+    await expect(settings.title('Security')).toBeVisible();
+    const entries = await page.evaluate(() => history.length);
+    await expect(settings.close).toHaveText('Settings');
+    await settings.close.click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(settings.section('Security')).toBeFocused();
+    await expect(settings.close).toHaveText('Home');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(HOME);
+    await expect(settings.root).toHaveCount(0);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+
+  test('logged out, a section asks for login first', async ({page, freshAccount}) => {
+    await page.context().clearCookies();
+    await page.goto('/settings/security');
+    await expect(page).toHaveURL(/\/login/);
+    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+    await expect(settingsDialog(page).root).toHaveCount(0);
+    await expect(page).toHaveURL(HOME);
+  });
+
+  test('on desktop, the list stands beside every section, marks the open one and leads to all of them in one Back step', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
     await page.goto('/help');
     await sidebar(page).settings.click();
-    const dialog = settingsDialog(page).root;
-    const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
-    await expect(profileSettings(page).changeName).toBeVisible();
-    const historyLength = () => page.evaluate(() => history.length);
-    const entries = await historyLength();
-
-    const firstLines: number[] = [];
-    for (const section of [...SECTIONS].reverse()) {
-      await nav.getByRole('link', {name: section.label, exact: true}).click();
-      await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
-      await expect(
-        dialog.getByRole('heading', {level: 2, name: section.label, exact: true}),
-      ).toBeVisible();
-      await expect(section.shows(page)).toBeVisible();
-      expect(await currentLabels(nav)).toEqual([section.label]);
-      firstLines.push(await firstLineTop(dialog));
-    }
-    expect(Math.max(...firstLines) - Math.min(...firstLines)).toBeLessThan(1);
-    expect(await historyLength()).toBe(entries);
-  });
-
-  test('on desktop, a Settings section opens in place of the last, so going back closes Settings', async ({
-    page,
-  }) => {
-    const {helpHeading, gear} = await openHelpScrolled(page);
-
-    await gear.click();
-    const dialog = settingsDialog(page).root;
-    const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
-    for (const section of SECTIONS.filter(
-      ({path}) => path === 'integrations' || path === 'security',
-    )) {
-      await nav.getByRole('link', {name: section.label, exact: true}).click();
-      await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
-      await expect(section.shows(page)).toBeVisible();
-    }
-
-    await page.goBack();
-    await expectClosedOver(page, /\/help$/, helpHeading);
-  });
-
-  test('on desktop, Settings closes back to the page it is opened from by its close button, Escape or a click outside, and a link on that page opens it at its section', async ({
-    page,
-  }) => {
-    const {helpHeading, gear, scrollTop} = await openHelpScrolled(page);
-    const dialog = settingsDialog(page).root;
-
-    await gear.click();
-    await dialog.getByRole('button', {name: 'Close Settings'}).click();
-    await expectClosedOver(page, /\/help$/, helpHeading);
-    await expect(gear).toBeFocused();
-
-    await gear.click();
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expectClosedOver(page, /\/help$/, helpHeading);
-
-    await gear.click();
-    await expect(dialog).toBeVisible();
-    await page.mouse.click(10, 450);
-    await expectClosedOver(page, /\/help$/, helpHeading);
-    expect(await scrollTop()).toBe(600);
-
-    await page.getByRole('link', {name: 'Open Security'}).first().click();
-    await expect(page).toHaveURL(/\/settings\/security$/);
-    await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expectClosedOver(page, /\/help$/, helpHeading);
-
-    await page.goBack();
-    await expect(page).toHaveURL(/\/privacy$/);
-  });
-
-  test('a Settings address opened afresh, or from the privacy notice, opens Settings over Home', async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1440, height: 900});
-    const home = sidebar(page).link('Home');
-
-    await page.goto('/settings');
     await expect(page).toHaveURL(/\/settings\/profile$/);
+    const settings = settingsDialog(page);
+    await expect(settings.root.getByRole('heading', {level: 1})).toHaveText('Settings');
+    await expect(settings.title('Settings')).toBeFocused();
+    await expect(sidebar(page).settings).toHaveAttribute('aria-current', 'page');
+    await expect(sidebar(page).current).toHaveCount(0);
+    expect(await currentLabels(settings.list)).toEqual([expect.stringContaining('Profile')]);
     await expect(profileSettings(page).changeName).toBeVisible();
-    await page.goto('/settings/account');
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    const entries = await page.evaluate(() => history.length);
 
-    await page.goto('/settings/security');
-    const dialog = settingsDialog(page).root;
-    await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
-    expect(await enterAnimation(dialog)).toBe('none');
-    await expect(securitySettings(page).changePassword).toBeVisible();
-    await dialog.getByRole('button', {name: 'Close Settings'}).click();
-    await expectClosedOver(page, HOME, home);
-    await expect(home).toHaveAttribute('aria-current', 'page');
-
-    await page.goto('/privacy');
-    await page
-      .getByRole('article')
-      .getByRole('link', {name: 'Your data', exact: true})
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/settings\/data$/);
-    await expect(accountDeletion(page).open).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expectClosedOver(page, HOME, home);
-
-    await page.goto('/terms');
-    await page
-      .getByRole('article')
-      .getByRole('link', {name: 'Your data', exact: true})
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/settings\/data$/);
-    await expect(settingsDialog(page).root).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expectClosedOver(page, HOME, home);
+    const titles: number[] = [];
+    const row = await boxOf(settings.section('Security'));
+    expect(row.height).toBeLessThan(44);
+    for (const section of SECTIONS) {
+      await pageScroller(page).evaluate((element) => (element.scrollTop = 400));
+      await settings.section(section.label).click();
+      await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
+      const title = settings.root.getByRole('heading', {
+        level: 2,
+        name: section.label,
+        exact: true,
+      });
+      await expect(title).toBeVisible();
+      await expect(section.shows(page)).toBeVisible();
+      await expect(settings.section(section.label)).toBeFocused();
+      expect(await currentLabels(settings.list)).toEqual([section.label]);
+      expect(await scrollTop(page)).toBe(0);
+      titles.push((await boxOf(title)).y);
+    }
+    expect(
+      layoutShifts(
+        titles,
+        titles.map(() => titles[0]),
+      ),
+    ).toEqual([]);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 
-  test('on a phone, Settings covers the screen over Home, where its button is, and drills into each section', async ({
+  test('on a phone, the list and each section are screens of their own without the dock', async ({
     page,
+    freshAccount,
   }) => {
-    await page.setViewportSize({width: 390, height: 844});
+    await page.setViewportSize(PHONE);
     await page.goto('/');
     await sidebar(page).settings.click();
-    await expect(page).toHaveURL(/\/settings$/);
-    const dialog = settingsDialog(page).root;
-    await animationsSettled(dialog);
-    expect(await boxOf(dialog)).toEqual({x: 0, y: 0, width: 390, height: 844});
-    const title = dialog.getByRole('heading', {name: 'Settings', level: 1});
-    await expect(title).toHaveCSS('font-size', '22px');
-    const titleText = title.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return range.getBoundingClientRect().x;
-    });
-    expect(
-      (await boxOf(dialog.getByRole('link', {name: 'Profile'}).locator('svg').first())).x,
-    ).toBe(await titleText);
-    await expect(dialog.getByRole('heading', {level: 1})).toHaveText('Settings');
-    const list = dialog.getByRole('navigation', {name: 'Settings sections'});
-    await expect(list.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));
-    await expectGroups(list);
-    for (const link of await list.getByRole('link').all())
-      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const settings = settingsDialog(page);
+    await expect(settings.title('Settings')).toBeVisible();
+    await expect(page.getByRole('navigation', {name: 'Primary'})).toHaveCount(0);
+    await expect(settings.list.getByRole('link').first()).toContainText(freshAccount.email);
+    await expect(settings.list.getByRole('listitem').last()).toHaveText('Help');
+    for (const link of await settings.list.getByRole('link').all())
+      expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
 
-    const backToList = dialog.getByRole('button', {name: 'Back to Settings'});
+    await settings.list.getByRole('link').first().click();
+    await expect(settings.title('Profile')).toBeVisible();
+    await expect(profileSettings(page).changeName).toBeVisible();
+    await settings.close.click();
     for (const section of SECTIONS) {
-      await list.getByRole('link', {name: new RegExp(`^${section.label}`)}).click();
-      await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
-      const heading = dialog.getByRole('heading', {level: 2, name: section.label, exact: true});
-      await expect(heading).toBeVisible();
-      await expect(heading).toHaveCSS('font-size', '22px');
+      await settings.section(section.label).click();
+      await expect(settings.root.getByRole('heading', {level: 1})).toHaveText(section.label);
       await expect(section.shows(page)).toBeVisible();
-      await backToList.click();
-      await expect(page).toHaveURL(/\/settings$/);
-      await expect(list).toBeVisible();
+      await expect(settings.list).toHaveCount(0);
+      await settings.close.click();
+      await expect(settings.section(section.label)).toBeFocused();
     }
 
-    await dialog.getByRole('button', {name: 'Close Settings'}).click();
-    await expect(dialog).toBeHidden();
+    await settings.section('Help').click();
+    await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+    await page.goBack();
+    await expect(settings.title('Settings')).toBeVisible();
+    await settings.close.click();
     await expect(page).toHaveURL(HOME);
     await expect(home(page).title).toBeVisible();
   });
 
-  test('on a phone, a Settings address opened afresh covers the screen and renders Home once Settings closes', async ({
+  test.describe('by touch on a wide screen', () => {
+    test.use({hasTouch: true, isMobile: true, viewport: DESKTOP});
+
+    test('every place in the list is 44px high, and the open one is tinted, or edged in forced colours', async ({
+      page,
+      browserName,
+    }) => {
+      // WebKit: Playwright's build reports a fine pointer on a touch screen.
+      test.skip(browserName === 'webkit');
+      await page.goto('/settings/security');
+      const {list, section} = settingsDialog(page);
+      await expect(section('Security')).toBeVisible();
+      for (const link of await list.getByRole('link').all())
+        expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
+      expect(await fillOf(section('Security'))).not.toBe(await fillOf(section('Appearance')));
+      await page.emulateMedia({forcedColors: 'active'});
+      expect(await edgeOf(section('Security'))).not.toBe('0px');
+      expect(await edgeOf(section('Appearance'))).toBe('0px');
+    });
+  });
+
+  test('crossing 1000px keeps the section, and the list alone becomes Profile beside it', async ({
     page,
   }) => {
-    await page.setViewportSize({width: 390, height: 844});
-    await page.goto('/settings/profile');
-    const dialog = settingsDialog(page).root;
-    await expect(profileSettings(page).changeName).toBeVisible();
-    await animationsSettled(dialog);
-    // Radix: Settings hides the page from the accessibility tree.
-    await expect(page.locator('main h1')).toHaveCount(0);
-
-    await dialog.getByRole('button', {name: 'Close Settings'}).click();
-    await expect(dialog).toBeHidden();
-    await expect(page).toHaveURL(HOME);
-    await expect(home(page).title).toBeVisible();
+    await page.setViewportSize(PHONE);
+    await page.goto('/settings');
+    const settings = settingsDialog(page);
+    await expect(settings.title('Settings')).toBeVisible();
+    await page.setViewportSize(DESKTOP);
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(settings.title('Profile')).toBeVisible();
+    await page.setViewportSize(PHONE);
+    await expect(settings.list).toHaveCount(0);
+    await expect(settings.title('Profile')).toBeVisible();
   });
 
   test('moves the dock marker as soon as another page opens', async ({page}) => {
@@ -354,7 +467,7 @@ test.describe('Settings navigation', () => {
     const dock = sidebar(page).navigation;
     await expect.poll(() => currentLabels(dock)).toEqual(['Upcoming']);
 
-    await delayRouteCode(page);
+    await slowReplies(page, /\/assets\/.+\.js$/, 750);
     await dock.getByRole('link', {name: 'Home'}).click();
     await expect(page).toHaveURL(HOME);
     expect(await currentLabels(dock)).toEqual(['Home']);

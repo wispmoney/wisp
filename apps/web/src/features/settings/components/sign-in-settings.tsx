@@ -5,15 +5,13 @@ import {PropertyList} from '@/components/shared/property-list';
 import {useCurrentAccount, useTwoFactorEnabled} from '@/hooks/use-current-account';
 
 import {ChangeRow} from './change-row';
-import {PasswordChangeForm} from './password-change/password-change-form';
 import {TwoFactorDisableDialog} from './two-factor/two-factor-disable-dialog';
-import {TwoFactorSetupForm} from './two-factor/two-factor-setup-form';
-import {useSettingsForm} from './use-settings-form';
+import {useOpenSettingsForm} from './use-settings-form';
 
 export function SignInSettings() {
   const twoFactorEnabled = useTwoFactorEnabled();
   const passwordChangedAt = useCurrentAccount({skipFetch: true}).currentAccount?.passwordChangedAt;
-  const form = useSettingsForm();
+  const openForm = useOpenSettingsForm();
   const [disabling, setDisabling] = useState(false);
   const [opening, setOpening] = useState(0);
   const twoFactorButton = useRef<HTMLButtonElement>(null);
@@ -30,12 +28,7 @@ export function SignInSettings() {
           id='setting-password'
           label='Password'
           data-testid='change-password-button'
-          onChange={(event) =>
-            form.open(
-              {title: 'Change password', content: <PasswordChangeForm />},
-              event.currentTarget,
-            )
-          }
+          onChange={(event) => openForm({form: 'change-password'}, event.currentTarget)}
         >
           {passwordChangedAt ? (
             `Last changed ${format(parseISO(passwordChangedAt), 'd MMM yyyy')}`
@@ -57,10 +50,7 @@ export function SignInSettings() {
               setOpening((count) => count + 1);
               setDisabling(true);
             } else {
-              form.open(
-                {title: 'Two-factor setup', content: <TwoFactorSetupForm />},
-                event.currentTarget,
-              );
+              openForm({form: 'two-factor'}, event.currentTarget);
             }
           }}
         >

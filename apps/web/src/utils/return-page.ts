@@ -8,7 +8,6 @@ const TAB_ACCOUNT_KEY = 'wisp-tab-account';
 const returnPageSchema = z.object({
   accountId: z.string(),
   href: z.string(),
-  shownAs: z.string().optional(),
 });
 
 type ReturnPage = z.infer<typeof returnPageSchema>;
@@ -25,10 +24,10 @@ export function isWispAddress(address: string) {
 export const keepTabAccount = (accountId: string | null) =>
   writeStorage('session', TAB_ACCOUNT_KEY, accountId);
 
-export function keepFirstReturnPage(page: {href: string; maskedLocation?: {href: string}}) {
+export function keepFirstReturnPage(page: {href: string}) {
   const accountId = readStorage('session', TAB_ACCOUNT_KEY);
   if (!accountId) return;
-  const returnPage: ReturnPage = {accountId, href: page.href, shownAs: page.maskedLocation?.href};
+  const returnPage: ReturnPage = {accountId, href: page.href};
   writeStorage('session', RETURN_PAGE_KEY, JSON.stringify(returnPage));
   keepTabAccount(null);
 }

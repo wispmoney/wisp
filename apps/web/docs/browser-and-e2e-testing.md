@@ -57,7 +57,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Route mocks
 
 - Mock only the API request, never the document navigation to the same path. `routeBankConnectionsApi` in `test/utils/api-mocks.ts` shows the pattern. A JSON body replacing the SPA is a harness error.
-- The query client retries non-final errors (`src/query-client.ts`), so a mocked 500 can keep a query retrying past the 10 s test timeout. Mock 429 for a generic error state (404 is final too, but some screens show "not found"; 401 signs out), unless the hook sets `retry: false`. A 429 on a write, or on a read an action waits on, shows the shared rate-limit notice, though, so a test of a mutation's own failure notice mocks a 500 (mutations never retry).
+- The query client retries non-final errors (`src/query-client.ts`), so a mocked 500 can keep a query retrying past the 10 s test timeout. Mock 429 for a generic error state (404 is final too, but some screens show "not found"; 401 signs out), unless the hook sets `retry: false`. A 429 on a write, or on a read an action waits on, shows the shared rate-limit notice, though, so a test of a mutation's own failure notice mocks a 500 (mutations never retry). A write with `failsInPlace` is the exception: its form says the 429 itself, without a notice.
 - Later routes run first. To hold a request on top of a stateful mock, call `holdRequests` after the mock; release in `finally` so a failed assertion does not leave the request hanging. For several held writes, queue the resolvers and poll the queue length before each release; a single `let release` races.
 - `route.fetch()` goes straight to the network; other `page.route` handlers do not intercept it.
 - Chromium loads a `route.fulfill` image even when the real response would be blocked by `Cross-Origin-Resource-Policy`. For cross-origin image behaviour (bank logos load with `crossOrigin = 'anonymous'`), serve the image from a test-owned loopback HTTP server with the API's headers instead.
@@ -65,7 +65,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Sessions, polling and offline
 
 - A rendered row does not prove every authenticated request has finished: a late rolling-session `Set-Cookie` can restore cookies removed by `context.clearCookies()`. To test that race, hold a real response from `route.fetch()` across the cookie removal before `route.fulfill({response})`, and assert the protected request returns 401. Delaying `route.continue()` sends an unauthenticated request and cannot test it.
-- Test reconnect session rejection on `/help`, which has no data queries: other pages' requests (Home's, behind Settings) redirect on their own 401 and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
+- Test reconnect session rejection on `/help`, which has no data queries: other pages' requests (Home's, for one) redirect on their own 401 and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
 - In polling tests, a request count does not prove the response or derived queries have settled. Keep the installed clock running with `page.clock.resume()` while awaiting polls, and assert the refreshed UI too.
 - Offline specs need the service worker, which only a production build registers (see `docs/env-boundaries.md`).
 - Chromium too sends a worker-controlled page's requests past `page.route`: specs mocking after load block service workers.
@@ -81,7 +81,8 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 - Dialog open state that should close on Back lives in a search param on the host route. Close by stepping back to the entry the dialog opened from, as `useBankTransactionInspector` (`src/hooks/use-bank-transaction-inspector.ts`) does, replacing it only for a deep link. Test: open, Escape, then `page.goBack()` must leave the page.
 - Constrain a dialog's inner `ScrollArea` with a definite content height or the `min-h-0` grid in `docs/frontend-conventions.md`; an unconstrained viewport grows off screen. Test real mouse-wheel scrolling and Chromium touch swipes (`Input.dispatchTouchEvent`, moves a frame apart); `scrollIntoViewIfNeeded()` is programmatic and passes on a broken dialog.
-- `test/e2e/settings/dialog-focus.spec.ts` dismisses every settings drawer with Escape and Cancel; extend that loop for drawer regressions.
+- `test/e2e/settings/dialog-focus.spec.ts` dismisses every confirmation in Settings with Escape and Cancel; extend that loop for a new one.
+- A closing sheet keeps its content until it has moved away. Test what a Settings form must forget (a password, a secret) with Back and Forward during that movement, and a save that fails during it, as `test/e2e/settings/forms.spec.ts` does.
 - Notices cover controls near the bottom of the window, above the dock below 1000px: press Enter or centre the control first. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; prove a tap lands with `page.touchscreen.tap` or `page.mouse.click` on the box centre.
 - Check stays-in-place at phone width when the measured part, or anything beside or above it, sizes per phone (`max-sm:`, `pointer-coarse:`).
 - Phone screenshots are viewport shots: `fullPage` paints the dock mid-list.

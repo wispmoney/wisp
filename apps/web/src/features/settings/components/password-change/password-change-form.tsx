@@ -1,35 +1,29 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {useEffect} from 'react';
-import {useForm} from 'react-hook-form';
+import {useForm, useWatch} from 'react-hook-form';
 
-import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {useFailureReport} from '@/hooks/use-failure-report';
-import {useMounted} from '@/hooks/use-mounted';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangePassword} from '../../api/use-change-password';
 import {PasswordChangeDto, passwordChangeDtoSchema} from '../../types/password-change.dto';
-import {SettingsFormActions} from '../settings-form';
+import {SettingsFormActions} from '../settings-form-actions';
+import {useFormFailure} from '../use-form-failure';
 import {useSettingsForm} from '../use-settings-form';
 
 const PASSWORD_CHANGE_FAILED = "Couldn't change your password. Try again.";
 
 export function PasswordChangeForm() {
-  const {close} = useSettingsForm();
-  const failure = useFailureReport(PASSWORD_CHANGE_FAILED);
-  const {trackOpen} = failure;
-  useEffect(() => trackOpen(true), [trackOpen]);
-  const mounted = useMounted();
+  const {close, isLive} = useSettingsForm();
   const form = useForm<PasswordChangeDto>({
     resolver: zodResolver(passwordChangeDtoSchema),
     mode: 'onSubmit',
   });
+  const failure = useFormFailure(PASSWORD_CHANGE_FAILED, useWatch({control: form.control}));
 
   const {changePassword, isPending} = useChangePassword();
   const twoFactorEnabled = useTwoFactorEnabled();
@@ -40,8 +34,7 @@ export function PasswordChangeForm() {
       await changePassword({...formData, ...twoFactorCodeOrNothing(twoFactorCode)});
       close();
     } catch (error) {
-      const shown =
-        mounted.current && showReauthFailure(form, error, {passwordField: 'currentPassword'});
+      const shown = isLive() && showReauthFailure(form, error, {passwordField: 'currentPassword'});
       if (!shown) reportFailure(error);
     }
   }
@@ -49,7 +42,6 @@ export function PasswordChangeForm() {
   return (
     <Form {...form}>
       <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
-        {failure.failed && <FailureAlert>{PASSWORD_CHANGE_FAILED}</FailureAlert>}
         <FormField
           control={form.control}
           name='currentPassword'
@@ -88,7 +80,7 @@ export function PasswordChangeForm() {
             disabled={isPending}
           />
         )}
-        <SettingsFormActions>
+        <SettingsFormActions failure={failure.inPlace}>
           <Button type='submit' disabled={isPending} data-testid='change-password-confirm'>
             {isPending ? <PendingLabel>Changing password…</PendingLabel> : 'Change password'}
           </Button>

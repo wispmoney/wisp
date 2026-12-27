@@ -1,48 +1,34 @@
-import {HeadContent, Outlet, createRootRouteWithContext, useMatch} from '@tanstack/react-router';
+import {
+  HeadContent,
+  Outlet,
+  type ParsedLocation,
+  createRootRouteWithContext,
+  useMatch,
+} from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
-import {Suspense} from 'react';
 
 import {BrokenApp} from '@/components/shared/layout/broken-page';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {AppShell} from '@/components/shell/app-shell';
+import {SettingsReturnFocus} from '@/components/shell/settings-return-focus';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
-import {
-  SettingsDialog,
-  preloadSettings,
-  useNoteAppShown,
-} from '@/features/settings/utils/settings-address';
-import {useSettingsView, validateSettingsSearch} from '@/hooks/use-settings-view';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
   isAuthenticated: boolean;
   isEmailVerified: boolean;
+  shownLocation: () => ParsedLocation | undefined;
 }>()({
   component: Root,
   errorComponent: BrokenApp,
   head: appHead,
-  validateSearch: validateSettingsSearch,
-  beforeLoad: ({location}) => {
-    void preloadSettings(location);
-    return {entry: location.state};
-  },
+  beforeLoad: ({location}) => ({entry: location.state}),
 });
-
-function Settings() {
-  const view = useSettingsView();
-  if (!view) return null;
-  return (
-    <Suspense>
-      <SettingsDialog view={view} />
-    </Suspense>
-  );
-}
 
 function Root() {
   const {isAuthenticated, isEmailVerified} = Route.useRouteContext();
-  useNoteAppShown();
   const isAddingData = useMatch({from: '/add-data', shouldThrow: false}) !== undefined;
 
   if (!isAuthenticated || !isEmailVerified) {
@@ -74,7 +60,7 @@ function Root() {
           </PhoneFrameProvider>
         )}
         <DeviceAlerts />
-        <Settings />
+        <SettingsReturnFocus />
         {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}
       </AddDataProvider>
     </TooltipProvider>

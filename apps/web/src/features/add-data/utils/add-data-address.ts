@@ -2,7 +2,7 @@ import {z} from 'zod';
 
 import {IMPORT_ADDRESS_STEPS, type ImportAddress} from '@/features/file-import/utils/step-address';
 
-const OTHER_STEPS = ['find', 'connect', 'returned', 'unavailable', 'history'] as const;
+const OTHER_STEPS = ['find', 'connect', 'returned', 'history'] as const;
 const NAME_MAX = 200;
 
 export const addDataSearchSchema = z.object({
@@ -39,17 +39,5 @@ const GIVES_WAY: readonly AddDataSearch['step'][] = [
 
 export const givesWay = (step: AddDataSearch['step']) => GIVES_WAY.includes(step);
 
-const PLACES = [
-  ['/accounts', 'Accounts'],
-  ['/transactions', 'Transactions'],
-  ['/trends', 'Trends'],
-  ['/upcoming', 'Upcoming'],
-] as const;
-
-export function placeName(href: string) {
-  const url = new URL(href, window.location.origin);
-  if (url.searchParams.has('settings')) return 'Settings';
-  return PLACES.find(([path]) => url.pathname.startsWith(path))?.[1] ?? 'Home';
-}
-
 export const ADD_DATA_PATH = '/add-data';
+export const PLAN_PATH = '/settings/plan';

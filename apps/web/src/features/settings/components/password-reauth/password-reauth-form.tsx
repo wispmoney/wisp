@@ -21,7 +21,8 @@ import {wasToasted} from '@/utils/api';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import type {PasswordReauthDto} from '../../types/password-reauth.dto';
-import {SettingsFormActions} from '../settings-form';
+import {SettingsFormActions} from '../settings-form-actions';
+import type {FormFailure} from '../use-form-failure';
 
 type PasswordReauthFormProps = {
   form: UseFormReturn<PasswordReauthDto>;
@@ -32,12 +33,12 @@ type PasswordReauthFormProps = {
   testId?: string;
   isPending: boolean;
   onSubmit: (body: PasswordReauthRequest) => Promise<unknown>;
-  failure?: string;
-  layout?: 'inline' | 'dialog' | 'settings';
-  onCancel?: () => void;
   bodyClassName?: string;
   asksForCode?: boolean;
-};
+} & (
+  | {layout: 'settings'; failure: FormFailure; onCancel: () => void}
+  | {layout?: 'inline' | 'dialog'; failure?: string; onCancel?: undefined}
+);
 
 export function PasswordReauthForm({
   form,
@@ -48,23 +49,27 @@ export function PasswordReauthForm({
   testId,
   isPending,
   onSubmit,
-  failure,
-  layout = 'inline',
-  onCancel,
   bodyClassName,
   asksForCode,
+  ...place
 }: PasswordReauthFormProps) {
+  const {layout = 'inline'} = place;
   const twoFactorEnabled = useTwoFactorEnabled();
   const mounted = useMounted();
 
+  const reportHere = (error: unknown) => {
+    if (place.layout === 'settings' || !place.failure || wasToasted(error)) return;
+    if (mounted.current) form.setError('root', {message: place.failure});
+    else notice.failure(place.failure);
+  };
+
   const submit = async ({password, twoFactorCode}: PasswordReauthDto) => {
+    const report = place.layout === 'settings' ? place.failure.attempt() : reportHere;
     try {
       await onSubmit({password, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
       if (mounted.current && showReauthFailure(form, error)) return;
-      if (!failure || wasToasted(error)) return;
-      if (mounted.current) form.setError('root', {message: failure});
-      else notice.failure(failure);
+      report(error);
     }
   };
 
@@ -111,14 +116,13 @@ export function PasswordReauthForm({
   const failureAlert = rootError && <FailureAlert>{rootError}</FailureAlert>;
 
   let content: ReactNode;
-  if (layout === 'settings') {
+  if (place.layout === 'settings') {
     content = (
       <>
         {fields}
-        {failureAlert}
-        <SettingsFormActions>
+        <SettingsFormActions failure={place.failure.inPlace}>
           {submitButton('')}
-          <Button variant='outline' type='button' onClick={onCancel} disabled={isPending}>
+          <Button variant='outline' type='button' onClick={place.onCancel} disabled={isPending}>
             Cancel
           </Button>
         </SettingsFormActions>

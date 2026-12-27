@@ -13,13 +13,14 @@ import {
   withRows,
   withTripInMarch,
 } from '../../data/spending-bank-data.data';
-import {expect, home, test, transactionList} from '../../fixtures';
+import {expect, home, settingsDialog, sidebar, test, transactionList} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
   atLargeText,
   boxOf,
   expectLoaded,
+  layoutShifts,
   pageScrollSettled,
   pageScroller,
   setTextSize,
@@ -495,22 +496,22 @@ test('the wheel over a side panel whose rows all fit scrolls the page', async ({
   await expect.poll(() => scrollTop(pageScroller(page))).toBe(60);
 });
 
-test('Settings over the page leaves the grown list open behind it and after it closes', async ({
-  page,
-  bankData,
-}) => {
+test('Settings closes onto the grown list at the place it was left', async ({page, bankData}) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
-  await openGrownList(page);
-  const seen = await watchRows(byMerchant(page));
-  await page.getByRole('link', {name: 'Settings', exact: true}).click();
-  const settings = page.getByRole('dialog', {name: 'Settings'});
-  await expect(settings).toBeVisible();
-  await nextFrames(page);
+  const list = byMerchant(page).getByRole('listitem');
+  await growList(list);
+  await pageScrollSettled(page);
+  const row = list.nth(48);
+  await expect(row).toBeInViewport({ratio: 1});
+  const before = await boxOf(row);
+  await sidebar(page).settings.click();
+  await expect(settingsDialog(page).root).toBeVisible();
+  await expect(list).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(settings).toHaveCount(0);
-  await nextFrames(page);
-  expect(await seen()).toEqual([expect.stringMatching(new RegExp(`^${GROWN_ROWS} at `))]);
+  await expect(settingsDialog(page).root).toHaveCount(0);
+  await expect(list).toHaveCount(GROWN_ROWS);
+  expect(layoutShifts(before, await boxOf(row))).toEqual([]);
 });
 
 test('Close keeps the place in the grown list, also with another day picked meanwhile', async ({

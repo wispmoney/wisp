@@ -1,19 +1,19 @@
 import type {Page} from '@playwright/test';
 
 export function profileSettings(page: Page) {
-  const dialog = page.getByRole('dialog', {name: 'Settings'});
-  const changeName = dialog.getByRole('button', {name: 'Change name'});
-  const changeEmail = dialog.getByRole('button', {name: 'Change email'});
+  const settings = page.getByRole('region', {name: 'Settings', exact: true});
+  const changeName = settings.getByRole('button', {name: 'Change name'});
+  const changeEmail = settings.getByRole('button', {name: 'Change email'});
   const valueOf = (button: string) =>
-    dialog.getByRole('definition').filter({has: page.getByRole('button', {name: button})});
-  const nameForm = dialog.getByRole('region', {name: 'Change name'});
+    settings.getByRole('definition').filter({has: page.getByRole('button', {name: button})});
+  const nameForm = page.getByRole('dialog', {name: 'Change name', exact: true});
   const nameInput = nameForm.getByRole('textbox', {name: 'Name', exact: true});
   const saveName = nameForm.getByRole('button', {name: 'Save'});
-  const emailForm = dialog.getByRole('region', {name: 'Change email'});
+  const emailForm = page.getByRole('dialog', {name: 'Change email', exact: true});
   const newEmail = emailForm.getByRole('textbox', {name: 'New email'});
   const currentPassword = emailForm.getByRole('textbox', {name: 'Current password'});
   const sendLink = emailForm.getByRole('button', {name: 'Send verification link'});
-  const timeZone = dialog.getByRole('combobox', {name: 'Time zone'});
+  const timeZone = settings.getByRole('combobox', {name: 'Time zone'});
   return {
     name: valueOf('Change name'),
     email: valueOf('Change email'),

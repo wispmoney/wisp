@@ -16,6 +16,10 @@ export const marksSelecting = holds((isSelecting) =>
   document.documentElement.toggleAttribute('data-selecting', isSelecting),
 );
 
+export const marksDockless = holds((isDockless) =>
+  document.documentElement.toggleAttribute('data-dockless', isDockless),
+);
+
 let isLayerOpen = false;
 const layerListeners = new Set<() => void>();
 

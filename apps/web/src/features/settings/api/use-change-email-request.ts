@@ -14,6 +14,7 @@ export const useChangeEmailRequest = () => {
     mutationFn: async (dto) => {
       await api.post('/auth/change-email/request', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,
+        failsInPlace: true,
       });
     },
   });

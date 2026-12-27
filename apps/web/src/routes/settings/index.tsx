@@ -1,3 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, redirect} from '@tanstack/react-router';
 
-export const Route = createFileRoute('/settings/')({});
+import {isWide} from '@/hooks/use-is-wide';
+
+export const Route = createFileRoute('/settings/')({
+  beforeLoad: () => {
+    if (isWide()) throw redirect({to: '/settings/profile', state: true, replace: true});
+  },
+});
