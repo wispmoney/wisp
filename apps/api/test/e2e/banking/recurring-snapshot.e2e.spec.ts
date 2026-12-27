@@ -15,7 +15,7 @@ import {bankingRepositories} from '../../utils/banking-repositories';
 import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
 import {deleteStoredRow} from '../../utils/named-rows';
-import {aroundQuery} from '../../utils/query-utils';
+import {aroundQuery, queriesWith} from '../../utils/query-utils';
 import {
 	AS_OF,
 	bill,
@@ -209,6 +209,29 @@ describe('Recurring detection snapshot', () => {
 			releaseFollowers();
 			await Promise.allSettled(pending);
 		}
+	});
+
+	it('says which rows of a page belong to a recurring payment with one read of the stored detection, whatever the page size, and never detects for it', async () => {
+		const owner = await createRecurringOwner([
+			...monthly('16', '-7.00', 'Example Cache Bill'),
+			...monthly('17', '-9.00', 'Example Storage Bill'),
+		]);
+		const [{key}] = await owner.named('Example Cache Bill');
+		await owner.hide(key).expect(204);
+		const reads = queriesWith('recurring_');
+
+		for (const [pageSize, shown] of [
+			[5, 3],
+			[50, 6],
+		]) {
+			reads.length = 0;
+			expect(await owner.recurringRows(pageSize)).toHaveLength(shown);
+			expect(reads).toHaveLength(1);
+		}
+		const stored = await snapshots().findOneByOrFail({accountId: owner.id});
+		await bankingRepositories().transactionRows.update({id: owner.ids[0]}, {amount: '-8.00'});
+		expect(await owner.recurringRows()).toHaveLength(6);
+		expect(await snapshots().findOneByOrFail({accountId: owner.id})).toEqual(stored);
 	});
 
 	it('detects again when a payment arrives or changes category, not when a series is read, opened or hidden', async () => {

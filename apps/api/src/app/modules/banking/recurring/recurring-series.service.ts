@@ -86,6 +86,8 @@ const HISTORY_VERSION_SQL = `md5(concat_ws('|',
 	(SELECT string_agg(bank_account."id"::text || CASE WHEN ${sqlHiddenAccount('bank_account')} THEN ':hidden' ELSE '' END, ',' ORDER BY bank_account."id") FROM "bank_accounts" bank_account
 		WHERE ${ownedBankAccountSql('account."id"', 'bank_account."id"')}),
 	(SELECT COALESCE(SUM(change."weight"), 0) FROM "bank_history_changes" change WHERE change."accountId" = account."id")))`;
+const decisionsSql = (table: string) =>
+	`(SELECT COALESCE(json_agg(decision), '[]'::json) FROM "${table}" decision WHERE decision."accountId" = account."id")`;
 const HISTORY_CHANGE_NOTES_SQL = `(SELECT COUNT(*)::int FROM "bank_history_changes" change WHERE change."accountId" = account."id")`;
 const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 	['"transaction"."id"', 'id'],
@@ -136,6 +138,13 @@ type StoredSeries = Omit<UndatedRecurringSeries, CentsField> & {[field in CentsF
 type SnapshotPayload = {
 	series: StoredSeries[];
 	pairs: {older: number; newer: number; joined: StoredSeries}[];
+};
+
+type StoredState = {
+	payload: SnapshotPayload;
+	hides: RecurringSeriesHide[];
+	cancellations: RecurringSeriesCancellation[];
+	unlinks: RecurringContinuationUnlink[];
 };
 
 type Detection = {
@@ -598,6 +607,44 @@ export class RecurringSeriesService {
 				currency,
 			})),
 		};
+	}
+
+	// apps/api/docs/recurring-detection.md, "When the stored result is reused": a list of transactions never waits for a detection.
+	async findRecurringAmong(accountId: Account['id'], transactionIds: readonly string[]): Promise<Set<string>> {
+		if (transactionIds.length === 0) return new Set();
+		const [stored] = await this.bankTransactionRepository.manager
+			.createQueryBuilder()
+			.select('"snapshot"."payload"', 'payload')
+			.addSelect(decisionsSql('recurring_series_hides'), 'hides')
+			.addSelect(decisionsSql('recurring_series_cancellations'), 'cancellations')
+			.addSelect(decisionsSql('recurring_continuation_unlinks'), 'unlinks')
+			.from('accounts', 'account')
+			.innerJoin(
+				RecurringSnapshot,
+				'snapshot',
+				'"snapshot"."accountId" = account.id AND "snapshot"."rulesVersion" = :rulesVersion',
+				{rulesVersion: RECURRING_DETECTION_RULES_VERSION},
+			)
+			.where('account.id = :accountId', {accountId})
+			.getRawMany<StoredState>();
+		if (!stored) return new Set();
+		const {hides, cancellations, unlinks} = stored;
+		const {series, pairs, retail} = fromPayload(stored.payload);
+		const {detected} = linkContinuations(series, pairs, unlinks);
+		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
+		const answered = assignDecisions(detected, cancellations, cancelledSeries);
+		const hiddenIds = new Set(hides.flatMap((hide) => hide.transactionIds));
+		const recurring = new Set([
+			...detected
+				.filter(({key}) => answered.has(key) || !retail.has(key))
+				.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
+				.flatMap((entry) => entry.transactionIds),
+			...cancellations
+				.filter((decision) => !cancelledSeries(detected, decision))
+				.flatMap((decision) => decision.transactionIds)
+				.filter((id) => !hiddenIds.has(id)),
+		]);
+		return new Set(transactionIds.filter((id) => recurring.has(id)));
 	}
 
 	async findTransactionIds(accountId: Account['id'], seriesKey: string): Promise<string[]> {
