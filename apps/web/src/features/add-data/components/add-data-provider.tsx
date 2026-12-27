@@ -14,7 +14,7 @@ import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
 import {useBankSync, useCurrentAccountId} from '@/hooks/use-current-account';
-import {useReturnFocus} from '@/hooks/use-return-focus';
+import {type Opener, useReturnFocus} from '@/hooks/use-return-focus';
 import {takeConnectingBank} from '@/utils/connecting-bank';
 
 import {useConnectBank} from '../api/use-connect-bank';
@@ -23,7 +23,6 @@ import {
   type AddDataAsk,
   AddDataContext,
   type ConnectResult,
-  type Opener,
   type StepsState,
   useAddData,
 } from '../use-add-data';

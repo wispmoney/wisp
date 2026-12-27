@@ -22,11 +22,11 @@ import {SignInSettings} from './sign-in-settings';
 import {TagSettings} from './tag-settings';
 import {ThemeSwitcher} from './theme-switcher';
 import {TimeZoneRow} from './time-zone-row';
-import {useSettingsForm} from './use-settings-form';
+import {useOpenSettingsForm} from './use-settings-form';
 
 function ProfileSettings() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const form = useSettingsForm();
+  const openForm = useOpenSettingsForm();
 
   if (!currentAccount) return null;
 
@@ -35,14 +35,14 @@ function ProfileSettings() {
       <ChangeRow
         label='Name'
         data-testid='edit-name-button'
-        onChange={(event) => form.open({form: 'change-name'}, event.currentTarget)}
+        onChange={(event) => openForm({form: 'change-name'}, event.currentTarget)}
       >
         <span data-testid='current-account-name'>{currentAccount.name || 'Not set'}</span>
       </ChangeRow>
       <ChangeRow
         label='Email'
         data-testid='change-email-button'
-        onChange={(event) => form.open({form: 'change-email'}, event.currentTarget)}
+        onChange={(event) => openForm({form: 'change-email'}, event.currentTarget)}
       >
         <span data-testid='current-account-email'>{currentAccount.email}</span>
       </ChangeRow>

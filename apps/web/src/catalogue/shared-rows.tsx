@@ -432,6 +432,7 @@ function LinkRows() {
           data-sample='row-place-current'
           look='place'
           to='/'
+          selected
           aria-current='page'
           leading={<Shapes aria-hidden />}
           title='Categories'

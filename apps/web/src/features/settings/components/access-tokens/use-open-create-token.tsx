@@ -1,10 +1,10 @@
 import type {MouseEvent} from 'react';
 
 import type {SettingsSearch} from '../../utils/settings-search';
-import {useSettingsForm} from '../use-settings-form';
+import {useOpenSettingsForm} from '../use-settings-form';
 
 export function useOpenCreateToken() {
-  const form = useSettingsForm();
+  const openForm = useOpenSettingsForm();
   return (event: MouseEvent<HTMLElement>, expiresInDays?: SettingsSearch['days']) =>
-    form.open({form: 'new-token', days: expiresInDays}, event.currentTarget);
+    openForm({form: 'new-token', days: expiresInDays}, event.currentTarget);
 }

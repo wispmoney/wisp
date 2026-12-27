@@ -79,23 +79,34 @@ test.describe('Account Settings: Email change', () => {
     await expect(profileSettings(page).email).toContainText(newEmail);
   });
 
-  test('should go back to the form with "Use a different email"', async ({page, freshAccount}) => {
-    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
-    await page.goto('/settings/profile');
-    await profileSettings(page).changeEmail.click();
-    await profileSettings(page).newEmail.fill(newEmail);
-    await profileSettings(page).currentPassword.fill(freshAccount.password);
-    await profileSettings(page).sendLink.click();
-    await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
+  for (const {how, goBack} of [
+    {
+      how: '"Use a different email"',
+      goBack: (page: Page) =>
+        profileSettings(page)
+          .emailForm.getByRole('button', {name: 'Use a different email'})
+          .click(),
+    },
+    {how: 'Escape', goBack: (page: Page) => page.keyboard.press('Escape')},
+    {how: 'a press outside', goBack: (page: Page) => page.mouse.click(5, 5)},
+  ])
+    test(`should go back to the empty form with ${how}`, async ({page, freshAccount}) => {
+      const newEmail = EmailUtils.uniqueAddress().toLowerCase();
+      const profile = profileSettings(page);
+      await page.goto('/settings/profile');
+      await profile.changeEmail.click();
+      await profile.newEmail.fill(newEmail);
+      await profile.currentPassword.fill(freshAccount.password);
+      await profile.sendLink.click();
+      await expect(profile.emailForm.getByText(newEmail, {exact: true})).toBeVisible();
+      await expect(profile.emailForm.getByRole('button', {name: 'Done'})).toBeFocused();
 
-    await profileSettings(page)
-      .emailForm.getByRole('button', {name: 'Use a different email'})
-      .click();
+      await goBack(page);
 
-    await expect(profileSettings(page).newEmail).toBeVisible();
-    await expect(profileSettings(page).newEmail).toBeEmpty();
-    await expect(profileSettings(page).currentPassword).toBeEmpty();
-  });
+      await expect(profile.newEmail).toBeFocused();
+      await expect(profile.newEmail).toBeEmpty();
+      await expect(profile.currentPassword).toBeEmpty();
+    });
 
   test('keeps the form while sending, then starts empty when opened again', async ({
     page,

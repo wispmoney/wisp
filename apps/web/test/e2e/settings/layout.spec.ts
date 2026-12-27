@@ -318,6 +318,7 @@ async function expectSettingsScreensFit(
       await button.click();
       const form = page.getByRole('dialog', {name: title, exact: true});
       await expect(form).toBeVisible();
+      await animationsSettled(form);
       await capture(page, `${view}-form-${name}-${theme}-${width}`);
       await expectSettingsFits(form);
       expect.soft(await smallTargetsOnPhone(form, width), title).toEqual([]);
@@ -511,6 +512,7 @@ test.describe('against worst-case replies', () => {
         await settings.getByRole('button', {name: 'Change password', exact: true}).click();
         const form = page.getByRole('dialog', {name: 'Change password', exact: true});
         await expect(form).toBeVisible();
+        await animationsSettled(form);
         await capture(page, `password-form-${theme}-${width}`);
         await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);
@@ -602,6 +604,7 @@ test.describe('against worst-case replies', () => {
       await settings.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
       const dialog = page.getByRole('dialog', {name: 'Edit tag', exact: true});
       await expect(dialog).toBeVisible();
+      await animationsSettled(dialog);
 
       const colours = dialog.getByRole('radio');
       await expect(colours).toHaveCount(TAG_COLORS.length);
@@ -720,6 +723,7 @@ test.describe('against worst-case replies', () => {
         await tokens.getByRole('button', {name: 'New token'}).click();
         const form = page.getByRole('dialog', {name: 'New access token', exact: true});
         await expect(form).toBeVisible();
+        await animationsSettled(form);
         await capture(page, `new-token-form-${theme}-${width}`);
         await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);

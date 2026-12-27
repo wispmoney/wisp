@@ -171,7 +171,7 @@ test.describe('First run', () => {
     {path: '/', name: 'Home'},
     {path: '/trends', name: 'Trends'},
   ])
-    test(`an empty ${name} offers nothing before Wisp knows importing is off, then only Add data`, async ({
+    test(`an empty ${name} offers nothing before Wisp knows importing is off, then Add data and Connect a bank`, async ({
       page,
       freshAccount: _account,
     }) => {
@@ -194,10 +194,11 @@ test.describe('First run', () => {
       await expect(title).toBeVisible({timeout: 1_500});
       await expect(main.getByRole('button', {name: 'Add data'})).toBeVisible();
       await expect(main.getByRole('button', {name: 'Choose your bank'})).toHaveCount(0);
-      await expect(page.getByRole('button', {name: 'Connect a bank instead'})).toHaveCount(0);
       await expect(page.getByText(dropHint)).toHaveCount(0);
       expect(await dropIsHandled(page)).toBe(true);
       await expect(addDataPage(page).root).toHaveCount(0);
+      await main.getByRole('button', {name: 'Connect a bank', exact: true}).click();
+      await expect(addDataPage(page).heading('Find your bank')).toBeVisible();
     });
 
   for (const {tab, path, answers} of [
@@ -294,14 +295,16 @@ test.describe('First run', () => {
     }
   });
 
-  test('an empty Home whose answer about importing is slow offers Add data, and nothing changes when it arrives', async ({
+  test('an empty Home whose answer about importing is slow offers Add data and Connect a bank, and nothing changes when it arrives', async ({
     page,
     freshAccount: _account,
   }) => {
     const main = page.getByRole('main');
     const addData = main.getByRole('button', {name: 'Add data'});
+    const connect = main.getByRole('button', {name: 'Connect a bank', exact: true});
     const offers = async () => ({
       addData: await boxOf(addData),
+      connect: await boxOf(connect),
       fillsIn: await boxOf(home(page).section('What fills in here')),
     });
     const release = await holdRequests(page, IMPORTS, {method: 'GET'});
@@ -309,7 +312,7 @@ test.describe('First run', () => {
       await page.goto('/');
       await expect(home(page).emptyStateTitle).toBeVisible();
       await expect(addData).toBeVisible();
-      await expect(page.getByRole('button', {name: 'Connect a bank instead'})).toHaveCount(0);
+      await expect(connect).toBeVisible();
       await expect(page.getByText(dropHint)).toHaveCount(0);
       const before = await offers();
       const answered = page.waitForResponse(IMPORTS);

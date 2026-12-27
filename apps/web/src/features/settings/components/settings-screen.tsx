@@ -16,7 +16,7 @@ import {SIGNING_IN, useSettingsMoves} from '../utils/settings-address';
 import {FormSheet} from './form-sheet';
 import {SectionList} from './section-list';
 import {SettingsSectionContent} from './settings-section-content';
-import {FormsContext, useSettingsForms} from './use-settings-form';
+import {OpenFormContext, useSettingsForms} from './use-settings-form';
 
 const isOverSettings = (place: EventTarget) =>
   place instanceof Element && place.matches('[role="dialog"], [data-layer], [data-notices]');
@@ -27,7 +27,7 @@ export function SettingsScreen() {
   const origin = useLocation({select: ({state}) => state.settings?.from?.href});
   const navigate = useNavigate();
   const {leave, showList} = useSettingsMoves();
-  const forms = useSettingsForms();
+  const forms = useSettingsForms(section?.key);
   const {held, isHeld} = forms;
   const title = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLElement>(null);
@@ -56,7 +56,8 @@ export function SettingsScreen() {
     else leave();
   };
   useEscape((event) => {
-    if (forms.search.form || event.composedPath().some(isOverSettings)) return;
+    if ((forms.opening && !forms.opening.isOver) || event.composedPath().some(isOverSettings))
+      return;
     event.preventDefault();
     goBack();
   });
@@ -77,62 +78,60 @@ export function SettingsScreen() {
       {backToList ? 'Settings' : placeName(origin ?? '/')}
     </Button>
   );
-  const content = section && (
-    <FormsContext value={forms.forms}>
-      <SettingsSectionContent section={section.key} />
-    </FormsContext>
-  );
+  const content = section && <SettingsSectionContent section={section.key} />;
 
   return (
-    <section aria-label='Settings' data-settings=''>
-      <PageFrame className='mb-10' phoneRow={!wide && back}>
-        {wide ? (
-          <>
-            {back}
-            <div className='mt-3 grid grid-cols-[minmax(--spacing(58),--spacing(70))_minmax(0,1fr)] items-start'>
-              <div className='sticky top-6 -ml-3 short:static'>
-                <ScrollArea
-                  label='Settings'
-                  isBesidePage
-                  className='max-h-side-height short:max-h-none'
-                  viewportClassName='pr-columns pl-3'
-                >
-                  <PageTitle ref={title} tabIndex={-1}>
-                    Settings
-                  </PageTitle>
-                  <div className='mt-2 pb-4'>
-                    <SectionList ref={list} current={section?.key} />
+    <OpenFormContext value={forms.open}>
+      <section aria-label='Settings' data-settings=''>
+        <PageFrame className='mb-10' phoneRow={!wide && back}>
+          {wide ? (
+            <>
+              {back}
+              <div className='mt-3 grid grid-cols-[minmax(--spacing(58),--spacing(70))_minmax(0,1fr)] items-start'>
+                <div className='sticky top-6 -ml-3 short:static'>
+                  <ScrollArea
+                    label='Settings'
+                    isBesidePage
+                    className='max-h-side-height short:max-h-none'
+                    viewportClassName='pr-columns pl-3'
+                  >
+                    <PageTitle ref={title} tabIndex={-1}>
+                      Settings
+                    </PageTitle>
+                    <div className='mt-2 pb-4'>
+                      <SectionList ref={list} current={section?.key} />
+                    </div>
+                  </ScrollArea>
+                </div>
+                <div className='self-stretch border-l border-rule pl-columns'>
+                  <div className='max-w-155 min-w-0'>
+                    {section && (
+                      <>
+                        <PageTitle as='h2'>{section.label}</PageTitle>
+                        <div className='mt-2'>
+                          <SupportBanner className='mb-6' />
+                          {content}
+                        </div>
+                      </>
+                    )}
                   </div>
-                </ScrollArea>
-              </div>
-              <div className='self-stretch border-l border-rule pl-columns'>
-                <div className='max-w-155 min-w-0'>
-                  {section && (
-                    <>
-                      <PageTitle as='h2'>{section.label}</PageTitle>
-                      <div className='mt-2'>
-                        <SupportBanner className='mb-6' />
-                        {content}
-                      </div>
-                    </>
-                  )}
                 </div>
               </div>
-            </div>
-          </>
-        ) : (
-          <>
-            <PageTitle ref={title} tabIndex={-1}>
-              {section?.label ?? 'Settings'}
-            </PageTitle>
-            <div className='mt-3'>
-              <SupportBanner className='mb-6' />
-              {content ?? <SectionList ref={list} current={undefined} />}
-            </div>
-          </>
-        )}
-      </PageFrame>
-      <FormSheet section={section?.key} forms={forms} heading={title} />
-    </section>
+            </>
+          ) : (
+            <>
+              <PageTitle ref={title} tabIndex={-1}>
+                {section?.label ?? 'Settings'}
+              </PageTitle>
+              <div className='mt-3'>
+                <SupportBanner className='mb-6' />
+                {content ?? <SectionList ref={list} current={undefined} />}
+              </div>
+            </>
+          )}
+        </PageFrame>
+        <FormSheet forms={forms} heading={title} />
+      </section>
+    </OpenFormContext>
   );
 }

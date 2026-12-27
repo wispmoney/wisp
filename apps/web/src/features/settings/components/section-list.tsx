@@ -24,6 +24,7 @@ function useSectionLink(current: SettingsSectionKey | undefined) {
       ...previous,
       settings: settings && {...settings, afterList: wide ? settings.afterList : true},
     }),
+    selected: section.key === current,
     'aria-current': section.key === current ? ('page' as const) : undefined,
   });
 }

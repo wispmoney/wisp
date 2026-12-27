@@ -1,51 +1,112 @@
-import {useNavigate, useRouter, useSearch} from '@tanstack/react-router';
-import {createContext, useCallback, useContext, useMemo, useRef, useState} from 'react';
+import {type RouterHistory, useNavigate, useRouter, useSearch} from '@tanstack/react-router';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-import {useMounted} from '@/hooks/use-mounted';
+import type {SettingsSectionKey} from '../sections';
+import {type OpenedForm, openedForm} from '../utils/settings-search';
 
-import type {OpenedForm} from '../utils/settings-search';
+type Opening = {id: number; form: OpenedForm; isOver: boolean};
 
-export type SettingsForms = {
-  open: (form: OpenedForm, opener: HTMLElement) => void;
+type SettingsForm = {
   close: () => void;
   hold: (held: boolean) => void;
+  isLive: () => boolean;
+  offerBack: (goBack: (() => void) | undefined) => void;
 };
 
-export const FormsContext = createContext<SettingsForms | null>(null);
+type OpenForm = (form: OpenedForm, opener?: HTMLElement) => void;
 
-export function useSettingsForm() {
-  const forms = useContext(FormsContext);
-  if (!forms) throw new Error('useSettingsForm must be used inside Settings');
-  const mounted = useMounted();
-  return useMemo(
-    () => ({
-      ...forms,
-      close: () => {
-        if (mounted.current) forms.close();
-      },
-    }),
-    [forms, mounted],
-  );
+export const OpenFormContext = createContext<OpenForm | null>(null);
+export const SettingsFormContext = createContext<SettingsForm | null>(null);
+
+export function useOpenSettingsForm() {
+  const open = useContext(OpenFormContext);
+  if (!open) throw new Error('useOpenSettingsForm must be used inside Settings');
+  return open;
 }
 
-export function useSettingsForms() {
+export function useSettingsForm() {
+  const form = useContext(SettingsFormContext);
+  if (!form) throw new Error('useSettingsForm must be used inside a form of Settings');
+  return form;
+}
+
+export function useStepBack(goBack: (() => void) | undefined) {
+  const {offerBack} = useSettingsForm();
+  const latest = useRef(goBack);
+  useLayoutEffect(() => {
+    latest.current = goBack;
+  });
+  const hasStepBefore = goBack !== undefined;
+  useLayoutEffect(() => {
+    if (!hasStepBefore) return;
+    offerBack(() => latest.current?.());
+    return () => offerBack(undefined);
+  }, [hasStepBefore, offerBack]);
+}
+
+function onReturnToForm(history: RouterHistory, returned: () => void) {
+  let entry = history.location.state.__TSR_key;
+  return history.subscribe(({location, action}) => {
+    const isAnotherEntry = location.state.__TSR_key !== entry;
+    entry = location.state.__TSR_key;
+    const isTraversal = action.type !== 'PUSH' && action.type !== 'REPLACE';
+    if (isAnotherEntry && isTraversal && new URLSearchParams(location.search).has('form'))
+      returned();
+  });
+}
+
+const over = (opening: Opening | undefined) =>
+  opening && !opening.isOver ? {...opening, isOver: true} : opening;
+
+function useOpening(asked: OpenedForm | undefined) {
+  const {history} = useRouter();
+  const [opening, setOpening] = useState<Opening>();
+  const isSame =
+    opening &&
+    asked &&
+    !opening.isOver &&
+    opening.form.form === asked.form &&
+    opening.form.tag === asked.tag;
+  if (asked && !isSame) setOpening({id: (opening?.id ?? 0) + 1, form: asked, isOver: false});
+  else if (!asked && opening && !opening.isOver) setOpening(over);
+  useEffect(() => onReturnToForm(history, () => setOpening(over)), [history]);
+  return opening;
+}
+
+export function useSettingsForms(section: SettingsSectionKey | undefined) {
   const router = useRouter();
   const navigate = useNavigate();
-  const search = useSearch({from: '/settings'});
-  const [held, setHeld] = useState(false);
-  const heldNow = useRef(false);
+  const asked = openedForm(useSearch({from: '/settings'}), section);
+  const opening = useOpening(asked);
+  const id = opening?.id;
+  const liveId = opening?.isOver ? undefined : id;
+  const live = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    live.current = liveId;
+  }, [liveId]);
+
+  const [heldId, setHeldId] = useState<number>();
+  const heldNow = useRef<number | undefined>(undefined);
+  const isHeld = useCallback(
+    () => heldNow.current !== undefined && heldNow.current === live.current,
+    [],
+  );
+  const [step, setStep] = useState<{id: number | undefined; goBack: () => void}>();
   const opener = useRef<HTMLElement | null>(null);
 
-  const hold = useCallback((value: boolean) => {
-    heldNow.current = value;
-    setHeld(value);
-  }, []);
-  const isHeld = useCallback(() => heldNow.current, []);
-
-  const open = useCallback(
-    (form: OpenedForm, from: HTMLElement) => {
-      const replace = router.state.location.search.form !== undefined;
-      if (!replace) opener.current = from;
+  const open = useCallback<OpenForm>(
+    (form, from) => {
+      const replace = router.latestLocation.search.form !== undefined;
+      if (!replace) opener.current = from ?? null;
       void navigate({
         to: '.',
         search: form,
@@ -60,16 +121,34 @@ export function useSettingsForms() {
     [navigate, router],
   );
 
-  const closing = useRef<string | null>(null);
-  const close = useCallback(() => {
-    const {search: shown, state} = router.state.location;
-    const entry = `${state.__TSR_key}`;
-    if (shown.form === undefined || closing.current === entry) return;
-    closing.current = entry;
-    if (state.settings?.afterSection) return router.history.back();
-    void navigate({to: '.', search: {}, state: true, replace: true, resetScroll: false});
-  }, [navigate, router]);
+  const form = useMemo<SettingsForm>(() => {
+    const isLive = () => live.current === id;
+    return {
+      isLive,
+      close: () => {
+        if (!isLive()) return;
+        live.current = undefined;
+        const {search, state} = router.latestLocation;
+        if (search.form === undefined) return;
+        if (state.settings?.afterSection) return router.history.back();
+        void navigate({to: '.', search: {}, state: true, replace: true, resetScroll: false});
+      },
+      hold: (value) => {
+        if (!isLive()) return;
+        heldNow.current = value ? id : undefined;
+        setHeldId(heldNow.current);
+      },
+      offerBack: (goBack) => setStep(goBack && {id, goBack: () => void (isLive() && goBack())}),
+    };
+  }, [id, navigate, router]);
 
-  const forms = useMemo(() => ({open, close, hold}), [open, close, hold]);
-  return {search, forms, opener, held, isHeld};
+  return {
+    open,
+    opening,
+    form,
+    opener,
+    goBack: step?.id === id ? step?.goBack : undefined,
+    held: heldId !== undefined && heldId === liveId,
+    isHeld,
+  };
 }

@@ -1,5 +1,5 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {SelectField} from '@/components/core/select-field';
@@ -41,7 +41,6 @@ export function CreateTokenForm({
   const {close, hold} = useSettingsForm();
   const [secret, setSecret] = useState<string>();
   const create = useCreatePersonalAccessToken(setSecret);
-  useEffect(() => () => hold(false), [hold]);
   const form = useForm<CreatePersonalAccessTokenDto>({
     resolver: zodResolver(createPersonalAccessTokenDtoSchema),
     defaultValues: {name: '', expiresInDays: defaultExpiresInDays, password: ''},

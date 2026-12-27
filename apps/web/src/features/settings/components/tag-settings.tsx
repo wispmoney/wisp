@@ -8,6 +8,7 @@ import {
 import {Check, ChevronRight, CloudOff} from 'lucide-react';
 import {type ReactNode, useEffect, useId, useState} from 'react';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {notice} from '@/components/core/notice';
 import {SelectField} from '@/components/core/select-field';
 import {FailureAlert} from '@/components/shared/failure-alert';
@@ -34,18 +35,19 @@ import {
   useTransactionsWithBoth,
   useUpdateTag,
 } from '@/features/banking/api/use-notes-and-tags';
+import {useTagOptions} from '@/features/banking/api/use-tag-options';
 import {ACCOUNT_TILE} from '@/features/banking/components/account-tiles';
 import {TagDot} from '@/features/banking/components/tag-pill';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useKnownSize} from '@/hooks/use-known-size';
-import {useMounted} from '@/hooks/use-mounted';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {ConfirmActionDialog} from './session/confirm-action-dialog';
 import {SettingsFormActions} from './settings-form-actions';
-import {useSettingsForm} from './use-settings-form';
+import {useOpenSettingsForm, useSettingsForm, useStepBack} from './use-settings-form';
 
 const transactionCount = (count: number) =>
   `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`;
@@ -55,7 +57,7 @@ const NO_TAGS = 'No tags yet. Create one here or from a transaction.';
 export function TagSettings() {
   const {tags, isError, error, refetch} = useGetTags();
   const size = useKnownSize('tags', tags?.length);
-  const form = useSettingsForm();
+  const openForm = useOpenSettingsForm();
 
   const tagList = () => {
     if (isError && !tags)
@@ -86,7 +88,7 @@ export function TagSettings() {
       title='Your tags'
       description='Group transactions that belong together, such as a trip or a renovation.'
       action={
-        <TextAction onClick={(event) => form.open({form: 'new-tag'}, event.currentTarget)}>
+        <TextAction onClick={(event) => openForm({form: 'new-tag'}, event.currentTarget)}>
           New tag
         </TextAction>
       }
@@ -97,11 +99,11 @@ export function TagSettings() {
 }
 
 function TagRow({tag}: {tag: TagWithCount}) {
-  const form = useSettingsForm();
+  const openForm = useOpenSettingsForm();
   return (
     <button
       type='button'
-      onClick={(event) => form.open({form: 'edit-tag', tag: tag.id}, event.currentTarget)}
+      onClick={(event) => openForm({form: 'edit-tag', tag: tag.id}, event.currentTarget)}
       className='flex min-h-14 w-full touch-manipulation items-center gap-3 border-b border-border/60 py-2 text-left transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >
       <span aria-hidden='true' className={ACCOUNT_TILE}>
@@ -126,7 +128,8 @@ export function TagOfForm({
   children: (tag: TagWithCount, hasOthers: boolean) => ReactNode;
 }) {
   const {close} = useSettingsForm();
-  const {tags, isError, error, refetch} = useGetTags();
+  const {tags, ...read} = useGetTags();
+  const failure = useHeldFailure({...read, data: tags});
   const found = tags?.find((tag) => tag.id === id);
   const [opened, setOpened] = useState(found);
   if (found && !opened) setOpened(found);
@@ -135,21 +138,12 @@ export function TagOfForm({
     if (isUnknown) close();
   }, [close, isUnknown]);
   if (opened) return children(opened, (tags?.length ?? 0) > 1);
-  if (isError)
-    return (
-      <LoadErrorState
-        size='section'
-        title="Couldn't load the tag"
-        error={error}
-        onRetry={refetch}
-      />
-    );
+  if (failure) return <FailedLoad title="Couldn't load the tag" titleAs='h3' failure={failure} />;
   return <ListBones label='Loading the tag' size={2} empty='' />;
 }
 
 export function TagCreateForm() {
   const form = useSettingsForm();
-  const mounted = useMounted();
   const {tags} = useGetTags();
   const {createTag, isPending} = useCreateTag();
   const [name, setName] = useState('');
@@ -172,7 +166,7 @@ export function TagCreateForm() {
     } catch (error) {
       const message = tagSaveFailure(error, "Couldn't create the tag. Try again.");
       if (!message) return;
-      if (!mounted.current) notice.failure(message);
+      if (!form.isLive()) notice.failure(message);
       else if (tagNameTaken(error)) setNameProblem(message);
       else setFailure(message);
     }
@@ -212,8 +206,8 @@ export function TagCreateForm() {
 
 export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   const form = useSettingsForm();
+  const openForm = useOpenSettingsForm();
   const isMobile = useIsMobile();
-  const mounted = useMounted();
   const [name, setName] = useState(tag.name);
   const [color, setColor] = useState<TagColor>(tag.color);
   const [nameProblem, setNameProblem] = useState<string | null>(null);
@@ -260,7 +254,7 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
     } catch (error) {
       const message = tagSaveFailure(error, "Couldn't save the tag. Try again.");
       if (!message) return;
-      if (!mounted.current) notice.failure(message);
+      if (!form.isLive()) notice.failure(message);
       else if (tagNameTaken(error)) setNameProblem(message);
       else setFailure(message);
     }
@@ -310,7 +304,7 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
               className='-mr-2 shrink-0'
               aria-label='Merge into another tag'
               disabled={busy}
-              onClick={(event) => form.open({form: 'merge-tag', tag: tag.id}, event.currentTarget)}
+              onClick={() => openForm({form: 'merge-tag', tag: tag.id})}
             >
               Merge
             </TextAction>
@@ -374,9 +368,9 @@ const LIKE_FIELD = 'border border-transparent px-3';
 
 export function TagMergeForm({tag}: {tag: TagWithCount}) {
   const form = useSettingsForm();
-  const mounted = useMounted();
-  const {tags} = useGetTags();
-  const others = (tags ?? []).filter(({id}) => id !== tag.id);
+  const openForm = useOpenSettingsForm();
+  useStepBack(() => openForm({form: 'edit-tag', tag: tag.id}));
+  const {tags, options} = useTagOptions();
   const [target, setTarget] = useState<TagWithCount | null>(null);
   const [targetMissing, setTargetMissing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -401,7 +395,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
     } catch (error) {
       if (wasToasted(error)) return;
       const message = "Couldn't merge the tags. Try again.";
-      if (mounted.current) setFailure(message);
+      if (form.isLive()) setFailure(message);
       else notice.failure(message);
     }
   };
@@ -458,14 +452,10 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
         value={target?.id ?? null}
         disabled={busy}
         failure={{text: targetMissing ? 'Choose a tag.' : undefined, room: ['Choose a tag.']}}
-        options={others.map(({id, name, color}) => ({
-          value: id,
-          label: name,
-          mark: <TagDot color={color} className='size-2.5' />,
-        }))}
+        options={options.filter(({value}) => value !== tag.id)}
         search={{label: 'Search tags', noMatch: 'No tags match'}}
         onValueChange={(id) => {
-          setTarget(others.find((other) => other.id === id) ?? null);
+          setTarget(tags?.find((other) => other.id === id) ?? null);
           setTargetMissing(false);
           setFailure(null);
         }}

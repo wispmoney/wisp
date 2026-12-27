@@ -1,11 +1,12 @@
-import {useRouter} from '@tanstack/react-router';
+import {type ParsedLocation, useRouter} from '@tanstack/react-router';
 import {useCallback, useEffect, useRef} from 'react';
 
 import {isShown} from '@/utils/is-shown';
 import {entryKey} from '@/utils/page-scroller';
 
-type Opener = {currentTarget: EventTarget | null};
-type Remembered = {entry: string; name: string; nth: number};
+export type Opener = {currentTarget: EventTarget | null};
+type Remembered = {name: string; nth: number};
+type Move = {fromLocation?: ParsedLocation; toLocation: ParsedLocation};
 
 const WAIT_MS = 3000;
 const PRESSED = 'button, a[href]';
@@ -16,30 +17,34 @@ const namedAlike = (name: string) =>
     (element) => isShown(element) && nameOf(element) === name,
   );
 
-export function useReturnFocus(fallback: string) {
+const never = () => false;
+
+export function useReturnFocus(fallback: string, returnsToOpener: (move: Move) => boolean = never) {
   const router = useRouter();
-  const opened = useRef<Remembered | null>(null);
+  const openers = useRef(new Map<string, Remembered>());
   useEffect(() => {
     let stop: (() => void) | undefined;
-    const unsubscribe = router.subscribe('onRendered', ({toLocation, pathChanged}) => {
-      const from = opened.current;
-      if (!pathChanged || !from || entryKey(toLocation) !== from.entry) return;
-      opened.current = null;
+    const unsubscribe = router.subscribe('onRendered', ({pathChanged, ...move}) => {
+      if (!pathChanged) return;
+      const entry = entryKey(move.toLocation);
+      const opener = openers.current.get(entry);
+      openers.current.delete(entry);
+      if (!opener && !returnsToOpener(move)) return;
       stop?.();
-      stop = focusOnceShown(from, fallback);
+      stop = focusOnceShown(opener ?? {name: fallback, nth: 0}, fallback);
     });
     return () => {
       unsubscribe();
       stop?.();
     };
-  }, [fallback, router]);
+  }, [fallback, returnsToOpener, router]);
   return useCallback(
     (event?: Opener) => {
       const opener = event?.currentTarget;
       if (!(opener instanceof HTMLElement)) return;
       const name = nameOf(opener);
       const nth = Math.max(0, namedAlike(name).indexOf(opener));
-      opened.current = {entry: entryKey(router.state.location), name, nth};
+      openers.current.set(entryKey(router.state.location), {name, nth});
     },
     [router],
   );

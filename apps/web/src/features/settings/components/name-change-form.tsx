@@ -8,20 +8,18 @@ import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
 import {useCurrentAccount} from '@/hooks/use-current-account';
-import {useFailureReport} from '@/hooks/use-failure-report';
 
 import {NAME_SAVE_FAILED, usePatchAccount} from '../api/use-patch-account';
 import {NameChangeDto, nameChangeDtoSchema} from '../types/name-change.dto';
 import {SettingsFormActions} from './settings-form-actions';
+import {useFormFailure} from './use-form-failure';
 import {useSettingsForm} from './use-settings-form';
 
 export function NameChangeForm() {
   const currentName = useCurrentAccount({skipFetch: true}).currentAccount?.name ?? '';
   const {close} = useSettingsForm();
   const {patchAccount, isPending} = usePatchAccount();
-  const failure = useFailureReport(NAME_SAVE_FAILED);
-  const {trackOpen} = failure;
-  useEffect(() => trackOpen(true), [trackOpen]);
+  const failure = useFormFailure(NAME_SAVE_FAILED);
 
   const form = useForm<NameChangeDto>({
     resolver: zodResolver(nameChangeDtoSchema),

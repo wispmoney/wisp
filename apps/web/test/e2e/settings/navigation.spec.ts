@@ -17,7 +17,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {slowReplies} from '../../utils/api-mocks';
-import {boxOf, pageScroller} from '../../utils/layout';
+import {boxOf, layoutShifts, pageScroller} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block'});
 
@@ -79,6 +79,9 @@ const currentLabels = (nav: Locator) =>
   nav
     .locator('a[aria-current="page"]')
     .evaluateAll((links) => links.map((link) => link.textContent?.trim()));
+
+const fillOf = (row: Locator) =>
+  row.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
 
 const scrollTop = (page: Page) => pageScroller(page).evaluate((element) => element.scrollTop);
 
@@ -149,6 +152,13 @@ test.describe('Settings over a page', () => {
       await settings.section(name).click();
       await expect(settings.title(name)).toBeVisible();
     }
+    await gear.click();
+    await expect(settings.title('Profile')).toBeVisible();
+    await settings.list.getByRole('link', {name: 'Help'}).click();
+    await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+    await page.goBack();
+    await expect(settings.title('Profile')).toBeVisible();
+    await expect(settings.list.getByRole('link', {name: 'Help'})).toBeFocused();
 
     await page.goBack();
     await expect(page).toHaveURL(opened);
@@ -157,9 +167,7 @@ test.describe('Settings over a page', () => {
     await expect.poll(() => scrollTop(page)).toBe(top);
   });
 
-  test('a search typed but not yet applied is there after Settings, and an open account too', async ({
-    page,
-  }) => {
+  test('a search typed but not yet applied is there after Settings', async ({page}) => {
     await page.setViewportSize(DESKTOP);
     await page.goto('/transactions');
     const {search, rows} = transactionList(page);
@@ -175,13 +183,20 @@ test.describe('Settings over a page', () => {
     await page.clock.runFor(1000);
     await expect(page).toHaveURL(/\/transactions\?search=Bistro$/);
     await expect(rows.first()).toContainText('Example Bistro');
+  });
 
+  test('an open account is there after Settings, and Escape returns to the Settings button, also after a reload', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
     await page.goto('/accounts');
     const accounts = accountsPage(page);
     await accounts.account('Everyday account').click();
     await expect(accounts.panel).toBeVisible();
     await sidebar(page).settings.click();
     await settingsDialog(page).section('Security').click();
+    await expect(settingsDialog(page).title('Security')).toBeVisible();
+    await page.reload();
     await expect(settingsDialog(page).title('Security')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/accounts\?accountId=/);
@@ -215,13 +230,14 @@ test.describe('Settings screens', () => {
     await expect(settings.root).toHaveCount(0);
   });
 
-  test('on desktop, a section opened afresh shows by itself, and Escape leaves for Home without a Back step', async ({
+  test('on desktop, a section opened afresh shows by itself, also with the form of another section in the address, and Escape leaves for Home without a Back step', async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
-    await page.goto('/settings/security');
+    await page.goto('/settings/security?form=new-tag');
     const settings = settingsDialog(page);
     await expect(settings.title('Security')).toBeVisible();
+    await expect(settings.form('New tag')).toHaveCount(0);
     await expect(page).toHaveTitle('Settings · Wisp');
     await expect(settings.close).toHaveText('Home');
     const entries = await page.evaluate(() => history.length);
@@ -276,6 +292,8 @@ test.describe('Settings screens', () => {
     const entries = await page.evaluate(() => history.length);
 
     const titles: number[] = [];
+    const row = await boxOf(settings.section('Security'));
+    expect(row.height).toBeLessThan(44);
     for (const section of SECTIONS) {
       await pageScroller(page).evaluate((element) => (element.scrollTop = 400));
       await settings.section(section.label).click();
@@ -292,7 +310,12 @@ test.describe('Settings screens', () => {
       expect(await scrollTop(page)).toBe(0);
       titles.push((await boxOf(title)).y);
     }
-    expect(new Set(titles).size).toBe(1);
+    expect(
+      layoutShifts(
+        titles,
+        titles.map(() => titles[0]),
+      ),
+    ).toEqual([]);
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 
@@ -331,6 +354,24 @@ test.describe('Settings screens', () => {
     await settings.close.click();
     await expect(page).toHaveURL(HOME);
     await expect(home(page).title).toBeVisible();
+  });
+
+  test.describe('by touch on a wide screen', () => {
+    test.use({hasTouch: true, isMobile: true, viewport: DESKTOP});
+
+    test('every place in the list is 44px high, and the open one is tinted', async ({
+      page,
+      browserName,
+    }) => {
+      // WebKit: Playwright's build reports a fine pointer on a touch screen.
+      test.skip(browserName === 'webkit');
+      await page.goto('/settings/security');
+      const {list, section} = settingsDialog(page);
+      await expect(section('Security')).toBeVisible();
+      for (const link of await list.getByRole('link').all())
+        expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
+      expect(await fillOf(section('Security'))).not.toBe(await fillOf(section('Appearance')));
+    });
   });
 
   test('crossing 1000px keeps the section, and the list alone becomes Profile beside it', async ({

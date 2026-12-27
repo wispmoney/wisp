@@ -23,6 +23,7 @@ import {
   expectOnCard,
   expectOnPaper,
   expectTheme,
+  layoutShifts,
   storeTheme,
 } from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
@@ -266,7 +267,7 @@ for (const {name, viewport} of [
   {name: 'a computer', viewport: {width: 1280, height: 720}},
   {name: 'a phone', viewport: {width: 390, height: 844}},
 ] as const) {
-  test(`the tags to merge into scroll by wheel and touch over the form on ${name}, and Escape leaves the list, then the form`, async ({
+  test(`the tags to merge into scroll by wheel and touch over the form on ${name}, and Escape leaves the list, then goes back to the tag, then closes it`, async ({
     page,
     browserName,
   }) => {
@@ -289,10 +290,14 @@ for (const {name, viewport} of [
 
     await page.keyboard.press('Escape');
     await expect(picker).toBeHidden();
-    expect((await boxOf(dialog)).y).toBe(formTop);
+    expect(layoutShifts(formTop, (await boxOf(dialog)).y)).toEqual([]);
     await expect(field).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    const edit = settingsDialog(page).form('Edit tag');
+    await expect(edit.getByRole('button', {name: 'Merge into another tag'})).toBeFocused();
+    await expect(page).toHaveURL(/\?form=edit-tag&tag=/);
+    await page.keyboard.press('Escape');
+    await expect(edit).toBeHidden();
     await expect(trigger).toBeFocused();
   });
 }

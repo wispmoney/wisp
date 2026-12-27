@@ -16,6 +16,8 @@ export function ProfileButton({className, ...props}: Omit<ComponentProps<'a'>, '
     <Link
       {...props}
       to='/settings'
+      replace={settingsOpen}
+      state={settingsOpen || undefined}
       aria-label='Settings'
       aria-current={settingsOpen ? 'page' : undefined}
       data-testid='profile-button'

@@ -21,13 +21,14 @@ import {
 import {addressKey} from '@/features/file-import/utils/step-address';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import type {Opener} from '@/hooks/use-return-focus';
 import {type ConnectingBank, type Origin, connectingBank} from '@/utils/connecting-bank';
 import {entryKey} from '@/utils/page-scroller';
 import {placeName} from '@/utils/place-name';
 
 import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-connect-bank';
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
-import type {AddDataAsk, ConnectResult, Opener, StepsState} from '../use-add-data';
+import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
 import {type AddDataSearch, PLAN_PATH, isImportAddress} from '../utils/add-data-address';
 import {NO_SEARCH} from '../utils/bank-search';
 import {returnedWords} from '../utils/returned-words';

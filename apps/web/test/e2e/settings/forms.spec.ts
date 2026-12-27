@@ -1,7 +1,19 @@
 import type {Page} from '@playwright/test';
+import type {Tag, TagSaveRequest} from '@wisp/contracts';
 
-import {API_URL, expect, securitySettings, settingsDialog, sidebar, test} from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  securitySettings,
+  settingsDialog,
+  sidebar,
+  test,
+} from '../../fixtures';
+import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {animationsSettled} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
+import {authenticatorCode} from '../../utils/two-factor';
 
 const PHONE = {width: 390, height: 844};
 const DESKTOP = {width: 1280, height: 800};
@@ -14,9 +26,23 @@ async function openPasswordForm(page: Page) {
   return {form, current: form.getByLabel('Current password', {exact: true})};
 }
 
+const slowSheets = (page: Page) =>
+  page.addStyleTag({content: '[data-layer] { transition-duration: 1.5s !important; }'});
+const closingSheet = (page: Page) => page.locator('[data-layer][data-ending-style]');
+
+async function backAndForwardAsItCloses(page: Page) {
+  await animationsSettled(page.locator('[data-layer]'));
+  const style = await slowSheets(page);
+  await page.goBack();
+  await expect(closingSheet(page)).toBeVisible();
+  await page.goForward();
+  await expect(closingSheet(page)).toHaveCount(0);
+  await style.evaluate((element) => element.parentNode?.removeChild(element));
+}
+
 test.beforeEach(async ({freshAccount: _account}) => {});
 
-test('a form open in the address is empty after a reload, and after Back and Forward', async ({
+test('a form open in the address is empty after a reload, and after Back and Forward, even while it moves away', async ({
   page,
 }) => {
   await page.setViewportSize(PHONE);
@@ -35,6 +61,136 @@ test('a form open in the address is empty after a reload, and after Back and For
   await page.goForward();
   await expect(form).toBeVisible();
   await expect(current).toHaveValue('');
+
+  await current.fill('example-password');
+  await backAndForwardAsItCloses(page);
+  await expect(form).toBeVisible();
+  await expect(current).toHaveValue('');
+});
+
+test('a form closed with Escape and opened again with Forward closes with Close, Cancel and Escape, and Back then leaves', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/help');
+  await sidebar(page).settings.click();
+  await settingsDialog(page).section('Security').click();
+  await securitySettings(page).changePassword.click();
+  const form = settingsDialog(page).form('Change password');
+  await expect(form).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(form).toBeHidden();
+
+  for (const close of [
+    () => settingsDialog(page).closeForm.click(),
+    () => form.getByRole('button', {name: 'Cancel', exact: true}).click(),
+    () => page.keyboard.press('Escape'),
+  ]) {
+    await page.goForward();
+    await expect(form).toBeVisible();
+    await close();
+    await expect(form).toBeHidden();
+    await expect(page).toHaveURL(/\/settings\/security$/);
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(/\/help$/);
+});
+
+for (const {what, path, open, title, name, submit, url, method, said} of [
+  {
+    what: 'name',
+    path: '/settings/profile',
+    open: 'Change name',
+    title: 'Change name',
+    name: 'Example Name',
+    submit: 'Save',
+    url: '/accounts/me',
+    method: 'PATCH',
+    said: "Couldn't save your name. Try again.",
+  },
+  {
+    what: 'tag',
+    path: '/settings/tags',
+    open: 'New tag',
+    title: 'New tag',
+    name: 'Example tag',
+    submit: 'Create tag',
+    url: '/tags',
+    method: 'POST',
+    said: "Couldn't create the tag. Try again.",
+  },
+])
+  test(`a ${what} that fails to save while its form moves away is reported once, as a message`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await settingsDialog(page).root.getByRole('button', {name: open, exact: true}).click();
+    const form = settingsDialog(page).form(title);
+    await form.getByLabel('Name', {exact: true}).fill(name);
+    const release = await holdRequests(page, `${API_URL}${url}`, {
+      method,
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await form.getByRole('button', {name: submit, exact: true}).click();
+      await expect(form.getByRole('button', {name: 'Close', exact: true})).toHaveCount(2);
+      await slowSheets(page);
+      await page.keyboard.press('Escape');
+      await expect(closingSheet(page)).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(toasts(page).filter({hasText: said})).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText(said))).toBe(1);
+  });
+
+test('backup codes are gone after Back and Forward while the form moves away', async ({
+  page,
+  freshAccount,
+}) => {
+  await page.goto('/settings/security');
+  await page.getByRole('button', {name: 'Turn on two-factor authentication'}).click();
+  const form = settingsDialog(page).form('Two-factor setup');
+  const password = form.getByLabel('Current password', {exact: true});
+  await password.fill(freshAccount.password);
+  await form.getByRole('button', {name: 'Continue', exact: true}).click();
+  const secret = await form
+    .getByRole('group', {name: 'Setup key'})
+    .getByText(/^[A-Z2-7]{32}$/)
+    .textContent();
+  await form.getByLabel('6-digit code', {exact: true}).fill(authenticatorCode(secret!));
+  await form.getByRole('button', {name: 'Turn on', exact: true}).click();
+  const codes = form.getByRole('list', {name: 'Backup codes'});
+  await expect(codes).toBeVisible();
+
+  await backAndForwardAsItCloses(page);
+  await expect(password).toHaveValue('');
+  await expect(codes).toHaveCount(0);
+});
+
+test('a tag opened by its address says so when it fails to load, also while trying again, and then opens', async ({
+  page,
+}) => {
+  const created = await page.request.post(`${API_URL}/tags`, {
+    data: {name: 'Example tag', color: 'blue'} satisfies TagSaveRequest,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  const {id} = (await created.json()) as Tag;
+  await errorReply(page, `${API_URL}/tags`, {method: 'GET'});
+  await page.goto(`/settings/tags?form=edit-tag&tag=${id}`);
+  const form = settingsDialog(page).form('Edit tag');
+  const failed = form.getByRole('heading', {name: "Couldn't load the tag"});
+  await expect(failed).toBeVisible({timeout: 9000});
+  await page.unroute(`${API_URL}/tags`);
+  const release = await holdRequests(page, `${API_URL}/tags`, {method: 'GET'});
+  try {
+    await form.getByRole('button', {name: 'Try again'}).click();
+    await expect(form.getByRole('button', {name: 'Trying again…'})).toBeVisible();
+    await expect(failed).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(form.getByLabel('Name', {exact: true})).toHaveValue('Example tag');
 });
 
 test('a form keeps what was typed as the window crosses 1000px, and Escape closes the form, then Settings', async ({
@@ -89,11 +245,11 @@ for (const [name, viewport] of Object.entries({'a phone': PHONE, 'a computer': D
     }
     await expect(token).toHaveValue(/^wisp_pat_/);
 
-    await page.goBack();
-    await expect(form).toBeHidden();
-    await expect(page.getByText('Example integration')).toBeVisible();
-    await page.goForward();
+    await backAndForwardAsItCloses(page);
     await expect(form).toBeVisible();
     await expect(token).toHaveCount(0);
     await expect(form.getByLabel('Name', {exact: true})).toHaveValue('');
+    await page.goBack();
+    await expect(form).toBeHidden();
+    await expect(page.getByText('Example integration')).toBeVisible();
   });

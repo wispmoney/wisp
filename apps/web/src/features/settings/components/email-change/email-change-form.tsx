@@ -17,13 +17,12 @@ import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
 import {SettingsFormActions} from '../settings-form-actions';
-import {useSettingsForm} from '../use-settings-form';
+import {useSettingsForm, useStepBack} from '../use-settings-form';
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}) {
   const {close, hold} = useSettingsForm();
-  useEffect(() => () => hold(false), [hold]);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
   const twoFactorEnabled = useTwoFactorEnabled();
@@ -59,10 +58,11 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
     }
   };
 
-  const useDifferentEmail = () => {
+  const askAnotherEmail = () => {
     setSentTo(null);
     form.reset();
   };
+  useStepBack(sentTo ? askAnotherEmail : undefined);
 
   if (sentTo)
     return (
@@ -84,7 +84,7 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
           <Button
             variant='outline'
             type='button'
-            onClick={useDifferentEmail}
+            onClick={askAnotherEmail}
             data-testid='use-different-email-button'
           >
             Use a different email

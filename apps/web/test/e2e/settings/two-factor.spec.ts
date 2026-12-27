@@ -124,7 +124,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByRole('button', {name: 'Show QR code', exact: true})).toBeVisible();
   });
 
-  test('setup shows a white-edged QR code on request and a key to copy, inside 320px, and both side by side at 1280px', async ({
+  test('setup shows a white-edged QR code on request and a key to copy, inside 320px, both side by side at 1280px, and Escape asks for the password again', async ({
     page,
     freshAccount,
   }) => {
@@ -156,6 +156,13 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(
       setup.getByText('Enter the 6-digit code from your authenticator app.'),
     ).toHaveCount(0);
+
+    await page.keyboard.press('Escape');
+    await expect(setup.getByLabel('Current password', {exact: true})).toBeFocused();
+    await expect(setup.getByLabel('Current password', {exact: true})).toHaveValue('');
+    await expect(key).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(setup).toBeHidden();
   });
 
   test('a wrong code is refused, a failed turn-on is reported once, and turning on holds the setup open until it ends', async ({

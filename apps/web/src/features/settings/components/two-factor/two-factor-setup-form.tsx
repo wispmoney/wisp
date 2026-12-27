@@ -26,7 +26,7 @@ import {PasswordReauthForm} from '../password-reauth/password-reauth-form';
 import {usePasswordReauthForm} from '../password-reauth/use-password-reauth-form';
 import {SettingsFormActions} from '../settings-form-actions';
 import {Step, Steps} from '../steps';
-import {useSettingsForm} from '../use-settings-form';
+import {useSettingsForm, useStepBack} from '../use-settings-form';
 
 const enableSchema = z.object({
   code: z
@@ -42,9 +42,14 @@ export function TwoFactorSetupForm() {
   const [backupCodes, setBackupCodes] = useState<string[]>();
   const setup = useStartTwoFactorSetup(setSetupData);
   const enable = useEnableTwoFactor(setBackupCodes);
-  useEffect(() => () => hold(false), [hold]);
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
   const passwordForm = usePasswordReauthForm();
+  const askPasswordAgain = () => {
+    form.reset();
+    enable.reset();
+    setSetupData(undefined);
+  };
+  useStepBack(setupData && !backupCodes ? askPasswordAgain : undefined);
 
   const submit = async ({code}: EnableDto) => {
     hold(true);

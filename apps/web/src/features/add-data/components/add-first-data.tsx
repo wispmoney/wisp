@@ -30,13 +30,11 @@ export function AddFirstData() {
                 Add data
               </Button>
             )}
-            {offersImport && (
-              <span className='flex justify-center'>
-                <Button variant='text' icon={<Landmark aria-hidden />} onClick={openConnect}>
-                  Connect a bank instead
-                </Button>
-              </span>
-            )}
+            <span className='flex justify-center'>
+              <Button variant='text' icon={<Landmark aria-hidden />} onClick={openConnect}>
+                {offersImport ? 'Connect a bank instead' : 'Connect a bank'}
+              </Button>
+            </span>
           </div>
           {offersImport && canDrop && (
             <p className='mt-2.5 text-detail text-pretty text-ink-quiet'>
