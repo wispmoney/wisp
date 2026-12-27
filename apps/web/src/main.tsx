@@ -21,7 +21,7 @@ import {router} from './router';
 import {HttpError, finishLogoutOnRestoredPage, leavePage} from './utils/api';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
-import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
+import {clearSavedCopies, createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
 import {startFont, withinPageWait} from './utils/start-font';
 import './utils/zod-messages';
@@ -51,7 +51,7 @@ window.addEventListener('pagehide', (event) => {
 });
 window.addEventListener('pageshow', (event) => {
   if (!event.persisted) return;
-  if (finishLogoutOnRestoredPage()) return;
+  if (finishLogoutOnRestoredPage(clearSavedCopies)) return;
   document.documentElement.style.visibility = 'hidden';
   location.reload();
 });

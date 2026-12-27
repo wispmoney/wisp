@@ -209,15 +209,15 @@ test('another person logging in from another tab takes away the messages of the 
   page,
   context,
   request,
-  freshAccount: _account,
 }) => {
+  const first = await createVerifiedAccount(request);
   const next = await createVerifiedAccount(request);
-  const message = await openWithWaitingMessage(page);
-  await context.clearCookies();
   const other = await context.newPage();
   await other.goto('/login');
-  await expect(message).toBeVisible();
-  await loginForm(other).logIn(next.email, next.password);
+  await expect(loginForm(other).heading).toBeVisible();
+  await logIn(page.request, first);
+  await openWithWaitingMessage(page);
+  await loginForm(other).submitWith(next.email, next.password);
   await expect(page).toHaveURL(/\/login$/);
   await expect(toasts(page)).toBeHidden();
 });

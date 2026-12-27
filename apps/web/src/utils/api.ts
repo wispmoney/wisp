@@ -137,7 +137,8 @@ let logoutRequest: Promise<void> | undefined;
 let logoutTry: AbortController | undefined;
 let giveUpFirstTry = () => {};
 let unpersistedLogout = false;
-let restoredWithLogout = false;
+let dropSavedCopies: (() => void) | undefined;
+let sentAfterRestore = false;
 
 let pageLeft = false;
 
@@ -176,10 +177,10 @@ export function onAccountChangeElsewhere(
 export const firstLogoutTryGivenUp = () =>
   new Promise<void>((resolve) => (giveUpFirstTry = resolve));
 
-export function finishLogoutOnRestoredPage() {
+export function finishLogoutOnRestoredPage(dropCopies: () => void) {
   if (!unpersistedLogout) return false;
   pageLeft = false;
-  restoredWithLogout = true;
+  dropSavedCopies = dropCopies;
   const staleTry = logoutTry;
   logoutTry = undefined;
   // Chrome: hands over an answer that came while the page was frozen just after its pageshow.
@@ -198,6 +199,7 @@ function hasPendingLogout() {
 async function sendLogout(): Promise<void> {
   const thisTry = new AbortController();
   logoutTry = thisTry;
+  if (dropSavedCopies) sentAfterRestore = true;
   const response = await fetch(`${API_BASE_URL}/auth/logout`, {
     method: 'POST',
     credentials: 'include',
@@ -223,9 +225,12 @@ export async function completePendingLogout() {
       await sendLogout();
       writeStorage('local', PENDING_LOGOUT_KEY, null);
       unpersistedLogout = false;
-      const sentSinceRestore = restoredWithLogout && !!logoutTry;
-      restoredWithLogout = false;
-      if (sentSinceRestore) announceAccountChange(null);
+      if (sentAfterRestore) {
+        dropSavedCopies?.();
+        announceAccountChange(null);
+      }
+      dropSavedCopies = undefined;
+      sentAfterRestore = false;
     });
   })();
   try {
