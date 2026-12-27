@@ -23,8 +23,7 @@ import {
 
 export type SavePlace = ChangeKind | 'answer';
 
-type Next = {change: SeriesChange; target: RecurringSeries; place: SavePlace};
-type Save = Next & {onSaved: (refreshed: Promise<unknown>) => void};
+type Save = {change: SeriesChange; target: RecurringSeries; place: SavePlace};
 
 export function useUpdateRecurringSeries(series: RecurringSeries) {
   const queryClient = useQueryClient();
@@ -65,20 +64,25 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
     onSuccess: async (_, save) => {
       await storeHidden(save);
       const refreshed = refresh(save);
-      save.onSaved(refreshed);
-      await refreshed;
+      if (save.change.kind !== 'hidden') await refreshed;
     },
     onError: (_, save) => void refresh(save),
   });
 
-  const save = async (next: Next, isUndo: boolean) => {
+  const save = async (next: Save, isUndo: boolean) => {
     const {change} = next;
     const known = new Set(listedSeries().map(({key}) => key));
     if (next.place === 'answer') setFailedAnswer(null);
     const fail = failures[next.place].attempt(failedText(change));
+    try {
+      await mutateAsync(next);
+    } catch (error) {
+      fail(error);
+      if (next.place === 'answer') setFailedAnswer(change);
+      return;
+    }
     const id = `recurring-${change.kind}-${change.series.key}`;
-    const undo = async (refreshed: Promise<unknown>) => {
-      if (change.kind === 'linked') await refreshed;
+    const undo = () => {
       const listed = listedSeries();
       const target =
         listed.find(({key}) => key === change.series.key) ??
@@ -86,17 +90,8 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
         change.series;
       return save({change: inverseOf(change), target, place: change.kind}, true);
     };
-    const onSaved = (refreshed: Promise<unknown>) => {
-      notice.close(id);
-      const action = {label: 'Undo', run: () => undo(refreshed)};
-      notice(savedText(change), isUndo ? {} : {id, action});
-    };
-    try {
-      await mutateAsync({...next, onSaved});
-    } catch (error) {
-      fail(error);
-      if (next.place === 'answer') setFailedAnswer(change);
-    }
+    notice.close(id);
+    notice(savedText(change), isUndo ? {} : {id, action: {label: 'Undo', run: undo}});
   };
 
   const {trackShown: trackHidden} = failures.hidden;

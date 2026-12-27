@@ -6,6 +6,7 @@ import {expect, test} from '../../fixtures';
 import {notice} from '../../parts/bulk-editing';
 import {fulfillJson, holdRequests, rateLimited, worstCaseReply} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   allRecurring,
   backToAll,
@@ -196,16 +197,19 @@ test.describe('with the list beside the page', () => {
     await openSeries(page, GYM);
     await hideSwitch(page).click();
     await expect(notice(page).root).toContainText('Hidden from recurring payments.');
-    await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
-    await rateLimited(page, LISTS);
-    await hideSwitch(page).click();
-    await expect(notice(page).root).toContainText('Counted as recurring again.');
-    await expect(hideSwitch(page)).not.toBeChecked();
-    await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
-    await closeDetails(page);
-    await expect(leftThisMonth(page)).toHaveText('Left to pay in OctoberUpdating');
-    await page.unroute(LISTS);
-    await refresh(page);
+    await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
+    const release = await holdRequests(page, LISTS);
+    try {
+      await hideSwitch(page).click();
+      await expect(notice(page).root).toContainText('Counted as recurring again.');
+      await expect(hideSwitch(page)).not.toBeChecked();
+      await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
+      await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
+      await closeDetails(page);
+      await expect(leftThisMonth(page)).toContainText('Updating');
+    } finally {
+      release();
+    }
     await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
   });
 
@@ -227,7 +231,7 @@ test.describe('with the list beside the page', () => {
     }
     const [late] = release.held;
     await (await late.response())?.finished();
-    await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
+    expect(await countAfterToasts(page, hideSwitch(page))).toBe(1);
     await expect(hideSwitch(page)).toBeChecked();
     await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
   });

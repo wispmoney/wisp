@@ -4,8 +4,10 @@ import {CalendarDays, CircleAlert} from 'lucide-react';
 import {Button} from '@/components/core/button';
 import {FittingText} from '@/components/core/fitting-text';
 import {Fold, FoldLine} from '@/components/core/fold';
+import {WordsBone} from '@/components/core/line-bone';
 import type {RowDetail} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
+import {GroupBones} from '@/components/shared/group-bones';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
@@ -37,6 +39,7 @@ const MONTH_WORDS = {
   EXPENSE: {left: 'Left to pay', done: 'Paid'},
   INCOME: {left: 'Still to come', done: 'Received'},
 } as const;
+const ONE_PAYMENT = [1];
 const NOT_COUNTED: Hint = {text: 'Not counted yet'};
 
 type PaymentListProps = {
@@ -51,6 +54,14 @@ type PaymentListProps = {
   lit: string | undefined;
   onLight: (date: string | undefined) => void;
 };
+
+export function ListBones({counts}: {counts: readonly number[]}) {
+  return (
+    <div role='status' aria-label='Loading recurring payments' aria-busy>
+      <GroupBones counts={counts} />
+    </div>
+  );
+}
 
 export function PaymentList({
   direction,
@@ -94,6 +105,7 @@ export function PaymentList({
   const onDay = day ? itemsOn(schedule, day) : [];
   const {left, done} = MONTH_WORDS[direction];
   const month = monthName(today);
+  const leftValue = signedCents(leftCents, direction, currency);
 
   return (
     <div className='flex flex-col gap-2.75'>
@@ -149,6 +161,7 @@ export function PaymentList({
               {items.map(itemRow)}
             </PaymentGroup>
           ))}
+          {coming.length === 0 && isUpdating && <ListBones counts={ONE_PAYMENT} />}
           {coming.length === 0 && !isUpdating && (
             <StateBlock size='section' icon={<CalendarDays />} title={NOTHING_DUE[direction]} />
           )}
@@ -196,7 +209,16 @@ export function PaymentList({
             )}
             <FoldLine
               title={`${left} in ${month}`}
-              value={isUpdating ? 'Updating' : signedCents(leftCents, direction, currency)}
+              value={
+                isUpdating ? (
+                  <>
+                    <span className='sr-only'>Updating</span>
+                    <WordsBone>{leftValue}</WordsBone>
+                  </>
+                ) : (
+                  leftValue
+                )
+              }
               aboveFold={paid.length > 0}
             />
             {paid.length > 0 && (

@@ -6,7 +6,6 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import {Tabs} from '@/components/core/tabs';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
-import {GroupBones} from '@/components/shared/group-bones';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {longestOf, smallCents} from '@/utils/figure-text';
 import {roomToStay} from '@/utils/page-scroller';
@@ -15,7 +14,7 @@ import type {RecurringSearch} from '../types/recurring-search';
 import {rememberFirstDay, rememberedFirstDay} from '../utils/first-day';
 import {type KindSchedule, type Schedule, itemsOn, windowOf} from '../utils/schedule';
 import {dayName, dayTotal} from '../utils/words';
-import {PaymentList} from './payment-list';
+import {ListBones, PaymentList} from './payment-list';
 import {PaymentsCalendar} from './payments-calendar';
 import type {SeriesRows} from './series-row';
 import {TotalNote} from './total-note';
@@ -52,14 +51,6 @@ const alertOf = ({late, paidSince}: KindSchedule) =>
   ]
     .filter(Boolean)
     .join(', ') || undefined;
-
-function ListBones() {
-  return (
-    <div role='status' aria-label='Loading recurring payments' aria-busy>
-      <GroupBones counts={BONES} />
-    </div>
-  );
-}
 
 function SummaryNote({
   schedule,
@@ -131,7 +122,7 @@ export function SchedulePage({
       onLight={setLit}
     />
   ) : (
-    <ListBones />
+    <ListBones counts={BONES} />
   );
   const longest =
     schedule && currency

@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
 import {everydayRecurring, variableBill, yearlyBillOnly} from '../../data/recurring-bank-data.data';
@@ -6,6 +6,7 @@ import {
   SLOW_BANK,
   mockRecurringPage,
   recurringLists,
+  recurringSeries,
   worstCaseRecurring,
 } from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
@@ -45,6 +46,7 @@ import {
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const NOW = new Date('2026-10-15T10:00:00Z');
+const UNREAD = {thisMonth: null, nextMonth: null};
 const MOCKED = {storageState: {cookies: [], origins: []}};
 
 const seriesLists = (page: Page) =>
@@ -326,6 +328,45 @@ async function expectListFits(
   expect(errors).toEqual([]);
 }
 
+async function expectUpdatingInPlace(
+  page: Page,
+  {
+    known,
+    updating,
+    settled,
+    stays,
+  }: {known: RecurringSeries[]; updating: RecurringSeries[]; settled: Locator; stays: Locator[]},
+) {
+  const openWith = async (bills: RecurringSeries[]) => {
+    await mockRecurringPage(page, recurringLists(bills));
+    await page.goto('/upcoming');
+    await expect(settled).toBeAttached();
+  };
+  const places = async () => {
+    const edges: number[] = [];
+    for (const place of [calendar(page), ...stays]) {
+      const {y, height} = await boxOf(place);
+      edges.push(y, y + height);
+    }
+    return edges;
+  };
+  const before: Awaited<ReturnType<typeof places>>[] = [];
+  const remember = async () => void before.push(await places());
+  const expectUpdating = async () => {
+    await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
+    await expect(leftThisMonth(page)).toContainText('Updating');
+    await expectNoHorizontalOverflow(page);
+    const still = before.shift()!.map((edge): unknown => expect.closeTo(edge, 0));
+    expect.soft(await places()).toEqual(still);
+  };
+  await openWith(known);
+  await remember();
+  await atLargeText(page, remember);
+  await openWith(updating);
+  await expectUpdating();
+  await atLargeText(page, expectUpdating);
+}
+
 async function expectDetailsFit(
   page: Page,
   layout: Layout,
@@ -425,19 +466,29 @@ test.describe('with worst-case data', () => {
       test.slow();
       await expectListFits(page, {...layout, browserName}, open(page));
 
-      const {expenses, income} = worstCaseRecurring();
-      const [first, ...others] = expenses.series;
-      const unread = {...first, thisMonth: null, nextMonth: null};
-      await mockRecurringPage(page, recurringLists([unread, ...others], income.series));
-      await page.goto('/upcoming');
-      const expectUpdatingFits = async () => {
-        await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
-        await expect(leftThisMonth(page)).toHaveText('Left to pay in OctoberUpdating');
-        await expectNoHorizontalOverflow(page);
-        expect.soft(await cutStatuses(page)).toEqual([]);
-      };
-      await expectUpdatingFits();
-      await atLargeText(page, expectUpdatingFits);
+      const {
+        expenses: {
+          series: [first, ...others],
+        },
+      } = worstCaseRecurring();
+      const headings = page.locator('[data-group-heading]');
+      await expectUpdatingInPlace(page, {
+        known: [{...first, hidden: true}, ...others],
+        updating: [{...first, ...UNREAD}, ...others],
+        settled: page.getByText(`No data yet from ${SLOW_BANK}`).first(),
+        stays: [headings.last(), leftThisMonth(page)],
+      });
+      const bill = recurringSeries({
+        key: 'a'.repeat(32),
+        name: 'Example Phone',
+        thisMonth: {paid: [], due: [{date: '2026-10-20', amount: '30.00', late: false}]},
+      });
+      await expectUpdatingInPlace(page, {
+        known: [bill],
+        updating: [{...bill, ...UNREAD}],
+        settled: leftThisMonth(page),
+        stays: [headings],
+      });
     });
 
     test(`a recurring payment's details fit worst-case data at ${layout.width}px in ${layout.theme}`, async ({
