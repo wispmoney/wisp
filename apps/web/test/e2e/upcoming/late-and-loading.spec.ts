@@ -28,6 +28,7 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
+import {reconnect} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   allRecurring,
@@ -345,8 +346,7 @@ test('after a refresh, a bill just paid moves to Paid, and a failed refresh leav
   await mockRecurringPage(page, recurringLists([paid, PHONE]));
   const refresh = async (status: number) => {
     const lists = page.waitForResponse(LISTS);
-    await page.context().setOffline(true);
-    await page.context().setOffline(false);
+    await reconnect(page);
     expect((await lists).status()).toBe(status);
   };
   await rateLimited(page, LISTS, {times: 1});
@@ -583,8 +583,7 @@ test('a price hint that gets short enough in a refresh shows', async ({page}) =>
   await expect(tooLong).not.toBeInViewport({ratio: 0.1});
 
   await mockRecurringPage(page, ranged('20.00', '40.00'));
-  await page.context().setOffline(true);
-  await page.context().setOffline(false);
+  await reconnect(page);
   await expect(late.getByText('€20–€40')).toBeInViewport({ratio: 0.9});
 });
 

@@ -14,7 +14,6 @@ const readRecurringSeries = (asOf: string) =>
 export const useGetRecurringSeries = (asOf: string, {refresh = false, enabled = true} = {}) => {
   const {
     data,
-    dataUpdatedAt,
     isPlaceholderData,
     isPending,
     isError,
@@ -35,7 +34,6 @@ export const useGetRecurringSeries = (asOf: string, {refresh = false, enabled = 
 
   return {
     data,
-    dataUpdatedAt,
     isPlaceholderData,
     isPending,
     isError,

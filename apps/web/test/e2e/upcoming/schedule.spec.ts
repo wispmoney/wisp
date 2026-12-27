@@ -5,6 +5,7 @@ import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.da
 import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {reconnect} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   calendar,
@@ -21,7 +22,6 @@ import {
 } from '../../utils/upcoming';
 
 const LISTS = '**/recurring-series?**';
-const EXPECTED = '**/recurring-series/expected?**';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -286,7 +286,10 @@ for (const {press, address, shown} of [
     await pressAndLeave();
   });
 
-test('on 31 January the total waits for the first of March', async ({page, bankData}) => {
+test('on 31 January the 30 days reach the first of March, which stays chosen after a reload', async ({
+  page,
+  bankData,
+}) => {
   await bankData(
     fetchedThrough('2026-01-31', [
       ...payments(
@@ -297,17 +300,16 @@ test('on 31 January the total waits for the first of March', async ({page, bankD
     ]),
   );
   await page.clock.setFixedTime(new Date('2026-01-31T10:00:00Z'));
-  const release = await holdRequests(page, EXPECTED);
-  try {
-    await page.goto('/upcoming');
-    await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
-    await expect(calendarDay(page, '2026-02-01')).toBeEnabled();
-  } finally {
-    release();
-  }
+  await page.goto('/upcoming');
   await expect(calendarDay(page, '2026-03-01')).toBeEnabled();
   await expect(figureOf(page)).toContainText('€1,300.00');
   await expect(figureOf(page)).toContainText('2 bills in the next 30 days');
+  await calendarDay(page, '2026-03-01').click();
+  const chosen = section(page, 'Sunday 1 March');
+  await expect(row(chosen, 'Example Rent')).toBeVisible();
+  await page.reload();
+  await expect(row(chosen, 'Example Rent')).toBeVisible();
+  await expect(page).toHaveURL(/day=2026-03-01$/);
 });
 
 test('when the recurring payments fail to load, a first load says so and a refresh keeps the figures', async ({
@@ -326,8 +328,7 @@ test('when the recurring payments fail to load, a first load says so and a refre
 
   await rateLimited(page, LISTS);
   const refused = page.waitForResponse((response) => response.status() === 429);
-  await page.context().setOffline(true);
-  await page.context().setOffline(false);
+  await reconnect(page);
   await refused;
   await expect(figureOf(page)).toContainText('in the next 30 days');
   await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(0);

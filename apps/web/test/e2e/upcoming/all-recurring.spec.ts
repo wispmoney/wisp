@@ -6,6 +6,7 @@ import {expect, test} from '../../fixtures';
 import {notice} from '../../parts/bulk-editing';
 import {fulfillJson, holdRequests, rateLimited, worstCaseReply} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {reconnect} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   allRecurring,
@@ -14,6 +15,7 @@ import {
   cancelSwitch,
   closeDetails,
   detail,
+  doneThisMonth,
   figureOf,
   hideSwitch,
   openListedSeries,
@@ -34,11 +36,6 @@ const LAST_ENDED = 'Example Magazine 6';
 const STANDS_OUT = 'Stands out this month';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
-
-async function refresh(page: Page) {
-  await page.context().setOffline(true);
-  await page.context().setOffline(false);
-}
 
 const bills = () =>
   fetchedThrough('2026-10-15', [
@@ -213,7 +210,7 @@ test.describe('with the list beside the page', () => {
     await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
     const release = await holdRequests(page, LISTS, {times: 1, serverFirst: true});
     try {
-      await refresh(page);
+      await reconnect(page);
       await expect.poll(() => release.held.length).toBe(1);
       await rateLimited(page, LISTS);
       await openSeries(page, GYM);
@@ -240,6 +237,7 @@ test.describe('with the list beside the page', () => {
       await expect(cancelSwitch(page)).toBeChecked({checked: isCancelled});
       await expect(cancelSwitch(page)).not.toHaveAttribute('aria-disabled');
     }
+    await rateLimited(page, LISTS);
     for (const isHidden of [true, false]) {
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toBeChecked({checked: isHidden});
@@ -247,6 +245,26 @@ test.describe('with the list beside the page', () => {
     }
     await expect(day).toBeEnabled();
     await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
+  });
+
+  test('Undo of hiding a cancelled bill brings back what it was paid this month', async ({
+    page,
+  }) => {
+    await page.goto('/upcoming');
+    const paid = doneThisMonth(page);
+    await expect(paid).toHaveText('Paid in October€217.99');
+    await openSeries(page, GYM);
+    await cancelSwitch(page).click();
+    await expect(cancelSwitch(page)).toBeChecked();
+    await expect(cancelSwitch(page)).not.toHaveAttribute('aria-disabled');
+    await rateLimited(page, LISTS);
+    await hideSwitch(page).click();
+    await expect(notice(page).root).toContainText('Hidden from recurring payments.');
+    await expect(paid).toHaveText('Paid in October€187.49');
+    await notice(page).undo.click();
+    await expect(hideSwitch(page)).not.toBeChecked();
+    await expect(paid).toHaveText('Paid in October€217.99');
+    await expect(calendarDay(page, '2026-11-05')).toBeDisabled();
   });
 
   test('a bill the bank brought in since the page opened is hidden and counted again on its day', async ({
@@ -265,9 +283,10 @@ test.describe('with the list beside the page', () => {
         ),
       ),
     );
-    await refresh(page);
+    await reconnect(page);
     await showAllRecurring(page);
     await openListedSeries(page, 'Example Climbing');
+    await rateLimited(page, LISTS);
     for (const isHidden of [true, false]) {
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toBeChecked({checked: isHidden});
@@ -340,8 +359,7 @@ test.describe('with the list beside the page', () => {
       page.getByRole('heading', {name: `Last ${count} payments`, exact: true});
     await expect(headed(5)).toBeVisible();
     await page.unroute(PAYMENTS);
-    await page.context().setOffline(true);
-    await page.context().setOffline(false);
+    await reconnect(page);
     await expect(page.getByRole('table', {name: 'Last 6 payments'})).toBeVisible();
     await expect(headed(6)).toBeVisible();
   });

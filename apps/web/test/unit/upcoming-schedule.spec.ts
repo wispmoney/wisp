@@ -9,12 +9,14 @@ import {describe, expect, test} from 'vitest';
 import {withHidden} from '../../src/features/banking/utils/hidden-series';
 import {isCounted} from '../../src/features/banking/utils/recurring-format';
 import type {MonthItem} from '../../src/features/banking/utils/recurring-month';
-import {
-  type KindSchedule,
-  daysPastNextMonth,
-  scheduleOf,
-} from '../../src/features/upcoming/utils/schedule';
+import {type KindSchedule, scheduleOf} from '../../src/features/upcoming/utils/schedule';
 import {shiftMonth} from '../../src/utils/month';
+
+const CANCELLATION: RecurringSeries['cancellation'] = {
+  on: '2026-10-10',
+  paidSince: [],
+  answered: [],
+};
 
 type Bill = Pick<RecurringSeries, 'name'> &
   Partial<Omit<RecurringSeries, 'thisMonth' | 'nextMonth'>> & {
@@ -23,6 +25,7 @@ type Bill = Pick<RecurringSeries, 'name'> &
     late?: string[];
     due?: string[];
     next?: string[];
+    beyond?: string[];
     after?: string[];
   };
 
@@ -30,10 +33,10 @@ function readOn(today: string, bills: Bill[]) {
   const month = today.slice(0, 7);
   const priceOf = ({price}: Bill) => (price === undefined ? '10.00' : price);
   const seriesOf = (bill: Bill): RecurringSeries => {
-    const {name, paid = [], late = [], due = [], next = [], after = []} = bill;
+    const {name, paid = [], late = [], due = [], next = [], beyond = [], after = []} = bill;
     const amount = priceOf(bill);
     const on = (isLate: boolean) => (date: string) => ({date, amount, late: isLate});
-    const counted = !bill.hidden && bill.status !== 'ENDED';
+    const counted = !bill.hidden && (bill.status !== 'ENDED' || bill.cancellation !== undefined);
     const months = {
       thisMonth: {
         paid: paid.map((date) => ({date, amount})),
@@ -48,10 +51,11 @@ function readOn(today: string, bills: Bill[]) {
       status: 'ACTIVE',
       hidden: false,
       monthlyEquivalent: amount,
-      nextExpectedDate: [...late, ...due, ...next, ...after][0],
+      nextExpectedDate: [...late, ...due, ...next, ...beyond, ...after][0],
       ...bill,
       thisMonth: counted ? months.thisMonth : null,
       nextMonth: counted ? months.nextMonth : null,
+      dueAfterNextMonth: counted ? beyond.map(on(false)) : [],
     } as RecurringSeries;
   };
   const all = bills.map(seriesOf);
@@ -80,19 +84,10 @@ function readOn(today: string, bills: Bill[]) {
     } as RecurringSeriesList;
   };
   const lists: RecurringSeriesLists = {expenses: listOf('EXPENSE'), income: listOf('INCOME')};
-  const days = daysPastNextMonth(today);
-  const past = bills.flatMap(({after = [], ...bill}, index) =>
-    after
-      .filter((date) => days && days.from <= date && date <= days.to)
-      .map((date) => ({date, amount: priceOf(bill), series: all[index]})),
-  );
-  return {lists, past};
+  return lists;
 }
 
-function answersOn(today: string, bills: Bill[]) {
-  const {lists, past} = readOn(today, bills);
-  return scheduleOf(lists, today, past);
-}
+const answersOn = (today: string, bills: Bill[]) => scheduleOf(readOn(today, bills), today);
 
 const lines = (items: MonthItem[]) => items.map(({date, series}) => `${date} ${series.name}`);
 const shown = ({late, waiting, coming, later, paid}: KindSchedule) => ({
@@ -139,7 +134,7 @@ test('on the first of a month with 31 days, a bill due on the 31st is later', ()
 
 test('on the last day of January, the 30 days reach the first of March', () => {
   const {EXPENSE} = answersOn('2027-01-31', [
-    {name: 'Rent', paid: ['2027-01-01'], next: ['2027-02-01'], after: ['2027-03-01']},
+    {name: 'Rent', paid: ['2027-01-01'], next: ['2027-02-01'], beyond: ['2027-03-01']},
     {name: 'Loan', due: ['2027-01-31'], next: ['2027-02-28']},
   ]);
   expect(shown(EXPENSE)).toMatchObject({
@@ -147,11 +142,6 @@ test('on the last day of January, the 30 days reach the first of March', () => {
     later: {},
   });
   expect(EXPENSE).toMatchObject({totalCents: 4_000, isUpdating: false});
-});
-
-test('on the last day of January, the figures are updating until the first of March is read', () => {
-  const {lists} = readOn('2027-01-31', [{name: 'Rent', next: ['2027-02-01']}]);
-  expect(scheduleOf(lists, '2027-01-31', undefined).EXPENSE.isUpdating).toBe(true);
 });
 
 test('on 1 March, a bill late since February stays late, and today’s bill is in the 30 days', () => {
@@ -208,9 +198,16 @@ describe('a payment hidden or counted again in the saved list', () => {
   const read = (hidden: boolean) =>
     readOn(TODAY, [
       {name: 'Gym', due: ['2026-10-20'], next: ['2026-11-20']},
-      {name: 'Phone', hidden, late: ['2026-10-08'], due: ['2026-10-28'], next: ['2026-11-08']},
+      {
+        name: 'Phone',
+        hidden,
+        late: ['2026-10-08'],
+        due: ['2026-10-28'],
+        next: ['2026-11-08'],
+        beyond: ['2026-12-01'],
+      },
       {name: 'Hosting', price: null, due: ['2026-10-20'], next: ['2026-11-20']},
-    ]).lists;
+    ]);
   const phoneIn = ({expenses}: RecurringSeriesLists) =>
     expenses.series.find(({name}) => name === 'Phone')!;
 
@@ -224,14 +221,26 @@ describe('a payment hidden or counted again in the saved list', () => {
 
   test('counted again without known days leaves its kind updating', () => {
     const lists = withHidden(read(true), 'Phone', false, phoneIn(read(true)));
-    const {EXPENSE, INCOME} = scheduleOf(lists, TODAY, []);
+    const {EXPENSE, INCOME} = scheduleOf(lists, TODAY);
     expect(EXPENSE.isUpdating).toBe(true);
     expect(INCOME.isUpdating).toBe(false);
   });
 
+  test('cancelled and counted again, it keeps what was paid and owes nothing', () => {
+    const paidPhone = (bill: Partial<Bill>) =>
+      readOn(TODAY, [{name: 'Phone', paid: ['2026-10-08'], ...bill}]);
+    const cancelled = {status: 'ENDED', cancellation: CANCELLATION} as const;
+    const months = phoneIn(paidPhone({due: ['2026-10-28'], next: ['2026-11-08']}));
+    const lists = withHidden(paidPhone({...cancelled, hidden: true}), 'Phone', false, months);
+    expect(lists).toEqual(paidPhone(cancelled));
+    expect(shown(scheduleOf(lists, TODAY).EXPENSE)).toMatchObject({
+      coming: [],
+      paid: ['2026-10-08 Phone'],
+    });
+  });
+
   test('counted again after it ended owes nothing', () => {
-    const [ended] = readOn(TODAY, [{name: 'Phone', hidden: true, status: 'ENDED'}]).lists.expenses
-      .series;
+    const [ended] = readOn(TODAY, [{name: 'Phone', hidden: true, status: 'ENDED'}]).expenses.series;
     const lists = read(true);
     const {expenses} = lists;
     const withEnded = {...lists, expenses: {...expenses, series: [ended]}};

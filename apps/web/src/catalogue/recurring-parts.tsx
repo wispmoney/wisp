@@ -42,6 +42,7 @@ const bill = (name: string, overrides: Partial<RecurringSeries> = {}): Recurring
   merchantLogoUrl: null,
   thisMonth: NOTHING_DUE,
   nextMonth: NOTHING_DUE,
+  dueAfterNextMonth: [],
   ...overrides,
 });
 

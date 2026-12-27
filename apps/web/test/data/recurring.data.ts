@@ -5,12 +5,10 @@ import type {
   BankTransactionsResponse,
   DataCoverage,
   RecurringChanges,
-  RecurringExpectedPayments,
   RecurringPaidPayment,
   RecurringSeries,
   RecurringSeriesList,
   ReportingCurrency,
-  ScopedRecurringExpectedPayments,
   ScopedRecurringSeriesLists,
 } from '@wisp/contracts';
 
@@ -55,6 +53,7 @@ export function recurringSeries(
     merchantLogoUrl: null,
     thisMonth: {paid: [], due: []},
     nextMonth: {paid: [], due: []},
+    dueAfterNextMonth: [],
     ...overrides,
   } satisfies RecurringSeries;
 }
@@ -108,36 +107,6 @@ export function recurringLists(
     expenses: recurringList(expenses, month),
     income: recurringList(income, month),
     scope: reportScope(`${month}-01`, null),
-  };
-}
-
-export function recurringExpected(
-  {expenses, income, scope}: ScopedRecurringSeriesLists,
-  {from, to}: Pick<RecurringExpectedPayments, 'from' | 'to'>,
-): ScopedRecurringExpectedPayments {
-  const payments = [...expenses.series, ...income.series]
-    .flatMap((series) =>
-      [series.thisMonth, series.nextMonth].flatMap((month) =>
-        (month?.due ?? [])
-          .filter(({date, late}) => !late && date >= from && date <= to)
-          .map(({date, amount}) => ({
-            date,
-            amount,
-            series,
-          })),
-      ),
-    )
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const totalOf = (direction: RecurringSeries['direction']) =>
-    sum(payments.filter(({series}) => series.direction === direction));
-  return {
-    from,
-    to,
-    payments,
-    expenseTotal: totalOf('EXPENSE'),
-    incomeTotal: totalOf('INCOME'),
-    baseCurrency: expenses.baseCurrency,
-    scope,
   };
 }
 
@@ -409,13 +378,6 @@ export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeries
         ranges: [{from: '2026-01-01', to: '2026-10-12'}],
       },
     ],
-  });
-  await page.route('**/recurring-series/expected?**', (route) => {
-    const query = new URL(route.request().url()).searchParams;
-    return fulfillJson<ScopedRecurringExpectedPayments>(
-      route,
-      recurringExpected(lists, {from: query.get('from')!, to: query.get('to')!}),
-    );
   });
   const all = [...lists.expenses.series, ...lists.income.series];
   await page.route('**/recurring-series/changes?**', (route) =>

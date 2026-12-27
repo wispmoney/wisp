@@ -12,6 +12,7 @@ import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
+import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {awaitingFirstFetch, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
 import {allSeries} from '@/features/banking/utils/hidden-series';
 import {
@@ -26,7 +27,6 @@ import {
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 
-import {useUpcomingAnswers} from '../api/upcoming-answers';
 import {useOpenSeries} from '../hooks/use-open-series';
 import {preloadPanelContent} from '../hooks/use-panel-content';
 import {useUpcomingAddress} from '../hooks/use-upcoming-address';
@@ -105,7 +105,9 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const today = useLocalDate();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const {mayBeEmpty, connections} = useStartData();
-  const {lists, past, read, isSettled} = useUpcomingAnswers(today, {enabled: isReady});
+  const read = useGetRecurringSeries(today, {enabled: isReady});
+  const {data: lists} = read;
+  const isSettled = lists !== undefined && read.isFetchedAfterMount && read.fetchStatus === 'idle';
   const coverage = useQuery(dataCoverageQueryOptions(today));
   const awaited = useAwaitedBanks({today, coverage, scope: lists?.scope});
   const failure = useHeldFailure(read);
@@ -124,8 +126,8 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     (all.length === 0 ||
       [lists.expenses, lists.income].every(({baseCurrency}) => accepted(baseCurrency)));
   const schedule = useMemo(
-    () => (lists && areListsAccepted ? scheduleOf(lists, today, past) : undefined),
-    [lists, areListsAccepted, today, past],
+    () => (lists && areListsAccepted ? scheduleOf(lists, today) : undefined),
+    [lists, areListsAccepted, today],
   );
 
   const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';

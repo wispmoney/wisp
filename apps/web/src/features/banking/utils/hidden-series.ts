@@ -4,9 +4,20 @@ import {centsToDecimal, toCents} from '@/utils/money';
 
 import {isCounted} from './recurring-format';
 
-type Months = Pick<RecurringSeries, 'thisMonth' | 'nextMonth'>;
+type Months = Pick<RecurringSeries, 'thisMonth' | 'nextMonth' | 'dueAfterNextMonth'>;
 
-const NO_MONTHS: Months = {thisMonth: null, nextMonth: null};
+const NO_MONTHS: Months = {thisMonth: null, nextMonth: null, dueAfterNextMonth: []};
+
+const paidOnly = ({thisMonth, nextMonth}: Months): Months => ({
+  thisMonth: thisMonth && {...thisMonth, due: []},
+  nextMonth: nextMonth && {...nextMonth, due: []},
+  dueAfterNextMonth: [],
+});
+
+function shownMonths(series: RecurringSeries, known: Months): Months {
+  if (isCounted(series)) return known;
+  return series.cancellation && !series.hidden ? paidOnly(known) : NO_MONTHS;
+}
 
 export const allSeries = ({expenses, income}: RecurringSeriesLists) => [
   ...expenses.series,
@@ -48,12 +59,12 @@ export function withHidden<Lists extends RecurringSeriesLists>(
   lists: Lists,
   key: string,
   hidden: boolean,
-  {thisMonth, nextMonth}: Months,
+  {thisMonth, nextMonth, dueAfterNextMonth}: Months,
 ): Lists {
   const now = allSeries(lists).find((one) => one.key === key);
   if (!now || now.hidden === hidden) return lists;
   const shown = {...now, hidden};
-  const next = {...shown, ...(isCounted(shown) ? {thisMonth, nextMonth} : NO_MONTHS)};
+  const next = {...shown, ...shownMonths(shown, {thisMonth, nextMonth, dueAfterNextMonth})};
   return {...lists, expenses: withOne(lists.expenses, next), income: withOne(lists.income, next)};
 }
 
