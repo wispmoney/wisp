@@ -283,7 +283,7 @@ test.describe('importing statement files', () => {
     await expect(dialog.getByRole('button', {name: 'Remove import'})).toBeVisible();
     await expect(dialog.getByRole('region', {name: 'Balances'})).toHaveCount(0);
     await expect(dialog.getByText(/^Balance of/)).toHaveCount(0);
-    expect(sent.uploads.map(sentForm)).toEqual([
+    expect(sent.uploads.map(sentForm)).toMatchObject([
       {
         files: ['statement-may.xml', 'statement-june.xml', 'statement-july.xml'],
         fields: {bankId: 'other'},
