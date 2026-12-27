@@ -117,6 +117,7 @@ test('a name read after a lost answer, and slower than the next save, leaves the
 
   await changeName.click();
   await expect(nameInput).toHaveValue('Example Second');
+  await button(nameForm, 'Cancel').click();
   await expect(name).toContainText('Example Second');
 });
 

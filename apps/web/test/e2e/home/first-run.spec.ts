@@ -577,7 +577,7 @@ test.describe('First run without bank sync', () => {
     const importFile = page.getByRole('button', {name: 'Import a statement file'});
     await importFile.click();
     const sheet = addDataPage(page).root;
-    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
+    await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
     await page.goBack();
     await expect(importFile).toBeVisible();
     await importFile.click();
