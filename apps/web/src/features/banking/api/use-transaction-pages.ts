@@ -4,7 +4,7 @@ import {
   keepPreviousData,
   useInfiniteQuery,
 } from '@tanstack/react-query';
-import type {BankTransactionsResponse} from '@wisp/contracts';
+import type {BANK_TRANSACTION_PAGE_SIZE_OPTIONS, BankTransactionsResponse} from '@wisp/contracts';
 
 import {api} from '@/utils/api';
 
@@ -16,7 +16,7 @@ const isOnFirstPage = (data: InfiniteData<BankTransactionsResponse> | undefined)
 type TransactionPagesOptions = {
   refetchInterval?: number;
   staleTime?: number;
-  pageSize?: number;
+  pageSize?: (typeof BANK_TRANSACTION_PAGE_SIZE_OPTIONS)[number];
   keepPrevious?: boolean;
   enabled?: boolean;
 };
