@@ -225,6 +225,7 @@ export function CategoryReport({
           hasUncounted={hasUncounted}
           uncounted={uncounted}
           months={months!}
+          main={reporting.data}
           today={today}
         />
       </>

@@ -104,7 +104,7 @@ test('transactions of a later day that cannot load leave the earlier ones under 
   await expect(line).toHaveCount(0);
 });
 
-test('a main currency that becomes known late leaves the loaded merchants and transactions in place', async ({
+test('merchants and transactions load while the main currency cannot, and stay on the page once it is known', async ({
   page,
   context,
   bankData,

@@ -17,7 +17,7 @@ import {LoadingLabel} from '@/components/shared/loading';
 import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
-import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import type {MainCurrency} from '@/features/banking/utils/transaction-lines';
 import {DatedRoom} from '@/features/transactions/components/dated-room';
 import {DatedRowBones, NextRowBones} from '@/features/transactions/components/dated-row-bones';
 import {TransactionRow} from '@/features/transactions/components/transaction-row';
@@ -69,6 +69,7 @@ export function CategoryTransactions({
   hasUncounted,
   uncounted,
   months,
+  main,
   today,
 }: {
   period: string;
@@ -77,6 +78,7 @@ export function CategoryTransactions({
   hasUncounted: boolean;
   uncounted: Uncounted;
   months: ScopedBankTransactionBreakdown;
+  main: MainCurrency;
   today: string;
 }) {
   const wide = useWide();
@@ -100,7 +102,7 @@ export function CategoryTransactions({
       (pages.data?.pages ?? []).flatMap((page) => page.transactions).map((row) => [row.id, row]),
     ).values(),
   ];
-  const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
+  const {items, longest} = useListedAmounts(transactions, main);
   const thisYear = today.slice(0, 4);
   const withYear = isOtherYear(filters.date?.from, today);
 
