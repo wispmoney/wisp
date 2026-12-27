@@ -83,10 +83,10 @@ function DataSettings() {
 
 function AppearanceSettings() {
   return (
-    <PropertyList>
+    <div className='flex flex-col gap-4 font-text'>
       <ThemeSwitcher />
       <InstallSetting />
-    </PropertyList>
+    </div>
   );
 }
 

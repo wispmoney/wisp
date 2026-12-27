@@ -76,6 +76,7 @@ import {
   UNBROKEN,
   UnknownSections,
 } from './parts';
+import {PictureChoices} from './picture-choices';
 import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
@@ -2103,6 +2104,7 @@ export function Catalogue() {
 
       <CalendarParts />
       <DayGrids />
+      <PictureChoices />
 
       <RecurringParts />
 

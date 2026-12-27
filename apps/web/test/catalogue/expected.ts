@@ -2648,6 +2648,39 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', ACTION),
     },
   ],
+  'Choice by picture': [
+    {
+      sample: 'picture-choice',
+      part: '[aria-checked="true"]',
+      both: {fontFamily: GEIST},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'picture-choice',
+      part: '[aria-checked="true"] > [data-picture]',
+      both: {borderRadius: '11px', outlineWidth: 2},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'picture-choice',
+      part: '[aria-checked="false"] > [data-picture]',
+      both: {outlineWidth: 1},
+      ...paint('outlineColor', RULE),
+    },
+    {
+      sample: 'picture-choice-hover',
+      part: '[data-force] > [data-picture]',
+      ...paint('outlineColor', INK_QUIET),
+    },
+    {
+      sample: 'picture-choice-focus',
+      part: '[data-force]',
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
+      wide: {outlineOffset: 1},
+      ...paint('outlineColor', ACTION),
+    },
+    {sample: 'picture-choice-press', part: '[data-force]', ...PRESS},
+  ],
   'Facts and settings': [
     {sample: 'mark-room', both: {height: 73}, wide: {height: 62}},
     ...['steady', 'steady-long', 'steady-loading'].map((sample) => ({

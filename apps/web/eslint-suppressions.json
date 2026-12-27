@@ -511,11 +511,6 @@
       "count": 23
     }
   },
-  "src/features/settings/components/theme-switcher.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/features/settings/components/time-zone-row.tsx": {
     "design/values": {
       "count": 4
