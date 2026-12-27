@@ -65,8 +65,12 @@ function columnChanges(page: Page) {
     show: root.getByRole('button', {name: 'Show transactions'}),
     async choose(label: string, option: string) {
       await choice(label).click();
-      await page.getByRole('menuitemradio', {name: option, exact: true}).click();
-      await page.getByRole('menu').waitFor({state: 'detached'});
+      const named = {name: option, exact: true};
+      const inMenuOrSheet = page
+        .getByRole('menuitemradio', named)
+        .or(page.getByRole('button', named));
+      await inMenuOrSheet.click();
+      await inMenuOrSheet.waitFor({state: 'detached'});
     },
   };
 }
@@ -242,38 +246,81 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(dialog.getByRole('listitem').filter({hasText: 'Date order'})).toBeVisible();
   });
 
-  test('a refused correction says why, moves nothing and keeps every choice for another try', async ({
+  test('a refused correction says why, keeps every choice, and its room stays through every other try', async ({
     page,
   }) => {
     const {check, changes, corrections} = await openColumns(page, {
-      answers: [unreadable, corrected()],
+      answers: [unreadable, unreadable, corrected()],
     });
+    await page.setViewportSize({width: 390, height: 844});
     await changes.choose('Valuta', 'Value date');
+    await changes.show.click();
+    const why = bankImportLayoutErrorMessage({code: 'layout_unreadable'});
+    await expect(changes.problem).toHaveText(why);
+    await expect(changes.show).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await animationsSettled(addDataPage(page).root);
     await expectLoaded(addDataPage(page).root);
     const showAt = await boxOf(changes.show);
+
     const release = await holdRequests(page, CORRECTED);
+    const reading = page.getByRole('button', {name: 'Reading your file'});
     try {
-      await changes.show.click();
-      await expect(page.getByRole('button', {name: 'Reading your file'})).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(reading).toBeFocused();
       await expect(changes.choice('Valuta')).toHaveAttribute('aria-disabled', 'true');
+      await expect(changes.problem).toHaveText('');
+      expect(layoutShifts(showAt, await boxOf(reading))).toEqual([]);
     } finally {
       release();
     }
-    await expect(changes.problem).toHaveText(
-      bankImportLayoutErrorMessage({code: 'layout_unreadable'}),
-    );
-    await expect(changes.show).toBeFocused();
+    await expect(changes.problem).toHaveText(why);
     expect(layoutShifts(showAt, await boxOf(changes.show))).toEqual([]);
-    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Value date');
 
     await changes.show.click();
     await expect(check.confirm).toBeEnabled();
-    expect(corrections.map(mappingIn)).toEqual([
-      mappingIn(corrections[0]),
-      mappingIn(corrections[0]),
-    ]);
+    expect(new Set(corrections.map((request) => JSON.stringify(mappingIn(request)))).size).toBe(1);
+  });
+
+  test('on a phone the row whose date is taken away stays where it is, and the table says what is missing', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const {changes} = await openColumns(page);
+    await animationsSettled(addDataPage(page).root);
+    await expectLoaded(addDataPage(page).root);
+    const rowAt = await boxOf(changes.row('Buchungstag'));
+    await changes.choose('Buchungstag', 'Not used');
+    await expect(changes.dates.getByRole('row').last()).toHaveText('No date column–');
+    expect(layoutShifts(rowAt, await boxOf(changes.row('Buchungstag')))).toEqual([]);
+  });
+
+  test('every row is as high and laid out as the others, beside its heading or below it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const {dialog, changes} = await openColumns(page);
+    const rows = changes.list.getByRole('listitem');
+    const layout = async () => {
+      await animationsSettled(dialog);
+      return rows.evaluateAll((all) =>
+        all.map((row) => {
+          const [name, control] = ['label', 'button'].map((part) =>
+            row.querySelector(part)!.getBoundingClientRect(),
+          );
+          return {isBelow: control.top >= name.bottom};
+        }),
+      );
+    };
+    expect(new Set((await layout()).map(({isBelow}) => isBelow))).toEqual(new Set([false]));
+    const heights = await rows.evaluateAll((all) =>
+      all.slice(0, 2).map((row) => Math.round(row.getBoundingClientRect().height)),
+    );
+    expect(heights).toEqual([63, 63]);
+    await atLargeText(page, async () => {
+      expect(new Set((await layout()).map(({isBelow}) => isBelow))).toEqual(new Set([true]));
+    });
   });
 
   test('a preview that expired while its columns were changed offers to work them out again', async ({

@@ -82,10 +82,14 @@ function PreviewLine({row, currency}: {row: BankImportLayoutPreviewRow; currency
   );
 }
 
-export function PreviewTotals({preview: {totals, accounts}, currency}: Preview) {
+export function PreviewTotals({
+  preview: {totals, accounts},
+  currency,
+  ruled = true,
+}: Preview & {ruled?: boolean}) {
   return (
     <div role='group' aria-label='Totals'>
-      <PropertyGroup>
+      <PropertyGroup ruled={ruled}>
         {totals.flatMap((total) => {
           const unit = currency ?? total.currency;
           return [

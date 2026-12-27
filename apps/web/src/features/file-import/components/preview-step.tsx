@@ -10,6 +10,7 @@ import {FactsList} from '@/components/core/facts-list';
 import {Fold} from '@/components/core/fold';
 import {FormMessage} from '@/components/core/form-message';
 import {SelectField} from '@/components/core/select-field';
+import {StepAction} from '@/components/core/step-form';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {HttpError, errorCode} from '@/utils/api';
@@ -26,13 +27,12 @@ import {
 } from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
-import {readDate} from '../utils/written-dates';
+import {countsDays, readDate} from '../utils/written-dates';
 import {DateReadings} from './date-readings';
 import {ChosenFiles, FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
 import {LayoutBankField} from './layout-bank-field';
-import {LayoutFailure} from './layout-failure';
 import {PreviewList, PreviewTotals} from './preview-rows';
 import {COLUMNS_TITLE, type ImportStep} from './use-file-import';
 
@@ -113,7 +113,11 @@ export function PreviewStep({
       side={
         <>
           <DatesRead proposal={proposal} />
-          <PreviewTotals preview={preview} currency={currencyNeeded ? currency : null} />
+          <PreviewTotals
+            preview={preview}
+            currency={currencyNeeded ? currency : null}
+            ruled={countsDays(proposal.dateExample)}
+          />
         </>
       }
       body={
@@ -172,8 +176,7 @@ export function PreviewStep({
       }
       foot={
         <div className='flex w-full flex-col items-center'>
-          <div className='w-full'>
-            <LayoutFailure text={said} longest='preview_changed' />
+          <StepAction message={said ? {kind: 'failure', text: said} : null}>
             <Button
               type='submit'
               form={formId}
@@ -183,7 +186,7 @@ export function PreviewStep({
             >
               Looks right
             </Button>
-          </div>
+          </StepAction>
           <Button variant='text' locked={busy} onClick={onReject}>
             Not right
           </Button>
@@ -200,7 +203,10 @@ function DatesRead({
 }) {
   return (
     <div className='pb-3'>
-      <DateReadings reading={readDate(dateExample, mapping.dateFormat)} />
+      <DateReadings
+        reading={readDate(dateExample, mapping.dateFormat)}
+        counts={countsDays(dateExample)}
+      />
       {dateCheck && (
         <div role='note' aria-label='Date check'>
           <FormMessage message={{kind: 'warning', text: DATE_CHECK_COPY}} />

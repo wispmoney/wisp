@@ -158,9 +158,11 @@ function PropertyRows() {
         </PropertyGroup>
       </Specimen>
       <Specimen state='Label with a line under it; pressing either opens the choice'>
-        <PropertyGroup>
-          <DetailedRows />
-        </PropertyGroup>
+        <div className='@container/rows'>
+          <PropertyGroup ruled={false} data-sample='property-group-unruled'>
+            <DetailedRows />
+          </PropertyGroup>
+        </div>
       </Specimen>
       <Specimen state='Hover, focus, pressed, waiting'>
         <PropertyGroup>

@@ -11,6 +11,7 @@ import {Button} from '@/components/core/button';
 import {TextField} from '@/components/core/field';
 import {PropertyControl} from '@/components/core/property-row';
 import {Select, type ShortOption} from '@/components/core/select';
+import {StepAction} from '@/components/core/step-form';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {NetworkError} from '@/utils/api';
 
@@ -29,12 +30,11 @@ import {
 import {readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
-import {readDate} from '../utils/written-dates';
+import {countsDays, readDate} from '../utils/written-dates';
 import {DateReadings} from './date-readings';
 import {FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
-import {LayoutFailure} from './layout-failure';
 import {
   CHANGE_COLUMNS_TITLE,
   type ChangeColumnsStep as ChangeColumnsStepState,
@@ -42,7 +42,6 @@ import {
 
 const READ_FAILED = "Couldn't read your file again";
 const LOST = 'The connection was lost while reading your file. Try again.';
-const NO_READING = {written: null, read: null, fits: true};
 const MINUS_MEANS = [
   {value: 'moneyOut', label: 'Money out'},
   {value: 'moneyIn', label: 'Money in'},
@@ -55,11 +54,11 @@ const BALANCE_SIDES = [
 function dateReading({proposal}: ChangeColumnsStepState, draft: ColumnsDraft) {
   const {mapping, fileColumns, dateExample} = proposal;
   const column = columnOf(draft, 'date');
-  if (column === null) return NO_READING;
+  if (column === null) return null;
   const isProposed = mapping.columns.some((one) => one.field === 'date' && one.column === column);
   if (isProposed) return readDate(dateExample, draft.dateFormat);
   const {example, ...cell} = fileColumns[column - 1];
-  return example === null ? NO_READING : readDate({...cell, written: example}, draft.dateFormat);
+  return example === null ? null : readDate({...cell, written: example}, draft.dateFormat);
 }
 
 export function ChangeColumnsStep({
@@ -88,9 +87,9 @@ export function ChangeColumnsStep({
   const dateOrders = BANK_IMPORT_DATE_FORMATS.map((value) => ({
     value,
     label: value,
-    detail: reading.written ? (dateReading(step, {...draft, dateFormat: value}).read ?? '') : '',
+    detail: reading?.written ? (dateReading(step, {...draft, dateFormat: value})?.read ?? '') : '',
   }));
-  const problem = draftProblem(draft, reading.fits ? null : reading.written);
+  const problem = draftProblem(draft, reading?.fits === false ? reading.written : null);
   const said = problem ?? refusal ?? inPlace.text;
   const kind = amountKind(draft);
   const change = (next: ColumnsDraft) => {
@@ -120,7 +119,7 @@ export function ChangeColumnsStep({
       title={CHANGE_COLUMNS_TITLE}
       art={<ImportBankMark large bank={pickedBank(bankId)} />}
       description={<FileWords files={[file]} />}
-      side={<DateReadings reading={reading} />}
+      side={<DateReadings reading={reading} counts={countsDays(proposal.dateExample)} />}
       body={
         <form
           id={formId}
@@ -133,7 +132,7 @@ export function ChangeColumnsStep({
           <p className='pb-2 font-text text-copy text-pretty text-ink-soft'>
             Compare the examples with your bank&apos;s statement. Change what is wrong.
           </p>
-          <ul className='divide-y divide-rule'>
+          <ul className='@container/rows divide-y divide-rule'>
             {proposal.fileColumns.map((column) => (
               <ColumnRow
                 key={column.column}
@@ -199,8 +198,7 @@ export function ChangeColumnsStep({
         </form>
       }
       foot={
-        <div className='w-full'>
-          <LayoutFailure text={said} longest='layout_unreadable' />
+        <StepAction message={said ? {kind: 'failure', text: said} : null}>
           <Button
             type='submit'
             form={formId}
@@ -210,7 +208,7 @@ export function ChangeColumnsStep({
           >
             Show transactions
           </Button>
-        </div>
+        </StepAction>
       }
     />
   );
@@ -263,7 +261,7 @@ function ChoiceRow({
 }) {
   const id = useId();
   return (
-    <li className='py-2'>
+    <li>
       <PropertyControl
         label={label}
         detail={detail}

@@ -10,13 +10,13 @@ type DateCell = Pick<BankImportDateExample, 'written' | 'readAs' | 'isDayCount'>
 
 const inFull = (date: string) => format(parseISO(date), 'd MMMM yyyy');
 
-const readsInEveryFormat = ({readAs}: DateCell) =>
-  BANK_IMPORT_DATE_FORMATS.every((dateFormat) => readAs[dateFormat]);
+export const countsDays = ({isDayCount, readAs}: DateCell) =>
+  isDayCount || BANK_IMPORT_DATE_FORMATS.every((dateFormat) => readAs[dateFormat]);
 
 export function readDate(cell: DateCell, dateFormat: BankImportDateFormat): DateReading {
   const date = cell.readAs[dateFormat];
   return {
-    written: cell.isDayCount || readsInEveryFormat(cell) ? null : cell.written,
+    written: countsDays(cell) ? null : cell.written,
     read: date ? inFull(date) : null,
     fits: date !== undefined || !/\d/.test(cell.written),
   };

@@ -24,7 +24,7 @@ import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
-import {StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
+import {StepAction, StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
 import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
 import {StepPanel} from '@/components/core/step-panel';
 import {Wordmark} from '@/components/core/wordmark';
@@ -647,6 +647,11 @@ function FileParts() {
         </div>
         <div data-sample='step-hint'>
           <StepHint icon={<Info aria-hidden />}>Excel can change the dates in a file.</StepHint>
+        </div>
+        <div data-sample='step-action'>
+          <StepAction message={{kind: 'failure', text: "Couldn't read the file. Try again."}}>
+            <Button>Show the rows</Button>
+          </StepAction>
         </div>
         <div data-sample='step-hint-working'>
           <StepHint working>Reading the file…</StepHint>

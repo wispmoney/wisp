@@ -23,6 +23,7 @@ import {
 } from '../../utils/file-import';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -663,6 +664,18 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       await expectNoHorizontalOverflow(page);
       expect(await check.rows.first().evaluate((row) => row.scrollWidth - row.clientWidth)).toBe(0);
     }
+    await atLargeText(page, async () => {
+      await animationsSettled(dialog);
+      await expectNoHorizontalOverflow(page);
+      const first = check.rows.first();
+      const [amount, detail] = [
+        await boxOf(first.getByText('-€1,234,567.89')),
+        await boxOf(first.locator('[data-detail]')),
+      ];
+      expect(detail.y).toBeGreaterThanOrEqual(amount.y + amount.height);
+      const total = check.totals.getByText('-€987,654,321.00', {exact: true}).last();
+      expect(await total.evaluate((text) => text.getClientRects().length)).toBe(1);
+    });
     await expect(check.confirm).toBeInViewport();
     expect((await boxOf(check.confirm)).height).toBeGreaterThanOrEqual(44);
     const {picker, search, option} = await check.openCurrencies();

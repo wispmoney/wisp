@@ -3,26 +3,22 @@ import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 
 import type {DateReading} from '../utils/written-dates';
 
-export function DateReadings({reading: {written, read}}: {reading: DateReading}) {
-  if (written === null)
+export function DateReadings({reading, counts}: {reading: DateReading | null; counts: boolean}) {
+  const problem = (words: string) => <span className='text-negative'>{words}</span>;
+  const missing = problem('No date column');
+  const read = reading?.read ?? problem('Not a date');
+  if (counts)
     return (
-      read && (
-        <PropertyGroup>
-          <PropertyRow label='First date' value={read} />
-        </PropertyGroup>
-      )
+      <PropertyGroup>
+        <PropertyRow label='First date' value={reading ? read : missing} />
+      </PropertyGroup>
     );
   return (
     <DataTable
       label='Dates'
       names='short'
       head={['Date in the file', 'Read as']}
-      rows={[
-        {
-          key: written,
-          cells: [written, read ?? <span className='text-negative'>Not a date</span>],
-        },
-      ]}
+      rows={[{key: 'first', cells: reading ? [reading.written, read] : [missing, '–']}]}
     />
   );
 }
