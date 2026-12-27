@@ -3,7 +3,7 @@ import type {LinkComponentProps} from '@tanstack/react-router';
 import {InlineLink} from '@/components/core/button';
 import {missingAmountsLabel} from '@/utils/currency-names';
 
-type MissingAmountsProps = Omit<LinkComponentProps<'a'>, 'children'> & {
+type MissingAmountsProps = Omit<LinkComponentProps<'a'>, 'children' | 'disabled'> & {
   count: number;
   currency: string | null;
 };
