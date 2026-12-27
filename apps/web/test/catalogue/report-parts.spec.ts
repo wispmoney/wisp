@@ -521,48 +521,65 @@ test('counts are read with the figures beside them, and the line of steps stays 
   await expect(layer(page).getByRole('row').nth(5)).toHaveText('28 Sep1,284840860');
 });
 
+const TABLES = {
+  'usual names': ['Every state', 'Twelve months, money out and in'],
+  'long names': [
+    'Long names of months',
+    'Long names with money out and in',
+    'A year with missing days',
+  ],
+};
+
 for (const width of [320, 390, 1280])
-  test(`at ${width}px every period of a table is one row of the same height, at usual and 150% text`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height: 800});
-    await openCatalogue(page, {sections: ['period-bars']});
-    const table = layer(page).getByRole('table');
-    for (const state of [
-      'Every state',
-      'Twelve months, money out and in',
-      'Long names of months',
-      'Long names with money out and in',
-      'A year with missing days',
-    ]) {
-      await bars(page, state)
-        .getByRole('button', {name: /^(Month by month|Year by year)$/})
-        .click();
-      await animationsSettled(layer(page));
-      for (const at of [atUsualText, atLargeText])
-        await at(page, async () => {
-          const rows = await table
-            .getByRole('row')
-            .filter({has: page.getByRole('link')})
-            .evaluateAll((all) =>
-              all.map((row) => {
-                const [name, ...cells] = [...row.children].map((part) => {
-                  const range = document.createRange();
-                  range.selectNodeContents(part);
-                  return range.getBoundingClientRect();
-                });
-                const isApart = cells.every(
-                  (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
-                );
-                return {height: Math.round(row.getBoundingClientRect().height), isApart};
-              }),
-            );
-          expect(rows.length).toBeGreaterThan(2);
-          expect(new Set(rows.map((row) => JSON.stringify(row)))).toEqual(
-            new Set([JSON.stringify({height: rows[0].height, isApart: true})]),
-          );
-        });
-      await page.keyboard.press('Escape');
-      await expect(layer(page)).toHaveCount(0);
-    }
-  });
+  for (const [kind, states] of Object.entries(TABLES))
+    test(`at ${width}px a table with ${kind} has rows of one height, each name on one line inside its row, at usual and 150% text`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 800});
+      await openCatalogue(page, {sections: ['period-bars']});
+      const table = layer(page).getByRole('table');
+      for (const state of states) {
+        await bars(page, state)
+          .getByRole('button', {name: /^(Month by month|Year by year)$/})
+          .click();
+        await animationsSettled(layer(page));
+        for (const at of [atUsualText, atLargeText])
+          await at(page, async () => {
+            const rows = await table
+              .getByRole('row')
+              .filter({has: page.getByRole('link')})
+              .evaluateAll((all) =>
+                all.map((row) => {
+                  const [name, ...cells] = [...row.children].map((part) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(part);
+                    return range.getBoundingClientRect();
+                  });
+                  const box = row.getBoundingClientRect();
+                  const line = parseFloat(getComputedStyle(row).lineHeight);
+                  return {
+                    height: Math.round(box.height),
+                    isApart: cells.every(
+                      (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
+                    ),
+                    isOnOneLine: name.height < 1.5 * line,
+                    isBeside: cells.every((cell) => cell.top < name.bottom),
+                    isInside: name.right <= box.right && name.bottom <= box.bottom,
+                  };
+                }),
+              );
+            expect(rows.length).toBeGreaterThan(2);
+            const isBeside = width === 1280 && at === atUsualText ? true : rows[0].isBeside;
+            const whole = {
+              isBeside,
+              height: rows[0].height,
+              isApart: true,
+              isOnOneLine: true,
+              isInside: true,
+            };
+            expect(rows).toEqual(rows.map(() => whole));
+          });
+        await page.keyboard.press('Escape');
+        await expect(layer(page)).toHaveCount(0);
+      }
+    });

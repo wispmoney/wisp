@@ -10,7 +10,7 @@ import {STUDIO} from '../../data/transaction-worst-case.data';
 import {expect, paymentDetails, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, setTextSize} from '../../utils/layout';
 import {paymentPath} from '../../utils/payment-details';
 import {rowTint} from '../../utils/row-state';
 import {startMonthOn} from '../../utils/trends';
@@ -155,6 +155,28 @@ test('a merchant’s months in History run from the owner’s start day', async 
     '€12,345,678.90',
     '1 payment',
   ]);
+});
+
+test('on a narrow phone with large text the months chart in History names its first and last month by their first day', async ({
+  page,
+  bankData,
+}) => {
+  await startMonthOn(page, 25);
+  await page.setViewportSize({width: 320, height: 800});
+  await setTextSize(page, '150%');
+  const {months} = await openStudioPayment(page, bankData, {
+    accounts: [{transactionsFetchedThrough: '2026-11-18', transactions: studioPayments()}],
+  });
+  await expect(months.getByRole('row').last()).toContainText('25 Oct – 24 Nov so far');
+  const labels = page
+    .getByRole('img', {name: /per month, /})
+    .locator('.recharts-xAxis .recharts-cartesian-axis-tick-value');
+  await expect(labels).toHaveText(['25 Nov 2025', '25 Oct 2026']);
+  for (const label of await labels.all()) {
+    const {x, width} = await boxOf(label);
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x + width).toBeLessThanOrEqual(320);
+  }
 });
 
 test('past midnight into a new month, a merchant’s months in History wait for the new month’s figures', async ({

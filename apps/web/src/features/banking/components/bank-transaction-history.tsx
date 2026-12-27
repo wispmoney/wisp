@@ -20,6 +20,7 @@ import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {Bone, TextBone} from '@/components/shared/loading';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Skeleton} from '@/components/ui/skeleton';
+import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
 import {
@@ -31,7 +32,6 @@ import {
 } from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
-import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -41,7 +41,7 @@ import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-re
 import {type NearbyScope, useGetNearbyTransactions} from '../api/use-get-nearby-transactions';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionDate} from '../utils/formatters';
-import {shortName, shownPeriod} from '../utils/shown-period';
+import {shortName, shortestName, shownPeriod} from '../utils/shown-period';
 import {PaymentMark} from './merchant-mark';
 
 const MIN_MONTHS_FOR_BARS = 3;
@@ -554,6 +554,7 @@ function MonthChart({
         currency={currency}
         label={`${measure} per month, ${shortMonth(shown[0])} to ${shortMonth(shown[shown.length - 1])}. The table below lists every month.`}
         xLabel={(index) => label(shown[index], shortMonth(shown[index]))}
+        xShortLabel={(index) => shortestName(monthOf(shown[index]))}
         xTicks={[0, shown.length - 1]}
         faded={selected < 0 ? (index) => !shown[index].complete : (index) => index !== selected}
         size='compact'
