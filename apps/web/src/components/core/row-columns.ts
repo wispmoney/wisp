@@ -41,11 +41,12 @@ export const LEAD_COLUMNS = {
 
 export const NARROW = {
   row: cn(
-    '[--row-inset:calc(var(--spacing-mark)+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)]',
-    'folded-row:flex folded-row:flex-wrap folded-row:content-center folded-row:items-baseline folded-row:gap-y-0 folded-row:pl-(--row-inset)',
+    'folded-row:flex folded-row:flex-wrap folded-row:content-center folded-row:items-baseline folded-row:gap-y-0',
     FOLDED_ROOM,
     'folded-row:after:order-2 folded-row:after:basis-full',
   ),
+  besideMark:
+    '[--row-inset:calc(var(--spacing-mark)+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)] folded-row:pl-(--row-inset)',
   text: 'folded-row:contents',
   mark: 'folded-row:*:first:absolute folded-row:*:first:top-1/2 folded-row:*:first:left-0 folded-row:*:first:grid folded-row:*:first:-translate-y-1/2',
   title: 'folded-row:flex-1 folded-row:basis-title-room',

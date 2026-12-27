@@ -64,12 +64,26 @@ async function openGrouped(page: Page, by: 'merchant' | 'tag', theme: 'light' | 
   return section;
 }
 
+const crowdedTags = (section: Locator) =>
+  section.getByRole('listitem').evaluateAll((rows) =>
+    rows.flatMap((row) => {
+      const label = row.querySelector('[data-tag-label]')?.getBoundingClientRect();
+      if (!label) return [];
+      const amount = row.querySelector('[data-value]')!.getBoundingClientRect();
+      const {top, bottom} = row.getBoundingClientRect();
+      const isInItsRow = label.top > top + 2 && label.bottom < bottom - 2;
+      const isClearOfTheAmount = label.right <= amount.left || label.bottom <= amount.top;
+      return isInItsRow && isClearOfTheAmount ? [] : [row.textContent];
+    }),
+  );
+
 async function expectGroupFits(page: Page, section: Locator, width: number) {
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
   expect
     .soft(await outside(section, 'h2, [role="tab"], li, li span:not([data-text]), svg'))
     .toEqual([]);
+  expect.soft(await crowdedTags(section)).toEqual([]);
   await expectPhoneTargets(page, width);
 }
 

@@ -1713,12 +1713,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'search-tags',
-      part: '[role="option"] > :first-child',
-      both: {width: 32, height: 32},
-      light: {color: '#6a81c4'},
-      dark: {color: '#849ddd'},
-      lightWide: {color: '#6a82c4'},
-      darkWide: {color: '#849ddd'},
+      part: '[data-tag-label]',
+      both: {height: 28, fontSize: 15},
     },
     {sample: 'add-tag', both: {height: 44, marginLeft: -12, paddingLeft: 12}, wide: {height: 34}},
     {
@@ -2688,13 +2684,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontWeight: '535', textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },
-    {sample: 'property-tags', both: {height: 90}, wide: {height: 39}},
-    {
-      sample: 'property-note',
-      part: '.line-clamp-3',
-      both: {fontWeight: '400', textDecorationLine: 'none'},
-      ...paint('color', ACTION),
-    },
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
     {
@@ -3285,12 +3274,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Tags, notes and signs': [
+    {sample: 'property-tags', both: {height: 89.86}, wide: {height: 89.2}},
+    {
+      sample: 'property-note',
+      part: '.line-clamp-3',
+      both: {fontWeight: '400', textDecorationLine: 'none'},
+      ...paint('color', ACTION),
+    },
     {
       sample: 'tag-row',
       part: '[data-tag-label]',
       both: {height: 17, fontSize: 11.5, fontFamily: GEIST, borderRadius: '4.14px'},
       light: {backgroundColor: '#efeced'},
       dark: {backgroundColor: '#272628'},
+      lightWide: {backgroundColor: '#f0eeee'},
+      darkWide: {backgroundColor: '#2c2a2c'},
     },
     {sample: 'tag-details', part: '[data-tag-label]', both: {height: 23, fontSize: 13}},
     {

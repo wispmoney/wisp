@@ -107,7 +107,7 @@ test('a payment with a note, nine tags, a long name and a second amount that is 
           const expected = (await placesOfSigns(plain, 'Groceries')).row;
           expect(await placesOfSigns(signed, 'Groceries'), `${path} at ${width}px`).toEqual({
             row: {
-              ...expected,
+              isCategoryWhole: true,
               height: expect.closeTo(expected.height, 0),
               categoryTop: expect.closeTo(expected.categoryTop, 0),
               categoryLeft: expect.closeTo(expected.categoryLeft, 0),

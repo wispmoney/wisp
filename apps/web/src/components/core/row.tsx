@@ -163,7 +163,12 @@ function drawList({
     className: cn(
       LINE,
       hasSecondLine || cells
-        ? ['grid', cells ? cellColumns : plain, cells && CELLS_ROW, hasSecondLine && NARROW.row]
+        ? [
+            'grid',
+            cells ? cellColumns : plain,
+            cells && CELLS_ROW,
+            hasSecondLine && [NARROW.row, leading && NARROW.besideMark],
+          ]
         : ONE_LINE,
     ),
     children: (
@@ -181,7 +186,7 @@ function drawList({
         <span
           className={cn(
             'flex min-w-0 items-center gap-row-gap',
-            hasSecondLine && [NARROW.text, NARROW.mark],
+            hasSecondLine && [NARROW.text, leading && NARROW.mark],
           )}
         >
           {leading}
