@@ -40,7 +40,7 @@ import {
   readSectionCounts,
   rememberSectionCounts,
 } from '../utils/section-counts';
-import {type HomeSectionKey, latestHeading} from '../utils/section-names';
+import {type HomeSectionKey, inOtherYear, latestHeading} from '../utils/section-names';
 import {BalanceColumn} from './balance-summary';
 import {ByCategory} from './by-category';
 import {ComingUp, UpcomingLink} from './coming-up';
@@ -326,7 +326,7 @@ export function HomeSections({
     coming: counts.dueRoom,
   };
   const headings: Partial<
-    Record<HomeSectionKey, Omit<ComponentProps<typeof HomeSection>, 'part' | 'children'>>
+    Record<HomeSectionKey, Omit<ComponentProps<typeof LoadingSection>, 'part' | 'count'>>
   > = {
     categories: {note: <CountedRange isLoading period={period} />},
     needs: {
@@ -346,6 +346,7 @@ export function HomeSections({
     latest: {
       ...latestHeading(headedTo(latestTo), today),
       action: <AllTransactionsLink search={allTransactions} />,
+      withYear: inOtherYear(latestTo, today),
     },
   };
   const sectionOf = (key: HomeSectionKey) => {

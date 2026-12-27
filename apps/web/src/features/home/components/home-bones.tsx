@@ -5,11 +5,13 @@ import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
 import {TaskRow} from '@/components/core/task-row';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingLabel} from '@/components/shared/loading';
+import {DatedRowBones} from '@/features/transactions/components/dated-row-bones';
 
 import {HOME_SECTIONS, type HomeSectionKey} from '../utils/section-names';
 import {SectionTop, type SectionTopProps} from './section-top';
 
-type SectionBones = SectionTopProps & {count: number; height?: number};
+type Rows = {part: HomeSectionKey; count: number; still?: boolean; withYear?: boolean};
+type SectionBones = SectionTopProps & Rows & {height?: number};
 
 export function ActionBone({children}: {children: ReactNode}) {
   return (
@@ -41,13 +43,7 @@ const ROWS: Record<ListPart, RowWords[]> = {
   latest: PAYMENTS,
 };
 
-const PAYMENT_LINES = PAYMENTS.map((payment): RowWords => ({
-  ...payment,
-  lead: '30 Sep',
-  cells: ['Eating out', 'Example account'],
-}));
-
-function PartRows({part, count, still}: {part: HomeSectionKey; count: number; still?: boolean}) {
+function PartRows({part, count, still, withYear}: Rows) {
   const wide = useWide();
   if (part === 'needs')
     return (
@@ -66,44 +62,32 @@ function PartRows({part, count, still}: {part: HomeSectionKey; count: number; st
         )}
       </BoneGrid>
     );
+  if (part === 'latest' && wide)
+    return <DatedRowBones count={count} still={still} withYear={withYear} />;
   return (
     <RowBones
       count={count}
-      rows={part === 'latest' && wide ? PAYMENT_LINES : ROWS[part]}
+      rows={ROWS[part]}
       look={part === 'standsOut' || part === 'coming' ? 'wrapped' : 'list'}
       still={still}
     />
   );
 }
 
-export function SectionRowBones({
-  part,
-  count,
-  still,
-}: Pick<SectionBones, 'part' | 'count'> & {still?: boolean}) {
+export function SectionRowBones(rows: Rows) {
   return (
     <>
-      {part === 'categories' && (
+      {rows.part === 'categories' && (
         <div className='pt-1 pb-2'>
           <LineBone className='h-share-bar w-full' />
         </div>
       )}
-      <div className='flex grow flex-col [--lead-width:var(--spacing-date)]'>
-        <PartRows part={part} count={count} still={still} />
-      </div>
+      <PartRows {...rows} />
     </>
   );
 }
 
-export function GreyRows({
-  height,
-  ...rows
-}: {
-  part: HomeSectionKey;
-  count: number;
-  height?: number;
-  still?: boolean;
-}) {
+export function GreyRows({height, ...rows}: Rows & {height?: number}) {
   return (
     <div style={height ? {height} : undefined} className='flex flex-col overflow-hidden'>
       <SectionRowBones {...rows} />
@@ -116,7 +100,7 @@ export function HomeBones({label, sections}: {label?: string; sections: SectionB
     <div aria-busy>
       {label && <LoadingLabel>{label}</LoadingLabel>}
       <div aria-hidden className='flex flex-col gap-8'>
-        {sections.map(({part, count, height, action, ...heading}) => (
+        {sections.map(({part, count, height, withYear, action, ...heading}) => (
           <div key={part} data-bones={part}>
             <SectionTop
               part={part}
@@ -124,7 +108,7 @@ export function HomeBones({label, sections}: {label?: string; sections: SectionB
               title={<BoneOver>{heading.title ?? HOME_SECTIONS[part]}</BoneOver>}
               action={part === 'latest' ? <ActionBone>{action}</ActionBone> : action}
             />
-            <GreyRows part={part} count={count} height={height} />
+            <GreyRows part={part} count={count} height={height} withYear={withYear} />
           </div>
         ))}
       </div>

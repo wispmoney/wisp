@@ -55,6 +55,15 @@ export const roomAroundLetters = (mark: Locator) =>
     );
   });
 
+export const cellStarts = (row: Locator) =>
+  row.evaluate((line) =>
+    [...line.children]
+      .map((cell) => cell.getBoundingClientRect())
+      .filter(({width}) => width > 0)
+      .slice(0, -1)
+      .map(({x}) => x),
+  );
+
 export async function gapBetween(above: Locator, below: Locator) {
   const [upper, lower] = await Promise.all([above, below].map(boxOf));
   return lower.y - upper.y - upper.height;

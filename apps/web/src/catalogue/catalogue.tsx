@@ -593,6 +593,17 @@ export function Catalogue() {
                   <SectionHeading title='Up to 10 Jun' note='Nothing that day' />
                 </div>
               ))}
+              <div data-sample='section-heading-note-action' className='max-w-64'>
+                <SectionHeading
+                  title='Up to 10 Jun'
+                  note='Nothing that day'
+                  action={
+                    <Button variant='text' trailingIcon={<ChevronRight />}>
+                      All
+                    </Button>
+                  }
+                />
+              </div>
             </div>
           </Specimen>
           <Specimen state='Bar of shares: whole, up to a day, one share, nothing yet'>
@@ -1836,7 +1847,7 @@ export function Catalogue() {
               />
               <div data-sample='list-end-cells'>
                 <ListEnd
-                  cells
+                  bones={<RowBones count={2} cells />}
                   pages={{...NEXT_PAGES, isFetchingNextPage: true}}
                   loaded={50}
                   total={120}
@@ -1979,6 +1990,14 @@ export function Catalogue() {
         <Specimen state='Of rows with a date and cells from 1000 px'>
           <div data-sample='bones-dated'>
             <RowBones count={2} rows={DATED_BONES} />
+          </div>
+        </Specimen>
+        <Specimen state='The same without an account'>
+          <div data-sample='bones-dated-one'>
+            <RowBones
+              count={2}
+              rows={DATED_BONES.map((row) => ({...row, cells: ['Groceries', undefined]}))}
+            />
           </div>
         </Specimen>
         <Specimen state='Of rows with one line'>

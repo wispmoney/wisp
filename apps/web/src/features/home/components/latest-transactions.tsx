@@ -9,6 +9,7 @@ import {useWide} from '@/components/core/use-wide';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {TransactionRow} from '@/features/transactions/components/transaction-row';
 import {useListedAmounts} from '@/features/transactions/hooks/use-listed-amounts';
+import {leadRoom} from '@/features/transactions/utils/lead-room';
 import {useOpenerLinks} from '@/hooks/use-opener';
 
 import {NOTHING_THAT_DAY, inOtherYear, latestHeading} from '../utils/section-names';
@@ -83,13 +84,7 @@ function TransactionLines({
   const {items, longest} = useListedAmounts(transactions);
   const hasYears = transactions.some(({date}) => inOtherYear(date, today));
   return (
-    <FigureRoom
-      as='column'
-      longest={longest}
-      className={
-        hasYears ? '[--lead-width:var(--spacing-date-year)]' : '[--lead-width:var(--spacing-date)]'
-      }
-    >
+    <FigureRoom as='column' longest={longest} className={leadRoom(hasYears)}>
       <RowList>
         {items.map(({transaction, account, isAccountAwaited, second}) => (
           <TransactionRow

@@ -1185,6 +1185,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 66.76},
     },
     {
+      sample: 'section-heading-note-action',
+      part: ':scope > div',
+      both: {height: 68.2},
+      wide: {height: 66.76},
+    },
+    {sample: 'section-heading-note-action', part: 'div:has(> div > h2) + span', both: {height: 46}},
+    {
       sample: 'share-bar',
       part: ':scope > div',
       both: {height: 10},
@@ -1375,6 +1382,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Loading: [
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated', both: {height: 128}, wide: {height: 102}},
+    {sample: 'bones-dated-one', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-line', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones-over',

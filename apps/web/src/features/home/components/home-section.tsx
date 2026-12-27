@@ -30,14 +30,15 @@ export function LoadingSection({
   count,
   height,
   still = false,
+  withYear,
   ...heading
-}: SectionProps & {count: number; height?: number; still?: boolean}) {
+}: SectionProps & {count: number; height?: number; still?: boolean; withYear?: boolean}) {
   if (count === 0) return null;
   return (
     <HomeSection part={part} {...heading}>
       <div aria-busy={!still || undefined}>
         {!still && <LoadingLabel>{`Loading ${HOME_SECTIONS[part].toLowerCase()}`}</LoadingLabel>}
-        <GreyRows part={part} count={count} height={height} still={still} />
+        <GreyRows part={part} count={count} height={height} still={still} withYear={withYear} />
       </div>
     </HomeSection>
   );

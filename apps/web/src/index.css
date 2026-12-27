@@ -752,8 +752,10 @@
   --spacing-meta: 47px;
   --spacing-summary: calc(var(--text-meta) * var(--text-meta--line-height));
   --spacing-summary-rows: calc(2 * var(--spacing-summary));
-  --spacing-date: 3.65em;
-  --spacing-date-year: 6.3em;
+  --spacing-date: calc(3.65 * var(--text-date));
+  --spacing-date-year: calc(6.3 * var(--text-date));
+  --spacing-category-room: calc(var(--spacing-cell-mark) + 7px + 9.4 * var(--text-cell));
+  --spacing-account-room: max(4.75rem, 14cqi);
   --spacing-cell-mark: 23px;
   --spacing-cell-glyph: 14px;
   --spacing-identity-mark: 53px;
@@ -1032,6 +1034,24 @@
 
 @utility figure-column {
   --figure-column: calc(var(--figure-ems) * var(--text-amount));
+}
+
+@utility dated-columns {
+  --amount-column: max(var(--amount-room), var(--figure-column, 0px));
+  --names-room: calc(
+    100cqi - var(--lead-width, 0px) - var(--amount-column) - var(--spacing-mark) - 4 *
+      var(--spacing-row-gap)
+  );
+  --category-column: min(var(--spacing-category-room), var(--names-room) - 2rem);
+  --account-column: clamp(
+    0px,
+    (
+        var(--names-room) - var(--spacing-row-gap) - var(--spacing-title-room) -
+          var(--spacing-category-room) - var(--spacing-account-room)
+      ) *
+      999,
+    var(--spacing-account-room)
+  );
 }
 
 @utility mark-tone {

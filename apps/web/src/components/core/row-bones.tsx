@@ -37,7 +37,7 @@ export type RowWords = {
   detail?: string;
   value?: string;
   lead?: string;
-  cells?: [string, string];
+  cells?: [string, string | undefined];
 };
 
 const USUAL: RowWords[] = [
@@ -98,7 +98,7 @@ export function RowBones({
                   <LineBone className='size-cell-mark' />
                   <span>{wordsOf(inCells[0])}</span>
                 </Fragment>,
-                <span key='second'>{wordsOf(inCells[1])}</span>,
+                inCells[1] && <span key='second'>{wordsOf(inCells[1])}</span>,
               ]
             }
             icon={value === undefined && <LineBone className='size-4.25' />}

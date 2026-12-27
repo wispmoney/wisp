@@ -151,7 +151,10 @@ function drawList({
   titleRef,
   hidesSecondValue = false,
 }: Drawing): Drawn {
-  const {plain, cells: cellColumns} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
+  const {plain} = lead === undefined ? COLUMNS : LEAD_COLUMNS;
+  const hasSecondCell = lead === undefined || Boolean(cells?.[1]);
+  const cellColumns =
+    lead === undefined ? COLUMNS.cells : LEAD_COLUMNS[hasSecondCell ? 'cells' : 'cell'];
   const amount = value !== undefined && (
     <span
       data-value
@@ -208,15 +211,17 @@ function drawList({
         {cells && (
           <>
             <span className={cn(CELL, '[&>span]:truncate')}>{cells[0]}</span>
-            <span
-              className={cn(
-                CELL,
-                '[&>span]:line-clamp-2 [&>span]:wrap-anywhere',
-                lead === undefined && 'wide:hidden roomy:flex',
-              )}
-            >
-              {cells[1]}
-            </span>
+            {hasSecondCell && (
+              <span
+                className={cn(
+                  CELL,
+                  '[&>span]:line-clamp-2 [&>span]:wrap-anywhere',
+                  lead === undefined ? 'wide:hidden roomy:flex' : 'overflow-hidden',
+                )}
+              >
+                {cells[1]}
+              </span>
+            )}
           </>
         )}
         {secondValue ? (

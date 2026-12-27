@@ -25,6 +25,7 @@ import {
   bandAcross,
   boxOf,
   brokenAmounts,
+  cellStarts,
   expectNoHorizontalOverflow,
   expectTheme,
   layoutShifts,
@@ -54,6 +55,37 @@ const placesOf = async (page: Page) => {
   );
   return [...new Set(places.map((place) => JSON.stringify(place)))];
 };
+
+for (const width of [1000, 1440])
+  for (const accounts of [1, 2])
+    test(`at ${width}px, with ${accounts === 1 ? 'one account' : 'two accounts'}, a list sorted by amount has ${accounts === 1 ? 'no room kept for an account' : 'a place for each account'}, and its grey rows stand in the same columns`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await bankData({
+        accounts: ['Example Current', 'Example Savings']
+          .slice(0, accounts)
+          .map((alias) => ({alias, transactions: [shopRow(0, '2026-11-10')]})),
+      });
+      await page.goto(BY_AMOUNT);
+      const row = page.locator('[data-transaction-row]').first();
+      await expect(row).toBeVisible();
+      const loaded = await cellStarts(row);
+      expect(loaded).toHaveLength(accounts === 1 ? 3 : 4);
+      await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+      const release = await holdRequests(page, '**/bank-transactions?**');
+      try {
+        await page.reload();
+        const line = page.locator('[data-bone-row] > div').first();
+        await expect(line).toBeVisible();
+        expect(layoutShifts(loaded, await cellStarts(line))).toEqual([]);
+      } finally {
+        release();
+      }
+      await expect(row).toBeVisible();
+      expect(layoutShifts(loaded, await cellStarts(row))).toEqual([]);
+    });
 
 for (const width of [1440, 390])
   test(`at ${width}px a search and every filter keep the day headings and each row’s icon and name in place, and so does removing them`, async ({

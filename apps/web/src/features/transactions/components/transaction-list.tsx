@@ -6,6 +6,7 @@ import {GroupHeading} from '@/components/core/group-heading';
 import {cn} from '@/utils/cn';
 
 import {type ListedTransaction, useListedAmounts} from '../hooks/use-listed-amounts';
+import {leadRoom} from '../utils/lead-room';
 import {dayName, dayTitle, signedAmount} from '../utils/lines';
 import {type RowPicking, TransactionRow} from './transaction-row';
 
@@ -58,12 +59,7 @@ export function TransactionList({
         as='column'
         longest={longest}
         data-testid='bank-transaction-ledger'
-        className={cn(
-          withYear
-            ? '[--lead-width:var(--spacing-date-year)]'
-            : '[--lead-width:var(--spacing-date)]',
-          clearOfBar,
-        )}
+        className={cn(leadRoom(withYear), clearOfBar)}
       >
         <ul aria-label='Transactions' className={LIST}>
           {items.map(row)}
