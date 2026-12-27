@@ -10,6 +10,8 @@ import {
 import {CHART_TOUCH_AREA, useChartTouch} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
+import {usePointing} from './use-pointing';
+
 export type ReadingAreaProps = {[data: `data-${string}`]: string | undefined} & {
   ref?: RefObject<HTMLDivElement | null>;
   label: string;
@@ -18,6 +20,7 @@ export type ReadingAreaProps = {[data: `data-${string}`]: string | undefined} & 
   at: number;
   isPicked: boolean;
   onPick: (index: number | null) => void;
+  onPoint: (index: number | null) => void;
   onSettle?: () => void;
   onOpen?: () => void;
 };
@@ -40,24 +43,28 @@ export function ReadingArea({
   indexAt,
   pageStep,
   onPick,
+  onPoint,
   onSettle,
   onOpen,
   children,
   ...data
 }: AreaProps) {
   const descriptionId = useId();
-  const pick = (area: HTMLElement | null, clientX: number) => {
-    const box = area!.getBoundingClientRect();
-    onPick(indexAt(Math.min(1, Math.max(0, (clientX - box.left) / box.width))));
+  const indexUnder = (area: HTMLElement, clientX: number) => {
+    const box = area.getBoundingClientRect();
+    return indexAt(Math.min(1, Math.max(0, (clientX - box.left) / box.width)));
   };
+  const pick = (area: HTMLElement | null, clientX: number) => onPick(indexUnder(area!, clientX));
+  const {point, leave, stop} = usePointing({count, indexUnder, onPoint});
   const {ref: plot, handlers} = useChartTouch({show: pick});
   useImperativeHandle(ref, () => plot.current!);
-  const onMouseDrag = (event: PointerEvent<HTMLDivElement>) => {
+  const onMouse = (event: PointerEvent<HTMLDivElement>) => {
     const {currentTarget, pointerId, pointerType} = event;
     if (pointerType !== 'mouse') return;
     if (event.type === 'pointerdown' && event.button === 0)
       currentTarget.setPointerCapture(pointerId);
-    if (currentTarget.hasPointerCapture(pointerId)) pick(currentTarget, event.clientX);
+    if (currentTarget.hasPointerCapture(pointerId)) return pick(currentTarget, event.clientX);
+    if (event.type === 'pointermove') point(event);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter') return onOpen?.();
@@ -94,8 +101,12 @@ export function ReadingArea({
         className={cn(CHART_TOUCH_AREA, 'relative cursor-crosshair outline-none')}
         {...data}
         {...handlers}
-        onPointerDown={onMouseDrag}
-        onPointerMove={onMouseDrag}
+        onPointerDown={(event) => {
+          stop();
+          onMouse(event);
+        }}
+        onPointerMove={onMouse}
+        onPointerLeave={leave}
         onPointerUp={onSettle}
         onLostPointerCapture={(event) => {
           handlers.onLostPointerCapture(event);

@@ -97,7 +97,7 @@ export function MerchantDetails({
           className='flex flex-col'
           onClickCapture={onPressTransaction ? undefined : leave}
         >
-          <MerchantTotal merchant={merchant} picked={periods.picked} />
+          <MerchantTotal merchant={merchant} read={periods.read} />
           {facts.length > 0 && (
             <PropertyGroup data-facts=''>
               {facts.map(({label, value, longest, isIncome}) => (
@@ -142,13 +142,13 @@ function FactValue({isIncome = false, children}: {isIncome?: boolean; children: 
 
 function MerchantTotal({
   merchant,
-  picked,
+  read,
 }: {
   merchant: MerchantGroup;
-  picked: MerchantPeriodsRead['picked'];
+  read: MerchantPeriodsRead['read'];
 }) {
   const total = merchantTotal(merchant);
-  const {text, isIncome} = picked ?? total;
+  const {text, isIncome} = read ?? total;
   const {baseCurrency, paid, received} = merchant;
   const longest = longestOf(
     [
@@ -169,10 +169,10 @@ function MerchantTotal({
       }
     >
       <HoldRoom as='text' room={[total.caption]}>
-        {picked ? `${picked.verb} · ${picked.name}` : total.caption}
+        {read ? `${read.verb} · ${read.name}` : total.caption}
       </HoldRoom>
       <HoldRoom as='text' room={[total.scope]}>
-        {picked ? 'All accounts' : total.scope}
+        {read ? 'All accounts' : total.scope}
       </HoldRoom>
     </SteadyIdentity>
   );

@@ -77,10 +77,10 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions").
-- Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them. One that can't be used now keeps its place and focus, greyed out, such as Reset in Filters. Icon buttons have a soft fill and a spoken name.
+- Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them. One that can't be used now keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
-- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
-- The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
+- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
+- The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are plain ink.
 
@@ -97,7 +97,7 @@ A round mark starts a row and only decorates. One shared part draws each kind.
 A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row, like a category page's category.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line; only that row grows.
-- A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview, as on Home, ends in a link. Back returns to the same place.
+- A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
 - Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip.
@@ -108,7 +108,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 ## Charts
 
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
-- Dragging along a chart reads it; on Home, the period's figures follow. A separate action opens its transactions. The page scrolls under the finger. Arrow keys, Home and End read it.
+- Pointing at a chart, dragging along it, arrow keys, Home and End read it. When the mouse leaves, the pressed day returns, or the latest. The reading's own figures follow the mouse, also a headline amount; sections with their own heading wait for a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.
 - A balance's axis holds zero only when near it.

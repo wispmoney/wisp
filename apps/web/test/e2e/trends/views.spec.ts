@@ -146,6 +146,14 @@ test('a running month leads with what came in and went out, and says what is lef
     '5 November, -€1,200.00 left over',
   );
 
+  const {x, y, height} = await boxOf(leftOver.chart);
+  await page.mouse.move(x + 1, y + height / 2);
+  await expect(leftOver.label).toHaveText('Left over so far, to 1 Nov');
+  await expect(leftOver.figureLink).toBeVisible();
+  await leftOver.label.hover();
+  await expect(leftOver.label).toHaveText('To 5 Nov');
+  await expect(leftOver.figureLink).toHaveCount(0);
+
   await leftOver.chart.press('ArrowLeft');
   await expect(leftOver.label).toHaveText('Left over so far, to 4 Nov');
   await expect(leftOver.amount).toHaveText('-€1,200.00');

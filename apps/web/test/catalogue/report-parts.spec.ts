@@ -49,6 +49,14 @@ const labelFaults = (page: Page) =>
     }),
   );
 
+const placesIn = (part: Locator) =>
+  part.evaluate((element) =>
+    [...element.querySelectorAll('[role="slider"], button')].map((one) => {
+      const {x, y, width, height} = one.getBoundingClientRect();
+      return [x, y, width, height].map(Math.round).join();
+    }),
+  );
+
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 test.describe('reading a chart', () => {
@@ -59,13 +67,7 @@ test.describe('reading a chart', () => {
     const part = bars(page, 'Every state');
     const chart = slider(part);
     const reading = part.locator('[data-chart-reading]');
-    const places = () =>
-      part.evaluate((element) =>
-        [...element.querySelectorAll('[role="slider"], button')].map((one) => {
-          const {x, y, width, height} = one.getBoundingClientRect();
-          return [x, y, width, height].map(Math.round).join();
-        }),
-      );
+    const places = () => placesIn(part);
     const at = await inside(chart);
     const requests: string[] = [];
     page.on('request', (request) => {
@@ -128,6 +130,92 @@ test.describe('reading a chart', () => {
       'href',
       /\/transactions$/,
     );
+  });
+
+  for (const {kind, section, partOf, shownIn, first, pressed, before, latest} of [
+    {
+      kind: 'bars',
+      section: 'period-bars',
+      partOf: (page: Page) => bars(page, 'Every state'),
+      shownIn: '[data-chart-reading]',
+      first: 'April 2026',
+      pressed: 'June 2026',
+      before: 'May 2026',
+      latest: 'October 2026',
+    },
+    {
+      kind: 'line',
+      section: 'line-chart',
+      partOf: (page: Page) => line(page, 'Balance crossing zero'),
+      shownIn: '[data-chart-pin]',
+      first: '1 Oct',
+      pressed: '12 Oct',
+      before: '11 Oct',
+      latest: '31 Oct',
+    },
+  ])
+    test(`${kind}: pointing with the mouse reads, and leaving, a key, scrolling or another window goes back to the pressed one`, async ({
+      page,
+    }) => {
+      await openCatalogue(page, {sections: [section]});
+      const part = partOf(page);
+      const chart = slider(part);
+      const reading = part.locator(shownIn);
+      const at = await inside(chart);
+      const point = (share: number) => page.mouse.move(at(share).x, at(share).y);
+      const leave = async () => page.mouse.move(at(0.5).x, (await boxOf(chart)).y - 12);
+      const requests: string[] = [];
+      page.on('request', (request) => requests.push(request.url()));
+      const places = await placesIn(part);
+
+      await point(0.01);
+      await expect(reading).toContainText(first);
+      await expect(chart).toHaveAttribute('aria-valuetext', new RegExp(`^${latest}`));
+      await leave();
+      await expect(reading).toContainText(latest);
+
+      await page.mouse.click(at(0.36).x, at(0.36).y);
+      await expect(reading).toContainText(pressed);
+      await point(0.01);
+      await expect(reading).toContainText(first);
+      expect(await placesIn(part)).toEqual(places);
+      await leave();
+      await expect(reading).toContainText(pressed);
+      expect(requests).toEqual([]);
+
+      await point(0.01);
+      await expect(reading).toContainText(first);
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await expect(reading).toContainText(pressed);
+      await point(0.015);
+      await expect(reading).toContainText(first);
+      await chart.press('ArrowLeft');
+      await expect(reading).toContainText(before);
+
+      await point(0.9);
+      await expect(reading).not.toContainText(before);
+      await page.mouse.wheel(0, 40);
+      await expect(reading).toContainText(before);
+    });
+
+  test('a pen held over a chart reads nothing until it touches it', async ({page}) => {
+    await openCatalogue(page, {sections: ['period-bars']});
+    const part = bars(page, 'Every state');
+    const at = await inside(slider(part));
+    const reading = part.locator('[data-chart-reading]');
+    const pen = {pointerType: 'pen', pointerId: 7, isPrimary: true, clientX: at(0.01).x};
+    const shown = () =>
+      reading.evaluate(
+        (element) =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(element.textContent))),
+          ),
+      );
+    await slider(part).dispatchEvent('pointermove', pen);
+    expect(await shown()).toContain('October 2026');
+    await slider(part).dispatchEvent('pointerdown', pen);
+    await slider(part).dispatchEvent('pointerup', pen);
+    expect(await shown()).toContain('April 2026');
   });
 
   test('keys walk a line day by day or a week at a time, past days without data', async ({

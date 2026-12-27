@@ -22,6 +22,7 @@ export function useMerchantPeriods(
 ) {
   const [interval, setInterval] = useState(first.interval);
   const [pickedStart, setPickedStart] = useState(first.picked);
+  const [pointed, setPointed] = useState<number | null>(null);
   const today = useLocalDate();
   const wide = useWide();
   const accepted = useFiguresCurrencyAccepted();
@@ -33,6 +34,7 @@ export function useMerchantPeriods(
     query.data && accepted(query.data.baseCurrency) ? query.data.periods.slice(-count) : undefined;
   const picked = periods?.find(({start}) => start === pickedStart);
   const bars = merchant && periods && periodBars(merchant, periods, interval, today);
+  const read = pointed === null ? picked : periods?.[pointed];
   const at = bars?.findIndex(({key}) => key === pickedStart) ?? -1;
   return {
     isShown,
@@ -43,7 +45,10 @@ export function useMerchantPeriods(
     failure,
     isEmpty: periods?.every((period) => period.count === 0) ?? false,
     at: at < 0 ? Math.max(0, (bars?.length ?? 0) - 1) : at,
-    picked: merchant && picked && {...periodTotal(merchant, picked), name: bars![at].name},
+    isPicked: picked !== undefined,
+    read: merchant &&
+      read && {...periodTotal(merchant, read), name: bars![periods!.indexOf(read)].name},
+    point: setPointed,
     pick: (index: number | null) =>
       setPickedStart(index === null ? null : (periods?.[index]?.start ?? null)),
     change: (next: MerchantInterval) => {

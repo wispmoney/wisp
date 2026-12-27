@@ -1,6 +1,6 @@
 import type {ReportScope, ScopedSpendingPace} from '@wisp/contracts';
 import {TrendingDown, TrendingUp} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {type ReactNode, useMemo} from 'react';
 
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
@@ -61,10 +61,15 @@ export function DeltaRoom({
     ...room.flatMap((of) => newAccountsOf(of, against.value)),
   ]);
   const nines = ninesOver(comparedCents(room));
-  const counted = room.flatMap((of) => {
-    const {counted, comparison} = spendingDays(of, {against: against.value, today});
-    return counted ? [{...counted, uncompared: uncomparedIn(comparison, of.scope, names)}] : [];
-  });
+  const {value} = against;
+  const counted = useMemo(
+    () =>
+      room.flatMap((of) => {
+        const {counted, comparison} = spendingDays(of, {against: value, today});
+        return counted ? [{...counted, uncompared: uncomparedIn(comparison, of.scope, names)}] : [];
+      }),
+    [room, value, today, names],
+  );
   const upTo = (cents: number): Compared => ({compared: cents, through: 2 * cents});
   const tooLittle: Compared = {compared: null, through: 0, uncompared: 'too-little-history'};
   const roomNamed = (name: string, title = name) => ({

@@ -96,7 +96,9 @@ export function RecurringSeriesDetail({
   }, [pressedRef]);
   const [picked, setPicked] = useState<number | null>(null);
   const charted = pointsShown(series, payments.query.data && points);
-  const point = picked === null ? undefined : points[picked];
+  const [pointed, setPointed] = useState<number | null>(null);
+  const read = pointed ?? picked;
+  const point = read === null ? undefined : points[read];
   const figure = (cents: number) => signed(series, centsMoney(cents, series.currency));
   const usual = signed(series, formatAmount(series));
   const longest = longestOf(
@@ -146,6 +148,7 @@ export function RecurringSeriesDetail({
               points={points}
               picked={picked}
               onPick={setPicked}
+              onPoint={setPointed}
               onTable={onTable}
             />
           )}
