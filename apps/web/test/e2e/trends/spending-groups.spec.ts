@@ -217,7 +217,8 @@ test('a merchant’s details scroll in the panel while the chart beside them sta
   await expect(transactions).toBeVisible();
   const {chart} = spent(page);
   const chartBefore = await boxOf(chart);
-  await details.getByRole('group', {name: 'Merchant', exact: true}).hover();
+  const panel = await boxOf(details);
+  await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
   await page.mouse.wheel(0, 2000);
   await expect(transactions).toBeInViewport({ratio: 0.5});
   expect(await boxOf(chart)).toEqual(chartBefore);

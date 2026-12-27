@@ -1,7 +1,6 @@
-import {type ReactNode, useState} from 'react';
+import type {ReactNode} from 'react';
 
-import {GroupTop} from '@/components/core/group-top';
-import {PageColumns, PageFrame, TitleRow} from '@/components/core/page-columns';
+import {PageColumns, PageFrame, UnderTitleRow} from '@/components/core/page-columns';
 import {type PanelPlace, SidePlace} from '@/components/core/side-place';
 import {useWide} from '@/components/core/use-wide';
 
@@ -19,18 +18,12 @@ export function UpcomingFrame({
   children: ReactNode;
 }) {
   const wide = useWide();
-  const [titleRow, setTitleRow] = useState<HTMLElement | null>(null);
   const heading = <UpcomingTitle {...title} />;
   return (
     <div className='wide:overflow-x-clip'>
       <PageFrame className='mb-6 wide:w-screen' phoneRow={!wide && heading}>
         <PageColumns
-          main={
-            <>
-              {wide && <TitleRow ref={setTitleRow}>{heading}</TitleRow>}
-              <GroupTop below={titleRow}>{children}</GroupTop>
-            </>
-          }
+          main={<UnderTitleRow title={heading}>{children}</UnderTitleRow>}
           side={
             wide && panel && (side || panel.isOpen) ? <SidePlace list={side} panel={panel} /> : side
           }

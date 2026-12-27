@@ -118,15 +118,12 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     .getAttribute('href');
   for (const [link, href] of [
     [home(page).balance.getByRole('link', {name: /^Total balance/}), '/accounts'],
-    [
-      standsOut.getByRole('link', {name: /^Shopping is/}),
-      '/trends/categories/SHOPPING?period=month',
-    ],
+    [standsOut.getByRole('link', {name: /^Shopping is/}), '/trends/categories/SHOPPING?span=month'],
     [standsOut.getByRole('link', {name: /^Example Mobile went up/}), series],
     [standsOut.getByRole('link', {name: /^New recurring payment/}), series],
     [
       byCategory.getByRole('link', {name: /^Shopping/}),
-      '/trends/categories/SHOPPING?period=2026-11',
+      '/trends/categories/SHOPPING?period=2026-11-01',
     ],
     [coming.getByRole('link', {name: /^Example Energy Late/}), series],
     [coming.getByRole('link', {name: /^Example Mobile/}), mobile!],

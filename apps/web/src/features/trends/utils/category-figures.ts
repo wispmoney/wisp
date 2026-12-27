@@ -1,79 +1,121 @@
-import type {ScopedBankTransactionBreakdownPeriod} from '@wisp/contracts';
+import type {ReportScope, ScopedBankTransactionBreakdown} from '@wisp/contracts';
+import {format, parseISO} from 'date-fns';
 
+import type {BarState} from '@/components/charts/period-bar';
+import {type DayRange, daysIn, periodAround} from '@/features/banking/utils/report-period';
+import {type Calendar, type ShownPeriod, shownPeriod} from '@/features/banking/utils/shown-period';
+import {datedRangeLabel} from '@/utils/day-labels';
 import {toCents} from '@/utils/money';
-import {formatMonth} from '@/utils/month';
 
-const MONTH_BARS = 24;
+import type {CategoryPeriod} from './category-periods';
+
+const MOST_MONTH_BARS = 24;
+const LONGEST_MONTH = 31;
+
+type Months = Pick<ScopedBankTransactionBreakdown, 'periods' | 'scope'>;
 
 export type CategoryBar = {
-  unit: 'month' | 'year';
   key: string;
   tick: string;
   name: string;
+  state: BarState | 'no-data';
   cents: number;
-  known: boolean;
-  complete: boolean;
-  href: string;
+  period: ShownPeriod;
 };
 
-export function categoryBars(
-  periods: Pick<ScopedBankTransactionBreakdownPeriod, 'start' | 'complete' | 'total' | 'parts'>[],
+export type CategoryFigures = {
+  from: string;
+  total: number;
+  average: number | null;
+  by: 'month' | 'year';
+  bars: CategoryBar[];
+  isPartUncounted: boolean;
+};
+
+const sumOf = (months: {cents: number}[]) => months.reduce((sum, {cents}) => sum + cents, 0);
+
+type Month = {
+  start: string;
+  end: string;
+  whole: DayRange;
+  isKnown: boolean;
+  isComplete: boolean;
+  cents: number;
+};
+
+function monthState(
+  {start, end, whole, isKnown, isComplete}: Month,
+  {through, missingDays}: ReportScope,
+  today: string,
+): CategoryBar['state'] {
+  if (!isKnown) return 'no-data';
+  if (isComplete) return 'complete';
+  if (end >= today || through === null || end > through) return 'so-far';
+  const isChosenPart = start !== whole.from || end !== whole.to;
+  const hasGap = missingDays.some(({from, to}) => from <= end && start <= to);
+  return isChosenPart && !hasGap ? 'complete' : 'partly-covered';
+}
+
+function stateTogether(states: CategoryBar['state'][]): CategoryBar['state'] {
+  if (new Set(states).size === 1) return states[0];
+  return states.includes('so-far') ? 'so-far' : 'partly-covered';
+}
+
+export function mayHaveBars({start, end}: Pick<CategoryPeriod, 'start' | 'end'>) {
+  return daysIn({from: start, to: end}) > LONGEST_MONTH;
+}
+
+export function categoryFigures(
+  {periods, scope}: Months,
   category: string,
-  from: string,
-  to: string,
-  links: {monthHref: (month: string) => string; yearHref: (year: string) => string},
-) {
+  period: CategoryPeriod,
+  {today, startDay}: Calendar,
+): CategoryFigures {
+  const calendar = {today, startDay};
+  const firstKnown = periods.findIndex(({total}) => total !== null);
   const months = periods
-    .filter((period) => period.start.slice(0, 7) >= from && period.start.slice(0, 7) <= to)
-    .map((period) => ({
-      month: period.start.slice(0, 7),
-      known: period.total !== null,
-      complete: period.complete,
-      cents: toCents(period.parts.find((part) => part.key === category)?.amount ?? '0'),
-    }));
-  const total = months.reduce((sum, point) => sum + point.cents, 0);
-  const complete = months.filter((point) => point.complete);
-  const average =
-    complete.length < 2
-      ? null
-      : Math.round(complete.reduce((sum, point) => sum + point.cents, 0) / complete.length);
-  if (months.length <= MONTH_BARS)
-    return {
-      total,
-      average,
-      unit: 'month' as const,
-      bars: months.map((point): CategoryBar => ({
-        unit: 'month',
-        key: point.month,
-        tick: formatMonth(point.month, 'MMM'),
-        name: formatMonth(point.month),
-        cents: point.cents,
-        known: point.known,
-        complete: point.complete,
-        href: links.monthHref(point.month),
-      })),
-    };
-  const years = new Map<string, {cents: number; months: typeof months}>();
-  for (const point of months) {
-    const year = point.month.slice(0, 4);
-    const row = years.get(year) ?? {cents: 0, months: []};
-    row.cents += point.cents;
-    row.months.push(point);
-    years.set(year, row);
+    .slice(period.opened ? 0 : Math.max(0, firstKnown))
+    .filter(({start}) => start <= period.end)
+    .map(({start, complete, total, parts, excluded}) => {
+      const whole = periodAround('month', start, startDay);
+      return {
+        start,
+        end: whole.to < period.end ? whole.to : period.end,
+        isKnown: total !== null,
+        whole,
+        isComplete: complete,
+        cents: toCents(parts.find(({key}) => key === category)?.amount ?? '0'),
+        isPartUncounted: excluded.missingBaseAmount > 0,
+      };
+    });
+  const complete = months.filter(({isComplete}) => isComplete);
+  const by = months.length > MOST_MONTH_BARS ? 'year' : 'month';
+  const groups = new Map<string, typeof months>();
+  for (const month of months) {
+    const {start} = shownPeriod({interval: by, period: month.start}, calendar);
+    groups.set(start, [...(groups.get(start) ?? []), month]);
   }
+  const bars = [...groups].map(([key, inBar]): CategoryBar => {
+    const {start} = inBar[0];
+    const {end} = inBar[inBar.length - 1];
+    const shown = shownPeriod({interval: by, period: key}, calendar);
+    const state = stateTogether(inBar.map((month) => monthState(month, scope, today)));
+    const isClipped = start !== shown.start || (end !== shown.end && state !== 'so-far');
+    return {
+      key,
+      tick: format(parseISO(key), by === 'year' ? 'yyyy' : 'MMM'),
+      name: isClipped ? datedRangeLabel(start, end, today) : shown.name,
+      state,
+      cents: sumOf(inBar),
+      period: shown,
+    };
+  });
   return {
-    total,
-    average,
-    unit: 'year' as const,
-    bars: [...years.entries()].map(([year, row]): CategoryBar => ({
-      unit: 'year',
-      key: year,
-      tick: year,
-      name: year,
-      cents: row.cents,
-      known: row.months.some((point) => point.known),
-      complete: row.months.length === 12 && row.months.every((point) => point.complete),
-      href: links.yearHref(year),
-    })),
+    from: months[0]?.start ?? period.start,
+    total: sumOf(months),
+    average: complete.length < 2 ? null : Math.round(sumOf(complete) / complete.length),
+    by,
+    bars: mayHaveBars(period) && bars.length > 1 ? bars : [],
+    isPartUncounted: months.some((month) => month.isPartUncounted),
   };
 }
