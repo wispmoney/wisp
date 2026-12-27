@@ -14,10 +14,16 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames, reopenTab} from '../../utils/bank-refresh';
 import {runClock} from '../../utils/clock';
-import {boxOf, expectNoHorizontalOverflow, setTextSize, visibleText} from '../../utils/layout';
+import {
+  boxOf,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  setTextSize,
+  visibleText,
+} from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
-import {SAVED_DATA_KEY} from '../../utils/saved-data';
+import {flushPersistence} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CONNECTIONS = `${API_URL}/bank-connections`;
@@ -413,14 +419,13 @@ test.describe('What a page says before it has data', () => {
     page,
     bankData,
   }) => {
-    await page.clock.setFixedTime(HOME_NOW);
+    await page.clock.install({time: HOME_NOW});
     await bankData(homeBankData());
     await page.goto('/transactions');
     const row = transactionList(page).rows.first();
     await expect(row).toBeVisible();
-    await expect
-      .poll(() => page.evaluate((key) => localStorage.getItem(key), SAVED_DATA_KEY))
-      .toContain('reporting-currency');
+    await expectLoaded(page.getByRole('main'));
+    await flushPersistence(page);
     const settings = await holdRequests(page, SETTINGS);
     try {
       await page.reload();
