@@ -445,7 +445,7 @@ export function HomeSections({
         wide && (
           <HomeStack sweeps={recalculating}>
             <BalanceColumn
-              recalculating={recalculating}
+              isAwaited={recalculating}
               connections={known ? connections : undefined}
               failure={failure}
               now={now}

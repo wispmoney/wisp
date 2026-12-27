@@ -45,7 +45,7 @@ export function HomePage() {
   const {bankConnections} = useGetAllBankConnections();
   const start = useHomeStart();
   const banks = bankConnections?.filter(isConnectedBank);
-  const isArrivingFirst = banks !== undefined && banks.length > 0 && banks.every(isArriving);
+  const isArrivingFirst = banks?.some(isArriving) && banks.every(isArriving);
   useForgetSectionLayout();
   return (
     <PageFrame
@@ -53,8 +53,8 @@ export function HomePage() {
       phoneRow={
         <>
           <BalanceButton
-            connections={isArrivingFirst ? undefined : banks}
-            recalculating={start.settings?.recalculating}
+            connections={banks}
+            isAwaited={start.settings?.recalculating || isArrivingFirst}
             failure={wide || start.connections ? undefined : start.failure}
             now={now}
           />

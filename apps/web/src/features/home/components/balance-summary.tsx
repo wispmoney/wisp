@@ -35,7 +35,7 @@ import {useRememberedRoom} from '../hooks/use-remembered-room';
 import {accountRowCount, rememberSectionCounts} from '../utils/section-counts';
 
 type BalanceProps = {
-  recalculating?: boolean;
+  isAwaited?: boolean;
   connections: BankConnection[] | undefined;
   failure: Failure | undefined;
   now: number;
@@ -53,7 +53,7 @@ function BalanceTotal({balance}: {balance: ReturnType<typeof useBalance>}) {
   return balance.total ? <SmallCents {...balance.total} /> : '—';
 }
 
-function useBalance({connections, now, recalculating}: Omit<BalanceProps, 'failure'>) {
+function useBalance({connections, now, isAwaited}: Omit<BalanceProps, 'failure'>) {
   const bankSync = useBankSync();
   if (!connections) return undefined;
   const {total, groups} = groupAccounts(connections, now, bankSync);
@@ -61,7 +61,7 @@ function useBalance({connections, now, recalculating}: Omit<BalanceProps, 'failu
     accounts.map((entry) => ({...entry, bank: {name, connection}})),
   );
   return {
-    total: total ?? (recalculating ? undefined : null),
+    total: total ?? (isAwaited ? undefined : null),
     accounts,
     day: balanceDays(connections)?.oldest,
   };
@@ -116,7 +116,7 @@ function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
             <WordBone className='w-24' />
           )}
         </small>
-        <strong className='flex text-ink'>
+        <strong data-sweeps={read.isAwaited || undefined} className='flex text-ink'>
           <Figure size='portfolio' longest={total}>
             <BalanceTotal balance={balance} />
           </Figure>
@@ -133,10 +133,10 @@ export function BalanceColumn({
   connections,
   failure,
   now,
-  recalculating,
+  isAwaited,
   accounts,
 }: BalanceProps & {accounts: AccountsRoom}) {
-  const balance = useBalance({connections, now, recalculating});
+  const balance = useBalance({connections, now, isAwaited});
   return (
     <section
       aria-label='Total balance'

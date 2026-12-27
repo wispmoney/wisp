@@ -26,6 +26,7 @@ import {
   loseReplies,
   outsideService,
   rateLimited,
+  stackSetting,
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
@@ -40,7 +41,6 @@ import {
   setTextSize,
   visibleText,
 } from '../../utils/layout';
-import {recordQueries} from '../../utils/requests';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
@@ -375,7 +375,7 @@ test.describe('choosing the main currency', () => {
     });
   });
 
-  test('after a first fetch that brings two currencies, Home says the question, not that it has loaded', async ({
+  test('after a first fetch that brings a second currency, Home says once that it has loaded, with the line about its totals', async ({
     page,
     bankData,
   }) => {
@@ -393,7 +393,7 @@ test.describe('choosing the main currency', () => {
     );
     await page.goto('/');
     const announced = page.getByRole('main').getByRole('status').filter({hasText: /\S/});
-    await expect(announced).toHaveText('Your data is on its way');
+    await expect(announced).toHaveText('Example Bank is sending your transactions');
     await connectIn(bankData, 'Example Second Bank', 'GBP', 3);
     const currency = await holdRequests(page, '**/reporting-currency');
     try {
@@ -405,11 +405,11 @@ test.describe('choosing the main currency', () => {
     } finally {
       currency();
     }
-    await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
-    await expect(announced).toHaveText(QUESTION);
+    await expect(page.getByRole('region', {name: 'Main currency'})).toBeVisible();
+    await expect(announced).toHaveText('Home has loaded');
   });
 
-  test('after saving on Home, sections already read keep their names while the figures are read again, and empty ones stay away', async ({
+  test('after saving on Home, its transactions show at once and its sections keep their names while the figures are read again', async ({
     page,
     bankData,
   }) => {
@@ -418,15 +418,12 @@ test.describe('choosing the main currency', () => {
     await page.goto('/');
     const setup = page.getByRole('region', {name: QUESTION});
     await expect(setup).toBeVisible();
-    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(4);
-    await expect(home(page).section('Coming up')).toHaveCount(0);
     const reads = await holdRequests(page, '**/recurring-series**');
     try {
       await setup.getByRole('button', {name: 'Use GBP'}).click();
       await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
       await expect.poll(() => reads.held.length).toBeGreaterThan(0);
       await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(4);
-      await expect(home(page).section('Coming up')).toHaveCount(0);
       reads();
       await bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
       const nameless = page.getByText('Loading the rest of Home');
@@ -443,6 +440,48 @@ test.describe('choosing the main currency', () => {
       reads();
       standsOut();
     }
+  });
+
+  test('a second currency beside a chosen one brings one line about totals on Home and Accounts, which stays closed until that currency changes', async ({
+    page,
+    bankData,
+  }) => {
+    await connectIn(bankData, 'Example Bank', 'EUR');
+    await connectIn(bankData, 'Example Second Bank', 'GBP');
+    let currency = 'EUR';
+    await stackSetting(page, `${API_URL}/reporting-currency`, async (route) => {
+      const response = await route.fetch();
+      const settings = (await response.json()) as ReportingCurrency;
+      await fulfillJson<ReportingCurrency>(
+        route,
+        {...settings, currency, setupRequired: true, recalculating: false},
+        response,
+      );
+    });
+    const note = page.getByRole('region', {name: 'Main currency'});
+    const others = page.getByRole('heading', {level: 1, name: 'Transactions'});
+    await page.goto('/accounts');
+    await expect(note).toHaveText('Totals are in EUR. You can change this in Settings.');
+    await expect(page.getByText(QUESTION)).toHaveCount(0);
+    await page.goto('/');
+    await expect(note).toHaveText('Totals are in EUR. You can change this in Settings.');
+    await note.getByRole('link', {name: 'Settings'}).click();
+    await expect(mainCurrency(page)).toBeFocused();
+    await expect(mainCurrency(page)).toBeInViewport();
+    await page.goBack();
+    await note.getByRole('button', {name: 'Close'}).click();
+    await expect(note).toHaveCount(0);
+
+    await page.goto('/transactions');
+    await expect(others).toBeVisible();
+    await expect(note).toHaveCount(0);
+    await page.goto('/accounts');
+    await expect(accountsPage(page).account('Example GBP account')).toBeVisible();
+    await expect(note).toHaveCount(0);
+
+    currency = 'GBP';
+    await page.goto('/accounts');
+    await expect(note).toHaveText('Totals are in GBP. You can change this in Settings.');
   });
 
   test('asks again once Wisp can no longer convert into the chosen currency, suggesting another', async ({
@@ -499,7 +538,7 @@ test.describe('choosing the main currency', () => {
     expect(saved).toEqual(['EUR']);
   });
 
-  test('stops asking once the bank in the other currency is removed, and Home keeps the columns its grey rows had', async ({
+  test('the line about totals goes once the bank in the other currency is removed, and Home keeps the columns its grey rows had', async ({
     page,
     bankData,
   }) => {
@@ -508,8 +547,8 @@ test.describe('choosing the main currency', () => {
     await connectIn(bankData, 'Example Second Bank', 'GBP');
     await connectIn(bankData, 'Example Bank', 'CHF');
     await page.goto('/accounts');
-    const setup = page.getByRole('region', {name: QUESTION});
-    await expect(setup).toBeVisible();
+    const note = page.getByRole('region', {name: 'Main currency'});
+    await expect(note).toBeVisible();
 
     const accounts = accountsPage(page);
     await accounts.account('Example GBP account').click();
@@ -521,7 +560,7 @@ test.describe('choosing the main currency', () => {
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(accounts.account('Example GBP account')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText(QUESTION)).toHaveCount(0);
+    await expect(note).toHaveCount(0);
     await expectHomeOpensInPlace(page);
   });
 
@@ -547,7 +586,7 @@ test.describe('choosing the main currency', () => {
     });
   }
 
-  test('before a main currency is chosen, Home asks for one and shows what is coming up and the latest transactions, and Transactions has no totals', async ({
+  test('before a main currency is chosen, Home and Upcoming ask for one over their outline, and Transactions lists its rows without totals', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -569,36 +608,11 @@ test.describe('choosing the main currency', () => {
 
     await expect(page.getByRole('region', {name: QUESTION})).toContainText('EUR and GBP');
     await expect(home(page).spending).toHaveCount(0);
-    const coming = home(page).section('Coming up');
-    await expect(coming.getByRole('listitem').filter({hasText: 'Example Gym'})).toContainText(
-      '€12.99',
-    );
-    await expect(coming.getByRole('listitem').filter({hasText: 'Example Club'})).toContainText(
-      '£12.99',
-    );
-    const {balance, latest} = home(page);
-    await expect(latest.getByRole('listitem')).toHaveCount(10);
-
-    const account = await balance
-      .getByRole('listitem')
-      .getByRole('link')
-      .first()
-      .getAttribute('href');
-    const id = new URL(account!, page.url()).searchParams.get('accountId');
-    const rows = await latest.getByRole('listitem').allTextContents();
-    const asked = recordQueries(page, /\/bank-transactions$/).all;
-    await page.goto(`/?accounts=${encodeURIComponent(JSON.stringify([id]))}`);
+    await expect(home(page).latest).toHaveCount(0);
+    await expect(home(page).outline).toHaveAttribute('data-outline', 'still');
+    await page.goto('/upcoming');
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
-    await expect(latest.getByRole('listitem')).toHaveText(rows);
-    await page.reload();
-    await expect(latest.getByRole('listitem')).toHaveText(rows);
-    const withoutDays = asked.map(String).filter((query) => !/date/.test(query));
-    expect(withoutDays.length).toBeGreaterThan(0);
-    expect(withoutDays.filter((query) => /bankAccountIds/.test(query))).toEqual([]);
-    await expect(latest.getByRole('link', {name: 'All', exact: true})).toHaveAttribute(
-      'href',
-      '/transactions',
-    );
+    await expect(page.locator('[data-outline=still]').first()).toBeVisible();
     await page.goto('/transactions');
     await expect
       .poll(() => visibleText(transactionList(page).totals))

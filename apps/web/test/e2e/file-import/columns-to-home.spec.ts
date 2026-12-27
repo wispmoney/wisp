@@ -45,7 +45,7 @@ test.describe('a first import of a file whose columns were changed, against a mo
       ],
     });
     await page.goto('/');
-    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();
     const {root, heading} = addDataPage(page);
     await pickAnotherBank(root);
     await root.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);

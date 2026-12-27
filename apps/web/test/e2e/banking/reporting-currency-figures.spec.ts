@@ -12,10 +12,11 @@ import {
   HOME_NOW,
   cashFlowBankData,
   cashFlowRows,
+  paid,
   standingOutHome,
 } from '../../data/home-bank-data.data';
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
-import {expect, home, test, transactionRow} from '../../fixtures';
+import {accountsPage, expect, home, test, transactionList, transactionRow} from '../../fixtures';
 import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
@@ -27,10 +28,20 @@ const QUESTION = 'Which currency should totals use?';
 
 const stall = () => new Promise<void>(() => {});
 
-const currencyPicker = (setup: ReturnType<Page['getByRole']>) =>
-  setup.getByRole('button', {name: /^Main currency /});
-
 type BankData = (data: TestBankDataRequest) => Promise<unknown>;
+
+async function chooseInSettings(page: Page) {
+  await page
+    .getByRole('region', {name: 'Main currency'})
+    .getByRole('link', {name: 'Settings', exact: true})
+    .click();
+  const row = page.getByRole('combobox', {name: 'Main currency'});
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+  await row.click();
+  await page.getByRole('dialog').getByRole('button', {name: /^GBP/}).click();
+  await expect(row).toContainText('GBP');
+}
 
 const FIRST_MONTH = '2026-06';
 
@@ -154,7 +165,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(spentFigure(page)).toBeHidden();
   });
 
-  test('Home drops figures in the old currency as soon as another is chosen', async ({
+  test('Home drops figures in the old currency as soon as another is chosen from its line about the main currency', async ({
     page,
     bankData,
   }) => {
@@ -165,11 +176,9 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(home(page).figure).toContainText('€');
 
     const release = await holdRequests(page, '**/bank-transactions/spending-pace?**');
-    const setup = page.getByRole('region', {name: QUESTION});
-    await currencyPicker(setup).click();
-    await page.getByRole('dialog').getByRole('option', {name: 'GBP · British Pound'}).click();
-    await setup.getByRole('button', {name: 'Use GBP'}).click();
+    await chooseInSettings(page);
     await expect.poll(() => api.saved).toEqual(['GBP']);
+    await page.goBack();
     try {
       await expect(home(page).spending).toBeVisible();
       await expect(home(page).spending).not.toContainText('€');
@@ -227,11 +236,9 @@ test.describe('Home and Trends figures while the main currency changes', () => {
       await expect(home(page).figure).toContainText('€');
 
       racing = true;
-      const setup = page.getByRole('region', {name: QUESTION});
-      await currencyPicker(setup).click();
-      await page.getByRole('dialog').getByRole('option', {name: 'GBP · British Pound'}).click();
-      await setup.getByRole('button', {name: 'Use GBP'}).click();
+      await chooseInSettings(page);
       await expect.poll(() => api.saved).toEqual(['GBP']);
+      await page.goBack();
 
       await expect(home(page).figure).toContainText('£', {timeout: 5_000});
     } finally {
@@ -296,11 +303,58 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await skipClock(page, 5 * 60_000 + 1_000);
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
-    await expect(home(page).spending).toBeHidden();
-    await expect(standsOut).toHaveCount(0);
+    await expect(home(page).spending).toBeVisible();
+    expect(await visibleText(home(page).spending)).not.toMatch(/[€$]/);
+    await expect(standsOut).toBeVisible();
+    await expect(standsOut).not.toContainText('Example Gym');
+    await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
     await expect(home(page).section('Needs you')).toContainText('3 uncategorized');
     await expect(home(page).section('Coming up')).toContainText('Example Mobile');
     await expect(home(page).section('Latest transactions')).toContainText('Example Gym');
+  });
+
+  test('while totals are recalculated, Transactions, Upcoming and Accounts keep what is known under one line that says why', async ({
+    page,
+    bankData,
+  }) => {
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.setViewportSize({width: 1440, height: 900});
+    const data = standingOutHome();
+    data.accounts.push({
+      name: 'Example Pound Account',
+      currency: 'GBP',
+      balance: '45.00',
+      transactions: ['05', '06', '07', '08', '09', '10'].map((month) => ({
+        ...paid(`2026-${month}-16`, '-9.50', 'Example Club', 'ENTERTAINMENT'),
+        currency: 'GBP',
+      })),
+    });
+    await bankData(data);
+    expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
+    const line = page.getByRole('heading', {name: 'Recalculating totals in GBP'});
+    const main = page.getByRole('main');
+
+    await page.goto('/transactions');
+    await expect(line).toHaveCount(1);
+    await expect(transactionList(page).rows.first()).toBeVisible();
+    await expect
+      .poll(() => visibleText(transactionList(page).totals))
+      .toMatch(/^In this view Spending Income Left over \d+ transactions$/);
+
+    await page.goto('/upcoming');
+    await expect(line).toHaveCount(1);
+    await expect(
+      main.getByRole('listitem').filter({hasText: 'Example Club'}).first(),
+    ).toContainText('£9.50');
+    await expect(
+      main.getByRole('listitem').filter({hasText: 'Example Mobile'}).first(),
+    ).toContainText('€');
+    expect(await visibleText(main)).not.toContain('Not counted yet');
+
+    await page.goto('/accounts');
+    await expect(line).toHaveCount(1);
+    await expect(accountsPage(page).account('Example Pound Account')).toContainText('£45.00');
+    await expect(main.getByRole('region', {name: 'Total balance'})).not.toContainText(/\d[.,]\d/);
   });
 
   test('dialogs wait for figures read while a change elsewhere is converted instead of showing plain numbers', async ({

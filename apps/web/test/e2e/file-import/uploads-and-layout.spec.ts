@@ -79,18 +79,18 @@ test.describe('statement file uploads on Accounts', () => {
 
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
     await expect(
-      page.getByText('Connect a bank to keep its accounts up to date, or import statement files.'),
+      page.getByText('Add a statement file from your bank to see its accounts and balances here.'),
     ).toBeVisible();
     const main = page.getByRole('main');
     await expect(main.getByRole('button', {name: 'Connect a bank'})).toHaveCount(1);
-    await expect(main.getByRole('button', {name: 'Import a file'})).toHaveCount(1);
+    await expect(main.getByRole('button', {name: 'Add a statement'})).toHaveCount(1);
 
     const files = statementImport(page);
     await files.drop(main, [{name: 'dropped-statement.xml', content: statementOf('2026-03-02')}]);
     await expect(page.getByText('Drop to import')).toHaveCount(0);
     await expect(files.checkHeading).toBeFocused();
     await files.leave();
-    await main.getByRole('button', {name: 'Import a file'}).click();
+    await main.getByRole('button', {name: 'Add a statement'}).click();
     await expect(files.checkHeading).toBeFocused();
     await files.confirm();
     await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();

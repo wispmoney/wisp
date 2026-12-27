@@ -7,8 +7,8 @@ import {MAIN_CURRENCY_ROW} from '../hooks/use-lands-here';
 
 export function CurrencyNote({currency, close}: {currency: string; close: () => void}) {
   return (
-    <div
-      data-testid='currency-note'
+    <section
+      aria-label='Main currency'
       className='flex min-h-control items-center gap-x-2 font-text text-control text-ink-quiet'
     >
       <p className='min-w-0 flex-1 text-pretty'>
@@ -19,6 +19,6 @@ export function CurrencyNote({currency, close}: {currency: string; close: () => 
         .
       </p>
       <IconButton label='Close' icon={<X />} onClick={close} />
-    </div>
+    </section>
   );
 }

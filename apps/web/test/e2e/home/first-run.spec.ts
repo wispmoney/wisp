@@ -1,8 +1,16 @@
 import type {Locator, Page} from '@playwright/test';
-import type {Account, ErrorResponse} from '@wisp/contracts';
+import type {Account, BankImportList, ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
-import {API_URL, addDataPage, expect, home, sidebar, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  addDataPage,
+  expect,
+  home,
+  sidebar,
+  test,
+} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   FILE_IMPORT_OFF,
@@ -153,7 +161,7 @@ test.describe('First run', () => {
 
   test.use({viewport: {width: 1440, height: 900}});
 
-  test("a new account's empty Home says what fills in and offers a dropped file", async ({
+  test("a new account's empty Home shows its outline, out of reach, under one message that offers a dropped file", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -161,15 +169,21 @@ test.describe('First run', () => {
 
     await expect(home(page).emptyStateTitle).toBeVisible();
     await expect(page.getByText(dropHint)).toBeVisible();
-    await expect(
-      page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem'),
-    ).toHaveText([
-      /^Where your money goes/,
-      /^This month compared with usualAfter two full months of data$/,
-      /^Bills before they arriveOnce a payment has repeated a few times$/,
-    ]);
+    const {outline} = home(page);
+    for (const text of ['Spending', 'By category', 'Coming up', 'Latest transactions', '1 Dec'])
+      await expect(
+        page.locator('[data-outline=still]').getByText(text, {exact: true}).first(),
+      ).toBeVisible();
+    for (const part of await page.locator('[data-outline]').all()) {
+      expect(await part.innerText()).not.toMatch(/\d[.,]\d|[€$£]/);
+      await expect(part).toHaveAttribute('aria-hidden', 'true');
+    }
+    await expect(home(page).spending).toHaveCount(0);
+    await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[data-outline] :focus')).toHaveCount(0);
     await expect
-      .poll(() => gapBetween(page.getByText(dropHint), home(page).section('What fills in here')))
+      .poll(() => gapBetween(page.getByText(dropHint), outline))
       .toBeGreaterThanOrEqual(32);
     await page.setViewportSize({width: 390, height: 844});
     await expect
@@ -187,7 +201,7 @@ test.describe('First run', () => {
       freshAccount: _account,
     }) => {
       const main = page.getByRole('main');
-      const title = main.getByRole('heading', {name: /^See where your money goes/});
+      const title = main.getByRole('heading', {name: 'No data yet'});
       const release = await holdRequests(page, IMPORTS, {
         method: 'GET',
         then: (route) => fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
@@ -204,7 +218,7 @@ test.describe('First run', () => {
       }
       await expect(title).toBeVisible({timeout: 1_500});
       await expect(main.getByRole('button', {name: 'Add data'})).toBeVisible();
-      await expect(main.getByRole('button', {name: 'Choose your bank'})).toHaveCount(0);
+      await expect(main.getByRole('button', {name: 'Add a statement'})).toHaveCount(0);
       await expect(page.getByText(dropHint)).toHaveCount(0);
       expect(await dropIsHandled(page)).toBe(true);
       await expect(addDataPage(page).root).toHaveCount(0);
@@ -250,7 +264,7 @@ test.describe('First run', () => {
         reads();
         imports();
       }
-      await expect(main.getByRole('heading', {name: /^See where your money goes/})).toBeVisible();
+      await expect(main.getByRole('heading', {name: 'No data yet'})).toBeVisible();
       await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
     });
 
@@ -288,7 +302,7 @@ test.describe('First run', () => {
         figures();
         connections();
       }
-      await expect(main.getByRole('heading', {name: /^See where your money goes/})).toBeVisible();
+      await expect(main.getByRole('heading', {name: 'No data yet'})).toBeVisible();
       await expect(main.getByText(/has loaded$/)).toHaveCount(0);
     });
 
@@ -324,7 +338,7 @@ test.describe('First run', () => {
     const offers = async () => ({
       addData: await boxOf(addData),
       connect: await boxOf(connect),
-      fillsIn: await boxOf(home(page).section('What fills in here')),
+      outline: await boxOf(home(page).outline),
     });
     const release = await holdRequests(page, IMPORTS, {method: 'GET'});
     try {
@@ -349,12 +363,12 @@ test.describe('First run', () => {
     ).toBeVisible();
   });
 
-  test("Choose your bank on the empty Home opens Add data, which shows the picked bank's steps", async ({
+  test("Add a statement on the empty Home opens Add data, which shows the picked bank's steps", async ({
     page,
     freshAccount: _account,
   }) => {
     await openHome(page);
-    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).press('Enter');
+    await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).press('Enter');
     const sheet = addDataPage(page).root;
     await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
     await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeFocused();
@@ -370,7 +384,7 @@ test.describe('First run', () => {
   }) => {
     const release = await holdRequests(page, IMPORTS, {method: 'POST'});
     await openHome(page);
-    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();
     const sheet = addDataPage(page).root;
     await pickAbnAmro(sheet);
 
@@ -395,6 +409,23 @@ test.describe('First run', () => {
 
     await page.reload();
     await expectImportedRows(page);
+
+    const {imports} = (await (await page.request.get(IMPORTS)).json()) as BankImportList;
+    for (const {id} of imports)
+      expect(
+        (await page.request.delete(`${IMPORTS}/${id}`, {headers: APP_ORIGIN_HEADERS})).ok(),
+      ).toBe(true);
+    for (const [path, title] of [
+      ['/', 'No data yet'],
+      ['/transactions', 'No transactions yet'],
+      ['/trends', 'No data yet'],
+      ['/upcoming', 'No bills found yet'],
+      ['/accounts', 'No accounts yet'],
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole('region', {name: title})).toBeVisible();
+      await expect(home(page).outline).toHaveAttribute('data-outline', 'still');
+    }
   });
 
   test('at 1440px, a first import of twelve accounts that fails shows the reason and Try again on the check', async ({
@@ -408,7 +439,7 @@ test.describe('First run', () => {
       body: {statusCode: 500, message: 'Server error'},
     });
     await openHome(page);
-    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();
     const addData = addDataPage(page);
     await pickAbnAmro(addData.root);
     await addData.root.getByTestId('bank-import-file-input').setInputFiles(
@@ -442,7 +473,7 @@ test.describe('First run', () => {
   }) => {
     const release = await holdRequests(page, IMPORTS, {method: 'POST'});
     await openHome(page);
-    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();
     const addData = addDataPage(page);
     await pickAbnAmro(addData.root);
     try {
@@ -450,7 +481,7 @@ test.describe('First run', () => {
       await checkAndImport(addData.root);
       await expect(addData.heading('Building your Home')).toBeVisible();
       await addData.leave();
-      await page.getByRole('main').getByRole('button', {name: 'Connect a bank instead'}).click();
+      await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
       await expect(addData.heading('Find your bank')).toBeVisible();
     } finally {
       release();
@@ -479,7 +510,7 @@ test.describe('First run on an iPhone', () => {
     await expect(home(page).emptyStateTitle).toBeVisible();
     await expect(page.getByText(dropHint)).toHaveCount(0);
 
-    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();
     const sheet = addDataPage(page).root;
     await pickAbnAmro(sheet);
     await expect(sheet.getByRole('list', {name: 'How to get the file from ABN AMRO'})).toHaveText(
@@ -540,18 +571,12 @@ test.describe('First run without bank sync', () => {
 
     await expect(home(page).emptyStateTitle).toBeVisible();
     await expect(
-      page.getByRole('main').getByRole('button', {name: 'Choose your bank'}),
+      page.getByRole('main').getByRole('button', {name: 'Add a statement'}),
     ).toBeVisible();
     await expect(
-      page.getByRole('main').getByRole('button', {name: 'Connect a bank instead'}),
+      page.getByRole('main').getByRole('button', {name: 'Connect a bank'}),
     ).toBeVisible();
-    await expect(
-      page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem'),
-    ).toHaveText([
-      /^Where your money goes/,
-      /^This month compared with usualAfter two full months of data$/,
-      /^Bills before they arriveOnce a payment has repeated a few times$/,
-    ]);
+    await expect(home(page).outline).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await page.goto('/settings/notifications');
@@ -562,8 +587,8 @@ test.describe('First run without bank sync', () => {
   });
 
   for (const {name, path, button} of [
-    {name: 'the empty Home', path: '/', button: 'Connect a bank instead'},
-    {name: 'the empty Trends', path: '/trends', button: 'Connect a bank instead'},
+    {name: 'the empty Home', path: '/', button: 'Connect a bank'},
+    {name: 'the empty Trends', path: '/trends', button: 'Connect a bank'},
     {name: 'the empty Transactions', path: '/transactions', button: 'Connect a bank'},
     {name: 'the empty Accounts', path: '/accounts', button: 'Connect a bank'},
     {name: 'Add data', path: '/add-data', button: /^Connect a bank/},
@@ -676,10 +701,12 @@ test.describe('Home while a new bank fetches', () => {
     }
     await expect(latest.getByRole('listitem').first()).toBeVisible();
     const shown = (await placedOn(page)).map(({what}) => what);
-    expect(shown.filter((what) => what.startsWith('Your data is on its way'))).toEqual([]);
+    expect(
+      shown.filter((what) => what.startsWith('Example Bank is sending your transactions')),
+    ).toEqual([]);
   });
 
-  test('waits for the first fetch over still rows, then shows its figures', async ({
+  test('waits for the first fetch over a sweeping outline, then fills in, says so once, and keeps the focus', async ({
     page,
     bankData,
   }) => {
@@ -699,20 +726,19 @@ test.describe('Home while a new bank fetches', () => {
     await page.clock.install({time: HOME_NOW});
     await page.goto('/');
 
-    await expect(page.getByRole('heading', {name: 'Your data is on its way'})).toBeVisible();
-    await expect(page.getByRole('main')).toContainText(
-      'Example Bank is sending your transactions.',
-    );
+    await expect(
+      page.getByRole('heading', {name: 'Example Bank is sending your transactions'}),
+    ).toBeVisible();
+    await expect(home(page).outline).toHaveAttribute('data-outline', 'sweep');
     const announced = page.getByRole('main').getByRole('status');
-    await expect(announced).toHaveText(['Your data is on its way']);
+    await expect(announced).toHaveText(['Example Bank is sending your transactions']);
     await expect(home(page).spending).toHaveCount(0);
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Home');
-    await expect(home(page).section('Latest transactions')).toBeVisible();
-    await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(0);
+    await expect(home(page).latest.getByRole('listitem')).toHaveCount(0);
     expect(
       await gapBetween(
-        home(page).section('Your data is on its way'),
-        home(page).section('Latest transactions'),
+        home(page).section('Example Bank is sending your transactions'),
+        home(page).outline,
       ),
     ).toBeCloseTo(32);
 
@@ -721,11 +747,13 @@ test.describe('Home while a new bank fetches', () => {
       .poll(() =>
         gapBetween(
           home(page).phoneBalance,
-          page.getByRole('heading', {name: 'Your data is on its way'}),
+          home(page).section('Example Bank is sending your transactions'),
         ),
       )
       .toBeCloseTo(SECTION_SPACE + PHONE_HEADER_LINE, 0);
     await page.setViewportSize({width: 1280, height: 720});
+    const addData = page.getByRole('main').getByRole('button', {name: 'Add data'});
+    await addData.focus();
 
     await bankData(homeBankData());
     fetched = true;
@@ -739,7 +767,33 @@ test.describe('Home while a new bank fetches', () => {
     } finally {
       release();
     }
-    await expect(page.getByRole('heading', {name: 'Your data is on its way'})).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', {name: 'Example Bank is sending your transactions'}),
+    ).toHaveCount(0);
     await expect(announced.filter({hasText: 'Home has loaded'})).toHaveCount(1);
+    await expect(addData).toBeFocused();
+    await expect(home(page).outline).toHaveCount(0);
+  });
+
+  test("names a bank that has sent nothing for a day, in Accounts' own words, over an outline that stands still", async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{}]});
+    await transformBankConnections(page, (connections) =>
+      connections.map((connection) => ({
+        ...connection,
+        createdAt: new Date(HOME_NOW.getTime() - 25 * 60 * 60_000).toISOString(),
+        lastSyncedAt: null,
+        lastSuccessfulSyncAt: null,
+        syncStatus: 'RATE_LIMITED',
+      })),
+    );
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/');
+    await expect(
+      page.getByRole('region', {name: 'No transactions from Example Bank yet'}),
+    ).toContainText('Automatic sync is rate-limited. It retries on its own.');
+    await expect(home(page).outline).toHaveAttribute('data-outline', 'still');
   });
 });
