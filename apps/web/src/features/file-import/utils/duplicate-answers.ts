@@ -71,3 +71,11 @@ export function decidedWords({decision, transaction}: BankImportDecidedRow) {
   if (!transaction) return 'Matched to a transaction that was deleted since';
   return `Matched to ${matchName(transaction)} on ${dayWords(matchDate(transaction))}`;
 }
+
+type Listed = readonly Pick<BankImportDoubtfulRow, 'id'>[];
+
+export function placeInRest(was: Listed, rest: Listed, at: number) {
+  const left = new Set(rest.map(({id}) => id));
+  const before = was.slice(0, at - 1).filter(({id}) => left.has(id)).length;
+  return Math.max(1, Math.min(before + 1, rest.length));
+}

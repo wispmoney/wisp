@@ -264,8 +264,8 @@ test.describe('possible duplicates and balances', () => {
       await expect(review.matchesFold).toHaveAttribute('aria-expanded', 'false');
       await review.matchesFold.click();
       await expect(review.decided).toHaveText([
-        /^Example Grocer.*1 Oct · Matched to Example Grocer Outlet on 3 Oct$/,
-        /^Example Refund.*2 Oct · Kept as its own transaction$/,
+        /^Example Grocer1 Oct · Matched to Example Grocer Outlet on 3 Oct-€23.40$/,
+        /^Example Refund2 Oct · Kept as its own transaction€12.00$/,
       ]);
     };
     await expectMatches();
@@ -690,9 +690,9 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     expect(await boxOf(done)).toEqual(before);
     await review.matchesFold.click();
     await expect(review.decided).toHaveText([
-      /Matched to a transaction that was deleted since$/,
-      /Kept as its own transaction, deleted since$/,
-      /Matched to Example Shop on 2 Jun$/,
+      /Matched to a transaction that was deleted since-€5.00$/,
+      /Kept as its own transaction, deleted since-€5.00$/,
+      /Matched to Example Shop on 2 Jun-€5.00$/,
     ]);
   });
 });

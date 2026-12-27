@@ -1,19 +1,23 @@
 import type {BankImportSummary} from '@wisp/contracts';
 import {CheckCheck} from 'lucide-react';
-import {useEffect, useRef} from 'react';
+import {useLayoutEffect, useRef} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {useMounted} from '@/hooks/use-mounted';
 
 import {
   useBankImportDoubtfulRows,
   useForgetAnsweredRows,
 } from '../api/use-bank-import-doubtful-rows';
-import {type DuplicateAnswers, answerTo, questionAfter} from '../utils/duplicate-answers';
+import {
+  type DuplicateAnswers,
+  answerTo,
+  placeInRest,
+  questionAfter,
+} from '../utils/duplicate-answers';
 import {DuplicateQuestion} from './duplicate-question';
 import {ImportFrame} from './import-frame';
 import {SaveAnswers} from './save-answers';
@@ -37,19 +41,14 @@ export function DuplicatesStep({
   const failure = useHeldFailure(read);
   const {known} = useKnownAccounts();
   const {data: rows} = read;
-  const isHere = useMounted();
-  const latest = useRef({rows, at, answers, onMove});
-  useEffect(() => {
-    latest.current = {rows, at, answers, onMove};
-  });
-  const forget = (saved: ReadonlySet<string>) => {
-    const now = latest.current;
-    forgetAnswered(saved);
-    if (!isHere.current || !now.rows || now.at > now.rows.length) return;
-    const isLeft = ({id}: {id: string}) => !saved.has(id);
-    const before = now.rows.slice(0, now.at - 1).filter(isLeft).length;
-    now.onMove(Math.max(1, Math.min(before + 1, now.rows.filter(isLeft).length)), now.answers);
-  };
+  const listed = useRef(rows);
+  useLayoutEffect(() => {
+    const was = listed.current;
+    listed.current = rows;
+    if (!was || !rows || at > was.length) return;
+    const next = placeInRest(was, rows, at);
+    if (next !== at) onMove(next, answers);
+  }, [rows, at, answers, onMove]);
   const leave = () => onDone(summary);
   const back = (
     <Button variant='text' onClick={leave}>
@@ -97,7 +96,7 @@ export function DuplicatesStep({
         rows={rows}
         answers={answers}
         onQuestion={(question) => onMove(question, answers)}
-        onSaved={forget}
+        onSaved={forgetAnswered}
         onGone={() => void read.refetch()}
         onDone={onDone}
         onPrevious={() => onMove(rows.length, answers)}
