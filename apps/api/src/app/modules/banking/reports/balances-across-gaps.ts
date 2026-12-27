@@ -121,9 +121,11 @@ function lastStatedBalances({through, parts}: CoveredBlock, bookedBetween: Booke
 			toUnits(opening) + bookedBetween(coversFirstDay(part) ? addDays(from, -1) : from, balance.day) === units;
 		return {day: balance.day, units, followsItsRows, byBank: balance.byBank};
 	});
-	const day = stated.reduce((last, balance) => laterDate(last, balance.day), '');
+	const lastDay = stated
+		.filter(({byBank}) => byBank !== 'confirms')
+		.reduce((last, {day}) => laterDate(last, day), '');
 	return stated
-		.filter((balance) => balance.day === day)
+		.filter(({day, byBank}) => day === lastDay || byBank === 'confirms')
 		.sort((one, other) => Number(other.followsItsRows) - Number(one.followsItsRows))
-		.map(({units, ...balance}) => ({...balance, units: units + bookedBetween(day, through)}));
+		.map(({day, units, ...balance}) => ({...balance, units: units + bookedBetween(day, through)}));
 }
