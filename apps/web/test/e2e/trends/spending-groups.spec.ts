@@ -317,15 +317,17 @@ test('a merchant’s details leave as much room below as above, also with larger
   const details = merchantDetails(page);
   await expect(details.getByRole('region', {name: 'Transactions'})).toBeVisible();
   await expectLoaded(details);
-  const gaps = async () => {
+  const expectEvenRoom = async () => {
     await spent(page).chart.hover();
     await page.mouse.wheel(0, 2000);
     await pageScrollSettled(page);
     const [view, panel] = [await boxOf(pageScroller(page)), await boxOf(details)];
-    return [panel.y - view.y, view.y + view.height - panel.y - panel.height].map(Math.round);
+    expect(view.height - panel.height).toBeCloseTo(48, 2);
+    // Browsers: scroll by whole pixels, so half a pixel of the page's height can stay on one side.
+    expect(Math.abs(panel.y - view.y - 24)).toBeLessThanOrEqual(0.5);
   };
-  expect(await gaps()).toEqual([24, 24]);
-  await atLargeText(page, async () => expect(await gaps()).toEqual([24, 24]));
+  await expectEvenRoom();
+  await atLargeText(page, expectEvenRoom);
 });
 
 const rowsBeside = (page: Page, by: string) => page.getByRole('group', {name: `Spending by ${by}`});
