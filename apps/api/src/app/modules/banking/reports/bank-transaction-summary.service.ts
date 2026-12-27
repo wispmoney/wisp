@@ -632,10 +632,18 @@ export class BankTransactionSummaryService {
 				UNION ALL
 				SELECT a."id", COALESCE(a."reported", 'infinity'), a."current", b."from", b."opening", TRUE, TRUE
 				FROM accounts a LEFT JOIN given b ON b."bankAccountId" = a."id" AND b."day" = a."reported"
+			), held AS (
+				-- apps/api/docs/totals-and-reports.md, "Balances over time": a bank counts a payment made by the day it reports, however late it books it.
+				SELECT stated.*, CASE WHEN "reportedByBank" THEN COALESCE((
+					SELECT SUM(t."amount") FROM "bank_transactions" t
+					WHERE t."bankAccountId" = stated."id" AND t."bookingDate" > stated."day"
+						AND t."transactionStatus" = 'BOOK' AND t."date" <= stated."day"
+				), 0) ELSE 0 END AS "bookedLater"
+				FROM stated
 			), neighbours AS (
-				SELECT stated.*, LAG("day") OVER earlier AS "previousDay", LAG("amount") OVER earlier AS "previousAmount",
-					LAG("reportedByBank") OVER earlier AS "previousByBank"
-				FROM stated WINDOW earlier AS (PARTITION BY "id" ORDER BY "day")
+				SELECT held.*, LAG("day") OVER earlier AS "previousDay", LAG("amount") OVER earlier AS "previousAmount",
+					LAG("bookedLater") OVER earlier AS "previousBookedLater"
+				FROM held WINDOW earlier AS (PARTITION BY "id" ORDER BY "day")
 			), balances AS MATERIALIZED (
 				-- apps/api/docs/totals-and-reports.md, "Balances over time": days without a balance end before "knownFrom".
 				SELECT n.*, CASE
@@ -644,11 +652,9 @@ export class BankTransactionSummaryService {
 						WHERE gap."bankAccountId" = n."id" AND gap."from" < n."day" AND (n."from" IS NULL OR gap."from" < n."from")
 					)
 					WHEN n."opening" = n."previousAmount" OR n."from" <= n."previousDay" + 1 THEN NULL
-					WHEN n."amount" - n."previousAmount" = (
+					WHEN n."amount" - n."bookedLater" - n."previousAmount" + n."previousBookedLater" = (
 						SELECT COALESCE(SUM(t."amount"), 0) FROM "bank_transactions" t
-						WHERE t."bankAccountId" = n."id" AND t."bookingDate" > n."previousDay"
-							AND ${heldBySql('n."day"', 'n."reportedByBank"')}
-							AND NOT ${heldBySql('n."previousDay"', 'n."previousByBank"')}
+						WHERE t."bankAccountId" = n."id" AND t."bookingDate" > n."previousDay" AND t."bookingDate" <= n."day"
 					) THEN NULL
 					ELSE GREATEST(n."from", (
 						SELECT MAX(gap."to") FROM gaps gap
@@ -659,11 +665,10 @@ export class BankTransactionSummaryService {
 			), native AS (
 				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
 					(b."knownFrom" IS NULL OR ends."end" >= LEAST(b."knownFrom", b."day")) AS "known",
-					CASE WHEN ends."end" >= (SELECT MIN("first") FROM accounts) THEN b."amount" - COALESCE((
+					CASE WHEN ends."end" >= (SELECT MIN("first") FROM accounts) THEN b."amount" - CASE WHEN ends."end" < b."day" THEN b."bookedLater" + COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
-						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end"
-							AND ends."end" < b."day" AND ${heldBySql('b."day"', 'b."reportedByBank"')}
-					), 0) END AS "amount"
+						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end" AND t."bookingDate" <= b."day"
+					), 0) ELSE 0 END END AS "amount"
 				FROM accounts a CROSS JOIN unnest($3::date[]) AS ends("end")
 				CROSS JOIN LATERAL (
 					SELECT * FROM balances b WHERE b."id" = a."id" AND (b."isCurrent" OR b."day" >= ends."end")
@@ -920,10 +925,6 @@ const NO_COMPARED_PACES: PeriodComparisons = {previous: null, lastYear: null};
 function oldestStart(start: string, usual: readonly string[], {previous, lastYear}: ComparedStarts): string {
 	return [usual[0], previous, lastYear, start].filter((day): day is string => !!day).sort()[0];
 }
-
-// apps/api/docs/totals-and-reports.md, "Balances over time": a bank counts a payment made by the day it reports, however late it books it.
-const heldBySql = (day: string, reportedByBank: string) =>
-	`(t."bookingDate" <= ${day} OR (${reportedByBank} AND t."transactionStatus" = 'BOOK' AND t."date" <= ${day}))`;
 
 function sumBalances(rows: Array<{balance: string | null}>): string | null {
 	let cents = 0n;
