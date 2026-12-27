@@ -37,6 +37,13 @@ const STANDS_OUT = 'Stands out this month';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
+async function hideThenUndo(page: Page) {
+  await hideSwitch(page).click();
+  await expect(notice(page).root).toContainText('Hidden from recurring payments.');
+  await notice(page).undo.click();
+  await expect(hideSwitch(page)).not.toBeChecked();
+}
+
 const bills = () =>
   fetchedThrough('2026-10-15', [
     ...payments(STREAMING, 'ENTERTAINMENT', [
@@ -226,7 +233,7 @@ test.describe('with the list beside the page', () => {
     await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
   });
 
-  test('a cancelled bill that goes on after all, then is hidden and counted again, is on its day', async ({
+  test('a cancelled bill that goes on after all, then is hidden and brought back with Undo, is on its day', async ({
     page,
   }) => {
     await page.goto('/upcoming');
@@ -238,11 +245,7 @@ test.describe('with the list beside the page', () => {
       await expect(cancelSwitch(page)).not.toHaveAttribute('aria-disabled');
     }
     await rateLimited(page, LISTS);
-    for (const isHidden of [true, false]) {
-      await hideSwitch(page).click();
-      await expect(hideSwitch(page)).toBeChecked({checked: isHidden});
-      await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
-    }
+    await hideThenUndo(page);
     await expect(day).toBeEnabled();
     await expect(figureOf(page)).toContainText('4 bills in the next 30 days');
   });
@@ -260,14 +263,14 @@ test.describe('with the list beside the page', () => {
     await rateLimited(page, LISTS);
     await hideSwitch(page).click();
     await expect(notice(page).root).toContainText('Hidden from recurring payments.');
+    await closeDetails(page);
     await expect(paid).toHaveText('Paid in October€187.49');
     await notice(page).undo.click();
-    await expect(hideSwitch(page)).not.toBeChecked();
     await expect(paid).toHaveText('Paid in October€217.99');
     await expect(calendarDay(page, '2026-11-05')).toBeDisabled();
   });
 
-  test('a bill the bank brought in since the page opened is hidden and counted again on its day', async ({
+  test('a bill the bank brought in since the page opened is hidden and brought back with Undo on its day', async ({
     page,
     bankData,
   }) => {
@@ -287,11 +290,7 @@ test.describe('with the list beside the page', () => {
     await showAllRecurring(page);
     await openListedSeries(page, 'Example Climbing');
     await rateLimited(page, LISTS);
-    for (const isHidden of [true, false]) {
-      await hideSwitch(page).click();
-      await expect(hideSwitch(page)).toBeChecked({checked: isHidden});
-      await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
-    }
+    await hideThenUndo(page);
     await expect(calendarDay(page, '2026-11-09')).toBeEnabled();
     await expect(figureOf(page)).toContainText('5 bills in the next 30 days');
   });
