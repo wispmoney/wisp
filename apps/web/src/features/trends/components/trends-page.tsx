@@ -63,7 +63,7 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
     router.history.go(steps);
   };
   return (
-    <PageFrame className='mb-6'>
+    <PageFrame className='mb-6 wide:mb-page-top'>
       <TrendsGate title={<TrendsTitle />}>
         <TrendsReport search={search} onChange={change} merchantRef={setMerchantPlace} />
       </TrendsGate>

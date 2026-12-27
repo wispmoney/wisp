@@ -6,6 +6,7 @@ import type {ComponentProps, MouseEvent} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
 import {Fold} from '@/components/core/fold';
+import {HoldRoom} from '@/components/core/hold-room';
 import {SteadyIdentity, SteadyIdentityBones} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/property-row';
@@ -162,8 +163,12 @@ function MerchantTotal({
         </Figure>
       }
     >
-      <span>{picked ? `${picked.verb} · ${picked.name}` : total.caption}</span>
-      <span>{picked ? 'All accounts' : total.scope}</span>
+      <HoldRoom as='text' room={[total.caption]}>
+        {picked ? `${picked.verb} · ${picked.name}` : total.caption}
+      </HoldRoom>
+      <HoldRoom as='text' room={[total.scope]}>
+        {picked ? 'All accounts' : total.scope}
+      </HoldRoom>
     </SteadyIdentity>
   );
 }

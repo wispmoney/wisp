@@ -9,7 +9,9 @@ export function SidePlace({list, panel: {ref, isOpen}}: {list: ReactNode; panel:
       <div
         ref={ref}
         className={
-          isOpen ? 'sticky top-6 flex max-h-side-height min-h-0 flex-col self-start' : 'hidden'
+          isOpen
+            ? 'sticky top-page-top flex max-h-side-height min-h-0 flex-col self-start'
+            : 'hidden'
         }
       />
     </div>

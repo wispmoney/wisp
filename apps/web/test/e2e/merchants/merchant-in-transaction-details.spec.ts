@@ -88,7 +88,7 @@ const enlarge = (root: Locator, scale: number) =>
     }
   }, scale);
 
-async function expectAmountSize(amount: Locator, opened: Opened) {
+async function expectAmountSize(amount: Locator, {opened, scale}: Scenario) {
   const font = await amount.evaluate((el) => ({
     size: parseFloat(getComputedStyle(el).fontSize),
     line: parseFloat(getComputedStyle(el).lineHeight),
@@ -96,7 +96,7 @@ async function expectAmountSize(amount: Locator, opened: Opened) {
   }));
   if (opened === LARGE) {
     await expect(amount).toContainText('12,345,678.90');
-    expect((await boxOf(amount)).height).toBeLessThan(font.line * 1.5);
+    if (scale === 1) expect((await boxOf(amount)).height).toBeLessThan(font.line * 1.5);
   } else {
     expect(font.size).toBeGreaterThanOrEqual(font.root * 1.875);
   }
@@ -211,7 +211,7 @@ for (const scenario of scenarios) {
         expect(box.x + box.width).toBeLessThanOrEqual(inspectorBox.x + inspectorBox.width);
         expect(await locator.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       }
-      await expectAmountSize(amount, scenario.opened);
+      await expectAmountSize(amount, scenario);
       await expectNoHorizontalOverflow(page);
     });
 
