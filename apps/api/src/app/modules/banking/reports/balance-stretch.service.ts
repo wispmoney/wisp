@@ -9,18 +9,12 @@ import {BankAccount} from '../bank-account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS, BANK_SYNC_STATUSES} from '../banking-sync.constants';
 import {selectPreferredBalance} from '../banking.utils';
+import {formatUnits, toUnits} from '../connections/file-account-balance';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from '../sync/bank-account-balance.entity';
 import {BankSyncRun} from '../sync/bank-sync-run.entity';
 import {type CoveredPeriod, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
-import {
-	type CoveredBlock,
-	type DayBalance,
-	amountUnits,
-	countBackOverCoveredDays,
-	joinCoveredDays,
-	unitsAmount,
-} from './balances-across-gaps';
+import {type CoveredBlock, type DayBalance, countBackOverCoveredDays, joinCoveredDays} from './balances-across-gaps';
 
 type BalanceOwner = Pick<Account, 'id' | 'timeZone'>;
 
@@ -58,26 +52,27 @@ export class BalanceStretchService {
 			const blocks = joinCoveredDays([...synced, ...imported]);
 			const day = reportedDay(account, owner);
 			if (blocks.length === 0 || (blocks.length === 1 && blocks[0].through >= day)) continue;
-			found.push(...(await this.countBack(manager, account, day, blocks)));
+			found.push(...(await this.countBack(manager, owner.id, account, day, blocks)));
 		}
 		return found;
 	}
 
 	private async countBack(
 		manager: EntityManager,
+		ownerId: Account['id'],
 		account: ReportedAccount,
 		day: string,
 		blocks: readonly CoveredBlock[],
 	): Promise<AccountStretch[]> {
-		const booked = await this.findBookedDays(manager, account.id, blocks[0].from);
+		const booked = await this.findBookedDays(manager, ownerId, account.id, blocks[0].from);
 		const bookedBetween = (after: string, through: string) =>
 			booked.reduce((sum, row) => (row.day > after && row.day <= through ? sum + row.units : sum), 0n);
-		const later = isLinked(account) ? await this.findBookedLater(manager, account.id, day) : 0n;
-		const units = amountUnits(account.currentBalanceAmount) - later;
+		const later = isLinked(account) ? await this.findBookedLater(manager, ownerId, account.id, day) : 0n;
+		const units = toUnits(account.currentBalanceAmount) - later;
 		return countBackOverCoveredDays({day, units}, blocks, bookedBetween).map(({through, units: held}) => ({
 			bankAccountId: account.id,
 			through,
-			amount: held === null ? null : unitsAmount(held),
+			amount: held === null ? null : formatUnits(held),
 		}));
 	}
 
@@ -120,7 +115,10 @@ export class BalanceStretchService {
 			statedBalanceAmount !== null &&
 			statedOn >= coveredFrom &&
 			statedOn <= coveredThrough
-				? await this.withoutBookedLater(manager, account.id, {day: statedOn, amount: statedBalanceAmount})
+				? await this.withoutBookedLater(manager, owner.id, account.id, {
+						day: statedOn,
+						amount: statedBalanceAmount,
+					})
 				: null;
 		const synced = [syncedDays(coveredFrom, isLinked(account) ? NO_LAST_DAY : coveredThrough, keptBalance)];
 		if (!firstSynced || !lastSynced || lastSynced >= addDays(coveredFrom, -1)) return synced;
@@ -130,7 +128,7 @@ export class BalanceStretchService {
 
 	private async findBalanceBefore(
 		manager: EntityManager,
-		{timeZone}: BalanceOwner,
+		{id: ownerId, timeZone}: BalanceOwner,
 		{id: bankAccountId, currency, currentBalanceType}: ReportedAccount,
 		coveredFrom: string,
 	): Promise<CoveredPeriod['stated']> {
@@ -147,6 +145,7 @@ export class BalanceStretchService {
 						.from(BankAccountBalance, 'known')
 						.innerJoin('known.bankSyncRun', 'earlier')
 						.where('known.bankAccountId = :bankAccountId', {bankAccountId})
+						.andWhere(ownedBankAccountSql(':ownerId', 'known."bankAccountId"'), {ownerId})
 						.getQuery()}`,
 			)
 			.orderBy('run.startedAt', 'DESC')
@@ -155,25 +154,30 @@ export class BalanceStretchService {
 		const balance = selectPreferredBalance(
 			await manager
 				.getRepository(BankAccountBalance)
-				.findBy({bankAccountId, bankSyncRunId: lastRun.id, balanceType: currentBalanceType, currency}),
+				.createQueryBuilder('known')
+				.where({bankAccountId, bankSyncRunId: lastRun.id, balanceType: currentBalanceType, currency})
+				.andWhere(ownedBankAccountSql(':ownerId', 'known."bankAccountId"'), {ownerId})
+				.getMany(),
 		);
 		if (!balance) return null;
 		const day = dateInTimeZone(balance.lastChangeDateTime ?? balance.observedAt, timeZone);
-		return this.withoutBookedLater(manager, bankAccountId, {day, amount: balance.amount});
+		return this.withoutBookedLater(manager, ownerId, bankAccountId, {day, amount: balance.amount});
 	}
 
 	private async withoutBookedLater(
 		manager: EntityManager,
+		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 		{day, amount}: NonNullable<CoveredPeriod['stated']>,
 	): Promise<CoveredPeriod['stated']> {
-		const later = await this.findBookedLater(manager, bankAccountId, day);
-		return {day, amount: unitsAmount(amountUnits(amount) - later)};
+		const later = await this.findBookedLater(manager, ownerId, bankAccountId, day);
+		return {day, amount: formatUnits(toUnits(amount) - later)};
 	}
 
 	// apps/api/docs/totals-and-reports.md, "Balances over time": a bank counts a payment made by the day it reports, however late it books it.
 	private async findBookedLater(
 		manager: EntityManager,
+		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 		day: string,
 	): Promise<bigint> {
@@ -182,14 +186,16 @@ export class BalanceStretchService {
 			.createQueryBuilder('t')
 			.select('COALESCE(SUM(t.amount), 0)::text', 'amount')
 			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
+			.andWhere(ownedBankAccountSql(':ownerId', 't."bankAccountId"'), {ownerId})
 			.andWhere('t.bookingDate > :day AND t.date <= :day', {day})
 			.andWhere(`t.transactionStatus = 'BOOK'`)
 			.getRawOne<{amount: string}>();
-		return amountUnits(row!.amount);
+		return toUnits(row!.amount);
 	}
 
 	private async findBookedDays(
 		manager: EntityManager,
+		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 		from: string,
 	): Promise<DayBalance[]> {
@@ -199,10 +205,11 @@ export class BalanceStretchService {
 			.select(`to_char(t.bookingDate, 'YYYY-MM-DD')`, 'day')
 			.addSelect('SUM(t.amount)::text', 'amount')
 			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
+			.andWhere(ownedBankAccountSql(':ownerId', 't."bankAccountId"'), {ownerId})
 			.andWhere('t.bookingDate >= :from', {from})
 			.groupBy('t.bookingDate')
 			.getRawMany<{day: string; amount: string}>();
-		return rows.map(({day, amount}) => ({day, units: amountUnits(amount)}));
+		return rows.map(({day, amount}) => ({day, units: toUnits(amount)}));
 	}
 }
 

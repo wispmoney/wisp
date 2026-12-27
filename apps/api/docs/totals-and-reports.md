@@ -43,26 +43,27 @@ Defined in `src/app/modules/banking/transactions/bank-transaction-filters.ts`; r
 
 ## Balances over time
 
-An account's balance on an earlier day is its newest balance minus everything booked since. That is right only while Wisp has every payment in between, so an older stated balance is asked for where covered days end, and nowhere else (`countBackOverCoveredDays` in `src/app/modules/banking/reports/balances-across-gaps.ts`).
+An account's balance on an earlier day is its newest balance minus everything booked since. That needs every payment, so an older stated balance is asked for where covered days end (`countBackOverCoveredDays` in `src/app/modules/banking/reports/balances-across-gaps.ts`).
 
-An example. One statement ends on 31 December at €900. The next opens on 1 March at €2,400 and ends on 31 October at €2,500. Nobody imported January and February.
+For example, one statement ends on 31 December at €900. The next opens on 1 March at €2,400 and ends on 31 October at €2,500. January and February are missing.
 
 - From 31 October back to 1 March, Wisp counts back from €2,500 and reaches €2,400.
-- 1 January to 28 February are covered by nothing. Counting on would give €2,400 for 31 December, but the first statement says €900. They disagree, so those two months have no balance.
+- Counting on would give €2,400 for 31 December, but the first statement says €900, so 1 January to 28 February have no balance.
 - From 31 December back, Wisp counts from the €900.
 
-Had the first statement said €2,400, the two would agree and every day would keep its balance.
+Had the first statement said €2,400, every day would keep its balance.
 
-What the rule rests on:
+The rule's parts:
 
-- Covered days are booking days: a statement's, from its opening day or first payment to its closing day, and those bank sync covers. Only a statement with a closing balance covers days. Statements that share a day are one stretch, so files that overlap, or arrive in another order, change nothing.
+- Covered days are booking days: a statement's, from its opening day or first payment to its closing day, and those bank sync covers. Only a statement with a closing balance covers days. Statements that share a day are one stretch, so overlap and order change nothing.
 - The stated balance asked for is the last one before the uncovered days: a statement's closing balance, the bank's last balance before a break in the connection (from the last successful sync, in the current balance's type and currency), or the balance a removed bank left on a kept account. A bank counts a payment made by the day it reports, however late it books it.
-- It also agrees when the later statement opens at exactly that amount, whatever payments were removed since.
-- Two statements that follow each other without sharing a day are compared too. If they disagree, no day lies between them to hide, and the earlier days count from the earlier statement.
-- With no stated balance before uncovered days, no day before them has a balance.
-- A gap's own amount is never subtracted: it would count twice once the missing statement is imported.
-- A balance the owner enters after the last statement covers no days. The days since that statement count from it, and the statement's own balance takes over on its closing day.
-- A day without a balance is null for that account and in the total, and its account is `unknown`. Two days are compared when the same accounts are known on both, whatever lies between.
+- It also agrees when the later statement opens at that amount plus the known payments in between, whatever was removed since.
+- Where no day lies between two stretches, the earlier days count from an earlier statement that disagrees only if its opening balance plus its payments is its closing balance. A bank's balance has no such proof (it can include an overdraft).
+- After a bank is removed with its accounts kept, the days it synced can lack a balance: when its last balance is from a day outside them, or once the bank is linked again and joined.
+- With no stated balance before uncovered days, no earlier day has one.
+- A gap's own amount is never subtracted: the missing statement would count it twice.
+- A balance the owner enters after the last statement covers no days, but those since that statement count from it.
+- A day without a balance is null for that account and in the total, and its account is `unknown`. Two days are compared when the same accounts are known on both.
 
 ## Stands out
 

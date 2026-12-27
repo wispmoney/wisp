@@ -1,5 +1,6 @@
+import {formatUnits, toUnits} from '../connections/file-account-balance';
 import type {CoveredPeriod} from '../transactions/imported-row-records';
-import {amountUnits, countBackOverCoveredDays, joinCoveredDays, unitsAmount} from './balances-across-gaps';
+import {countBackOverCoveredDays, joinCoveredDays} from './balances-across-gaps';
 
 type Statement = {from: string; through: string; opening?: string; closing?: string; firstPayment?: string | null};
 
@@ -22,11 +23,11 @@ const ROWS = [
 
 function countBack(statements: Statement[], {current = NEWEST, rows = ROWS} = {}) {
 	return countBackOverCoveredDays(
-		{day: current.day, units: amountUnits(current.amount)},
+		{day: current.day, units: toUnits(current.amount)},
 		joinCoveredDays(statements.map(covered)),
 		(after, through) =>
-			rows.reduce((sum, {day, amount}) => (day > after && day <= through ? sum + amountUnits(amount) : sum), 0n),
-	).map(({through, units}) => [through, units === null ? null : Number(unitsAmount(units))]);
+			rows.reduce((sum, {day, amount}) => (day > after && day <= through ? sum + toUnits(amount) : sum), 0n),
+	).map(({through, units}) => [through, units === null ? null : Number(formatUnits(units))]);
 }
 
 describe('countBackOverCoveredDays', () => {
@@ -65,8 +66,18 @@ describe('countBackOverCoveredDays', () => {
 		},
 		{
 			name: 'a payment missing between two days that follow each other',
-			statements: [{from: '2026-01-01', through: '2026-03-31', closing: '390.00'}, APRIL],
+			statements: [{from: '2026-01-01', through: '2026-03-31', opening: '310.00', closing: '390.00'}, APRIL],
 			expected: [['2026-03-31', 390]],
+		},
+		{
+			name: 'a balance that does not follow from its payments, on the day before a statement',
+			statements: [{from: '2026-01-01', through: '2026-03-31', opening: '300.00', closing: '390.00'}, APRIL],
+			expected: [],
+		},
+		{
+			name: 'a balance without an opening one, on the day before a statement',
+			statements: [{from: '2026-01-01', through: '2026-03-31', closing: '390.00'}, APRIL],
+			expected: [],
 		},
 		{
 			name: 'a balance stated before the last covered day',
@@ -100,15 +111,19 @@ describe('countBackOverCoveredDays', () => {
 		expect(countBack(statements, {rows: ROWS.slice(0, 1)})).toEqual([]);
 	});
 
+	it('has no balance in a gap whose known payments do not lead from one balance to the next', () => {
+		const statements = [{...JANUARY, closing: '400.00'}, APRIL];
+		const rows = [...ROWS, {day: '2026-02-10', amount: '-20.00'}];
+
+		expect(countBack(statements, {rows})).toEqual([
+			['2026-03-31', null],
+			['2026-01-31', 400],
+		]);
+	});
+
 	it('takes a statement’s own balance from its last day back when a newer balance does not agree', () => {
 		const current = {day: '2026-05-20', amount: '800.00'};
 
 		expect(countBack([APRIL], {current})).toEqual([['2026-04-30', 500]]);
-	});
-});
-
-describe('amountUnits', () => {
-	it.each(['0.00000000', '-0.50000000', '12.34500000', '-1200.00000001'])('reads %s back as written', (amount) => {
-		expect(unitsAmount(amountUnits(amount))).toBe(amount);
 	});
 });

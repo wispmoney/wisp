@@ -1,24 +1,15 @@
 import {addDays, laterDate} from '@core/time/days';
 
+import {toUnits} from '../connections/file-account-balance';
 import type {CoveredPeriod} from '../transactions/imported-row-records';
 
 export type DayBalance = {day: string; units: bigint};
 
 export type CoveredBlock = {from: string; through: string; parts: CoveredPeriod[]};
 
+type StatedBalance = {units: bigint; followsItsRows: boolean};
+
 type BalanceStretch = {through: string; units: bigint | null};
-
-const UNIT_DIGITS = 8;
-
-export function amountUnits(amount: string): bigint {
-	const [whole, fraction = ''] = amount.split('.');
-	return BigInt(whole + fraction.padEnd(UNIT_DIGITS, '0'));
-}
-
-export function unitsAmount(units: bigint): string {
-	const digits = (units < 0n ? -units : units).toString().padStart(UNIT_DIGITS + 1, '0');
-	return `${units < 0n ? '-' : ''}${digits.slice(0, -UNIT_DIGITS)}.${digits.slice(-UNIT_DIGITS)}`;
-}
 
 export function joinCoveredDays(parts: readonly CoveredPeriod[]): CoveredBlock[] {
 	const blocks: CoveredBlock[] = [];
@@ -32,7 +23,7 @@ export function joinCoveredDays(parts: readonly CoveredPeriod[]): CoveredBlock[]
 	return blocks;
 }
 
-// apps/api/docs/totals-and-reports.md, "Balances over time": a balance counts back over covered days, and an older stated balance is asked only where covered days end.
+// apps/api/docs/totals-and-reports.md, "Balances over time": a balance counts back over covered days, and an older stated balance is asked only at uncovered days, or where a statement's own payments prove it.
 export function countBackOverCoveredDays(
 	current: DayBalance,
 	blocks: readonly CoveredBlock[],
@@ -50,12 +41,18 @@ export function countBackOverCoveredDays(
 			continue;
 		}
 		if (later && later.from > addDays(through, 1)) uncoveredThrough = addDays(later.from, -1);
-		const stated = lastStatedBalances(earlier, bookedBetween);
+		const isUncovered = !later || uncoveredThrough !== null;
+		const stated = lastStatedBalances(earlier, bookedBetween)
+			.filter(({followsItsRows}) => isUncovered || followsItsRows)
+			.map(({units}) => units);
 		if (stated.length === 0) {
 			if (!uncoveredThrough) later = earlier;
 			continue;
 		}
-		const known = [counted.units - bookedBetween(through, counted.day), ...openingBalances(later)];
+		const known = [
+			counted.units - bookedBetween(through, counted.day),
+			...openingBalances(later, through, bookedBetween),
+		];
 		if (!stated.some((units) => known.includes(units))) {
 			if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: null});
 			counted = {day: through, units: stated[0]};
@@ -81,27 +78,31 @@ function coversFirstDay({from, firstPayment}: CoveredPeriod): boolean {
 	return firstPayment === from;
 }
 
-function openingBalances(block: CoveredBlock | null): bigint[] {
+function openingBalances(
+	block: CoveredBlock | null,
+	day: string,
+	bookedBetween: (after: string, through: string) => bigint,
+): bigint[] {
 	if (!block) return [];
 	return block.parts.flatMap(({from, opening}) =>
-		from === block.from && opening !== null ? amountUnits(opening) : [],
+		from === block.from && opening !== null ? toUnits(opening) - bookedBetween(day, addDays(from, -1)) : [],
 	);
 }
 
 function lastStatedBalances(
 	{through, parts}: CoveredBlock,
 	bookedBetween: (after: string, through: string) => bigint,
-): bigint[] {
+): StatedBalance[] {
 	const stated = parts.flatMap(({from, opening, stated: balance}) => {
 		if (!balance) return [];
-		const units = amountUnits(balance.amount);
+		const units = toUnits(balance.amount);
 		const followsItsRows =
-			opening !== null && amountUnits(opening) + bookedBetween(addDays(from, -1), balance.day) === units;
+			opening !== null && toUnits(opening) + bookedBetween(addDays(from, -1), balance.day) === units;
 		return {day: balance.day, units, followsItsRows};
 	});
 	const day = stated.reduce((last, balance) => laterDate(last, balance.day), '');
 	return stated
 		.filter((balance) => balance.day === day)
 		.sort((one, other) => Number(other.followsItsRows) - Number(one.followsItsRows))
-		.map(({units}) => units + bookedBetween(day, through));
+		.map(({units, followsItsRows}) => ({units: units + bookedBetween(day, through), followsItsRows}));
 }

@@ -116,14 +116,16 @@ describe('Balances around a gap between statements', () => {
 		balance: string;
 		covers: [from: string, through: string];
 		rows: Array<[day: string, amount: string, madeOn?: string]>;
+		reportedOn?: string;
 		removed?: boolean;
+		linkedAgain?: BankDays;
 	};
 	type Expected = Record<string, string | null>;
 
 	async function linkBank(
 		agent: TestAgent,
 		iban: string,
-		{balance, covers: [from, through], rows, removed}: BankDays,
+		{balance, covers: [from, through], rows, reportedOn = through, removed, linkedAgain}: BankDays,
 	) {
 		const {connectionId} = await addBankAccount(
 			agent,
@@ -136,7 +138,7 @@ describe('Balances around a gap between statements', () => {
 					bankRow(bookingDate, amount, {description: 'Example Shop', transactionDate}),
 				),
 			},
-			{syncedAt: `${through}T12:00:00Z`, bankName: 'ABN AMRO'},
+			{syncedAt: `${reportedOn}T12:00:00Z`, bankName: 'ABN AMRO'},
 		);
 		const [candidate] = await joinCandidates(agent);
 		if (candidate) {
@@ -144,6 +146,7 @@ describe('Balances around a gap between statements', () => {
 			await requestJoin(agent, {join: [{importedAccountId, syncedAccountId}]}).expect(204);
 		}
 		if (removed) await agent.delete(`/bank-connections/${connectionId}`).send({keepAccounts: true}).expect(204);
+		if (linkedAgain) await linkBank(agent, iban, linkedAgain);
 	}
 
 	type Way = {iban: string; uploads: Source[][]};
@@ -192,15 +195,30 @@ describe('Balances around a gap between statements', () => {
 		],
 	);
 	const JANUARY = statement(['2025-01-01', '880.00'], ['2025-01-31', '930.00'], [['2025-01-10', '50.00']]);
-	const KEPT_BANK = bank({
-		balance: '900.00',
-		covers: ['2025-06-01', '2025-09-30'],
-		rows: [
-			['2025-06-10', '50.00'],
-			['2025-09-30', '50.00'],
-		],
-		removed: true,
+	const keptBank = (balance: string, later: Pick<BankDays, 'reportedOn' | 'linkedAgain'> = {}) =>
+		bank({
+			balance,
+			covers: ['2025-06-01', '2025-09-30'],
+			rows: [
+				['2025-06-10', '50.00'],
+				['2025-09-30', '50.00'],
+			],
+			removed: true,
+			...later,
+		});
+	const KEPT_BANK = keptBank('900.00');
+	const KEPT_BANK_LINKED_AGAIN = keptBank('900.00', {
+		linkedAgain: {
+			balance: '1000.00',
+			covers: ['2025-09-01', '2025-10-31'],
+			rows: [
+				['2025-09-30', '50.00'],
+				['2025-10-20', '100.00'],
+			],
+		},
 	});
+	const UNTIL_JUNE = statement(['2025-01-01', '700.00'], ['2025-05-31', '800.00'], [['2025-05-10', '100.00']]);
+	const OCTOBER = statement(['2025-10-01', '900.00'], ['2025-10-31', '950.00'], [['2025-10-10', '50.00']]);
 	const NOVEMBER = statement(['2025-11-01', '2400.00'], ['2025-11-30', '2500.00'], [['2025-11-10', '100.00']]);
 	const MAY_WITHOUT_BALANCES = file({
 		rows: [
@@ -532,11 +550,7 @@ describe('Balances around a gap between statements', () => {
 		},
 		{
 			name: 'a removed bank whose account was kept, between two statements',
-			sources: [
-				statement(['2025-01-01', '700.00'], ['2025-05-31', '800.00'], [['2025-05-10', '100.00']]),
-				KEPT_BANK,
-				NOVEMBER,
-			],
+			sources: [UNTIL_JUNE, KEPT_BANK, NOVEMBER],
 			today: '2500.00',
 			expected: {
 				'2025-05-31': '800.00',
@@ -555,6 +569,42 @@ describe('Balances around a gap between statements', () => {
 			],
 			today: '1000.00',
 			expected: {'2025-06-15': '850.00', '2025-10-15': '900.00', '2025-11-05': '900.00', '2025-11-10': '1000.00'},
+		},
+		{
+			name: 'a statement read during its last day, a payment of that evening from another file, and the next month',
+			sources: [DECEMBER_AT_MIDDAY, file({rows: [['2024-12-31', '-20.00']]}), JANUARY],
+			today: '930.00',
+			expected: {'2024-12-20': '900.00', '2024-12-31': '880.00', '2025-01-05': '880.00', '2025-01-10': '930.00'},
+		},
+		...['1900.00', '880.00'].map((balance) => ({
+			name: `a removed bank that reported ${balance} where the next day’s statement opens at 900.00`,
+			sources: [keptBank(balance), OCTOBER],
+			today: '950.00',
+			expected: {'2025-06-15': '850.00', '2025-09-30': '900.00', '2025-10-05': '900.00', '2025-10-10': '950.00'},
+		})),
+		...['2025-10-03', '2025-05-10'].map((reportedOn) => ({
+			name: `a removed bank whose balance is from ${reportedOn}, outside its synced days, and a statement after a gap`,
+			sources: [keptBank('900.00', {reportedOn}), NOVEMBER],
+			today: '2500.00',
+			expected: {
+				'2025-06-15': null,
+				'2025-09-30': null,
+				'2025-10-15': null,
+				'2025-11-05': '2400.00',
+				'2025-11-10': '2500.00',
+			},
+		})),
+		{
+			name: 'a removed bank linked again and joined',
+			sources: [KEPT_BANK_LINKED_AGAIN],
+			today: '1000.00',
+			expected: {'2025-06-15': null, '2025-08-31': null, '2025-09-15': '850.00', '2025-10-05': '900.00'},
+		},
+		{
+			name: 'a removed bank linked again and joined, and a statement of the time before that agrees',
+			sources: [UNTIL_JUNE, KEPT_BANK_LINKED_AGAIN],
+			today: '1000.00',
+			expected: {'2025-05-31': '800.00', '2025-06-15': '850.00', '2025-09-15': '850.00', '2025-10-05': '900.00'},
 		},
 	])(
 		'has the same balances, today’s too, in whatever order and uploads they come, for $name',
