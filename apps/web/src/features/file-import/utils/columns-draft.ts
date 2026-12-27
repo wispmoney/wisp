@@ -165,12 +165,12 @@ function nameProblem(draft: ColumnsDraft) {
   return null;
 }
 
-export function draftProblem(draft: ColumnsDraft, dateFits: boolean) {
+export function draftProblem(draft: ColumnsDraft, misfit: string | null) {
   if (!uses(draft, 'date')) return said('date_column_missing');
   return (
     amountProblem(draft) ??
     nameProblem(draft) ??
     (uses(draft, 'balance') && draft.balance === null ? said('balance_side_missing') : null) ??
-    (dateFits ? null : 'Not every date fits this order.')
+    (misfit === null ? null : `${misfit} doesn't fit this date order.`)
   );
 }

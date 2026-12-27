@@ -73,7 +73,7 @@ describe('columns turned into choices and back', () => {
       ...rest,
       columns: withoutHeaders,
     });
-    expect(draftProblem(draftOf(sent), true)).toBeNull();
+    expect(draftProblem(draftOf(sent), null)).toBeNull();
   });
 });
 
@@ -87,10 +87,10 @@ test('a use is taken from the column that had it, except a description', () => {
 test('two amount columns replace the one with the amount, and the other way round', () => {
   let draft = chooseUse(draftOf(SIGNED), 5, 'moneyOut');
   expect(shownUse(draft, 2)).toBe('');
-  expect(draftProblem(draft, true)).toBe('Choose the money out and money in columns.');
+  expect(draftProblem(draft, null)).toBe('Choose the money out and money in columns.');
   draft = chooseUse(draft, 6, 'moneyIn');
   expect(correctionOf(draft, null)).toMatchObject({amount: 'debitCredit', direction: null});
-  expect(draftProblem(draft, true)).toBeNull();
+  expect(draftProblem(draft, null)).toBeNull();
   draft = chooseUse(draft, 2, 'amount');
   expect([shownUse(draft, 5), shownUse(draft, 6)]).toEqual(['', '']);
   expect(correctionOf(draft, null).amount).toBe('signed');
@@ -124,7 +124,7 @@ test('pending rows stay marked in a date column while it holds a date', () => {
 
 test('says what is missing before anything is sent', () => {
   const draft = draftOf(SIGNED);
-  const problem = (next: typeof draft, dateFits = true) => draftProblem(next, dateFits);
+  const problem = (next: typeof draft, misfit: string | null = null) => draftProblem(next, misfit);
   const direction = chooseUse(draft, 4, 'direction');
   expect([
     problem(chooseUse(draft, 1, '')),
@@ -134,7 +134,7 @@ test('says what is missing before anything is sent', () => {
     problem(chooseUse(direction, 2, '')),
     problem(chooseUse(draft, 4, 'counterparty:moneyIn')),
     problem(chooseUse(draft, 4, 'balance')),
-    problem(draft, false),
+    problem(draft, '25/04/2026'),
   ]).toEqual([
     'Choose the column with the date.',
     'Choose the column with the amount.',
@@ -143,7 +143,7 @@ test('says what is missing before anything is sent', () => {
     'Choose the amount column and the column that says whether money went out or came in.',
     'Choose a column for "Name on money out" too.',
     'Choose whether the balance is the one after or before each row.',
-    'Not every date fits this order.',
+    "25/04/2026 doesn't fit this date order.",
   ]);
 });
 

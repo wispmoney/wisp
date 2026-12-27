@@ -15,6 +15,7 @@ export function DateReadings({reading: {written, read}}: {reading: DateReading})
   return (
     <DataTable
       label='Dates'
+      names='short'
       head={['Date in the file', 'Read as']}
       rows={[
         {

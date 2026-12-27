@@ -6,7 +6,7 @@ import {selectionHaptic} from '@/utils/haptics';
 import {Button} from './button';
 import {Menu, MenuDivider, MenuRadioGroup, MenuRadioItem, MenuStartsAtChosen} from './menu';
 
-export type ShortOption = {value: string; label: string; startsGroup?: boolean};
+export type ShortOption = {value: string; label: string; detail?: string; startsGroup?: boolean};
 
 type OptionsMenuProps = {
   title: string;
@@ -50,7 +50,16 @@ export function OptionsMenu({
             {options.map((option) => (
               <Fragment key={option.value}>
                 {option.startsGroup && <MenuDivider />}
-                <MenuRadioItem value={option.value}>{option.label}</MenuRadioItem>
+                <MenuRadioItem value={option.value}>
+                  {option.detail ? (
+                    <span className='flex flex-wrap items-baseline gap-x-2.5'>
+                      {option.label}{' '}
+                      <span className='text-detail text-ink-quiet'>{option.detail}</span>
+                    </span>
+                  ) : (
+                    option.label
+                  )}
+                </MenuRadioItem>
               </Fragment>
             ))}
           </MenuRadioGroup>

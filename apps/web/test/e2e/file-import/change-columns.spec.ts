@@ -206,11 +206,11 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     });
     const read = changes.dates.getByRole('row').last();
     await expect(read).toHaveText('03/04/20263 April 2026');
-    await changes.choose('Date order', 'MM/DD/YYYY');
+    await changes.choose('Date order', 'MM/DD/YYYY 4 March 2026');
     await expect(read).toHaveText('03/04/20264 March 2026');
     await changes.choose('Date order', 'YYYY-MM-DD');
     await expect(read).toHaveText('03/04/2026Not a date');
-    await expect(changes.problem).toHaveText('Not every date fits this order.');
+    await expect(changes.problem).toHaveText("03/04/2026 doesn't fit this date order.");
     await expect(changes.show).toBeDisabled();
     await expect(dialog.getByRole('listitem').filter({hasText: 'Date order'})).toBeVisible();
   });
@@ -316,6 +316,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
         await page.setViewportSize({width, height: 700});
         await animationsSettled(dialog);
         await expectNoHorizontalOverflow(page);
+        expect(await changes.list.evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
       }
     };
     await fitsEverywhere();

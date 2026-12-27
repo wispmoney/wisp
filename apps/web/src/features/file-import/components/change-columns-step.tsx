@@ -43,7 +43,6 @@ import {
 
 const READ_FAILED = "Couldn't read your file again";
 const NO_READING = {written: null, read: null, fits: true};
-const DATE_ORDERS = BANK_IMPORT_DATE_FORMATS.map((value) => ({value, label: value}));
 const MINUS_MEANS = [
   {value: 'moneyOut', label: 'Money out'},
   {value: 'moneyIn', label: 'Money in'},
@@ -89,7 +88,12 @@ export function ChangeColumnsStep({
   });
   useEffect(() => trackShown(true), [trackShown]);
   const reading = dateReading(step, draft);
-  const problem = draftProblem(draft, reading.fits);
+  const dateOrders = BANK_IMPORT_DATE_FORMATS.map((value) => ({
+    value,
+    label: value,
+    detail: reading.written ? (dateReading(step, {...draft, dateFormat: value}).read ?? '') : '',
+  }));
+  const problem = draftProblem(draft, reading.fits ? null : reading.written);
   const said = problem ?? refusal ?? inPlace.text;
   const kind = amountKind(draft);
   const change = (next: ColumnsDraft) => {
@@ -145,7 +149,7 @@ export function ChangeColumnsStep({
             <ChoiceRow
               label='Date order'
               value={draft.dateFormat}
-              options={DATE_ORDERS}
+              options={dateOrders}
               busy={busy}
               onChoose={(dateFormat) =>
                 change({...draft, dateFormat: dateFormat as BankImportDateFormat})

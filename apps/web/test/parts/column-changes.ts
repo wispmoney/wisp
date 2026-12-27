@@ -11,6 +11,7 @@ export function columnChanges(page: Page) {
     heading: root.getByRole('heading', {name: 'Change columns'}),
     open: root.getByRole('button', {name: 'Change columns'}),
     dates: root.getByRole('table', {name: 'Dates'}),
+    list: root.getByRole('list').filter({has: page.getByRole('button', {name: /^Date order, /})}),
     row,
     choice,
     word: (direction: 'out' | 'in') =>
