@@ -319,7 +319,7 @@ async function expectListFits(
     const expectWholeDays = async () => {
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
-      expect.soft(await cutListedDays(page)).toEqual([]);
+      await expect.poll(() => cutListedDays(page)).toEqual([]);
     };
     await expectWholeDays();
     await atLargeText(page, expectWholeDays);
@@ -562,6 +562,7 @@ test.describe('on a touch screen with worst-case data', () => {
           expect(before.width).toBeGreaterThanOrEqual(38);
           await day.tap();
           await expect(day).toHaveAttribute('aria-pressed', 'true');
+          await expect(day.and(page.locator(':active'))).toHaveCount(0);
           await animationsSettled(day);
           expect(await boxOf(day)).toEqual(before);
           await expectNoHorizontalOverflow(page);
