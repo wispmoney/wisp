@@ -1254,6 +1254,11 @@ function CheckboxStates() {
           Everyday account
         </Checkbox>
       </Specimen>
+      <Specimen state='While its form is sent'>
+        <Checkbox busy checked data-sample='checkbox-busy' onCheckedChange={() => undefined}>
+          Everyday account
+        </Checkbox>
+      </Specimen>
       <Specimen state='Not ticked'>
         <Checkbox data-sample='checkbox-off' checked={false} onCheckedChange={() => undefined}>
           Savings account

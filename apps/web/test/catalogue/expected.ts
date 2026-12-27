@@ -2917,6 +2917,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 44, fontSize: 14.4},
     },
     {
+      sample: 'checkbox-busy',
+      both: {opacity: '0.5'},
+    },
+    {
       sample: 'checkbox',
       part: '[data-tick]',
       both: {width: 19, height: 19, borderRadius: '6px'},
@@ -3236,6 +3240,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {fontSize: 32},
     },
     {sample: 'count-strip', part: 'dt', ...paint('color', INK_QUIET)},
+    {sample: 'drop-area-hover', part: 'button', both: {height: 190}},
+    {sample: 'drop-area-press', part: 'button', ...PRESS},
+    {sample: 'drop-area-long', part: 'button', both: {height: 190}},
     {sample: 'drop-area-focus', part: 'button', ...FOCUS},
     {sample: 'drop-area-busy', part: 'button', both: {height: 190}},
     {

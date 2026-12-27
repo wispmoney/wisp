@@ -2,9 +2,11 @@ import {type BankImportLayout, bankImportRefusalCopy} from '@wisp/contracts';
 import {type RefObject, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
 import {Fold} from '@/components/core/fold';
 import {FailingLine} from '@/components/core/gives-way';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {useBankImportLayouts, useRemoveLayout} from '../api/use-layout-proposals';
 import {formatImportedDay} from '../utils/import-format';
@@ -18,7 +20,9 @@ export type SupportedFilesFold = {
 };
 
 export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
-  const {data: layouts = []} = useBankImportLayouts(true);
+  const query = useBankImportLayouts(true);
+  const failure = useHeldFailure(query);
+  const {data: layouts = []} = query;
   const words = useRef<HTMLDivElement>(null);
   return (
     <Fold title={SUPPORTED_FILES} {...fold}>
@@ -29,6 +33,7 @@ export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
       >
         <p>{STANDARD_FORMATS.join(', ')}, and CSV or Excel files from most banks.</p>
         <p>Several files or a zip at once work too. {NO_PDF}.</p>
+        {failure && <FailedLoad size='line' title="Couldn't load your layouts" failure={failure} />}
         {layouts.length > 0 && <YourLayouts layouts={layouts} emptied={words} />}
       </div>
     </Fold>

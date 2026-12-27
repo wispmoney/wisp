@@ -7,7 +7,7 @@ import {FailedAt, describeFailure, failureKey} from '@/components/shared/load-fa
 import {plural} from '../utils/import-format';
 import {type ShownFailure, problemWords} from '../utils/refusal-copy';
 import {FileName} from './file-choice';
-import {ChosenFiles} from './file-words';
+import {FileWords} from './file-words';
 
 const offersColumns = (failure: ShownFailure) =>
   failure.kind === 'refused' && failure.mapFile !== null && failure.code !== 'mapper_unavailable';
@@ -47,7 +47,7 @@ export function ImportProblem({
     files.length > 0 ? 'files' : null,
   );
   const named = () => {
-    if (files.length > 0 && (files.length === 1 || !file)) return <ChosenFiles files={files} />;
+    if (files.length > 0 && (files.length === 1 || !file)) return <FileWords files={files} />;
     return file ? <FileName name={file} /> : count > 1 && plural(count, 'file');
   };
   return (

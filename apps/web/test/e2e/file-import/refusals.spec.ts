@@ -2,7 +2,7 @@ import {BANK_LIST, type CreateBankRequest} from '@wisp/contracts';
 
 import {API_URL, addDataPage, expect, statementImport, test} from '../../fixtures';
 import {holdRequests, loseReplies} from '../../utils/api-mocks';
-import {boxOf} from '../../utils/layout';
+import {boxOf, layoutShifts} from '../../utils/layout';
 import {
   OFFICE_FILE_WITHOUT_WORKBOOK,
   UNKNOWN_TABLE,
@@ -247,6 +247,7 @@ test.describe('files an import refuses', () => {
       files.sheet.getByRole('button', {name: 'Which files can Wisp read?'}),
     ).toHaveAttribute('aria-expanded', 'true');
     await expect(files.sheet.getByText('CAMT.053, MT940, OFX and QFX')).toBeVisible();
+    await expect(files.alert.getByRole('button', {name: 'Tell us your bank'})).toBeVisible();
   });
 
   for (const width of [390, 1440])
@@ -276,14 +277,14 @@ test.describe('files an import refuses', () => {
         await again.press('Enter');
         await expect(files.alert.getByRole('button', {name: 'Reading your file'})).toBeFocused();
         await expect(other).toHaveAttribute('aria-disabled', 'true');
-        expect(await place()).toEqual(before);
+        expect(layoutShifts(before, await place())).toEqual([]);
         await files.dropUnreadableFolder(files.alert);
       } finally {
         readAgain();
       }
       await expect(again).toBeFocused();
       await expect(files.alert.getByText("Couldn't import this file")).toBeVisible();
-      expect(await place()).toEqual(before);
+      expect(layoutShifts(before, await place())).toEqual([]);
 
       const readOthers = await holdRequests(page, PREVIEW, {times: 1});
       try {
@@ -291,17 +292,12 @@ test.describe('files an import refuses', () => {
         await files.fileInput.setInputFiles([APRIL, statementFile('statement-may.xml', MAY)]);
         await expect(files.alert.getByRole('button', {name: 'Reading your files'})).toBeFocused();
         await expect(files.alert.getByText("Couldn't import this file")).toBeHidden();
-        expect(await place()).toEqual(before);
-        await files.alert.getByRole('button', {name: '2 files'}).click();
-        const chosen = page.getByRole('dialog', {name: 'Chosen files'});
-        await expect(chosen.getByRole('listitem')).toHaveText([
-          /statement-april\.xml/,
-          /statement-may\.xml/,
-        ]);
+        expect(layoutShifts(before, await place())).toEqual([]);
+        await files.sheet.getByRole('button', {name: 'Chosen files 2'}).click();
+        await expect(files.chosenFiles).toHaveText([/statement-april\.xml/, /statement-may\.xml/]);
       } finally {
         readOthers();
       }
       await expect(files.checkHeading).toBeVisible();
-      await expect(page.getByRole('dialog', {name: 'Chosen files'})).toHaveCount(0);
     });
 });

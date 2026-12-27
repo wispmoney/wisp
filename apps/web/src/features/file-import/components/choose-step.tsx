@@ -8,13 +8,13 @@ import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
 import {bankShortName} from '@/features/banking/utils/listed-banks';
 
-import {formatFileSize, readingWords} from '../utils/import-format';
+import {formatFileSize, plural, readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {type RefusalCode, type ShownFailure} from '../utils/refusal-copy';
 import {useCanDropFiles} from './drop-files';
 import {ExportSteps, FileHints} from './export-steps';
 import {FileList, FileName} from './file-choice';
-import {ChosenFiles} from './file-words';
+import {ChosenFiles, FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportProblem} from './import-failure';
 import {ImportFrame} from './import-frame';
@@ -24,6 +24,11 @@ import {type ImportStep} from './use-file-import';
 
 const KEPT = 'Wisp saves the transactions, not the file.';
 const NAMES_THE_FILES: readonly RefusalCode[] = ['unsupported_format', 'layout_limit_reached'];
+const READ_BY_OTHER_FORMATS: readonly RefusalCode[] = [
+  'unsupported_format',
+  'pdf_not_supported',
+  'legacy_xls_not_supported',
+];
 
 type Refused = Extract<ShownFailure, {kind: 'refused'}>;
 
@@ -31,10 +36,12 @@ const namesTheFiles = (failure: ShownFailure | null | undefined) =>
   failure?.kind === 'refused' && NAMES_THE_FILES.includes(failure.code);
 
 const ReadTitle = ({files}: {files: readonly File[]}) =>
-  files.length === 1 ? <FileName name={files[0].name} /> : readingWords(files);
+  files.length === 1 ? <FileName name={files[0].name} /> : plural(files.length, 'file');
 
 const readHint = (files: readonly File[]) =>
-  files.length === 1 ? `${readingWords(files)} · ${formatFileSize(files[0].size)}` : undefined;
+  files.length === 1
+    ? `${readingWords(files)} · ${formatFileSize(files[0].size)}`
+    : readingWords(files);
 
 function titleOf(bankId: PickedBankId) {
   const bank = pickedBank(bankId);
@@ -91,7 +98,7 @@ export function ChooseStep({
       />
       <p className='text-nav-title text-ink'>{reads}</p>
       <div className='mt-1'>
-        <ChosenFiles files={step.files} />
+        <FileWords files={step.files} />
       </div>
     </>
   );
@@ -143,10 +150,14 @@ export function ChooseStep({
         over={over}
         onClick={browse}
       />
-      <div className='pt-3 font-text text-detail text-pretty text-ink-quiet'>
-        {isReading && step.files.length > 1 ? <ChosenFiles files={step.files} /> : KEPT}
-      </div>
+      <div className='pt-3 font-text text-detail text-pretty text-ink-quiet'>{KEPT}</div>
     </>
+  );
+
+  const chosenFiles = isReading && step.files.length > 1 && (
+    <div className='pt-3'>
+      <ChosenFiles files={step.files} />
+    </div>
   );
 
   return (
@@ -157,6 +168,7 @@ export function ChooseStep({
         (panel || area) && (
           <div {...dropTarget}>
             {panel || area}
+            {wide && chosenFiles}
             <span role='status' className='sr-only font-text'>
               {isReading && reads}
             </span>
@@ -185,6 +197,7 @@ export function ChooseStep({
               )}
             </>
           )}
+          {!wide && chosenFiles}
         </>
       }
       foot={
@@ -192,7 +205,7 @@ export function ChooseStep({
         !area && (
           <>
             <div className='flex max-w-full justify-center text-center font-text text-detail text-balance text-ink-quiet'>
-              {isReading ? <ChosenFiles files={step.files} /> : KEPT}
+              {isReading ? <FileWords files={step.files} /> : KEPT}
             </div>
             <Button busy={isReading} busyLabel={reads} onClick={browse}>
               Choose file
@@ -259,5 +272,4 @@ const cannotReadBank = (failure: Refused, bankId: PickedBankId) =>
   failure.code === 'layout_not_mappable' ||
   failure.code === 'layout_discarded' ||
   (failure.code === 'layout_unknown' && failure.mapFile === null) ||
-  ((failure.code === 'pdf_not_supported' || failure.code === 'legacy_xls_not_supported') &&
-    pickedBank(bankId)?.status !== 'verified');
+  (READ_BY_OTHER_FORMATS.includes(failure.code) && pickedBank(bankId)?.status !== 'verified');

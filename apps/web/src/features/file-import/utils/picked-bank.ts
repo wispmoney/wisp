@@ -60,10 +60,9 @@ export const PICKER_BANK_COUNTS = PICKER_COUNTRIES.map(
   (code) => [code, BANK_LIST.filter((bank) => bank.country === code).length] as const,
 );
 
-export const PICKER_COUNTRY_OPTIONS = PICKER_COUNTRIES.map((code) => ({
-  code,
-  label: countryName(code),
-})).sort((left, right) => left.label.localeCompare(right.label));
+const [FIRST_COUNTRY] = [...PICKER_COUNTRIES].sort((left, right) =>
+  countryName(left).localeCompare(countryName(right)),
+);
 
 const TIME_ZONE_COUNTRIES: Record<string, (typeof PICKER_COUNTRIES)[number]> = {
   'Europe/Vienna': 'AT',
@@ -111,7 +110,7 @@ export function likelyPickerCountry(timeZone: string | undefined): string {
   return (
     browserRegion(isPickerCountry) ??
     (timeZone ? TIME_ZONE_COUNTRIES[timeZone] : undefined) ??
-    PICKER_COUNTRY_OPTIONS[0].code
+    FIRST_COUNTRY
   );
 }
 

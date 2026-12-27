@@ -1,6 +1,8 @@
 import {Checkbox as BaseCheckbox} from '@base-ui/react/checkbox';
 import type {ReactNode} from 'react';
 
+import {cn} from '@/utils/cn';
+
 import {CHOICE, ChoiceLabel, Tick} from './choice';
 
 type CheckboxProps = {[data: `data-${string}`]: string | undefined} & {
@@ -8,6 +10,7 @@ type CheckboxProps = {[data: `data-${string}`]: string | undefined} & {
   onCheckedChange: (checked: boolean) => void;
   mark?: ReactNode;
   disabled?: boolean;
+  busy?: boolean;
   children: ReactNode;
 };
 
@@ -16,17 +19,19 @@ export function Checkbox({
   onCheckedChange,
   mark,
   disabled,
+  busy = false,
   children,
   ...props
 }: CheckboxProps) {
   return (
     <BaseCheckbox.Root
       checked={checked}
-      onCheckedChange={(next: boolean) => onCheckedChange(next)}
+      onCheckedChange={(next: boolean) => !busy && onCheckedChange(next)}
+      aria-disabled={busy || undefined}
       disabled={disabled}
       nativeButton
       render={<button type='button' />}
-      className={CHOICE}
+      className={cn(CHOICE, busy && 'opacity-50')}
       {...props}
     >
       <ChoiceLabel mark={mark} checked={checked}>

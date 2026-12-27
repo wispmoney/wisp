@@ -326,11 +326,6 @@
       "count": 71
     }
   },
-  "src/features/file-import/api/use-bank-import-banks.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
   "src/features/file-import/api/use-bank-import-doubtful-rows.ts": {
     "queries/shared-options": {
       "count": 1
@@ -349,11 +344,6 @@
   "src/features/file-import/components/doubtful-rows-review.tsx": {
     "design/values": {
       "count": 23
-    }
-  },
-  "src/features/file-import/components/file-import-steps.tsx": {
-    "design/values": {
-      "count": 2
     }
   },
   "src/features/file-import/components/import-summary.tsx": {

@@ -11,13 +11,13 @@ import {Checkbox} from '@/components/core/checkbox';
 import {TextField} from '@/components/core/field';
 import {FormMessage} from '@/components/core/form-message';
 import {SelectField} from '@/components/core/select-field';
-import {CountryFlag} from '@/features/banking/components/country-flag';
+import {countryOptions} from '@/features/banking/utils/country-options';
 import {browserRegion} from '@/utils/countries';
 
 import {useBankRequest} from '../api/use-bank-request';
 import {BANK_REQUEST_FILE_TYPE_LABELS} from '../utils/bank-request';
 import {
-  PICKER_COUNTRY_OPTIONS,
+  PICKER_COUNTRIES,
   type PickedBankId,
   isPickerCountry,
   pickedBank,
@@ -25,12 +25,7 @@ import {
 import {ImportFrame} from './import-frame';
 
 const TELL_US_TITLE = 'Tell us your bank';
-const COUNTRIES = PICKER_COUNTRY_OPTIONS.map(({code, label}) => ({
-  value: code,
-  label,
-  keywords: code,
-  mark: <CountryFlag code={code} />,
-}));
+const COUNTRIES = countryOptions(PICKER_COUNTRIES.map((code) => [code]));
 const HELPS = 'Your answer helps decide which banks and files Wisp reads next.';
 
 function firstDraft(bankId: PickedBankId) {
@@ -105,13 +100,14 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
               }}
             />
           </div>
-          <div role='group' aria-labelledby={typesId} aria-disabled={isPending || undefined}>
+          <div role='group' aria-labelledby={typesId}>
             <span id={typesId} className='block pb-1.5 font-text text-field-label text-ink-quiet'>
               Files it lets you download
             </span>
             {BANK_REQUEST_FILE_TYPES.map((type) => (
               <Checkbox
                 key={type}
+                busy={isPending}
                 checked={fileTypes.includes(type)}
                 onCheckedChange={(checked) =>
                   change({

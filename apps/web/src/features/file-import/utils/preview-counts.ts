@@ -24,4 +24,4 @@ export function countWords(counts: BankImportPreviewCounts) {
 }
 
 export const hasNothingNew = (counts: BankImportPreviewCounts) =>
-  countsIn(counts).every(({label}) => label === 'Already in Wisp');
+  totalIn(counts) === counts.rowsAlreadyPresent;

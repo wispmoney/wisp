@@ -17,7 +17,7 @@ import {
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {CHECKING, importSummary, mockFileImport, sentForm} from '../../utils/file-import';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
   camt053,
@@ -378,7 +378,6 @@ test.describe('the bank picker in Add data', () => {
     await expect(sheet.getByRole('alert')).toContainText("Couldn't send this");
     await expect(name).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
-    await expect(sheet.getByLabel('Bank name')).toHaveValue('Example Regional Bank');
 
     const again = sheet.getByRole('button', {name: 'Try again'});
     const still = [sheet.getByRole('heading', {level: 1}), addDataPage(page).back];
@@ -395,9 +394,10 @@ test.describe('the bank picker in Add data', () => {
     try {
       await expect(sheet.getByRole('button', {name: 'Sending…'})).toBeFocused();
       await expect(addDataPage(page).back).toHaveAttribute('aria-disabled', 'true');
+      await expect(fileTypes.getByRole('checkbox', {disabled: false})).toHaveCount(0);
       await country.press('Enter');
       await expect(country).toBeFocused();
-      expect(await places()).toEqual(before);
+      expect(layoutShifts(before, await places())).toEqual([]);
     } finally {
       release();
     }

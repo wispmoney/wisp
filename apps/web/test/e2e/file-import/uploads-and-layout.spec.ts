@@ -43,7 +43,13 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {boxOf, expectNoHorizontalOverflow, wheelIntoView} from '../../utils/layout';
+import {
+  atLargeText,
+  boxOf,
+  expectNoHorizontalOverflow,
+  storeTheme,
+  wheelIntoView,
+} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, statementFile, watchImportPosts} from '../../utils/statement-files';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
@@ -545,40 +551,47 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     expect((await boxOf(choose)).width).toBeGreaterThan(250);
   });
 
-  test('keeps the check of twelve long-named files and their pending import inside 320px, until they are imported', async ({
-    page,
-  }) => {
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await mockWorstCaseImport(page, {held});
-    await page.setViewportSize({width: 320, height: 700});
-    await page.goto('/accounts');
-    const dialog = await openImport(page);
-    await dropTwelve(dialog);
-    await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
-    await expectInsideViewport(
+  const staysInView = () => Promise.resolve();
+  for (const {width, theme, reach} of [
+    {width: 320, theme: 'light', reach: staysInView},
+    {width: 390, theme: 'dark', reach: staysInView},
+    {width: 999, theme: 'light', reach: staysInView},
+    {width: 1000, theme: 'dark', reach: wheelIntoView},
+  ] as const)
+    test(`keeps the check of twelve long-named files and their pending import inside ${width}px in ${theme}, until they are imported`, async ({
       page,
-      dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/}),
-    );
-    await expectNoHorizontalOverflow(page);
-    await expectNothingWiderThan(dialog);
-    const pending = dialog.getByRole('button', {name: 'Importing…'});
-    try {
-      await importFound(dialog);
-      await expect(pending).toBeVisible();
-      await expectInsideViewport(page, pending);
-      await expectNoHorizontalOverflow(page);
-      await expectNothingWiderThan(dialog);
-      await dialog.getByRole('button', {name: '12 files'}).click();
-      const chosen = page.getByRole('dialog', {name: 'Chosen files'});
-      await expect(chosen.getByRole('listitem')).toHaveCount(12);
-      await expect(chosen.getByRole('listitem').first()).toHaveText(/\.xml.* bytes$/);
-      await expectNoHorizontalOverflow(page);
-    } finally {
-      release();
-    }
-    await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
-  });
+    }) => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await storeTheme(page, theme);
+      await mockWorstCaseImport(page, {held});
+      await page.setViewportSize({width, height: 700});
+      await page.goto('/accounts');
+      const dialog = await openImport(page);
+      await dropTwelve(dialog);
+      await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
+      const expectInside = async (button: Locator) => {
+        await reach(page, button);
+        await expectInsideViewport(page, button);
+        await expectNoHorizontalOverflow(page);
+        await expectNothingWiderThan(dialog);
+      };
+      await expectInside(dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/}));
+      const pending = dialog.getByRole('button', {name: 'Importing…'});
+      try {
+        await importFound(dialog);
+        await expectInside(pending);
+        await dialog.getByRole('button', {name: 'Chosen files 12'}).click();
+        const chosen = statementImport(page).chosenFiles;
+        await expect(chosen).toHaveCount(12);
+        await expect(chosen.first()).toHaveText(/\.xml.* bytes$/);
+        await expectInside(pending);
+        await atLargeText(page, () => expectInside(pending));
+      } finally {
+        release();
+      }
+      await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
+    });
 
   test('keeps the import summary, its balance field and its rows not added inside 320px', async ({
     page,

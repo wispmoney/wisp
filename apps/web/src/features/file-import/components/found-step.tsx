@@ -12,7 +12,7 @@ import {formatCount, formatDateRange, plural} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {countsIn, hasNothingNew, totalIn} from '../utils/preview-counts';
 import {type ShownFailure, problemWords} from '../utils/refusal-copy';
-import {FileWords} from './file-words';
+import {ChosenFiles, FileWords} from './file-words';
 import {FoundAccounts} from './found-accounts';
 import {ImportBankMark} from './import-bank-mark';
 import {FailureMark} from './import-failure';
@@ -95,6 +95,7 @@ export function FoundStep({
               You can add {preview.rowsNotInBank === 1 ? 'it' : 'them'} after importing.
             </StepHint>
           )}
+          <ChosenFiles files={files} />
         </>
       }
       foot={

@@ -531,6 +531,21 @@ function FileParts() {
           <div data-sample='drop-area-focus'>
             <DropArea data-force='focus' title='Choose files' over={false} onClick={nothing} />
           </div>
+          <div data-sample='drop-area-hover'>
+            <DropArea data-force='hover' title='Choose files' over={false} onClick={nothing} />
+          </div>
+          <div data-sample='drop-area-press'>
+            <DropArea data-force='press' title='Choose files' over={false} onClick={nothing} />
+          </div>
+          <div data-sample='drop-area-long'>
+            <DropArea
+              busy
+              title={UNBROKEN}
+              hint='Reading your file'
+              over={false}
+              onClick={nothing}
+            />
+          </div>
           <div data-sample='drop-area-busy'>
             <DropArea
               busy
