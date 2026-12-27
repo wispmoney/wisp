@@ -2,12 +2,15 @@ import {type FigureText, smallCents} from '@/utils/figure-text';
 import {getCurrencyFormatter} from '@/utils/format-currency';
 
 import {Figure} from './figure';
+import {WordBone} from './line-bone';
 
 type TotalProps = {
   amount: number | null;
   currency: string;
   longest?: FigureText;
 };
+
+const LOOK = 'inline-block pt-display-top text-ink';
 
 const joined = (parts: Intl.NumberFormatPart[]) => parts.map((part) => part.value).join('');
 
@@ -27,11 +30,7 @@ export function SmallCents({amount, currency}: {amount: number; currency: string
 
 export function Total({amount, currency, longest}: TotalProps) {
   return (
-    <Figure
-      size='total'
-      longest={longest ?? smallCents(amount ?? 0, currency)}
-      className='inline-block pt-display-top text-ink'
-    >
+    <Figure size='total' longest={longest ?? smallCents(amount ?? 0, currency)} className={LOOK}>
       {amount === null ? (
         <span aria-hidden className='invisible'>
           0
@@ -39,6 +38,14 @@ export function Total({amount, currency, longest}: TotalProps) {
       ) : (
         <SmallCents amount={amount} currency={currency} />
       )}
+    </Figure>
+  );
+}
+
+export function TotalBone() {
+  return (
+    <Figure size='total' longest={{text: '0'}} className={LOOK}>
+      <WordBone className='w-[3.5em]' />
     </Figure>
   );
 }

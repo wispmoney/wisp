@@ -1,16 +1,21 @@
+import type {PeriodSearch} from '@/features/banking/types/report-search';
+import {
+  type Calendar,
+  type CalendarPeriod,
+  type ShownPeriod,
+  calendarPeriodOf,
+  calendarSearch,
+  shownPeriod,
+} from '@/features/banking/utils/shown-period';
 import {MONTH_PATTERN, monthDates} from '@/utils/month';
 
 import type {TrendsSearch, TrendsSubPageSearch} from '../types/trends-search';
-import {type ShownPeriod, calendarPeriodOf, calendarSearch} from './shown-period';
-import type {CalendarPeriod} from './spending-period';
 import {DEFAULT_PERIOD} from './trends-period';
 
 export function subPagePeriod(period: string): Pick<TrendsSubPageSearch, 'period'> {
   if (period === DEFAULT_PERIOD) return {};
   return {period: /^\d+$/.test(period) ? Number(period) : period};
 }
-
-type PeriodSearch = Pick<TrendsSearch, 'interval' | 'period' | 'to'>;
 
 export const cashFlowSearch = (period: CalendarPeriod): PeriodSearch & {tab: 'cash'} => ({
   tab: 'cash',
@@ -35,6 +40,15 @@ export function tabSearch(
   return tab === 'cash' || at === null || startDay === 1
     ? {tab}
     : {tab, ...spendingSearch(at, startDay)};
+}
+
+export function periodOnTab(search: TrendsSearch, {today, startDay}: Calendar) {
+  if (search.tab !== 'cash' || !search.period?.endsWith('-01'))
+    return {period: shownPeriod(search, {today, startDay}), startDay};
+  const calendar = {today, startDay: 1};
+  const period = shownPeriod(search, calendar);
+  const at = calendarPeriodOf(period);
+  return {period: at === null ? period : shownPeriod(calendarSearch(at), calendar), startDay: 1};
 }
 
 export function trendsSearch(

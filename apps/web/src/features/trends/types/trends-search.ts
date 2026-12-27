@@ -1,7 +1,7 @@
-import {MERCHANT_GROUP_ID_PATTERN, PERIOD_INTERVALS} from '@wisp/contracts';
+import {MERCHANT_GROUP_ID_PATTERN} from '@wisp/contracts';
 import {z} from 'zod';
 
-import {accountsParam, dayParam} from '@/features/banking/types/report-search';
+import {accountsParam, dayParam, periodParams} from '@/features/banking/types/report-search';
 
 import {CATEGORY_PERIOD_PATTERN} from '../utils/trends-period';
 
@@ -10,9 +10,7 @@ const tab = z.literal('cash').optional().catch(undefined);
 
 export const trendsSearchSchema = z.object({
   tab,
-  interval: z.enum(PERIOD_INTERVALS).optional().catch(undefined),
-  period: dayParam,
-  to: dayParam,
+  ...periodParams,
   accounts: accountsParam,
   compare,
   by: z.enum(['merchant', 'tag']).optional().catch(undefined),

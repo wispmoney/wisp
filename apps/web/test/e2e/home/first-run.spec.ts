@@ -1,7 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 import type {Account, ErrorResponse} from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
+import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {API_URL, addDataPage, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -21,9 +21,11 @@ import {
   gapBetween,
   layoutShifts,
 } from '../../utils/layout';
+import {placedOn, recordPlaces} from '../../utils/placed';
 import {refocus} from '../../utils/saved-data';
 import {camt053, statementFile} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
+import type {BankData} from '../../utils/trends';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -121,9 +123,7 @@ async function checkAndImport(sheet: Locator) {
 }
 
 async function expectImportedRows(page: Page) {
-  const latest = page
-    .getByRole('main')
-    .getByRole('region', {name: 'Latest transactions', exact: true});
+  const {latest} = home(page);
   await expect(latest.getByRole('listitem')).toHaveCount(3);
   await expect(latest).toContainText('Example Cafe');
 }
@@ -258,12 +258,14 @@ test.describe('First run', () => {
         text: await main.innerText(),
         loading: await main.locator('[aria-busy="true"]').count(),
       });
+      await page.clock.install();
       const figures = await holdRequests(page, /\/bank-transactions\//);
       const connections = await holdRequests(page, `${API_URL}/bank-connections`);
       try {
         await page.goto(path);
         await expect(main.getByRole('heading', {name: shown, exact: true})).toBeVisible();
         await expect.poll(async () => (await shape()).loading).toBeGreaterThan(0);
+        await page.clock.fastForward(2000);
         const before = await shape();
         const reads = [...figures.held];
         figures();
@@ -535,7 +537,60 @@ test.describe('First run without bank sync', () => {
 });
 
 test.describe('Home while a new bank fetches', () => {
-  test.use({timezoneId: 'Europe/Amsterdam', named: false});
+  test.use({timezoneId: 'Europe/Amsterdam', named: false, serviceWorkers: 'block'});
+
+  const fetchSecondBank = async (page: Page, bankData: BankData) => {
+    await bankData({bankName: 'Example Second Bank', accounts: [{}]});
+    await transformBankConnections(page, (connections) =>
+      connections.map((connection) =>
+        connection.aspspName === 'Example Second Bank'
+          ? {...connection, lastSyncedAt: null, lastSuccessfulSyncAt: null, syncStatus: 'IDLE'}
+          : connection,
+      ),
+    );
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/');
+  };
+
+  test('with payments in a hidden account alone, Home shows its sections and lists them', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      accounts: [
+        {
+          hidden: true,
+          transactions: [paid('2026-11-02', '-11.00', 'Example Market', 'GROCERIES')],
+        },
+      ],
+    });
+    await fetchSecondBank(page, bankData);
+    await expect(home(page).latest.getByRole('listitem')).toContainText('Example Market');
+    await expect(home(page).section('By category')).toBeVisible();
+  });
+
+  test('with a year of payments and a second bank on its first fetch, a repeat visit shows Home in every frame', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(homeBankData());
+    await fetchSecondBank(page, bankData);
+    const {figure, latest} = home(page);
+    await expect(figure).toHaveText('€1,200.00');
+    await expect(latest.getByRole('listitem').first()).toBeVisible();
+    await recordPlaces(page);
+    const lists = await holdRequests(page, '**/bank-transactions?**');
+    try {
+      await page.reload();
+      await expect(home(page).balance).toContainText('€');
+      await expect(figure).toHaveText('€1,200.00');
+    } finally {
+      lists();
+    }
+    await expect(latest.getByRole('listitem').first()).toBeVisible();
+    const shown = (await placedOn(page)).map(({what}) => what);
+    expect(shown.filter((what) => what.startsWith('Your data is on its way'))).toEqual([]);
+  });
 
   test('waits for the first fetch over still rows, then shows its figures', async ({
     page,

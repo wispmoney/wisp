@@ -1,20 +1,18 @@
 import {getRouteApi} from '@tanstack/react-router';
-import type {BankConnection, ReportingCurrency} from '@wisp/contracts';
-import type {ReactNode} from 'react';
+import type {ReportingCurrency} from '@wisp/contracts';
+import {useEffect} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
+import {useWide} from '@/components/core/use-wide';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
+import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
-import {
-  awaitingFirstFetch,
-  isOnFirstFetch,
-  onFirstFetch,
-} from '@/features/banking/utils/first-fetch';
+import {awaitingFirstFetch, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
 import {
   reportingCurrencyKnown,
   useReportingCurrency,
@@ -23,11 +21,13 @@ import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import {writeStorage} from '@/utils/storage';
 
-import {useLatestTransactions} from '../api/use-home-reads';
+import {useHomePeriod} from '../hooks/use-home-period';
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
 import {LoadingSection} from './home-section';
@@ -39,14 +39,21 @@ const route = getRouteApi('/');
 
 export function HomePage() {
   const now = useNow();
+  const wide = useWide();
   const profile = useOpenerLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
+  const start = useHomeStart();
+  useForgetSectionLayout();
   return (
     <PageFrame
       className='mb-6'
       phoneRow={
         <>
-          <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
+          <BalanceButton
+            connections={bankConnections?.filter(isConnectedBank)}
+            failure={wide || start.connections ? undefined : start.failure}
+            now={now}
+          />
           <AddDataButton className='ml-auto' />
           <ProfileButton
             data-opener-part='title'
@@ -59,14 +66,20 @@ export function HomePage() {
     >
       <h1 className='sr-only'>Home</h1>
       <WaitingPage name='Home'>
-        <HomeBody />
+        <HomeBody start={start} />
       </WaitingPage>
     </PageFrame>
   );
 }
 
-function HomeBody() {
-  const search = route.useSearch();
+function useForgetSectionLayout() {
+  const accountId = useCurrentAccountId();
+  useEffect(() => {
+    if (accountId) writeStorage('local', `wisp-home-sections:${accountId}`, null);
+  }, [accountId]);
+}
+
+function useHomeStart() {
   const reporting = useReportingCurrency();
   const connectionsRead = useGetAllBankConnections();
   const {isEmpty, mayBeEmpty, isHeld, connections} = useStartData();
@@ -77,27 +90,63 @@ function HomeBody() {
       section: {missing: !connections || !known, reads: [reporting]},
     },
   );
-  if (isEmpty) return <NoDataHome />;
+  return {
+    settings: reporting.data,
+    connectionsRead,
+    isEmpty,
+    mayBeEmpty,
+    connections,
+    known,
+    failure,
+  };
+}
 
-  const {data: settings} = reporting;
+function HomeBody({start}: {start: ReturnType<typeof useHomeStart>}) {
+  return start.isEmpty ? <NoDataHome /> : <HomeWithData {...start} />;
+}
+
+function HomeWithData({
+  settings,
+  connectionsRead,
+  mayBeEmpty,
+  connections,
+  known,
+  failure,
+}: ReturnType<typeof useHomeStart>) {
+  const wide = useWide();
+  const search = route.useSearch();
+  const chosen = useHomePeriod(search);
+  const {data, isError} = useSpendingReading(chosen.calendar.today, {
+    ...chosen.scope,
+    accounts: undefined,
+  });
   const band = bandOf(known ? settings : undefined);
-  const sections = (
-    <HomeSections
-      connections={connections}
-      connectionsRead={connectionsRead}
-      failure={failure}
-      known={known}
-      band={band}
-      search={search}
-      mayBeEmpty={mayBeEmpty}
-    />
+  const fetching = band ? [] : (connections ?? []).filter(isOnFirstFetch);
+  const hasHiddenAccount = connections?.some(({bankAccounts}) =>
+    bankAccounts.some(({isHidden}) => isHidden),
   );
-  if (!band && connections && onFirstFetch(connections))
-    return <FirstFetch connections={connections}>{sections}</FirstFetch>;
+  const mayHaveTransactions = isError || data?.firstDate !== null || hasHiddenAccount;
+  if (awaitingFirstFetch(fetching, mayHaveTransactions))
+    return (
+      <HomeStack startsWithText>
+        <DataOnItsWay page='Home' connections={fetching} />
+        <LoadingSection part='latest' count={latestRows(wide)} still />
+      </HomeStack>
+    );
+  const asksCurrency = !band && fetching.length === 0;
   return (
-    <HomeStack startsWithText={!band && settings?.setupRequired}>
-      {!band && <ReportingCurrencySetup />}
-      {sections}
+    <HomeStack startsWithText={asksCurrency && settings?.setupRequired}>
+      {asksCurrency && <ReportingCurrencySetup />}
+      <HomeSections
+        connections={connections}
+        connectionsRead={connectionsRead}
+        failure={failure}
+        known={known}
+        band={band}
+        search={search}
+        chosen={chosen}
+        mayBeEmpty={mayBeEmpty}
+      />
     </HomeStack>
   );
 }
@@ -106,17 +155,4 @@ function bandOf(settings: ReportingCurrency | undefined) {
   if (settings?.setupRequired && settings.currency === null) return <ReportingCurrencySetup />;
   if (settings?.recalculating) return <RecalculatingTotals currency={settings.currency} />;
   return undefined;
-}
-
-function FirstFetch({connections, children}: {connections: BankConnection[]; children: ReactNode}) {
-  const {data, isError} = useLatestTransactions();
-  const hasTransactions = isError || (data && data.total > 0);
-  return awaitingFirstFetch(connections, hasTransactions) ? (
-    <HomeStack startsWithText>
-      <DataOnItsWay page='Home' connections={connections.filter(isOnFirstFetch)} />
-      <LoadingSection part='latest' count={latestRows({standsOut: 0, due: 1})} still />
-    </HomeStack>
-  ) : (
-    children
-  );
 }

@@ -1,5 +1,8 @@
 import type {Locator, Page} from '@playwright/test';
-import type {BankTransactionCategoryUpdate} from '@wisp/contracts';
+import type {
+  BankTransactionBulkCategoryUpdate,
+  BankTransactionCategoryUpdate,
+} from '@wisp/contracts';
 
 import {expect} from '../fixtures';
 
@@ -37,4 +40,16 @@ export async function pressUntil(button: Locator, arrived: Locator) {
     if (!(await arrived.isVisible())) await button.click({timeout: 1000});
     await expect(arrived).toBeVisible({timeout: 200});
   }).toPass();
+}
+
+export function recordFilings(page: Page) {
+  const filings: {ids: string[]; category: string}[] = [];
+  page.on('response', (response) => {
+    if (!response.url().endsWith('/bank-transactions/bulk-category') || !response.ok()) return;
+    const {transactionIds = [], category} = response
+      .request()
+      .postDataJSON() as BankTransactionBulkCategoryUpdate;
+    filings.push({ids: [...transactionIds].sort(), category});
+  });
+  return filings;
 }

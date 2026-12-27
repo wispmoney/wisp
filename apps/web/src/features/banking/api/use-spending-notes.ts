@@ -18,6 +18,7 @@ type Names = ReadonlyMap<string, string>;
 type SpendingSet = {
   scopeKey: string;
   isDrawn: boolean;
+  isFailureDrawn: boolean;
   coverage: DataCoverage | undefined;
   pace: ScopedSpendingPace | undefined;
   all: ScopedSpendingPace | undefined;
@@ -35,8 +36,16 @@ function savedSet(
     all: lastSpending(queryClient, {accounts: undefined, period}),
   };
   const isWhole = saved.coverage && saved.pace && saved.all && opened.names.size > 0;
-  if (isWhole) return {...opened, ...saved, isDrawn: opened.pace !== undefined};
-  return {...opened, isDrawn: false, coverage: undefined, pace: undefined, all: undefined};
+  if (isWhole)
+    return {...opened, ...saved, isDrawn: opened.pace !== undefined, isFailureDrawn: false};
+  return {
+    ...opened,
+    isDrawn: false,
+    isFailureDrawn: false,
+    coverage: undefined,
+    pace: undefined,
+    all: undefined,
+  };
 }
 
 const mayHaveNotes = ({coverage, all}: Pick<SpendingSet, 'coverage' | 'all'>) =>
@@ -101,6 +110,7 @@ export function useSpendingNotes({
   const next: SpendingSet = {
     scopeKey,
     isDrawn: true,
+    isFailureDrawn: false,
     coverage: coverage.data ?? held.coverage,
     pace: reading.pace,
     all:
@@ -120,12 +130,14 @@ export function useSpendingNotes({
   const isRoundOver = !isReading || (!isRoundInTime && reading.fetchStatus !== 'fetching');
   const isUsable = isCurrencyKnown && reading.pace !== undefined && isAccepted(reading.pace);
   const expectsNotes = hadNotes || accounts !== undefined;
+  const hasNotesOfFailure =
+    reading.isError && coverage.fetchStatus !== 'fetching' && (!needsNames || areNamesRead);
   const latest = (): SpendingSet => {
     if (isUsable && isRoundOver) return next;
     if (isUsable && held.scopeKey !== scopeKey)
       return {...next, coverage: held.coverage ?? coverage.data, all: held.all};
-    if (!held.pace && !isInTime && expectsNotes)
-      return {...held, coverage: next.coverage, names: next.names};
+    if (!held.pace && !held.isFailureDrawn && expectsNotes && (!isInTime || hasNotesOfFailure))
+      return {...held, isFailureDrawn: true, coverage: next.coverage, names: next.names};
     return held;
   };
   const found = latest();
@@ -147,6 +159,7 @@ export function useSpendingNotes({
     coverage,
     hasNotes,
     isRoomKnown,
+    isFailureSettled: !expectsNotes || !isInTime || hasNotesOfFailure,
     pace: hasFigures && set.pace && isAccepted(set.pace) ? set.pace : undefined,
     shown: set.isDrawn && isCurrencyKnown ? set.pace : undefined,
     room: [set.pace, accounts && set.all].filter((of) => of !== undefined),

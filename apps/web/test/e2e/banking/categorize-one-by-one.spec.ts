@@ -34,7 +34,7 @@ import {
 import {themeColour} from '../../utils/panel-chart';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {refocus} from '../../utils/saved-data';
-import {pressUntil} from '../../utils/transaction-category';
+import {pressUntil, recordFilings} from '../../utils/transaction-category';
 import {REFUSED} from '../../utils/transaction-correction';
 import {filterChip, transactionsUncategorized} from '../../utils/transaction-filters';
 
@@ -74,18 +74,6 @@ const market = (): TestBankDataRequest => ({
     },
   ],
 });
-
-function recordFilings(page: Page) {
-  const filings: {ids: string[]; category: string}[] = [];
-  page.on('response', (response) => {
-    if (!response.url().endsWith('/bank-transactions/bulk-category') || !response.ok()) return;
-    const {transactionIds = [], category} = response
-      .request()
-      .postDataJSON() as BankTransactionBulkCategoryUpdate;
-    filings.push({ids: [...transactionIds].sort(), category});
-  });
-  return filings;
-}
 
 async function openFromList(page: Page, viewport = PHONE) {
   await page.clock.setFixedTime(TODAY);
@@ -212,22 +200,26 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     expect(filings[2]).toEqual({ids: [ids[3], ids[4]].sort(), category: 'TRANSPORTATION'});
   });
 
-for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}))
-  test(`on a ${screen}, the end lists what went where and leads back into a step, and once closed browser Back does not reopen it`, async ({
+async function skipToTheEnd(page: Page, viewport: {width: number; height: number}) {
+  const walk = await openFromList(page, viewport);
+  const dialog = await boxOf(walk.root);
+  await walk.payments.click();
+  await walk.payment(/3 Nov · Joint savings/).click();
+  await walk.onTop(/^Shopping/).click();
+  await walk.category('Travel').click();
+  await expect(walk.merchant('Example Employer')).toBeVisible();
+  const end = walk.root.getByRole('heading', {name: '2 payments skipped'});
+  await pressUntil(walk.skip, end);
+  return {walk, dialog, end};
+}
+
+for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP})) {
+  test(`on a ${screen}, the end lists what went where and leads back into a step`, async ({
     page,
     bankData,
   }) => {
     await bankData(market());
-    const walk = await openFromList(page, viewport);
-    const dialog = await boxOf(walk.root);
-    await walk.payments.click();
-    await walk.payment(/3 Nov · Joint savings/).click();
-    await walk.onTop(/^Shopping/).click();
-    await walk.category('Travel').click();
-    await expect(walk.merchant('Example Employer')).toBeVisible();
-
-    const end = walk.root.getByRole('heading', {name: '2 payments skipped'});
-    await pressUntil(walk.skip, end);
+    const {walk, dialog, end} = await skipToTheEnd(page, viewport);
     await expect(end).toBeFocused();
     await expect(walk.whereItWent.getByRole('listitem')).toHaveText([
       /Example Employer\s*Uncategorized/,
@@ -239,6 +231,14 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await walk.whereItWent.getByRole('button', {name: /City Transit/}).click();
     await expect(walk.onTop(/^Travel/)).toHaveAttribute('aria-pressed', 'true');
     await pressUntil(walk.next, end);
+  });
+
+  test(`on a ${screen}, closing at the end shows the list without what was filed, and browser Back does not reopen it`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(market());
+    const {walk} = await skipToTheEnd(page, viewport);
     await walk.finish.click();
     await expect(walk.root).toHaveCount(0);
     await expect(transactionList(page).rows).toHaveCount(2);
@@ -247,6 +247,7 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await page.goBack();
     await expect(walk.root).toHaveCount(0);
   });
+}
 
 test('with no payment ticked, no category can be pressed and the reason stands in words', async ({
   page,
