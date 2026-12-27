@@ -34,11 +34,11 @@ export class LastAccountSyncService {
 			.where('brought.bankAccountId = :bankAccountId', {bankAccountId})
 			.andWhere(ownedBankAccountSql(':ownerId', 'brought."bankAccountId"'), {ownerId})
 			.andWhere('run.requestedTo < :day', {day})
+			.andWhere('brought.observedAt < :latestFinish', {latestFinish: addDays(day, 1)})
 			.andWhere(`NOT (COALESCE(run.failures, '[]'::jsonb) @> :failedPayments::jsonb)`, {
 				failedPayments: JSON.stringify(failedPayments),
 			})
-			.orderBy('run.requestedTo', 'DESC')
-			.addOrderBy('run.startedAt', 'DESC')
+			.orderBy('brought.observedAt', 'DESC')
 			.limit(1)
 			.getRawOne<{id: string; through: string}>();
 		if (!run) return this.findByPayments(manager, before);
