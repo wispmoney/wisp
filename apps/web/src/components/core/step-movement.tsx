@@ -65,28 +65,22 @@ export function StepMovement({
     scroller.scrollTop = tops.current.get(step) ?? 0;
   }, [step, way, placesItself]);
   const lastPress = useRef<{step: string; x: number; y: number} | null>(null);
-  const isEarly = ({detail, clientX, clientY, currentTarget}: MouseEvent<HTMLElement>) => {
-    if (!way || detail === 0) return false;
-    const {step: pressedStep, x, y} = lastPress.current ?? {step, x: 0, y: 0};
-    const isSecondOfDouble =
-      detail > 1 && pressedStep !== step && Math.hypot(clientX - x, clientY - y) < SAME_SPOT;
-    const isArriving = currentTarget.getAnimations().some((one) => one instanceof CSSAnimation);
-    return isSecondOfDouble || isArriving;
-  };
-  const ignoreEarlyPress = (event: MouseEvent<HTMLElement>) => {
-    if (isEarly(event)) {
+  const ignoreSecondOfDouble = (event: MouseEvent<HTMLElement>) => {
+    const {detail, clientX, clientY} = event;
+    const last = lastPress.current;
+    const openedStep = last !== null && last.step !== step;
+    if (detail === 2 && openedStep && Math.hypot(clientX - last.x, clientY - last.y) < SAME_SPOT) {
       event.preventDefault();
       event.stopPropagation();
-    } else if (event.type === 'click')
-      lastPress.current = {step, x: event.clientX, y: event.clientY};
+    } else if (event.type === 'click') lastPress.current = {step, x: clientX, y: clientY};
   };
   return (
     <div
       key={step}
       ref={placed}
       data-step
-      onMouseDownCapture={ignoreEarlyPress}
-      onClickCapture={ignoreEarlyPress}
+      onMouseDownCapture={ignoreSecondOfDouble}
+      onClickCapture={ignoreSecondOfDouble}
       className={cn(
         way && [
           'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in',

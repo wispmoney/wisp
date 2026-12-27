@@ -1,6 +1,7 @@
 import {Menu as BaseMenu} from '@base-ui/react/menu';
 import {Check, ChevronRight} from 'lucide-react';
 import {
+  type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
@@ -44,36 +45,47 @@ type MenuProps = {
   trigger: ReactElement<{onClick?: (event: MouseEvent<HTMLElement>) => void}>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  step?: {title: string; content: (close: () => void) => ReactNode; onBack: () => void} | null;
   children: ReactNode;
 };
 
-export function Menu({title, trigger, open: shown, onOpenChange, step, children}: MenuProps) {
-  const wide = useWide();
-  const isLayer = !wide || step !== undefined;
+type StepMenuProps = MenuProps & {
+  step: {title: string; content: (close: () => void) => ReactNode; onBack: () => void} | null;
+};
+
+function useOpen({open, onOpenChange}: Pick<MenuProps, 'open' | 'onOpenChange'>) {
   const [ownOpen, setOwnOpen] = useState(false);
-  const open = shown ?? ownOpen;
   const setOpen = (next: boolean) => {
     setOwnOpen(next);
     onOpenChange?.(next);
   };
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const titleId = useId();
-  const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
-  const {side, whole, gap, onParts} = usePopupPlace(open && !isLayer, triggerNode, 'bottom');
+  return [open ?? ownOpen, setOpen] as const;
+}
 
-  if (isLayer)
-    return (
-      <>
-        {cloneElement(trigger, {
-          'aria-haspopup': 'dialog',
-          'aria-expanded': open,
-          onClick: (event: MouseEvent<HTMLElement>) => {
-            trigger.props.onClick?.(event);
-            setOpener(event.currentTarget);
-            setOpen(true);
-          },
-        } as object)}
+function MenuInLayer({title, trigger, step, children, ...props}: StepMenuProps) {
+  const [open, setOpen] = useOpen(props);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const options = useRef<HTMLDivElement>(null);
+  const moveAmongOptions = (event: KeyboardEvent<HTMLElement>) => {
+    const move = KEY_STEPS[event.key];
+    const all = [
+      ...(options.current?.querySelectorAll<HTMLElement>('[data-option]:enabled') ?? []),
+    ];
+    if (!move || all.length === 0) return;
+    event.preventDefault();
+    all[move(all.indexOf(event.target as HTMLElement), all.length)].focus();
+  };
+  return (
+    <>
+      {cloneElement(trigger, {
+        'aria-haspopup': 'dialog',
+        'aria-expanded': open,
+        onClick: (event: MouseEvent<HTMLElement>) => {
+          trigger.props.onClick?.(event);
+          setOpener(event.currentTarget);
+          setOpen(true);
+        },
+      } as object)}
+      <div role='presentation' className='contents' onKeyDown={moveAmongOptions}>
         <Layer
           open={open}
           title={step?.title ?? title}
@@ -86,12 +98,30 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
               step.content(() => setOpen(false))
             ) : (
               <LayerMenu value={{close: () => setOpen(false)}}>
-                <OptionKeys>{children}</OptionKeys>
+                <div ref={options}>{children}</div>
               </LayerMenu>
             )}
           </StepMovement>
         </Layer>
-      </>
+      </div>
+    </>
+  );
+}
+
+export const StepMenu = (props: StepMenuProps) => <MenuInLayer {...props} />;
+
+export function Menu({title, trigger, children, ...props}: MenuProps) {
+  const wide = useWide();
+  const [open, setOpen] = useOpen(props);
+  const titleId = useId();
+  const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
+  const {side, whole, gap, onParts} = usePopupPlace(open && wide, triggerNode, 'bottom');
+
+  if (!wide)
+    return (
+      <MenuInLayer title={title} trigger={trigger} open={open} onOpenChange={setOpen} step={null}>
+        {children}
+      </MenuInLayer>
     );
 
   return (
@@ -235,23 +265,6 @@ const KEY_STEPS: Partial<Record<string, (at: number, count: number) => number>> 
   Home: () => 0,
   End: (_, count) => count - 1,
 };
-
-function OptionKeys({children}: {children: ReactNode}) {
-  const options = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const layer = options.current!.closest<HTMLElement>('[data-layer]')!;
-    const move = (event: KeyboardEvent) => {
-      const step = KEY_STEPS[event.key];
-      const all = [...options.current!.querySelectorAll<HTMLElement>('[data-option]:enabled')];
-      if (!step || all.length === 0) return;
-      event.preventDefault();
-      all[step(all.indexOf(event.target as HTMLElement), all.length)].focus();
-    };
-    layer.addEventListener('keydown', move);
-    return () => layer.removeEventListener('keydown', move);
-  }, []);
-  return <div ref={options}>{children}</div>;
-}
 
 export function MenuStartsAtChosen({children}: {children: ReactNode}) {
   const options = useRef<HTMLDivElement>(null);

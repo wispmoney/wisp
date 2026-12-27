@@ -32,7 +32,14 @@ import {IconButton} from '@/components/core/icon-button';
 import {KeyHint} from '@/components/core/key-hint';
 import {Layer} from '@/components/core/layer';
 import {Mark} from '@/components/core/mark';
-import {Menu, MenuGroup, MenuItem, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
+import {
+  Menu,
+  MenuGroup,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  StepMenu,
+} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
 import {PageSwitch} from '@/components/core/page-switch';
 import {Row} from '@/components/core/row';
@@ -497,7 +504,7 @@ function MenuDemo() {
   const [sort, setSort] = useState('newest');
   const [orders, setOrders] = useState(false);
   return (
-    <Menu
+    <StepMenu
       title='Actions'
       open={depth > 0}
       onOpenChange={(open) => {
@@ -559,12 +566,12 @@ function MenuDemo() {
           ))}
         </MenuRadioGroup>
       </MenuGroup>
-    </Menu>
+    </StepMenu>
   );
 }
 
 const MenuStepDemo = () => (
-  <Menu
+  <StepMenu
     title='Actions'
     onOpenChange={() => undefined}
     step={{
@@ -586,7 +593,7 @@ const MenuStepDemo = () => (
     <MenuItem icon={<ArrowDownUp />} value='Newest first' opensStep onSelect={() => undefined}>
       Order
     </MenuItem>
-  </Menu>
+  </StepMenu>
 );
 
 function FocusedMenuDemo() {

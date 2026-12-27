@@ -261,6 +261,7 @@ const switchPlace = async (
 for (const [width, text, atSize, held] of [
   [320, 'usual', atUsualText, 'underButtons'],
   [390, 'usual', atUsualText, 'top'],
+  [768, 'usual', atUsualText, 'top'],
   [390, 'large', atLargeText, 'top'],
 ] as const)
   test(`at ${width}px with ${text} text, the switch has one place under the title on Trends and on Upcoming`, async ({

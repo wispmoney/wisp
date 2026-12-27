@@ -26,7 +26,7 @@ import {GroupTop} from '@/components/core/group-top';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
 import {ListEnd} from '@/components/core/list-end';
-import {Menu, MenuItem} from '@/components/core/menu';
+import {MenuItem, StepMenu} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
@@ -684,7 +684,7 @@ function MoreMenu({
   const lastBulkEdit = useMenuUndo();
   const online = useIsOnline();
   return (
-    <Menu
+    <StepMenu
       title='Transactions'
       onOpenChange={(open) => {
         if (open) setSorts(false);
@@ -740,7 +740,7 @@ function MoreMenu({
       >
         Export this view
       </MenuItem>
-    </Menu>
+    </StepMenu>
   );
 }
 
