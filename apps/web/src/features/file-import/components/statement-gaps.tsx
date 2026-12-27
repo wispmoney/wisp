@@ -3,6 +3,7 @@ import {CalendarX2} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {Mark} from '@/components/core/mark';
+import {RowLine} from '@/components/core/row';
 
 import {STATEMENT_GAPS_COPY, formatDateRange, missingAmount} from '../utils/import-format';
 import {type KnownAccount, importAccountName} from './use-known-accounts';
@@ -29,22 +30,17 @@ export function StatementGaps({
         <p className='mt-0.75 text-detail text-pretty text-ink-quiet'>
           {STATEMENT_GAPS_COPY.description}
         </p>
-        <ul className='mt-2.5 flex flex-col gap-2 text-copy'>
+        <ul className='mt-1'>
           {summary.statementGaps.map((gap, index) => {
             const account = summary.accounts.find(({id}) => id === gap.bankAccountId);
             return (
-              <li key={index} className='flex flex-wrap items-baseline justify-between gap-x-4'>
-                <span className='min-w-0'>
-                  <span className='block text-ink'>{formatDateRange(gap.from, gap.to)}</span>
-                  {named && account && (
-                    <span className='block text-detail wrap-anywhere text-ink-quiet'>
-                      {importAccountName(account, known)}
-                    </span>
-                  )}
-                </span>
-                <span className='text-ink-soft tabular-nums'>
-                  {missingAmount(gap.amount, gap.currency)}
-                </span>
+              <li key={index}>
+                <RowLine
+                  look='wrapped'
+                  title={formatDateRange(gap.from, gap.to)}
+                  detail={named && account && importAccountName(account, known)}
+                  value={missingAmount(gap.amount, gap.currency)}
+                />
               </li>
             );
           })}

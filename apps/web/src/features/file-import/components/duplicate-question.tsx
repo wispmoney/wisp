@@ -4,6 +4,7 @@ import {useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {ChoiceRows} from '@/components/core/choice-rows';
+import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {StepHint} from '@/components/core/step-page';
 
 import {
@@ -42,13 +43,17 @@ function Payment({
   details: readonly (string | false | null)[];
 }) {
   return (
-    <>
-      <p className='text-nav-title wrap-anywhere text-ink'>{name}</p>
-      <p className='mt-1 font-figure text-step-count wrap-anywhere text-ink'>{amount}</p>
+    <div className='text-ink'>
+      <p className='text-nav-title wrap-anywhere'>{name}</p>
+      <FigureRoom longest={{text: amount}} className='mt-1'>
+        <Figure size='step-count' longest={{text: amount}}>
+          {amount}
+        </Figure>
+      </FigureRoom>
       <p className='mt-1 text-copy wrap-anywhere text-ink-quiet'>
         {details.filter(Boolean).join(' · ')}
       </p>
-    </>
+    </div>
   );
 }
 
@@ -144,9 +149,13 @@ export function DuplicateQuestion({
                 return {
                   value: candidate.id,
                   title: matchName(candidate),
-                  detail: [amountOf(candidate), dayWords(day), dayGap(day, date)]
-                    .filter(Boolean)
-                    .join(' · '),
+                  detail: (
+                    <MoneyWords size='detail'>
+                      {[amountOf(candidate), dayWords(day), dayGap(day, date)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </MoneyWords>
+                  ),
                 };
               })}
             />

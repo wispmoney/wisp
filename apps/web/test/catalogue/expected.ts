@@ -447,6 +447,7 @@ const FIGURE_SIZES = [
   ['total', {rest: 56.16, wide: 61.6, fitted: 14.27}],
   ['side-total', {rest: 40.32, wide: 40.32, fitted: 14.04}],
   ['figure', {rest: 40.8, wide: 33.28, fitted: 14.04}],
+  ['step-count', {rest: 31.2, wide: 32, fitted: 14.04}],
   ['portfolio', {rest: 18, wide: 18, fitted: 12.02}],
   ['stat', {rest: 21.12, wide: 18.56, fitted: 12.02}],
   ['amount', {rest: 15.36, wide: 13.76, fitted: 12.02}],
@@ -3239,6 +3240,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-line-large', part: ':scope > div', both: {height: 64}, wide: {height: 56}},
     {
       sample: 'row-line-detail',
+      part: '.text-detail',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'row-line-wraps',
       part: '.text-detail',
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),

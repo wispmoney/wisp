@@ -6,6 +6,7 @@ import {Button} from '@/components/core/button';
 import {CountStrip} from '@/components/core/count-strip';
 import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
+import {RowLine} from '@/components/core/row';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useMounted} from '@/hooks/use-mounted';
 
@@ -110,9 +111,12 @@ export function RemoveStep({
           <>
             <ul aria-label='Removed too' className='divide-y divide-rule'>
               {accounts.map(({id, name}) => (
-                <li key={id} className='flex items-baseline justify-between gap-4 py-3.5'>
-                  <span className='min-w-0 text-row wrap-anywhere text-ink'>{name}</span>
-                  <span className='shrink-0 text-detail text-ink-soft'>Removed too</span>
+                <li key={id}>
+                  <RowLine
+                    look='wrapped'
+                    title={name}
+                    value={<span className='text-detail text-ink-soft'>Removed too</span>}
+                  />
                 </li>
               ))}
             </ul>

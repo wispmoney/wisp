@@ -119,16 +119,19 @@ const ONE_LINE = 'flex flex-wrap content-center';
 const VALUE = 'ml-auto text-right text-amount whitespace-nowrap';
 
 export function RowLine({
+  look = 'list',
   leading,
   title,
   detail,
   value,
 }: {
+  look?: 'list' | 'wrapped';
   leading?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
   value: ReactNode;
 }) {
+  if (look === 'wrapped') return <div {...drawFree({look, leading, title, detail, value})} />;
   return (
     <div className={cn(LINE, ONE_LINE)}>
       <span className='flex min-w-0 items-center gap-row-gap'>

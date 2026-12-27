@@ -19,6 +19,7 @@ import {
   brokenAmounts,
   expectNoHorizontalOverflow,
   expectPanelBesidePage,
+  expectTextInside,
   expectTheme,
   fieldTextStart,
   pageScroller,
@@ -396,16 +397,6 @@ async function expectClearUntilUsed(page: Page, field: Locator, width: number) {
   await field.focus();
   await expect(field).toHaveCSS('background-color', grey);
   await field.blur();
-}
-
-async function expectTextInside(part: Locator) {
-  const past = await part.evaluate((element) => {
-    const text = document.createRange();
-    text.selectNodeContents(element);
-    const {right} = element.getBoundingClientRect();
-    return Math.max(0, ...[...text.getClientRects()].map((box) => box.right - right));
-  });
-  expect(past).toBeLessThanOrEqual(0.5);
 }
 
 async function expectImportsWhole(page: Page, width: number, count: number) {

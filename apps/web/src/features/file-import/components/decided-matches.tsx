@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Fold} from '@/components/core/fold';
 import {LoadedListEnd} from '@/components/core/list-end';
+import {RowLine} from '@/components/core/row';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
@@ -46,18 +47,13 @@ function MatchList({rows}: {rows: readonly BankImportDecidedRow[]}) {
     <>
       <ul aria-label='Your matches' className='divide-y divide-rule font-text'>
         {rows.slice(0, shown).map((decided) => (
-          <li key={decided.id} className='py-3'>
-            <span className='flex flex-wrap items-baseline justify-between gap-x-4'>
-              <span className='min-w-0 text-row wrap-anywhere text-ink'>
-                {fileRowName(decided.row)}
-              </span>
-              <span className='text-amount whitespace-nowrap text-ink tabular-nums'>
-                {amountOf(decided.row)}
-              </span>
-            </span>
-            <span className='mt-0.75 block text-detail text-pretty wrap-anywhere text-ink-quiet'>
-              {`${dayWords(fileRowDate(decided.row))} · ${decidedWords(decided)}`}
-            </span>
+          <li key={decided.id}>
+            <RowLine
+              look='wrapped'
+              title={fileRowName(decided.row)}
+              detail={`${dayWords(fileRowDate(decided.row))} · ${decidedWords(decided)}`}
+              value={amountOf(decided.row)}
+            />
           </li>
         ))}
       </ul>

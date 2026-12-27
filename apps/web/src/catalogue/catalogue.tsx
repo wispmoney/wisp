@@ -344,6 +344,7 @@ const FIGURE_SIZES: Record<ComponentProps<typeof Figure>['size'], string> = {
   total: 'Total',
   'side-total': 'Total in the side column',
   figure: 'Figure of a transaction',
+  'step-count': 'Payment asked about in a step',
   portfolio: 'Portfolio',
   stat: 'Stat',
   amount: 'Amount of a row',
@@ -1672,6 +1673,16 @@ export function Catalogue() {
                 title='Savings'
                 detail='••4300'
                 value='€1,234.56'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Line whose words wrap instead of being cut'>
+            <div data-sample='row-line-wraps' className='w-44'>
+              <RowLine
+                look='wrapped'
+                title={LONG_NAME}
+                detail='Matched to a transaction that was deleted since'
+                value='−€1,234.56'
               />
             </div>
           </Specimen>

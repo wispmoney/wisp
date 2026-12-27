@@ -32,6 +32,7 @@ import {
   atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
+  expectTextInside,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
@@ -347,6 +348,51 @@ test.describe('Add data', () => {
       await root.getByRole('button', {name: 'Remove import'}).click();
       await expect(root.getByRole('heading', {level: 1})).toContainText('Remove');
       await expectWhole(page);
+    });
+
+    test(`shows several possible matches, the answers and Your matches whole at ${width}px in ${theme}, also with 150% text`, async ({
+      page,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      const unbroken = LONG_ACCOUNT.replaceAll(' ', '');
+      const amount = '-123456789012.89';
+      const row = fileRow({date: '2026-10-01', amount, description: unbroken});
+      const matches = [unbroken, LONG_ACCOUNT].map((description, index) =>
+        candidate({
+          id: `00000000-0000-4000-8000-00000000090${index}`,
+          date: '2026-10-03',
+          amount,
+          description,
+        }),
+      );
+      const summary = importSummary({rowsDoubtful: 1});
+      await mockFileImport(page, {
+        imports: [summary],
+        doubtfulRows: [{...DOUBTFUL_ROW, row, candidates: matches}],
+      });
+      const {root, heading} = addDataPage(page);
+      const review = duplicates(page);
+      const expectTextWhole = async () => {
+        await expectWhole(page);
+        const check = () => expectTextInside(root);
+        await check();
+        await atLargeText(page, check);
+      };
+      await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
+      await expectTheme(page, theme);
+      await expect(review.matches).toHaveCount(2);
+      await expectTextWhole();
+      await review.matches.first().click();
+      await review.same.click();
+      await expect(review.answers).toHaveText([/Already in Wisp$/]);
+      await expectTextWhole();
+      await review.save.click();
+      await expect(heading('Statements imported')).toBeVisible();
+      await review.matchesFold.click();
+      await expect(review.decided).toHaveCount(1);
+      await expectTextWhole();
     });
 
     test(`shows Import history and Tell us your bank whole at ${width}px in ${theme}, also with 150% text`, async ({
