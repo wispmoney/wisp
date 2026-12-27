@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
-import {isReportedElsewhere, reportedAsOfflineOrRateLimit} from '@/utils/api';
+import {isReportedElsewhere, reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 const SHOWN = {};
@@ -39,7 +39,7 @@ export function useFailureReport(
       const opening = openingRef.current;
       setText(undefined);
       return (error: unknown, {said = expected, away = toastText}: Known = {}) => {
-        if (isReportedElsewhere(error)) return;
+        if (wasToasted(error)) return;
         if (opening && openingRef.current === opening) setText(saveFailureText(error, said));
         else if (!reportedAsOfflineOrRateLimit(error))
           notice.failure(away?.title ?? said, {id: toastId, description: away?.description});
@@ -61,5 +61,11 @@ export function useFailureInPlace(...options: Parameters<typeof useFailureReport
   const failure = useFailureReport(...options);
   const {trackShown} = failure;
   useEffect(() => trackShown(true), [trackShown]);
-  return failure;
+  const attempt: typeof failure.attempt = (expected) => {
+    const report = failure.attempt(expected);
+    return (error, known) => {
+      if (!isReportedElsewhere(error)) report(error, known);
+    };
+  };
+  return {...failure, attempt};
 }
