@@ -34,11 +34,14 @@ function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
     let observer: IntersectionObserver | undefined;
     const watch = () => {
       observer?.disconnect();
+      const root = overflowingScrollerOf(node);
       observer = new IntersectionObserver(
         ([entry]) => {
-          if (entry.isIntersecting) near();
+          if (!entry.isIntersecting) return;
+          if (overflowingScrollerOf(node) === root) near();
+          else watch();
         },
-        {root: overflowingScrollerOf(node), rootMargin: AHEAD},
+        {root, rootMargin: AHEAD},
       );
       observer.observe(node);
     };
