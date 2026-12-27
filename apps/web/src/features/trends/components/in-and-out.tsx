@@ -1,6 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ArrowDownLeft, ArrowUpRight} from 'lucide-react';
+import type {ReactNode} from 'react';
 
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {Mark} from '@/components/core/mark';
@@ -8,7 +9,7 @@ import {LoadingRows} from '@/components/shared/list-section';
 import {flowLinks} from '@/features/banking/utils/spending-days';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {cn} from '@/utils/cn';
-import {type FigureText, longestOf} from '@/utils/figure-text';
+import {longestOf} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
 import {BreakdownPlace, BreakdownSection, PART, type ReportFigures} from './report-frame';
@@ -27,8 +28,50 @@ const flowsOf = (pace: ScopedSpendingPace, chosen: string[] | undefined) => {
 };
 
 const SO_FAR = {in: 'In so far', out: 'Out so far'} as const;
+type Side = keyof typeof SO_FAR;
 
-const LOOK = 'min-h-control flex-col justify-center font-text';
+const AMOUNT_WITH_ROOM = 999_999.99;
+
+function FlowPair({
+  amounts,
+  currency,
+  wrap,
+  ...data
+}: {
+  amounts?: Record<Side, string>;
+  currency: string | null;
+  wrap: (side: Side, look: string, figure: ReactNode) => ReactNode;
+  'data-testid'?: string;
+}) {
+  const sample = formatMoney(AMOUNT_WITH_ROOM, currency);
+  const {in: came = sample, out: went = sample} = amounts ?? {};
+  const longest = longestOf([{text: came}, {text: went}]);
+  const figure = (side: Side, amount: string) => (
+    <div>
+      {wrap(
+        side,
+        'flex min-h-control flex-col justify-center font-text',
+        <>
+          <span className='text-detail text-ink-quiet'>{SO_FAR[side]}</span>
+          <Figure size='stat' longest={longest} className='text-ink'>
+            {amount}
+          </Figure>
+        </>,
+      )}
+    </div>
+  );
+  return (
+    <FigureRoom
+      as='pair'
+      longest={longestOf([{text: sample}, longest])}
+      className='w-full pb-1'
+      {...data}
+    >
+      {figure('in', came)}
+      {figure('out', went)}
+    </FigureRoom>
+  );
+}
 
 export function LeftOverRoom({
   period,
@@ -36,39 +79,11 @@ export function LeftOverRoom({
   fallbackCurrency,
 }: Pick<ReportFigures, 'period' | 'pace' | 'fallbackCurrency'>) {
   if (!period.isRunning) return null;
-  const amounts = [pace?.income ?? '1000', pace?.spending ?? '1000'].map((amount) =>
-    formatMoney(Number(amount), pace?.baseCurrency ?? fallbackCurrency),
-  );
-  const longest = longestOf(amounts.map((text) => ({text})));
   return (
-    <FigureRoom as='pair' longest={longest} className='w-full pb-1'>
-      {Object.values(SO_FAR).map((label, index) => (
-        <div key={label}>
-          <span className={cn('flex', LOOK)}>
-            <FlowFigure label={label} amount={amounts[index]} longest={longest} />
-          </span>
-        </div>
-      ))}
-    </FigureRoom>
-  );
-}
-
-function FlowFigure({
-  label,
-  amount,
-  longest,
-}: {
-  label: string;
-  amount: string;
-  longest: FigureText;
-}) {
-  return (
-    <>
-      <span className='text-detail text-ink-quiet'>{label}</span>
-      <Figure size='stat' longest={longest} className='text-ink'>
-        {amount}
-      </Figure>
-    </>
+    <FlowPair
+      currency={pace?.baseCurrency ?? fallbackCurrency}
+      wrap={(_side, look, figure) => <span className={look}>{figure}</span>}
+    />
   );
 }
 
@@ -81,27 +96,20 @@ export function LeftOverSoFar({
 }) {
   const linkFrom = useOpenerLinks(PART);
   const flows = flowsOf(pace, chosen);
-  const figures = [
-    {label: SO_FAR.in, ...flows.in},
-    {label: SO_FAR.out, ...flows.out},
-  ];
-  const longest = longestOf(figures.map(({amount}) => ({text: amount})));
   return (
-    <FigureRoom as='pair' longest={longest} className='w-full pb-1' data-testid='left-over-so-far'>
-      {figures.map(({key, label, amount, search}) => (
-        <div key={key}>
-          <Link
-            {...linkFrom(key, {to: '/transactions', search})}
-            className={cn(
-              'hit-area flex rounded-focus focus-inside hit-side hover:text-action',
-              LOOK,
-            )}
-          >
-            <FlowFigure {...{label, amount, longest}} />
-          </Link>
-        </div>
-      ))}
-    </FigureRoom>
+    <FlowPair
+      data-testid='left-over-so-far'
+      amounts={{in: flows.in.amount, out: flows.out.amount}}
+      currency={pace.baseCurrency}
+      wrap={(side, look, figure) => (
+        <Link
+          {...linkFrom(flows[side].key, {to: '/transactions', search: flows[side].search})}
+          className={cn('hit-area rounded-focus focus-inside hit-side hover:text-action', look)}
+        >
+          {figure}
+        </Link>
+      )}
+    />
   );
 }
 

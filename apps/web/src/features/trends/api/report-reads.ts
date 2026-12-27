@@ -17,6 +17,7 @@ import {FRESHNESS} from '@/features/banking/api/refresh-interval';
 import {type ReportChoice, scopedRead} from '@/features/banking/api/report-scope';
 import {api} from '@/utils/api';
 
+import {knownBalances} from '../utils/known-balances';
 import {useFiguresAccepted} from './use-figures-accepted';
 
 export const categoriesQuery = (asOf: string, choice: ReportChoice) =>
@@ -96,8 +97,8 @@ export const useTagTotals = (asOf: string, choice: ReportChoice, enabled: boolea
 
 export const useBalance = (asOf: string, choice: ReportChoice, interval: BalanceTrendInterval) =>
   useAcceptedAnswer(
-    useQuery(balanceQuery(asOf, choice, interval)),
-    ({periods}) => periods.length > 0,
+    useQuery({...balanceQuery(asOf, choice, interval), select: knownBalances}),
+    ({days}) => days.length > 0,
   );
 
 export const useSources = (asOf: string, choice: ReportChoice, interval: CashFlowInterval) =>
@@ -113,6 +114,7 @@ export const useBalanceOn = (asOf: string, {accounts}: ReportChoice, day: string
         {accounts, period: {interval: 'custom', period: day ?? asOf, to: day ?? asOf}},
         'day',
       ),
+      select: knownBalances,
       enabled: day !== undefined,
     }),
     () => true,

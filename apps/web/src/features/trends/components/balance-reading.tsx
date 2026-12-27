@@ -9,15 +9,13 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
 
 import {useBalance, useBalanceOn} from '../api/report-reads';
+import {balanceDays, balanceInterval} from '../utils/balance-days';
 import {
-  accountsWithoutRate,
-  balanceAccounts,
-  balanceDays,
-  balanceInterval,
-  balanceOn,
+  type KnownBalance,
   comparedBalance,
-  lastBalance,
-} from '../utils/balance-days';
+  countSameAccounts,
+  withoutRate,
+} from '../utils/known-balances';
 import {LeftOverRoom} from './in-and-out';
 import {balanceAgainstOf} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps} from './report-frame';
@@ -28,46 +26,47 @@ export function BalanceReading(figures: ReadingProps) {
   const {today, period, choice, round, fallbackCurrency, pickedDay, isRoomKnown} = figures;
   const {accounts} = choice;
   const interval = balanceInterval(period);
-  const {data: trend, read} = useBalance(today, choice, interval);
-  const failure = useHeldFailure(read, {scope: round, section: {missing: !trend, reads: []}});
-  const latest = trend && lastBalance(trend);
+  const {data: known, read} = useBalance(today, choice, interval);
+  const failure = useHeldFailure(read, {scope: round, section: {missing: !known, reads: []}});
+  const latest = known?.latest;
   const lastDay = period.end < today ? period.end : today;
-  const against = balanceAgainstOf(figures, latest?.end ?? lastDay);
-  const {data: before, read: earlier} = useBalanceOn(today, choice, latest && against.day);
+  const against = balanceAgainstOf(figures, latest?.date ?? lastDay);
+  const {data: asked, read: earlier} = useBalanceOn(today, choice, latest && against.day);
 
   const earlierFailure = useHeldFailure(earlier, {scope: `${round} ${against.day}`});
-  const {accounts: known} = useReportAccounts();
+  const {accounts: named} = useReportAccounts();
   const names = useAccountNames();
 
-  const compared = trend && before ? comparedBalance(trend, before) : null;
-  const missingDays = [trend, before]
+  const before = known && asked && countSameAccounts(known, asked) ? asked : undefined;
+  const compared = known && before ? comparedBalance(known, before) : null;
+  const missingDays = [known, before]
     .map((of) => of?.scope.missingDays ?? [])
     .find((days) => days.length > 0);
   const waits = !before && !missingDays;
-  const asked = earlierFailure ? 'failed' : 'waiting';
-  const reading = trend && balanceDays(trend, period, {compared, today});
-  const linked = trend && balanceAccounts(trend, accounts);
-  const currency = trend?.baseCurrency ?? null;
+  const unanswered = earlierFailure ? 'failed' : 'waiting';
+  const reading = known && balanceDays(known, period, {compared, today});
+  const currency = known?.baseCurrency ?? null;
   const spanOf = ({from, date}: ReadingDay) =>
     from && from !== date ? datedRangeLabel(from, date, today) : dayLabel(date);
   const nameOf =
     interval === 'day' ? dayLabel : (date: string) => datedRangeLabel(date, date, today);
 
   const labelOf = (picked: ReadingDay | null) => {
-    const day = picked?.date ?? latest?.end;
+    const day = picked?.date ?? latest?.date;
     return day && day < today ? `Balance on ${nameOf(day)}` : 'Balance';
   };
 
-  const withoutRate = (date: string) => {
-    const on = trend && balanceOn(trend, date);
+  const missingRate = (on: KnownBalance | undefined) => {
     const currencies = new Set(
-      (on ? accountsWithoutRate(on) : []).flatMap(
-        ({id}) => known?.find((account) => account.id === id)?.currency ?? [],
+      withoutRate(on?.accounts ?? []).flatMap(
+        ({id}) => named?.find((account) => account.id === id)?.currency ?? [],
       ),
     );
-    const named = currencies.size > 0 ? ` for ${[...currencies].join(' and ')}` : '';
-    return `No total, because an exchange rate${named} is missing`;
+    const of = currencies.size > 0 ? ` for ${[...currencies].join(' and ')}` : '';
+    return `because an exchange rate${of} is missing`;
   };
+  const noTotalOn = (date: string) =>
+    `No total, ${missingRate(known?.days.find((day) => day.date === date))}`;
   const lacksEveryRate =
     reading?.counted?.lacksRate === true && reading.days.every(({through}) => through === null);
 
@@ -75,13 +74,14 @@ export function BalanceReading(figures: ReadingProps) {
     if (!reading) return <DeltaBone />;
     if (!latest || !day) return `No balance for ${period.name} yet`;
     if (lacksEveryRate) return null;
-    if (day.lacksRate) return withoutRate(day.date);
+    if (day.lacksRate) return noTotalOn(day.date);
     if (day.through === null) return `No balance known for ${longDayLabel(day.date)}`;
     return (
       <Comparison
         moreIsGood
         joins='on'
-        progress={waits ? asked : undefined}
+        progress={waits ? unanswered : undefined}
+        because={before?.latest?.lacksRate ? missingRate(before.latest) : undefined}
         comparison={missingDays ? 'missing-days' : 'compared'}
         compared={day.compared}
         through={day.through}
@@ -108,7 +108,7 @@ export function BalanceReading(figures: ReadingProps) {
       isDated={interval !== 'day'}
       nameOf={nameOf}
       linksOf={({from, date}) => ({
-        only: {...periodDrill(from ?? date, date), ...(linked && {bankAccountIds: linked})},
+        only: {...periodDrill(from ?? date, date), bankAccountIds: known?.scope.bankAccountIds},
       })}
       words={{
         chart: `Balance at the end of the ${interval}`,
@@ -130,7 +130,7 @@ export function BalanceReading(figures: ReadingProps) {
         </ReadingLabel>
       )}
       figureRoom={<LeftOverRoom {...figures} />}
-      inChartPlace={lacksEveryRate && <p>{withoutRate(reading.counted!.date)}</p>}
+      inChartPlace={lacksEveryRate && <p>{noTotalOn(reading.counted!.date)}</p>}
       delta={(day) => (
         <EarlierDelta
           figures={figures}

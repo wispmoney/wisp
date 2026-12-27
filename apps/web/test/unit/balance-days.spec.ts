@@ -4,12 +4,11 @@ import {expect, test} from 'vitest';
 import {shownPeriod} from '../../src/features/banking/utils/shown-period';
 import type {TrendsSearch} from '../../src/features/trends/types/trends-search';
 import {
-  balanceAccounts,
   balanceDays,
   balanceInterval,
-  comparedBalance,
   earlierBalanceDays,
 } from '../../src/features/trends/utils/balance-days';
+import {comparedBalance, knownBalances} from '../../src/features/trends/utils/known-balances';
 import {reportScope} from '../data/report-scope.data';
 
 const at = (
@@ -54,12 +53,14 @@ const FIVE = {start: '2026-09-30', end: '2026-10-05'};
 
 test('a balance stands on every day that knows the same accounts as the last one, and on no other', () => {
   const {days, counted} = balanceDays(
-    trend('day', [
-      at('2026-10-01', '2026-10-01', '100.00', 1),
-      at('2026-10-02', '2026-10-02', null),
-      at('2026-10-03', '2026-10-03', '300.00'),
-      at('2026-10-04', '2026-10-04', '250.50'),
-    ]),
+    knownBalances(
+      trend('day', [
+        at('2026-10-01', '2026-10-01', '100.00', 1),
+        at('2026-10-02', '2026-10-02', null),
+        at('2026-10-03', '2026-10-03', '300.00'),
+        at('2026-10-04', '2026-10-04', '250.50'),
+      ]),
+    ),
     FIVE,
     {compared: 20_000, today: TODAY},
   );
@@ -68,54 +69,85 @@ test('a balance stands on every day that knows the same accounts as the last one
   expect(counted).toMatchObject({date: '2026-10-04', compared: 20_000});
 });
 
-test('days the balance answer names as missing have no balance, and a month end stands for all its days', () => {
-  const {days} = balanceDays(
+const BOTH = [
+  {id: 'one', balance: '900.00', ownBalance: '1000.00'},
+  {id: 'two', balance: '100.00', ownBalance: '100.00'},
+];
+const ofBoth = (of: ScopedBankBalanceTrend, bankAccountIds = ['one', 'two']) => ({
+  ...of,
+  periods: of.periods.map((period) => ({...period, accounts: BOTH})),
+  scope: {...of.scope, bankAccountIds},
+});
+
+test('on a day missing for one account neither the total nor that account has an amount, and a month end stands for all its days', () => {
+  const known = knownBalances(
     missing(
-      trend('month', [
-        at('2026-08-01', '2026-08-31', '100.00'),
-        at('2026-09-01', '2026-09-30', '200.00'),
-        at('2026-10-01', '2026-10-31', '300.00'),
-      ]),
+      ofBoth(
+        trend('month', [
+          at('2026-08-01', '2026-08-31', '100.00'),
+          at('2026-09-01', '2026-09-30', '200.00'),
+          at('2026-10-01', '2026-10-31', '300.00'),
+        ]),
+      ),
       {from: '2026-09-29', to: '2026-10-02'},
     ),
-    {start: '2026-08-01', end: '2026-10-31'},
-    {compared: null, today: TODAY},
   );
-  expect(days.map(({from, date, through}) => [from, date, through])).toEqual([
+  expect(known.days.map(({from, date, cents}) => [from, date, cents])).toEqual([
     ['2026-08-01', '2026-08-31', 10_000],
     ['2026-09-01', '2026-09-30', null],
     ['2026-10-01', '2026-10-31', 30_000],
   ]);
+  expect(known.days.map(({accounts}) => accounts.map(({ownBalance}) => ownBalance))).toEqual([
+    ['1000.00', '100.00'],
+    [null, '100.00'],
+    ['1000.00', '100.00'],
+  ]);
+  const {days} = balanceDays(
+    known,
+    {start: '2026-08-01', end: '2026-10-31'},
+    {compared: null, today: TODAY},
+  );
+  expect(days.map(({through}) => through)).toEqual([10_000, null, 30_000]);
 });
 
-test('an earlier balance is compared only when both know the same accounts', () => {
+test('an account the report leaves out has no amount, and a rate missing for it alone explains nothing', () => {
+  const {latest} = knownBalances({
+    ...trend('day', [
+      {
+        ...at('2026-11-05', '2026-11-05', null),
+        accounts: [
+          {id: 'one', balance: null, ownBalance: '1000.00'},
+          {id: 'two', balance: '100.00', ownBalance: '100.00'},
+        ],
+      },
+    ]),
+    scope: reportScope('2026-11-05', '2026-11-05', ['two']),
+  });
+  expect(latest).toMatchObject({lacksRate: false, accounts: [{id: 'two'}]});
+});
+
+const compared = (now: ScopedBankBalanceTrend, before: ScopedBankBalanceTrend) =>
+  comparedBalance(knownBalances(now), knownBalances(before));
+
+test('an earlier balance is compared only when it counts and knows the same accounts', () => {
   const now = trend('day', [at('2026-11-05', '2026-11-05', '500.00', 1)]);
   const before = (total: string | null, unknown: number) =>
     trend('day', [at('2026-10-31', '2026-10-31', total, unknown)]);
-  expect(comparedBalance(now, before('400.00', 1))).toBe(40_000);
-  expect(comparedBalance(now, before('400.00', 2))).toBeNull();
-  expect(comparedBalance(now, before(null, 1))).toBeNull();
-  expect(comparedBalance(now, trend('day', []))).toBeNull();
+  expect(compared(now, before('400.00', 1))).toBe(40_000);
+  expect(compared(now, before('400.00', 2))).toBeNull();
+  expect(compared(now, before(null, 1))).toBeNull();
+  expect(compared(now, trend('day', []))).toBeNull();
+  expect(compared(ofBoth(now), ofBoth(before('400.00', 1), ['two', 'one']))).toBe(40_000);
+  expect(compared(ofBoth(now), ofBoth(before('400.00', 1), ['one', 'three']))).toBeNull();
 });
 
 test('a balance is compared with none in a gap, and none with a gap of its own', () => {
   const now = trend('day', [at('2026-11-05', '2026-11-05', '500.00')]);
   const before = trend('day', [at('2026-10-31', '2026-10-31', '400.00')]);
   const gap = {from: '2026-10-31', to: '2026-10-31'};
-  expect(comparedBalance(now, before)).toBe(40_000);
-  expect(comparedBalance(now, missing(before, gap))).toBeNull();
-  expect(comparedBalance(missing(now, gap), before)).toBeNull();
-});
-
-test('a day’s transactions are of the accounts counted when some are chosen or hidden, else of all', () => {
-  const [shown, hidden] = ['a', 'b'].map((id) => ({id, balance: '1.00', ownBalance: '1.00'}));
-  const of = (accounts: BankBalanceTrendPeriod['accounts']): ScopedBankBalanceTrend => ({
-    ...trend('day', [{...at('2026-11-05', '2026-11-05', '1.00'), accounts}]),
-    scope: reportScope('2026-11-05', '2026-11-05', ['a']),
-  });
-  expect(balanceAccounts(of([shown]), undefined)).toBeUndefined();
-  expect(balanceAccounts(of([shown, hidden]), undefined)).toEqual(['a']);
-  expect(balanceAccounts(of([shown]), ['a'])).toEqual(['a']);
+  expect(compared(now, before)).toBe(40_000);
+  expect(compared(now, missing(before, gap))).toBeNull();
+  expect(compared(missing(now, gap), before)).toBeNull();
 });
 
 test('a balance is compared with the end of the period before, or the same day or period end a year before', () => {

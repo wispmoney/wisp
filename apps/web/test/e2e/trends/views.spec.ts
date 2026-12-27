@@ -383,7 +383,6 @@ test('an account with money before its history leaves the balance uncompared, an
     },
     {
       alias: 'Hidden account',
-      balance: '99999.00',
       hidden: true,
       transactionsFetchedThrough: '2026-11-05',
       transactions: [
@@ -407,7 +406,13 @@ test('an account with money before its history leaves the balance uncompared, an
   await page.keyboard.press('Escape');
   for (let day = 31; day > 10; day--) await balance.chart.press('ArrowLeft');
   await expect(balance.label).toHaveText('Balance on 10 Oct');
+  const asked = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === '/bank-transactions',
+  );
   await balance.dayLink.click();
+  const {searchParams} = new URL((await asked).url());
+  expect(searchParams.get('filter[date][from]')).toBe('2026-10-10');
+  expect(searchParams.getAll('filter[bankAccountIds][]')).toHaveLength(2);
   await expect(transactionList(page).rows.filter({hasText: 'Example Florist'})).toHaveCount(1);
   await expect(transactionList(page).rows.filter({hasText: 'Example Kiosk'})).toHaveCount(0);
 });
@@ -447,6 +452,13 @@ test('without an exchange rate for an account the balance says why it has no tot
   await chart.press('ArrowLeft');
   await expect(delta).toHaveText('No total, because an exchange rate for EUR is missing');
   await expect(region.locator('[data-chart-missing]')).toHaveCount(0);
+
+  withoutRate = (day) => day === '2026-02-28';
+  await page.reload();
+  await expect(amount).toHaveText('€18,500.00');
+  await expect(delta).toHaveText(
+    'Not compared with 28 Feb, because an exchange rate for EUR is missing',
+  );
 });
 
 test('when the banks can’t be read, every view still shows its figures, and an account in another currency only what is known of it', async ({
@@ -500,6 +512,7 @@ test('when the banks can’t be read, every view still shows its figures, and an
   await expect(rows.last()).not.toContainText('1,000');
   const accounts = page.getByRole('region', {name: 'By account'});
   await expect(accounts).toContainText("Couldn't load your accounts' names and currencies.");
+  expect(await countAfterToasts(page, page.getByText(/^Couldn't load/))).toBe(1);
   failing = false;
   await accounts.getByRole('button', {name: 'Try again'}).click();
   await expect(rows.last()).toContainText('$1,000.00');
@@ -517,8 +530,8 @@ test('days between two statements have no balance, neither end of a comparison l
         opening: '4000.00',
         closing: '3960.00',
         entries: [
-          {amount: '1.00', day: '2026-09-01', info: 'Example Interest'},
           {amount: '-41.00', day: '2026-10-04', info: 'Example Market'},
+          {amount: '1.00', day: '2026-09-01', info: 'Example Interest'},
         ],
       }),
     ),
@@ -528,8 +541,8 @@ test('days between two statements have no balance, neither end of a comparison l
         opening: '936.00',
         closing: '906.50',
         entries: [
-          {amount: '0.50', day: '2026-10-07', info: 'Example Interest'},
           {amount: '-30.00', day: '2026-10-14', info: 'Example Cafe'},
+          {amount: '0.50', day: '2026-10-07', info: 'Example Interest'},
         ],
       }),
     ),
@@ -549,6 +562,13 @@ test('days between two statements have no balance, neither end of a comparison l
   await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
   const balance = viewed(page, 'balance');
   await expect(balance.delta).toHaveText(`Not compared with 6 Oct. ${gap} 6 Oct`);
+  await expect(breakdownRows(page, 'By account')).toContainText('€906.50');
+
+  await page.goto('/trends?view=balance&interval=custom&period=2026-10-01&to=2026-10-05');
+  await expect(balance.label).toHaveText('Balance on 5 Oct');
+  await expect(balance.region).toContainText('No balance known for 5 October');
+  await expect(breakdownRows(page, 'By account')).toContainText('Not known');
+  await expect(breakdownRows(page, 'By account')).not.toContainText('€');
 
   failing = true;
   await page.goto('/trends?view=balance&period=2026-10-01');
@@ -575,6 +595,7 @@ for (const {view, choice, against, before} of [
     await pickComparison(page, choice);
     await expect(region).toContainText(`Not compared with ${against}`);
     await expect(region).toContainText("Couldn't load the earlier amounts.");
+    expect(await countAfterToasts(page, page.getByText(/^Couldn't load/))).toBe(1);
     await expect(compareWith(page)).toHaveText(against);
     await expect(compareWith(page)).toBeFocused();
     await context.setOffline(false);
@@ -583,24 +604,21 @@ for (const {view, choice, against, before} of [
     await expect(compareWith(page)).toBeFocused();
   });
 
-for (const {view, nothing, title, starts} of [
+for (const {view, nothing, title} of [
   {
     view: 'income',
     nothing: 'Your income appears here once your first transactions arrive.',
     title: 'No income for March 2020',
-    starts: 'Your income starts on 1 December 2024.',
   },
   {
     view: 'left-over',
     nothing: 'What is left over appears here once your first transactions arrive.',
     title: 'No data for March 2020',
-    starts: 'Left over starts on 1 December 2024.',
   },
   {
     view: 'balance',
     nothing: 'Your balance appears here once your first transactions arrive.',
     title: 'No balance for March 2020',
-    starts: 'Your balance starts on 1 December 2024.',
   },
 ] as const)
   test(`${view} without any history says so, and before it says when it starts`, async ({
@@ -611,7 +629,9 @@ for (const {view, nothing, title, starts} of [
     await expect(page.getByRole('region', {name: 'No history yet'})).toContainText(nothing);
     await bankData(cashFlowBankData());
     await page.goto(`/trends?view=${view}&period=2020-03-01`);
-    await expect(page.getByRole('region', {name: title})).toContainText(starts);
+    await expect(page.getByRole('region', {name: title})).toContainText(
+      'Your data starts on 1 December 2024.',
+    );
   });
 
 for (const {what, view, path, says, stays} of [
@@ -660,7 +680,7 @@ for (const {what, view, path, says, stays} of [
     await page.reload();
     const main = page.getByRole('main');
     await expect(main.getByText(says)).toBeVisible();
-    expect(await countAfterToasts(page, main.getByText(says))).toBe(1);
+    expect(await countAfterToasts(page, page.getByText(/^Couldn't load/))).toBe(1);
     expect(layoutShifts(placed, await placesOf())).toEqual([]);
     failing = false;
     await main.getByRole('button', {name: 'Try again'}).click();

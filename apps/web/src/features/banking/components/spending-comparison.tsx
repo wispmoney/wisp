@@ -145,7 +145,7 @@ const SENTENCES = {
   waiting: 'Compared with',
   failed: 'Not compared with',
   'only-the-total': 'Only the total is compared with',
-  'missing-days': 'Not compared with',
+  uncountable: 'Not compared with',
   'too-little-history': 'Not enough history to compare with',
 } as const;
 
@@ -163,6 +163,7 @@ export function Comparison({
   isDrawn = false,
   moreIsGood = false,
   joins,
+  because,
 }: Compared & {
   progress?: 'waiting' | 'failed' | 'only-the-total';
   newAccounts: NewAccounts;
@@ -173,6 +174,7 @@ export function Comparison({
   isDrawn?: boolean;
   moreIsGood?: boolean;
   joins?: 'on';
+  because?: string;
 }) {
   const other = choice ?? name;
   const joined = !progress && newAccounts.length > 0 && (
@@ -194,9 +196,11 @@ export function Comparison({
   const more = difference > 0;
   const Trend = more ? TrendingUp : TrendingDown;
   const isMissing = !progress && comparison === 'missing-days';
+  const isExplained = !progress && !isMissing && !isCompared && because !== undefined;
+  const uncompared = isMissing || isExplained ? 'uncountable' : 'too-little-history';
   const sentence = isCompared
     ? [difference === 0 ? 'as' : 'than', joins].filter(Boolean).join(' ')
-    : SENTENCES[progress ?? (isMissing ? 'missing-days' : 'too-little-history')];
+    : SENTENCES[progress ?? uncompared];
   return (
     <>
       <span
@@ -220,6 +224,7 @@ export function Comparison({
         <span className='text-ink-quiet'>
           {sentence} {other}
           {isMissing && `. ${missingDaysNotes(missingDays, names)}`}
+          {isExplained && `, ${because}`}
         </span>
       </span>{' '}
       {isCompared && (

@@ -5,7 +5,6 @@ export type MissingData = {title: string; detail: string};
 type Named = {name: string; end: string};
 export type DataWords = {
   noun: string;
-  subject: string;
   appears: string;
 };
 type Known = {firstDate: string | null; lastCoveredDay: string | null; through: string | null};
@@ -23,7 +22,7 @@ export function noData(
   if (firstDate !== null && end < firstDate)
     return {
       title: `No ${words?.noun ?? 'data'} for ${label}`,
-      detail: `${words?.subject ?? 'Your data'} starts on ${fullDay(firstDate)}.`,
+      detail: `Your data starts on ${fullDay(firstDate)}.`,
     };
   if (through !== null) return null;
   if (words && firstDate === null && lastCoveredDay === null)
