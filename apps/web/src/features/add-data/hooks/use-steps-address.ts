@@ -31,6 +31,22 @@ type Place = {
 
 const MOST_TURNS_IN_ENTRY = 1000;
 
+type GoOptions = {
+  replace?: boolean;
+  returns?: boolean;
+  staysPut?: boolean;
+  from?: Origin | null;
+};
+
+const placeAt = ({search, state: {addData}}: ParsedLocation<AddDataSearch>): Place => ({
+  key: addressKey(search),
+  step: search.step,
+  before: addData?.before ?? null,
+  under: addData?.under ?? null,
+  from: addData?.from ?? null,
+  turn: addData?.turn ?? 0,
+});
+
 const positionOf = (entryIndex: number, turns: number) => entryIndex + turns / MOST_TURNS_IN_ENTRY;
 
 const isAddData = ({pathname}: ParsedLocation) => pathname === ADD_DATA_PATH;
@@ -57,16 +73,8 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
   const expectedRef = useRef<string | null>(null);
   const leavingRef = useRef(false);
 
-  const go = useCallback(
-    (
-      to: AddDataSearch,
-      {
-        replace,
-        returns = false,
-        staysPut = false,
-        from,
-      }: {replace?: boolean; returns?: boolean; staysPut?: boolean; from?: Origin | null} = {},
-    ) => {
+  const goFromHere = useCallback(
+    (to: AddDataSearch, {replace, returns = false, staysPut = false, from}: GoOptions = {}) => {
       const place = placeRef.current;
       const key = addressKey(to);
       const entry = router.state.location;
@@ -130,6 +138,32 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
     [isFirstRun, router],
   );
 
+  const stepsAfterList = useRef<[AddDataSearch, GoOptions | undefined][] | null>(null);
+  const go = useCallback(
+    (to: AddDataSearch, options?: GoOptions) => {
+      if (stepsAfterList.current) return void stepsAfterList.current.push([to, options]);
+      const place = placeRef.current;
+      const under = place?.step === 'rows' ? place.before : null;
+      if (under === null || [under, place!.key].includes(addressKey(to)))
+        return goFromHere(to, options);
+      stepsAfterList.current = [[to, options]];
+      expectedRef.current = under;
+      whenLoaded(router, () => {
+        const stop = router.subscribe('onResolved', () => {
+          stop();
+          const steps = stepsAfterList.current ?? [];
+          stepsAfterList.current = null;
+          const {location} = router.state;
+          if (!isAddData(location)) return;
+          placeRef.current = placeAt(location);
+          for (const step of steps) goFromHere(...step);
+        });
+        router.history.back();
+      });
+    },
+    [goFromHere, router],
+  );
+
   const close = useCallback(() => {
     if (!placeRef.current || leavingRef.current) return;
     leavingRef.current = true;
@@ -171,14 +205,7 @@ export function useFollowedAddress(
     if (expectedRef.current !== null && expectedRef.current !== key) return;
     const isOwn = expectedRef.current === key;
     expectedRef.current = null;
-    placeRef.current = {
-      key,
-      step: search.step,
-      before: shown.state.addData?.before ?? null,
-      under: shown.state.addData?.under ?? null,
-      from: shown.state.addData?.from ?? null,
-      turn: shown.state.addData?.turn ?? 0,
-    };
+    placeRef.current = placeAt({...shown, search});
     if (!isOwn) latest.current.onTraversed(search);
   }, [shown, search, placeRef, expectedRef, leavingRef]);
 }

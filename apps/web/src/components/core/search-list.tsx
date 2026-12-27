@@ -21,6 +21,7 @@ import {SearchField} from './field';
 import type {FailureInPlace} from './gives-way';
 import {ListRoom} from './list-room';
 import {Mark} from './mark';
+import {PINNED_SEARCH} from './pinned-search';
 
 export type SearchItem = {
   value: string;
@@ -31,9 +32,6 @@ export type SearchItem = {
   onlyFound?: boolean;
   note?: string;
 };
-
-const PINNED =
-  'pinned-paper top-[calc(var(--above-search,0px)-var(--under-lid))] -mt-(--under-lid) pt-(--under-lid) z-10 [--pinned-past:calc(var(--spacing-past-pinned)+var(--spacing-hairline))]';
 
 type Folded = {
   label: string;
@@ -198,7 +196,7 @@ export function SearchList(props: SearchListProps) {
     );
   if (folded && !folded.open)
     return (
-      <div className={PINNED}>
+      <div className={PINNED_SEARCH}>
         <button
           type='button'
           data-folded
@@ -260,7 +258,7 @@ export function SearchList(props: SearchListProps) {
           pointerType.current = '';
         }}
       >
-        <div className={cn(PINNED, 'pb-1.5')}>
+        <div className={cn(PINNED_SEARCH, 'pb-1.5')}>
           <SearchField
             label={label}
             maxLength={maxLength}

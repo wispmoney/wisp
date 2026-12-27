@@ -22,6 +22,21 @@ export function statementImport(page: Page) {
     importing: sheet.getByRole('button', {name: 'Importing…'}),
     done: sheet.getByRole('button', {name: /^(Go to Home|Back to .+)$/}),
     alert: sheet.getByRole('alert'),
+    fileRows: sheet.getByRole('button', {name: /^Transactions in th(is file|ese files)/}),
+    importedRows: sheet.getByRole('button', {name: /^Imported transactions/}),
+    rowList: {
+      heading: sheet.getByRole('heading', {
+        name: /^(Transactions in th(is file|ese files)|Imported transactions)$/,
+      }),
+      search: sheet.getByRole('searchbox', {name: 'Merchant, date or amount'}),
+      count: sheet.getByRole('status').filter({hasText: /transactions?$/}),
+      rows: sheet
+        .getByRole('list', {
+          name: /^(Transactions in th(is file|ese files)|Imported transactions)$/,
+        })
+        .getByRole('listitem'),
+    },
+    back: sheet.getByRole('button', {name: 'Back', exact: true}),
     fact: (label: string) => sheet.getByRole('term').filter({hasText: label}).locator('..'),
     foundAccounts: sheet
       .getByRole('listitem')

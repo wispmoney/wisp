@@ -398,6 +398,7 @@ describe('Bank imports', () => {
 			.delete(`/bank-imports/${imported.body.id}`)
 			.set('Origin', ORIGIN)
 			.expect(404, refusal(404, 'import_not_found'));
+		await addBankAccount(other.agent, {transactions: [{amount: '-20.00', bookingDate: '2026-03-05'}]});
 		const ownRows = {filter: {bankImportId: imported.body.id as string}};
 		expect((await other.agent.get(LIST).query(ownRows).expect(200)).body).toEqual({transactions: [], total: 0});
 		expect((await other.agent.get(TOTALS).query(ownRows).expect(200)).body).toMatchObject({count: 0});

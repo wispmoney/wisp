@@ -20,8 +20,7 @@ No copy calls import a fallback or assumes a bank is connected.
   (`src/features/banking/components/bank-finder.tsx`), over the shared bank list (`BANK_LIST` in `@wisp/contracts`). The country
   defaults to the browser's region, then the account's time zone, and stays while Add data closes
   and opens. A search matches names and countries, across every country until one is chosen, and always keeps Another
-  bank. The person's own banks stand above it: those picked for an import, or the only bank a file's layout belongs to. Whether a bank is verified shows nowhere in the list; once picked, an unverified bank gets
-  one muted line saying its columns may need checking once. Logos come from the connectable bank
+  bank. The person's own banks stand above it: those picked for an import, or the only bank a file's layout belongs to. Once picked, an unverified bank gets one muted line saying its columns may need checking once. Logos come from the connectable bank
   of the same name, so a bank of several countries names its `logoCountry`. The picked bank's id
   goes as `bankId` with the upload and with working out the columns. A page drop skips the picker
   and sends no bank.
@@ -33,15 +32,17 @@ No copy calls import a fallback or assumes a bank is connected.
   the bank's own help doesn't say. The app's steps come first below 1000 px, the website's from there on, and
   the other way is folded. A bank imported before has its steps folded too.
 - **Drop area.** Touch screens below 1000 px and phone-width windows (`useIsMobile`) get **Choose file** instead. On touch, a bank
-  whose app isn't known to export says that its website usually can. The picker accepts any extension, since banks name their exports oddly. Files dragged
-  over any signed-in page show a full-column overlay while Add data is closed and no import runs;
-  it is the only drop target outside the step.
+  whose app isn't known to export says that its website usually can. Any extension is accepted, since banks name exports oddly. Files dragged
+  over any signed-in page show a full-column overlay while Add data is closed and no import runs.
 - **Check before you import.** Every drop is read first (`POST /bank-imports/preview`) and imported
   only from this step, one block per account it goes to. A name changed there is saved as the
-  account's own name once the import is in, with the same write as Rename on Accounts. The counts stand
+  account's own name once the import is in. The counts stand
   above the accounts only when a file overlaps with what Wisp has; a file with nothing new can still be imported,
   because it moves the day the statements run to. The step stays while the import runs. An import
   refused as busy or failed for a lost connection stays on this step with the names typed.
+- **Searching an import's rows.** The check lists the rows its reading answered, the summary the transactions that import
+  still holds, hidden accounts' too. The file's rows and the search stay in memory while their step is open: never in the
+  address, the saved data or an error report. The summary can't tell why a transaction left, so it only says how many are still there.
 - **A lost reply**, or a proxy's error. The API may have saved the import, whose id the browser chose, so it is sent
   again under that id, which the API saves once (`src/features/file-import/api/use-import-files.ts`). Until the API
   answers about saving, the check says it may have gone through.
@@ -53,21 +54,19 @@ No copy calls import a fallback or assumes a bank is connected.
   shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one
   refused and says the others can go without it.
   All its words come from `src/features/file-import/utils/refusal-copy.ts`; the API's own refusals are worded in
-  `@wisp/contracts`. An empty file and a drop over `BANK_IMPORT_DROP_LIMITS` are refused before uploading. A file without
-  transactions is refused after reading.
+  `@wisp/contracts`. An empty file and a drop over `BANK_IMPORT_DROP_LIMITS` are refused before uploading.
 - **Summary.** Asks for one missing balance; the others are entered on Accounts. Rows the bank never sent, on
   days bank sync is final for, sit in a fold, never in the attention tone. Add per row or per group, never all at once. Only the summary shows
   rows a later sync removed. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
-- **Account question.** Native radio rows, so arrow keys move between them. Back leads to the files, still chosen.
+- **Account question.** Back leads to the files, still chosen.
 - **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
   with its own address; answers live in memory until the last page saves them for good, one at a time, so
   the last summary the API returns is the newest.
 - **Imports list.** In Settings › Your data (every import), and in an account's panel for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
-  it leaves the list. Its confirmation names the imported accounts going with it.
+  it leaves the list.
 - **Check the columns.** A layout's bank is one of the owner's own banks, or
-  **Other** with a "Bank name" input. Columns refused as `preview_changed`
-  are read again. An answer counts only while the step it was asked from is current.
+  **Other** with a "Bank name" input. An answer counts only while the step it was asked from is current.
   **Not right** ignores a failed discard, since the proposal expires within the hour.
 - **Change columns.** The first proposal's
   account line counts whenever no column holds the account.
