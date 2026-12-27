@@ -13,7 +13,6 @@ import {STANDARD_FORMATS, SUPPORTED_FILES} from '../utils/supported-files';
 const NO_PDF = bankImportRefusalCopy({code: 'pdf_not_supported', file: null}).title;
 
 export type SupportedFilesFold = {
-  ref: RefObject<HTMLButtonElement | null>;
   shown: boolean;
   onShownChange: (shown: boolean) => void;
 };

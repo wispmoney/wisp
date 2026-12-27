@@ -33,6 +33,7 @@ import {useEscape} from '@/hooks/use-escape';
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const nothing = () => undefined;
+const LIST_PLACE = {current: 0};
 const LAND = <Mark size='way' tone='var(--color-action)' icon={<Landmark />} />;
 const FILE = <Mark size='way' tone='var(--color-action)' icon={<FileUp />} />;
 
@@ -281,7 +282,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             value={null}
             onValueChange={nothing}
             empty='No bank with this name'
-            ownScroll={{note: null, startsAt: 0}}
+            ownScroll={{note: null}}
             items={Array.from({length: 40}, (_, index) => ({
               value: `${index}`,
               label: `Example Bank ${index + 1}`,
@@ -486,7 +487,7 @@ function Ways() {
       </Specimen>
       <Specimen state='The room of a list that fills a page, while it loads'>
         <div data-sample='list-room'>
-          <ListRoom label='Sample banks' startsOverWith='NL' startsAt={0}>
+          <ListRoom label='Sample banks' startsOverWith='NL' placeRef={LIST_PLACE}>
             <ChoiceBones leadsOn label='Loading sample banks…' count={3} />
           </ListRoom>
         </div>
@@ -527,6 +528,9 @@ function FileParts() {
           <div data-sample='drop-area-over'>
             <DropArea over title='Choose files' hint='Drop here or browse' onClick={nothing} />
           </div>
+          <div data-sample='drop-area-focus'>
+            <DropArea data-force='focus' title='Choose files' over={false} onClick={nothing} />
+          </div>
           <div data-sample='drop-area-busy'>
             <DropArea
               busy
@@ -545,7 +549,7 @@ function FileParts() {
               counts={[
                 {label: 'New', count: 28},
                 {label: 'Already in Wisp', count: 1063},
-                {label: 'To check', count: 5},
+                {label: 'Possible duplicates', count: 5},
               ]}
             />
           </div>
@@ -554,7 +558,7 @@ function FileParts() {
               counts={[
                 {label: 'New', count: 1_234_567},
                 {label: 'Already in Wisp', count: 63},
-                {label: 'To check', count: 5},
+                {label: 'Possible duplicates', count: 5},
                 {label: "Not in bank's records", count: 3},
               ]}
             />
@@ -582,6 +586,22 @@ function FileParts() {
               detail='statement.csv'
               note='No response · 14:02'
               actions={<Button>Try again</Button>}
+            >
+              The connection was lost. Try again in a moment.
+            </StepPanel>
+          </div>
+          <div data-sample='step-panel-instead'>
+            <StepPanel
+              failed
+              icon={<CloudOff />}
+              tone='negative'
+              title="Couldn't import this file"
+              instead={<p className='text-nav-title text-ink'>Reading your file</p>}
+              actions={
+                <Button busy busyLabel='Reading your file'>
+                  Choose another file
+                </Button>
+              }
             >
               The connection was lost. Try again in a moment.
             </StepPanel>

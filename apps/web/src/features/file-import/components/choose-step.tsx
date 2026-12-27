@@ -1,6 +1,6 @@
 import {OTHER_BANK_ID} from '@wisp/contracts';
-import {FileCheck} from 'lucide-react';
-import {useRef, useState} from 'react';
+import {FileCheck, LoaderCircle} from 'lucide-react';
+import {type ComponentProps, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {DropArea} from '@/components/core/drop-area';
@@ -8,12 +8,13 @@ import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
 import {bankShortName} from '@/features/banking/utils/listed-banks';
 
+import {formatFileSize, readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {type RefusalCode, type ShownFailure} from '../utils/refusal-copy';
-import {SUPPORTED_FILES} from '../utils/supported-files';
 import {useCanDropFiles} from './drop-files';
 import {ExportSteps, FileHints} from './export-steps';
 import {FileList, FileName} from './file-choice';
+import {ChosenFiles} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportProblem} from './import-failure';
 import {ImportFrame} from './import-frame';
@@ -25,6 +26,15 @@ const KEPT = 'Wisp saves the transactions, not the file.';
 const NAMES_THE_FILES: readonly RefusalCode[] = ['unsupported_format', 'layout_limit_reached'];
 
 type Refused = Extract<ShownFailure, {kind: 'refused'}>;
+
+const namesTheFiles = (failure: ShownFailure | null | undefined) =>
+  failure?.kind === 'refused' && NAMES_THE_FILES.includes(failure.code);
+
+const ReadTitle = ({files}: {files: readonly File[]}) =>
+  files.length === 1 ? <FileName name={files[0].name} /> : readingWords(files);
+
+const readHint = (files: readonly File[]) =>
+  files.length === 1 ? `${readingWords(files)} · ${formatFileSize(files[0].size)}` : undefined;
 
 function titleOf(bankId: PickedBankId) {
   const bank = pickedBank(bankId);
@@ -49,58 +59,74 @@ export function ChooseStep({
   onMapColumns: (failure: Refused) => void;
   onTellUs: () => void;
 }) {
-  const {files} = step;
   const isReading = step.kind === 'reading';
-  const failure = step.kind === 'choose' ? step.failure : null;
+  const shown = isReading ? step.from : step;
+  const failure = shown?.failure;
+  const files = shown?.files ?? [];
+  const reads = readingWords(step.files);
   const wide = useWide();
   const canDrop = useCanDropFiles();
   const {input, browse, over, dropTarget} = useFileChoice({
     onFiles: (chosen) => !isReading && onFiles(chosen),
     onFolderUnread,
   });
-  const [showsSupported, setShowsSupported] = useState(false);
-  const supported = useRef<HTMLButtonElement>(null);
-  const fold = {ref: supported, shown: showsSupported, onShownChange: setShowsSupported};
+  const [opened, setOpened] = useState<boolean>();
+  const fold = {shown: opened ?? namesTheFiles(failure), onShownChange: setOpened};
   const bank = pickedBank(bankId);
-  const shownName =
-    files.length === 1 ? <FileName name={files[0].name} /> : `${files.length} files`;
   const dropHint = canDrop ? 'Drop here or browse' : undefined;
-  const readingWords = files.length === 1 ? 'Reading your file' : 'Reading your files';
+  const readsAgain = isReading && step.files === files;
+  const readsOther = isReading && !readsAgain;
+  const again = {
+    busy: readsAgain,
+    busyLabel: reads,
+    locked: readsOther,
+    onClick: () => onFiles(files),
+  };
+  const other = {busy: readsOther, busyLabel: reads, locked: readsAgain, onClick: browse};
+  const instead = readsOther && (
+    <>
+      <LoaderCircle
+        aria-hidden
+        className='mb-2.5 size-6 icon-stroke text-action motion-safe:animate-spin'
+      />
+      <p className='text-nav-title text-ink'>{reads}</p>
+      <div className='mt-1'>
+        <ChosenFiles files={step.files} />
+      </div>
+    </>
+  );
 
   const problem = failure && (
     <ImportProblem
       failure={failure}
-      names={(step.kind === 'choose' && step.refused) || files.map(({name}) => name)}
-      kept={files.length > 0 ? 'files' : null}
+      files={files}
+      refused={shown.refused ?? files.map(({name}) => name)}
       over={over}
+      instead={instead}
       actions={
         <ProblemActions
           failure={failure}
           canRetry={files.length > 0}
           bankId={bankId}
-          onRetry={() => onFiles(files)}
+          again={again}
+          other={other}
+          locked={isReading}
           onMapColumns={onMapColumns}
-          onChoose={browse}
           onTellUs={onTellUs}
-          onSupported={() => {
-            setShowsSupported(true);
-            supported.current!.focus();
-          }}
         />
       }
     />
   );
-  const chosen = !isReading && files.length > 0 && (
+  const chosen = files.length > 0 && (
     <StepPanel
       icon={<FileCheck />}
       title={files.length === 1 ? 'Chosen file' : 'Chosen files'}
       over={over}
+      instead={instead}
       actions={
         <>
-          <Button onClick={() => onFiles(files)}>Import</Button>
-          <Button variant='text' onClick={browse}>
-            Choose another file
-          </Button>
+          <Button {...again}>Import</Button>
+          <ChooseAnother asText {...other} />
         </>
       }
     >
@@ -112,12 +138,14 @@ export function ChooseStep({
     <>
       <DropArea
         busy={isReading}
-        title={isReading ? shownName : 'Choose files'}
-        hint={isReading ? readingWords : dropHint}
+        title={isReading ? <ReadTitle files={step.files} /> : 'Choose files'}
+        hint={isReading ? readHint(step.files) : dropHint}
         over={over}
         onClick={browse}
       />
-      <p className='pt-3 font-text text-detail text-pretty text-ink-quiet'>{KEPT}</p>
+      <div className='pt-3 font-text text-detail text-pretty text-ink-quiet'>
+        {isReading && step.files.length > 1 ? <ChosenFiles files={step.files} /> : KEPT}
+      </div>
     </>
   );
 
@@ -130,7 +158,7 @@ export function ChooseStep({
           <div {...dropTarget}>
             {panel || area}
             <span role='status' className='sr-only font-text'>
-              {isReading && readingWords}
+              {isReading && reads}
             </span>
           </div>
         )
@@ -163,10 +191,10 @@ export function ChooseStep({
         !panel &&
         !area && (
           <>
-            <p className='flex max-w-full justify-center text-center font-text text-detail text-balance text-ink-quiet'>
-              {isReading ? shownName : KEPT}
-            </p>
-            <Button busy={isReading} busyLabel={readingWords} onClick={browse}>
+            <div className='flex max-w-full justify-center text-center font-text text-detail text-balance text-ink-quiet'>
+              {isReading ? <ChosenFiles files={step.files} /> : KEPT}
+            </div>
+            <Button busy={isReading} busyLabel={reads} onClick={browse}>
               Choose file
             </Button>
           </>
@@ -176,46 +204,51 @@ export function ChooseStep({
   );
 }
 
+type ReadAction = Pick<ComponentProps<typeof Button>, 'busy' | 'busyLabel' | 'locked' | 'onClick'>;
+
+function ChooseAnother({asText, ...action}: ReadAction & {asText: boolean}) {
+  const words = 'Choose another file';
+  if (!asText) return <Button {...action}>{words}</Button>;
+  return (
+    <Button variant='text' waitsAt='middle' {...action}>
+      {words}
+    </Button>
+  );
+}
+
 function ProblemActions({
   failure,
   canRetry,
   bankId,
-  onRetry,
+  again,
+  other,
+  locked,
   onMapColumns,
-  onChoose,
   onTellUs,
-  onSupported,
 }: {
   failure: ShownFailure;
   canRetry: boolean;
   bankId: PickedBankId;
-  onRetry: () => void;
+  again: ReadAction;
+  other: ReadAction;
+  locked: boolean;
   onMapColumns: (failure: Refused) => void;
-  onChoose: () => void;
   onTellUs: () => void;
-  onSupported: () => void;
 }) {
   const refused = failure.kind === 'refused' ? failure : null;
   const mappable = canRetry && refused?.mapFile ? refused : null;
-  const first = () => {
-    if (mappable)
-      return <Button onClick={() => onMapColumns(mappable)}>Work out the columns</Button>;
-    return canRetry && <Button onClick={onRetry}>Try again</Button>;
-  };
   return (
     <>
-      {first()}
-      <Button variant={canRetry ? 'text' : 'primary'} onClick={onChoose}>
-        Choose another file
-      </Button>
-      {refused && (mappable || cannotReadBank(refused, bankId)) && (
-        <Button variant='text' onClick={onTellUs}>
-          Tell us your bank
+      {mappable && (
+        <Button locked={locked} onClick={() => onMapColumns(mappable)}>
+          Work out the columns
         </Button>
       )}
-      {refused && NAMES_THE_FILES.includes(refused.code) && (
-        <Button variant='text' onClick={onSupported}>
-          {SUPPORTED_FILES}
+      {canRetry && !mappable && <Button {...again}>Try again</Button>}
+      <ChooseAnother asText={canRetry} {...other} />
+      {refused && (mappable || cannotReadBank(refused, bankId)) && (
+        <Button variant='text' locked={locked} onClick={onTellUs}>
+          Tell us your bank
         </Button>
       )}
     </>
@@ -224,6 +257,7 @@ function ProblemActions({
 
 const cannotReadBank = (failure: Refused, bankId: PickedBankId) =>
   failure.code === 'layout_not_mappable' ||
+  failure.code === 'layout_discarded' ||
   (failure.code === 'layout_unknown' && failure.mapFile === null) ||
   ((failure.code === 'pdf_not_supported' || failure.code === 'legacy_xls_not_supported') &&
     pickedBank(bankId)?.status !== 'verified');

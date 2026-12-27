@@ -175,7 +175,9 @@ export type BankImportAccountWithoutBalance = {
  * - `accountChoices`: a JSON object answering `accountQuestions`, from `<bank>:<currency>` (for example
  *   `Revolut:EUR`) to a bank account id or `new` (the imported-files account of that bank and currency, created when
  *   missing). A statement with a key goes where it says; the others are routed automatically.
- * Either may come with `bankId`, the bank the user picked (`BankImportPickedBank`).
+ * Either may come with `bankId`, the bank the user picked (`BankImportPickedBank`), and `importId`, a UUID the client
+ * makes for this import and the summary returns as `id`. Sending an import again with its `importId` saves nothing
+ * more: the answer is the saved import's summary. A preview ignores it.
  */
 export type BankImportSummary = {
 	id: string;

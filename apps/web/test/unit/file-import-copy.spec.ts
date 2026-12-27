@@ -12,7 +12,7 @@ import {
   type ShownFailure,
   describeRefusal,
   problemWords,
-  refuseBySize,
+  refuseUnread,
   toBankImportError,
 } from '../../src/features/file-import/utils/refusal-copy';
 import {HttpError, NetworkError} from '../../src/utils/api';
@@ -137,20 +137,20 @@ test('every refusal has a title without a full stop, then says once that nothing
 test('a choice of files too large for one drop is refused before uploading, as the API would', () => {
   const MB = 1024 * 1024;
   const sized = (...megabytes: number[]) => megabytes.map((size) => ({size: size * MB}));
-  expect(refuseBySize(sized(10, 10, 5))).toBeNull();
-  expect(refuseBySize(Array.from({length: 20}, () => ({size: 1})))).toBeNull();
-  expect(refuseBySize(sized(10, 10, 5).concat({size: 1}))).toMatchObject({
+  expect(refuseUnread(sized(10, 10, 5))).toBeNull();
+  expect(refuseUnread(Array.from({length: 20}, () => ({size: 1})))).toBeNull();
+  expect(refuseUnread(sized(10, 10, 5).concat({size: 1}))).toMatchObject({
     code: 'drop_too_large',
     file: null,
   });
-  expect(refuseBySize(sized(1).concat({size: 10 * MB + 1}))).toMatchObject({
+  expect(refuseUnread(sized(1).concat({size: 10 * MB + 1}))).toMatchObject({
     code: 'file_too_large',
     file: 2,
   });
-  expect(refuseBySize(Array.from({length: 21}, () => ({size: 1})))).toMatchObject({
+  expect(refuseUnread(Array.from({length: 21}, () => ({size: 1})))).toMatchObject({
     code: 'too_many_files',
   });
-  expect(refuseBySize([{size: 1}, {size: 0}])).toMatchObject({code: 'file_empty', file: 2});
+  expect(refuseUnread([{size: 1}, {size: 0}])).toMatchObject({code: 'file_empty', file: 2});
 });
 
 test('an account question asks, unless it has nothing to ask', () => {

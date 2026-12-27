@@ -3,6 +3,7 @@ import {ChevronDown, ChevronRight} from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -83,7 +84,7 @@ type Shared = {
   clearable?: boolean;
   folded?: Folded;
   leadsOn?: boolean;
-  ownScroll?: {startsOverWith?: string; startsAt?: number; note?: ReactNode};
+  ownScroll?: {startsOverWith?: string; placeRef?: RefObject<number>; note?: ReactNode};
 };
 
 type SearchListProps = Shared &
@@ -187,7 +188,7 @@ export function SearchList(props: SearchListProps) {
       <ListRoom
         label={label}
         startsOverWith={ownScroll.startsOverWith}
-        startsAt={ownScroll.startsAt}
+        placeRef={ownScroll.placeRef}
       >
         {ownScroll.note}
         {options}

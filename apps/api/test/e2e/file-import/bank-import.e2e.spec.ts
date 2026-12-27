@@ -1,5 +1,5 @@
 import type {BankImportList, BankImportSummary} from '@wisp/contracts';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {deflateRawSync} from 'node:zlib';
 import {DataSource, EntitySubscriberInterface} from 'typeorm';
 
@@ -366,6 +366,32 @@ describe('Bank imports', () => {
 
 		expect(await ownerRows(ownerId)).toHaveLength(7);
 		expect(await fileConnection(other.id)).toBeNull();
+	});
+
+	it('saves an import sent twice under one id once, also when both arrive together, and keeps the id to its owner', async () => {
+		const {id: ownerId, agent} = await createOwner();
+		const other = await createOwner();
+		const importId = randomUUID();
+
+		const together = await Promise.all([
+			importFiles(agent, [ARCHIVE], {importId}),
+			importFiles(agent, [ARCHIVE], {importId}),
+		]);
+		const later = await importFiles(agent, [ARCHIVE], {importId});
+
+		expect([...together, later].map(({status}) => status)).toEqual([201, 201, 201]);
+		expect(together[0].body).toMatchObject({id: importId, rowsAdded: 7});
+		expect(together[1].body).toEqual(together[0].body);
+		expect(later.body).toEqual(together[0].body);
+		const {body: list} = await agent.get('/bank-imports').expect(200);
+		expect((list as BankImportList).imports.map(({id}) => id)).toEqual([importId]);
+
+		const taken = await importFiles(other.agent, [ARCHIVE], {importId});
+		expect([taken.status, taken.body]).toEqual([404, refusal(404, 'import_not_found')]);
+		expect(await fileConnection(other.id)).toBeNull();
+		const malformed = await importFiles(agent, [ARCHIVE], {importId: 'first'});
+		expect(malformed.status).toBe(400);
+		expect(await ownerRows(ownerId)).toHaveLength(7);
 	});
 
 	it('gives two simultaneous first drops one imported-files connection', async () => {

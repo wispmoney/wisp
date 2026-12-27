@@ -1983,6 +1983,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button > span',
       ...paint('color', INK_QUIET),
     },
+    {sample: 'select-text-busy', part: 'button', ...paint('color', INK_QUIET)},
     {sample: 'select-text-mark', part: 'button > :first-child', both: {width: 28, height: 21}},
     {
       sample: 'select-text',
@@ -3235,6 +3236,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {fontSize: 32},
     },
     {sample: 'count-strip', part: 'dt', ...paint('color', INK_QUIET)},
+    {sample: 'drop-area-focus', part: 'button', ...FOCUS},
     {sample: 'drop-area-busy', part: 'button', both: {height: 190}},
     {
       sample: 'step-panel',
@@ -3243,7 +3245,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '12px'},
     },
     {sample: 'step-panel', part: 'h2', both: {fontSize: 15.04}},
-    {sample: 'step-panel-failed', part: '[role=alert] > span', ...paint('color', COLOURS.negative)},
+    {sample: 'step-panel-failed', part: '[role=alert] span', ...paint('color', COLOURS.negative)},
+    {
+      sample: 'step-panel-instead',
+      part: '[role=alert] p',
+      both: {fontSize: 15.04},
+    },
     {sample: 'step-panel-over', part: '[data-over]', ...paint('borderTopColor', ACTION)},
     {sample: 'numbered-steps', part: 'li:first-child > span', both: {width: 28, height: 28}},
     {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},

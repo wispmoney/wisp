@@ -1,5 +1,5 @@
 import {ChevronRight} from 'lucide-react';
-import {type ReactNode, type Ref, useId, useState} from 'react';
+import {type ReactNode, useId, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -42,14 +42,12 @@ export function FoldLine({
 export function Fold({
   title,
   value,
-  ref,
   shown,
   onShownChange,
   children,
 }: {
   title: ReactNode;
   value?: ReactNode;
-  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 } & (
   | {shown: boolean; onShownChange: (shown: boolean) => void}
@@ -62,7 +60,6 @@ export function Fold({
   return (
     <>
       <button
-        ref={ref}
         type='button'
         aria-expanded={open}
         aria-controls={contentId}

@@ -302,7 +302,7 @@ test.describe('the bank picker in Add data', () => {
     await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
     const form = {files: ['rabobank.xml'], fields: {bankId: RABOBANK.id}};
     expect(sent.previews.map(sentForm)).toEqual([form]);
-    expect(sent.uploads.map(sentForm)).toEqual([form]);
+    expect(sent.uploads.map(sentForm)).toMatchObject([form]);
   });
 
   test('a file whose columns cannot be worked out leads to Tell us your bank, which sends no file', async ({
@@ -367,20 +367,37 @@ test.describe('the bank picker in Add data', () => {
       .getByRole('dialog', {name: 'Country', exact: true})
       .getByRole('option', {name: 'Netherlands'})
       .click();
+    const country = sheet.getByRole('button', {name: 'Country Netherlands'});
+    await expect(country).toBeFocused();
     const fileTypes = sheet.getByRole('group', {name: 'Files it lets you download'});
     await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();
     await fileTypes.getByRole('checkbox', {name: 'CSV'}).click();
-    await expect(fileTypes.getByRole('checkbox', {name: 'CSV'})).toBeChecked();
 
-    await send.click();
+    const name = sheet.getByLabel('Bank name');
+    await name.press('Enter');
     await expect(sheet.getByRole('alert')).toContainText("Couldn't send this");
+    await expect(name).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(sheet.getByLabel('Bank name')).toHaveValue('Example Regional Bank');
 
-    await sheet.getByRole('button', {name: 'Try again'}).click();
+    const again = sheet.getByRole('button', {name: 'Try again'});
+    const still = [sheet.getByRole('heading', {level: 1}), addDataPage(page).back];
+    const places = async () => {
+      const boxes = [];
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({width, height: 1000});
+        for (const one of still) boxes.push(await boxOf(one));
+      }
+      return boxes;
+    };
+    const before = await places();
+    await again.click();
     try {
-      await expect(sheet.getByRole('button', {name: 'Sending…'})).toBeVisible();
+      await expect(sheet.getByRole('button', {name: 'Sending…'})).toBeFocused();
       await expect(addDataPage(page).back).toHaveAttribute('aria-disabled', 'true');
+      await country.press('Enter');
+      await expect(country).toBeFocused();
+      expect(await places()).toEqual(before);
     } finally {
       release();
     }

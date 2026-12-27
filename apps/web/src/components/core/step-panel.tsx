@@ -11,6 +11,7 @@ export function StepPanel({
   actions,
   over = false,
   failed = false,
+  instead,
   ref,
   children,
 }: {
@@ -22,6 +23,7 @@ export function StepPanel({
   actions: ReactNode;
   over?: boolean;
   failed?: boolean;
+  instead?: ReactNode;
   ref?: Ref<HTMLDivElement>;
   children?: ReactNode;
 }) {
@@ -33,21 +35,28 @@ export function StepPanel({
       data-over={over || undefined}
       className='min-h-drop-area rounded-field border border-rule bg-surface/55 p-5 font-text outline-none data-over:border-action'
     >
-      <span
-        aria-hidden
-        className={cn(
-          'mb-2.5 block [&_svg]:size-6 [&_svg]:icon-stroke',
-          tone === 'negative' ? 'text-negative' : 'text-action',
-        )}
-      >
-        {icon}
-      </span>
-      <h2 className='font-text text-nav-title text-balance wrap-anywhere text-ink'>{title}</h2>
-      {detail && <div className='mt-1 text-copy wrap-anywhere text-ink-quiet'>{detail}</div>}
-      {children && (
-        <div className='mt-1 text-copy text-pretty wrap-anywhere text-ink-quiet'>{children}</div>
-      )}
-      {note && <p className='mt-1 text-detail text-ink-quiet tabular-nums'>{note}</p>}
+      <div className='grid grid-cols-1 *:col-start-1 *:row-start-1 *:min-w-0'>
+        <div className={cn(instead && 'invisible')}>
+          <span
+            aria-hidden
+            className={cn(
+              'mb-2.5 block [&_svg]:size-6 [&_svg]:icon-stroke',
+              tone === 'negative' ? 'text-negative' : 'text-action',
+            )}
+          >
+            {icon}
+          </span>
+          <h2 className='font-text text-nav-title text-balance wrap-anywhere text-ink'>{title}</h2>
+          {detail && <div className='mt-1 text-copy wrap-anywhere text-ink-quiet'>{detail}</div>}
+          {children && (
+            <div className='mt-1 text-copy text-pretty wrap-anywhere text-ink-quiet'>
+              {children}
+            </div>
+          )}
+          {note && <p className='mt-1 text-detail text-ink-quiet tabular-nums'>{note}</p>}
+        </div>
+        {instead && <div className='text-copy wrap-anywhere text-ink-quiet'>{instead}</div>}
+      </div>
       <div className='mt-4 flex flex-col items-center gap-1.25 text-balance *:text-center'>
         {actions}
       </div>

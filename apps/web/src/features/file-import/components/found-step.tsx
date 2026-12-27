@@ -1,10 +1,12 @@
 import {Info} from 'lucide-react';
+import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {CountStrip} from '@/components/core/count-strip';
 import {FailingLine} from '@/components/core/gives-way';
 import {StepHint} from '@/components/core/step-page';
 import {accountName} from '@/features/banking/utils/bank-account-name';
+import {cn} from '@/utils/cn';
 
 import {formatCount, formatDateRange, plural} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
@@ -13,14 +15,18 @@ import {type ShownFailure, problemWords} from '../utils/refusal-copy';
 import {FileWords} from './file-words';
 import {FoundAccounts} from './found-accounts';
 import {ImportBankMark} from './import-bank-mark';
+import {FailureMark} from './import-failure';
 import {ImportFrame} from './import-frame';
 import {FOUND_TITLE, type ImportStep} from './use-file-import';
 
 const TRUST = 'No transactions are saved until you import.';
 
-function failureText(failure: ShownFailure, names: readonly string[]) {
-  const {title, text} = problemWords(failure, names, 'names');
-  return `${title}. ${text}`;
+function useLastFailure(failure: ShownFailure | undefined, names: readonly string[]) {
+  const [last, setLast] = useState(failure);
+  if (failure && failure !== last) setLast(failure);
+  if (!last) return null;
+  const {title, text, code} = problemWords(last, names, 'names');
+  return {failure: last, text: `${title}. ${text}`, code};
 }
 
 export function FoundStep({
@@ -38,7 +44,11 @@ export function FoundStep({
   const names = step.names ?? preview.accounts.map((account) => accountName(account));
   const counts = countsIn(preview);
   const range = formatDateRange(preview.dateFrom, preview.dateTo);
-  const fileNames = files.map(({name}) => name);
+  const fails = failure !== undefined && !isImporting;
+  const last = useLastFailure(
+    failure,
+    files.map(({name}) => name),
+  );
   const importWords = () => {
     if (failure) return 'Try again';
     if (preview.rowsAdded > 0) return `Import ${plural(preview.rowsAdded, 'transaction')}`;
@@ -100,12 +110,17 @@ export function FoundStep({
           <div className='w-full pt-1 text-center font-text text-detail text-balance text-ink-quiet'>
             <FailingLine
               failure={{
-                text: failure && !isImporting ? failureText(failure, fileNames) : undefined,
-                room: [TRUST],
+                text: fails ? last?.text : undefined,
+                room: last ? [TRUST, last.text] : [TRUST],
               }}
             >
               {TRUST}
             </FailingLine>
+            {last?.code && (
+              <span className={cn('block tabular-nums', !fails && 'invisible')}>
+                <FailureMark failure={last.failure} code={last.code} />
+              </span>
+            )}
           </div>
         </>
       }

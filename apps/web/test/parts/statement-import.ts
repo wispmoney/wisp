@@ -59,5 +59,23 @@ export function statementImport(page: Page) {
       await target.dispatchEvent('dragover', {dataTransfer: transfer});
       await target.dispatchEvent('drop', {dataTransfer: transfer});
     },
+    async dropUnreadableFolder(target: Locator) {
+      const transfer = await page.evaluateHandle(() => {
+        DataTransferItem.prototype.webkitGetAsEntry = () =>
+          ({
+            isFile: false,
+            isDirectory: true,
+            name: 'statements',
+            createReader: () => ({
+              readEntries: (_: unknown, reject: (error: Error) => void) =>
+                reject(new Error('The folder cannot be read')),
+            }),
+          }) as unknown as FileSystemEntry;
+        const data = new DataTransfer();
+        data.items.add(new File([], 'statements'));
+        return data;
+      });
+      await target.dispatchEvent('drop', {dataTransfer: transfer});
+    },
   };
 }

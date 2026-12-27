@@ -33,7 +33,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 - Hedge only with a reason: "about" for an estimate ("about €63"), "may" once for an outcome Wisp can't know. Leave out "simply", "easily" and "manually".
 - No dashes or parentheses as punctuation, and no colon joining two sentences.
 - Sentence case everywhere. Straight quotes. "…" is one character.
-- No technical words in text a person reads: no status numbers, error codes, field or key names, ids, and no words such as invalid, error or server.
+- No technical words in text a person reads: no status numbers, error codes, field or key names, ids, and no words such as invalid, error or server. One exception: a failure's quiet last line gives the code and time to quote to support, "500 · 22:20".
 
 By kind of text:
 

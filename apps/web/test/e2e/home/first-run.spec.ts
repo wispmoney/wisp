@@ -364,7 +364,10 @@ test.describe('First run', () => {
     await expectFilledHome(page);
     await expectAccessible(page);
     expect(release.held).toHaveLength(1);
-    expect(sentForm(release.held[0])).toEqual({files: [FILE.name], fields: {bankId: 'abn-amro'}});
+    expect(sentForm(release.held[0])).toMatchObject({
+      files: [FILE.name],
+      fields: {bankId: 'abn-amro'},
+    });
 
     await page.reload();
     await expectImportedRows(page);
@@ -434,7 +437,7 @@ test.describe('First run on an iPhone', () => {
     await checkAndImport(sheet);
     await expect(sheet).toBeHidden();
     await expectFilledHome(page);
-    expect(sentForm(sent.held[0]).fields).toEqual({bankId: 'abn-amro'});
+    expect(sentForm(sent.held[0]).fields).toMatchObject({bankId: 'abn-amro'});
     await expect(
       page
         .getByRole('main')

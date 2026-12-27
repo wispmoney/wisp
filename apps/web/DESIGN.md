@@ -60,7 +60,7 @@ Components use the named roles only. A missing role is added there first, for bo
 A phone sheet and a desktop panel or popover share one content and its unfinished input, so crossing 1000 px loses nothing.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
-- Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon. There a bank list fills the height left and scrolls alone, unless under five rows fit.
+- Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height on every step but the first, lower under its larger ribbon. On a phone a bank's mark stands above the title, which is lower for it. There a bank list fills the height left and scrolls alone, unless under five rows fit.
 - Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title. A phone's ribbon spans its width.
 - Short centred text is balanced, and a link's words stay together.

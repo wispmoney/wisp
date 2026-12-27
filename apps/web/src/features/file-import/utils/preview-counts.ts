@@ -5,7 +5,7 @@ import {formatCount, plural} from './import-format';
 const LABELS = [
   ['rowsAdded', 'New'],
   ['rowsAlreadyPresent', 'Already in Wisp'],
-  ['rowsDoubtful', 'To check'],
+  ['rowsDoubtful', 'Possible duplicates'],
   ['rowsNotInBank', "Not in bank's records"],
 ] as const satisfies readonly (readonly [keyof BankImportPreviewCounts, string])[];
 

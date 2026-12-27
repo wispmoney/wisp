@@ -1,6 +1,7 @@
+import {useRef} from 'react';
+
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {SelectField} from '@/components/core/select-field';
-import {listScrollerIn} from '@/utils/scroller-of';
 
 import {type BankSearch, searchesEverywhere} from '../utils/bank-search';
 
@@ -25,6 +26,7 @@ export function BankFinder({
   noMatch,
   onPick,
 }: BankFinderProps) {
+  const placeRef = useRef(search.listTop ?? 0);
   const everywhere = searchesEverywhere(search);
   return (
     <SearchList
@@ -60,7 +62,7 @@ export function BankFinder({
       }
       ownScroll={{
         startsOverWith: country,
-        startsAt: search.listTop,
+        placeRef,
         note: (
           <p role='status' className='font-text text-copy text-pretty wrap-anywhere text-ink-quiet'>
             {noMatch && <span className='block py-3'>{noMatch}</span>}
@@ -69,7 +71,7 @@ export function BankFinder({
       }}
       value={null}
       onValueChange={(value) => {
-        onSearch({...search, listTop: listScrollerIn(document.body)?.scrollTop});
+        onSearch({...search, listTop: placeRef.current});
         onPick(value);
       }}
     />

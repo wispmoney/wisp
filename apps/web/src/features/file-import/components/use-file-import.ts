@@ -28,11 +28,10 @@ import {summaryTitle} from '../utils/import-format';
 import {type PickedBankId, isPickable, likelyPickerCountry} from '../utils/picked-bank';
 import {
   type ImportFailure,
-  LAYOUT_DISCARDED_COPY,
   type ShownFailure,
   describeRefusal,
-  refuseBySize,
   refuseHere,
+  refuseUnread,
   toBankImportError,
 } from '../utils/refusal-copy';
 import {type ImportAddress, addressKey, importAddress} from '../utils/step-address';
@@ -44,10 +43,10 @@ type FoundStep = {
   files: File[];
   accountChoices?: Record<string, string>;
   bankId: PickedBankId;
+  importId: string;
   preview: BankImportPreview;
   names?: readonly string[];
   failure?: ShownFailure;
-  lost?: LostImportError;
 };
 type QuestionStep = {
   kind: 'question';
@@ -65,16 +64,20 @@ type ColumnsStep = {
   proposal: BankImportLayoutProposal;
 };
 
+type ChooseStep = {
+  kind: 'choose';
+  files: File[];
+  failure: ShownFailure | null;
+  refused?: readonly string[];
+  lost?: boolean;
+};
+
+export type ReadingFrom = {answered?: QuestionStep | ColumnsStep; from?: ChooseStep};
+
 export type ImportStep =
   | {kind: 'bank'}
-  | {
-      kind: 'choose';
-      files: File[];
-      failure: ShownFailure | null;
-      refused?: readonly string[];
-      lost?: boolean;
-    }
-  | {kind: 'reading'; files: File[]; answered?: QuestionStep | ColumnsStep}
+  | ChooseStep
+  | ({kind: 'reading'; files: File[]} & ReadingFrom)
   | FoundStep
   | {kind: 'importing'; files: File[]; found: FoundStep; fillsHome: boolean}
   | QuestionStep
@@ -83,7 +86,7 @@ export type ImportStep =
   | {kind: 'summary'; summary: BankImportSummary}
   | {kind: 'review'; summary: BankImportSummary; count: number}
   | {kind: 'remove'; summary: BankImportSummary}
-  | {kind: 'tell'; back: Extract<ImportStep, {kind: 'choose'}>}
+  | {kind: 'tell'; back: ChooseStep}
   | {kind: 'told'}
   | {kind: 'opening'; to: OpenedAt; importId: string; error?: unknown};
 
@@ -323,19 +326,18 @@ export function useFileImport(place: ImportPlace) {
   const run = useCallback(
     async (
       files: File[],
-      answer?: {answered: QuestionStep | ColumnsStep; choices?: Record<string, string>},
+      {accountChoices, ...started}: ReadingFrom & {accountChoices?: Record<string, string>} = {},
     ) => {
-      const accountChoices = answer?.choices;
-      const tooLarge = refuseBySize(files);
-      if (tooLarge) {
-        const failure = describeRefusal(tooLarge);
+      const refusal = refuseUnread(files);
+      if (refusal) {
+        const failure = describeRefusal(refusal);
         if (failure.kind === 'refused') return showFailure(failure, files);
       }
       const attempt = ++reading.current;
       kept.current.clear();
       const chosen: ImportStep = {kind: 'choose', files, failure: null};
       kept.current.set(addressKey(importAddress(chosen, bankRef.current)), chosen);
-      advance({kind: 'reading', files, answered: answer?.answered});
+      advance({kind: 'reading', files, ...started});
       try {
         const preview = await previewFiles({files, accountChoices, bankId: bankRef.current});
         if (attempt !== reading.current) return;
@@ -345,6 +347,7 @@ export function useFileImport(place: ImportPlace) {
           files,
           accountChoices,
           bankId: bankRef.current,
+          importId: crypto.randomUUID(),
           preview,
         } satisfies ImportStep;
         advance(found);
@@ -401,12 +404,12 @@ export function useFileImport(place: ImportPlace) {
 
   const importFound = useCallback(
     async (found: Extract<ImportStep, {kind: 'found'}>, names: readonly string[]) => {
-      const {files, accountChoices, bankId, preview, lost} = found;
+      const {files, accountChoices, bankId, importId, preview} = found;
       const connected = queryClient.getQueryData(bankConnectionsQueryOptions.queryKey);
       const fillsHome = connected !== undefined && hasNoData(connected);
       advance({kind: 'importing', files, found: {...found, names, failure: undefined}, fillsHome});
       try {
-        const summary = await importFiles({files, accountChoices, bankId, preview, lost});
+        const summary = await importFiles({files, accountChoices, bankId, importId});
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
         const fillsShownHome = fillsHome && firstRunRef.current;
@@ -428,12 +431,7 @@ export function useFileImport(place: ImportPlace) {
       } catch (error) {
         const failure = error instanceof SessionChangedError ? null : toFailure(error, {mapper});
         if (failure?.kind === 'failed' || (failure?.kind === 'refused' && failure.retry)) {
-          const kept = {
-            ...found,
-            names,
-            failure,
-            lost: error instanceof LostImportError ? error : lost,
-          };
+          const kept = {...found, names, failure};
           advance(kept);
           announceFailure(failure, () =>
             currentRef.current === kept ? showFound(kept) : reopen(currentRef.current),
@@ -529,20 +527,14 @@ export function useFileImport(place: ImportPlace) {
       setStep({
         kind: 'choose',
         files: [],
-        failure: {
-          kind: 'refused',
-          code: 'layout_unknown',
-          file: null,
-          ...LAYOUT_DISCARDED_COPY,
-          retry: false,
-          mapFile: null,
-        },
+        failure: refuseHere('layout_discarded'),
       });
     },
     [rejectLayout, setStep],
   );
 
   const refuseFolder = useCallback(() => {
+    if (BUSY.includes(currentRef.current.kind)) return;
     setStep({kind: 'choose', files: [], failure: refuseHere('folder_unread')});
   }, [setStep]);
 

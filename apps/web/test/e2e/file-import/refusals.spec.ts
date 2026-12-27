@@ -1,6 +1,8 @@
 import {BANK_LIST, type CreateBankRequest} from '@wisp/contracts';
 
 import {API_URL, addDataPage, expect, statementImport, test} from '../../fixtures';
+import {holdRequests, loseReplies} from '../../utils/api-mocks';
+import {boxOf} from '../../utils/layout';
 import {
   OFFICE_FILE_WITHOUT_WORKBOOK,
   UNKNOWN_TABLE,
@@ -20,6 +22,11 @@ const APRIL = statementFile(
     entries: [{amount: '-12.50', day: '2026-04-02', info: 'Example Shop'}],
   }),
 );
+const MAY = camt053({
+  opening: '87.50',
+  closing: '80.00',
+  entries: [{amount: '-7.50', day: '2026-05-02', info: 'Example Shop'}],
+});
 
 test.describe('files an import refuses', () => {
   // Playwright: page.route misses requests a service worker answers.
@@ -236,12 +243,65 @@ test.describe('files an import refuses', () => {
 
     await files.fileInput.setInputFiles([statementFile('holiday-photo.jpg', 'not a statement')]);
     await expect(files.alert.getByText("Can't read this file")).toBeVisible();
-    await files.alert.getByRole('button', {name: 'Which files can Wisp read?'}).click();
-    const canRead = files.sheet.getByRole('button', {
-      name: 'Which files can Wisp read?',
-      expanded: true,
-    });
-    await expect(canRead).toBeFocused();
+    await expect(
+      files.sheet.getByRole('button', {name: 'Which files can Wisp read?'}),
+    ).toHaveAttribute('aria-expanded', 'true');
     await expect(files.sheet.getByText('CAMT.053, MT940, OFX and QFX')).toBeVisible();
   });
+
+  for (const width of [390, 1440])
+    test(`at ${width}px, files whose reading failed are read again, or others instead, where the failure stands, which keeps its size and the focus`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const PREVIEW = `${API_URL}/bank-imports/preview`;
+      await page.setViewportSize({width, height: 844});
+      await loseReplies(page, PREVIEW, {arrives: false, times: 1});
+      await page.goto('/add-data?step=file');
+      const files = statementImport(page);
+      await files.fileInput.setInputFiles([APRIL]);
+      await expect(files.alert.getByText("Couldn't import this file")).toBeVisible();
+      const supported = files.sheet.getByRole('button', {name: 'Which files can Wisp read?'});
+      const place = async () => [await boxOf(files.alert), await boxOf(supported)];
+      const before = await place();
+
+      const readAgain = await holdRequests(page, PREVIEW, {
+        times: 1,
+        then: (route) => route.abort('internetdisconnected'),
+      });
+      const again = files.alert.getByRole('button', {name: 'Try again'});
+      const other = files.alert.getByRole('button', {name: 'Choose another file'});
+      try {
+        await again.focus();
+        await again.press('Enter');
+        await expect(files.alert.getByRole('button', {name: 'Reading your file'})).toBeFocused();
+        await expect(other).toHaveAttribute('aria-disabled', 'true');
+        expect(await place()).toEqual(before);
+        await files.dropUnreadableFolder(files.alert);
+      } finally {
+        readAgain();
+      }
+      await expect(again).toBeFocused();
+      await expect(files.alert.getByText("Couldn't import this file")).toBeVisible();
+      expect(await place()).toEqual(before);
+
+      const readOthers = await holdRequests(page, PREVIEW, {times: 1});
+      try {
+        await other.focus();
+        await files.fileInput.setInputFiles([APRIL, statementFile('statement-may.xml', MAY)]);
+        await expect(files.alert.getByRole('button', {name: 'Reading your files'})).toBeFocused();
+        await expect(files.alert.getByText("Couldn't import this file")).toBeHidden();
+        expect(await place()).toEqual(before);
+        await files.alert.getByRole('button', {name: '2 files'}).click();
+        const chosen = page.getByRole('dialog', {name: 'Chosen files'});
+        await expect(chosen.getByRole('listitem')).toHaveText([
+          /statement-april\.xml/,
+          /statement-may\.xml/,
+        ]);
+      } finally {
+        readOthers();
+      }
+      await expect(files.checkHeading).toBeVisible();
+      await expect(page.getByRole('dialog', {name: 'Chosen files'})).toHaveCount(0);
+    });
 });

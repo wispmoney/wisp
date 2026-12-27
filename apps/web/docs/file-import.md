@@ -1,6 +1,6 @@
 # File import screens
 
-The statement file import's screens, as steps of the Add data page. The design rules they follow are in `DESIGN.md`; the API behind them is `apps/api/docs/file-import.md`.
+The statement file import's screens, as steps of the Add data page. The design rules they follow are in `DESIGN.md`; their API is `apps/api/docs/file-import.md`.
 
 Add data is a page of its own, `/add-data`, without the app's navigation. Every step has an address there
 (`src/features/file-import/utils/step-address.ts`, `src/features/add-data/utils/add-data-address.ts`), so Back,
@@ -42,14 +42,14 @@ No copy calls import a fallback or assumes a bank is connected.
   above the accounts only when a file overlaps with what Wisp has; a file with nothing new can still be imported,
   because it moves the day the statements run to. The step stays while the import runs. An import
   refused as busy or failed for a lost connection stays on this step with the names typed.
-- **A lost reply.** The API may have saved the import, so the list of imports is read first
-  (`src/features/file-import/api/use-import-files.ts`): a new one with the same bank, number of files and period is the one
-  sent, and its summary shows. **Try again** looks for it again before sending.
+- **A lost reply**, or a proxy's error. The API may have saved the import, whose id the browser chose, so the list of
+  imports is searched for it first and its summary shows
+  (`src/features/file-import/api/use-import-files.ts`). **Try again** sends the same id, which the API saves once.
 - **Waiting steps.** Check before you import, the account question and the columns survive leaving, with typed names
   and chosen accounts. **Continue** and **Import a file** on Accounts reopen them; **Import statements** starts over.
 - **First run.** From the empty Home, the page closes on the filled Home once the account list has the new
   accounts, and the summary arrives as the notice.
-- **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns. A drop is all or nothing, so whatever stops it
+- **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns, and so does a failure, whose button shows the wait. A drop is all or nothing, so whatever stops it
   shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one
   refused and says the others can go without it.
   All its words come from `src/features/file-import/utils/refusal-copy.ts`; the API's own refusals are worded in

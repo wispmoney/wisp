@@ -718,6 +718,18 @@ function SelectParts() {
           />
         </div>
       </Specimen>
+      <Specimen state='As text, while its form is sent'>
+        <div data-sample='select-text-busy'>
+          <SelectField
+            busy
+            look='text'
+            label='Reminder'
+            value='3'
+            onValueChange={nothing}
+            options={REMINDER_DAYS}
+          />
+        </div>
+      </Specimen>
       <Specimen state='As text, the chosen option has a mark'>
         <div data-sample='select-text-mark'>
           <SelectField

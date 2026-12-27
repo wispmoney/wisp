@@ -24,11 +24,6 @@ const MAPPER_COPY: ErrorCopy = {
   description: `Wisp can still work out the columns. ${MAPPER_SENDS}`,
 };
 
-export const LAYOUT_DISCARDED_COPY: ErrorCopy = {
-  title: 'Nothing was imported',
-  description: "This file's layout isn't supported yet.",
-};
-
 const timeFormat = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit'});
 
 function retryWhen(retryAt: string | undefined, now = new Date()) {
@@ -52,6 +47,10 @@ const LOCAL_COPY = {
   folder_unread: {
     title: "Couldn't read that folder",
     description: 'Choose the files inside it instead.',
+  },
+  layout_discarded: {
+    title: 'Nothing was imported',
+    description: "This file's layout isn't supported yet.",
   },
 } satisfies Record<string, ErrorCopy>;
 type LocalCode = keyof typeof LOCAL_COPY;
@@ -94,7 +93,7 @@ export function toBankImportError(status: number, body: unknown): BankImportErro
   return status === 413 ? {statusCode: 413, message: '', code: 'drop_too_large', file: null} : null;
 }
 
-export function refuseBySize(files: readonly Pick<File, 'size'>[]): Refusal | null {
+export function refuseUnread(files: readonly Pick<File, 'size'>[]): Refusal | null {
   const refusal = (code: BankImportErrorCode, file: number | null): BankImportError => ({
     statusCode: code === 'too_many_files' ? 422 : 413,
     message: '',
@@ -210,7 +209,7 @@ function lostWords(
 }
 
 function outcomeOf(failure: ShownFailure, count: number, kept: 'files' | 'names' | null) {
-  if (failure.kind === 'refused' && failure.title === LAYOUT_DISCARDED_COPY.title) return '';
+  if (failure.kind === 'refused' && failure.code === 'layout_discarded') return '';
   const isOneOfSeveral = failure.kind === 'refused' && failure.file !== null && count > 1;
   if (isOneOfSeveral) {
     const none =

@@ -80,7 +80,7 @@ export function FileImportSteps({
         bankId={bankId}
         isReading={step.kind === 'reading'}
         onAnswers={(answers) => controller.keepTyped({...answered, answers})}
-        onImport={(choices) => void run(answered.files, {answered, choices})}
+        onImport={(choices) => void run(answered.files, {answered, accountChoices: choices})}
       />
     );
   if (answered?.kind === 'preview')
@@ -99,7 +99,7 @@ export function FileImportSteps({
         step={step}
         bankId={bankId}
         onChangeBank={followsBanks ? undefined : () => setStep({kind: 'bank'})}
-        onFiles={(files) => void run(files)}
+        onFiles={(files) => void run(files, step.kind === 'choose' ? {from: step} : {})}
         onFolderUnread={controller.refuseFolder}
         onMapColumns={(failure) => void propose(step.files, failure)}
         onTellUs={() => step.kind === 'choose' && setStep({kind: 'tell', back: step})}

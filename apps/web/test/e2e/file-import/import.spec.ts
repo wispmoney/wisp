@@ -218,7 +218,7 @@ test.describe('importing statement files', () => {
     for (const [label, count] of [
       ['New', '3'],
       ['Already in Wisp', '1'],
-      ['To check', '1'],
+      ['Possible duplicates', '1'],
     ])
       await expect(files.fact(label)).toContainText(count);
     await expect(

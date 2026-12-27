@@ -1,6 +1,4 @@
-import {type ReactNode, useLayoutEffect, useRef} from 'react';
-
-import {listScrollerIn} from '@/utils/scroller-of';
+import {type ReactNode, type RefObject, useLayoutEffect, useRef} from 'react';
 
 import {ScrollArea} from './scroll-area';
 
@@ -8,6 +6,9 @@ const LEAST_ROWS = 5;
 const CUT_ROW = 0.55;
 const LINE = 16;
 const WIDE = '(width >= 1000px)';
+
+const listScrollerIn = (element: Element) =>
+  element.querySelector<HTMLElement>('[data-fills-page] [role="group"]');
 
 const rowHeightIn = (room: HTMLElement) =>
   room.querySelector<HTMLElement>('[role="option"]')?.offsetHeight ??
@@ -35,16 +36,15 @@ function fillOrLeave(room: HTMLElement, page: HTMLElement) {
 export function ListRoom({
   label,
   startsOverWith,
-  startsAt = 0,
+  placeRef,
   children,
 }: {
   label: string;
   startsOverWith?: string;
-  startsAt?: number;
+  placeRef?: RefObject<number>;
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const firstTop = useRef(startsAt);
   useLayoutEffect(() => {
     const room = box.current!;
     const page = room.closest<HTMLElement>('[data-page-scroller]');
@@ -53,7 +53,7 @@ export function ListRoom({
     const fit = () => fillOrLeave(room, page);
     fit();
     const list = listScrollerIn(column);
-    if (list) list.scrollTop = firstTop.current;
+    if (list) list.scrollTop = placeRef?.current ?? 0;
     const observer = new ResizeObserver(fit);
     observer.observe(page);
     const above = room.previousElementSibling;
@@ -69,7 +69,7 @@ export function ListRoom({
       observer.disconnect();
       column.removeEventListener('wheel', wheel);
     };
-  }, []);
+  }, [placeRef]);
   const shown = useRef(startsOverWith);
   useLayoutEffect(() => {
     if (shown.current === startsOverWith) return;
@@ -78,7 +78,14 @@ export function ListRoom({
     if (list) list.scrollTop = 0;
   }, [startsOverWith]);
   return (
-    <div ref={box} className='list-room'>
+    <div
+      ref={box}
+      className='list-room'
+      onScrollCapture={({currentTarget}) => {
+        const list = listScrollerIn(currentTarget.parentElement!);
+        if (list && placeRef) placeRef.current = list.scrollTop;
+      }}
+    >
       <ScrollArea label={label} className='list-room-area' viewportClassName='list-room-view'>
         {children}
       </ScrollArea>

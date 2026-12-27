@@ -1,5 +1,6 @@
 import {Button} from '@/components/core/button';
 
+import {readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {AccountQuestions} from './account-questions';
@@ -41,7 +42,7 @@ export function QuestionStep({
         <Button
           disabled={!complete}
           busy={isReading}
-          busyLabel={step.files.length === 1 ? 'Reading your file' : 'Reading your files'}
+          busyLabel={readingWords(step.files)}
           onClick={() => onImport(answers)}
         >
           Continue

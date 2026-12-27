@@ -94,7 +94,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
             <SelectField
               look='text'
               label='Country'
-              disabled={isPending}
+              busy={isPending}
               value={country}
               placeholder='Choose a country'
               onValueChange={(next) => change({country: next})}

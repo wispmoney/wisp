@@ -1,4 +1,4 @@
-import type {Locator, Page, Request, Route} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {
   BankImportDoubtfulRow,
   BankImportLayout,
@@ -22,7 +22,6 @@ import {
   errorReply,
   fulfillError,
   holdRequests,
-  loseReplies,
   mockApi,
   mockBankConnections,
   outsideService,
@@ -36,6 +35,7 @@ import {
   created,
   expectCurrencyInside,
   expectInsideViewport,
+  holdUploads,
   importFound,
   importSummary,
   mockFileImport,
@@ -44,13 +44,7 @@ import {
   statement,
 } from '../../utils/file-import';
 import {boxOf, expectNoHorizontalOverflow, wheelIntoView} from '../../utils/layout';
-import {
-  EXAMPLE_IBAN,
-  camt053,
-  importStatements,
-  statementFile,
-  watchImportPosts,
-} from '../../utils/statement-files';
+import {EXAMPLE_IBAN, camt053, statementFile, watchImportPosts} from '../../utils/statement-files';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 const statementOf = (day: string) =>
@@ -59,43 +53,6 @@ const statementOf = (day: string) =>
 const THREE = ['a', 'b', 'c'].map((name, index) =>
   statementFile(`${name}.xml`, statementOf(`2026-0${index + 3}-02`)),
 );
-
-async function holdUploads(page: Page, then?: (route: Route) => Promise<void>) {
-  const uploads: Request[] = [];
-  page.on('request', (request) => {
-    if (request.url() === `${API_URL}/bank-imports` && request.method() === 'POST')
-      uploads.push(request);
-  });
-  const release = await holdRequests(page, `${API_URL}/bank-imports`, {
-    method: 'POST',
-    times: 1,
-    then,
-  });
-  return {release, uploads};
-}
-
-async function openCheck(page: Page) {
-  await page.goto('/add-data?step=file');
-  const files = statementImport(page);
-  await files.fileInput.setInputFiles(THREE.slice(0, 2));
-  await expect(files.checkHeading).toBeFocused();
-  return files;
-}
-
-async function importWithLostReply(page: Page) {
-  const release = await holdRequests(page, `${API_URL}/bank-imports`, {
-    method: 'POST',
-    then: (route) => route.abort('internetdisconnected'),
-  });
-  try {
-    await statementImport(page).confirm();
-    await expect.poll(() => release.held.length).toBe(1);
-    await importStatements(page.request, THREE.slice(0, 2));
-  } finally {
-    release();
-  }
-  return release.held;
-}
 
 const holder = {
   bankName: 'Example Bank',
@@ -437,60 +394,6 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(files.checkHeading).toBeVisible();
     await expect(toasts(page)).toBeHidden();
   });
-
-  test('a connection lost before the files arrive keeps Check before you import for another try', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    const lost = await loseReplies(page, `${API_URL}/bank-imports`, {
-      method: 'POST',
-      arrives: false,
-      times: 1,
-    });
-    await page.goto('/accounts');
-    const files = statementImport(page);
-    await files.open();
-    await files.fileInput.setInputFiles(THREE.slice(0, 2));
-    await files.confirm();
-
-    await expect(files.alert).toHaveText(
-      "Couldn't import these files. The connection was lost. The account names are still here. Try again in a moment.",
-    );
-    expect(await countAfterToasts(page, toasts(page))).toBe(0);
-    await expect(files.checkHeading).toBeVisible();
-    await files.sheet.getByRole('button', {name: 'Try again'}).click();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
-    expect(lost).toHaveLength(1);
-  });
-
-  test('an import that arrived while its reply was lost shows its summary under the typed name, and is sent once', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    const files = await openCheck(page);
-    await files.foundAccounts.getByRole('textbox').fill('Example household account');
-    const sent = await importWithLostReply(page);
-
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
-    await expect(files.wentTo).toContainText('Example household account');
-    expect(sent).toHaveLength(1);
-  });
-
-  test('when the imports cannot be read after a lost reply, Try again looks for the import before sending it again', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    const files = await openCheck(page);
-    await errorReply(page, `${API_URL}/bank-imports`, {method: 'GET', times: 1});
-    const sent = await importWithLostReply(page);
-
-    await expect(files.alert).toHaveText(
-      'The connection was lost. The import may have gone through. The account names are still here. Try again to find out.',
-    );
-    await files.sheet.getByRole('button', {name: 'Try again'}).click();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
-    expect(sent).toHaveLength(1);
-  });
 });
 
 test.describe('worst-case import sizes on phones, against a mocked API', () => {
@@ -666,6 +569,11 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       await expectInsideViewport(page, pending);
       await expectNoHorizontalOverflow(page);
       await expectNothingWiderThan(dialog);
+      await dialog.getByRole('button', {name: '12 files'}).click();
+      const chosen = page.getByRole('dialog', {name: 'Chosen files'});
+      await expect(chosen.getByRole('listitem')).toHaveCount(12);
+      await expect(chosen.getByRole('listitem').first()).toHaveText(/\.xml.* bytes$/);
+      await expectNoHorizontalOverflow(page);
     } finally {
       release();
     }

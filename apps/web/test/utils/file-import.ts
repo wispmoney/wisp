@@ -22,7 +22,7 @@ import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
 import {addDataPage} from '../parts/add-data-page';
 import {sidebar} from '../parts/sidebar';
-import {fulfillError, fulfillJson} from './api-mocks';
+import {fulfillError, fulfillJson, holdRequests} from './api-mocks';
 import {boxOf} from './layout';
 
 export const TODAY = new Date('2026-11-12T10:00:00+01:00');
@@ -396,6 +396,20 @@ export async function expectCurrencyInside(field: Locator, currency: string) {
   ]);
   expect(suffixBox.x + suffixBox.width).toBeLessThanOrEqual(box.x + box.width);
   expect(box.x + box.width - paddingRight).toBeLessThanOrEqual(suffixBox.x);
+}
+
+export async function holdUploads(page: Page, then?: (route: Route) => Promise<void>) {
+  const uploads: Request[] = [];
+  page.on('request', (request) => {
+    if (request.url() === `${API_URL}/bank-imports` && request.method() === 'POST')
+      uploads.push(request);
+  });
+  const release = await holdRequests(page, `${API_URL}/bank-imports`, {
+    method: 'POST',
+    times: 1,
+    then,
+  });
+  return {release, uploads};
 }
 
 export function sentForm(request: Request) {
