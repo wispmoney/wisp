@@ -213,14 +213,17 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		const {rows} = await rawQuery<AccountImportCoverage>(
 			manager,
 			`SELECT bank_account."id" AS "bankAccountId",
-				to_char(
-					MAX(CASE WHEN bank_import."accountLastDays" = '[]'::jsonb THEN bank_import."dateTo" ELSE last_day."date"::date END),
-					'YYYY-MM-DD'
-				) AS "through",
+				to_char(MAX(covered."through"), 'YYYY-MM-DD') AS "through",
 				COALESCE(
 					jsonb_agg(jsonb_build_object('from', gap->>'from', 'to', gap->>'to')) FILTER (WHERE gap IS NOT NULL),
 					'[]'::jsonb
-				) AS "gaps"
+				) AS "gaps",
+				COALESCE(
+					jsonb_agg(DISTINCT jsonb_build_object(
+						'from', LEAST(covered."from", statement."from"), 'to', GREATEST(covered."through", statement."through")
+					)) FILTER (WHERE LEAST(covered."from", statement."from") <= GREATEST(covered."through", statement."through")),
+					'[]'::jsonb
+				) AS "imports"
 			FROM "bank_imports" bank_import
 			CROSS JOIN LATERAL unnest(bank_import."bankAccountIds") written("id")
 			JOIN "bank_accounts" bank_account ON bank_account."id" = written."id"
@@ -231,6 +234,20 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				SELECT day->>'date' AS "date" FROM jsonb_array_elements(bank_import."accountLastDays") day
 				WHERE day->>'bankAccountId' = written."id"::text
 			) last_day ON TRUE
+			CROSS JOIN LATERAL (
+				SELECT MIN((closing->>'from')::date) AS "from", MAX((closing->>'date')::date) AS "through"
+				FROM jsonb_array_elements(bank_import."closingBalances") closing
+				WHERE closing->>'bankAccountId' = written."id"::text AND closing ? 'from'
+			) statement
+			CROSS JOIN LATERAL (
+				SELECT
+					CASE WHEN cardinality(bank_import."bankAccountIds") = 1 THEN bank_import."dateFrom" ELSE (
+						SELECT MIN(t."bookingDate") FROM "bank_transactions" t
+						WHERE t."importId" = bank_import."id" AND t."bankAccountId" = written."id"
+					) END AS "from",
+					CASE WHEN bank_import."accountLastDays" = '[]'::jsonb THEN bank_import."dateTo" ELSE last_day."date"::date END
+						AS "through"
+			) covered
 			WHERE bank_import."accountId" = $1
 			GROUP BY bank_account."id"`,
 			[ownerId],

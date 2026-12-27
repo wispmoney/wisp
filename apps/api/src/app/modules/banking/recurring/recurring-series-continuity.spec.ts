@@ -1,5 +1,10 @@
 import {MAY_TO_OCT, monthly, payment} from '../../../../../test/fixtures/recurring-candidate.fixture';
-import {type RecurringCandidate, detectRecurringSeries} from './recurring-series-detection';
+import {
+	type RecurringCandidate,
+	detectRecurringSeries,
+	detectUndatedRecurringSeries,
+	dueOutsideGaps,
+} from './recurring-series-detection';
 
 const TODAY = '2026-10-17';
 
@@ -213,6 +218,25 @@ describe('detectRecurringSeries', () => {
 		expect(on('2026-10-13')).toMatchObject({status: 'ACTIVE', flags: ['LATE']});
 		expect(on('2026-10-17')).toMatchObject({status: 'ACTIVE', flags: ['LATE']});
 		expect(on('2026-10-18')).toMatchObject({status: 'ENDED', flags: []});
+	});
+
+	it.each([
+		{name: 'the day before them', gap: ['2026-07-02', '2026-09-20'], due: '2026-07-01'},
+		{name: 'their first day', gap: ['2026-07-01', '2026-07-01'], due: '2026-08-01'},
+		{name: 'the middle of them', gap: ['2026-06-15', '2026-09-20'], due: '2026-10-01'},
+		{name: 'their last day', gap: ['2026-06-15', '2026-07-01'], due: '2026-08-01'},
+		{name: 'the day after them', gap: ['2026-06-02', '2026-06-30'], due: '2026-07-01'},
+	])('is due on its first date outside missing days, when it was due on $name', ({gap: [from, to], due}) => {
+		const [entry] = detectUndatedRecurringSeries(monthly(1, ['2026-03', '2026-04', '2026-05', '2026-06'], '20.00'));
+
+		expect(dueOutsideGaps(entry, [{from, to}]).nextExpectedDate).toBe(due);
+	});
+
+	it('is due a year later when the due date of a yearly payment is missing', () => {
+		const rows = ['2023-05-10', '2024-05-10', '2025-05-10'].map((date) => payment(date, '60.00'));
+		const [entry] = detectUndatedRecurringSeries(rows);
+
+		expect(dueOutsideGaps(entry, [{from: '2026-05-01', to: '2026-05-10'}]).nextExpectedDate).toBe('2027-05-10');
 	});
 
 	it('is active again when a late payment arrives after the series had stopped', () => {

@@ -25,6 +25,7 @@ import {
 } from './spending-comparison';
 
 export type AccountCoverage = {bankAccountId: string; ranges: readonly DateRange[]};
+export type AccountGap = DateRange & {bankAccountId: string};
 type ReportPeriod = {start: string | null; end: string};
 type CountedPeriod = {
 	through: string | null;
@@ -37,6 +38,7 @@ export type Report = {
 	calendar: Calendar;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
+	gaps: readonly AccountGap[];
 	count(period: ReportPeriod): CountedPeriod;
 };
 
@@ -265,6 +267,7 @@ export function commonDayReport(
 		allOutOfDate: inDate.length === 0,
 		coveredDays,
 		completeDays,
+		gaps,
 		count,
 		describe(period, oldestStart) {
 			const {through, missingDays} = count(period);

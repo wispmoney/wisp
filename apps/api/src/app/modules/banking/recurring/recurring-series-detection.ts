@@ -1,5 +1,6 @@
 import type {
 	BankTransactionCategory,
+	DateRange,
 	RecurringAmountKind,
 	RecurringAmountRange,
 	RecurringCadence,
@@ -187,6 +188,16 @@ export function atDate(entry: UndatedRecurringSeries, today: string, isCancelled
 		priceChange: status === 'ACTIVE' ? entry.priceChange : null,
 		monthlyEquivalent: paidThisMonth ? entry.paidMonthlyEquivalent : entry.usualMonthlyEquivalent,
 	};
+}
+
+// apps/api/docs/recurring-detection.md, "When the next payment is due": a due date in days that are missing is passed over, since nothing shows whether it was paid.
+export function dueOutsideGaps(entry: UndatedRecurringSeries, gaps: readonly DateRange[]): UndatedRecurringSeries {
+	const cycleDays = Math.ceil(cadenceRule(entry.cadence).nominalDays);
+	const nextExpectedDate = gaps.reduce((due, {from, to}) => {
+		if (due < from || due > to) return due;
+		return expectedDatesBetween(entry, addDays(to, 1), addDays(to, 2 * cycleDays))[0] ?? due;
+	}, entry.nextExpectedDate);
+	return {...entry, nextExpectedDate};
 }
 
 export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' | 'firstDate'>): string {

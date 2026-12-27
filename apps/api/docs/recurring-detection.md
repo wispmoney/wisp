@@ -105,13 +105,15 @@ Two prices that each keep a rhythm at the same time are two series: a phone plan
 
 ## When the next payment is due
 
-Weekly and four-weekly payments are due a cycle after the last one. The others are due on the series' usual day of the month, the median of its payment days (`addCycles`, `calendarAnchorDay`):
+Weekly and four-weekly payments are due a cycle after the last one, the others on the median of their payment days in the month (`addCycles`, `calendarAnchorDay`):
 
 - A short month moves the day only for that month: the 31st gives 28 February, then 31 March.
 - A payment a few days early still belongs to the month it was due in. Paid on 30 June, a bill of the 1st is July's (`paymentMonth`).
 - When the payment days split into two equal halves more than `SAME_BILLING_DAY_MAX_SPREAD_DAYS` apart, with at least two payments each, the billing day has moved to the latest payment's half. Until then the old day holds.
 
-After its due date a series is late, and after `GRACE_DAYS` more it has ended (`atDate`). A later payment makes it active again and is stored as a restart, which also brings back a series the owner had hidden.
+After its due date a series is late, and `GRACE_DAYS` later it has ended (`atDate`). A later payment is stored as a restart: active again, also when hidden.
+
+A due date in the paying account's missing days is passed over (`dueOutsideGaps`): nothing shows if it was paid.
 
 ## When two names are one merchant
 
@@ -148,7 +150,7 @@ Spending whose every payment is ordinary retail, such as weekly groceries, is fo
 
 "I cancelled this" is for bills only: the payments stop, where hidden ones go on but don't count. A cancelled bill has ended whatever its dates say (`atDate`); what it paid this month stays counted.
 
-A later payment is told in `cancellation.paidSince` until the owner says the bill goes on or this was the last one. That answer names the payments seen (`answered`), so one the bank sends afterwards is told too. Later goes by `date`, not arrival, also past the common covered day.
+A later payment is told in `cancellation.paidSince` until the owner says the bill goes on or this was the last one. That answer names the payments seen (`answered`), so one the bank sends afterwards is told too. Later goes by `date`, even past the common covered day.
 
 "It goes on after all" is stored too (`cancelledOn` null). A bill with either answer stays listed, on the rhythm stored with it, whatever detection finds later (`keptSeries`).
 

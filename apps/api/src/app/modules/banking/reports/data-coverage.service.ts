@@ -9,6 +9,7 @@ import {BankAccount} from '../bank-account.entity';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BANK_CONNECTION_PROVIDERS, UNFINISHED_AUTHORIZATION_STATUSES} from '../banking-sync.constants';
 import {ownedBankAccountSql} from '../owned-rows-sql';
+import {LastAccountSyncService} from '../sync/last-account-sync.service';
 import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {mergeRanges, withoutGaps} from './date-ranges';
 
@@ -18,11 +19,21 @@ export type CoveredDays = {days: DateRange[]; accounts: ReadonlyMap<string, Date
 
 type AccountCoverage = {bankAccountId: string; source: DataCoverageSource; ranges: DateRange[]};
 
+type StoredCoverage = {
+	id: string;
+	provider: string;
+	syncCoveredFrom: string | null;
+	syncCoveredThrough: string | null;
+	fetchedThrough: string | null;
+	firstDate: string | null;
+};
+
 @Injectable()
 export class DataCoverageService {
 	constructor(
 		private readonly dataSource: DataSource,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
+		private readonly lastAccountSync: LastAccountSyncService,
 	) {}
 
 	async getCoverage(owner: CoverageOwner, asOf: string): Promise<DataCoverage> {
@@ -79,12 +90,6 @@ export class DataCoverageService {
 					WHERE row."bankAccountId" = bank_account."id")`,
 					'firstDate',
 				)
-				.addSelect(
-					`(SELECT to_char(MAX(row."date"), 'YYYY-MM-DD') FROM "bank_transactions" row
-					WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS NULL
-						AND row."date" < bank_account."syncCoveredFrom")`,
-					'lastSyncedBeforeCoverage',
-				)
 				.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId: owner.id})
 				.andWhere('connection.status <> ALL(:unfinished::varchar[])', {
 					unfinished: UNFINISHED_AUTHORIZATION_STATUSES,
@@ -92,17 +97,10 @@ export class DataCoverageService {
 				.andWhere(`NOT ${sqlHiddenAccount('bank_account')}`)
 				.orderBy('connection.createdAt', 'DESC')
 				.addOrderBy('bank_account.createdAt', 'ASC')
-				.getRawMany<{
-					id: string;
-					provider: string;
-					syncCoveredFrom: string | null;
-					syncCoveredThrough: string | null;
-					fetchedThrough: string | null;
-					firstDate: string | null;
-					lastSyncedBeforeCoverage: string | null;
-				}>(),
+				.getRawMany<StoredCoverage>(),
 			this.importedRowRecords.records.findImportCoverage(manager, owner.id),
 		]);
+		const breaks = await this.findBreaks(manager, owner.id, accounts);
 		return accounts.map((account) => {
 			const imported = imports.find(({bankAccountId}) => bankAccountId === account.id);
 			const source: DataCoverageSource = account.provider === BANK_CONNECTION_PROVIDERS.FILE ? 'file' : 'sync';
@@ -121,14 +119,29 @@ export class DataCoverageService {
 				from: synced(addDays(gap.from, -1)) ? gap.from : addDays(gap.from, 1),
 				to: synced(addDays(gap.to, 1)) ? gap.to : addDays(gap.to, -1),
 			}));
-			if (account.lastSyncedBeforeCoverage && account.syncCoveredFrom)
-				gaps.push({
-					from: addDays(account.lastSyncedBeforeCoverage, 1),
-					to: addDays(account.syncCoveredFrom, -1),
-				});
+			gaps.push(...withoutGaps(breaks.get(account.id) ?? [], imported?.imports ?? []));
 			const ranges = withoutGaps(mergeRanges([{from, to: through}], asOf), gaps);
 			return {bankAccountId: account.id, source, ranges: mergeRanges(sync ? [...ranges, sync] : ranges, asOf)};
 		});
+	}
+
+	private async findBreaks(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		accounts: readonly StoredCoverage[],
+	): Promise<Map<BankAccount['id'], DateRange[]>> {
+		const breaks = new Map<BankAccount['id'], DateRange[]>();
+		for (const {id: bankAccountId, syncCoveredFrom} of accounts) {
+			if (!syncCoveredFrom) continue;
+			const lastSync = await this.lastAccountSync.findBefore(manager, {
+				ownerId,
+				bankAccountId,
+				day: syncCoveredFrom,
+			});
+			if (lastSync)
+				breaks.set(bankAccountId, [{from: addDays(lastSync.through, 1), to: addDays(syncCoveredFrom, -1)}]);
+		}
+		return breaks;
 	}
 }
 
