@@ -231,6 +231,9 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const clearEverything = () => clearAndFocusFilters([...BANK_TRANSACTION_FILTER_KEYS, 'sort']);
   const clearLabel = filters.search?.trim() ? 'Clear search and filters' : 'Clear filters';
   const chips = chipsOf(labels, isDefaultSort(sort) ? null : sortLabel(sort));
+  const settings = Object.fromEntries(
+    chips.map(({key}) => [key, JSON.stringify(key === 'sort' ? sort : filters[key])]),
+  );
   const applyLayer: Parameters<typeof FiltersLayer>[0]['onApply'] = (next) => {
     closeLayer();
     void navigate({
@@ -396,6 +399,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       </div>
       <FilterChips
         chips={chips}
+        settings={settings}
         onEdit={(facet, opener) => openLayer(opener, facet)}
         onSort={openSorting}
         onRemove={removeChip}
@@ -410,17 +414,19 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <PageTitle ref={heading} tabIndex={-1} data-details-fallback>
         Transactions
       </PageTitle>
-      <div className='ml-auto'>
-        <MoreMenu
-          filters={filters}
-          isEmpty={rows.length === 0}
-          canSelect={isListCurrent}
-          disabled={picking}
-          onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
-          sort={sort}
-          onSort={applySort}
-        />
-      </div>
+      {!isEmpty && (
+        <div className='ml-auto'>
+          <MoreMenu
+            filters={filters}
+            isEmpty={rows.length === 0}
+            canSelect={isListCurrent}
+            disabled={picking}
+            onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
+            sort={sort}
+            onSort={applySort}
+          />
+        </div>
+      )}
     </header>
   );
 
