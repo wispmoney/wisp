@@ -28,7 +28,7 @@ export function StatsSection({title, description, isRead, children}: StatsSectio
       className='pt-7 font-text'
     >
       <SectionHeading title={title} />
-      <div className='max-w-[70ch] text-meta text-pretty text-ink-quiet'>{description}</div>
+      <div className='max-w-[70ch] text-meta text-balance text-ink-quiet'>{description}</div>
       <div className='flex flex-col gap-4 pt-3'>{children}</div>
     </section>
   );
@@ -164,7 +164,7 @@ export function Part({
     <section aria-label={title} className='flex flex-col gap-1 pt-2'>
       <h3 className='text-row text-ink'>{title}</h3>
       {description && (
-        <p className='max-w-[70ch] text-detail text-pretty text-ink-quiet'>{description}</p>
+        <p className='max-w-[70ch] text-detail text-balance text-ink-quiet'>{description}</p>
       )}
       {children}
     </section>

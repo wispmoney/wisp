@@ -8,5 +8,4 @@ export const BANK_REQUEST_FILE_TYPE_LABELS: Record<BankRequestFileType, string> 
   ofx: 'OFX',
   qif: 'QIF',
   pdf: 'PDF only',
-  other: 'Something else',
 };

@@ -25,6 +25,7 @@ export function PanelPayments({
   main,
   payments: {query, listed, more, failure},
   currentId,
+  withoutRecurring,
   linkToAll,
   linkTo,
   onPress,
@@ -36,6 +37,7 @@ export function PanelPayments({
   main: MainCurrency;
   payments: PanelPaymentsRead;
   currentId?: string;
+  withoutRecurring?: boolean;
   linkToAll: PageLink;
   linkTo: (id: string) => PageLink;
   onPress?: (id: string, event: MouseEvent) => void;
@@ -57,9 +59,7 @@ export function PanelPayments({
           <RowBones count={Math.min(FIRST_PANEL_ROWS, total)} />
         </div>
       )}
-      {failure && (
-        <FailedLoad titleAs='h3' showsCode title={`Couldn't load ${noun}`} failure={failure} />
-      )}
+      {failure && <FailedLoad titleAs='h3' title={`Couldn't load ${noun}`} failure={failure} />}
       {query.data && (
         <>
           <FigureRoom as='column' longest={longest}>
@@ -82,6 +82,7 @@ export function PanelPayments({
                       isAccountAwaited: false,
                       second,
                       dateInDetail: dateOf(transaction),
+                      withoutRecurring,
                     })}
                   />
                 </li>

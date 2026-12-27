@@ -67,6 +67,7 @@ export type AskedPeriod = {
 	end: string;
 	bankAccountIds: readonly string[];
 	lastCoveredDay: string | null;
+	missingDays: ScopedReport['missingDays'];
 	lastCountedDay(): Promise<string | null>;
 	compare(): Promise<ComparedPeriod>;
 	describe(oldestStart?: string): ReportScope;
@@ -140,6 +141,7 @@ export class ReportScopeService {
 			...period,
 			bankAccountIds: report.bankAccountIds,
 			lastCoveredDay: report.lastCoveredDay,
+			missingDays: report.missingDays,
 			lastCountedDay: () => lastCountedDay(report, period, findStored),
 			compare: () => compareReportPeriod(report, {grid, period: asked.period, asOf}, findStored),
 			describe: (oldestStart) => report.describe(period, oldestStart),

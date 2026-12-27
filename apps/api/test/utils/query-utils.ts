@@ -9,6 +9,22 @@ type AroundQuery = {
 	after?: (rows: unknown[]) => Promise<void>;
 };
 
+export function queriesWith(sqlPart: string): string[] {
+	const dataSource = getApp().get(DataSource);
+	const createQueryRunner = dataSource.createQueryRunner.bind(dataSource);
+	const sent: string[] = [];
+	jest.spyOn(dataSource, 'createQueryRunner').mockImplementation((mode) => {
+		const runner = createQueryRunner(mode);
+		const query = runner.query.bind(runner) as (...args: unknown[]) => Promise<unknown>;
+		jest.spyOn(runner, 'query').mockImplementation((...args: unknown[]) => {
+			if (String(args[0]).includes(sqlPart)) sent.push(String(args[0]));
+			return query(...args);
+		});
+		return runner;
+	});
+	return sent;
+}
+
 export function aroundQuery(sqlPart: string, {parameter = '', before, after}: AroundQuery): void {
 	const dataSource = getApp().get(DataSource);
 	const createQueryRunner = dataSource.createQueryRunner.bind(dataSource);
