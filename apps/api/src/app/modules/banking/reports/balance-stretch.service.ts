@@ -12,7 +12,7 @@ import {selectPreferredBalance} from '../banking.utils';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from '../sync/bank-account-balance.entity';
 import {BankSyncRun} from '../sync/bank-sync-run.entity';
-import {type CoveredDays, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
+import {type CoveredPeriod, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {
 	type CoveredBlock,
 	type DayBalance,
@@ -111,7 +111,7 @@ export class BalanceStretchService {
 		manager: EntityManager,
 		owner: BalanceOwner,
 		account: ReportedAccount,
-	): Promise<CoveredDays[]> {
+	): Promise<CoveredPeriod[]> {
 		const {coveredFrom, coveredThrough, firstSynced, lastSynced, statedOn, statedBalanceAmount} = account;
 		if (!coveredFrom || !coveredThrough) return [];
 		const keptBalance =
@@ -133,7 +133,7 @@ export class BalanceStretchService {
 		{timeZone}: BalanceOwner,
 		{id: bankAccountId, currency, currentBalanceType}: ReportedAccount,
 		coveredFrom: string,
-	): Promise<CoveredDays['stated']> {
+	): Promise<CoveredPeriod['stated']> {
 		const lastRun = await manager
 			.getRepository(BankSyncRun)
 			.createQueryBuilder('run')
@@ -165,8 +165,8 @@ export class BalanceStretchService {
 	private async withoutBookedLater(
 		manager: EntityManager,
 		bankAccountId: BankAccount['id'],
-		{day, amount}: NonNullable<CoveredDays['stated']>,
-	): Promise<CoveredDays['stated']> {
+		{day, amount}: NonNullable<CoveredPeriod['stated']>,
+	): Promise<CoveredPeriod['stated']> {
 		const later = await this.findBookedLater(manager, bankAccountId, day);
 		return {day, amount: unitsAmount(amountUnits(amount) - later)};
 	}
@@ -217,6 +217,6 @@ function reportedDay(account: ReportedAccount, {timeZone}: BalanceOwner): string
 		: account.balanceUpdatedAt.toISOString().slice(0, 10);
 }
 
-function syncedDays(from: string, through: string, stated: CoveredDays['stated']): CoveredDays {
+function syncedDays(from: string, through: string, stated: CoveredPeriod['stated']): CoveredPeriod {
 	return {from, through, firstPayment: from, opening: null, stated};
 }

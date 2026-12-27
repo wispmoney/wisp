@@ -1,9 +1,9 @@
-import type {CoveredDays} from '../transactions/imported-row-records';
+import type {CoveredPeriod} from '../transactions/imported-row-records';
 import {amountUnits, countBackOverCoveredDays, joinCoveredDays, unitsAmount} from './balances-across-gaps';
 
 type Statement = {from: string; through: string; opening?: string; closing?: string; firstPayment?: string | null};
 
-const covered = ({from, through, opening, closing, firstPayment = from}: Statement): CoveredDays => ({
+const covered = ({from, through, opening, closing, firstPayment = from}: Statement): CoveredPeriod => ({
 	from,
 	through,
 	firstPayment,

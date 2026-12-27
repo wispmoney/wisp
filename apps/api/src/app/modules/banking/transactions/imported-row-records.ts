@@ -27,7 +27,7 @@ export type AccountImportCoverage = {
 	gaps: Array<{from: string; to: string}>;
 };
 
-export type CoveredDays = {
+export type CoveredPeriod = {
 	from: string;
 	through: string;
 	firstPayment: string | null;
@@ -35,7 +35,7 @@ export type CoveredDays = {
 	stated: {day: string; amount: string} | null;
 };
 
-export type StatementCoverage = CoveredDays & {bankAccountId: BankAccount['id']};
+export type StatementCoverage = CoveredPeriod & {bankAccountId: BankAccount['id']};
 
 export interface ImportedRowRecords {
 	findKeptByOwner(

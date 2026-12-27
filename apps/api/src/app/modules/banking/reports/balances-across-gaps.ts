@@ -1,12 +1,12 @@
 import {addDays, laterDate} from '@core/time/days';
 
-import type {CoveredDays} from '../transactions/imported-row-records';
+import type {CoveredPeriod} from '../transactions/imported-row-records';
 
 export type DayBalance = {day: string; units: bigint};
 
-export type CoveredBlock = {from: string; through: string; parts: CoveredDays[]};
+export type CoveredBlock = {from: string; through: string; parts: CoveredPeriod[]};
 
-export type BalanceStretch = {through: string; units: bigint | null};
+type BalanceStretch = {through: string; units: bigint | null};
 
 const UNIT_DIGITS = 8;
 
@@ -20,7 +20,7 @@ export function unitsAmount(units: bigint): string {
 	return `${units < 0n ? '-' : ''}${digits.slice(0, -UNIT_DIGITS)}.${digits.slice(-UNIT_DIGITS)}`;
 }
 
-export function joinCoveredDays(parts: readonly CoveredDays[]): CoveredBlock[] {
+export function joinCoveredDays(parts: readonly CoveredPeriod[]): CoveredBlock[] {
 	const blocks: CoveredBlock[] = [];
 	for (const part of [...parts].sort(byFirstDay)) {
 		const last = blocks.at(-1);
@@ -68,7 +68,7 @@ export function countBackOverCoveredDays(
 	return stretches;
 }
 
-function byFirstDay(one: CoveredDays, other: CoveredDays): number {
+function byFirstDay(one: CoveredPeriod, other: CoveredPeriod): number {
 	return (
 		one.from.localeCompare(other.from) ||
 		Number(coversFirstDay(other)) - Number(coversFirstDay(one)) ||
@@ -77,7 +77,7 @@ function byFirstDay(one: CoveredDays, other: CoveredDays): number {
 	);
 }
 
-function coversFirstDay({from, firstPayment}: CoveredDays): boolean {
+function coversFirstDay({from, firstPayment}: CoveredPeriod): boolean {
 	return firstPayment === from;
 }
 
