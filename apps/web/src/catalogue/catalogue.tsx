@@ -941,6 +941,11 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state='Failed'>
+            <Button data-sample='text-negative' variant='text' tone='negative'>
+              Couldn&apos;t load them. Try again
+            </Button>
+          </Specimen>
           <Specimen state='In ink'>
             <Button data-sample='text-ink' variant='text' tone='ink'>
               Select

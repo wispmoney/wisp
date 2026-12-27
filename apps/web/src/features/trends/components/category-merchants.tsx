@@ -139,14 +139,10 @@ export function CategoryMerchants({
           }
         />
       );
-    if (isOpen && !allFailure && pressedIn !== round)
-      return (
-        <LoadingRows
-          label='Loading merchants'
-          count={Math.min(totalWithSpending, ROWS_AT_ONCE) - TOP_MERCHANTS}
-        />
-      );
-    return (
+    const wasOpen = isOpen && pressedIn !== round;
+    const rest = Math.min(totalWithSpending, ROWS_AT_ONCE) - TOP_MERCHANTS;
+    if (wasOpen && !allFailure) return <LoadingRows label='Loading merchants' count={rest} />;
+    const line = (
       <MoreMerchants
         count={totalWithSpending}
         isLoading={isOpen && !allFailure}
@@ -156,6 +152,11 @@ export function CategoryMerchants({
           open();
         }}
       />
+    );
+    return wasOpen ? (
+      <HoldRoom room={[<RowBones key='rows' still count={rest} />]}>{line}</HoldRoom>
+    ) : (
+      line
     );
   };
   const rows = () => {

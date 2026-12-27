@@ -154,7 +154,7 @@ test('pressed offline the line says it failed, and back online the merchants ope
   await expect(rows.nth(6).getByRole('link')).toBeFocused();
 });
 
-test('on a phone, a reload with the list open keeps its room in grey rows, so the transactions under it stay in place', async ({
+test('on a phone, a reload with the list open keeps its room while it loads and when it fails, so the transactions under it stay in place', async ({
   page,
   bankData,
 }) => {
@@ -182,6 +182,15 @@ test('on a phone, a reload with the list open keeps its room in grey rows, so th
     rest();
     await expect(rows).toHaveCount(13);
     expect(await above()).toBeCloseTo(waiting, 0);
+    let failing = true;
+    await rateLimited(page, /\/merchants\?.*limit=50/, {when: () => failing});
+    await page.reload();
+    await expect(more).toHaveAccessibleName(FAILED);
+    expect(await above()).toBeCloseTo(waiting, 0);
+    failing = false;
+    await more.click();
+    await expect(rows).toHaveCount(13);
+    expect(await above()).toBeCloseTo(waiting, 0);
   } finally {
     rest();
   }
@@ -204,7 +213,10 @@ test('when a later day is counted, the open merchants stay with their focus unti
   page,
   bankData,
 }) => {
-  await bankData(manyMarkets());
+  await page.setViewportSize({width: 1480, height: 844});
+  await bankData(
+    withRows(manyMarkets(), paid('2026-11-05', '-400.00', 'Example Newcomer', 'GROCERIES')),
+  );
   await page.clock.install({time: HOME_NOW});
   let through = '2026-11-04';
   await bankSync(page, '**/bank-transactions/breakdown?**', async (route) => {
@@ -217,21 +229,53 @@ test('when a later day is counted, the open merchants stay with their focus unti
     );
   });
   await page.goto(GROCERIES);
-  const {rows, more} = merchantList(page);
+  const {region, rows, more} = merchantList(page);
   await more.click();
   await expect(rows).toHaveCount(50);
-  const read = rows.nth(20).getByRole('link');
+  await wheelPage(page.locator('[data-side-scroller]'), 2500);
+  await expect(rows).toHaveCount(100);
+  const read = region.getByRole('link', {name: /^Example Market 041/});
   await read.focus();
   const next = await holdRequests(page, /\/merchants\?.*to=2026-11-05/);
   try {
     through = '2026-11-05';
     await skipClock(page, 31_000);
     await expect.poll(() => next.held.length).toBeGreaterThan(1);
-    await expect(rows).toHaveCount(50);
+    await expect(rows).toHaveCount(100);
     await expect(read).toBeFocused();
   } finally {
     next();
   }
-  await expect(rows).toHaveCount(50);
+  await expect(region).toContainText('Example Newcomer');
+  await expect(rows).toHaveCount(100);
   await expect(read).toBeFocused();
+});
+
+test('a period that starts on the same day as another shows none of its merchants while its own load', async ({
+  page,
+  bankData,
+}) => {
+  const shops = [...'ABCDEFGH'].map((name) =>
+    paid('2025-01-15', '-5.00', `Example Shop ${name}`, 'GROCERIES'),
+  );
+  await openTrends(
+    page,
+    bankData,
+    withRows(cashFlowBankData({firstMonth: '2025-01'}), ...shops),
+    `${GROCERIES}?interval=year&period=2025-01-01`,
+  );
+  const {region, rows, more} = merchantList(page);
+  await more.click();
+  await expect(rows).toHaveCount(9);
+  const own = await holdRequests(page, '**/merchants?**');
+  try {
+    await categoryPeriods(page).getByRole('tab', {name: 'All'}).click();
+    await expect.poll(() => own.held.length).toBeGreaterThan(0);
+    await expect(region.getByRole('status')).toHaveText('Loading merchants');
+    await expect(rows).toHaveCount(0);
+    await expect(more).toHaveCount(0);
+  } finally {
+    own();
+  }
+  await expect(rows).toHaveCount(6);
 });

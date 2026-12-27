@@ -126,8 +126,14 @@ export function CategoryReport({
   const through = months?.scope.through;
   const figures = months && categoryFigures(months, category, period, calendar);
   const range = figures && through ? {from: figures.from, to: through} : undefined;
-  const merchantsRead: CategoryMerchantsRead = [today, accounts, category, range];
-  const merchants = useCategoryMerchants(...merchantsRead);
+  const merchantsRead: CategoryMerchantsRead = {
+    period: round,
+    asOf: today,
+    accounts,
+    category,
+    range,
+  };
+  const merchants = useCategoryMerchants(merchantsRead);
   const merchantsFailure = useHeldFailure(merchants.read, {
     scope: round,
     section: {missing: range !== undefined && !merchants.data, reads: [reporting]},

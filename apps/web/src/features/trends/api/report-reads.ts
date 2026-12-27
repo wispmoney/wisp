@@ -1,16 +1,19 @@
 import {
+  type InfiniteData,
+  type QueryClient,
   type QueryKey,
   type UseQueryResult,
-  hashKey,
   infiniteQueryOptions,
   queryOptions,
   useInfiniteQuery,
   useQuery,
+  useQueryClient,
 } from '@tanstack/react-query';
 import {
   type BalanceTrendInterval,
   type BankTransactionCategoryFilterValue,
   type CashFlowInterval,
+  type DateRange,
   MERCHANT_RANKING_MAX_LIMIT,
   type MerchantGroupsQuery,
   type ScopedBankBalanceTrend,
@@ -151,16 +154,17 @@ export const useCategoryHistory = (
 
 export const TOP_MERCHANTS = 6;
 
-export type CategoryMerchantsRead = [
-  asOf: string,
-  accounts: string[] | undefined,
-  category: BankTransactionCategoryFilterValue,
-  range: {from: string; to: string} | undefined,
-];
+export type CategoryMerchantsRead = {
+  period: string;
+  asOf: string;
+  accounts: string[] | undefined;
+  category: BankTransactionCategoryFilterValue;
+  range: DateRange | undefined;
+};
 
 const readCategoryMerchants = (
   {limit, offset = 0}: {limit: number; offset?: number},
-  ...[asOf, accounts, category, range]: CategoryMerchantsRead
+  {asOf, accounts, category, range}: Omit<CategoryMerchantsRead, 'period'>,
 ) =>
   api.get<ScopedMerchantGroupsResponse>(
     scopedPath('/merchants', asOf, {accounts, period: undefined}, {
@@ -171,56 +175,60 @@ const readCategoryMerchants = (
     } satisfies Record<keyof Pick<MerchantGroupsQuery, 'category' | 'limit' | 'offset'>, string>),
   );
 
-type Range = {from: string; to: string};
+const readBefore = <Data>(client: QueryClient, inPeriod: QueryKey) =>
+  client
+    .getQueriesData<Data>({queryKey: inPeriod})
+    .map(([, data]) => data)
+    .filter((data) => data !== undefined)
+    .pop();
 
-const withoutLastDay = (key: QueryKey) =>
-  hashKey(
-    key.map((part) =>
-      part && typeof part === 'object' && 'to' in part ? (part as Range).from : part,
-    ),
-  );
-
-const shownUntilNextDayLoads =
-  (key: QueryKey) =>
-  <Data>(shown: Data | undefined, last: {queryKey: QueryKey} | undefined) =>
-    last && withoutLastDay(last.queryKey) === withoutLastDay(key) ? shown : undefined;
-
-const categoryMerchantsQuery = (...[asOf, accounts, category, range]: CategoryMerchantsRead) =>
+const categoryMerchantsQuery = (
+  client: QueryClient,
+  {period, asOf, accounts, category, range}: CategoryMerchantsRead,
+) =>
   queryOptions({
-    queryKey: merchantQueryKeys.inCategory(category, asOf, accounts, range),
-    queryFn: () => readCategoryMerchants({limit: TOP_MERCHANTS}, asOf, accounts, category, range),
+    queryKey: merchantQueryKeys.inCategory(range, 'top', period, category, asOf, accounts),
+    queryFn: () => readCategoryMerchants({limit: TOP_MERCHANTS}, {asOf, accounts, category, range}),
     enabled: range !== undefined,
-    placeholderData: shownUntilNextDayLoads(
-      merchantQueryKeys.inCategory(category, asOf, accounts, range),
-    ),
+    initialData: () =>
+      range &&
+      readBefore<ScopedMerchantGroupsResponse>(
+        client,
+        merchantQueryKeys.inPeriod('top', period, category, asOf, accounts),
+      ),
+    initialDataUpdatedAt: 0,
     ...FRESHNESS,
   });
 
-export const useCategoryMerchants = (...read: CategoryMerchantsRead) =>
+export const useCategoryMerchants = (read: CategoryMerchantsRead) =>
   useAcceptedAnswer(
-    useQuery(categoryMerchantsQuery(...read)),
+    useQuery(categoryMerchantsQuery(useQueryClient(), read)),
     ({merchants}) => merchants.length > 0,
   );
 
-const allCategoryMerchantsQuery = (...[asOf, accounts, category, range]: CategoryMerchantsRead) =>
+const allCategoryMerchantsQuery = (
+  client: QueryClient,
+  {period, asOf, accounts, category, range}: CategoryMerchantsRead,
+) =>
   infiniteQueryOptions({
-    queryKey: merchantQueryKeys.allInCategory(category, asOf, accounts, range),
+    queryKey: merchantQueryKeys.inCategory(range, 'all', period, category, asOf, accounts),
     queryFn: ({pageParam}) =>
       readCategoryMerchants(
         {limit: ROWS_AT_ONCE, offset: pageParam},
-        asOf,
-        accounts,
-        category,
-        range,
+        {asOf, accounts, category, range},
       ),
     initialPageParam: 0,
     getNextPageParam: ({totalWithSpending}, pages) => {
       const next = pages.length * ROWS_AT_ONCE;
       return next < totalWithSpending ? next : undefined;
     },
-    placeholderData: shownUntilNextDayLoads(
-      merchantQueryKeys.allInCategory(category, asOf, accounts, range),
-    ),
+    initialData: () =>
+      range &&
+      readBefore<InfiniteData<ScopedMerchantGroupsResponse, number>>(
+        client,
+        merchantQueryKeys.inPeriod('all', period, category, asOf, accounts),
+      ),
+    initialDataUpdatedAt: 0,
     select: ({pages}) => ({
       baseCurrency: pages[0].baseCurrency,
       merchants: [
@@ -232,7 +240,7 @@ const allCategoryMerchantsQuery = (...[asOf, accounts, category, range]: Categor
 
 export const useAllCategoryMerchants = (read: CategoryMerchantsRead, enabled: boolean) =>
   useAcceptedAnswer(
-    useInfiniteQuery({...allCategoryMerchantsQuery(...read), enabled}),
+    useInfiniteQuery({...allCategoryMerchantsQuery(useQueryClient(), read), enabled}),
     ({merchants}) => merchants.length > 0,
   );
 
