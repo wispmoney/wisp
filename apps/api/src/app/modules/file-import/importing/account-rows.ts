@@ -124,7 +124,7 @@ export function groupByAccount(
 	});
 }
 
-// apps/api/docs/file-import.md, "Final days and writing": each file covers its own first to last day, without the days its statements leave out.
+// apps/api/docs/file-import.md, "Final days and writing": each file covers its own first to last day, without the days its statements leave out or a balance dated after its period.
 function daysOfFiles(
 	statements: readonly NormalizedStatement[],
 	gaps: readonly StatementGap[],
@@ -134,10 +134,10 @@ function daysOfFiles(
 	return [...new Set(statements.map((statement) => files.get(statement)))].flatMap((file) => {
 		const own = statements.filter((statement) => files.get(statement) === file);
 		const days = own
-			.flatMap(({rows, openingBalance, closingBalance}) => [
+			.flatMap(({rows, openingBalance, closingBalance, periodThrough}) => [
 				...rows.map(({bookingDate}) => bookingDate),
 				openingBalance?.date,
-				closingBalance?.date,
+				periodThrough === undefined ? closingBalance?.date : periodThrough,
 			])
 			.filter((day) => day != null)
 			.sort();

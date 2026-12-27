@@ -6,7 +6,13 @@ import type {Repository} from 'typeorm';
 import {addDays} from '@core/time/days';
 import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 
-import {type CamtStatement, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {
+	type CamtStatement,
+	EXAMPLE_IBAN,
+	OTHER_EXAMPLE_IBAN,
+	camt053,
+	ofx,
+} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {type Sync, connectedBank} from '../../utils/bank-syncs';
 import {importFiles} from '../../utils/import-utils';
@@ -179,6 +185,36 @@ describe('Covered days around a break in a bank connection', () => {
 		);
 	});
 
+	it.each([
+		{
+			name: 'to its last payment when it states no period',
+			through: undefined,
+			balanceOn: '2020-09-10',
+			firstMissing: '2020-04-01',
+		},
+		{
+			name: 'to the end of its period when the balance is from later',
+			through: '2020-05-31',
+			balanceOn: '2020-09-10',
+			firstMissing: '2020-06-01',
+		},
+		{
+			name: 'to its balance when the period ends later',
+			through: '2020-12-31',
+			balanceOn: '2020-06-30',
+			firstMissing: '2020-07-01',
+		},
+	])('counts an OFX file $name', async ({through, balanceOn, firstMissing}) => {
+		const {agent, bankAccountId, sync} = await connectedBank({iban: EXAMPLE_IBAN});
+		for (const each of [MARCH, SEPTEMBER]) await sync(each);
+		const file = ofx(EXAMPLE_IBAN, {payments: ['2020-03-02', '2020-03-31'], through, balanceOn});
+
+		await importFiles(agent, [file]).expect(201);
+
+		const {scope} = await periodOf(agent, 'year', '2020-01-01');
+		expect(scope.missingDays).toEqual([{bankAccountId, from: firstMissing, to: '2020-09-05'}]);
+	});
+
 	it('names no day missing on an imported account once a later import brings the days between two statements', async () => {
 		const {agent} = await createOwner();
 		await importFiles(agent, [[halfOfTheBreak], [lastMonth]].map(fileWith)).expect(201);
@@ -192,20 +228,31 @@ describe('Covered days around a break in a bank connection', () => {
 	});
 
 	it.each([
-		{name: 'one account', others: [], missing: [['2020-08-21', '2020-09-05']]},
+		{
+			name: 'one account',
+			file: fileWith([{entries: [...SYNCED_IN_FEBRUARY, ...paidOn('2020-05-05', '2020-08-20')]}]),
+			missing: [['2020-08-21', '2020-09-05']],
+		},
+		{
+			name: 'an OFX file with a later balance',
+			file: ofx(EXAMPLE_IBAN, {payments: ['2020-03-02', '2020-08-20'], balanceOn: '2020-09-10'}),
+			missing: [['2020-08-21', '2020-09-05']],
+		},
 		{
 			name: 'two accounts, from the first payment it added',
-			others: [{iban: OTHER_EXAMPLE_IBAN, entries: paidOn('2020-04-04')}],
+			file: fileWith([
+				{entries: [...SYNCED_IN_FEBRUARY, ...paidOn('2020-05-05', '2020-08-20')]},
+				{iban: OTHER_EXAMPLE_IBAN, entries: paidOn('2020-04-04')},
+			]),
 			missing: [
 				['2020-03-02', '2020-05-04'],
 				['2020-08-21', '2020-09-05'],
 			],
 		},
-	])('counts an older import without the days of its files as one file, for $name', async ({others, missing}) => {
+	])('counts an older import without the days of its files as one file, for $name', async ({file, missing}) => {
 		const {agent, bankAccountId, sync} = await connectedBank({iban: EXAMPLE_IBAN});
 		for (const each of [MARCH, SEPTEMBER]) await sync(each);
-		const entries = [...SYNCED_IN_FEBRUARY, ...paidOn('2020-05-05', '2020-08-20')];
-		const {body} = await importFiles(agent, [fileWith([{entries}, ...others])]).expect(201);
+		const {body} = await importFiles(agent, [file]).expect(201);
 		const imports: Repository<BankImport> = getApp().get(getRepositoryToken(BankImport));
 		const {accountLastDays} = await imports.findOneByOrFail({id: (body as BankImportSummary).id});
 

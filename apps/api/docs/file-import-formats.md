@@ -19,7 +19,7 @@ Amounts are `xs:decimal`, so `.21` reads as 0.21, and a `Dt` may end with a time
 
 ## OFX
 
-HTTP-style header lines above the OFX header are skipped. A file that decodes as UTF-8 is read so, as banks declare one `CHARSET` and write another. Only `DTPOSTED` books a transaction. OFX states no opening balance, so nothing shows that rows no longer add up to the ledger balance: an altered amount still imports. The statement's end tag closes an unclosed `BANKTRANLIST`. A bank account without an IBAN is named by `BANKID`, `BRANCHID` and `ACCTID` together, since an account number is unique only at its bank; a card by its `ACCTID`.
+HTTP-style header lines above the OFX header are skipped. A file that decodes as UTF-8 is read so, as banks declare one `CHARSET` and write another. Only `DTPOSTED` books a transaction. OFX states no opening balance, so nothing shows that rows no longer add up to the ledger balance: an altered amount still imports. Banks can date that balance weeks after the period, so a file covers through `DTEND` (or an earlier balance day), else its last payment (`periodThrough`). The statement's end tag closes an unclosed `BANKTRANLIST`. A bank account without an IBAN is named by `BANKID`, `BRANCHID` and `ACCTID` together, since an account number is unique only at its bank; a card by its `ACCTID`.
 
 ## Revolut and ABN AMRO TXT
 

@@ -12,6 +12,7 @@
 				"date": "2022-03-01",
 				"amount": "6583.91"
 			},
+			"periodThrough": "2022-03-01",
 			"rows": [
 				{
 					"bookingDate": "2022-02-28",
@@ -655,6 +656,7 @@
 				"date": "2022-03-01",
 				"amount": "2594.63"
 			},
+			"periodThrough": "2022-03-01",
 			"rows": [
 				{
 					"bookingDate": "2022-02-25",
