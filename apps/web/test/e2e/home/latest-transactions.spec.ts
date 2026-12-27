@@ -1,7 +1,15 @@
 import {HOME_NOW, paid} from '../../data/home-bank-data.data';
 import {expect, test} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {expectGreyRowsInPlace} from '../../utils/grey-rows';
-import {brokenAmounts, cellStarts, expectLoaded, setTextSize} from '../../utils/layout';
+import {
+  brokenAmounts,
+  cellStarts,
+  expectLoaded,
+  layoutShifts,
+  setTextSize,
+} from '../../utils/layout';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -118,3 +126,55 @@ for (const {width, what, address, days, text, fits} of [
       const grey = page.locator('[data-bones="latest"], [data-opener-part="latest"]');
       await expectGreyRowsInPlace(page, grey, cells);
     });
+
+for (const {screen, address, grey, visit, before} of [
+  {screen: 'Home', address: SCREENS.Home(2025), grey: '[data-bones="latest"]'},
+  {screen: 'Transactions', address: SCREENS.Transactions(2025), grey: 'main'},
+].flatMap((at) => [
+  {...at, visit: 'first', before: []},
+  {...at, visit: 'repeat', before: [at.address]},
+]))
+  test(`on a ${visit} visit to ${screen} whose main currency answers last, the columns of grey rows and payments stand where they stay`, async ({
+    page,
+    bankData,
+  }) => {
+    const chosen = await chooseCurrencyElsewhere(page, 'CHF');
+    expect(chosen.status()).toBe(200);
+    await bankData({
+      accounts: ['Example Current', 'Example Savings'].map((alias) => ({
+        alias,
+        currency: 'CHF',
+        transactions: [
+          {...paid('2025-11-02', '-1.00', 'Example Market', 'GROCERIES'), currency: 'CHF'},
+        ],
+      })),
+    });
+    await setTextSize(page, '150%');
+    await page.setViewportSize({width: 1000, height: 900});
+    const main = page.getByRole('main');
+    const row = page.locator('[data-transaction-row]').first();
+    for (const earlier of before) {
+      await page.goto(earlier);
+      await expect(row).toBeVisible();
+      await expectLoaded(main);
+      await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+    }
+    const payments = await holdRequests(page, '**/bank-transactions?**');
+    const currency = await holdRequests(page, '**/reporting-currency');
+    try {
+      await page.goto(address);
+      const line = page.locator(`${grey} [data-bone-row] > div`).first();
+      await expect(line).toBeVisible();
+      const waiting = await cellStarts(line);
+      payments();
+      await expect(row).toBeVisible();
+      const early = await cellStarts(row);
+      expect(layoutShifts(waiting, early)).toEqual([]);
+      currency();
+      await expectLoaded(main);
+      expect(layoutShifts(early, await cellStarts(row))).toEqual([]);
+    } finally {
+      payments();
+      currency();
+    }
+  });

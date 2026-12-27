@@ -1,7 +1,7 @@
 import type {ComponentProps} from 'react';
 
 import {FigureRoom} from '@/components/core/figure';
-import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useAccountCurrency} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
 import {type FigureText, longestOf} from '@/utils/figure-text';
 
@@ -14,9 +14,8 @@ export function DatedRoom({
   longest,
   className,
   ...props
-}: Omit<ComponentProps<'div'>, 'ref'> & {withYear: boolean; longest?: FigureText}) {
-  const currency = useReportingCurrency().data?.currency ?? 'EUR';
-  const usual = {text: signedAmount(USUAL_AMOUNT, currency)};
+}: ComponentProps<'div'> & {withYear: boolean; longest?: FigureText}) {
+  const usual = {text: signedAmount(USUAL_AMOUNT, useAccountCurrency() ?? 'EUR')};
   return (
     <FigureRoom
       as='column'
