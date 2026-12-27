@@ -22,6 +22,7 @@ import {failLaterPages, fulfillError, holdRequests} from '../../utils/api-mocks'
 import {
   animationsSettled,
   atLargeText,
+  atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
   isInScroller,
@@ -165,7 +166,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('its chart puts a pressed month in the total until something else is pressed, and its link opens that month’s transactions', async ({
+  test('its chart puts a pressed month in the total until something else is pressed, and Back from that month’s transactions returns to it', async ({
     page,
   }) => {
     const {details, merchant} = await openBurger(page);
@@ -184,9 +185,16 @@ test.describe('a merchant opened from its category on a phone', () => {
     expect(layoutShifts(place, await boxOf(details.chart))).toEqual([]);
 
     await pressBar(details, 9);
+    const pressed = await boxOf(details.showTransactions);
     await details.showTransactions.click();
     await expect(page).toHaveURL(new RegExp(`/transactions\\?.*merchantGroup=${merchant}`));
     await expect(transactionList(page).rows).toHaveCount(5);
+    await page.goBack();
+    await expect(details.showTransactions).toBeFocused();
+    await expect(reading).toHaveText(/^August 2026\s*€40\.00$/);
+    await expect(details.total).toHaveText('€40.00');
+    await animationsSettled(details.root);
+    expect((await boxOf(details.showTransactions)).y).toBeCloseTo(pressed.y, 0);
   });
 
   test('its months open as a table with the transactions of each, and Escape returns to the merchant', async ({
@@ -546,14 +554,20 @@ test.describe('on a touch phone', () => {
     'Touch gestures are sent with Chromium DevTools.',
   );
 
-  test('with 150% text each period of the table stands right above its own figures', async ({
+  test('each period of the table stands right above its own figures, at usual and 150% text', async ({
     page,
     bankData,
   }) => {
-    await bankData(fetchedToday(burgerYear()));
+    await bankData(
+      fetchedToday([
+        ...burgerYear(),
+        burgerPayment('2026-09-03', '2150.00', BURGER_NL, {category: 'INCOME'}),
+      ]),
+    );
     const {details} = await openBurger(page);
-    await atLargeText(page, async () => {
-      await details.openTable.click();
+    await details.openTable.click();
+    await expect(details.table.getByRole('columnheader')).toHaveCount(4);
+    const expectPaired = async () => {
       await animationsSettled(details.root);
       const [august, september] = await Promise.all(
         ['August 2026', 'September 2026'].map(async (name) => {
@@ -568,7 +582,9 @@ test.describe('on a touch phone', () => {
       const toNext = september.period.y - august.figure.y - august.figure.height;
       expect(toOwn).toBeLessThanOrEqual(1);
       expect(toNext).toBeGreaterThan(8);
-    });
+    };
+    await atUsualText(page, expectPaired);
+    await atLargeText(page, expectPaired);
   });
 
   test('a finger scrolls a merchant opened from its category', async ({page, bankData}) => {

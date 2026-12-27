@@ -38,11 +38,17 @@ const NAME_ROOM = {
 const NAME_ABOVE = {
   two: {
     row: '@max-phone:min-h-0 @max-phone:pl-0',
-    name: '@max-phone:static @max-phone:col-span-full @max-phone:w-auto pointer-coarse:@max-phone:-mb-press-gap',
+    name: '@max-phone:static @max-phone:col-span-full @max-phone:w-auto',
+    pressedRow:
+      'pointer-coarse:@max-phone:gap-y-0 pointer-coarse:@max-phone:pb-0 pointer-coarse:@max-phone:[&>td]:my-(--day-space)',
+    pressedName: 'pointer-coarse:@max-phone:-mb-(--day-space)',
   },
   three: {
     row: '@max-sm:min-h-0 @max-sm:pl-0',
-    name: '@max-sm:static @max-sm:col-span-full @max-sm:w-auto pointer-coarse:@max-sm:-mb-press-gap',
+    name: '@max-sm:static @max-sm:col-span-full @max-sm:w-auto',
+    pressedRow:
+      'pointer-coarse:@max-sm:gap-y-0 pointer-coarse:@max-sm:pb-0 pointer-coarse:@max-sm:[&>td]:my-(--day-space)',
+    pressedName: 'pointer-coarse:@max-sm:-mb-(--day-space)',
   },
 } as const;
 const HEAD = 'text-right font-normal';
@@ -94,9 +100,15 @@ export function ReportTable({
             <tr
               key={key}
               {...row}
-              className={cn(ROW, PRESSED_ROW, nameRoom, detail && TWO_LINES, above && above.row)}
+              className={cn(
+                ROW,
+                PRESSED_ROW,
+                nameRoom,
+                detail && TWO_LINES,
+                above && [above.row, above.pressedRow],
+              )}
             >
-              <th role='rowheader' scope='row' className={name}>
+              <th role='rowheader' scope='row' className={cn(name, above && above.pressedName)}>
                 {spokenName ? (
                   <>
                     <span aria-hidden>{shown}</span>
