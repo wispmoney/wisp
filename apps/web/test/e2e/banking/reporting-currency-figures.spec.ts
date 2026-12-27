@@ -17,7 +17,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {accountsPage, expect, home, test, transactionList, transactionRow} from '../../fixtures';
-import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
+import {errorReply, fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {boxOf, layoutShifts, visibleText} from '../../utils/layout';
@@ -449,10 +449,14 @@ test.describe('second amounts in the transactions list while the main currency c
     };
   };
 
-  test('their place is held until the main currency is known', async ({page, bankData}) => {
+  test('their place is held while the main currency is read again after a failure', async ({
+    page,
+    bankData,
+  }) => {
     const {abroad, pounds} = await abroadAndPounds(page, bankData);
     const places = () => Promise.all([abroad.first(), pounds.first()].map(boxOf));
     const release = await holdRequests(page, '**/reporting-currency');
+    await errorReply(page, '**/reporting-currency', {times: 1});
     let held: Awaited<ReturnType<typeof places>>;
     try {
       await page.goto('/transactions');
