@@ -22,7 +22,10 @@ test.describe('Account Settings: Password change', () => {
     await expect(securitySettings(page).changePassword).toBeVisible();
   });
 
-  test('should change password successfully', async ({page, freshAccount}) => {
+  test('changes the password, also when the form is closed and opened again meanwhile, and closes the form', async ({
+    page,
+    freshAccount,
+  }) => {
     const newPassword = 'newSecurePassword123';
     const security = securitySettings(page);
     const changePasswordButton = security.changePassword;
@@ -48,8 +51,6 @@ test.describe('Account Settings: Password change', () => {
     } finally {
       release();
     }
-    await expect(security.confirmPassword).toBeEnabled();
-    await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
     await expect(page.getByText('Password changed.')).toBeVisible();
     await expect(changePasswordButton).toBeFocused();
@@ -177,25 +178,4 @@ test.describe('a password change that fails', () => {
     await expect(toasts(page).filter({hasText: message})).toBeVisible();
     expect(await countAfterToasts(page, page.getByText(message))).toBe(1);
   });
-});
-
-test('the form opened again while the password changes closes once it has changed', async ({
-  page,
-  freshAccount,
-}) => {
-  await page.goto('/settings/security');
-  const security = securitySettings(page);
-  const {changePassword, passwordForm} = security;
-  const release = await holdRequests(page, '**/auth/change-password');
-  await security.changePasswordTo(freshAccount.password, 'another-example-password');
-  try {
-    await settingsDialog(page).closeForm.click();
-    await expect(passwordForm).toBeHidden();
-    await changePassword.click();
-    await expect(passwordForm.getByRole('button', {name: 'Changing password…'})).toBeDisabled();
-  } finally {
-    release();
-  }
-  await expect(page.getByText('Password changed.')).toBeVisible();
-  await expect(passwordForm).toBeHidden();
 });
