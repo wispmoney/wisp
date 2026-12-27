@@ -26,14 +26,8 @@ import {
 import {nextFrames} from '../../utils/bank-refresh';
 import {runClock} from '../../utils/clock';
 import {sentForm} from '../../utils/file-import';
-import {
-  animationsSettled,
-  boxOf,
-  cellStarts,
-  expectLoaded,
-  layoutShifts,
-  setTextSize,
-} from '../../utils/layout';
+import {expectHomeOpensInPlace} from '../../utils/grey-rows';
+import {animationsSettled, boxOf, layoutShifts, setTextSize} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   camt053,
@@ -375,20 +369,7 @@ test.describe('importing statement files', () => {
     await files.done.click();
     await expect(files.sheet).toBeHidden();
 
-    const release = await holdRequests(page, '**/bank-transactions?**');
-    try {
-      await sidebar(page).link('Home').click();
-      const grey = page.locator('[data-bones="latest"] [data-bone-row] > div').first();
-      await expect(grey).toBeVisible();
-      const waiting = await cellStarts(grey);
-      release();
-      const row = page.locator('[data-transaction-row]').first();
-      await expect(row).toBeVisible();
-      await expectLoaded(page.getByRole('main'));
-      expect(layoutShifts(waiting, await cellStarts(row))).toEqual([]);
-    } finally {
-      release();
-    }
+    await expectHomeOpensInPlace(page);
   });
 
   test('says when everything in the files was already there', async ({

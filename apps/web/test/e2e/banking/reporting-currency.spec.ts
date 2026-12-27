@@ -29,12 +29,14 @@ import {
 } from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
+import {expectHomeOpensInPlace} from '../../utils/grey-rows';
 import {
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
   isInScroller,
   layoutShifts,
+  setTextSize,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -495,9 +497,14 @@ test.describe('choosing the main currency', () => {
     expect(saved).toEqual(['EUR']);
   });
 
-  test('stops asking once the bank in the other currency is removed', async ({page, bankData}) => {
-    await connectIn(bankData, 'Example Bank', 'EUR');
+  test('stops asking once the bank in the other currency is removed, and Home keeps the columns its grey rows had', async ({
+    page,
+    bankData,
+  }) => {
+    await setTextSize(page, '150%');
+    await page.setViewportSize({width: 1000, height: 900});
     await connectIn(bankData, 'Example Second Bank', 'GBP');
+    await connectIn(bankData, 'Example Bank', 'CHF');
     await page.goto('/accounts');
     const setup = page.getByRole('region', {name: QUESTION});
     await expect(setup).toBeVisible();
@@ -513,6 +520,7 @@ test.describe('choosing the main currency', () => {
     await expect(accounts.account('Example GBP account')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText(QUESTION)).toHaveCount(0);
+    await expectHomeOpensInPlace(page);
   });
 
   for (const width of [390, 320]) {
