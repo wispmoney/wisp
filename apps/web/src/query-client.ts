@@ -120,7 +120,10 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
       rememberPageShown();
       dropSavedData(queryClient);
       announceAccountChange(null, {expired: true});
-    } else signOut({expired: true});
+    } else {
+      if (loadedThisPage(query.state.dataUpdatedAt)) reportSessionExpired();
+      signOut({expired: true});
+    }
     return;
   }
   handleAuthError(error);

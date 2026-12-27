@@ -29,7 +29,7 @@ import {
   unreachableHeading,
   waitForOfflineShell,
 } from '../../utils/saved-data';
-import {setToastsPaused, toasts} from '../../utils/toasts';
+import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 const PAST_OFFLINE_LIMIT = '25:00:00';
 
@@ -378,7 +378,7 @@ test('logout clears saved data in other open tabs too', async ({page, context, f
   await expect(other).toHaveURL(/\/login$/);
 });
 
-test('a signed-out tab that finds a new session signs out again when that session ends', async ({
+test('a signed-out tab that finds a new session signs out again when that session ends, and says so', async ({
   page,
   context,
   freshAccount,
@@ -402,8 +402,18 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   await expectSignedInAs(page, freshAccount);
 
   await logOutOnServer(page);
-  await refocus(page);
-  await expect(page).toHaveURL(/\/login$/);
+  const release = await holdRequests(page, `${API_URL}/**`, {
+    when: (request) => new URL(request.url()).pathname !== '/accounts/me',
+  });
+  try {
+    await refocus(page);
+    await expect(page).toHaveURL(/\/login$/);
+    const ended = page.getByText('Your session has expired', {exact: true});
+    await expect(ended).toBeVisible();
+    expect(await countAfterToasts(page, ended)).toBe(1);
+  } finally {
+    release();
+  }
 });
 
 test('a logout in another tab leaves a signed-out tab where it is', async ({

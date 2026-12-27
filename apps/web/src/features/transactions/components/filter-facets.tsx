@@ -68,9 +68,10 @@ export function DatesPane({filters, onChange, today}: PaneProps & {today: string
   const calendar = {today, startDay: useMonthStartDay()};
   const presets = [
     {value: ALL_TIME, label: 'All time', from: '', to: ''},
-    ...DATE_FILTER_PRESETS.map(({label, getRange}) => ({
+    ...DATE_FILTER_PRESETS.map(({label, getRange, getDates}) => ({
       value: label,
       label,
+      note: getDates?.(calendar),
       ...getRange(calendar),
     })),
   ];

@@ -63,6 +63,21 @@ test('months and years run from the day the months start on, and a shorter month
   });
 });
 
+test('month and year ranges give their dates only when the months start on another day than the 1st', () => {
+  const datesOn = (startDay: number) =>
+    DATE_FILTER_PRESETS.flatMap(({label, getDates}) => {
+      const dates = getDates?.({today: '2026-11-11', startDay});
+      return dates ? [`${label}: ${dates}`] : [];
+    });
+  expect(datesOn(1)).toEqual([]);
+  expect(datesOn(25)).toEqual([
+    'This month: 25 Oct – 24 Nov',
+    'Last month: 25 Sep – 24 Oct',
+    'This year: 25 Jan 2026 – 24 Jan 2027',
+    'Last year: 25 Jan 2025 – 24 Jan 2026',
+  ]);
+});
+
 test('a range is named by the first ready-made range covering exactly its days, and by none otherwise', () => {
   const today = '2026-11-11';
   const named = (from: string, to: string, on = today) =>

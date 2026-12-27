@@ -3316,6 +3316,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > div > div:last-child > div',
       both: {columnGap: 9, rowGap: 12},
     },
+    {
+      sample: 'date-range-dates',
+      part: ':scope > div > div:first-child > button',
+      both: {height: 51},
+      wide: {height: 44},
+    },
     {sample: 'date-range-wrong', part: ':scope > div > div:last-child', both: {rowGap: 12}},
     {
       sample: 'date-range-wrong',

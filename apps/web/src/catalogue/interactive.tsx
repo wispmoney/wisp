@@ -101,6 +101,17 @@ const PERIODS = [
   {value: 'last-30', label: 'Last 30 days', from: '2026-05-20', to: '2026-06-18'},
 ];
 
+const OWNER_PERIODS = [
+  {value: 'all', label: 'All time', from: '', to: ''},
+  {
+    value: 'month',
+    label: 'This month',
+    note: '25 May – 24 Jun',
+    from: '2026-05-25',
+    to: '2026-06-18',
+  },
+];
+
 const SORTS = [
   {value: 'newest', label: 'Newest'},
   {value: 'oldest', label: 'Oldest'},
@@ -1567,6 +1578,11 @@ function DateRangeStates() {
     from: '2026-06-01',
     to: '2026-06-30',
   });
+  const [noted, setNoted] = useState<DateRangeValue>({
+    preset: 'month',
+    from: '2026-05-25',
+    to: '2026-06-18',
+  });
   const [custom, setCustom] = useState<DateRangeValue>({
     preset: null,
     from: '2026-06-03',
@@ -1587,6 +1603,11 @@ function DateRangeStates() {
       <Specimen state='Own dates'>
         <div data-sample='date-range-custom'>
           <DateRange presets={PERIODS} value={custom} onChange={setCustom} />
+        </div>
+      </Specimen>
+      <Specimen state='A month with its dates'>
+        <div data-sample='date-range-dates'>
+          <DateRange presets={OWNER_PERIODS} value={noted} onChange={setNoted} />
         </div>
       </Specimen>
       <Specimen state='The first date after the last'>

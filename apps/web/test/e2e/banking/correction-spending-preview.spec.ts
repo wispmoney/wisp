@@ -10,6 +10,7 @@ import {
   transactionDetails,
   transactionList,
 } from '../../fixtures';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {type BankData, NOW, payment, row} from '../../utils/transaction-correction';
 import {chooseCategory} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
@@ -183,7 +184,15 @@ test('with months that start on the 25th, the effect and the ready-made dates co
 
   await page.goto('/transactions');
   await filterPanel(page).open('Dates');
-  await filterPanel(page).choice('This month').click();
+  const {root} = filterPanel(page);
+  const thisMonth = root.getByRole('button', {name: 'This month 25 Nov – 24 Dec', exact: true});
+  const lastYear = root.getByRole('button', {name: /^Last year 25 Jan 2025 – 24 Jan 2026$/});
+  const places = async () => [await boxOf(thisMonth), await boxOf(lastYear)];
+  await animationsSettled(root);
+  const before = await places();
+  await thisMonth.click();
+  await expect(thisMonth).toHaveAttribute('aria-pressed', 'true');
+  expect(layoutShifts(before, await places())).toEqual([]);
   await filterPanel(page).close();
   await expect(filterChip(page, 'This month')).toBeVisible();
   await expect(transactionList(page).rows).toHaveCount(2);

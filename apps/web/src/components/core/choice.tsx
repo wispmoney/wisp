@@ -183,6 +183,7 @@ type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> &
   ChoiceLines & {
     checked: boolean;
     mark?: ReactNode;
+    note?: string;
     many?: boolean;
     isPartOfAbove?: boolean;
     locked?: 'saving' | 'off';
@@ -195,6 +196,7 @@ export function Choice({
   mark,
   many = false,
   isPartOfAbove = false,
+  note,
   detail,
   outcome,
   locked,
@@ -219,7 +221,7 @@ export function Choice({
       onClick={locked ? undefined : onClick}
       {...props}
     >
-      <ChoiceLabel mark={mark} checked={checked} failure={saves?.failure}>
+      <ChoiceLabel mark={mark} checked={checked} failure={saves?.failure} note={note}>
         {detail ? (
           <>
             <span className='block'>{children}</span>
@@ -231,7 +233,7 @@ export function Choice({
       </ChoiceLabel>
       {saves && <ChoiceEnd checked={checked} saving={saves.saving} hint={saves.hint} />}
       {many && <Tick checked={checked} />}
-      {!saves && !many && checked && <ChosenCheck />}
+      {!saves && !many && (checked || note !== undefined) && <ChosenCheck shown={checked} />}
     </button>
   );
 }
