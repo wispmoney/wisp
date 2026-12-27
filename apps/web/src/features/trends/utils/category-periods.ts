@@ -108,11 +108,11 @@ const startsMonth = (day: string) => day.endsWith('-01');
 export function datesShown(
   from: string,
   through: string,
-  {end}: Pick<CategoryPeriod, 'end'>,
+  {end, opened}: Pick<CategoryPeriod, 'end' | 'opened'>,
   today: string,
 ) {
   if (!startsMonth(from) || !startsMonth(daysAfter(end, 1)))
-    return datedRangeLabel(from, through, today);
+    return opened?.name ?? datedRangeLabel(from, through, today);
   const [first, last] = [from, through].map((day) => format(parseISO(day), 'MMMM yyyy'));
   return first === last ? first : `${first} – ${last}`;
 }

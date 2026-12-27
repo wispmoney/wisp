@@ -98,7 +98,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Interaction feedback and motion
 
-- Vibration follows `DESIGN.md`. A device that can't or won't vibrate never blocks the action.
+- Vibration (`DESIGN.md`): a mutation that saves a change has `meta: {savesChange: true}`; a choice that sends several writes is one mutation.
 - Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It ignores the second press of a double click, and moves lost focus to its first heading or control.
 
 ## Charts
@@ -114,7 +114,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
-- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts empty at its first step; `useStepBack` leads back to it. `SettingsFormActions` keeps the failure's room.
+- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back to it. `SettingsFormActions` keeps the failure's room.
 - A yes/no confirmation opens over Settings; Escape and Cancel close only it (`src/features/settings/components/session/confirm-action-dialog.tsx`).
 - A form that shows something once (backup codes, a new token) calls `hold` while its request runs, which blocks every way out. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
 - A managed list comes before its setup steps. The create action sits in the list's heading line, also when empty. Row buttons name their item (`Revoke <name>`).
@@ -140,10 +140,11 @@ Every text a person reads follows the repository's `docs/wording.md`.
 
 - A request's options are defined once with `queryOptions`, in its feature's `api` folder, or in `src/features/banking/api` when several features read it. Refreshing goes by key group (`bankQueryKeys`, `merchantQueryKeys`).
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots.
-- A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll. Ingestion finishing does not mean categorization, conversion or matching has.
-- Spending's reads on Home and Trends (the figures and the days covered) poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal to watch.
-- `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which a browser may refuse; only the offline persister writes directly, as its retry drops the oldest view when a save throws.
-- A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): an old figure kept while new ones load would be added to new ones under the new currency's name. A money response naming another currency, or none, reads the settings again; one that lands during that read is checked once the read is in, since the read may have begun before the change. A read can cache the new currency before a choice's answer arrives, so the chooser checks both the noted and the cached currency.
+- A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll.
+- Spending's reads on Home and Trends poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal to watch.
+- `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which a browser may refuse; only the offline persister writes directly.
+- A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): old figures would be added to new ones under the new name. A money response naming another currency, or none, reads the settings again; one landing during that read is checked after it. The chooser checks both the noted and the cached currency: a read can cache the new one before a choice's answer arrives.
+- Figures counted by the owner's month are read with `readScoped`: an answer whose month starts on another day than the account says waits until the account is read again. A changed day drops them all (`watchMonthStart`).
 - Categorize reads under its own root, one key per opening: a changed currency drops those reads, a saved transaction doesn't.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep it and `setQueriesData` before caching another shape under an existing root.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.

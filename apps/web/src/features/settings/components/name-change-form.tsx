@@ -2,15 +2,12 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {useEffect, useRef} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
 
-import {PendingLabel} from '@/components/shared/pending-label';
-import {Button} from '@/components/ui/button';
-import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
-import {Input} from '@/components/ui/input';
+import {TextField} from '@/components/core/field';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import {NAME_SAVE_FAILED, usePatchAccount} from '../api/use-patch-account';
 import {NameChangeDto, nameChangeDtoSchema} from '../types/name-change.dto';
-import {SettingsFormActions} from './settings-form-actions';
+import {FormButtons} from './form-buttons';
 import {useFormFailure} from './use-form-failure';
 import {useSettingsForm} from './use-settings-form';
 
@@ -44,41 +41,27 @@ export function NameChangeForm() {
     }
   };
 
+  const {errors} = form.formState;
   return (
-    <Form {...form}>
-      <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
-        <p className='text-body-small text-muted-foreground'>
-          Shown across the app and used to greet you in emails.
-        </p>
-        <FormField
-          control={form.control}
-          name='name'
-          render={({field}) => (
-            <FormItem>
-              <FormLabel>Name</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  type='text'
-                  autoComplete='name'
-                  autoFocus
-                  disabled={isPending}
-                  data-testid='name-input'
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <SettingsFormActions failure={failure.inPlace}>
-          <Button type='submit' disabled={isPending} data-testid='save-name-button'>
-            {isPending ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
-          </Button>
-          <Button variant='outline' type='button' onClick={close}>
-            {isPending ? 'Close' : 'Cancel'}
-          </Button>
-        </SettingsFormActions>
-      </form>
-    </Form>
+    <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <TextField
+        {...form.register('name')}
+        label='Name'
+        type='text'
+        autoComplete='name'
+        autoFocus
+        busy={isPending}
+        failure={{text: errors.name?.message}}
+      />
+      <FormButtons
+        failure={failure.inPlace}
+        line='Shown across the app and used to greet you in emails.'
+        busy={isPending}
+        busyLabel='Saving…'
+        submit='Save'
+        leave={isPending ? 'Close' : 'Cancel'}
+        onLeave={close}
+      />
+    </form>
   );
 }

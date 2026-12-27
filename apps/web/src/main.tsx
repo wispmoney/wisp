@@ -10,6 +10,7 @@ import ReactDOM from 'react-dom/client';
 
 import {BrokenApp} from '@/components/shared/layout/broken-page';
 import {SecureConnectionRequired} from '@/components/shared/layout/secure-connection-required';
+import {watchMonthStart} from '@/features/banking/api/watch-month-start';
 import {CURRENT_ACCOUNT_KEY, currentAccountQuery} from '@/hooks/use-current-account';
 import {ThemeProvider} from '@/providers/theme.provider';
 
@@ -87,6 +88,7 @@ if (!('locks' in navigator)) {
     </ThemeProvider>,
   );
 } else {
+  watchMonthStart(queryClient);
   const persistOptions = createOfflinePersistence(queryClient, signOutHere);
   keepInstallPrompt();
   void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring());

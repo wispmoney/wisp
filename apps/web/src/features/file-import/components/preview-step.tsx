@@ -16,6 +16,7 @@ import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-acco
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {HttpError, errorCode} from '@/utils/api';
 import {currencyOptions} from '@/utils/currency-options';
+import {CURRENCY_SEARCH} from '@/utils/currency-search';
 
 import {readingWords} from '../utils/import-format';
 import {
@@ -243,10 +244,7 @@ function CurrencyField({
         options: [...new Set([...BANK_IMPORT_CURRENCIES, suggested])],
         connectedCurrencies,
       })}
-      search={{
-        label: 'Search by code or name',
-        noMatch: 'No matching currency. Clear the search to see them all.',
-      }}
+      search={CURRENCY_SEARCH}
     />
   );
 }

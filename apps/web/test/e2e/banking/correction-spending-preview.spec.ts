@@ -5,12 +5,16 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
+  filterPanel,
   test,
   transactionDetails,
   transactionList,
 } from '../../fixtures';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {type BankData, NOW, payment, row} from '../../utils/transaction-correction';
 import {chooseCategory} from '../../utils/transaction-details';
+import {filterChip} from '../../utils/transaction-filters';
+import {startMonthOn} from '../../utils/trends';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
@@ -152,3 +156,44 @@ for (const {similar, accounts, hiddenAccount, preview, after} of [
     await expect(details.undo).toBeVisible();
     expect(await groceriesInDecember(page)).toBe(after);
   });
+
+test('with months that start on the 25th, the effect and the ready-made dates count that month', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        ...FETCHED,
+        transactions: [
+          payment('2026-11-24', '-3.00'),
+          payment('2026-11-26', '-8.10'),
+          payment('2026-12-02', '-12.40'),
+        ],
+      },
+    ],
+  });
+  await startMonthOn(page, 25);
+  await page.clock.setFixedTime(NOW);
+  await page.goto('/transactions');
+  await row(page, '-€12.40').open.click();
+  const details = transactionDetails(page);
+  await chooseCategory(page, 'Groceries');
+  await expect(details.effect).toHaveAccessibleName('25 Nov – 24 Dec · All visible accounts');
+  await expect(details.effect).toContainText('Uncategorized€20.50 becomes €8.10');
+
+  await page.goto('/transactions');
+  await filterPanel(page).open('Dates');
+  const {root} = filterPanel(page);
+  const thisMonth = root.getByRole('button', {name: 'This month 25 Nov – 24 Dec', exact: true});
+  const lastYear = root.getByRole('button', {name: /^Last year 25 Jan 2025 – 24 Jan 2026$/});
+  const places = async () => [await boxOf(thisMonth), await boxOf(lastYear)];
+  await animationsSettled(root);
+  const before = await places();
+  await thisMonth.click();
+  await expect(thisMonth).toHaveAttribute('aria-pressed', 'true');
+  expect(layoutShifts(before, await places())).toEqual([]);
+  await filterPanel(page).close();
+  await expect(filterChip(page, 'This month')).toBeVisible();
+  await expect(transactionList(page).rows).toHaveCount(2);
+});

@@ -14,13 +14,14 @@ import {invalidateAfterImportChange} from './use-bank-imports';
 
 type AccountRef = {connectionId: BankConnection['id']; accountId: BankAccount['id']};
 
-export function useUpdateBankAccount() {
+export function useUpdateBankAccount({savesChange = true} = {}) {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending, variables} = useMutation<
     BankAccount,
     HttpError,
     AccountRef & UpdateBankAccountRequest
   >({
+    meta: {savesChange},
     mutationFn: ({connectionId, accountId, ...body}) =>
       api.patch<BankAccount>(
         `/bank-connections/${connectionId}/accounts/${accountId}`,
@@ -50,6 +51,7 @@ export function useRemoveBankAccount() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<void, HttpError, AccountRef>({
     mutationKey: REMOVE_BANK_ACCOUNT_KEY,
+    meta: {savesChange: true},
     mutationFn: async ({connectionId, accountId}) => {
       await api.delete<void>(`/bank-connections/${connectionId}/accounts/${accountId}`, {
         confirmation: 'DELETE',

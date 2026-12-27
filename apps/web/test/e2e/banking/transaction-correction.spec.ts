@@ -454,7 +454,8 @@ for (const {when, bookingDate} of [
     const asked: (string | null)[] = [];
     page.on('request', (request) => {
       const {pathname, searchParams} = new URL(request.url());
-      if (pathname.endsWith('/breakdown')) asked.push(searchParams.get('from'));
+      if (pathname.endsWith('/breakdown'))
+        asked.push(searchParams.get('period') ?? searchParams.get('from'));
     });
     await chooseCategory(page, 'Groceries');
     await expect(details.update).toBeVisible();

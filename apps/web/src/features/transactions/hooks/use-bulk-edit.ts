@@ -33,6 +33,7 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
   const queryClient = useQueryClient();
   const {offerUndo} = useUndoBulkEdit();
   const {mutateAsync, isPending} = useMutation({
+    meta: {savesChange: true},
     mutationFn: (attempt: CorrectionAttempt<BulkEdit>) => {
       const {path, body, ids, refresh} = bulkRequest(attempt);
       return writeTransactions<BulkAnswer>(queryClient, {

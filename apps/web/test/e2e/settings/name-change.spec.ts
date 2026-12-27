@@ -134,7 +134,9 @@ test.describe('Account Settings: Name change', () => {
     await profileSettings(page).rename('Example Name');
 
     const form = nameForm(page);
-    await expect(form.getByRole('alert')).toHaveText("Couldn't save your name. Try again.");
+    await expect(form.getByRole('alert').filter({hasText: /./})).toHaveText(
+      "Couldn't save your name. Try again.",
+    );
     expect(
       await countAfterToasts(page, page.getByText("Couldn't save your name. Try again.")),
     ).toBe(1);
@@ -143,7 +145,7 @@ test.describe('Account Settings: Name change', () => {
     const release = await holdRequests(page, '**/accounts/me', {method: 'PATCH'});
     try {
       await profileSettings(page).saveName.click();
-      await expect(form.getByRole('alert')).toBeEmpty();
+      await expect(form.getByRole('alert').filter({hasText: /./})).toHaveCount(0);
       await settingsDialog(page).closeForm.click();
       await expect(form).toBeHidden();
     } finally {

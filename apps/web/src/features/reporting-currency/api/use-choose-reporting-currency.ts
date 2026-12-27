@@ -37,6 +37,7 @@ export function useChooseReportingCurrency({failsInPlace}: {failsInPlace?: boole
   const {mutateAsync} = useMutation({
     ...writes,
     mutationKey: CHOOSE_KEY,
+    meta: {savesChange: true},
     mutationFn: (currency: string) =>
       api.put<ReportingCurrency>(
         '/reporting-currency',
