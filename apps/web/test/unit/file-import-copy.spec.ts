@@ -11,6 +11,7 @@ import {mappingInWords} from '../../src/features/file-import/utils/layout-mappin
 import {
   type ShownFailure,
   describeRefusal,
+  failureMark,
   problemWords,
   refuseUnread,
   toBankImportError,
@@ -75,7 +76,7 @@ test('a refusal names its file, says what became of every file and what is still
 
 test('a lost connection says what is still chosen, and whether the import may have gone through', () => {
   vi.stubGlobal('navigator', {onLine: true});
-  const lost = {kind: 'failed', error: new NetworkError(), toasted: false} as const;
+  const lost = {kind: 'failed', error: new NetworkError(), failedAt: 0, toasted: false} as const;
   expect(problemWords(lost, ['a.csv'], 'files')).toMatchObject({
     title: "Couldn't import this file",
     text: 'The connection was lost. Nothing was imported. Your file is still chosen. Try again in a moment.',
@@ -89,10 +90,22 @@ test('a lost connection says what is still chosen, and whether the import may ha
     title: 'The connection was lost',
     text: 'The import may have gone through. The account names are still here. Try again to find out.',
   });
-  const broken = {kind: 'failed', error: new HttpError(500, 'Error'), toasted: false} as const;
+  const broken = {
+    kind: 'failed',
+    error: new HttpError(500, 'Error'),
+    failedAt: 0,
+    toasted: false,
+  } as const;
   expect(problemWords(broken, ['a.csv'], 'files').text).toBe(
     'Something went wrong while reading this file. Nothing was imported. Your file is still chosen. Try again in a moment.',
   );
+});
+
+test('a failure is marked with the moment it happened', () => {
+  const failedAt = new Date(2026, 9, 1, 14, 2).getTime();
+  const lost = {kind: 'failed', error: new NetworkError(), failedAt, toasted: false} as const;
+  expect(failureMark(lost, 'No response')).toBe('No response · 1 Oct, 14:02');
+  expect(failureMark(lost, null)).toBe(false);
 });
 
 test('a table in no layout Wisp knows is offered to have its columns worked out, only while that is on', () => {

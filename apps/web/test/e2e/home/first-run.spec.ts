@@ -356,6 +356,7 @@ test.describe('First run', () => {
       await expectAccessible(page);
       await checkAndImport(sheet);
       await expect(sheet.getByRole('heading', {name: 'Building your Home'})).toBeVisible();
+      await expect(sheet.getByText(FILE.name).first()).toBeAttached();
     } finally {
       release();
     }

@@ -11,6 +11,7 @@ import {accountQuestionKey} from '../utils/refusal-copy';
 import {ChooseStep} from './choose-step';
 import {DoubtfulRowsReview} from './doubtful-rows-review';
 import {FileList} from './file-choice';
+import {ChosenFiles, FileWords} from './file-words';
 import {FindBankStep} from './find-bank-step';
 import {FoundStep} from './found-step';
 import {ImportFrame} from './import-frame';
@@ -113,17 +114,21 @@ export function FileImportSteps({
     return (
       <ImportFrame
         title='Building your Home'
+        description={<FileWords files={step.files} />}
         body={
-          <p
-            role='status'
-            className='flex items-start gap-2.5 font-text text-copy text-pretty text-ink-soft'
-          >
-            <LoaderCircle
-              aria-hidden
-              className='mt-0.5 size-4 shrink-0 icon-stroke text-action motion-safe:animate-spin'
-            />
-            Saving your transactions and filling in Home…
-          </p>
+          <>
+            <p
+              role='status'
+              className='mb-3.5 flex items-start gap-2.5 font-text text-copy text-pretty text-ink-soft'
+            >
+              <LoaderCircle
+                aria-hidden
+                className='mt-0.5 size-4 shrink-0 icon-stroke text-action motion-safe:animate-spin'
+              />
+              Saving your transactions and filling in Home…
+            </p>
+            <ChosenFiles files={step.files} />
+          </>
         }
       />
     );

@@ -11,11 +11,10 @@ import {cn} from '@/utils/cn';
 import {formatCount, formatDateRange, plural} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {countsIn, hasNothingNew, totalIn} from '../utils/preview-counts';
-import {type ShownFailure, problemWords} from '../utils/refusal-copy';
+import {type ShownFailure, failureMark, problemWords} from '../utils/refusal-copy';
 import {ChosenFiles, FileWords} from './file-words';
 import {FoundAccounts} from './found-accounts';
 import {ImportBankMark} from './import-bank-mark';
-import {FailureMark} from './import-failure';
 import {ImportFrame} from './import-frame';
 import {FOUND_TITLE, type ImportStep} from './use-file-import';
 
@@ -26,7 +25,7 @@ function useLastFailure(failure: ShownFailure | undefined, names: readonly strin
   if (failure && failure !== last) setLast(failure);
   if (!last) return null;
   const {title, text, code} = problemWords(last, names, 'names');
-  return {failure: last, text: `${title}. ${text}`, code};
+  return {text: `${title}. ${text}`, mark: failureMark(last, code)};
 }
 
 export function FoundStep({
@@ -117,10 +116,8 @@ export function FoundStep({
             >
               {TRUST}
             </FailingLine>
-            {last?.code && (
-              <span className={cn('block tabular-nums', !fails && 'invisible')}>
-                <FailureMark failure={last.failure} code={last.code} />
-              </span>
+            {last?.mark && (
+              <span className={cn('block tabular-nums', !fails && 'invisible')}>{last.mark}</span>
             )}
           </div>
         </>

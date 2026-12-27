@@ -98,20 +98,22 @@ export class BankImportService {
 	): Promise<BankImportSummary> {
 		const {importId} = request;
 		if (importId === undefined) return this.saveImport(ownerId, files, request);
-		const saved = await this.findSummary(ownerId, importId);
+		const saved = await this.answerRepeat(ownerId, importId);
 		if (saved) return saved;
 		try {
 			return await this.saveImport(ownerId, files, request);
 		} catch (error) {
 			if (!isImportIdTaken(error)) throw error;
-			const savedMeanwhile = await this.findSummary(ownerId, importId);
+			const savedMeanwhile = await this.answerRepeat(ownerId, importId);
 			if (!savedMeanwhile) throw importRequestError(404, 'import_not_found');
 			return savedMeanwhile;
 		}
 	}
 
-	private async findSummary(ownerId: Account['id'], id: BankImport['id']): Promise<BankImportSummary | undefined> {
+	private async answerRepeat(ownerId: Account['id'], id: BankImport['id']): Promise<BankImportSummary | undefined> {
 		const records = await this.dataSource.getRepository(BankImport).find({where: {id, accountId: ownerId}});
+		if (records.length === 0) return undefined;
+		await this.derivedDataRefresh.refresh(ownerId, {kind: 'file-write', writtenIds: []});
 		const [summary] = await summarizeImports(this.dataSource.manager, ownerId, records);
 		return summary;
 	}

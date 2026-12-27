@@ -3241,7 +3241,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'count-strip', part: 'dt', ...paint('color', INK_QUIET)},
     {sample: 'drop-area-hover', part: 'button', both: {height: 190}},
-    {sample: 'drop-area-press', part: 'button', ...PRESS},
+    {sample: 'drop-area-press', part: 'button', ...PRESS, wide: {opacity: '0.85'}},
     {sample: 'drop-area-long', part: 'button', both: {height: 190}},
     {sample: 'drop-area-focus', part: 'button', ...FOCUS},
     {sample: 'drop-area-busy', part: 'button', both: {height: 190}},
@@ -3254,7 +3254,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'step-panel', part: 'h2', both: {fontSize: 15.04}},
     {sample: 'step-panel-failed', part: '[role=alert] span', ...paint('color', COLOURS.negative)},
     {
-      sample: 'step-panel-instead',
+      sample: 'step-panel-waiting',
       part: '[role=alert] p',
       both: {fontSize: 15.04},
     },

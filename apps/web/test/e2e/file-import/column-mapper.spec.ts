@@ -1,5 +1,5 @@
-import type {Page, Route} from '@playwright/test';
-import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {BankImportError} from '@wisp/contracts';
 
 import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {API_URL, addDataPage, expect, sidebar, test} from '../../fixtures';
@@ -10,7 +10,6 @@ import {
   holdRequests,
   rateLimited,
 } from '../../utils/api-mocks';
-import {nextFrames} from '../../utils/bank-refresh';
 import {
   KNOWN_BANKS,
   LAYOUT_ID,
@@ -22,6 +21,7 @@ import {
   mockFileImport,
   openImport,
   pickAnotherBank,
+  proposed,
   refused,
   reopenImport,
   sentForm,
@@ -34,12 +34,6 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
-
-const proposed =
-  (proposal: BankImportLayoutProposal, hold?: Promise<void>) => async (route: Route) => {
-    await hold;
-    await fulfillJson<BankImportLayoutProposal>(route, proposal, 201);
-  };
 
 test.describe('working out the columns of an unknown file, against a mocked column mapper', () => {
   test.use({
@@ -344,80 +338,6 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     await expect(bank).toHaveText('Example Bank');
     await expect(dialog.getByRole('button', {name: 'Looks right'})).toBeEnabled();
-  });
-
-  test('the typed bank name and the currency of a column check survive leaving, and are what is saved', async ({
-    page,
-  }) => {
-    const api = await mockFileImport(page, {
-      mapper: true,
-      uploads: [
-        refused({code: 'layout_unknown', file: 1}),
-        created(importSummary({filesCount: 1, format: 'csv'})),
-      ],
-      proposals: [
-        proposed(layoutProposal({bankName: 'Example Regional Bank', currencyNeeded: true})),
-      ],
-    });
-    await page.goto('/accounts');
-    const dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
-    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-    const preview = dialog.getByRole('group', {name: 'Preview'});
-    const bank = preview.getByLabel('Bank', {exact: true});
-    await preview.getByLabel('Bank name').fill('Example Savings Bank');
-    await preview.getByLabel('Currency').click();
-    await page
-      .getByRole('dialog', {name: 'Currency'})
-      .getByRole('button', {name: 'GBP British Pound'})
-      .click();
-    await addDataPage(page).leave();
-    await reopenImport(page);
-
-    await expect(bank).toHaveText('Other');
-    await expect(preview.getByLabel('Bank name')).toHaveValue('Example Savings Bank');
-    await expect(preview.getByLabel('Currency')).toHaveText('GBP · British Pound');
-    await dialog.getByRole('button', {name: 'Looks right'}).click();
-    await expect
-      .poll(() => api.confirms)
-      .toEqual([{bankName: 'Example Savings Bank', currency: 'GBP'}]);
-  });
-
-  test('columns confirmed late leave the file chosen meanwhile alone', async ({page}) => {
-    const api = await mockFileImport(page, {
-      mapper: true,
-      uploads: [
-        refused({code: 'layout_unknown', file: 1}),
-        created(importSummary({filesCount: 1})),
-      ],
-      proposals: [proposed(layoutProposal())],
-    });
-    await page.goto('/accounts');
-    const dialog = await openImport(page);
-    const input = dialog.getByTestId('bank-import-file-input');
-    await input.setInputFiles([statement('export.csv')]);
-    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-    const release = await holdRequests(page, `${API_URL}/bank-imports/layout-proposals/*/confirm`);
-    const check = dialog.getByRole('heading', {name: 'Check before you import'});
-    try {
-      await dialog.getByRole('button', {name: 'Looks right'}).click();
-      await expect.poll(() => release.held.length).toBe(1);
-      await addDataPage(page).leave();
-      await openImport(page);
-      await input.setInputFiles([statement('statement-april.xml')]);
-      await expect(check).toBeVisible();
-    } finally {
-      release();
-    }
-    await (await release.held[0].response())!.finished();
-    await nextFrames(page);
-
-    await expect(check).toBeVisible();
-    await expect(dialog.getByText('statement-april.xml').first()).toBeAttached();
-    expect(api.previews.map((request) => sentForm(request).files)).toEqual([
-      ['export.csv'],
-      ['statement-april.xml'],
-    ]);
   });
 
   test('on a phone a guessed bank the owner does not have starts as Other with the guess typed in, and another can be picked, which survives leaving', async ({

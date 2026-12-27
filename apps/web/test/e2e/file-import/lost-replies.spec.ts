@@ -2,7 +2,7 @@ import type {Page, Request, Route} from '@playwright/test';
 import type {BankImportError, BankImportList} from '@wisp/contracts';
 
 import {API_URL, expect, statementImport, test} from '../../fixtures';
-import {fulfillJson, loseReplies} from '../../utils/api-mocks';
+import {errorReply, fulfillJson, loseReplies} from '../../utils/api-mocks';
 import {holdUploads, sentForm} from '../../utils/file-import';
 import {boxOf, layoutShifts} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
@@ -107,4 +107,27 @@ test.describe('imports whose reply is lost', () => {
       const saved = await page.request.get(`${API_URL}/bank-imports`);
       expect(((await saved.json()) as BankImportList).imports).toHaveLength(1);
     });
+
+  test('a proxy that refuses the import sent again proves nothing: the check and the typed name stay, and Try again shows the import that arrived', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const files = await openCheck(page);
+    const name = files.foundAccounts.getByRole('textbox');
+    await name.fill('Example household account');
+    const url = `${API_URL}/bank-imports`;
+    await errorReply(page, url, {method: 'POST', status: 413, times: 1});
+    await loseReplies(page, url, {method: 'POST', times: 1});
+    await files.confirm();
+
+    await expect(files.alert).toHaveText(
+      'The connection was lost. The import may have gone through. The account names are still here. Try again to find out.',
+    );
+    await expect(files.checkHeading).toBeVisible();
+    await expect(name).toHaveValue('Example household account');
+    await files.sheet.getByRole('button', {name: 'Try again'}).click();
+    await expect(files.sheet.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
+    const saved = await page.request.get(url);
+    expect(((await saved.json()) as BankImportList).imports).toHaveLength(1);
+  });
 });

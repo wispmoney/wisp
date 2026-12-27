@@ -27,8 +27,8 @@ No copy calls import a fallback or assumes a bank is connected.
   and sends no bank.
 - **Tell us your bank.** A file Wisp cannot read offers **Tell us your bank**
   (`src/features/file-import/components/tell-us-your-bank.tsx`); the file itself never goes with
-  the request. Back waits while it is sent. Not after a verified bank's PDF or unreadable Office file: its steps name a
-  readable file.
+  the request. Back waits while it is sent. Not after an unsupported file of a verified bank: its steps name a
+  readable one.
 - **Get your file.** The bank list says where each step is followed: website, app, either, or unstated when
   the bank's own help doesn't say. The app's steps come first below 1000 px, the website's from there on, and
   the other way is folded. A bank imported before has its steps folded too.

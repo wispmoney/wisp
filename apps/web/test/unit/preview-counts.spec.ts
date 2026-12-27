@@ -21,6 +21,7 @@ test('counts of zero are left out, and one count alone is the number of transact
     {label: "Not in bank's records", count: 2},
   ]);
   expect(countWords(counts(28, 63, 5))).toBe('28 new · 63 already in Wisp · 5 possible duplicates');
+  expect(countWords(counts(1, 0, 1))).toBe('1 new · 1 possible duplicate');
   expect(countWords(counts(1))).toBe('1 transaction');
   expect(totalIn(counts(28, 63, 5, 2))).toBe(98);
 });

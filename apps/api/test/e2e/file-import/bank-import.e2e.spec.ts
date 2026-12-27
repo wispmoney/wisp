@@ -6,7 +6,13 @@ import {DataSource, EntitySubscriberInterface} from 'typeorm';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 
 import {PASSWORD_PROTECTED_XLS} from '../../fixtures/old-excel.fixture';
-import {EXAMPLE_IBAN, camt053, createZip, exampleNlIban} from '../../fixtures/statement-file.fixture';
+import {
+	EXAMPLE_IBAN,
+	OTHER_EXAMPLE_IBAN,
+	camt053,
+	createZip,
+	exampleNlIban,
+} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {
 	accountReply,
@@ -388,6 +394,36 @@ describe('Bank imports', () => {
 
 		await agent.delete(`/bank-imports/${importId}`).set('Origin', ORIGIN).expect(204);
 		expect(await ownerRows(ownerId)).toHaveLength(0);
+	});
+
+	it('finds own transfers for an import whose first request stopped after saving, once it is sent again', async () => {
+		const {id: ownerId, agent} = await createOwner();
+		const importId = randomUUID();
+		const transfer = (party: 'Cdtr' | 'Dbtr', iban: string) =>
+			`<TxDtls><RltdPties><${party}><Nm>Example Holder</Nm></${party}><${party}Acct><Id><IBAN>${iban}</IBAN></Id></${party}Acct></RltdPties></TxDtls>`;
+		const files = [
+			Buffer.from(
+				camt053([
+					{iban: EXAMPLE_IBAN, entries: [{amount: '250.00', details: transfer('Cdtr', OTHER_EXAMPLE_IBAN)}]},
+					{
+						iban: OTHER_EXAMPLE_IBAN,
+						entries: [{amount: '250.00', indicator: 'CRDT', details: transfer('Dbtr', EXAMPLE_IBAN)}],
+					},
+				]),
+			),
+		];
+		const evidence = async () => (await ownerRows(ownerId)).map(({ownTransferEvidence}) => ownTransferEvidence);
+		await importFiles(agent, files, {importId}).expect(201);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here the rows as a request that stopped before its refresh leaves them.
+		await importTables().transactions.update(
+			{importId},
+			{ownTransferEvidence: null, ownTransferCounterpartId: null},
+		);
+		expect(await evidence()).toEqual([null, null]);
+
+		await importFiles(agent, files, {importId}).expect(201);
+
+		expect(await evidence()).toEqual(['IBAN', 'IBAN']);
 	});
 
 	it("refuses the id of another owner's import, saving nothing", async () => {

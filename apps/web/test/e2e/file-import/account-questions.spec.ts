@@ -368,13 +368,20 @@ test.describe('a saved layout question, against a mocked API', () => {
             },
           ],
         }),
-        created(importSummary({filesCount: 1})),
+        created(importSummary({filesCount: 2})),
       ],
     });
     await page.goto('/accounts');
     const dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('statement.csv')]);
+    await dialog
+      .getByTestId('bank-import-file-input')
+      .setInputFiles([statement('statement.csv'), statement('statement-april.csv')]);
 
+    await dialog.getByRole('button', {name: 'Chosen files 2'}).click();
+    await expect(statementImport(page).chosenFiles).toContainText([
+      'statement.csv',
+      'statement-april.csv',
+    ]);
     const question = dialog.getByRole('group', {name: 'Example Bank · EUR'});
     await expect(
       question.getByText(
@@ -404,7 +411,7 @@ test.describe('a saved layout question, against a mocked API', () => {
     await dialog.getByRole('button', {name: 'Continue'}).click();
     await importFound(dialog);
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
     expect(JSON.parse(sentForm(api.uploads[0]).fields.accountChoices)).toEqual({
       'Example Bank:EUR': 'new',
     });

@@ -10,7 +10,8 @@ import {
 } from '@wisp/contracts';
 
 import {describeFailure, rateLimitDescription} from '@/components/shared/load-failure';
-import {NetworkError} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/api';
+import {momentLabel} from '@/utils/day-labels';
 
 import {layoutBank} from './supported-files';
 
@@ -78,18 +79,23 @@ export type ImportFailure =
       mapFile: number | null;
     }
   | {kind: 'question'; code: BankImportErrorCode; questions: BankImportAccountQuestion[]}
-  | {kind: 'failed'; error: unknown; toasted: boolean; mayHaveArrived?: boolean};
+  | {kind: 'failed'; error: unknown; failedAt: number; toasted: boolean; mayHaveArrived?: boolean};
+
+const isBankImportError = (body: unknown): body is BankImportError =>
+  typeof body === 'object' &&
+  body !== null &&
+  'code' in body &&
+  typeof body.code === 'string' &&
+  (BANK_IMPORT_ERROR_CODES as readonly string[]).includes(body.code);
+
+export const isRefusedByWisp = (error: unknown) =>
+  error instanceof HttpError &&
+  isBankImportError(error.body) &&
+  !RETRYABLE_CODES.includes(error.body.code);
 
 // Nginx: refuses an upload over client_max_body_size with its own 413 page.
 export function toBankImportError(status: number, body: unknown): BankImportError | null {
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'code' in body &&
-    typeof body.code === 'string' &&
-    (BANK_IMPORT_ERROR_CODES as readonly string[]).includes(body.code)
-  )
-    return body as BankImportError;
+  if (isBankImportError(body)) return body;
   return status === 413 ? {statusCode: 413, message: '', code: 'drop_too_large', file: null} : null;
 }
 
@@ -245,3 +251,6 @@ export function problemWords(
     code,
   };
 }
+
+export const failureMark = (failure: ShownFailure, code: string | null) =>
+  failure.kind === 'failed' && code !== null && `${code} · ${momentLabel(failure.failedAt)}`;

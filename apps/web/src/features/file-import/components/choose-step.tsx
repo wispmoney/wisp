@@ -1,5 +1,5 @@
 import {OTHER_BANK_ID} from '@wisp/contracts';
-import {FileCheck, LoaderCircle} from 'lucide-react';
+import {FileCheck} from 'lucide-react';
 import {type ComponentProps, useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -81,27 +81,10 @@ export function ChooseStep({
   const fold = {shown: opened ?? namesTheFiles(failure), onShownChange: setOpened};
   const bank = pickedBank(bankId);
   const dropHint = canDrop ? 'Drop here or browse' : undefined;
-  const readsAgain = isReading && step.files === files;
-  const readsOther = isReading && !readsAgain;
-  const again = {
-    busy: readsAgain,
-    busyLabel: reads,
-    locked: readsOther,
-    onClick: () => onFiles(files),
-  };
-  const other = {busy: readsOther, busyLabel: reads, locked: readsAgain, onClick: browse};
-  const instead = readsOther && (
-    <>
-      <LoaderCircle
-        aria-hidden
-        className='mb-2.5 size-6 icon-stroke text-action motion-safe:animate-spin'
-      />
-      <p className='text-nav-title text-ink'>{reads}</p>
-      <div className='mt-1'>
-        <FileWords files={step.files} />
-      </div>
-    </>
-  );
+  const again = step.files === files ? 'again' : 'other';
+  const running = isReading ? again : null;
+  const waiting =
+    running === 'other' ? {title: reads, detail: <FileWords files={step.files} />} : undefined;
 
   const problem = failure && (
     <ImportProblem
@@ -109,15 +92,16 @@ export function ChooseStep({
       files={files}
       refused={shown.refused ?? files.map(({name}) => name)}
       over={over}
-      instead={instead}
+      waiting={waiting}
       actions={
         <ProblemActions
           failure={failure}
           canRetry={files.length > 0}
           bankId={bankId}
-          again={again}
-          other={other}
-          locked={isReading}
+          running={running}
+          reads={reads}
+          onAgain={() => onFiles(files)}
+          onOther={browse}
           onMapColumns={onMapColumns}
           onTellUs={onTellUs}
         />
@@ -129,11 +113,13 @@ export function ChooseStep({
       icon={<FileCheck />}
       title={files.length === 1 ? 'Chosen file' : 'Chosen files'}
       over={over}
-      instead={instead}
+      waiting={waiting}
       actions={
         <>
-          <Button {...again}>Import</Button>
-          <ChooseAnother asText {...other} />
+          <Button {...readAction('again', running, reads)} onClick={() => onFiles(files)}>
+            Import
+          </Button>
+          <ChooseAnother asText {...readAction('other', running, reads)} onClick={browse} />
         </>
       }
     >
@@ -217,7 +203,14 @@ export function ChooseStep({
   );
 }
 
+type Read = 'again' | 'other';
 type ReadAction = Pick<ComponentProps<typeof Button>, 'busy' | 'busyLabel' | 'locked' | 'onClick'>;
+
+const readAction = (read: Read, running: Read | null, busyLabel: string) => ({
+  busy: running === read,
+  busyLabel,
+  locked: running !== null && running !== read,
+});
 
 function ChooseAnother({asText, ...action}: ReadAction & {asText: boolean}) {
   const words = 'Choose another file';
@@ -233,23 +226,26 @@ function ProblemActions({
   failure,
   canRetry,
   bankId,
-  again,
-  other,
-  locked,
+  running,
+  reads,
+  onAgain,
+  onOther,
   onMapColumns,
   onTellUs,
 }: {
   failure: ShownFailure;
   canRetry: boolean;
   bankId: PickedBankId;
-  again: ReadAction;
-  other: ReadAction;
-  locked: boolean;
+  running: Read | null;
+  reads: string;
+  onAgain: () => void;
+  onOther: () => void;
   onMapColumns: (failure: Refused) => void;
   onTellUs: () => void;
 }) {
   const refused = failure.kind === 'refused' ? failure : null;
   const mappable = canRetry && refused?.mapFile ? refused : null;
+  const locked = running !== null;
   return (
     <>
       {mappable && (
@@ -257,8 +253,12 @@ function ProblemActions({
           Work out the columns
         </Button>
       )}
-      {canRetry && !mappable && <Button {...again}>Try again</Button>}
-      <ChooseAnother asText={canRetry} {...other} />
+      {canRetry && !mappable && (
+        <Button {...readAction('again', running, reads)} onClick={onAgain}>
+          Try again
+        </Button>
+      )}
+      <ChooseAnother asText={canRetry} {...readAction('other', running, reads)} onClick={onOther} />
       {refused && (mappable || cannotReadBank(refused, bankId)) && (
         <Button variant='text' locked={locked} onClick={onTellUs}>
           Tell us your bank

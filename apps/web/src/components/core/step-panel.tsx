@@ -1,3 +1,4 @@
+import {LoaderCircle} from 'lucide-react';
 import type {ReactNode, Ref} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -11,7 +12,7 @@ export function StepPanel({
   actions,
   over = false,
   failed = false,
-  instead,
+  waiting,
   ref,
   children,
 }: {
@@ -23,7 +24,7 @@ export function StepPanel({
   actions: ReactNode;
   over?: boolean;
   failed?: boolean;
-  instead?: ReactNode;
+  waiting?: {title: string; detail: ReactNode};
   ref?: Ref<HTMLDivElement>;
   children?: ReactNode;
 }) {
@@ -36,7 +37,7 @@ export function StepPanel({
       className='min-h-drop-area rounded-field border border-rule bg-surface/55 p-5 font-text outline-none data-over:border-action'
     >
       <div className='grid grid-cols-1 *:col-start-1 *:row-start-1 *:min-w-0'>
-        <div className={cn(instead && 'invisible')}>
+        <div className={cn(waiting && 'invisible')}>
           <span
             aria-hidden
             className={cn(
@@ -55,7 +56,16 @@ export function StepPanel({
           )}
           {note && <p className='mt-1 text-detail text-ink-quiet tabular-nums'>{note}</p>}
         </div>
-        {instead && <div className='text-copy wrap-anywhere text-ink-quiet'>{instead}</div>}
+        {waiting && (
+          <div className='text-copy wrap-anywhere text-ink-quiet'>
+            <LoaderCircle
+              aria-hidden
+              className='mb-2.5 size-6 icon-stroke text-action motion-safe:animate-spin'
+            />
+            <p className='text-nav-title text-ink'>{waiting.title}</p>
+            <div className='mt-1'>{waiting.detail}</div>
+          </div>
+        )}
       </div>
       <div className='mt-4 flex flex-col items-center gap-1.25 text-balance *:text-center'>
         {actions}

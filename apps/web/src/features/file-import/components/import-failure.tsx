@@ -2,10 +2,10 @@ import {CloudOff, Columns3, FileX, WifiOff} from 'lucide-react';
 import {type ComponentProps, useEffect, useRef} from 'react';
 
 import {StepPanel} from '@/components/core/step-panel';
-import {FailedAt, describeFailure, failureKey} from '@/components/shared/load-failure';
+import {describeFailure} from '@/components/shared/load-failure';
 
 import {plural} from '../utils/import-format';
-import {type ShownFailure, problemWords} from '../utils/refusal-copy';
+import {type ShownFailure, failureMark, problemWords} from '../utils/refusal-copy';
 import {FileName} from './file-choice';
 import {FileWords} from './file-words';
 
@@ -18,15 +18,6 @@ function iconOf(failure: ShownFailure) {
   return describeFailure(failure.error).offline ? <WifiOff /> : <CloudOff />;
 }
 
-export function FailureMark({failure, code}: {failure: ShownFailure; code: string}) {
-  return (
-    <>
-      {`${code} · `}
-      <FailedAt key={failureKey(failure)} />
-    </>
-  );
-}
-
 export function ImportProblem({
   failure,
   files,
@@ -36,7 +27,7 @@ export function ImportProblem({
   failure: ShownFailure;
   files: readonly File[];
   refused: readonly string[];
-} & Pick<ComponentProps<typeof StepPanel>, 'over' | 'instead' | 'actions'>) {
+} & Pick<ComponentProps<typeof StepPanel>, 'over' | 'waiting' | 'actions'>) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!box.current!.matches(':focus-within')) box.current!.focus();
@@ -58,7 +49,7 @@ export function ImportProblem({
       tone={offersColumns(failure) ? 'action' : 'negative'}
       title={title}
       detail={named()}
-      note={code && <FailureMark failure={failure} code={code} />}
+      note={failureMark(failure, code)}
       {...panel}
     >
       {text}

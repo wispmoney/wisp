@@ -8,6 +8,7 @@ import type {
   BankImportError,
   BankImportLayout,
   BankImportLayoutError,
+  BankImportLayoutProposal,
   BankImportList,
   BankImportNeverSentRow,
   BankImportPreview,
@@ -426,6 +427,12 @@ export async function pickAnotherBank(sheet: Locator) {
   await sheet.getByRole('option', {name: 'Another bank'}).click();
   await expect(sheet.getByRole('heading', {name: 'Get your file from your bank'})).toBeVisible();
 }
+
+export const proposed =
+  (proposal: BankImportLayoutProposal, hold?: Promise<void>) => async (route: Route) => {
+    await hold;
+    await fulfillJson<BankImportLayoutProposal>(route, proposal, 201);
+  };
 
 export async function openImport(page: Page) {
   await sidebar(page).addData.click();

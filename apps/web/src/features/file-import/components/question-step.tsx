@@ -4,7 +4,7 @@ import {readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {AccountQuestions} from './account-questions';
-import {FileWords} from './file-words';
+import {ChosenFiles, FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
 import {ACCOUNT_QUESTION_TITLE, type ImportStep} from './use-file-import';
@@ -30,13 +30,16 @@ export function QuestionStep({
       art={<ImportBankMark large bank={pickedBank(bankId)} />}
       description={<FileWords files={step.files} />}
       body={
-        <AccountQuestions
-          code={step.code}
-          questions={step.questions}
-          answers={answers}
-          busy={isReading}
-          onAnswer={(key, value) => onAnswers({...answers, [key]: value})}
-        />
+        <>
+          <AccountQuestions
+            code={step.code}
+            questions={step.questions}
+            answers={answers}
+            busy={isReading}
+            onAnswer={(key, value) => onAnswers({...answers, [key]: value})}
+          />
+          <ChosenFiles files={step.files} />
+        </>
       }
       foot={
         <Button

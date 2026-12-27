@@ -1,6 +1,6 @@
 import type {BankImportPreviewCounts} from '@wisp/contracts';
 
-import {formatCount, plural} from './import-format';
+import {formatCount, plural, possibleDuplicates} from './import-format';
 
 const LABELS = [
   ['rowsAdded', 'New'],
@@ -16,11 +16,13 @@ export const totalIn = (counts: BankImportPreviewCounts) =>
   LABELS.reduce((total, [field]) => total + counts[field], 0);
 
 export function countWords(counts: BankImportPreviewCounts) {
-  const shown = countsIn(counts);
-  if (shown.length < 2) return plural(totalIn(counts), 'transaction');
-  return shown
-    .map(({label, count}) => `${formatCount(count)} ${label[0].toLowerCase()}${label.slice(1)}`)
-    .join(' · ');
+  if (countsIn(counts).length < 2) return plural(totalIn(counts), 'transaction');
+  return LABELS.flatMap(([field, label]) => {
+    const count = counts[field];
+    if (count === 0) return [];
+    if (field === 'rowsDoubtful') return possibleDuplicates(count);
+    return `${formatCount(count)} ${label[0].toLowerCase()}${label.slice(1)}`;
+  }).join(' · ');
 }
 
 export const hasNothingNew = (counts: BankImportPreviewCounts) =>

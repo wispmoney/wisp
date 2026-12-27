@@ -605,13 +605,13 @@ function FileParts() {
               The connection was lost. Try again in a moment.
             </StepPanel>
           </div>
-          <div data-sample='step-panel-instead'>
+          <div data-sample='step-panel-waiting'>
             <StepPanel
               failed
               icon={<CloudOff />}
               tone='negative'
               title="Couldn't import this file"
-              instead={<p className='text-nav-title text-ink'>Reading your file</p>}
+              waiting={{title: 'Reading your file', detail: 'other-statement.csv'}}
               actions={
                 <Button busy busyLabel='Reading your file'>
                   Choose another file

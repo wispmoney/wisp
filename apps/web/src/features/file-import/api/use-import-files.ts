@@ -1,10 +1,11 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankImportSummary} from '@wisp/contracts';
 
-import {HttpError, NetworkError, SessionChangedError, api, errorCode} from '@/utils/api';
+import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
 
 import {isApiServerError} from '../utils/import-availability';
 import type {PickedBankId} from '../utils/picked-bank';
+import {isRefusedByWisp} from '../utils/refusal-copy';
 import {invalidateAfterImportChange, storeImportSummary} from './use-bank-imports';
 
 export type ImportFilesRequest = {
@@ -38,13 +39,8 @@ function isReplyLost(error: unknown) {
   );
 }
 
-const saysItIsNotSaved = (error: unknown) =>
-  error instanceof SessionChangedError ||
-  (error instanceof HttpError &&
-    !(error instanceof NetworkError) &&
-    error.status < 500 &&
-    error.status !== 429 &&
-    !errorCode(error, ['account_busy', 'import_busy']));
+const settlesIt = (error: unknown) =>
+  error instanceof SessionChangedError || isAuthError(error) || isRefusedByWisp(error);
 
 async function sendImport({importId, mayHaveArrived = false, ...request}: ImportRequest) {
   const form = dropForm(request);
@@ -57,7 +53,7 @@ async function sendImport({importId, mayHaveArrived = false, ...request}: Import
       return send();
     });
   } catch (error) {
-    if (!mayHaveArrived || saysItIsNotSaved(error)) throw error;
+    if (!mayHaveArrived || settlesIt(error)) throw error;
     throw new LostImportError(error);
   }
 }
