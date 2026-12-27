@@ -28,6 +28,7 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
+  stateLines,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -674,7 +675,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       ];
       expect(detail.y).toBeGreaterThanOrEqual(amount.y + amount.height);
       const total = check.totals.getByText('-€987,654,321.00', {exact: true}).last();
-      expect(await total.evaluate((text) => text.getClientRects().length)).toBe(1);
+      expect(await stateLines(total)).toHaveLength(1);
     });
     await expect(check.confirm).toBeInViewport();
     expect((await boxOf(check.confirm)).height).toBeGreaterThanOrEqual(44);
