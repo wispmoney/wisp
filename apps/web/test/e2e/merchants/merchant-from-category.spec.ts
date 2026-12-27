@@ -168,6 +168,22 @@ for (const width of [390, 1280]) {
   });
 }
 
+test('Back to a list that starts over after a reload keeps the place, with the focus on a transaction in sight', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 700});
+  const details = await openByLink(page);
+  await wheelTo(details.root, details.rows.nth(19));
+  await details.rows.nth(17).click();
+  await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
+  await page.reload();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goBack();
+  const focused = details.rows.and(page.locator(':focus'));
+  await expect(focused).toHaveCount(1);
+  await expect(focused).toBeInViewport();
+});
+
 test('a press outside and a swipe down close the merchant’s sheet', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   const {row, details} = await openRow(page);

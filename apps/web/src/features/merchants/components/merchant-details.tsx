@@ -57,11 +57,16 @@ export function MerchantDetails({
   const accepted = useFiguresCurrencyAccepted();
   const merchant = query.data && accepted(query.data.baseCurrency) ? query.data : undefined;
   const place = useMerchantPlace(onPressTransaction ? undefined : id);
-  const periods = useMerchantPeriods(id, merchant, place?.interval);
+  const periods = useMerchantPeriods(id, merchant, place);
   const payments = usePanelPayments(useGetMerchantTransactions(id), place?.listed);
   const main = useKnownCurrency();
   const {root, leave} = useLeaveMerchant(
-    {id, listed: Math.max(FIRST_PANEL_ROWS, payments.listed.length), interval: periods.interval},
+    {
+      id,
+      listed: Math.max(FIRST_PANEL_ROWS, payments.listed.length),
+      interval: periods.interval,
+      picked: periods.pickedStart,
+    },
     place,
     merchant !== undefined &&
       (payments.listed.length > 0 || payments.failure !== undefined) &&

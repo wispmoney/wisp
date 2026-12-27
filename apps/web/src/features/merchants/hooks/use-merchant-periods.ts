@@ -18,10 +18,10 @@ import {
 export function useMerchantPeriods(
   id: string,
   merchant: MerchantGroup | undefined,
-  first: MerchantInterval = 'month',
+  first: {interval: MerchantInterval; picked: string | null} = {interval: 'month', picked: null},
 ) {
-  const [interval, setInterval] = useState(first);
-  const [pickedStart, setPickedStart] = useState<string | null>(null);
+  const [interval, setInterval] = useState(first.interval);
+  const [pickedStart, setPickedStart] = useState(first.picked);
   const today = useLocalDate();
   const wide = useWide();
   const accepted = useFiguresCurrencyAccepted();
@@ -38,6 +38,7 @@ export function useMerchantPeriods(
     isShown,
     interval,
     count,
+    pickedStart,
     bars,
     failure,
     isEmpty: periods?.every((period) => period.count === 0) ?? false,
