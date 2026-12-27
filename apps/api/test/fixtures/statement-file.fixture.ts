@@ -195,6 +195,26 @@ export function createZip(entries: ZipEntry[]): Buffer {
 	return Buffer.concat([...locals, directory, end]);
 }
 
+// OFX: the period (`DTEND`) and the day of the ledger balance (`DTASOF`) are stated apart.
+export function ofx(
+	iban: string,
+	{payments, through, balanceOn}: {payments: readonly string[]; through?: string; balanceOn: string},
+): Buffer {
+	const day = (date: string) => date.replaceAll('-', '');
+	const rows = payments.map(
+		(date, index) =>
+			`<STMTTRN><TRNTYPE>POS</TRNTYPE><DTPOSTED>${day(date)}</DTPOSTED><TRNAMT>-7.00</TRNAMT><FITID>EX-${index}</FITID><NAME>Example Shop</NAME></STMTTRN>`,
+	);
+	const period = through ? `<DTEND>${day(through)}</DTEND>` : '';
+	return Buffer.from(
+		`<?xml version="1.0" encoding="UTF-8"?><?OFX OFXHEADER="200" VERSION="220"?><OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>
+<CURDEF>EUR</CURDEF><BANKACCTFROM><BANKID>000000000</BANKID><ACCTID>${iban}</ACCTID></BANKACCTFROM>
+<BANKTRANLIST>${period}${rows.join('')}</BANKTRANLIST>
+<LEDGERBAL><BALAMT>520.00</BALAMT><DTASOF>${day(balanceOn)}</DTASOF></LEDGERBAL>
+</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`,
+	);
+}
+
 export type Stated = {
 	opens?: [day: string, amount: string];
 	closes?: [day: string, amount: string];

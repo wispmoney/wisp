@@ -128,6 +128,8 @@ export class TestDataService {
 						input,
 						transactionIds: await listedOrder(write, ownerId, recorded.change.writtenIds, rows.length),
 					});
+					if (input.syncCoveredFrom)
+						await storeByEarlierSync(write, ownerId, recorded.change.writtenIds, input.syncCoveredFrom);
 				}
 				const change: DerivedDataChange = {kind: 'sync-write', writtenIds, formerCounterpartIds};
 				return {accounts: created, change};
@@ -529,6 +531,23 @@ async function listedOrder(
 		.orderBy('row.createdAt', 'DESC')
 		.getMany();
 	return rows.map(({id}) => id);
+}
+
+// apps/api/docs/e2e-and-seeding.md, "Web E2E against this API": rows booked before the covered days came with an earlier sync, on the day they were booked.
+async function storeByEarlierSync(
+	{manager}: AccountHistoryWrite,
+	ownerId: Account['id'],
+	writtenIds: readonly string[],
+	syncCoveredFrom: string,
+): Promise<void> {
+	await manager
+		.createQueryBuilder()
+		.update(BankTransaction)
+		.set({createdAt: () => `"createdAt" - (now()::date - "bookingDate") * interval '1 day'`})
+		.whereInIds([...writtenIds])
+		.andWhere('"bookingDate" < :syncCoveredFrom', {syncCoveredFrom})
+		.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+		.execute();
 }
 
 function definedValues<T extends Record<string, unknown>>(values: T): {[K in keyof T]?: Exclude<T[K], undefined>} {
