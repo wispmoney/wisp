@@ -168,7 +168,7 @@ test.describe('a password change that fails', () => {
 
     const release = await holdRequests(page, '**/auth/change-password');
     try {
-      await securitySettings(page).confirmPassword.click();
+      await form.getByRole('button', {name: 'Try again', exact: true}).click();
       await settingsDialog(page).closeForm.click();
       await expect(form).toBeHidden();
     } finally {

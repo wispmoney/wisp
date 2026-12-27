@@ -14,6 +14,7 @@ export const useDeleteAccount = () => {
   const isPending = useIsMutating({mutationKey: DELETE_ACCOUNT_KEY}) > 0;
   const {mutateAsync: deleteAccount} = useMutation<void, HttpError, AccountDeleteRequest>({
     mutationKey: DELETE_ACCOUNT_KEY,
+    gcTime: 0,
     mutationFn: async (dto) => {
       await api.delete('/accounts/me', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,

@@ -1,14 +1,13 @@
 import type {Session} from '@wisp/contracts';
-import {type ReactNode, useEffect, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useRef} from 'react';
 
 import {Dialog} from '@/components/core/dialog';
-import {notice} from '@/components/core/notice';
 import {PropertyRow} from '@/components/core/property-row';
 import {useIsOnline} from '@/hooks/use-connection';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {useLogOut} from '@/hooks/use-logout';
 import {isReportedElsewhere} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
-import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 import {useRevokeAllSessions} from '../../api/use-revoke-all-sessions';
 import {useRevokeSession} from '../../api/use-revoke-session';
@@ -85,7 +84,7 @@ export function LogOutDialog({
 }) {
   const online = useIsOnline();
   const {title, detail, facts, confirm, busy, failed, run} = useQuestion(leaving);
-  const [failure, setFailure] = useState<{key: string; text: string}>();
+  const {inPlace, giveWay, trackShown, attempt} = useFailureReport(failed);
   const key = keyOf(leaving);
   const shown = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -94,29 +93,27 @@ export function LogOutDialog({
       shown.current = undefined;
     };
   }, [key, open]);
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    setFailure(undefined);
-  }
 
+  const close = () => {
+    giveWay();
+    onClose();
+  };
   const leave = async () => {
-    setFailure(undefined);
+    trackShown(true);
+    const report = attempt();
     try {
       await run();
-      if (shown.current === key) onClose();
+      if (shown.current === key) close();
     } catch (error) {
-      if (isReportedElsewhere(error)) return;
-      if (shown.current === key) setFailure({key, text: saveFailureText(error, failed)});
-      else notice.failure(failed);
+      trackShown(shown.current === key);
+      if (!isReportedElsewhere(error)) report(error);
     }
   };
-  const [first, ...rest] = saveFailureTexts(failed);
   return (
     <Dialog
       negative
       open={open}
-      onOpenChange={(next) => !next && onClose()}
+      onOpenChange={(next) => !next && close()}
       title={title}
       detail={detail}
       confirm={confirm}
@@ -124,7 +121,7 @@ export function LogOutDialog({
       busy={busy}
       busyLabel='Logging out…'
       cancelWhileBusy='Close'
-      failure={{text: failure?.key === key ? failure.text : undefined, room: [first, ...rest]}}
+      failure={inPlace}
       onConfirm={() => void leave()}
       returnTo={returnTo}
     >

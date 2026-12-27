@@ -38,6 +38,7 @@ export const useStartDataExport = () => {
   const {mutateAsync: startExport} = useMutation({
     ...writes,
     mutationKey: START_EXPORT_KEY,
+    gcTime: 0,
     mutationFn: (dto: DataExportCreateRequest) =>
       api.post<DataExport>('/data-exports', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,

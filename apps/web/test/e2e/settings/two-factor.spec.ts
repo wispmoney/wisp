@@ -119,7 +119,7 @@ test.describe('Settings: two-factor authentication', () => {
     expect(await countAfterToasts(page, page.getByText(setupFailure))).toBe(1);
     await page.unroute('**/auth/two-factor/setup');
     const releaseSetup = await holdRequests(page, '**/auth/two-factor/setup');
-    await setup.getByRole('button', {name: 'Continue', exact: true}).click();
+    await setup.getByRole('button', {name: 'Try again', exact: true}).click();
     try {
       await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');
       await expect(setup.getByRole('button', {name: 'Cancel', exact: true})).toBeDisabled();
@@ -202,13 +202,13 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(
       'This setup expired. Start again to get a new QR code.',
     );
-    await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
+    await setup.getByRole('button', {name: 'Try again', exact: true}).click();
     const failure = "Couldn't turn on two-factor authentication. Try again.";
     await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
     await page.unroute('**/auth/two-factor/enable');
     const release = await holdRequests(page, '**/auth/two-factor/enable');
-    await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
+    await setup.getByRole('button', {name: 'Try again', exact: true}).click();
     try {
       await expect(setup.getByRole('button', {name: 'Turning on…'})).toBeDisabled();
       await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');

@@ -180,3 +180,27 @@ test('a rate-limited device list says how long to wait, loads on Try again, and 
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   await expect(securitySettings(page).devices).toHaveCount(2);
 });
+
+test('offline, the devices stay listed, and logging one out and changing the password are off and say why', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/settings/security');
+  const security = securitySettings(page);
+  await expect(security.devices).toHaveCount(2);
+  await context.setOffline(true);
+  await security.otherDevices.getByRole('button', {name: /^Log out /}).click();
+  await expect(
+    deviceConfirmation(page).getByRole('button', {name: 'Offline · Connect to log out'}),
+  ).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(deviceConfirmation(page)).toBeHidden();
+  await security.changePassword.click();
+  await expect(
+    security.passwordForm.getByRole('button', {name: 'Offline · Connect to save'}),
+  ).toBeDisabled();
+  await expect(security.devices).toHaveCount(2);
+
+  await context.setOffline(false);
+  await expect(security.confirmPassword).toBeEnabled();
+});

@@ -350,6 +350,8 @@ test('an export that fails to start after Settings was left says so in a toast',
     await dialog.getByRole('button', {name: 'Export', exact: true}).click();
     await expect(dialog.getByRole('button', {name: 'Starting export…'})).toBeDisabled();
     await page.goBack();
+    await expect(dialog).toBeHidden();
+    await page.goBack();
     await page.goBack();
     await expect(settingsDialog(page).root).toHaveCount(0);
   } finally {

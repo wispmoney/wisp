@@ -73,7 +73,7 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await sendAndLose(page, form, 'Turn on', `${API_URL}/auth/two-factor/enable`, 'POST');
 
   const isOn = `${AUTH_ERROR_MESSAGES.two_factor_already_on} Without backup codes, turn it off, then on again.`;
-  await button(form, 'Turn on').click();
+  await button(form, 'Try again').click();
   await expect(reason(form)).toHaveText(isOn);
   await button(form, 'Cancel').click();
   await expect(form).toBeHidden();

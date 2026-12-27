@@ -20,6 +20,7 @@ export const useChangePassword = () => {
   const {mutateAsync: changePassword} = useMutation({
     ...writes,
     mutationKey: CHANGE_PASSWORD_KEY,
+    gcTime: 0,
     meta: {savesChange: true},
     mutationFn: async (dto: PasswordChangeRequest) => {
       await api.post('/auth/change-password', dto, {

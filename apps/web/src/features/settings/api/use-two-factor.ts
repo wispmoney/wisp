@@ -27,6 +27,7 @@ const useStoreTwoFactor = (twoFactorEnabled: boolean) => {
 
 export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) =>
   useMutation<void, HttpError, TwoFactorSetupRequest>({
+    gcTime: 0,
     mutationFn: handOverOutsideCache(
       (dto: TwoFactorSetupRequest) =>
         api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
@@ -54,6 +55,7 @@ export const useDisableTwoFactor = () => {
   const writes = useStoreTwoFactor(false);
   return useMutation({
     ...writes,
+    gcTime: 0,
     meta: {savesChange: true},
     mutationFn: async (dto: TwoFactorDisableRequest) => {
       await api.post('/auth/two-factor/disable', dto, {

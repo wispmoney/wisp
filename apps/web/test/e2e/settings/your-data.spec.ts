@@ -105,7 +105,9 @@ test.describe('Your data', () => {
 
     const exported = page.getByRole('region', {name: 'Export', exact: true});
     const start = exported.getByRole('button', {name: 'Export all data'});
-    await expect(exported.getByText('A copy of everything in your account')).toBeVisible();
+    await expect(exported.getByRole('status')).toHaveText(
+      'A copy of everything in your account, to keep or to take elsewhere.',
+    );
     const {height} = await boxOf(exported);
     await start.click();
     const dialog = page.getByRole('dialog', {name: 'Export all data'});
@@ -128,7 +130,9 @@ test.describe('Your data', () => {
     } finally {
       release();
     }
-    await expect(exported.getByText('Your file is ready')).toBeVisible({timeout: 15_000});
+    await expect(exported.getByRole('status')).toContainText('Your file is ready', {
+      timeout: 15_000,
+    });
     await expect(start).toBeEnabled();
     expect((await boxOf(exported)).height).toBe(height);
     expect(await pageScrollsSideways(page)).toBe(false);
