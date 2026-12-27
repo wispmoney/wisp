@@ -142,7 +142,7 @@ test('on the last day of January, the 30 days reach the first of March', () => {
   expect(EXPENSE).toMatchObject({totalCents: 4_000});
 });
 
-test('on 1 March, a bill late since February counts for March and today’s bill is in the 30 days', () => {
+test('on 1 March, a bill late since February stays late, and today’s bill is in the 30 days', () => {
   const {EXPENSE, firstDay} = answersOn('2027-03-01', [
     {name: 'Loan', late: ['2027-02-28'], due: ['2027-03-31'], next: ['2027-04-30']},
     {name: 'Rent', due: ['2027-03-01'], next: ['2027-04-01']},

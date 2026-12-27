@@ -1,7 +1,6 @@
 import {Menu as BaseMenu} from '@base-ui/react/menu';
 import {Check, ChevronRight} from 'lucide-react';
 import {
-  type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
@@ -23,11 +22,10 @@ import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
 import {StepMovement} from './step-movement';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
-import {useStepFocus} from './use-step-focus';
 import {useWide} from './use-wide';
 
-type InSheet = {close: () => void};
-const SheetMenu = createContext<InSheet | null>(null);
+type InLayer = {close: () => void};
+const LayerMenu = createContext<InLayer | null>(null);
 type Radio = {value: string; onValueChange: (value: string) => void};
 const RadioContext = createContext<Radio | null>(null);
 
@@ -41,8 +39,6 @@ const CHECKED = 'text-action';
 const EXPLAINED = 'py-1.5 text-ink-quiet disabled:opacity-100 data-disabled:opacity-100';
 const CHECK = <Check aria-hidden className='ml-auto size-check' />;
 
-const STEPS_BACK = ['escape-key', 'outside-press'];
-
 type MenuProps = {
   title: string;
   trigger: ReactElement<{onClick?: (event: MouseEvent<HTMLElement>) => void}>;
@@ -54,6 +50,7 @@ type MenuProps = {
 
 export function Menu({title, trigger, open: shown, onOpenChange, step, children}: MenuProps) {
   const wide = useWide();
+  const isLayer = !wide || step !== undefined;
   const [ownOpen, setOwnOpen] = useState(false);
   const open = shown ?? ownOpen;
   const setOpen = (next: boolean) => {
@@ -63,29 +60,9 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const titleId = useId();
   const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
-  const {side, whole, gap, onParts} = usePopupPlace(open && wide, triggerNode, 'bottom');
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const [body, setBody] = useState<HTMLElement | null>(null);
-  const shownTitle = step?.title ?? title;
-  useStepFocus(open && wide, shownTitle, titleRef, body);
+  const {side, whole, gap, onParts} = usePopupPlace(open && !isLayer, triggerNode, 'bottom');
 
-  const steppedBackOnPress = useRef(false);
-  const change = (next: boolean, details: BaseMenu.Root.ChangeEventDetails) => {
-    const {reason, event} = details;
-    // Base UI: one mouse press outside a menu asks to close it at pointerdown and again at mousedown.
-    const isSamePress = event.type === 'mousedown' && steppedBackOnPress.current;
-    steppedBackOnPress.current = false;
-    if (isSamePress) {
-      details.cancel();
-      event.preventDefault();
-    } else if (step && STEPS_BACK.includes(reason)) {
-      details.cancel();
-      steppedBackOnPress.current = event.type === 'pointerdown';
-      step.onBack();
-    } else setOpen(next);
-  };
-
-  if (!wide)
+  if (isLayer)
     return (
       <>
         {cloneElement(trigger, {
@@ -99,16 +76,18 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
         } as object)}
         <Layer
           open={open}
-          title={shownTitle}
+          title={step?.title ?? title}
           opener={opener}
           onClose={() => setOpen(false)}
           onBack={step?.onBack}
         >
-          <StepMovement step={shownTitle} place={step ? 1 : 0}>
+          <StepMovement step={step?.title ?? title} place={step ? 1 : 0}>
             {step ? (
               step.content(() => setOpen(false))
             ) : (
-              <SheetMenu value={{close: () => setOpen(false)}}>{children}</SheetMenu>
+              <LayerMenu value={{close: () => setOpen(false)}}>
+                <OptionKeys>{children}</OptionKeys>
+              </LayerMenu>
             )}
           </StepMovement>
         </Layer>
@@ -116,7 +95,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
     );
 
   return (
-    <BaseMenu.Root open={open} onOpenChange={(...asked) => ignoresNotices(change)(...asked)}>
+    <BaseMenu.Root open={open} onOpenChange={ignoresNotices((next) => setOpen(next))}>
       <BaseMenu.Trigger ref={setTriggerNode} render={trigger} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner
@@ -129,7 +108,6 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
         >
           <BaseMenu.Popup
             ref={marksLayerOpen}
-            {...(step && {role: 'dialog'})}
             aria-labelledby={titleId}
             data-layer='menu'
             className={POPOVER_FRAME}
@@ -137,21 +115,16 @@ export function Menu({title, trigger, open: shown, onOpenChange, step, children}
             <PopupContent whole={whole} onParts={onParts} className='whole:-mx-4.5 whole:px-4.5'>
               <LayerHeader
                 presentation='popover'
-                title={shownTitle}
-                titleRef={titleRef}
+                title={title}
                 titleId={titleId}
-                inMenu
-                onBack={step?.onBack}
+                decorative
                 onClose={() => setOpen(false)}
               />
               <div
-                ref={setBody}
                 data-popup-body
                 className='-mx-bleed under-lid min-h-0 flex-1 scroll-pt-(--under-lid) overflow-auto overscroll-contain rounded-focus px-bleed lid-room pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
               >
-                <StepMovement step={shownTitle} place={step ? 1 : 0}>
-                  {step ? step.content(() => setOpen(false)) : children}
-                </StepMovement>
+                {children}
               </div>
             </PopupContent>
           </BaseMenu.Popup>
@@ -180,7 +153,7 @@ export function MenuItem({
   opensStep = false,
   children,
 }: MenuItemProps) {
-  const sheet = use(SheetMenu);
+  const layerMenu = use(LayerMenu);
   const content = (
     <>
       {icon}
@@ -193,15 +166,9 @@ export function MenuItem({
         children
       )}
       {value && <span className='ml-auto text-right text-detail text-ink-quiet'>{value}</span>}
-      {opensStep && (
-        <ChevronRight
-          aria-hidden
-          className={cn('-ml-1 size-4 text-ink-quiet', !value && 'ml-auto')}
-        />
-      )}
     </>
   );
-  if (sheet)
+  if (layerMenu)
     return (
       <button
         type='button'
@@ -209,11 +176,17 @@ export function MenuItem({
         data-option
         className={cn(OPTION, reason && EXPLAINED)}
         onClick={() => {
-          if (!opensStep) sheet.close();
+          if (!opensStep) layerMenu.close();
           onSelect();
         }}
       >
         {content}
+        {opensStep && (
+          <ChevronRight
+            aria-hidden
+            className={cn('-ml-1 size-4 text-ink-quiet', !value && 'ml-auto')}
+          />
+        )}
       </button>
     );
   return (
@@ -222,7 +195,6 @@ export function MenuItem({
       nativeButton
       disabled={disabled || reason !== undefined}
       data-option
-      closeOnClick={!opensStep}
       className={cn(OPTION, reason && EXPLAINED)}
       onClick={onSelect}
     >
@@ -232,14 +204,14 @@ export function MenuItem({
 }
 
 export function MenuGroup({label, children}: {label: string; children: ReactNode}) {
-  const sheet = use(SheetMenu);
+  const layerMenu = use(LayerMenu);
   const labelId = useId();
   const heading = (
     <span id={labelId} className='mt-4.5 mb-2.25 block font-text text-group text-ink-quiet'>
       {label}
     </span>
   );
-  if (sheet)
+  if (layerMenu)
     return (
       <div role='group' aria-labelledby={labelId}>
         {heading}
@@ -259,13 +231,29 @@ export const MenuDivider = () => <div role='separator' className='my-1.5 border-
 const CHOSEN = '[aria-checked="true"], [aria-pressed="true"]';
 const KEY_STEPS: Partial<Record<string, (at: number, count: number) => number>> = {
   ArrowDown: (at, count) => (at + 1) % count,
-  ArrowUp: (at, count) => (at - 1 + count) % count,
+  ArrowUp: (at, count) => (Math.max(at, 0) - 1 + count) % count,
   Home: () => 0,
   End: (_, count) => count - 1,
 };
 
+function OptionKeys({children}: {children: ReactNode}) {
+  const options = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const layer = options.current!.closest<HTMLElement>('[data-layer]')!;
+    const move = (event: KeyboardEvent) => {
+      const step = KEY_STEPS[event.key];
+      const all = [...options.current!.querySelectorAll<HTMLElement>('[data-option]:enabled')];
+      if (!step || all.length === 0) return;
+      event.preventDefault();
+      all[step(all.indexOf(event.target as HTMLElement), all.length)].focus();
+    };
+    layer.addEventListener('keydown', move);
+    return () => layer.removeEventListener('keydown', move);
+  }, []);
+  return <div ref={options}>{children}</div>;
+}
+
 export function MenuStartsAtChosen({children}: {children: ReactNode}) {
-  const inSheet = use(SheetMenu) !== null;
   const options = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const layer = options.current!.closest('[data-layer]')!;
@@ -275,25 +263,14 @@ export function MenuStartsAtChosen({children}: {children: ReactNode}) {
     layer.addEventListener('focusin', afterFirstFocus, {once: true});
     return () => layer.removeEventListener('focusin', afterFirstFocus);
   }, []);
-  const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = KEY_STEPS[event.key];
-    if (!step) return;
-    event.preventDefault();
-    const all = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-option]')];
-    all[step(all.indexOf(event.target as HTMLElement), all.length)].focus();
-  };
-  return (
-    <div ref={options} onKeyDown={inSheet ? move : undefined}>
-      {children}
-    </div>
-  );
+  return <div ref={options}>{children}</div>;
 }
 
 export function MenuRadioGroup({value, onValueChange, children}: Radio & {children: ReactNode}) {
-  const sheet = use(SheetMenu);
+  const layerMenu = use(LayerMenu);
   return (
     <RadioContext value={{value, onValueChange}}>
-      {sheet ? (
+      {layerMenu ? (
         children
       ) : (
         <BaseMenu.RadioGroup value={value} onValueChange={(next: string) => onValueChange(next)}>
@@ -305,10 +282,10 @@ export function MenuRadioGroup({value, onValueChange, children}: Radio & {childr
 }
 
 export function MenuRadioItem({value, children}: {value: string; children: ReactNode}) {
-  const sheet = use(SheetMenu);
+  const layerMenu = use(LayerMenu);
   const radio = use(RadioContext)!;
   const checked = radio.value === value;
-  if (sheet)
+  if (layerMenu)
     return (
       <button
         type='button'
@@ -316,7 +293,7 @@ export function MenuRadioItem({value, children}: {value: string; children: React
         data-option
         className={cn(OPTION, checked && CHECKED)}
         onClick={() => {
-          sheet.close();
+          layerMenu.close();
           radio.onValueChange(value);
         }}
       >

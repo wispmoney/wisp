@@ -258,7 +258,7 @@ test('a chosen merchant that is gone leaves the others to choose from', async ({
 });
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const)
-  test(`with motion set to ${reducedMotion}, Sort by opens inside the three-dots menu in its place, Back, Escape and a press outside return to its row, and the button closes it`, async ({
+  test(`with motion set to ${reducedMotion}, a double click on Sort by only opens it inside the three-dots menu in its place, Back, Escape and a press outside return to its row, and the button closes it`, async ({
     page,
     bankData,
   }) => {
@@ -273,24 +273,22 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const)
       const {x, y, width} = await boxOf(layer);
       return {top: y, right: x + width};
     };
+    const button = await boxOf(sort.more);
     await sort.more.click();
     const before = await place(menu);
-    await sort.item.click();
+    await sort.item.dblclick();
     const movement = await sort.root
       .locator('[data-step]')
       .evaluate((step) => getComputedStyle(step).animationName);
     expect(movement).toBe({'no-preference': 'enter', reduce: 'none'}[reducedMotion]);
     await expect(sort.heading).toBeFocused();
-    expect(await place(sort.root)).toEqual(before);
+    expect(layoutShifts(before, await place(sort.root))).toEqual([]);
     await back.click();
     await expect(sort.item).toBeFocused();
-    expect(await place(menu)).toEqual(before);
+    expect(layoutShifts(before, await place(menu))).toEqual([]);
 
     await page.keyboard.press('Enter');
     await expect(sort.heading).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(sort.root.getByRole('button', {name: 'Close', exact: true})).toBeFocused();
-    await page.keyboard.press('Tab');
     await page.keyboard.press('Escape');
     await expect(sort.item).toBeFocused();
     await page.keyboard.press('Escape');
@@ -303,12 +301,46 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const)
     await expect(sort.item).toBeFocused();
     await sort.item.click();
     await animationsSettled(sort.root);
-    const {x, y} = await boxOf(sort.more);
-    await page.mouse.click(x + 5, y + 5);
+    await page.mouse.click(button.x + 5, button.y + 5);
     await expect(sort.root).toBeHidden();
     await expect(menu).toBeHidden();
     await expect(page).not.toHaveURL(/transactionId=|sort/);
   });
+
+test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by reaches Back, Tab stays inside, and a narrower window keeps the way back', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  await openHistory(page, {width: 1440, height: 844});
+  const sort = sortMenu(page);
+  const {menu, select, exportView} = transactionsMenu(page);
+  const back = sort.root.getByRole('button', {name: 'Back', exact: true});
+  const close = sort.root.getByRole('button', {name: 'Close', exact: true});
+  await sort.more.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('heading')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(sort.item).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(select).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(exportView).toBeFocused();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await expect(sort.heading).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await sort.orders.last().focus();
+  await page.keyboard.press('Tab');
+  await expect(back).toBeFocused();
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(sort.root).toHaveAttribute('data-layer', 'sheet');
+  await back.click();
+  await expect(sort.item).toBeFocused();
+});
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
@@ -340,11 +372,11 @@ test.describe('on a phone', () => {
     await expect(sort.picked).toHaveText('Newest first');
     await back.tap();
     await sort.item.tap();
-    await sort.order('Oldest first').tap();
+    await sort.order('Largest in first').tap();
     await expect(sort.root).toBeHidden();
     await expect(sort.more).toBeFocused();
-    await expect(transactionList(page).chips).toHaveText(['Oldest first']);
+    await expect(transactionList(page).chips).toHaveText(['Largest in first']);
     await sort.more.tap();
-    await expect(sort.item).toHaveAccessibleName('Sort by Oldest first');
+    await expect(sort.item).toHaveAccessibleName('Sort by Largest in first');
   });
 });

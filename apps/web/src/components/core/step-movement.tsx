@@ -1,4 +1,11 @@
-import {type ReactNode, useCallback, useLayoutEffect, useRef, useState} from 'react';
+import {
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {cn} from '@/utils/cn';
 import {scrollerOf} from '@/utils/scroller-of';
@@ -10,6 +17,8 @@ type StepMovementProps = {
   className?: string;
   children: ReactNode;
 };
+
+const SAME_SPOT = 20;
 
 const MOVES_IN = {
   on: 'motion-safe:slide-in-from-right-3',
@@ -55,11 +64,29 @@ export function StepMovement({
     if (way === 'back' || !placesItself) endRunningScroll(scroller);
     scroller.scrollTop = tops.current.get(step) ?? 0;
   }, [step, way, placesItself]);
+  const lastPress = useRef<{step: string; x: number; y: number} | null>(null);
+  const isEarly = ({detail, clientX, clientY, currentTarget}: MouseEvent<HTMLElement>) => {
+    if (!way || detail === 0) return false;
+    const {step: pressedStep, x, y} = lastPress.current ?? {step, x: 0, y: 0};
+    const isSecondOfDouble =
+      detail > 1 && pressedStep !== step && Math.hypot(clientX - x, clientY - y) < SAME_SPOT;
+    const isArriving = currentTarget.getAnimations().some((one) => one instanceof CSSAnimation);
+    return isSecondOfDouble || isArriving;
+  };
+  const ignoreEarlyPress = (event: MouseEvent<HTMLElement>) => {
+    if (isEarly(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+    } else if (event.type === 'click')
+      lastPress.current = {step, x: event.clientX, y: event.clientY};
+  };
   return (
     <div
       key={step}
       ref={placed}
       data-step
+      onMouseDownCapture={ignoreEarlyPress}
+      onClickCapture={ignoreEarlyPress}
       className={cn(
         way && [
           'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in',

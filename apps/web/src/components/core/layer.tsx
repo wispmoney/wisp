@@ -23,7 +23,6 @@ import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
-import {useStepFocus} from './use-step-focus';
 import {useWide} from './use-wide';
 
 type Presentation = 'sheet' | 'popover' | 'panel' | 'dialog';
@@ -54,6 +53,8 @@ const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
 
 type ChangeDetails = {reason: string; event: Event; cancel: () => void};
+
+const STEP_OPENER = 'button, a, input, [role="option"]';
 
 const openPanels: HTMLElement[] = [];
 
@@ -111,7 +112,7 @@ type HeaderProps = {
   title: string;
   titleRef?: RefObject<HTMLHeadingElement | null>;
   titleId?: string;
-  inMenu?: boolean;
+  decorative?: boolean;
   onBack?: () => void;
   onClose: () => void;
   action?: ReactNode;
@@ -122,13 +123,12 @@ export function LayerHeader({
   title,
   titleRef,
   titleId,
-  inMenu = false,
+  decorative = false,
   onBack,
   onClose,
   action,
 }: HeaderProps) {
   const centred = presentation !== 'panel';
-  const decorative = inMenu && !onBack;
   const close = (
     <IconButton
       variant='soft'
@@ -173,7 +173,7 @@ export function LayerHeader({
           {action}
         </span>
       )}
-      {presentation === 'popover' && !inMenu ? (
+      {presentation === 'popover' && !decorative ? (
         <Popover.Close render={close} />
       ) : (
         <IconButton {...close.props} onClick={onClose} />
@@ -539,3 +539,76 @@ function usePressOnOpener(open: boolean, opener: LayerProps['opener'], onPress: 
     return () => document.removeEventListener('click', press, true);
   }, [open]);
 }
+
+function useStepFocus(
+  open: boolean,
+  title: string,
+  titleRef: RefObject<HTMLHeadingElement | null>,
+  body: HTMLElement,
+) {
+  const pressed = useRef<StepOpener | null>(null);
+  useEffect(() => {
+    const remember = (event: Event) => {
+      const control = (event.target as Element).closest<HTMLElement>(STEP_OPENER);
+      if (control)
+        pressed.current = {
+          control,
+          name: openerName(control),
+          index: [...body.querySelectorAll(STEP_OPENER)].indexOf(control),
+        };
+    };
+    const forget = () => (pressed.current = null);
+    body.addEventListener('click', remember, true);
+    document.addEventListener('click', forget);
+    return () => {
+      body.removeEventListener('click', remember, true);
+      document.removeEventListener('click', forget);
+    };
+  }, [body]);
+  const openedFrom = useRef(new Map<string, StepOpener>());
+  const shown = useRef<string | null>(null);
+  const steps = useRef<{title: string; opener: StepOpener | undefined}[]>([]);
+  useEffect(() => {
+    if (!open) {
+      steps.current = [];
+      shown.current = null;
+      return;
+    }
+    if (shown.current === null || shown.current === title) {
+      shown.current = title;
+      return;
+    }
+    const earlier = steps.current.findIndex((step) => step.title === title);
+    let target: HTMLElement | null = null;
+    if (earlier >= 0) {
+      target = findOpener(body, steps.current[earlier].opener);
+      steps.current.length = earlier;
+    } else {
+      const opener = pressed.current ?? openedFrom.current.get(title);
+      if (opener) openedFrom.current.set(title, opener);
+      steps.current.push({title: shown.current, opener});
+    }
+    shown.current = title;
+    const place = target ?? titleRef.current;
+    place?.focus({preventScroll: true});
+    const showPlace = () => void place?.scrollIntoView({block: 'nearest'});
+    showPlace();
+    // Base UI: scrolls a new list to its ticked option in the next frame.
+    let frame = 0;
+    queueMicrotask(() => (frame = requestAnimationFrame(showPlace)));
+    return () => cancelAnimationFrame(frame);
+  }, [open, title, titleRef, body]);
+}
+
+type StepOpener = {control: HTMLElement; name: string | null; index: number};
+
+const openerName = ({dataset, textContent}: HTMLElement) => dataset.opens ?? textContent;
+
+const findOpener = (body: HTMLElement, opener: StepOpener | undefined) => {
+  if (!opener) return null;
+  if (opener.control.isConnected) return opener.control;
+  const controls = [...body.querySelectorAll<HTMLElement>(STEP_OPENER)];
+  const inPlace = controls[opener.index];
+  if (inPlace && openerName(inPlace) === opener.name) return inPlace;
+  return controls.find((control) => openerName(control) === opener.name) ?? inPlace ?? null;
+};
