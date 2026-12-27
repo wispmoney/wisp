@@ -107,7 +107,7 @@ test.describe('on a phone that can vibrate', () => {
     );
     await files.confirm();
     await renamed;
-    await expect(files.sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
+    await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
     expect(await pulses()).toBe(0);
   });
 
