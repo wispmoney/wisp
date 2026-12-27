@@ -18,6 +18,7 @@ export function settingsDialog(page: Page) {
     form: (title: string) => page.getByRole('dialog', {name: title, exact: true}),
     closeForm: page.getByRole('dialog').getByRole('button', {name: 'Close', exact: true}).first(),
     logOutButton,
+    latestExport: root.getByRole('region', {name: 'Export', exact: true}).getByRole('status'),
     async open() {
       await sidebar(page).settings.click();
       await root.waitFor();
