@@ -287,9 +287,7 @@ export function useFileImport(place: ImportPlace) {
 
   const show = useCallback(
     (next: ImportStep) => {
-      const isReturning = !openRef.current;
       setOpen(true);
-      if (next.kind === 'change' && isReturning) setStep(checkOf(next));
       setStep(next);
     },
     [setOpen, setStep],
@@ -558,6 +556,11 @@ export function useFileImport(place: ImportPlace) {
     [advance],
   );
 
+  const checkColumns = useCallback(() => {
+    const step = currentRef.current;
+    if (step.kind === 'change') advance(checkOf(step));
+  }, [advance]);
+
   const correctColumns = useCallback(
     async (step: ChangeColumnsStep, mapping: CorrectBankImportLayoutProposalRequest) => {
       const {files, file, proposal} = step;
@@ -757,6 +760,7 @@ export function useFileImport(place: ImportPlace) {
     propose,
     cancelProposal,
     changeColumns,
+    checkColumns,
     correctColumns,
     confirmProposal,
     rejectProposal,
