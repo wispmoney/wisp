@@ -1,3 +1,4 @@
+import {Logger} from '@nestjs/common';
 import type {BankImportLayoutProposal} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
@@ -26,6 +27,8 @@ enableFileImportMapperE2e();
 
 const DEBIT_CREDIT_CONTENT = ['Example', 'Beispiel', 'Miete', 'Gehalt', '2026', '12,50', '2.500', 'DE89', '3704'];
 
+const ONE_DATE = {readAs: {'DD.MM.YYYY': '2026-03-02'}, isDayCount: false};
+
 describe('Bank import column mapper', () => {
 	jest.setTimeout(60_000);
 
@@ -36,6 +39,9 @@ describe('Bank import column mapper', () => {
 	it("works out a file's columns with one call on a masked sample, saves the confirmed layout for its owner only under the picked bank and imports the same drop with it", async () => {
 		const {id: ownerId, agent} = await createOwner();
 		expect((await agent.get('/bank-imports').expect(200)).body).toEqual({imports: [], mapper: true});
+		const logged = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map((level) =>
+			jest.spyOn(Logger.prototype, level),
+		);
 		const picked = {bankId: 'gls-bank'};
 		expect((await importFiles(agent, [DEBIT_CREDIT_CSV], picked).expect(422)).body).toMatchObject({
 			code: 'layout_unknown',
@@ -49,6 +55,7 @@ describe('Bank import column mapper', () => {
 			id: expect.any(String),
 			expiresAt: expect.any(String),
 			bankName: 'Example Bank',
+			banks: [],
 			currencyNeeded: false,
 			defaultCurrency: 'EUR',
 			mapping: {
@@ -67,6 +74,29 @@ describe('Bank import column mapper', () => {
 				accountLine: 2,
 				dateFormat: 'DD.MM.YYYY',
 			},
+			fileColumns: [
+				{column: 1, header: 'Buchungstag', example: '02.03.2026', ...ONE_DATE},
+				{column: 2, header: 'Valuta', example: '02.03.2026', ...ONE_DATE},
+				{
+					column: 3,
+					header: 'Auftraggeber/Empfänger',
+					example: 'Example Shop GmbH',
+					readAs: {},
+					isDayCount: false,
+				},
+				{
+					column: 4,
+					header: 'Verwendungszweck',
+					example: 'Kartenzahlung Example Shop',
+					readAs: {},
+					isDayCount: false,
+				},
+				{column: 5, header: 'Soll', example: '12,50', readAs: {}, isDayCount: false},
+				{column: 6, header: 'Haben', example: '2.500,00', readAs: {}, isDayCount: false},
+				{column: 7, header: 'Währung', example: 'EUR', readAs: {}, isDayCount: false},
+			],
+			version: expect.any(String),
+			dateExample: {written: '02.03.2026', date: '2026-03-02', ...ONE_DATE},
 			dateCheck: null,
 			endCheck: null,
 			preview: {
@@ -110,6 +140,11 @@ describe('Bank import column mapper', () => {
 		]);
 		const kept = JSON.stringify([stored.headerCells, stored.columnShapes, stored.layout]);
 		for (const value of DEBIT_CREDIT_CONTENT) expect(kept).not.toContain(value);
+		const storedAndLogged = JSON.stringify([stored, logged.map(({mock}) => mock.calls)]);
+		expect(storedAndLogged).toContain(proposed.body.id);
+		for (const value of ['02.03.2026', 'Example Shop', 'Kartenzahlung', '12,50', '2.500,00'])
+			expect(storedAndLogged).not.toContain(value);
+		for (const spy of logged) spy.mockRestore();
 
 		await addBankAccount(agent, {}, {bankName: 'Rabobank', bankCountry: 'NL'});
 		expect((await banksFor(agent, proposed.body.id).expect(200)).body).toEqual({banks: ['Rabobank']});
@@ -153,9 +188,9 @@ describe('Bank import column mapper', () => {
 		await importFile(agent, localAccountStatement('EXMPDEFF', [debit('1.00', '2026-03-02', 'Example Shop')]));
 		mapLayout.mockResolvedValueOnce(ANSWER.balance);
 		const next = await propose(agent, BALANCE_CSV).expect(201);
-		expect((await banksFor(agent, next.body.id).expect(200)).body).toEqual({
-			banks: ['Example Bank', 'example credit union', 'Example Savings Bank', 'ing', 'Knab'],
-		});
+		const banks = ['Example Bank', 'example credit union', 'Example Savings Bank', 'ing', 'Knab'];
+		expect(next.body.banks).toEqual(banks);
+		expect((await banksFor(agent, next.body.id).expect(200)).body).toEqual({banks});
 		await banksFor(agent, proposed.body.id).expect(409, layoutRefusal(409, 'preview_closed'));
 
 		const other = await createOwner();

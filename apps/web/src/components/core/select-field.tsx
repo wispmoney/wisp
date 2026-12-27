@@ -1,5 +1,5 @@
 import {ChevronDown} from 'lucide-react';
-import {Fragment, type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
+import {type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
 
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
@@ -9,12 +9,10 @@ import {FailedLoad} from './failed-load';
 import {FIELD_LOOK, FieldFrame, type FieldWords} from './field';
 import {GivesWay} from './gives-way';
 import {Layer} from './layer';
-import {Menu, MenuDivider, MenuRadioGroup, MenuRadioItem, MenuStartsAtChosen} from './menu';
 import {type SearchItem, SearchList} from './search-list';
+import {OptionsMenu, type ShortOption} from './select';
 import {PRESSABLE, TEXT_ROOM, TEXT_VARIANT} from './text-look';
 import {WidestLabel} from './widest-label';
-
-type ShortOption = {value: string; label: string; startsGroup?: boolean};
 
 type LongList = {
   label: string;
@@ -143,18 +141,15 @@ export function SelectField(props: SelectFieldProps) {
       </Layer>
     </>
   ) : (
-    <Menu title={label} open={open} onOpenChange={changeOpen} trigger={trigger}>
-      <MenuStartsAtChosen>
-        <MenuRadioGroup value={value ?? ''} onValueChange={choose}>
-          {options.map((option) => (
-            <Fragment key={option.value}>
-              {option.startsGroup && <MenuDivider />}
-              <MenuRadioItem value={option.value}>{option.label}</MenuRadioItem>
-            </Fragment>
-          ))}
-        </MenuRadioGroup>
-      </MenuStartsAtChosen>
-    </Menu>
+    <OptionsMenu
+      title={label}
+      open={open}
+      onOpenChange={changeOpen}
+      trigger={trigger}
+      value={value}
+      onValueChange={onValueChange}
+      options={options}
+    />
   );
   const name = (text: ReactNode) => (
     <label id={labelId} htmlFor={id}>

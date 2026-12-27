@@ -3,14 +3,14 @@ import {PropertyRow} from '@/components/core/property-row';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {SettingsPickerRow} from '@/components/shared/settings-picker-row';
 import {wasToasted} from '@/utils/api';
+import {currencyOptions} from '@/utils/currency-options';
+import {CURRENCY_SEARCH} from '@/utils/currency-search';
 
 import {
   CURRENCY_SAVE_FAILED,
   useChooseReportingCurrency,
 } from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
-import {currencyOptions} from '../utils/currency-options';
-import {CURRENCY_SEARCH} from '../utils/currency-search';
 
 const LABEL = 'Main currency';
 

@@ -36,6 +36,22 @@ export function StepForm({message, messageId, action, children, onSubmit}: StepF
   );
 }
 
+export function StepAction({
+  message,
+  children,
+}: {
+  message: FormMessageContent | null;
+  children: ReactNode;
+}) {
+  const action = useProblemsKeepRoom<HTMLDivElement>();
+  return (
+    <div ref={action} className='w-full'>
+      <FormMessage message={message} />
+      {children}
+    </div>
+  );
+}
+
 export const StepNote = ({children}: {children: ReactNode}) => (
   <div className='page-lines pt-3 font-text text-detail leading-snug text-ink-quiet'>
     <p className='max-w-80'>{children}</p>

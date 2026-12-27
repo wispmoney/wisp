@@ -24,10 +24,10 @@ import {
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {formatCurrency} from '@/utils/format-currency';
+import {formatCurrency, signedAmount} from '@/utils/format-currency';
 
 import {correctionFailure} from '../../utils/details';
-import {shortDate, signedAmount} from '../../utils/lines';
+import {shortDate} from '../../utils/lines';
 import {CategoryChoiceMark, ChosenCategory} from './category-step';
 import {useMonthSpending} from './use-month-spending';
 

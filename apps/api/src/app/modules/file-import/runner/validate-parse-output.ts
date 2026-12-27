@@ -23,8 +23,9 @@ import {
 	MAX_MASKED_CELL_LENGTH,
 	isPlainWord,
 } from '../parsers/tables/table-mask';
-import {TableSample, TableShape} from '../parsers/tables/table-sample';
+import {MAX_EXAMPLE_LENGTH, TableExample, TableSample, TableShape} from '../parsers/tables/table-sample';
 import {CURRENCY_CODE, ISO_CURRENCY_CODES} from '../parsers/values/currency-codes';
+import {DATE_PATTERNS, isCalendarDate} from '../parsers/values/dates';
 import {PreviewChildOutput, SampleChildOutput} from './parse-runner.protocol';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,7 +42,7 @@ const TEXT_LIMITS = {
 const MAX_SEQUENCE_NUMBER_LENGTH = 32;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 const MASKED = /^[^\p{L}\p{N}]*(?:[aA9][^\p{L}\p{N}]*)*$/u;
-const MAX_DATE_CHECK_LENGTH = 64;
+const MAX_WRITTEN_DATE_LENGTH = 64;
 
 const NO_ACCOUNT_CSV_LAYOUTS = CSV_LAYOUTS.filter(namesNoAccount);
 
@@ -267,6 +268,7 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 			sample.continuationColumn === null ? null : whole(sample.continuationColumn, 0, columnCount - 1),
 		textSpills: sample.textSpills,
 		rowCount: whole(sample.rowCount, 1, Number.MAX_SAFE_INTEGER),
+		examples: list(sample.examples, columnCount).map(validateExample),
 		masked: {
 			header: maskedHeader,
 			linesAbove: list(masked.linesAbove, 10).map((value) => {
@@ -284,10 +286,24 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 			}),
 		},
 	};
+	if (validated.examples.length !== columnCount) throw new ParseRefusal('parse_failed');
 	if (validated.masked.columns.length !== columnCount) throw new ParseRefusal('parse_failed');
 	if (validated.masked.rows.some((row) => row.length > columnCount)) throw new ParseRefusal('parse_failed');
 	if (validated.masked.columnShapes.length !== columnCount) throw new ParseRefusal('parse_failed');
 	return {ok: true, sample: validated};
+}
+
+function validateExample(value: unknown): TableExample | null {
+	if (value === null) return null;
+	const example = asRecord(value);
+	const text = singleSpacedText(example.text, 2 * MAX_EXAMPLE_LENGTH);
+	const readAs = Object.entries(asRecord(example.readAs));
+	if (text === null || typeof example.isDayCount !== 'boolean') throw new ParseRefusal('parse_failed');
+	if (
+		readAs.some(([format, date]) => !(format in DATE_PATTERNS) || typeof date !== 'string' || !isCalendarDate(date))
+	)
+		throw new ParseRefusal('parse_failed');
+	return {text, readAs: Object.fromEntries(readAs), isDayCount: example.isDayCount};
 }
 
 export function validatePreviewOutput(output: unknown, layout: CsvLayout): PreviewChildOutput {
@@ -302,14 +318,18 @@ export function validatePreviewOutput(output: unknown, layout: CsvLayout): Previ
 		if (statement.format !== 'csv' || statement.layout !== layout.id) throw new ParseRefusal('parse_failed');
 		return statement;
 	});
-	const check = record.dateCheck === null ? null : asRecord(record.dateCheck);
-	const dateCheck = check && {
-		written: cleanText(check.written, MAX_DATE_CHECK_LENGTH, true) ?? '',
-		date: validDate(check.date) ?? '',
-	};
-	if (dateCheck && (!dateCheck.written || !dateCheck.date)) throw new ParseRefusal('parse_failed');
+	const dateExample = dateReading(record.dateExample);
+	const dateCheck = record.dateCheck === null ? null : dateReading(record.dateCheck);
 	if (typeof record.endsInAmount !== 'boolean') throw new ParseRefusal('parse_failed');
-	return {ok: true, statements, dateCheck, endsInAmount: record.endsInAmount};
+	return {ok: true, statements, dateExample, dateCheck, endsInAmount: record.endsInAmount};
+}
+
+function dateReading(value: unknown): {written: string; date: string} {
+	const reading = asRecord(value);
+	const written = cleanText(reading.written, MAX_WRITTEN_DATE_LENGTH);
+	const date = validDate(reading.date);
+	if (!written || !date) throw new ParseRefusal('parse_failed');
+	return {written, date};
 }
 
 function refusalOf(record: Record<string, unknown>): {ok: false; code: ParseRefusalCode} {

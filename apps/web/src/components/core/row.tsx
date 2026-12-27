@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {FittingText, type FittingTexts} from './fitting-text';
 import {WordBone} from './line-bone';
-import {CELLS_ROW, COLUMNS, FOLDED_ROOM, LEAD_COLUMNS, ROW_ROOM, WAY_ROOM} from './row-columns';
+import {CELLS_ROW, COLUMNS, LEAD_COLUMNS, NARROW, ROW_ROOM, WAY_ROOM} from './row-columns';
 import {useMeasured, widthOf} from './use-measured';
 
 type Drawing = {
@@ -64,30 +64,6 @@ const ICON_TONES = {
   attention: 'text-attention',
   positive: 'text-positive',
 } as const;
-
-const NARROW = {
-  row: cn(
-    '[--row-inset:calc(var(--spacing-mark)+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)]',
-    'folded-row:flex folded-row:flex-wrap folded-row:content-center folded-row:items-baseline folded-row:gap-y-0 folded-row:pl-(--row-inset)',
-    FOLDED_ROOM,
-    'folded-row:after:order-2 folded-row:after:basis-full',
-  ),
-  text: 'folded-row:contents',
-  mark: 'folded-row:*:first:absolute folded-row:*:first:top-1/2 folded-row:*:first:left-0 folded-row:*:first:grid folded-row:*:first:-translate-y-1/2',
-  title:
-    'folded-row:flex-1 folded-row:basis-title-room folded-row:has-data-pending:basis-title-room-pending',
-  value: 'folded-row:order-1 folded-row:ml-auto',
-  values: 'folded-row:contents',
-  secondValue: 'folded-row:order-5 folded-row:mt-0 folded-row:ml-auto',
-  wholeSecondValue:
-    'mt-0.75 min-w-0 folded-row:order-5 folded-row:flex-[1_1_auto] folded-row:text-right',
-  secondValueUnderValue:
-    'folded-row:order-1 folded-row:mt-0 folded-row:basis-full folded-row:text-right',
-  lead: 'folded-row:order-3',
-  detail: 'folded-row:order-4 folded-row:min-w-0',
-  detailTakesRoom: 'folded-row:flex-1',
-  afterLead: 'folded-row:ml-[calc(var(--spacing-soft-gap)-var(--spacing-row-gap))]',
-};
 
 const SECOND_LINE =
   'text-detail text-ink-quiet group-[[data-selected]:active:is(:enabled,a)]/row:text-ink-soft';

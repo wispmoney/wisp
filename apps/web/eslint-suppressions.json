@@ -24,11 +24,6 @@
       "count": 1
     }
   },
-  "src/components/shared/currency-list.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
   "src/components/shared/details-rail.tsx": {
     "design/values": {
       "count": 2
@@ -349,11 +344,6 @@
   "src/features/file-import/components/imports-list.tsx": {
     "design/values": {
       "count": 11
-    }
-  },
-  "src/features/file-import/components/layout-preview.tsx": {
-    "design/values": {
-      "count": 21
     }
   },
   "src/features/file-import/components/never-sent-rows.tsx": {

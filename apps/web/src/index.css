@@ -774,6 +774,7 @@
   --spacing-identity-mark-wide: 42px;
   --spacing-property: 46px;
   --spacing-property-wide: 39px;
+  --spacing-property-detailed: 62px;
   --spacing-property-room: 7px;
   --spacing-impact-track: 5px;
   --spacing-effect-mark: 28px;
@@ -2695,7 +2696,10 @@
   }
   label:has(+ button[role='combobox']:not(:disabled, [aria-disabled='true'])),
   dt:has(+ dd button[role='combobox']:not(:disabled, [aria-disabled='true'])) label,
-  [data-select]:not(:has(button:is(:disabled, [aria-disabled='true']))) label {
+  :is([data-select], [data-property-control]:has(button[aria-haspopup])):not(
+      :has(button:is(:disabled, [aria-disabled='true']))
+    )
+    label {
     cursor: pointer;
   }
   ::-webkit-calendar-picker-indicator,

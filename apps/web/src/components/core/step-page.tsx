@@ -1,4 +1,4 @@
-import {ArrowLeft, X} from 'lucide-react';
+import {ArrowLeft, LoaderCircle, X} from 'lucide-react';
 import {type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -270,13 +270,32 @@ export function StepPoint({
   );
 }
 
-export function StepHint({icon, children}: {icon: ReactNode; children: ReactNode}) {
-  return (
-    <p className='flex gap-2 pb-3.5 font-text text-copy text-pretty text-ink-soft'>
-      <span className='flex h-[1lh] shrink-0 items-center text-action [&_svg]:size-4 [&_svg]:icon-stroke'>
-        {icon}
-      </span>
+type StepHintProps = {id?: string; children: ReactNode} & (
+  | {icon?: ReactNode; working?: false; keepsRoomFor?: undefined}
+  | {icon?: undefined; working: true; keepsRoomFor?: ReactNode}
+);
+
+const HINT = 'flex gap-2 pb-3.5 font-text text-copy text-pretty text-ink-soft';
+
+export function StepHint({id, icon, working = false, keepsRoomFor, children}: StepHintProps) {
+  const mark = working ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : icon;
+  const hint = (
+    <p id={id} role={working ? 'status' : undefined} className={HINT}>
+      {mark && (
+        <span className='flex h-[1lh] shrink-0 items-center text-action [&_svg]:size-4 [&_svg]:icon-stroke'>
+          {mark}
+        </span>
+      )}
       <span className='min-w-0'>{children}</span>
     </p>
+  );
+  if (!keepsRoomFor) return hint;
+  return (
+    <div className='grid *:col-start-1 *:row-start-1'>
+      {hint}
+      <p aria-hidden className={cn(HINT, 'invisible')}>
+        {keepsRoomFor}
+      </p>
+    </div>
   );
 }

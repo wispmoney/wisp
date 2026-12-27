@@ -1,37 +1,103 @@
 import {ChevronDown} from 'lucide-react';
+import {type ComponentProps, Fragment, useState} from 'react';
 
 import {Button} from './button';
-import {Menu, MenuRadioGroup, MenuRadioItem} from './menu';
+import {Menu, MenuDivider, MenuRadioGroup, MenuRadioItem, MenuStartsAtChosen} from './menu';
+
+export type ShortOption = {value: string; label: string; detail?: string; startsGroup?: boolean};
+
+type OptionsMenuProps = {
+  title: string;
+  value: string | null;
+  onValueChange: (value: string) => void;
+  options: readonly ShortOption[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  trigger: ComponentProps<typeof Menu>['trigger'];
+};
+
+export function OptionsMenu({
+  title,
+  value,
+  onValueChange,
+  options,
+  open,
+  onOpenChange,
+  trigger,
+}: OptionsMenuProps) {
+  return (
+    <Menu title={title} open={open} onOpenChange={onOpenChange} trigger={trigger}>
+      <MenuStartsAtChosen>
+        <MenuRadioGroup
+          value={value ?? ''}
+          onValueChange={(next) => {
+            onOpenChange(false);
+            if (next !== value) onValueChange(next);
+          }}
+        >
+          {options.map((option) => (
+            <Fragment key={option.value}>
+              {option.startsGroup && <MenuDivider />}
+              <MenuRadioItem value={option.value}>
+                {option.detail ? (
+                  <span className='flex flex-wrap items-baseline gap-x-2.5'>
+                    {option.label}{' '}
+                    <span className='text-detail text-ink-quiet'>{option.detail}</span>
+                  </span>
+                ) : (
+                  option.label
+                )}
+              </MenuRadioItem>
+            </Fragment>
+          ))}
+        </MenuRadioGroup>
+      </MenuStartsAtChosen>
+    </Menu>
+  );
+}
 
 type SelectProps = {
+  id?: string;
   label: string;
-  value: string;
+  value: string | null;
   onValueChange: (value: string) => void;
-  options: {value: string; label: string}[];
+  options: readonly ShortOption[];
+  placeholder?: string;
+  locked?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
 
-export function Select({label, value, onValueChange, options, open, onOpenChange}: SelectProps) {
-  const current = options.find((option) => option.value === value)?.label ?? '';
+export function Select({
+  id,
+  label,
+  value,
+  onValueChange,
+  options,
+  placeholder = 'Choose',
+  locked = false,
+  open,
+  onOpenChange,
+}: SelectProps) {
+  const [isOpened, setIsOpened] = useState(false);
+  const current = options.find((option) => option.value === value)?.label ?? placeholder;
   return (
-    <Menu
+    <OptionsMenu
       title={label}
-      open={open}
-      onOpenChange={onOpenChange}
+      open={open ?? isOpened}
+      onOpenChange={(next) => !locked && (onOpenChange ?? setIsOpened)(next)}
       trigger={
-        <Button variant='soft' aria-label={`${label}, ${current}`} trailingIcon={<ChevronDown />}>
+        <Button
+          id={id}
+          variant='soft'
+          locked={locked}
+          aria-label={`${label}, ${current}`}
+          trailingIcon={<ChevronDown />}
+        >
           {current}
         </Button>
       }
-    >
-      <MenuRadioGroup value={value} onValueChange={onValueChange}>
-        {options.map((option) => (
-          <MenuRadioItem key={option.value} value={option.value}>
-            {option.label}
-          </MenuRadioItem>
-        ))}
-      </MenuRadioGroup>
-    </Menu>
+      {...{value, onValueChange, options}}
+    />
   );
 }
