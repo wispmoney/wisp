@@ -154,6 +154,7 @@ export function PropertyControl({
   const Label = controlId ? 'label' : 'span';
   return (
     <div
+      data-property-control
       role={controlId ? undefined : 'group'}
       aria-labelledby={controlId ? undefined : labelId}
       className={cn(

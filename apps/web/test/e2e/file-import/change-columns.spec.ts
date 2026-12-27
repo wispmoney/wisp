@@ -32,6 +32,7 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
+import {expectPointers} from '../../utils/mouse-pointer';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CORRECTED = `${API_URL}/bank-imports/layout-proposals/*/correct`;
@@ -261,6 +262,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await animationsSettled(addDataPage(page).root);
     await expectLoaded(addDataPage(page).root);
+    await expectPointers(page, {working: 2});
     const showAt = await boxOf(changes.show);
 
     const release = await holdRequests(page, CORRECTED);
@@ -269,6 +271,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
       await page.keyboard.press('Enter');
       await expect(reading).toBeFocused();
       await expect(changes.choice('Valuta')).toHaveAttribute('aria-disabled', 'true');
+      await expectPointers(page, {off: 2});
       await expect(changes.problem).toHaveText('');
       expect(layoutShifts(showAt, await boxOf(reading))).toEqual([]);
     } finally {
