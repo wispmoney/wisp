@@ -3,13 +3,14 @@ import {useNavigate, useRouter} from '@tanstack/react-router';
 import type {Account, EmailVerifyRequest} from '@wisp/contracts';
 import {useCallback, useEffect, useEffectEvent, useState} from 'react';
 
+import {pageHeading} from '@/components/shared/page-status';
 import {CURRENT_ACCOUNT_KEY, useCurrentAccount} from '@/hooks/use-current-account';
 import {signIn} from '@/query-client';
 import {type HttpError, api} from '@/utils/api';
 
 import {normalizeEmail} from '../utils/normalize-email';
 import {type SignUpAnswer, hearSignUpTabs, tellSignUpTabs} from '../utils/sign-up-tabs';
-import {confirmSignUp, signUpPasswordFor} from './open-sign-up';
+import {confirmSignUp, learnLogin, signUpPasswordFor} from './open-sign-up';
 
 const ASK_AGAIN_MS = 1000;
 const ANSWER_WAIT_MS = {answer: 1000, result: 10_000};
@@ -25,6 +26,7 @@ export const useContinueVerified = () => {
     });
     await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
     await navigate({to: '/', replace: true});
+    requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
   }, [navigate, queryClient, router]);
 };
 
@@ -69,7 +71,10 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
   };
 
   const onAnswer = useEffectEvent(({tab, says}: SignUpAnswer) => {
-    if (says === 'confirmed' && tab !== thisTab) return setOtherTabGoesOn(true);
+    if (says === 'confirmed' && tab !== thisTab) {
+      setOtherTabGoesOn(true);
+      return void learnLogin();
+    }
     if (tab !== thisTab || isGoingOn) return;
     if (says === 'confirmed') void goOnHere();
     else if (says === 'confirming') setWaitsFor((current) => current && 'result');

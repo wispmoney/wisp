@@ -187,6 +187,7 @@ test.describe('Email Verification', () => {
       const linkTab = await context.newPage();
       await linkTab.goto(verifyEmailUrl({email, code}));
       await home(linkTab).arrived();
+      await expect(linkTab.getByRole('heading', {level: 1})).toBeFocused();
 
       await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
       await expect(page.getByText('You can close this tab.')).toBeVisible();
@@ -195,7 +196,7 @@ test.describe('Email Verification', () => {
         new Set(['tab', 'code', 'askedAt', 'says']),
       );
 
-      await verifyEmailForm(page).continueHere.click();
+      await page.getByRole('link', {name: 'Wisp home'}).click();
       await home(page).arrived();
       await sidebar(page).settings.click();
       await expect(profileSettings(page).email).toContainText(email);
@@ -215,6 +216,8 @@ test.describe('Email Verification', () => {
       await home(linkTab).arrived();
 
       await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
+      await verifyEmailForm(page).continueHere.click();
+      await home(page).arrived();
     });
 
     test('with two links and the sign-up tab confirming at once, one tab goes on and the others say so', async ({
@@ -302,7 +305,7 @@ test.describe('Email Verification', () => {
       await expect(verifyEmailForm(oldLink).confirmedElsewhere).toBeVisible();
     });
 
-    test('the newest sign-up answers a link, also after an earlier sign-up tab was used again', async ({
+    test('the newest sign-up answers a link, also from Help and after an earlier sign-up tab was used again', async ({
       page,
       context,
     }) => {
@@ -318,11 +321,17 @@ test.describe('Email Verification', () => {
       await page.goBack();
       await expect(verifyEmailForm(page).heading).toBeVisible();
 
+      await newer.getByRole('link', {name: 'Help', exact: true}).click();
+      await expect(newer).toHaveURL(/\/help$/);
+
       const linkTab = await context.newPage();
       await linkTab.goto(verifyEmailUrl({email, code}));
 
       await home(linkTab).arrived();
-      await expect(verifyEmailForm(newer).confirmedElsewhere).toBeVisible();
+      await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
+      await expect(sidebar(newer).settings).toBeVisible();
+      await newer.goBack();
+      await home(newer).arrived();
     });
 
     test('a sign-up tab that wakes after someone else logged in leaves them logged in', async ({

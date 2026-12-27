@@ -1,5 +1,7 @@
 import type {Account, EmailVerifyRequest} from '@wisp/contracts';
 
+import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
+import {queryClient} from '@/query-client';
 import {HttpError, announceAccountChange, api} from '@/utils/api';
 
 import {normalizeEmail} from '../utils/normalize-email';
@@ -34,7 +36,11 @@ export function rememberSignUpPassword(address: string, password: string) {
   const signUp: OpenSignUp = {email, password, isConfirming: false, isNewest, close: () => {}};
   const leave = hearSignUpTabs(email, {
     onAsk: (ask) => answer(signUp, ask),
-    onAnswer: ({tab, says}) => says === 'confirmed' && endSignUp(signUp, tab),
+    onAnswer: ({tab, says}) => {
+      if (says !== 'confirmed' || signUp.goesOnIn) return;
+      endSignUp(signUp, tab);
+      void learnLogin();
+    },
   });
   signUp.close = () => {
     leave();
@@ -42,6 +48,9 @@ export function rememberSignUpPassword(address: string, password: string) {
   };
   open = signUp;
 }
+
+export const learnLogin = () =>
+  queryClient.refetchQueries({queryKey: CURRENT_ACCOUNT_KEY}, {cancelRefetch: false});
 
 function endSignUp(signUp: OpenSignUp, tab: string) {
   signUp.goesOnIn = tab;
@@ -64,6 +73,7 @@ async function confirmForTab(signUp: OpenSignUp, request: EmailVerifyRequest, ta
       return void tellSignUpTabs(signUp.email, {tab, says: 'refused'});
     const account = await confirmSignUp(request, {tab, quiet: true});
     announceAccountChange(account.id);
+    void learnLogin();
   } catch {
     void tellSignUpTabs(signUp.email, {tab, says: 'refused'});
   } finally {
