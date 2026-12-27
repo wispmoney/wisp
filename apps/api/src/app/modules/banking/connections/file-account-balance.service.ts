@@ -11,6 +11,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '../banking-sync.constants';
 import {BalanceFromBankError} from '../errors/balance-from-bank.error';
 import {bankAccountNotFound} from '../errors/banking.error';
+import {readRemovedBankPeriods, settledPeriods} from '../sync/removed-bank-periods';
 import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {
 	BalanceAnchor,
@@ -74,12 +75,15 @@ export class FileAccountBalanceService {
 					.getRepository(BankAccount)
 					.findOne({where: {id: owned.id, bankConnection: {id: connection.id}}}));
 			if (!account) throw bankAccountNotFound();
-			await manager
-				.getRepository(BankAccount)
-				.update(
-					{id: account.id},
-					{statedBalanceAmount: amount, statedBalanceDate: dateInTimeZone(new Date(), owner.timeZone)},
-				);
+			const kept = readRemovedBankPeriods(account.removedBankPeriods);
+			await manager.getRepository(BankAccount).update(
+				{id: account.id},
+				{
+					statedBalanceAmount: amount,
+					statedBalanceDate: dateInTimeZone(new Date(), owner.timeZone),
+					removedBankPeriods: kept.length > 0 ? settledPeriods(kept) : null,
+				},
+			);
 			await this.recompute(manager, owner.id, account.id);
 		});
 	}

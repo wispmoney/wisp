@@ -29,7 +29,7 @@ export type AccountImportCoverage = {
 	olderFrom: string | null;
 };
 
-export type BankBalanceUse = 'restarts' | 'confirms';
+export type BankBalanceUse = 'restarts' | 'confirms' | 'keeps';
 
 export type CoveredPeriod = {
 	from: string;

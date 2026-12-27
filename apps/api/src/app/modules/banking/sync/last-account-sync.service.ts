@@ -11,11 +11,15 @@ import {balanceMoment, countsOnlyBookedPayments, selectPreferredBalance} from '.
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from './bank-account-balance.entity';
 import {BankSyncRun} from './bank-sync-run.entity';
-import type {PeriodBalance, RemovedBankPeriod, SyncedPeriod} from './removed-bank-periods';
+import type {RemovedBankPeriod} from './removed-bank-periods';
+
+type PeriodBalance = {amount: string; day: string; booked: boolean};
+
+export type SyncedPeriod = {from: string; through: string; balances: PeriodBalance[]};
 
 type AccountSync = {through: string; balances: BankAccountBalance[]};
 
-export type SyncedAccount = Pick<BankAccount, 'id' | 'currency' | 'currentBalanceType'> & {
+type SyncedAccount = Pick<BankAccount, 'id' | 'currency' | 'currentBalanceType'> & {
 	coveredFrom: string | null;
 	removedBankPeriods: RemovedBankPeriod[];
 	firstSynced?: string | null;
@@ -67,24 +71,21 @@ export class LastAccountSyncService {
 		return {from, through, balances: periodBalances(last, {currency, currentBalanceType})};
 	}
 
-	async findRemovedBankPeriods(
+	async findPeriodsToKeep(
 		manager: EntityManager,
 		ownerId: Account['id'],
-		account: SyncedAccount & {coveredThrough: string | null; current: PeriodBalance | null},
-	): Promise<RemovedBankPeriod[]> {
-		const {id: bankAccountId, coveredFrom: from, coveredThrough: through, current} = account;
-		if (!from || !through) return account.removedBankPeriods;
+		account: SyncedAccount & {coveredThrough: string | null},
+	): Promise<SyncedPeriod[]> {
+		const {id: bankAccountId, coveredFrom: from, coveredThrough: through} = account;
+		if (!from || !through) return [];
 		const beforeFrom = await this.findBefore(manager, {ownerId, bankAccountId, day: from});
 		const last = await this.findBefore(manager, {ownerId, bankAccountId, day: addDays(through, 1)});
 		const before = await this.findPeriodBefore(manager, ownerId, withKindOf(beforeFrom, account), beforeFrom);
-		const shown = current && (await this.isShownInOwnCurrency(manager, ownerId, account)) ? current : null;
-		const brought = last && last.through >= from ? periodBalances(last, withKindOf(last, account)) : [];
-		const isShownInside = shown !== null && shown.day >= from && shown.day <= through;
-		const balances = brought.length === 0 && isShownInside ? [shown] : brought;
-		return [...account.removedBankPeriods, {from, through, balances, shown, before}];
+		const balances = last && last.through >= from ? periodBalances(last, withKindOf(last, account)) : [];
+		return [...(before ? [before] : []), {from, through, balances}];
 	}
 
-	private async isShownInOwnCurrency(
+	async isShownInOwnCurrency(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		{id: bankAccountId, currency}: Pick<BankAccount, 'id' | 'currency'>,

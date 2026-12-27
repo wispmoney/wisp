@@ -15,6 +15,16 @@ type StatedBalance = {units: bigint; followsItsRows: boolean; byBank: BankBalanc
 
 export type BalanceStretch = {through: string; units: bigint | null};
 
+export const NO_LAST_DAY = '9999-12-31';
+
+export function linkedDays(from: string): CoveredPeriod {
+	return {from, through: NO_LAST_DAY, firstPayment: from, opening: null, stated: null};
+}
+
+export function balanceAfter({day, units}: DayBalance, on: string, bookedBetween: BookedBetween): bigint {
+	return units + bookedBetween(day, on) - bookedBetween(on, day);
+}
+
 export function joinCoveredDays(parts: readonly CoveredPeriod[]): CoveredBlock[] {
 	const blocks: CoveredBlock[] = [];
 	for (const part of joinStatementsThatFollowOn(parts)) {
@@ -41,21 +51,37 @@ export function countBackOverCoveredDays(
 	for (const earlier of [...blocks].reverse()) {
 		const {through} = earlier;
 		const holdsCurrent = !later && through >= current.day;
-		if (holdsCurrent && current.source !== 'stated') {
+		const kept = lastKeptBalance(earlier);
+		if (holdsCurrent && current.source !== 'stated' && !kept) {
 			later = earlier;
 			continue;
 		}
 		if (later && later.from > addDays(through, 1)) uncoveredThrough = addDays(later.from, -1);
 		const isBeforeGap = uncoveredThrough !== null;
 		const isNewest = !later;
-		const stated = lastStatedBalances(earlier, bookedBetween).filter(
-			({followsItsRows, byBank}) => isBeforeGap || followsItsRows || (isNewest && byBank),
-		);
-		if (stated.length === 0 && isBeforeGap) continue;
 		const known = [
 			counted.units - bookedBetween(through, counted.day),
 			...openingBalances(later, through, bookedBetween),
 		];
+		if (kept) {
+			const units = toUnits(kept.amount) + bookedBetween(kept.day, through);
+			const gap = uncoveredThrough;
+			if (gap)
+				stretches.push({
+					through: gap,
+					units: known.includes(units) ? units + bookedBetween(through, gap) : null,
+				});
+			counted = {day: through, units};
+			const until = through === current.day && current.source !== 'bank' ? addDays(through, -1) : through;
+			stretches.push({through: until, units: units - bookedBetween(until, through)});
+			later = earlier;
+			uncoveredThrough = null;
+			continue;
+		}
+		const stated = lastStatedBalances(earlier, bookedBetween).filter(
+			({followsItsRows, byBank}) => isBeforeGap || followsItsRows || (isNewest && byBank),
+		);
+		if (stated.length === 0 && isBeforeGap) continue;
 		const restart = stated.find(({byBank}) => byBank !== 'confirms');
 		if (restart && !stated.some(({units}) => known.includes(units))) {
 			if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: null});
@@ -68,6 +94,13 @@ export function countBackOverCoveredDays(
 	}
 	if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: null});
 	return stretches;
+}
+
+function lastKeptBalance({parts}: CoveredBlock): CoveredPeriod['stated'] {
+	return parts.reduce<CoveredPeriod['stated']>(
+		(last, {stated}) => (stated?.byBank === 'keeps' && stated.day > (last?.day ?? '') ? stated : last),
+		null,
+	);
 }
 
 function joinStatementsThatFollowOn(parts: readonly CoveredPeriod[]): CoveredPeriod[] {
@@ -83,7 +116,7 @@ function joinStatementsThatFollowOn(parts: readonly CoveredPeriod[]): CoveredPer
 	return joined;
 }
 
-function followsOn({from, opening}: CoveredPeriod, earlier: CoveredPeriod): boolean {
+export function followsOn({from, opening}: CoveredPeriod, earlier: CoveredPeriod): boolean {
 	const {through, stated} = earlier;
 	return (
 		opening !== null &&
@@ -108,22 +141,14 @@ function coversFirstDay({from, firstPayment}: CoveredPeriod): boolean {
 	return firstPayment === from;
 }
 
-export function openingBalances(block: CoveredBlock | null, day: string, bookedBetween: BookedBetween): bigint[] {
+function openingBalances(block: CoveredBlock | null, day: string, bookedBetween: BookedBetween): bigint[] {
 	if (!block) return [];
 	return block.parts.flatMap(({from, opening}) =>
 		from === block.from && opening !== null ? toUnits(opening) - bookedBetween(day, addDays(from, -1)) : [],
 	);
 }
 
-export function provenBalances({parts}: CoveredBlock, day: string, bookedBetween: BookedBetween): bigint[] {
-	return parts.flatMap((part) =>
-		part.stated && part.stated.day > day && part.from <= addDays(day, 1) && followsFromPayments(part, bookedBetween)
-			? [toUnits(part.stated.amount) - bookedBetween(day, part.stated.day)]
-			: [],
-	);
-}
-
-function followsFromPayments(part: CoveredPeriod, bookedBetween: BookedBetween): boolean {
+export function followsFromPayments(part: CoveredPeriod, bookedBetween: BookedBetween): boolean {
 	const {from, opening, stated} = part;
 	if (opening === null || !stated) return false;
 	const after = coversFirstDay(part) ? addDays(from, -1) : from;

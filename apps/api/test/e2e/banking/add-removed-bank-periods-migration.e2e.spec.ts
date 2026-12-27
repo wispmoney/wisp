@@ -37,7 +37,7 @@ describe('AddRemovedBankPeriods migration', () => {
 				[id],
 			)) as Array<{id: string; removedBankPeriods: unknown}>;
 			expect(copied.removedBankPeriods).toBeNull();
-			const period = {from: '2025-06-01', through: '2025-06-30', balances: []};
+			const period = {from: '2025-06-01', through: '2025-06-30', balance: null};
 			await runner.query(`UPDATE "bank_accounts" SET "removedBankPeriods" = $2 WHERE "id" = $1`, [
 				copied.id,
 				JSON.stringify([period]),

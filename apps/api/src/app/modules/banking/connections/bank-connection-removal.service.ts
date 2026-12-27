@@ -17,13 +17,11 @@ import {
 	DESTRUCTIVE_CONNECTION_STATUSES,
 	UNFINISHED_AUTHORIZATION_STATUSES,
 } from '../banking-sync.constants';
-import {countsOnlyBookedPayments} from '../banking.utils';
 import {DerivedDataRefreshService} from '../derived-data-refresh.service';
 import {connectionError, connectionNotFound} from '../errors/banking.error';
 import {ownedBankAccountSql} from '../owned-rows-sql';
+import {BalanceStretchService} from '../reports/balance-stretch.service';
 import {BankingConnectionLockService} from '../sync/banking-connection-lock.service';
-import {LastAccountSyncService} from '../sync/last-account-sync.service';
-import {readRemovedBankPeriods} from '../sync/removed-bank-periods';
 import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {releaseLockSafely, safeErrorCode} from './bank-connection.utils';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
@@ -59,7 +57,7 @@ export class BankConnectionRemovalService {
 		private readonly fileAccountBalanceService: FileAccountBalanceService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
-		private readonly lastAccountSync: LastAccountSyncService,
+		private readonly balanceStretches: BalanceStretchService,
 	) {}
 
 	async removeConnection(
@@ -185,27 +183,18 @@ export class BankConnectionRemovalService {
 			where: {bankConnection: {id: fileConnection.id}},
 		});
 		const takenIds = new Set(fileAccounts.map(({providerAccountId}) => providerAccountId));
+		const periodsByAccount = await this.balanceStretches.findPeriodsOnceRemoved(manager, owner, connection.id);
 		for (const account of accounts) {
 			const iban = account.iban?.replace(/\s+/g, '').toUpperCase();
 			const fileId = iban ? fileAccountProviderId(iban, account.currency) : null;
 			const providerAccountId = fileId && !takenIds.has(fileId) ? fileId : account.providerAccountId;
 			takenIds.add(providerAccountId);
-			const {currentBalanceAmount: amount, currentBalanceType, balanceUpdatedAt} = account;
+			const {currentBalanceAmount: amount, balanceUpdatedAt} = account;
 			const shown =
 				amount !== null && balanceUpdatedAt !== null
-					? {
-							amount,
-							day: dateInTimeZone(balanceUpdatedAt, owner.timeZone),
-							booked: countsOnlyBookedPayments({balanceType: currentBalanceType ?? ''}),
-						}
+					? {amount, day: dateInTimeZone(balanceUpdatedAt, owner.timeZone)}
 					: null;
-			const periods = await this.lastAccountSync.findRemovedBankPeriods(manager, ownerId, {
-				...account,
-				removedBankPeriods: readRemovedBankPeriods(account.removedBankPeriods),
-				current: shown,
-				coveredFrom: account.syncCoveredFrom,
-				coveredThrough: account.syncCoveredThrough,
-			});
+			const periods = periodsByAccount.get(account.id) ?? [];
 			await bankAccountRepository
 				.createQueryBuilder()
 				.update()
