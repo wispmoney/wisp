@@ -485,6 +485,18 @@ export function ReportParts() {
               />
             </div>
           </Specimen>
+          <Specimen state='While the place of the bars is unknown'>
+            <div data-bars='While the place of the bars is unknown'>
+              <LoadingBars
+                count={6}
+                series={[{label: 'Spent', tone: 'out'}]}
+                usual={{label: 'Average month', cents: 41_310}}
+                currency='EUR'
+                by='month'
+                hasWords={false}
+              />
+            </div>
+          </Specimen>
           <Specimen state='The same names in another year'>
             <AnotherYear />
           </Specimen>
