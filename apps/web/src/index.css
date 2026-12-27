@@ -779,7 +779,7 @@
   --spacing-figure: 14.5rem;
   --spacing-pair: 7cqi;
   --spacing-below-chrome: calc(100dvh - var(--spacing-chrome));
-  --spacing-side-height: calc(var(--spacing-below-chrome) - 3rem);
+  --spacing-side-height: calc(var(--spacing-below-chrome) - 2 * var(--spacing-page-top));
   --spacing-side-lead: 1.25rem;
   --spacing-side-scroll: calc(var(--spacing-side-height) + var(--spacing-side-lead));
   --spacing-page: 680px;
@@ -899,7 +899,6 @@
   );
   --spacing-ribbon-bleed: max(var(--spacing-step-side), (100vw - var(--spacing-step-columns)) / 2);
   --spacing-nav-start: clamp(14px, 3vw, 55px);
-  --spacing-nav-count: 1.625rem;
   --spacing-nav-gap: clamp(16px, 2.1vw, 38px);
   --spacing-nav-glyph: 17px;
   --spacing-chrome: var(--spacing-dock-band);
@@ -2802,7 +2801,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --text-button--letter-spacing: -0.018em;
 
       --spacing-edge: clamp(30px, 5vw, 86px);
-      --spacing-page-top: 36px;
+      --spacing-page-top: 24px;
       --spacing-control: 36px;
       --spacing-link: 34px;
       --spacing-day-line: var(--spacing-link);

@@ -3250,7 +3250,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
-    {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 0}, wide: {paddingTop: 36}},
+    {sample: 'page-columns', part: ':scope > div', both: {paddingTop: 0}, wide: {paddingTop: 24}},
     {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
     {
       sample: 'page-columns',
