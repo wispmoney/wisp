@@ -296,8 +296,8 @@ for (const {width, text, at} of [
     await expectLoaded(page);
     for (const [read, ms] of [
       ['**/bank-transactions/breakdown?**', 200],
-      ['**/bank-connections/coverage?**', 500],
-      ['**/bank-transactions/spending-pace?**', 700],
+      ['**/bank-transactions/spending-pace?**', 400],
+      ['**/bank-connections/coverage?**', 700],
       ['**/merchants?**', 900],
       ['**/bank-transactions?**', 1100],
     ] as const)
@@ -309,9 +309,12 @@ for (const {width, text, at} of [
       const strip = await boxOf(categoryPeriods(page));
       const total = await boxOf(amount);
       const top = await boxOf(region);
+      const heading = page.getByRole('heading', {name: 'Transactions', exact: true});
+      const below = await boxOf(heading);
       await expectLoaded(page);
       expect(layoutShifts(strip, await boxOf(categoryPeriods(page)))).toEqual([]);
       expect(layoutShifts(total, await boxOf(amount))).toEqual([]);
       expect((await boxOf(region)).y).toBe(top.y);
+      expect((await boxOf(heading)).y).toBe(below.y);
     });
   });
