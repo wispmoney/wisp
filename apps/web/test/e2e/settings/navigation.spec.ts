@@ -103,8 +103,9 @@ test.describe('Settings over a page', () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
-    await page.goto('/?period=2026-10-01');
-    await expect(home(page).section('Latest transactions').getByRole('link').first()).toBeVisible();
+    await page.goto('/?period=2026-10-01&day=2026-10-12');
+    const {latest} = home(page);
+    await expect(latest.getByRole('link').first()).toBeVisible();
     await scrollPage(page, 300);
     await sidebar(page).settings.click();
     const settings = settingsDialog(page);
@@ -128,7 +129,8 @@ test.describe('Settings over a page', () => {
     await expect(page).toHaveURL(/\/settings$/);
     await expect(settings.section('Security')).toBeFocused();
     await page.goBack();
-    await expect(page).toHaveURL(/\/\?period=2026-10-01$/);
+    await expect(page).toHaveURL(/\/\?period=2026-10-01&day=2026-10-12$/);
+    await expect(latest).toHaveAccessibleName('Up to 12 Oct');
     await expect(sidebar(page).settings).toBeFocused();
     await expect.poll(() => scrollTop(page)).toBe(300);
   });
