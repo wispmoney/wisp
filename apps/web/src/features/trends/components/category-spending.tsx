@@ -46,9 +46,11 @@ function Head({label, total, children}: {label: ReactNode; total: ReactNode; chi
 
 export function LoadingCategorySpending({
   period,
+  currency,
   isRoomKnown = true,
 }: {
   period: CategoryPeriod;
+  currency: string;
   isRoomKnown?: boolean;
 }) {
   return (
@@ -73,7 +75,7 @@ export function LoadingCategorySpending({
             count={BAR_BONES}
             series={SERIES}
             usual={{label: AVERAGE, cents: null}}
-            currency={null}
+            currency={currency}
             linkLabel='Open in Trends'
             by='month'
             isGrey
