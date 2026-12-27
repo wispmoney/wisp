@@ -202,7 +202,7 @@ export class BankConnectionRemovalService {
 			const periods = await this.lastAccountSync.findRemovedBankPeriods(manager, ownerId, {
 				...account,
 				removedBankPeriods: readRemovedBankPeriods(account.removedBankPeriods),
-				shown,
+				current: shown,
 				coveredFrom: account.syncCoveredFrom,
 				coveredThrough: account.syncCoveredThrough,
 			});

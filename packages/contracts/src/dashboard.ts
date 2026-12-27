@@ -131,7 +131,8 @@ export type BankBalanceTrendPeriod = {
 	 * Every connected account, hidden ones too, or the accounts a report scope names. `balance` is in the reporting
 	 * currency, null where `ownBalance` is or without a rate. `ownBalance` is in the account's own `currency`, null
 	 * before its history starts and on a day its balance is not known. `unknown` marks the accounts `unknownBalances`
-	 * counts. An account without a balance today is listed only on days a removed bank's stored balance covers.
+	 * counts. An account without a balance today has one
+	 * only on days a removed bank covered.
 	 */
 	accounts: Array<{id: string; balance: string | null; ownBalance: string | null; unknown: boolean}>;
 };

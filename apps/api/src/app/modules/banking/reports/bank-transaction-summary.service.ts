@@ -644,7 +644,6 @@ export class BankTransactionSummaryService {
 					WHERE s."bankAccountId" = a."id" AND s."through" >= ends."end"
 					ORDER BY s."through" LIMIT 1
 				) stretch ON TRUE
-				WHERE a."current" IS NOT NULL OR stretch."through" IS NOT NULL
 			)
 			SELECT n."id", to_char(n."end", 'YYYY-MM-DD') AS "end", n."included", n."hidden", n."hasCurrent",
 				n."hasCurrent" AND NOT n."hidden" AND (NOT n."known" OR (NOT n."included" AND ROUND(n."amount", 2) <> 0)) AS "unknown",

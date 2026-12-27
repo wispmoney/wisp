@@ -217,6 +217,20 @@ describe('Balances of an account whose bank was removed', () => {
 			expected: {...BOOKED_DAYS, '2025-10-01': null, '2025-10-02': null, '2025-10-05': '880.00'},
 		},
 		{
+			name: 'a removed bank that reported 1900.00 with 900.00 booked, and a statement that overlaps its first days',
+			sources: [
+				keptBank('1900.00', {booked: '900.00'}),
+				statement(['2025-05-01', '800.00'], ['2025-06-15', '850.00'], [['2025-06-10', '50.00']]),
+			],
+			today: '1900.00',
+			expected: {
+				'2025-06-05': '1800.00',
+				'2025-06-15': '1850.00',
+				'2025-09-20': '1850.00',
+				'2025-09-30': '1900.00',
+			},
+		},
+		{
 			name: 'a removed bank that reported only an available 880.00, and a statement that opens at 900.00 two days later',
 			sources: [keptBank('880.00'), afterTwoDays('900.00')],
 			today: '950.00',

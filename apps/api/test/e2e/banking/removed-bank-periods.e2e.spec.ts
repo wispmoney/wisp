@@ -3,6 +3,7 @@ import type TestAgent from 'supertest/lib/agent';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {addDays} from '@core/time/days';
+import type {PeriodBalance} from '@modules/banking/sync/removed-bank-periods';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053, statementOf} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
@@ -37,6 +38,8 @@ describe('What a removed bank leaves on an account that is kept', () => {
 			{amount: '500.00', day: '2020-03-01', booked: true},
 			{amount: '480.00', day: '2020-03-01', booked: false},
 		],
+		shown: {amount: '480.00', day: '2020-03-01', booked: false},
+		before: null,
 	};
 
 	async function balancesOn(agent: TestAgent, days: string[], asOf = '2026-10-18') {
@@ -61,9 +64,11 @@ describe('What a removed bank leaves on an account that is kept', () => {
 
 	async function periodsOf(bankAccountId: string) {
 		const {removedBankPeriods} = await bankingRepositories().accountRows.findOneByOrFail({id: bankAccountId});
-		return removedBankPeriods?.map(({balances, ...days}) => ({
+		const inCents = (balance: PeriodBalance) => ({...balance, amount: Number(balance.amount).toFixed(2)});
+		return removedBankPeriods?.map(({balances, shown, ...days}) => ({
 			...days,
-			balances: balances.map((balance) => ({...balance, amount: Number(balance.amount).toFixed(2)})),
+			balances: balances.map(inCents),
+			shown: shown && inCents(shown),
 		}));
 	}
 
@@ -90,6 +95,14 @@ describe('What a removed bank leaves on an account that is kept', () => {
 	}
 
 	it.each<{name: string; syncs: Sync[]}>([
+		{
+			name: 'the last sync brought only a balance',
+			syncs: [
+				{...MARCH, available: '480.00', booked: '500.00'},
+				{...SEPTEMBER, available: '780.00', booked: '800.00'},
+				{on: '2020-09-12', available: '700.00', brings: 'only balances'},
+			],
+		},
 		{
 			name: 'payments are missing in a break',
 			syncs: [
@@ -242,7 +255,9 @@ describe('What a removed bank leaves on an account that is kept', () => {
 
 		await remove().expect(204);
 
-		expect(await periodsOf(bankAccountId)).toEqual([{from: '2020-02-03', through: '2020-03-03', balances: []}]);
+		expect(await periodsOf(bankAccountId)).toEqual([
+			{from: '2020-02-03', through: '2020-03-03', balances: [], shown: null, before: null},
+		]);
 	});
 
 	it('shows the stored balance from before the new account’s first day when the removed bank had no payments', async () => {
@@ -304,8 +319,8 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		expect(await on('2020-02-05')).toEqual([null, 0, '530.00']);
 		expect(await on('2020-03-01')).toEqual(['80.00', 0, '500.00']);
 		expect(await on('2020-04-01')).toEqual(['80.00', 0, null]);
-		expect(await on('2020-08-01')).toEqual(['80.00', 0, undefined]);
-		expect(await on('2020-09-10')).toEqual(['100.00', 0, undefined]);
+		expect(await on('2020-08-01')).toEqual(['80.00', 0, null]);
+		expect(await on('2020-09-10')).toEqual(['100.00', 0, null]);
 	});
 
 	it('names no day missing that a bank linked again had synced without a payment', async () => {
@@ -339,6 +354,8 @@ describe('What a removed bank leaves on an account that is kept', () => {
 					{amount: '800.00', day: '2020-09-10', booked: true},
 					{amount: '800.00', day: '2020-09-10', booked: false},
 				],
+				shown: {amount: '800.00', day: '2020-09-10', booked: false},
+				before: null,
 			},
 		]);
 		const third = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);

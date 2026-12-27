@@ -10,7 +10,7 @@ import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BANK_CONNECTION_PROVIDERS, UNFINISHED_AUTHORIZATION_STATUSES} from '../banking-sync.constants';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LastAccountSyncService} from '../sync/last-account-sync.service';
-import {type RemovedBankPeriod, readRemovedBankPeriods} from '../sync/removed-bank-periods';
+import {type RemovedBankPeriod, readRemovedBankPeriods, syncedPeriodsOf} from '../sync/removed-bank-periods';
 import {type AccountImportCoverage, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {mergeRanges, withoutGaps} from './date-ranges';
 
@@ -143,13 +143,14 @@ export class DataCoverageService {
 			const {id, syncCoveredFrom: coveredFrom} = account;
 			const lastDay = lastDays.get(id) ?? null;
 			if (account.removedBankPeriods.length > 0) {
-				const earlier = await this.lastAccountSync.findEarlierPeriods(
+				const before = await this.lastAccountSync.findPeriodBefore(
 					manager,
 					ownerId,
 					{...account, coveredFrom},
 					lastDay ? {through: lastDay, balances: []} : null,
 				);
-				breaks.set(id, daysBetweenPeriods(earlier, coveredFrom));
+				const periods = [...syncedPeriodsOf(account.removedBankPeriods), ...(before ? [before] : [])];
+				breaks.set(id, daysBetweenPeriods(periods, coveredFrom));
 			} else if (coveredFrom && lastDay)
 				breaks.set(id, [{from: addDays(lastDay, 1), to: addDays(coveredFrom, -1)}]);
 		}
@@ -160,7 +161,7 @@ export class DataCoverageService {
 function syncedDays({syncCoveredFrom, syncCoveredThrough, removedBankPeriods}: StoredCoverage): DateRange[] {
 	return [
 		...(syncCoveredFrom && syncCoveredThrough ? [{from: syncCoveredFrom, to: syncCoveredThrough}] : []),
-		...removedBankPeriods.map(({from, through}) => ({from, to: through})),
+		...syncedPeriodsOf(removedBankPeriods).map(({from, through}) => ({from, to: through})),
 	];
 }
 

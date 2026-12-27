@@ -1,8 +1,8 @@
 import {readRemovedBankPeriods, withoutPeriods} from './removed-bank-periods';
 
 const BOOKED = {amount: '900.00', day: '2025-06-30', booked: true};
-const JUNE = {from: '2025-06-01', through: '2025-06-30', balances: [BOOKED]};
-const WITHOUT_BALANCE = {from: '2025-06-01', through: '2025-06-30', balances: []};
+const JUNE = {from: '2025-06-01', through: '2025-06-30', balances: [BOOKED], shown: BOOKED, before: null};
+const WITHOUT_BALANCE = {from: '2025-06-01', through: '2025-06-30', balances: [], shown: null, before: null};
 
 describe('readRemovedBankPeriods', () => {
 	it.each([
@@ -21,12 +21,23 @@ describe('readRemovedBankPeriods', () => {
 		{
 			name: 'a balance whose amount is no number',
 			stored: [{...JUNE, balances: [{...BOOKED, amount: 'many'}]}],
-			read: [WITHOUT_BALANCE],
+			read: [{...JUNE, balances: []}],
 		},
 		{
 			name: 'a balance that does not say whether it is booked',
 			stored: [{...JUNE, balances: [{amount: '900.00', day: '2025-06-30'}]}],
-			read: [WITHOUT_BALANCE],
+			read: [{...JUNE, balances: []}],
+		},
+		{
+			name: 'the days before a break, and leaves them out when they are no period',
+			stored: [
+				{...JUNE, before: {from: '2025-02-01', through: '2025-03-01', balances: [BOOKED, 7]}},
+				{...JUNE, before: {from: '2025-02-30', through: '2025-03-01'}, shown: 7},
+			],
+			read: [
+				{...JUNE, before: {from: '2025-02-01', through: '2025-03-01', balances: [BOOKED]}},
+				{...JUNE, shown: null},
+			],
 		},
 	])('reads $name', ({stored, read}) => {
 		expect(readRemovedBankPeriods(stored)).toEqual(read);

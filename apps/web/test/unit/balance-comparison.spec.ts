@@ -212,3 +212,18 @@ test('balances known on both days are compared, whatever days are missing around
   const now = asked(trendOf(NOW, BOTH, {gaps: ['one']}));
   expect(balanceComparison(now, asked(trendOf(BEFORE, BOTH, {gaps: ['two']})))).toEqual(KNOWN);
 });
+
+test('compares two days when an account outside the total has a balance of its own on the earlier one', () => {
+  const withKept = (date: string, ownBalance: string | null) => {
+    const trend = trendOf(date, ONE);
+    const kept = {id: 'kept', balance: ownBalance, ownBalance, unknown: false};
+    return {
+      ...trend,
+      periods: trend.periods.map((period) => ({...period, accounts: [...period.accounts, kept]})),
+    };
+  };
+
+  expect(balanceComparison(asked(withKept(NOW, null)), asked(withKept(BEFORE, '500.00')))).toEqual(
+    KNOWN,
+  );
+});
