@@ -1,5 +1,4 @@
 import {createWorkbook} from '../../../../../../test/fixtures/statement-file.fixture';
-
 import {sampleTable} from './table-sample';
 
 const examplesOf = (bytes: Buffer) => sampleTable(bytes)!.examples;
