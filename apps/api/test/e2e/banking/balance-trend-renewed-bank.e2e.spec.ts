@@ -326,18 +326,22 @@ describe('Balances from before a bank connection was renewed', () => {
 			],
 			expected: {...UNTIL_MARCH, '2020-03-02': '480.00', '2020-03-03': null, '2020-09-06': '800.00'},
 		})),
-		{
-			name: 'payments are missing, and a payment was made on the day of the booked balance but booked after it',
+		...[
+			{kind: 'interim', march: {amount: '500.00', from: '2020-03-01', type: 'ITBD'}},
+			{kind: 'opening', march: {amount: '500.00', refersTo: '2020-03-02', type: 'OPBD'}},
+			{kind: 'previous closing', march: {amount: '500.00', refersTo: '2020-03-01', type: 'PRCD'}},
+		].map(({kind, march}) => ({
+			name: `payments are missing, and a payment was made on the day of the ${kind} booked balance but booked after it`,
 			syncs: [
 				{
 					on: '2020-03-02',
 					payments: [...MARCH.payments, ['2020-03-02', '-20.00', '2020-03-01']],
-					booked: {amount: '500.00', from: '2020-03-01'},
-				},
-				{...SEPTEMBER, available: '800.00'},
+					booked: march,
+				} satisfies Sync,
+				{...SEPTEMBER, booked: {amount: '800.00', type: march.type}},
 			],
 			expected: {...UNTIL_MARCH, '2020-03-02': '480.00', '2020-03-03': null, '2020-09-06': '800.00'},
-		},
+		})),
 		{
 			name: 'the last balance before it is of another kind',
 			syncs: [

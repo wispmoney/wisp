@@ -39,17 +39,8 @@ export function getBalancePreference(balanceType: string): number {
 	return typeof preference === 'number' ? preference : UNKNOWN_BALANCE_PREFERENCE;
 }
 
-const END_OF_DAY_BOOKED_TYPES: ReadonlySet<string> = new Set([
-	'BOOKED',
-	'BOOKEDBALANCE',
-	'CLBD',
-	'CLOSINGBOOKED',
-	'INTERIMBOOKED',
-	'ITBD',
-]);
-
 export function countsOnlyBookedPayments({balanceType}: Pick<BalanceCandidate, 'balanceType'>): boolean {
-	return END_OF_DAY_BOOKED_TYPES.has(normalizeBalanceType(balanceType));
+	return getBalancePreference(balanceType) === BOOKED_BALANCE_PREFERENCE;
 }
 
 const BALANCE_MOMENTS: Readonly<Record<string, 'opening' | 'closing'>> = {

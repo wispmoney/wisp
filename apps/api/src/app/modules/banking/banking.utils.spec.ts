@@ -44,7 +44,8 @@ describe('countsOnlyBookedPayments', () => {
 		['CLBD', true],
 		['ITBD', true],
 		['closing_booked', true],
-		['OPBD', false],
+		['OPBD', true],
+		['PRCD', true],
 		['CLAV', false],
 		['XPCD', false],
 	])('is %s: %s', (balanceType, expected) => {
