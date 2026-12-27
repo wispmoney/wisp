@@ -1,4 +1,4 @@
-import type {RecurringSeries} from '@wisp/contracts';
+import type {RecurringSeriesLine} from '@wisp/contracts';
 import {Check} from 'lucide-react';
 import type {ReactNode} from 'react';
 
@@ -26,7 +26,7 @@ export function SeriesRow({
   ...detail
 }: {
   rows: SeriesRows;
-  series: RecurringSeries;
+  series: RecurringSeriesLine;
   amount: string;
   hint?: Hint | null;
   look?: 'usual' | 'paid' | 'past';

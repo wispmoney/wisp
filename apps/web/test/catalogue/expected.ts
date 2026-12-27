@@ -29,6 +29,7 @@ export type Measured = Partial<{
   position: string;
   textDecorationLine: string;
   textAlign: string;
+  textWrapStyle: string;
   paddingRight: number;
   scrollPaddingTop: number;
   scrollPaddingBottom: number;
@@ -776,6 +777,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
       wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
+    {sample: 'header-expanded', ...paint('backgroundColor', TINT)},
     {sample: 'header-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
     {
       sample: 'header-busy',
@@ -1429,9 +1431,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'empty',
       part: 'p',
-      both: {height: 21.61, fontSize: 14.4},
+      both: {height: 21.61, fontSize: 14.4, textWrapStyle: 'balance'},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'page-state', part: ':scope > div > p', both: {textWrapStyle: 'balance'}},
     {sample: 'page-state', part: 'h3', both: {fontFamily: NEWSREADER, fontSize: 22.24}},
     {
       sample: 'full-page',
@@ -1538,6 +1541,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'tall-open',
       part: '[data-progress] > div',
       ...paint('backgroundColor', ACTION),
+    },
+  ],
+  'Tall layer with a side panel': [
+    {
+      sample: SHEET,
+      opener: 'tall-panel-open',
+      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 888},
+      wide: {paddingTop: 0, paddingBottom: 0, width: 181.83, height: 75.61},
     },
   ],
   'Layer that is already open': [
@@ -2452,6 +2463,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
+  'All recurring': [
+    {sample: 'fold-kept', part: 'button > svg', both: {rotate: '90deg'}},
+    {sample: 'row-detail-wraps', both: {height: 65.19}, wide: {height: 63.14}},
+  ],
   'Payment calendar': [
     {
       sample: 'payment-calendar',
@@ -2660,7 +2675,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'identity',
       part: 'h3 + p',
-      both: {fontSize: 13.44, fontWeight: '450'},
+      both: {fontSize: 13.44, fontWeight: '450', textWrapStyle: 'balance'},
       wide: {fontSize: 12.64},
       ...paint('color', INK_QUIET),
     },

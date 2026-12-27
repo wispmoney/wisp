@@ -4,12 +4,11 @@ import type {
   BankConnection,
   BankTransactionsResponse,
   DataCoverage,
-  RecurringExpectedPayments,
+  RecurringChanges,
   RecurringPaidPayment,
   RecurringSeries,
   RecurringSeriesList,
   ReportingCurrency,
-  ScopedRecurringExpectedPayments,
   ScopedRecurringSeriesLists,
 } from '@wisp/contracts';
 
@@ -54,6 +53,7 @@ export function recurringSeries(
     merchantLogoUrl: null,
     thisMonth: {paid: [], due: []},
     nextMonth: {paid: [], due: []},
+    dueAfterNextMonth: [],
     ...overrides,
   } satisfies RecurringSeries;
 }
@@ -70,21 +70,21 @@ function followingMonth(month: string) {
 
 function recurringList(entries: RecurringSeries[], month: string): RecurringSeriesList {
   const shown = entries.map((entry) =>
-    !entry.hidden && entry.status === 'ACTIVE'
+    !entry.hidden && (entry.status === 'ACTIVE' || entry.cancellation)
       ? entry
       : {...entry, thisMonth: null, nextMonth: null},
   );
   const months = shown.flatMap(({thisMonth}) => (thisMonth ? [thisMonth] : []));
   const nextMonths = shown.flatMap(({nextMonth}) => (nextMonth ? [nextMonth] : []));
-  const total = shown
-    .filter(({thisMonth}) => thisMonth !== null)
-    .reduce((cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100), 0);
+  const counted = shown.filter(({hidden, status}) => !hidden && status === 'ACTIVE');
+  const total = counted.reduce(
+    (cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100),
+    0,
+  );
   return {
     series: [...shown].sort((a, b) => Number(a.hidden) - Number(b.hidden)),
     monthlyTotal: (total / 100).toFixed(2),
-    unconvertedCount: shown.filter(
-      ({thisMonth, monthlyEquivalent}) => thisMonth !== null && monthlyEquivalent === null,
-    ).length,
+    unconvertedCount: counted.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
     thisMonth: {
       month,
       paid: sum(months.flatMap(({paid}) => paid)),
@@ -110,36 +110,6 @@ export function recurringLists(
   };
 }
 
-export function recurringExpected(
-  {expenses, income, scope}: ScopedRecurringSeriesLists,
-  {from, to}: Pick<RecurringExpectedPayments, 'from' | 'to'>,
-): ScopedRecurringExpectedPayments {
-  const payments = [...expenses.series, ...income.series]
-    .flatMap((series) =>
-      [series.thisMonth, series.nextMonth].flatMap((month) =>
-        (month?.due ?? [])
-          .filter(({date, late}) => !late && date >= from && date <= to)
-          .map(({date, amount}) => ({
-            date,
-            amount,
-            series,
-          })),
-      ),
-    )
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const totalOf = (direction: RecurringSeries['direction']) =>
-    sum(payments.filter(({series}) => series.direction === direction));
-  return {
-    from,
-    to,
-    payments,
-    expenseTotal: totalOf('EXPENSE'),
-    incomeTotal: totalOf('INCOME'),
-    baseCurrency: expenses.baseCurrency,
-    scope,
-  };
-}
-
 const SLOW_BANK_ACCOUNT = '00000000-0000-4000-8000-000000000303';
 export const SLOW_BANK = 'BeispielgenossenschaftsbankOberallgäuNiederbayern';
 const SLOW_CONNECTION: BankConnection = {
@@ -150,6 +120,7 @@ const SLOW_CONNECTION: BankConnection = {
 };
 
 const key = (index: number) => index.toString(16).padStart(32, 'a');
+const CHANGED = new Set([10, 12, 18, 16, 19, 20, 300].map(key));
 
 export function worstCaseRecurring(): ScopedRecurringSeriesLists {
   const onTheFirst = Array.from({length: 8}, (_, index) =>
@@ -408,14 +379,38 @@ export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeries
       },
     ],
   });
-  await page.route('**/recurring-series/expected?**', (route) => {
-    const query = new URL(route.request().url()).searchParams;
-    return fulfillJson<ScopedRecurringExpectedPayments>(
-      route,
-      recurringExpected(lists, {from: query.get('from')!, to: query.get('to')!}),
-    );
-  });
   const all = [...lists.expenses.series, ...lists.income.series];
+  await page.route('**/recurring-series/changes?**', (route) =>
+    fulfillJson<RecurringChanges>(route, {
+      month: new URL(route.request().url()).searchParams.get('month')!,
+      changes: all
+        .filter((one) => !one.hidden && CHANGED.has(one.key))
+        .flatMap((series): RecurringChanges['changes'] => {
+          const {key, typicalAmount: amount} = series;
+          const fifth = (Number(amount) / 5).toFixed(2);
+          return [
+            {
+              kind: 'PRICE_CHANGE',
+              series,
+              priceChange: {amount: fifth, since: '2026-10-07'},
+              amount,
+            },
+            {
+              kind: 'PRICE_CHANGE',
+              series: {...series, key: `${key}-less`},
+              priceChange: {amount: `-${fifth}`, since: '2025-12-28'},
+              amount,
+            },
+            {
+              kind: 'NEW_SERIES',
+              series: {...series, key: `${key}-new`},
+              firstDate: '2025-12-28',
+              amount,
+            },
+          ];
+        }),
+    }),
+  );
   const amountOf = (series: RecurringSeries, back: number) => {
     const range = series.amountKind === 'VARIABLE' ? series.amountRange : null;
     if (!range) return series.typicalAmount;

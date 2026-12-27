@@ -102,7 +102,9 @@ export function List({children, empty}: {children: ReactNode; empty: string | nu
   return (
     <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
       {empty ? (
-        <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>{empty}</p>
+        <p className='px-4 py-8 text-center text-body-small text-balance text-muted-foreground'>
+          {empty}
+        </p>
       ) : (
         <ul className={cn(CHOICE_LIST, 'pr-5 pl-2')}>{children}</ul>
       )}

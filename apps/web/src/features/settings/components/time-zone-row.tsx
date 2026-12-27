@@ -73,7 +73,7 @@ function TimeZoneChoices({current, onPick}: {current: string; onPick: (timeZone:
         data-testid='time-zone-search'
       />
       {shown.length === 0 ? (
-        <p className='flex-1 px-4 py-8 text-center text-body-small text-muted-foreground'>
+        <p className='flex-1 px-4 py-8 text-center text-body-small text-balance text-muted-foreground'>
           No time zone called &quot;{query}&quot;
         </p>
       ) : (

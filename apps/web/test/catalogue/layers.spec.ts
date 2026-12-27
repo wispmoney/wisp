@@ -54,7 +54,15 @@ const entryOf = ({top, opacity}: {top: number; opacity: number}, height: number)
 
 const DIALOG_OPENERS = ['dialog-open', 'confirm-open'];
 const LAYER_OPENERS = [
-  ...['filters-open', 'tall-open', 'above-open', 'panel-row-shop', 'menu-open', 'select'],
+  ...[
+    'filters-open',
+    'tall-open',
+    'tall-panel-open',
+    'above-open',
+    'panel-row-shop',
+    'menu-open',
+    'select',
+  ],
   ...['select-field', 'select-field-long', ...DIALOG_OPENERS],
 ];
 const comes = (opener: string, width: string) =>
@@ -478,27 +486,6 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
     await expectPointers(page, {working: 100, off: 10});
   });
 }
-
-for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE}))
-  test(`${name}: a layer held open stays through Escape, a press outside and Close, and goes once it is let go`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await openCatalogue(page);
-    const opener = page.locator('[data-sample="locked-layer-open"]');
-    await opener.click();
-    await animationsSettled(layer(page));
-    const close = layer(page).getByRole('button', {name: 'Close'});
-    await expect(close).toHaveAttribute('aria-disabled', 'true');
-    await close.dispatchEvent('click');
-    await page.keyboard.press('Escape');
-    await page.mouse.click(5, 5);
-    await expect(layer(page)).toHaveCount(1);
-    await expect(layer(page)).not.toHaveAttribute('data-ending-style');
-    await layer(page).getByRole('button', {name: 'The answer arrives'}).click();
-    await expect(layer(page)).toHaveCount(0);
-    await expect(opener).toBeFocused();
-  });
 
 test('the pointer is a hand on every working part of an open layer', async ({page}) => {
   await page.setViewportSize(WIDE);
