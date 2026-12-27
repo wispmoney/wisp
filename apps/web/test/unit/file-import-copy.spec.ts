@@ -6,14 +6,12 @@ import {
   formatDateRange,
   nameEndsWithCurrency,
   removeDescription,
-  stoppedReminders,
   summaryLine,
 } from '../../src/features/file-import/utils/import-format';
 import {mappingFacts} from '../../src/features/file-import/utils/layout-mapping';
 import {
   type ShownFailure,
   describeRefusal,
-  failureMark,
   problemWords,
   refuseUnread,
   toBankImportError,
@@ -42,7 +40,6 @@ test('a refusal names its file, says what became of every file and what is still
     file: april,
     count: 1,
     text: 'It may be incomplete or protected with a password. Download it again from your bank. Nothing was imported.',
-    code: null,
   });
   expect(said({file: 2}, [april, march])).toMatchObject({
     file: march,
@@ -78,11 +75,10 @@ test('a refusal names its file, says what became of every file and what is still
 
 test('a lost connection says what is still chosen, and whether the import may have gone through', () => {
   vi.stubGlobal('navigator', {onLine: true});
-  const lost = {kind: 'failed', error: new NetworkError(), failedAt: 0, toasted: false} as const;
+  const lost = {kind: 'failed', error: new NetworkError(), toasted: false} as const;
   expect(problemWords(lost, ['a.csv'], 'files')).toMatchObject({
     title: "Couldn't import this file",
     text: 'The connection was lost. Nothing was imported. Your file is still chosen. Try again in a moment.',
-    code: 'No response',
   });
   expect(problemWords(lost, ['a.csv', 'b.csv'], 'names')).toMatchObject({
     title: "Couldn't import these files",
@@ -95,19 +91,11 @@ test('a lost connection says what is still chosen, and whether the import may ha
   const broken = {
     kind: 'failed',
     error: new HttpError(500, 'Error'),
-    failedAt: 0,
     toasted: false,
   } as const;
   expect(problemWords(broken, ['a.csv'], 'files').text).toBe(
     'Something went wrong while reading this file. Nothing was imported. Your file is still chosen. Try again in a moment.',
   );
-});
-
-test('a failure is marked with the moment it happened', () => {
-  const failedAt = new Date(2026, 9, 1, 14, 2).getTime();
-  const lost = {kind: 'failed', error: new NetworkError(), failedAt, toasted: false} as const;
-  expect(failureMark(lost, 'No response')).toBe('No response · 1 Oct, 14:02');
-  expect(failureMark(lost, null)).toBe(false);
 });
 
 test('a table in no layout Wisp knows is offered to have its columns worked out, only while that is on', () => {
@@ -230,7 +218,7 @@ test('the date range names the year once when both dates share it', () => {
   expect(formatDateRange(null, null)).toBeNull();
 });
 
-test('removing an import says how many transactions go, and which reminders stop', () => {
+test('removing an import says how many transactions go', () => {
   expect(removeDescription({rowsAdded: 212}, {intoSyncedAccount: true})).toBe(
     'This removes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
   );
@@ -240,14 +228,6 @@ test('removing an import says how many transactions go, and which reminders stop
   expect(removeDescription({rowsAdded: 0}, {intoSyncedAccount: true})).toBe(
     'It added no transactions, so none are removed.',
   );
-  for (const [reminded, removed, words] of [
-    [[], 2, null],
-    [['Everyday'], 1, 'Its monthly import reminder stops too.'],
-    [['Everyday', 'Holiday'], 2, 'Their monthly import reminders stop too.'],
-    [['Everyday'], 3, 'The monthly import reminder of Everyday stops too.'],
-    [['Everyday', 'Holiday'], 3, 'The monthly import reminders of Everyday and Holiday stop too.'],
-  ] as const)
-    expect(stoppedReminders(reminded, removed)).toBe(words);
 });
 
 test('an import says in one line what it added, over how many calendar months', () => {

@@ -42,7 +42,46 @@ const followLayers = (listener: () => void) => {
 
 export const useLayerOpen = () => useSyncExternalStore(followLayers, () => isLayerOpen);
 
+const marksFootCovers = (covers: boolean) =>
+  document.documentElement.toggleAttribute('data-foot-covers', covers);
+
+function overlaps(content: Element, foot: HTMLElement) {
+  const [under, over] = [content, foot].map((element) => element.getBoundingClientRect());
+  return under.bottom > over.top + 1 && under.right > over.left && under.left < over.right;
+}
+
+export function marksWhatFootCovers(foot: HTMLElement | null) {
+  if (!foot) return;
+  const scroller = foot.closest<HTMLElement>('[data-page-scroller]')!;
+  const mark = () => {
+    const covers = [...foot.parentElement!.children].some(
+      (part) => part !== foot && overlaps(part, foot),
+    );
+    foot.toggleAttribute('data-covers', covers);
+    marksFootCovers(covers);
+  };
+  const followScroll = () => {
+    foot.toggleAttribute('data-scrolled', true);
+    mark();
+  };
+  mark();
+  const sizes = new ResizeObserver(mark);
+  for (const part of [foot, foot.parentElement!, scroller]) sizes.observe(part);
+  scroller.addEventListener('scroll', followScroll, {passive: true});
+  return () => {
+    sizes.disconnect();
+    scroller.removeEventListener('scroll', followScroll);
+    marksFootCovers(false);
+  };
+}
+
 const pageFeet = new Map<HTMLElement, {shownPart: number}>();
+
+export const isInPinnedFoot = (element: Element) =>
+  [...pageFeet.keys()].some(
+    (foot) => foot.contains(element) && getComputedStyle(foot).position === 'sticky',
+  );
+
 const EVERY_TWENTIETH = Array.from({length: 21}, (_, step) => step / 20);
 let footViews: IntersectionObserver | undefined;
 let footSizes: ResizeObserver | undefined;

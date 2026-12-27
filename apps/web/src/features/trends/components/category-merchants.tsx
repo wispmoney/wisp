@@ -38,7 +38,7 @@ export function CategoryMerchants({
     if (!answer && failure)
       return (
         <HoldRoom room={[<RowBones key='rows' still count={count} />]}>
-          <FailedLoad showsCode title="Couldn't load merchants" failure={failure} />
+          <FailedLoad title="Couldn't load merchants" failure={failure} />
         </HoldRoom>
       );
     if (!answer) return <LoadingRows label='Loading merchants' count={count} />;

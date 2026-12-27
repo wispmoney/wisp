@@ -64,7 +64,10 @@ export function BankFinder({
         startsOverWith: country,
         placeRef,
         note: (
-          <p role='status' className='font-text text-copy text-pretty wrap-anywhere text-ink-quiet'>
+          <p
+            role='status'
+            className='font-text text-copy text-balance wrap-anywhere text-ink-quiet'
+          >
             {noMatch && <span className='block py-3'>{noMatch}</span>}
           </p>
         ),

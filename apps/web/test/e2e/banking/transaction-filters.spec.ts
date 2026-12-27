@@ -171,7 +171,6 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   const alert = filters.getByRole('alert');
   await expect(alert.getByRole('heading')).toHaveText("Couldn't load bank accounts");
   await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
-  await expect(filters.getByText(/^429 · \d{2}:\d{2}$/)).toBeVisible();
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
   const releaseRefetch = await holdRequests(page, `${API_URL}/bank-connections`);
@@ -179,7 +178,6 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
     await refocus(page);
     await expect.poll(() => releaseRefetch.held.length).toBe(1);
     await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
-    await expect(filters.getByText(/^429 · \d{2}:\d{2}$/)).toBeVisible();
 
     available = true;
     await filters.getByRole('button', {name: 'Try again'}).press('Enter');

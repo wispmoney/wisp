@@ -88,7 +88,7 @@ export function RemoveStep({
   const {remove, describe, removedWith, isPending} = useRemoveImport();
   const isHere = useMounted();
   const failure = useFailureInPlace(REMOVE_FAILED);
-  const {accounts, reminder} = removedWith(summary);
+  const accounts = removedWith(summary);
 
   const confirm = async () => {
     const report = failure.attempt();
@@ -119,7 +119,6 @@ export function RemoveStep({
                 </li>
               ))}
             </ul>
-            {reminder && <p className='pt-3 text-copy text-ink-quiet'>{reminder}</p>}
           </>
         )
       }
