@@ -18,6 +18,7 @@ import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {useKnownSize} from '@/hooks/use-known-size';
+import {ordinal} from '@/utils/ordinal';
 
 import {useUpdateImportReminders} from '../api/use-import-reminders';
 import {
@@ -28,11 +29,6 @@ import {
 const NO_ACCOUNTS =
   'After you import a statement, you can turn on a reminder for its account here.';
 const DESCRIPTION = 'A monthly reminder to import your latest statement.';
-
-const ORDINALS = new Intl.PluralRules('en', {type: 'ordinal'});
-const SUFFIXES: Partial<Record<Intl.LDMLPluralRule, string>> = {one: 'st', two: 'nd', few: 'rd'};
-
-const ordinal = (day: number) => `${day}${SUFFIXES[ORDINALS.select(day)] ?? 'th'}`;
 
 const DAYS = Array.from(
   {length: IMPORT_REMINDER_LAST_DAY - IMPORT_REMINDER_FIRST_DAY + 1},

@@ -63,7 +63,7 @@ import {BankMark} from '@/features/banking/components/bank-mark';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
-import {CalendarParts} from './calendar-parts';
+import {CalendarParts, DayGrids} from './calendar-parts';
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {MarkParts} from './marks';
@@ -2102,6 +2102,7 @@ export function Catalogue() {
       <ReportParts />
 
       <CalendarParts />
+      <DayGrids />
 
       <RecurringParts />
 

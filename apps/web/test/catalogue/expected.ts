@@ -2610,6 +2610,44 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', SURFACE),
     },
   ],
+  'Day grid': [
+    {
+      sample: 'day-grid',
+      part: '[data-day="25"]',
+      both: {height: 44, borderRadius: '11px', fontFamily: GEIST, textAlign: 'center'},
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+    {
+      sample: 'day-grid-none',
+      part: '[data-day="28"]',
+      both: {height: 44},
+      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK)),
+    },
+    {sample: 'day-grid-hover', part: '[data-day="9"]', ...paint('backgroundColor', ROW_HOVER)},
+    {
+      sample: 'day-grid-press',
+      part: '[data-day="9"]',
+      ...paint('backgroundColor', ROW_SELECTED),
+    },
+    {
+      sample: 'day-grid-focus',
+      part: '[data-day="9"]',
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: -2},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'day-grid-chosen-focus',
+      part: '[data-day="9"]',
+      both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
+      wide: {outlineOffset: 1},
+      ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'day-grid-busy',
+      part: '[data-day="9"]',
+      ...paint('backgroundColor', ACTION),
+    },
+  ],
   'Facts and settings': [
     {sample: 'mark-room', both: {height: 73}, wide: {height: 62}},
     ...['steady', 'steady-long', 'steady-loading'].map((sample) => ({
