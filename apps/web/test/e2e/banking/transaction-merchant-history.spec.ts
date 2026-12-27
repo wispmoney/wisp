@@ -162,11 +162,11 @@ test('on a narrow phone with large text the months chart in History names its fi
   bankData,
 }) => {
   await startMonthOn(page, 25);
-  await page.setViewportSize({width: 320, height: 800});
   await setTextSize(page, '150%');
   const {months} = await openStudioPayment(page, bankData, {
     accounts: [{transactionsFetchedThrough: '2026-11-18', transactions: studioPayments()}],
   });
+  await page.setViewportSize({width: 320, height: 800});
   await expect(months.getByRole('row').last()).toContainText('25 Oct – 24 Nov so far');
   const labels = page
     .getByRole('img', {name: /per month, /})
