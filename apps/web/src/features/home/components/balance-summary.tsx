@@ -1,12 +1,13 @@
 import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
-import {ChevronRight} from 'lucide-react';
-import {type ReactNode, useEffect} from 'react';
+import {ChevronRight, Ellipsis} from 'lucide-react';
+import {type ComponentProps, type ReactNode, useEffect} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LineBone, WordBone} from '@/components/core/line-bone';
+import {Mark} from '@/components/core/mark';
 import {SmallCents} from '@/components/core/total';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
@@ -15,17 +16,23 @@ import {useBanksToCheck} from '@/features/banking/api/use-banks-to-check';
 import {BankDot} from '@/features/banking/components/bank-dot';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {shortDate} from '@/features/banking/utils/account-freshness';
-import {accountBalance, groupAccounts} from '@/features/banking/utils/account-groups';
+import {
+  type AccountEntry,
+  type Money,
+  accountBalance,
+  accountsTotal,
+  groupAccounts,
+} from '@/features/banking/utils/account-groups';
 import {balanceDays} from '@/features/banking/utils/balance-day';
 import {useBankSync} from '@/hooks/use-current-account';
 import type {Failure} from '@/hooks/use-held-failure';
-import {useOpenerLinks} from '@/hooks/use-opener';
+import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
 import {cn} from '@/utils/cn';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
 import {useRememberedRoom} from '../hooks/use-remembered-room';
-import {rememberSectionCounts} from '../utils/section-counts';
+import {accountRowCount, rememberSectionCounts} from '../utils/section-counts';
 
 type BalanceProps = {
   connections: BankConnection[] | undefined;
@@ -50,7 +57,7 @@ function useBalance(connections: BankConnection[] | undefined, now: number) {
   if (!connections) return undefined;
   const {total, groups} = groupAccounts(connections, now, bankSync);
   const accounts = groups.flatMap(({name, connection, accounts}) =>
-    accounts.map(({account}) => ({account, bank: {name, connection}})),
+    accounts.map((entry) => ({...entry, bank: {name, connection}})),
   );
   return {total, accounts, day: balanceDays(connections)?.oldest};
 }
@@ -154,6 +161,12 @@ export function BalanceColumn({
 const ACCOUNT_LINE =
   '@container flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 py-1.5 text-control text-ink';
 
+const balanceText = (money: Money | null) =>
+  money ? formatMoney(money.amount, money.currency) : '—';
+
+const restTotal = (rest: AccountEntry[]) =>
+  rest.every(({account}) => accountBalance(account)) ? accountsTotal(rest) : null;
+
 function AccountWords({mark, name, amount}: {mark: ReactNode; name: ReactNode; amount: ReactNode}) {
   return (
     <>
@@ -172,6 +185,22 @@ const AccountAmount = ({text, children = text}: {text: string; children?: ReactN
   </Figure>
 );
 
+function AccountRow({link, ...words}: {link: OpenerLink} & ComponentProps<typeof AccountWords>) {
+  return (
+    <li className='flex min-h-row border-b border-rule'>
+      <Link
+        {...link}
+        className={cn(
+          ACCOUNT_LINE,
+          'hit-area rounded-focus focus-inside hit-side hover:text-action',
+        )}
+      >
+        <AccountWords {...words} />
+      </Link>
+    </li>
+  );
+}
+
 function BalanceDetail({
   balance,
   now,
@@ -183,7 +212,10 @@ function BalanceDetail({
 }) {
   const linkFrom = useOpenerLinks('balance');
   const names = useAccountNames();
-  const artwork = useBankArtwork(balance?.accounts.map(({bank}) => bank.name) ?? []);
+  const rows = balance && accountRowCount(balance.accounts.length);
+  const shown = balance?.accounts.slice(0, rows?.shown) ?? [];
+  const rest = balance?.accounts.slice(shown.length) ?? [];
+  const artwork = useBankArtwork(shown.map(({bank}) => bank.name));
   const figure = useRememberedRoom<HTMLParagraphElement>('balanceRoom', balance !== undefined);
   const list = useRememberedRoom<HTMLUListElement>('accountsRoom', balance !== undefined);
   const count = balance?.accounts.length;
@@ -224,7 +256,7 @@ function BalanceDetail({
           style={accounts.height ? {height: accounts.height} : undefined}
           className='mt-4 flex flex-col overflow-hidden border-t border-rule'
         >
-          {Array.from({length: accounts.count}, (_, index) => (
+          {Array.from({length: accountRowCount(accounts.count).all}, (_, index) => (
             <div key={index} className='flex min-h-row grow border-b border-rule'>
               <div className={ACCOUNT_LINE}>
                 <AccountWords
@@ -243,33 +275,25 @@ function BalanceDetail({
       )}
       {balance && (
         <ul ref={list} className='mt-4 border-t border-rule'>
-          {balance.accounts.map(({account, bank}) => {
-            const money = accountBalance(account);
-            const amount = money ? formatMoney(money.amount, money.currency) : '—';
-            return (
-              <li key={account.id} className='flex min-h-row border-b border-rule'>
-                <Link
-                  {...linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
-                  className={cn(
-                    ACCOUNT_LINE,
-                    'hit-area rounded-focus focus-inside hit-side hover:text-action',
-                  )}
-                >
-                  <AccountWords
-                    mark={
-                      <BankMark
-                        round
-                        name={bank.name}
-                        artwork={artwork(bank.name, bank.connection)}
-                      />
-                    }
-                    name={names.get(account.id)}
-                    amount={<AccountAmount text={amount} />}
-                  />
-                </Link>
-              </li>
-            );
-          })}
+          {shown.map(({account, bank}) => (
+            <AccountRow
+              key={account.id}
+              link={linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
+              mark={
+                <BankMark round name={bank.name} artwork={artwork(bank.name, bank.connection)} />
+              }
+              name={names.get(account.id)}
+              amount={<AccountAmount text={balanceText(accountBalance(account))} />}
+            />
+          ))}
+          {rest.length > 0 && (
+            <AccountRow
+              link={linkFrom('more', {to: '/accounts'})}
+              mark={<Mark size='bank' icon={<Ellipsis />} />}
+              name={`${rest.length} more`}
+              amount={<AccountAmount text={balanceText(restTotal(rest))} />}
+            />
+          )}
         </ul>
       )}
     </>
