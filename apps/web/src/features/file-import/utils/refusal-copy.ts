@@ -5,12 +5,13 @@ import {
   type BankImportAccountQuestion,
   type BankImportError,
   type BankImportErrorCode,
+  type BankImportLayoutErrorCode,
   type ErrorCopy,
   bankImportRefusalCopy,
 } from '@wisp/contracts';
 
 import {describeFailure, rateLimitDescription} from '@/components/shared/load-failure';
-import {HttpError, NetworkError} from '@/utils/api';
+import {HttpError, NetworkError, errorCode} from '@/utils/api';
 import {momentLabel} from '@/utils/day-labels';
 
 import {layoutBank} from './supported-files';
@@ -254,3 +255,18 @@ export function problemWords(
 
 export const failureMark = (failure: ShownFailure, code: string | null) =>
   failure.kind === 'failed' && code !== null && `${code} · ${momentLabel(failure.failedAt)}`;
+
+const CORRECTION_CODES: readonly BankImportLayoutErrorCode[] = [
+  'preview_not_found',
+  'preview_closed',
+  'preview_unusable',
+  'layout_unreadable',
+];
+
+export function correctionRefusal(error: HttpError) {
+  if (isBankImportError(error.body)) {
+    const {title, description} = refusalCopy(error.body, false);
+    return `${title}. ${description}`;
+  }
+  return errorCode(error, CORRECTION_CODES) ? error.message : null;
+}

@@ -5,6 +5,7 @@ import {useEffect, useRef} from 'react';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {possibleDuplicates} from '../utils/import-format';
 import {accountQuestionKey} from '../utils/refusal-copy';
+import {ChangeColumnsStep} from './change-columns-step';
 import {ChooseStep} from './choose-step';
 import {DoubtfulRowsReview} from './doubtful-rows-review';
 import {ChosenFiles, FileWords} from './file-words';
@@ -89,8 +90,19 @@ export function FileImportSteps({
         bankId={bankId}
         isReading={step.kind === 'reading'}
         onTyped={(typed) => controller.keepTyped({...answered, typed})}
+        onChangeColumns={() => controller.changeColumns(answered)}
         onConfirm={(request) => controller.confirmProposal(answered, request)}
         onReject={() => controller.rejectProposal(answered)}
+      />
+    );
+  if (step.kind === 'change')
+    return (
+      <ChangeColumnsStep
+        key={step.proposal.id}
+        step={step}
+        bankId={bankId}
+        onDraft={(draft) => controller.keepTyped({...step, draft})}
+        onShow={(mapping) => controller.correctColumns(step, mapping)}
       />
     );
   if (step.kind === 'choose' || step.kind === 'reading')

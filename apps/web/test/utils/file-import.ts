@@ -112,6 +112,7 @@ export type ImportApi = {
   added: Set<string>;
   removals: string[];
   proposals: Request[];
+  corrections: Request[];
   confirms: ConfirmBankImportLayoutProposalRequest[];
   banksReads: number;
   rejects: string[];
@@ -177,6 +178,7 @@ export async function mockFileImport(
     failAdds = {},
     mapper = false,
     proposals = [],
+    corrections = [],
     layouts = [],
     banks = KNOWN_BANKS,
     banksFailures = 0,
@@ -189,6 +191,7 @@ export async function mockFileImport(
     failAdds?: Record<number, number>;
     mapper?: boolean;
     proposals?: ((route: Route) => Promise<void>)[];
+    corrections?: ((route: Route) => Promise<void>)[];
     layouts?: BankImportLayout[];
     banks?: string[];
     banksFailures?: number;
@@ -204,6 +207,7 @@ export async function mockFileImport(
     neverSentReads: 0,
     removals: [],
     proposals: [],
+    corrections: [],
     confirms: [],
     banksReads: 0,
     rejects: [],
@@ -275,6 +279,12 @@ export async function mockFileImport(
     api.proposals.push(route.request());
     const answer = proposals.shift();
     if (!answer) throw new Error('Unexpected proposal');
+    await answer(route);
+  });
+  await page.route(`${API_URL}/bank-imports/layout-proposals/*/correct`, async (route) => {
+    api.corrections.push(route.request());
+    const answer = corrections.shift();
+    if (!answer) throw new Error('Unexpected correction');
     await answer(route);
   });
   const confirmed = new Set<string>();

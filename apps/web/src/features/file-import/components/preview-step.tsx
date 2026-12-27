@@ -6,11 +6,9 @@ import {
 import {useEffect, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
-import {DataTable} from '@/components/core/data-table';
 import {FactsList} from '@/components/core/facts-list';
 import {Fold} from '@/components/core/fold';
 import {FormMessage} from '@/components/core/form-message';
-import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {SelectField} from '@/components/core/select-field';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useFailureReport} from '@/hooks/use-failure-report';
@@ -23,12 +21,13 @@ import {
   DATE_CHECK_COPY,
   END_CHECK_COPY,
   OTHER_BANK,
-  dateExampleInWords,
   guessedBankChoice,
   mappingFacts,
   previewWords,
 } from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
+import {dateExampleInWords} from '../utils/written-dates';
+import {DateReadings} from './date-readings';
 import {ChosenFiles, FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
@@ -46,6 +45,7 @@ export function PreviewStep({
   bankId,
   isReading,
   onTyped,
+  onChangeColumns,
   onConfirm,
   onReject,
 }: {
@@ -53,6 +53,7 @@ export function PreviewStep({
   bankId: PickedBankId;
   isReading: boolean;
   onTyped: (typed: ColumnsStep['typed']) => void;
+  onChangeColumns: () => void;
   onConfirm: (request: ConfirmBankImportLayoutProposalRequest) => Promise<void>;
   onReject: () => void;
 }) {
@@ -122,10 +123,15 @@ export function PreviewStep({
               <FactsList facts={mappingFacts(mapping)} />
             </Fold>
           </div>
+          <div className='flex'>
+            <Button variant='text' locked={busy} onClick={onChangeColumns}>
+              Change columns
+            </Button>
+          </div>
           <form
             id={formId}
             noValidate
-            className='grid grid-cols-1 gap-4 pt-4.5'
+            className='grid grid-cols-1 gap-4 pt-2'
             onSubmit={(event) => {
               event.preventDefault();
               void confirm();
@@ -185,20 +191,9 @@ function DatesRead({
 }: {
   proposal: BankImportLayoutProposal;
 }) {
-  const {written, read} = dateExampleInWords(dateExample);
   return (
     <div className='pb-3'>
-      {written === null ? (
-        <PropertyGroup>
-          <PropertyRow label='First date' value={read} />
-        </PropertyGroup>
-      ) : (
-        <DataTable
-          label='Dates'
-          head={['Date in the file', 'Read as']}
-          rows={[{key: written, cells: [written, read]}]}
-        />
-      )}
+      <DateReadings reading={dateExampleInWords(dateExample)} />
       {dateCheck && (
         <div role='note' aria-label='Date check'>
           <FormMessage message={{kind: 'warning', text: DATE_CHECK_COPY}} />
