@@ -232,6 +232,7 @@ for (const {device, width, minTouchHeight, drawer} of [
     await expect(field).toHaveValue(created.token);
     const copyButton = dialog.getByRole('button', {name: 'Copy token', exact: true});
     expect(await field.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono/i);
+    await animationsSettled(dialog);
     const [fieldBox, copyBox] = await Promise.all([field.boundingBox(), copyButton.boundingBox()]);
     expect(fieldBox!.height).toBeLessThanOrEqual(48);
     expect(copyBox!.x).toBeGreaterThan(fieldBox!.x + fieldBox!.width - 1);
