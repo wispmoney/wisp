@@ -56,12 +56,9 @@ const BALANCE_SIDES = [
 ];
 
 function dateCell({proposal}: ChangeColumnsStepState, draft: ColumnsDraft): DateCell | null {
-  const {mapping, fileColumns, dateExample} = proposal;
   const column = columnOf(draft, 'date');
   if (column === null) return null;
-  const isProposed = mapping.columns.some((one) => one.field === 'date' && one.column === column);
-  if (isProposed) return dateExample;
-  const {example, ...cell} = fileColumns[column - 1];
+  const {example, ...cell} = proposal.fileColumns[column - 1];
   return example === null ? null : {...cell, written: example};
 }
 
@@ -88,6 +85,7 @@ export function ChangeColumnsStep({
   });
   useEffect(() => trackShown(true), [trackShown]);
   const cell = dateCell(step, draft);
+  const shape = cell ?? dateCell(step, draftOf(proposal.mapping));
   const reading = cell && readDate(cell, draft.dateFormat);
   const dateOrders = BANK_IMPORT_DATE_FORMATS.map((value) => ({
     value,
@@ -125,7 +123,7 @@ export function ChangeColumnsStep({
       title={CHANGE_COLUMNS_TITLE}
       art={<ImportBankMark large bank={pickedBank(bankId)} />}
       description={<FileWords files={[file]} />}
-      side={<DateReadings reading={reading} counts={countsDays(cell ?? proposal.dateExample)} />}
+      side={<DateReadings reading={reading} counts={shape !== null && countsDays(shape)} />}
       body={
         <form
           id={formId}

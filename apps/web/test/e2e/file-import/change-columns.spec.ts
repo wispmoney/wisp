@@ -239,11 +239,17 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
   test('a date in another order shows how it would be read, and one that does not fit warns while the file can still be read', async ({
     page,
   }) => {
+    const date = dateExample('03/04/2026', {
+      'DD/MM/YYYY': '2026-04-03',
+      'MM/DD/YYYY': '2026-03-04',
+    });
     const {check, changes} = await openColumns(page, {
-      dateExample: dateExample('03/04/2026', {
-        'DD/MM/YYYY': '2026-04-03',
-        'MM/DD/YYYY': '2026-03-04',
-      }),
+      dateExample: date,
+      fileColumns: layoutProposal().fileColumns.map((column) =>
+        column.column === 1
+          ? {...column, example: date.written, readAs: date.readAs, isDayCount: false}
+          : column,
+      ),
       dateCheck: {written: '03/04/2026', date: '2026-04-03'},
       mapping: {...layoutProposal().mapping, dateFormat: 'DD/MM/YYYY'},
     });
@@ -406,6 +412,22 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(dialog.getByText('46083')).toHaveCount(0);
   });
 
+  test('the date shown for the chosen column is its own, also when the one to check stands in another column', async ({
+    page,
+  }) => {
+    const {changes} = await openColumns(page, {
+      dateExample: dateExample('03/04/2026', {'DD/MM/YYYY': '2026-04-03'}),
+      fileColumns: layoutProposal().fileColumns.map((column) =>
+        column.column === 1 ? {...column, example: '46083', ...dayCount('2026-03-02')} : column,
+      ),
+    });
+    const {root} = addDataPage(page);
+    await expect(root.getByRole('definition').filter({hasText: '2 March 2026'})).toBeVisible();
+    await expect(root.getByText('03/04/2026')).toHaveCount(0);
+    await changes.choose('Buchungstag', 'Not used');
+    await expect(root.getByRole('definition').filter({hasText: 'No date column'})).toBeVisible();
+  });
+
   test('Back while the file is read again keeps the columns on the screen, and Looks right saves those', async ({
     page,
   }) => {
@@ -474,6 +496,35 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
 
     expect(corrections).toHaveLength(1);
     expect(api.confirms.map(({version}) => version)).toEqual(['proposed', 'corrected']);
+  });
+
+  test('a late answer to Looks right does nothing after the columns were left and Back brought them again', async ({
+    page,
+  }) => {
+    const {api, dialog, check, changes, corrections} = await openColumns(page, {
+      confirmRefusals: [layoutRefused(409, CHANGED)],
+    });
+    await addDataPage(page).back.click();
+    const release = await holdRequests(page, CONFIRM, {times: 1});
+    const late = page.waitForResponse(CONFIRM);
+    try {
+      await check.confirm.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await addDataPage(page).leave();
+      await reopenImport(page);
+      await changes.open.click();
+      await expect(changes.heading).toBeFocused();
+      await page.goBack();
+      await expect(check.heading).toBeFocused();
+    } finally {
+      release();
+    }
+    await (await late).finished();
+    await check.confirm.click();
+    await importFound(dialog);
+
+    expect(corrections).toHaveLength(0);
+    expect(api.confirms).toHaveLength(2);
   });
 
   test('a late answer to Show transactions leaves columns that are being changed again as they are', async ({

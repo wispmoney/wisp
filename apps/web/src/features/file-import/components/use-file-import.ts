@@ -218,8 +218,13 @@ export function useFileImport(place: ImportPlace) {
   const bankRef = useRef<PickedBankId>(null);
   const showsCurrent = useCallback(() => openRef.current && importedRef.current === null, []);
   // apps/web/docs/file-import.md, "File import screens": an answer counts only while the step it was asked from is current.
-  const isShown = useCallback((step: ImportStep) => currentRef.current === step, []);
+  const visit = useRef(0);
+  const startAnswer = useCallback(() => {
+    const asked = visit.current;
+    return {counts: () => visit.current === asked};
+  }, []);
   const putCurrent = useCallback((next: ImportStep) => {
+    if (next !== currentRef.current) visit.current += 1;
     currentRef.current = next;
     setCurrentState(next);
   }, []);
@@ -593,29 +598,31 @@ export function useFileImport(place: ImportPlace) {
   const correctColumns = useCallback(
     async (step: ChangeColumnsStep, mapping: CorrectBankImportLayoutProposalRequest) => {
       const {files, file, proposal} = step;
+      const answer = startAnswer();
       try {
         const corrected = await correctLayout({
           proposalId: proposal.id,
           file: files[file - 1],
           mapping,
         });
-        if (!isShown(step)) return;
+        if (!answer.counts()) return;
         const read = checkOf({...step, proposal: {...proposal, ...corrected}});
         keepTyped({...read, kind: 'change'});
         advance(read);
       } catch (error) {
-        if (!isShown(step)) return;
+        if (!answer.counts()) return;
         const refused = toFailure(error, {mapper, file});
         if (refused.kind !== 'refused' || refused.code !== 'layout_proposal_expired') throw error;
         showFailure(refused, files, refused.mapFile !== null);
       }
     },
-    [advance, correctLayout, isShown, keepTyped, mapper, showFailure],
+    [advance, correctLayout, startAnswer, keepTyped, mapper, showFailure],
   );
 
   const confirmProposal = useCallback(
     async (step: ColumnsStep, request: ConfirmBankImportLayoutProposalRequest) => {
       const {files, file, proposal} = step;
+      const answer = startAnswer();
       const save = () =>
         confirmLayout({proposalId: proposal.id, ...request, version: proposal.version});
       let readAgain: BankImportCorrectedLayoutProposal | undefined;
@@ -624,18 +631,18 @@ export function useFileImport(place: ImportPlace) {
           await save();
         } catch (error) {
           const isChanged = error instanceof HttpError && errorCode(error, ['preview_changed']);
-          if (!isChanged || !isShown(step)) throw error;
+          if (!isChanged || !answer.counts()) throw error;
           const {mapping} = proposal;
           readAgain = await correctLayout({
             proposalId: proposal.id,
             file: files[file - 1],
             mapping: correctionOf(draftOf(mapping), mapping.accountLine),
           });
-          if (!isShown(step) || readAgain.version !== proposal.version) throw error;
+          if (!answer.counts() || readAgain.version !== proposal.version) throw error;
           await save();
         }
       } catch (error) {
-        if (!isShown(step)) return;
+        if (!answer.counts()) return;
         if (readAgain && readAgain.version !== proposal.version)
           advance({...step, proposal: {...proposal, ...readAgain}});
         const failure = toFailure(error, {mapper, file});
@@ -643,9 +650,9 @@ export function useFileImport(place: ImportPlace) {
         showFailure(failure, files, failure.mapFile !== null);
         return;
       }
-      if (isShown(step)) await run(files, {answered: step});
+      if (answer.counts()) await run(files, {answered: step});
     },
-    [advance, confirmLayout, correctLayout, isShown, mapper, run, showFailure],
+    [advance, confirmLayout, correctLayout, startAnswer, mapper, run, showFailure],
   );
 
   const rejectProposal = useCallback(
