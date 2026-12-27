@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {HOME_NOW, paid, toCategorize} from '../../data/home-bank-data.data';
-import {expect, home, test} from '../../fixtures';
+import {expect, home, settingsDialog, test} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
@@ -264,13 +264,19 @@ test("a day picked in Home's own month asks for nothing new, stays with its mont
   await expect(page).toHaveURL('/?period=2026-10-01&day=2026-10-08');
   await expect(home(page).latest).toHaveAccessibleName('Up to 8 Oct');
   expect(asked).toEqual([]);
+  await page.reload();
+  await expect(chart).toHaveAttribute('aria-valuetext', /^8 October/);
+  await reset.click();
+  await expect(page).toHaveURL('/');
+  await pressKeys(page, 22, 8);
+  await expect(page).toHaveURL('/?period=2026-10-01&day=2026-10-08');
 
   await bankData({
     ...bank([paid('2026-11-02', '-11.00', 'Example Market', 'GROCERIES')]),
     bankName: 'Example Second Bank',
   });
   await home(page).latest.getByRole('link', {name: 'All', exact: true}).click();
-  await expect(page).toHaveURL(/^[^?]*\/transactions\?/);
+  await expect(page.getByRole('heading', {level: 1, name: 'Transactions'})).toBeVisible();
   for (const open of [() => page.goBack(), () => page.reload()]) {
     await open();
     await expect(chart).toHaveAttribute('aria-valuetext', /^8 October/);
@@ -279,6 +285,19 @@ test("a day picked in Home's own month asks for nothing new, stays with its mont
   }
   await page.goto('/');
   await expect(periodButton).toHaveAccessibleName('Period, November 2026');
+});
+
+test('a Settings address opened afresh on a wide screen shows Home behind it', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(HISTORY);
+  await page.goto('/settings/profile');
+  const {root} = settingsDialog(page);
+  await expect(root).toBeVisible();
+  await expect(page.locator('main')).toContainText('€11.00');
+  await root.getByRole('button', {name: 'Close Settings'}).click();
+  await expect(home(page).figure).toHaveText('€11.00');
 });
 
 test('on a picked day every link opens the days up to it, and without one a category opens its page', async ({
@@ -374,11 +393,28 @@ for (const {width, text} of [
     expect(asked[asked.length - 1]).toBe('2026-10-01');
     expect(asked.length).toBeLessThan(5);
 
-    const heading = home(page).latest.getByRole('heading');
-    const {y} = await boxOf(heading);
-    await page.mouse.click(...(await across(page, 4)));
+    const {latest} = home(page);
+    const top = () =>
+      Promise.all(
+        [latest.getByRole('heading'), latest.getByRole('link', {name: 'All', exact: true})].map(
+          async (part) => (await boxOf(part)).y,
+        ),
+      );
+    const before = await top();
+    for (const {onDay, isEmpty} of [
+      {onDay: 4, isEmpty: true},
+      {onDay: 8, isEmpty: false},
+      {onDay: 9, isEmpty: true},
+    ]) {
+      await page.mouse.click(...(await across(page, onDay)));
+      await expect(latest).toHaveAccessibleName(`Up to ${onDay} Oct`);
+      await expect(nothingThatDay(page)).toBeVisible({visible: isEmpty});
+      expect(layoutShifts(before, await top())).toEqual([]);
+    }
+    await page.reload();
     await expect(nothingThatDay(page)).toBeVisible();
-    expect(layoutShifts(y, (await boxOf(heading)).y)).toEqual([]);
+    await expectLoaded(page.getByRole('main'));
+    expect(layoutShifts(before, await top())).toEqual([]);
   });
 
 for (const width of [390, 1440])
@@ -474,6 +510,15 @@ test('a period before the data starts and one inside a gap say so, hold no categ
   await nextPeriod.click();
   await expect(figure).toHaveText('€1,126.00');
 });
+
+async function sectionTops(page: Page) {
+  const main = page.getByRole('main');
+  await expectLoaded(main);
+  const from = (await boxOf(home(page).spending)).y;
+  return main
+    .getByRole('region')
+    .evaluateAll((all, top) => all.map((one) => one.getBoundingClientRect().top - top), from);
+}
 
 const shareWidths = (page: Page) =>
   home(page)
@@ -572,18 +617,11 @@ for (const {width, text} of [
     await page.setViewportSize({width, height: 900});
     await setTextSize(page, text);
     await page.goto('/?period=2026-10-01');
-    const main = page.getByRole('main');
     await expect(home(page).figure).toHaveText('€1,126.00');
-    const places = async () => {
-      await expectLoaded(main);
-      const from = (await boxOf(home(page).spending)).y;
-      return {
-        chart: (await boxOf(home(page).chart)).y - from,
-        sections: await main
-          .getByRole('region')
-          .evaluateAll((all, top) => all.map((one) => one.getBoundingClientRect().top - top), from),
-      };
-    };
+    const places = async () => ({
+      sections: await sectionTops(page),
+      chart: (await boxOf(home(page).chart)).y - (await boxOf(home(page).spending)).y,
+    });
     const october = await places();
     const {countedDays, periodButton, previousPeriod} = home(page);
     await previousPeriod.click();
@@ -652,7 +690,7 @@ for (const {width, text} of [
     await page.setViewportSize({width, height: 900});
     await setTextSize(page, text);
     const main = page.getByRole('main');
-    const {countedDays, nextPeriod, section, spending} = home(page);
+    const {countedDays, nextPeriod, section} = home(page);
     await page.goto('/');
     await expect(countedDays).toHaveText('1 – 5 Nov');
     await expectLoaded(main);
@@ -661,16 +699,9 @@ for (const {width, text} of [
     await expectLoaded(main);
     await page.reload();
     await expect(section('By category')).toContainText('No spending in this period.');
-    const places = async () => {
-      await expectLoaded(main);
-      const from = (await boxOf(spending)).y;
-      return main
-        .getByRole('region')
-        .evaluateAll((all, top) => all.map((one) => one.getBoundingClientRect().top - top), from);
-    };
-    const september = await places();
+    const september = await sectionTops(page);
     await nextPeriod.click();
     await expect(countedDays).toHaveText('1 – 31 Oct');
     await expect(categoryRows(page)).toHaveCount(3);
-    expect(layoutShifts(september, await places())).toEqual([]);
+    expect(layoutShifts(september, await sectionTops(page))).toEqual([]);
   });

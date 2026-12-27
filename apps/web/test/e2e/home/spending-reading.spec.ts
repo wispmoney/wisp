@@ -180,6 +180,13 @@ for (const {device, viewport} of [
       await page.goBack();
       await expect(chart).toHaveAttribute('aria-valuetext', /^5 October, /);
       await expect(dayByDay).toBeFocused();
+
+      await dayByDay.click();
+      await row('14 October').getByRole('link').last().click();
+      await expect(page).toHaveURL(/\/transactions\?/);
+      await page.goBack();
+      await expect(chart).toHaveAttribute('aria-valuetext', /^14 October, /);
+      await expect(page).not.toHaveURL(/[?&]day=/);
     });
 
     test('Left over opens the income and spending behind it, and Home in the navigation shows all accounts', async ({

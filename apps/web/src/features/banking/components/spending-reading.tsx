@@ -141,7 +141,7 @@ export function SpendingReading({
           onOpen={() => {
             if (!day?.known || !links) return;
             const rows = {to: '/transactions', search: links.through} as const;
-            leave({part, name: 'chart'}, rows, pickedDay.takeAlong());
+            leave({part, name: 'chart'}, rows, pickedDay.takeAlong(pickedDay.day));
           }}
         />
       ) : (

@@ -12,7 +12,7 @@ export function usePickedDay(savedDay: Day, keptWith = dayAlone) {
   const [reading, setReading] = useState<{entry: number; day: Day} | null>(null);
   const unsaved = useRef<{day: Day} | null>(null);
   const chart = useRef<HTMLDivElement>(null);
-  const isHere = reading?.entry === entry;
+  const isHere = reading !== null && reading.entry === entry;
   if (reading && !isHere) setReading(null);
 
   const read = (day: Day) => {
@@ -30,7 +30,7 @@ export function usePickedDay(savedDay: Day, keptWith = dayAlone) {
     chart.current?.focus({preventScroll: true});
   };
   const day = isHere ? reading.day : savedDay;
-  const takeAlong = (along = day) => {
+  const takeAlong = (along: Day) => {
     unsaved.current = null;
     return keptWith(along);
   };

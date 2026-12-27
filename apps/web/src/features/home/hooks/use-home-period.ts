@@ -27,7 +27,8 @@ export function useHomePeriod(search: HomeSearch) {
   });
   const calendar = {today, startDay};
   const asked = shownPeriod(search, calendar);
-  const isUsual = search.period === undefined || (isPeriodOfDay && usual?.start === asked.start);
+  const isUsual =
+    search.period === undefined || (isPeriodOfDay && (usual?.start ?? asked.start) === asked.start);
   const isAsked = !isUsual;
   return {
     calendar,
