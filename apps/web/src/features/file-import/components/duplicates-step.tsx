@@ -90,7 +90,6 @@ export function DuplicatesStep({
     );
   return (
     <DuplicateQuestion
-      key={row.id}
       row={row}
       answer={answerTo(row, answers)}
       at={at}

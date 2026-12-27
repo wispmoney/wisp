@@ -236,13 +236,17 @@ test.describe('possible duplicates and balances', () => {
     expect(resolves).toEqual([]);
 
     const releaseList = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'GET'});
+    const releaseMatches = await holdRequests(page, `${API_URL}/bank-imports/*/decided-rows`);
     try {
       await review.save.click();
+      await expect(page.getByText('Loading your import…')).toBeVisible();
+      releaseMatches();
       await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
       await expect(page.getByRole('button', {name: /possible duplicate/})).toHaveCount(0);
       await expect(statementImport(page).fact('New')).toContainText('1');
       await expect(statementImport(page).fact('Already in Wisp')).toContainText('1');
     } finally {
+      releaseMatches();
       releaseList();
     }
     await expect(toasts(page)).toHaveText(/^2 answers saved/);
