@@ -149,7 +149,7 @@ export function SelectionBar({
         <div className='grid flex-1 items-center'>
           <span
             role='status'
-            className='pointer-events-none col-start-1 row-start-1 justify-self-start text-bar-count whitespace-nowrap tabular-nums wide:pr-2'
+            className='pointer-events-none col-start-1 row-start-1 justify-self-start text-bar-count tabular-nums wide:pr-2'
           >
             {sent ?? `${selected.toLocaleString()} selected`}
           </span>

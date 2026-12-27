@@ -733,6 +733,12 @@ test.describe('keyboard focus when the sheet closes during a save', () => {
     await expect(bulk.state).toHaveAccessibleName('Check again');
     await expect(bulk.state).toHaveAttribute('aria-disabled', 'true');
     await expect(bulk.state).toBeFocused();
+    await page.setViewportSize({width: 320, height: 700});
+    await atLargeText(page, async () => {
+      const [words, bar] = [await boxOf(bulk.count), await boxOf(bulk.bar)];
+      expect(words.x + words.width).toBeLessThanOrEqual(bar.x + bar.width);
+    });
+    await page.setViewportSize(DESKTOP.viewport);
     await errorReply(page, TOTALS.url, REFUSED);
     reachable = true;
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
