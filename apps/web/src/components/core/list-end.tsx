@@ -3,8 +3,8 @@ import {useEffect, useEffectEvent, useRef} from 'react';
 import {overflowingScrollerOf} from '@/utils/scroller-of';
 
 import {Button} from './button';
+import {onContentMoved} from './moved-content';
 import {RowBones} from './row-bones';
-import {useWide} from './use-wide';
 
 export type NextPages = {
   hasNextPage: boolean;
@@ -28,7 +28,6 @@ type ListEdgeProps = {shown: number; isWatched?: boolean; onNear: () => void};
 function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
   const edge = useRef<HTMLSpanElement>(null);
   const near = useEffectEvent(onNear);
-  const wide = useWide();
   useEffect(() => {
     const node = edge.current;
     if (!node || !isWatched) return;
@@ -45,11 +44,13 @@ function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
     };
     watch();
     window.addEventListener('resize', watch);
+    const stopListening = onContentMoved(watch);
     return () => {
+      stopListening();
       window.removeEventListener('resize', watch);
       observer?.disconnect();
     };
-  }, [shown, isWatched, wide]);
+  }, [shown, isWatched]);
   return <span ref={edge} aria-hidden className='block h-px' />;
 }
 
