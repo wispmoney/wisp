@@ -1,6 +1,7 @@
 import type {ReactNode, RefObject} from 'react';
 
 import {Layer} from '@/components/core/layer';
+import {StepMovement} from '@/components/core/step-movement';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import type {OpenedForm, SettingsFormName} from '../utils/settings-search';
@@ -72,9 +73,13 @@ export function FormSheet({
       opener={() => opener.current?.() ?? heading.current}
     >
       <SettingsFormContext value={form}>
-        <div key={opening.id} className='pt-2'>
-          {content(opening.form)}
-        </div>
+        <StepMovement
+          key={opening.firstId}
+          step={`${opening.form.form} ${opening.form.tag}`}
+          place={opening.form.form === 'merge-tag' ? 1 : 0}
+        >
+          <div className='pt-2'>{content(opening.form)}</div>
+        </StepMovement>
       </SettingsFormContext>
     </Layer>
   );

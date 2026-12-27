@@ -233,7 +233,7 @@ test.describe('Settings screens', () => {
     await expect(settings.root).toHaveCount(0);
   });
 
-  test('on desktop, a section opened afresh shows by itself, also with the form of another section in the address, and Escape leaves for Home without a Back step', async ({
+  test('on desktop, a section opened afresh shows by itself, also with the form of another section in the address, a form opened there is one Back step, and Escape leaves for Home without a Back step', async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
@@ -243,6 +243,11 @@ test.describe('Settings screens', () => {
     await expect(settings.form('New tag')).toHaveCount(0);
     await expect(page).toHaveTitle('Settings · Wisp');
     await expect(settings.close).toHaveText('Home');
+    await settings.root.getByRole('button', {name: 'Change password'}).click();
+    await expect(settings.form('Change password')).toBeVisible();
+    await page.goBack();
+    await expect(settings.form('Change password')).toBeHidden();
+    await expect(settings.title('Security')).toBeVisible();
     const entries = await page.evaluate(() => history.length);
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(HOME);

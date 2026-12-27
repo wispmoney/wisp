@@ -17,9 +17,13 @@ const namedAlike = (name: string) =>
     (element) => isShown(element) && nameOf(element) === name,
   );
 
-export function openerFinder(opener: HTMLElement) {
+function rememberedAs(opener: HTMLElement): Remembered {
   const name = nameOf(opener);
-  const nth = Math.max(0, namedAlike(name).indexOf(opener));
+  return {name, nth: Math.max(0, namedAlike(name).indexOf(opener))};
+}
+
+export function openerFinder(opener: HTMLElement) {
+  const {name, nth} = rememberedAs(opener);
   return () => (opener.isConnected ? opener : namedAlike(name)[nth]);
 }
 
@@ -48,9 +52,7 @@ export function useReturnFocus(fallback: string, returnsToOpener: (move: Move) =
     (event?: Opener) => {
       const opener = event?.currentTarget;
       if (!(opener instanceof HTMLElement)) return;
-      const name = nameOf(opener);
-      const nth = Math.max(0, namedAlike(name).indexOf(opener));
-      openers.current.set(entryKey(router.state.location), {name, nth});
+      openers.current.set(entryKey(router.state.location), rememberedAs(opener));
     },
     [router],
   );

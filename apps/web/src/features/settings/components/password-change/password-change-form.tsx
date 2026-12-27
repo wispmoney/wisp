@@ -41,7 +41,12 @@ export function PasswordChangeForm() {
 
   return (
     <Form {...form}>
-      <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <form
+        className='grid gap-4'
+        onSubmit={form.handleSubmit(onSubmit)}
+        onChange={failure.giveWay}
+        noValidate
+      >
         <FormField
           control={form.control}
           name='currentPassword'
@@ -80,7 +85,7 @@ export function PasswordChangeForm() {
             disabled={isPending}
           />
         )}
-        <SettingsFormActions failure={failure}>
+        <SettingsFormActions failure={failure.inPlace}>
           <Button type='submit' disabled={isPending} data-testid='change-password-confirm'>
             {isPending ? <PendingLabel>Changing password…</PendingLabel> : 'Change password'}
           </Button>

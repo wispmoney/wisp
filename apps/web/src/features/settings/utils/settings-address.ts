@@ -1,6 +1,8 @@
 import {type ParsedLocation, redirect, useNavigate, useRouter} from '@tanstack/react-router';
 import {useCallback} from 'react';
 
+import {isInSettings} from '@/utils/is-in-settings';
+
 type Origin = {index: number; href: string};
 
 declare module '@tanstack/react-router' {
@@ -18,12 +20,9 @@ export const SIGNING_IN = new Set([
   '/reminder-off',
 ]);
 
-const isSettings = (pathname: string) =>
-  pathname === '/settings' || pathname.startsWith('/settings/');
-
 function originOf(shown: ParsedLocation | undefined): Origin | null {
   if (!shown || SIGNING_IN.has(shown.pathname.replace(/(.)\/$/, '$1'))) return null;
-  if (isSettings(shown.pathname)) return shown.state.settings?.from ?? null;
+  if (isInSettings(shown.pathname)) return shown.state.settings?.from ?? null;
   return {index: shown.state.__TSR_index, href: shown.href};
 }
 

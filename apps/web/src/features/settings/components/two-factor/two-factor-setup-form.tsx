@@ -6,6 +6,7 @@ import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {type UseFormReturn, useForm} from 'react-hook-form';
 import {z} from 'zod';
 
+import {StepMovement} from '@/components/core/step-movement';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {GroupHeading} from '@/components/shared/property-list';
 import {TextAction} from '@/components/shared/text-action';
@@ -16,7 +17,7 @@ import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/
 import {useCopy} from '@/hooks/use-copy';
 import {useFocusRefusedField} from '@/hooks/use-focus-refused-field';
 import {useIsMobile} from '@/hooks/use-is-mobile';
-import {errorCode, wasToasted} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 import {refuseField} from '@/utils/reauth';
 import {saveFile} from '@/utils/save-file';
 
@@ -25,6 +26,7 @@ import {PasswordReauthForm} from '../password-reauth/password-reauth-form';
 import {usePasswordReauthForm} from '../password-reauth/use-password-reauth-form';
 import {SettingsFormActions} from '../settings-form-actions';
 import {Step, Steps} from '../steps';
+import {type FormFailure, useFormFailure} from '../use-form-failure';
 import {useSettingsForm, useStepBack} from '../use-settings-form';
 
 const enableSchema = z.object({
@@ -43,29 +45,42 @@ export function TwoFactorSetupForm() {
   const enable = useEnableTwoFactor(setBackupCodes);
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
   const passwordForm = usePasswordReauthForm();
+  const failure = useFormFailure(ENABLE_FAILURES);
   const askPasswordAgain = () => {
     form.reset();
-    enable.reset();
+    failure.giveWay();
     setSetupData(undefined);
   };
   useStepBack(setupData && !backupCodes ? askPasswordAgain : undefined);
 
   const submit = async ({code}: EnableDto) => {
+    failure.giveWay();
     hold(true);
     try {
       await enable.mutateAsync({code});
     } catch (error) {
       const refusal = invalidCode(error);
-      if (refusal) {
-        refuseField(form, 'code', AUTH_ERROR_MESSAGES[refusal]);
-      }
+      const closed = errorCode(error, SETUP_CLOSED);
+      if (refusal) refuseField(form, 'code', AUTH_ERROR_MESSAGES[refusal]);
+      else failure.attempt(closed ? AUTH_ERROR_MESSAGES[closed] : ENABLE_FAILED)(error);
     } finally {
       hold(false);
     }
   };
 
-  if (backupCodes) return <BackupCodes codes={backupCodes} onDone={close} />;
-  if (!setupData)
+  const content = () => {
+    if (backupCodes) return <BackupCodes codes={backupCodes} onDone={close} />;
+    if (setupData)
+      return (
+        <AuthenticatorStep
+          setupData={setupData}
+          form={form}
+          isPending={enable.isPending}
+          failure={failure}
+          onSubmit={submit}
+          onCancel={close}
+        />
+      );
     return (
       <PasswordStep
         form={passwordForm}
@@ -82,17 +97,18 @@ export function TwoFactorSetupForm() {
         }}
       />
     );
+  };
+  const place = [setupData, backupCodes].filter(Boolean).length;
   return (
-    <AuthenticatorStep
-      setupData={setupData}
-      form={form}
-      enable={enable}
-      onSubmit={submit}
-      onCancel={close}
-    />
+    <StepMovement step={STEPS[place]} place={place}>
+      {content()}
+    </StepMovement>
   );
 }
 
+const STEPS = ['password', 'code', 'backup codes'];
+
+const START_FAILED = "Couldn't start setting up two-factor authentication. Try again.";
 const ENABLE_FAILED = "Couldn't turn on two-factor authentication. Try again.";
 const SETUP_CLOSED = ['two_factor_setup_expired', 'two_factor_already_on'] as const;
 const ENABLE_FAILURES = [
@@ -123,6 +139,7 @@ function PasswordStep({
   onSubmit: (values: {password: string}) => Promise<void>;
   onCancel: () => void;
 }) {
+  const failure = useFormFailure(START_FAILED);
   return (
     <div className='grid gap-4'>
       <StepDescription>Enter your password to set up two-factor authentication.</StepDescription>
@@ -133,7 +150,7 @@ function PasswordStep({
         pendingLabel='Checking…'
         isPending={isPending}
         onSubmit={onSubmit}
-        failure="Couldn't start setting up two-factor authentication. Try again."
+        failure={failure}
         layout='settings'
         onCancel={onCancel}
         asksForCode={false}
@@ -145,26 +162,22 @@ function PasswordStep({
 function AuthenticatorStep({
   setupData,
   form,
-  enable,
+  isPending,
+  failure,
   onSubmit,
   onCancel,
 }: {
   setupData: TwoFactorSetup;
   form: UseFormReturn<EnableDto>;
-  enable: ReturnType<typeof useEnableTwoFactor>;
+  isPending: boolean;
+  failure: FormFailure;
   onSubmit: (values: EnableDto) => Promise<void>;
   onCancel: () => void;
 }) {
   const first = useFocusOnMount<HTMLHeadingElement>();
-  useFocusRefusedField(form, 'code', enable.isPending);
+  useFocusRefusedField(form, 'code', isPending);
   const isPhone = useIsMobile();
   const [qrShown, setQrShown] = useState(false);
-  const setupClosed = errorCode(enable.error, SETUP_CLOSED);
-  const enableFailure =
-    enable.isError &&
-    !invalidCode(enable.error) &&
-    !wasToasted(enable.error) &&
-    (setupClosed ? AUTH_ERROR_MESSAGES[setupClosed] : ENABLE_FAILED);
   // ISO/IEC 18004: a QR code needs a light quiet zone 4 modules wide.
   const qrCode = (
     <QRCodeSVG
@@ -178,7 +191,12 @@ function AuthenticatorStep({
   );
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-4' noValidate>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        onChange={failure.giveWay}
+        className='grid gap-4'
+        noValidate
+      >
         <Steps aria-label='Setup steps' className='border-t-0 [&>li:first-child]:pt-1'>
           <Step number={1} title='Add Wisp to your authenticator app' titleRef={first}>
             {isPhone ? (
@@ -220,7 +238,7 @@ function AuthenticatorStep({
                     <AuthenticatorCodeInput
                       {...field}
                       id='two-factor-enable-code'
-                      disabled={enable.isPending}
+                      disabled={isPending}
                       data-testid='two-factor-enable-code'
                     />
                   </FormControl>
@@ -230,11 +248,11 @@ function AuthenticatorStep({
             />
           </Step>
         </Steps>
-        <SettingsFormActions failure={{text: enableFailure, room: ENABLE_FAILURES}}>
-          <Button type='submit' disabled={enable.isPending} data-testid='two-factor-enable-submit'>
-            {enable.isPending ? <PendingLabel>Turning on…</PendingLabel> : 'Turn on'}
+        <SettingsFormActions failure={failure.inPlace}>
+          <Button type='submit' disabled={isPending} data-testid='two-factor-enable-submit'>
+            {isPending ? <PendingLabel>Turning on…</PendingLabel> : 'Turn on'}
           </Button>
-          <Button type='button' variant='outline' disabled={enable.isPending} onClick={onCancel}>
+          <Button type='button' variant='outline' disabled={isPending} onClick={onCancel}>
             Cancel
           </Button>
         </SettingsFormActions>

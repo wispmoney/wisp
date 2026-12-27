@@ -1,5 +1,5 @@
-import type {Locator, Page} from '@playwright/test';
-import type {Tag, TagSaveRequest} from '@wisp/contracts';
+import type {Locator, Page, Route} from '@playwright/test';
+import type {ErrorResponse, Tag, TagSaveRequest} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -10,8 +10,15 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {
+  TOO_MANY_REQUESTS,
+  errorReply,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {authenticatorCode} from '../../utils/two-factor';
 
@@ -144,12 +151,15 @@ for (const {what, path, open, title, name, submit, url, method, said} of [
     expect(await countAfterToasts(page, page.getByText(said))).toBe(1);
   });
 
-for (const {title, path, submit, url, said, fill} of [
+for (const {title, path, open, submit, busy, url, method, said, fill} of [
   {
     title: 'New access token',
     path: '/settings/integrations',
+    open: 'New token',
     submit: 'Create token',
+    busy: 'Creating…',
     url: '/personal-access-tokens',
+    method: 'POST',
     said: "Couldn't create your token. Try again.",
     fill: (form: Locator, password: string) =>
       form.getByLabel('Current password', {exact: true}).fill(password),
@@ -157,20 +167,34 @@ for (const {title, path, submit, url, said, fill} of [
   {
     title: 'New tag',
     path: '/settings/tags',
+    open: 'New tag',
     submit: 'Create tag',
+    busy: 'Creating…',
     url: '/tags',
+    method: 'POST',
     said: "Couldn't create the tag. Try again.",
+    fill: () => Promise.resolve(),
+  },
+  {
+    title: 'Change name',
+    path: '/settings/profile',
+    open: 'Change name',
+    submit: 'Save',
+    busy: 'Saving…',
+    url: '/accounts/me',
+    method: 'PATCH',
+    said: "Couldn't save your name. Try again.",
     fill: () => Promise.resolve(),
   },
 ])
   for (const width of [390, 1440])
-    test(`at ${width}px, "${title}" stays in place while it sends, fails and tries again`, async ({
+    test(`at ${width}px, "${title}" stays in place while it sends, fails for any reason and tries again, and says it only there`, async ({
       page,
       freshAccount,
     }) => {
       await page.setViewportSize({width, height: 900});
       await page.goto(path);
-      await page.getByRole('button', {name: /^New (token|tag)$/}).click();
+      await page.getByRole('button', {name: open, exact: true}).click();
       const form = settingsDialog(page).form(title);
       const name = form.getByLabel('Name', {exact: true});
       await name.fill('Example');
@@ -183,23 +207,95 @@ for (const {title, path, submit, url, said, fill} of [
         submit: (await boxOf(form.locator('button[type=submit]'))).y,
       });
       const before = await places();
-      for (const failed of [0, 1]) {
+      const failures: [string, (route: Route) => Promise<void>][] = [
+        [said, (route) => fulfillError(route, 500)],
+        [
+          'Too many requests. Wait 30 seconds.',
+          (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
+        ],
+        ["Couldn't confirm it. Check if it worked.", (route) => route.abort()],
+      ];
+      for (const [text, then] of failures) {
         const release = await holdRequests(page, `${API_URL}${url}`, {
-          method: 'POST',
-          then: (route) => fulfillError(route, 500),
+          method,
+          then,
         });
         try {
           await form.getByRole('button', {name: submit, exact: true}).click();
-          await expect(form.getByRole('button', {name: 'Creating…'})).toBeVisible();
-          expect(layoutShifts(before, await places()), `sending, ${failed} failed`).toEqual([]);
+          await expect(form.getByRole('button', {name: busy})).toBeVisible();
+          expect(layoutShifts(before, await places()), `sending, before: ${text}`).toEqual([]);
         } finally {
           release();
         }
-        await expect(form.getByRole('alert')).toHaveText(said);
-        expect(layoutShifts(before, await places()), `${failed + 1} failed`).toEqual([]);
+        await expect(form.getByRole('alert')).toHaveText(text);
+        expect(layoutShifts(before, await places()), text).toEqual([]);
+        expect(await countAfterToasts(page, toasts(page))).toBe(0);
         await page.unroute(`${API_URL}${url}`);
       }
     });
+
+for (const {name, open, start, next, back} of [
+  {
+    name: 'Merge, opened from Edit tag by a double click,',
+    open: async (page: Page) => {
+      for (const tag of ['Example one', 'Example two'])
+        await page.request.post(`${API_URL}/tags`, {
+          data: {name: tag, color: 'blue'} satisfies TagSaveRequest,
+          headers: APP_ORIGIN_HEADERS,
+        });
+      await page.goto('/settings/tags');
+      await page.getByRole('button', {name: /^Example one/}).click();
+    },
+    start: (form: Locator) => form.getByRole('button', {name: 'Merge into another tag'}).dblclick(),
+    next: (form: Locator) => form.getByRole('button', {name: /^Merge into Choose a tag/}),
+    back: (form: Locator) => form.getByRole('button', {name: 'Delete tag'}),
+  },
+  {
+    name: 'the authenticator code',
+    open: async (page: Page) => {
+      await page.goto('/settings/security');
+      await page.getByRole('button', {name: 'Turn on two-factor authentication'}).click();
+    },
+    start: async (form: Locator, password: string) => {
+      await form.getByLabel('Current password', {exact: true}).fill(password);
+      await form.getByRole('button', {name: 'Continue', exact: true}).click();
+    },
+    next: (form: Locator) => form.getByRole('group', {name: 'Setup key'}),
+    back: (form: Locator) => form.getByLabel('Current password', {exact: true}),
+  },
+  {
+    name: 'the sent email',
+    open: async (page: Page) => {
+      await page.goto('/settings/profile');
+      await page.getByRole('button', {name: 'Change email'}).click();
+    },
+    start: async (form: Locator, password: string) => {
+      await form.getByLabel('New email').fill('next@example.com');
+      await form.getByLabel('Current password', {exact: true}).fill(password);
+      await form.getByRole('button', {name: 'Send verification link'}).click();
+    },
+    next: (form: Locator) => form.getByText('We sent a verification link to'),
+    back: (form: Locator) => form.getByLabel('New email'),
+  },
+])
+  test(`${name} slides in as the next step, and its form slides back`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await open(page);
+    const form = page.locator('[data-layer]').first();
+    await expect(back(form)).toBeVisible();
+    await animationsSettled(form);
+    const seen = await watchSteps(form);
+    await start(form, freshAccount.password);
+    await expect(next(form)).toBeVisible();
+    await expect(page.locator('[data-layer]')).toHaveCount(1);
+    await animationsSettled(form);
+    await page.keyboard.press('Escape');
+    await expect(back(form)).toBeVisible();
+    expect((await seen()).from).toEqual(['right', 'left']);
+  });
 
 test('backup codes are gone after Back and Forward while the form moves away', async ({
   page,

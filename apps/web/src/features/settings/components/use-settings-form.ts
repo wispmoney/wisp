@@ -15,7 +15,7 @@ import {openerFinder} from '@/hooks/use-return-focus';
 import type {SettingsSectionKey} from '../sections';
 import {type OpenedForm, openedForm} from '../utils/settings-search';
 
-type Opening = {id: number; form: OpenedForm; isOver: boolean};
+type Opening = {id: number; firstId: number; form: OpenedForm; isOver: boolean};
 
 type SettingsForm = {
   close: () => void;
@@ -78,8 +78,12 @@ function useOpening(asked: OpenedForm | undefined) {
     !opening.isOver &&
     opening.form.form === asked.form &&
     opening.form.tag === asked.tag;
-  if (asked && !isSame) setOpening({id: (opening?.id ?? 0) + 1, form: asked, isOver: false});
-  else if (!asked && opening && !opening.isOver) setOpening(over);
+  if (asked && !isSame) {
+    const id = (opening?.id ?? 0) + 1;
+    const firstId = opening && !opening.isOver ? opening.firstId : id;
+    setOpening({id, firstId, form: asked, isOver: false});
+  }
+  if (!asked && opening && !opening.isOver) setOpening(over);
   useEffect(() => onReturnToForm(history, () => setOpening(over)), [history]);
   return opening;
 }
@@ -107,7 +111,7 @@ export function useSettingsForms(section: SettingsSectionKey | undefined) {
 
   const open = useCallback<OpenForm>(
     (form, from) => {
-      const replace = router.latestLocation.search.form !== undefined;
+      const replace = openedForm(router.latestLocation.search, section) !== undefined;
       if (!replace) opener.current = from && openerFinder(from);
       void navigate({
         to: '.',
@@ -120,7 +124,7 @@ export function useSettingsForms(section: SettingsSectionKey | undefined) {
         resetScroll: false,
       });
     },
-    [navigate, router],
+    [navigate, router, section],
   );
 
   const form = useMemo<SettingsForm>(() => {

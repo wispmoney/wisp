@@ -28,6 +28,7 @@ export function useCreatePersonalAccessToken(onCreated: (token: string) => void)
       (dto: PersonalAccessTokenCreateRequest) =>
         api.post<CreatedPersonalAccessToken>(RESOURCE, dto, {
           expectUnauthorized: INVALID_PASSWORD_CODE,
+          failsInPlace: true,
         }),
       (created) => onCreated(created.token),
     ),

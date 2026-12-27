@@ -18,8 +18,7 @@ import {
 import {Input} from '@/components/ui/input';
 import {PasswordInputField} from '@/components/ui/password-input-field';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {wasToasted} from '@/utils/api';
-import {reauthFailure, showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useCreatePersonalAccessToken} from '../../api/use-personal-access-tokens';
 import {
@@ -29,6 +28,7 @@ import {
   createPersonalAccessTokenDtoSchema,
 } from '../../types/create-personal-access-token.dto';
 import {SettingsFormActions} from '../settings-form-actions';
+import {useFormFailure} from '../use-form-failure';
 import {useSettingsForm} from '../use-settings-form';
 import {CopyField} from './copy-field';
 
@@ -46,19 +46,20 @@ export function CreateTokenForm({
     resolver: zodResolver(createPersonalAccessTokenDtoSchema),
     defaultValues: {name: '', expiresInDays: defaultExpiresInDays, password: ''},
   });
+  const failure = useFormFailure(CREATE_FAILED);
   const twoFactorEnabled = useTwoFactorEnabled();
 
   const submit = async ({twoFactorCode, ...dto}: CreatePersonalAccessTokenDto) => {
+    const reportFailure = failure.attempt();
     hold(true);
     try {
       await create.mutateAsync({...dto, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
-      showReauthFailure(form, error);
+      if (!showReauthFailure(form, error)) reportFailure(error);
     } finally {
       hold(false);
     }
   };
-  const reauthRefused = create.error ? reauthFailure(create.error) !== null : false;
 
   if (secret)
     return (
@@ -81,7 +82,12 @@ export function CreateTokenForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submit)} className='grid gap-4' noValidate>
+      <form
+        onSubmit={form.handleSubmit(submit)}
+        onChange={failure.giveWay}
+        className='grid gap-4'
+        noValidate
+      >
         <p className='text-body-small text-muted-foreground'>
           Create a read-only token for an AI tool.
         </p>
@@ -140,12 +146,7 @@ export function CreateTokenForm({
             disabled={create.isPending}
           />
         )}
-        <SettingsFormActions
-          failure={{
-            text: create.isError && !wasToasted(create.error) && !reauthRefused && CREATE_FAILED,
-            room: [CREATE_FAILED],
-          }}
-        >
+        <SettingsFormActions failure={failure.inPlace}>
           <Button type='submit' disabled={create.isPending}>
             {create.isPending ? <PendingLabel>Creating…</PendingLabel> : 'Create token'}
           </Button>

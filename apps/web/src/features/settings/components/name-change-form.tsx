@@ -46,7 +46,12 @@ export function NameChangeForm() {
 
   return (
     <Form {...form}>
-      <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <form
+        className='grid gap-4'
+        onSubmit={form.handleSubmit(onSubmit)}
+        onChange={failure.giveWay}
+        noValidate
+      >
         <p className='text-body-small text-muted-foreground'>
           Shown across the app and used to greet you in emails.
         </p>
@@ -70,7 +75,7 @@ export function NameChangeForm() {
             </FormItem>
           )}
         />
-        <SettingsFormActions failure={failure}>
+        <SettingsFormActions failure={failure.inPlace}>
           <Button type='submit' disabled={isPending} data-testid='save-name-button'>
             {isPending ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
           </Button>

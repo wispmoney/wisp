@@ -1,5 +1,6 @@
 import {
   TAG_COLORS,
+  TAG_ERROR_MESSAGES,
   TAG_NAME_MAX_LENGTH,
   type TagColor,
   type TagWithCount,
@@ -25,7 +26,6 @@ import {Input} from '@/components/ui/input';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {
   tagNameTaken,
-  tagSaveFailure,
   useCreateTag,
   useDeleteTag,
   useGetTags,
@@ -46,6 +46,7 @@ import {cn} from '@/utils/cn';
 
 import {ConfirmActionDialog} from './session/confirm-action-dialog';
 import {SettingsFormActions} from './settings-form-actions';
+import {useFormFailure} from './use-form-failure';
 import {useOpenSettingsForm, useSettingsForm, useStepBack} from './use-settings-form';
 
 const transactionCount = (count: number) =>
@@ -147,11 +148,11 @@ export function TagOfForm({
 export function TagCreateForm() {
   const form = useSettingsForm();
   const {tags} = useGetTags();
-  const {createTag, isPending} = useCreateTag();
+  const {createTag, isPending} = useCreateTag({failsInPlace: true});
   const [name, setName] = useState('');
   const [chosenColor, setChosenColor] = useState<TagColor>();
   const [nameProblem, setNameProblem] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const failure = useFormFailure(CREATE_FAILED);
   const color = chosenColor ?? nextTagColor(tags?.map((tag) => tag.color) ?? []);
 
   const create = async () => {
@@ -160,17 +161,15 @@ export function TagCreateForm() {
       setNameProblem('Enter a name.');
       return;
     }
-    setFailure(null);
+    failure.giveWay();
     setChosenColor(color);
     try {
       await createTag({name: trimmed, color});
       form.close();
     } catch (error) {
-      const message = tagSaveFailure(error, CREATE_FAILED);
-      if (!message) return;
-      if (!form.isLive()) notice.failure(message);
-      else if (tagNameTaken(error)) setNameProblem(message);
-      else setFailure(message);
+      const taken = tagNameTaken(error);
+      if (taken && form.isLive()) setNameProblem(TAG_ERROR_MESSAGES[taken]);
+      else failure.attempt(taken ? TAG_ERROR_MESSAGES[taken] : CREATE_FAILED)(error);
     }
   };
 
@@ -178,6 +177,7 @@ export function TagCreateForm() {
     <form
       className='grid gap-4'
       noValidate
+      onChange={failure.giveWay}
       onSubmit={(event) => {
         event.preventDefault();
         void create();
@@ -193,7 +193,7 @@ export function TagCreateForm() {
         }}
       />
       <ColorChoice value={color} disabled={isPending} onChange={setChosenColor} />
-      <SettingsFormActions failure={{text: failure, room: [CREATE_FAILED]}}>
+      <SettingsFormActions failure={failure.inPlace}>
         <Button type='submit' disabled={isPending}>
           {isPending ? <PendingLabel>Creating…</PendingLabel> : 'Create tag'}
         </Button>
@@ -212,7 +212,7 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
   const [name, setName] = useState(tag.name);
   const [color, setColor] = useState<TagColor>(tag.color);
   const [nameProblem, setNameProblem] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const failure = useFormFailure(SAVE_FAILED);
   const {updateTag} = useUpdateTag();
   const isSaving = useTagChanging(tag.id, 'update');
   const isDeleting = useTagChanging(tag.id, 'delete');
@@ -248,16 +248,14 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
       form.close();
       return;
     }
-    setFailure(null);
+    failure.giveWay();
     try {
       await updateTag({id: tag.id, ...(renamed && {name: trimmed}), ...(recoloured && {color})});
       form.close();
     } catch (error) {
-      const message = tagSaveFailure(error, SAVE_FAILED);
-      if (!message) return;
-      if (!form.isLive()) notice.failure(message);
-      else if (tagNameTaken(error)) setNameProblem(message);
-      else setFailure(message);
+      const taken = tagNameTaken(error);
+      if (taken && form.isLive()) setNameProblem(TAG_ERROR_MESSAGES[taken]);
+      else failure.attempt(taken ? TAG_ERROR_MESSAGES[taken] : SAVE_FAILED)(error);
     }
   };
 
@@ -272,6 +270,7 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
       <form
         className='grid gap-4'
         noValidate
+        onChange={failure.giveWay}
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -288,7 +287,7 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
           }}
         />
         <ColorChoice value={color} disabled={busy} onChange={setColor} />
-        <SettingsFormActions failure={{text: failure, room: [SAVE_FAILED]}}>
+        <SettingsFormActions failure={failure.inPlace}>
           <Button type='submit' disabled={busy}>
             {isSaving ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
           </Button>
@@ -373,7 +372,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
   const {tags, options} = useTagOptions();
   const [target, setTarget] = useState<TagWithCount | null>(null);
   const [targetMissing, setTargetMissing] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const failure = useFormFailure(MERGE_FAILED);
   const {mergeTag} = useMergeTag();
   const isMerging = useTagChanging(tag.id, 'merge');
   const busy = useTagChanging(tag.id);
@@ -387,15 +386,13 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
       setTargetMissing(true);
       return;
     }
-    setFailure(null);
+    const reportFailure = failure.attempt();
     try {
       await mergeTag({id: tag.id, intoTagId: target.id});
       form.close();
       notice(`Merged ${tag.name} into ${target.name}`);
     } catch (error) {
-      if (wasToasted(error)) return;
-      if (form.isLive()) setFailure(MERGE_FAILED);
-      else notice.failure(MERGE_FAILED);
+      reportFailure(error);
     }
   };
 
@@ -455,7 +452,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
         onValueChange={(id) => {
           setTarget(tags?.find((other) => other.id === id) ?? null);
           setTargetMissing(false);
-          setFailure(null);
+          failure.giveWay();
         }}
       />
       <PropertyList>
@@ -476,7 +473,7 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
         )}
         <span className='wrap-anywhere text-foreground'>{tag.name}</span> will be deleted.
       </p>
-      <SettingsFormActions failure={{text: failure, room: [MERGE_FAILED]}}>
+      <SettingsFormActions failure={failure.inPlace}>
         <Button type='submit' disabled={busy || overlap.isLoading}>
           {isMerging ? <PendingLabel>Merging…</PendingLabel> : 'Merge tag'}
         </Button>

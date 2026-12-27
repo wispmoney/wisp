@@ -146,10 +146,10 @@ export function tagSaveFailure(error: unknown, otherFailure: string): string | n
   return wasToasted(error) ? null : otherFailure;
 }
 
-export const useCreateTag = () => {
+export const useCreateTag = ({failsInPlace}: {failsInPlace?: boolean} = {}) => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<Tag, HttpError, TagSaveRequest>({
-    mutationFn: (body) => api.post<Tag>('/tags', body),
+    mutationFn: (body) => api.post<Tag>('/tags', body, {failsInPlace}),
     onSuccess: () => queryClient.invalidateQueries({queryKey: tagQueryKeys.all}),
   });
   return {createTag: mutateAsync, isPending};
@@ -182,7 +182,8 @@ export const useUpdateTag = () => {
       writeTransactions(queryClient, {
         kind: 'tags',
         ids: 'any',
-        send: () => api.patch<Tag>(`/tags/${id}`, body satisfies TagUpdateRequest),
+        send: () =>
+          api.patch<Tag>(`/tags/${id}`, body satisfies TagUpdateRequest, {failsInPlace: true}),
       }),
     onSuccess: () => refreshTagged(queryClient),
   });
@@ -198,7 +199,9 @@ export const useMergeTag = () => {
         kind: 'tags',
         ids: 'any',
         send: () =>
-          api.post<TagWithCount>(`/tags/${id}/merge`, {intoTagId} satisfies TagMergeRequest),
+          api.post<TagWithCount>(`/tags/${id}/merge`, {intoTagId} satisfies TagMergeRequest, {
+            failsInPlace: true,
+          }),
       }),
     onSuccess: () => refreshTagged(queryClient),
   });

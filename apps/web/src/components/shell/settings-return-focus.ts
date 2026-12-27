@@ -2,9 +2,9 @@ import type {ParsedLocation} from '@tanstack/react-router';
 import {useEffect} from 'react';
 
 import {useReturnFocus} from '@/hooks/use-return-focus';
+import {isInSettings} from '@/utils/is-in-settings';
 
 const LINKS = 'a[href]';
-const isInSettings = (pathname: string) => /\/settings(\/|$)/.test(pathname);
 
 const leavesSettings = ({
   fromLocation,

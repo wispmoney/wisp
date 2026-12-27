@@ -481,9 +481,9 @@ test('a failed creation preserves the name for retry and clears the error when d
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await password.fill('not-the-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  await expect(toasts(page)).toHaveText(/^Too many requests/);
+  await expect(dialog.getByRole('alert')).toHaveText('Too many requests. Try again later.');
   await expect(dialog.getByRole('button', {name: 'Create token', exact: true})).toBeEnabled();
-  expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(0);
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
   fail = null;
   const refusal = page.waitForResponse(
     (response) =>

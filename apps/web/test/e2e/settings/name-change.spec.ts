@@ -1,10 +1,31 @@
 import type {Page} from '@playwright/test';
 
 import {expect, profileSettings, settingsDialog, test} from '../../fixtures';
-import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {countAfterToasts, swipeToastAway, toasts} from '../../utils/toasts';
 
 const nameForm = (page: Page) => profileSettings(page).nameForm;
+async function openWithMessage(page: Page) {
+  const {changeName, nameForm: form, nameInput, saveName} = profileSettings(page);
+  const release = await holdRequests(page, '**/accounts/me', {
+    method: 'PATCH',
+    then: (route) => fulfillError(route, 500),
+  });
+  try {
+    await changeName.click();
+    await nameInput.fill('Example');
+    await saveName.click();
+    await settingsDialog(page).closeForm.click();
+    await expect(form).toBeHidden();
+    await changeName.click();
+    await expect(form).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toContainText("Couldn't save your name. Try again.");
+  await expect(nameInput).toBeEnabled();
+  await page.unroute('**/accounts/me');
+}
 const title = (page: Page, name: string) =>
   settingsDialog(page).root.getByRole('heading', {name, exact: true});
 
@@ -14,16 +35,12 @@ test.describe('Name change on a touch phone', () => {
   test('after a message is swiped away over Settings, Enter saves the name typed since', async ({
     page,
     browserName,
-    freshAccount: _account,
+    freshAccount,
   }) => {
     test.skip(browserName !== 'chromium', "needs Chromium's touch input");
-    await rateLimited(page, '**/accounts/me', {method: 'PATCH', times: 1});
     await page.goto('/settings/profile');
-    const {changeName, name, nameForm: form, nameInput, saveName} = profileSettings(page);
-    await changeName.tap();
-    await nameInput.fill('Example');
-    await saveName.tap();
-    await expect(toasts(page)).toContainText('Too many requests');
+    const {name, nameForm: form, nameInput} = profileSettings(page);
+    await openWithMessage(page);
     await nameInput.tap();
     await swipeToastAway(page);
     await expect(form).toBeVisible();
@@ -32,7 +49,7 @@ test.describe('Name change on a touch phone', () => {
     await page.keyboard.type(' Name');
     await page.keyboard.press('Enter');
     await expect(form).toBeHidden();
-    await expect(name).toContainText('Example Name');
+    await expect(name).toContainText(`${freshAccount.name} Name`);
   });
 });
 
@@ -78,14 +95,10 @@ test.describe('Account Settings: Name change', () => {
     await expect(profileSettings(page).name).toContainText(newName);
   });
 
-  test('reports a rate-limited save once and keeps the form open, also while the message is closed by keyboard', async ({
+  test('a message over the form closes by keyboard and leaves the form open, with the focus where it was', async ({
     page,
   }) => {
-    await rateLimited(page, '**/accounts/me', {method: 'PATCH'});
-    await profileSettings(page).rename('Example Name');
-
-    await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-    await expect(page.getByText('Saving name…')).toHaveCount(0);
+    await openWithMessage(page);
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
 
     const {saveName} = profileSettings(page);
@@ -100,8 +113,8 @@ test.describe('Account Settings: Name change', () => {
     await expect(nameForm(page)).toBeVisible();
     await expect(saveName).toBeFocused();
 
-    await page.keyboard.press('Enter');
-    await expect(close).toBeVisible();
+    await settingsDialog(page).closeForm.click();
+    await openWithMessage(page);
     await saveName.focus();
     await page.keyboard.press('F6');
     await page.keyboard.press('Tab');

@@ -4,16 +4,21 @@ import {useFailureReport} from '@/hooks/use-failure-report';
 
 import {useSettingsForm} from './use-settings-form';
 
-export function useFormFailure(message: string) {
+export type FormFailure = ReturnType<typeof useFormFailure>;
+
+export function useFormFailure(messages: Parameters<typeof useFailureReport>[0]) {
   const {isLive} = useSettingsForm();
-  const {failed, trackOpen, attempt: attemptAt} = useFailureReport(message);
+  const {inPlace, giveWay, trackOpen, attempt: attemptAt} = useFailureReport(messages);
   useEffect(() => trackOpen(true), [trackOpen]);
-  const attempt = useCallback(() => {
-    const report = attemptAt();
-    return (error: unknown) => {
-      if (!isLive()) trackOpen(false);
-      report(error);
-    };
-  }, [attemptAt, isLive, trackOpen]);
-  return {text: failed && message, room: [message] as const, attempt};
+  const attempt = useCallback(
+    (said?: string) => {
+      const report = attemptAt(said);
+      return (error: unknown) => {
+        if (!isLive()) trackOpen(false);
+        report(error);
+      };
+    },
+    [attemptAt, isLive, trackOpen],
+  );
+  return {inPlace, giveWay, attempt};
 }

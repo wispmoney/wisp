@@ -28,6 +28,7 @@ export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => voi
       (dto: TwoFactorSetupRequest) =>
         api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
           expectUnauthorized: INVALID_PASSWORD_CODE,
+          failsInPlace: true,
         }),
       onStarted,
     ),
@@ -37,7 +38,8 @@ export const useEnableTwoFactor = (onEnabled: (backupCodes: string[]) => void) =
   const setTwoFactorEnabled = useSetTwoFactorEnabled();
   return useMutation<void, HttpError, TwoFactorEnableRequest>({
     mutationFn: handOverOutsideCache(
-      (dto: TwoFactorEnableRequest) => api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto),
+      (dto: TwoFactorEnableRequest) =>
+        api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto, {failsInPlace: true}),
       ({backupCodes}) => onEnabled(backupCodes),
     ),
     onSuccess: () => setTwoFactorEnabled(true),
