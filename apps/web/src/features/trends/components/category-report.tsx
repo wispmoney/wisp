@@ -146,7 +146,10 @@ export function CategoryReport({
 
   const allFailure = useHeldFailure(all);
   const [knownStart, setKnownStart] = useState<string>();
-  const dataStart = all.data ? (all.data.firstDate ?? today) : knownStart;
+  const {data: every} = all;
+  const isBelieved =
+    every && accepted({hasData: every.lastCoveredDay !== null, currency: every.baseCurrency});
+  const dataStart = isBelieved ? (every.firstDate ?? today) : knownStart;
   if (dataStart !== knownStart) setKnownStart(dataStart);
   const firstDate = dataStart ?? (allFailure && today);
   const choices = firstDate ? periodChoices(period, firstDate, calendar) : undefined;
@@ -210,12 +213,13 @@ export function CategoryReport({
     );
   };
 
+  const currency = reporting.data?.currency ?? 'EUR';
   const content = () => {
-    if (isTogether) return <LoadingCategorySpending period={period} isRoomKnown={false} />;
+    if (isTogether) return <LoadingCategorySpending {...{period, currency}} isRoomKnown={false} />;
     if (missing) return <BandMessage title={missing.title}>{missing.detail}</BandMessage>;
     if (failed)
       return <FailedLoad showsCode title="Couldn't load this category" failure={failed} />;
-    if (!figures || !drill) return <LoadingCategorySpending period={period} />;
+    if (!figures || !drill) return <LoadingCategorySpending {...{period, currency}} />;
     return (
       <CategorySpending
         key={round}
