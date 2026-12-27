@@ -5,6 +5,8 @@ import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {accountsPage, addDataPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
 import {
+  atLargeText,
+  atUsualText,
   boxOf,
   expectLoaded,
   layoutShifts,
@@ -236,6 +238,42 @@ for (const width of [390, 720, 999])
       Object.values(starts).filter((start) => Math.abs(start) > 1),
       JSON.stringify(starts),
     ).toEqual([]);
+  });
+
+const switchPlace = async (
+  page: Page,
+  [path, tabs, button]: readonly [path: string, tabs: string, button: string],
+  atSize: typeof atUsualText,
+) => {
+  await page.goto(path);
+  const list = page.getByRole('tablist', {name: tabs, exact: true});
+  await expect(list).toBeVisible();
+  await expectLoaded(page);
+  const place = {top: 0, underButtons: 0};
+  await atSize(page, async () => {
+    const {y, height} = await boxOf(page.getByRole('button', {name: button, exact: true}));
+    place.top = (await boxOf(list)).y;
+    place.underButtons = place.top - y - height;
+  });
+  return place;
+};
+
+for (const [width, text, atSize, held] of [
+  [320, 'usual', atUsualText, 'underButtons'],
+  [390, 'usual', atUsualText, 'top'],
+  [768, 'usual', atUsualText, 'top'],
+  [390, 'large', atLargeText, 'top'],
+] as const)
+  test(`at ${width}px with ${text} text, the switch has one place under the title on Trends and on Upcoming`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await page.clock.setFixedTime(HOME_NOW);
+    await bankData(billsBankData());
+    const trends = await switchPlace(page, ['/trends', 'Show', 'Accounts, all'], atSize);
+    const upcoming = await switchPlace(page, ['/upcoming', 'Kind', 'All recurring'], atSize);
+    expect(layoutShifts(trends[held], upcoming[held])).toEqual([]);
   });
 
 test('starts the title at the same place on Transactions, Upcoming and Trends', async ({

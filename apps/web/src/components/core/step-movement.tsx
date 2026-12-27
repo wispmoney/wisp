@@ -1,4 +1,12 @@
-import {type ReactNode, useCallback, useLayoutEffect, useRef, useState} from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {cn} from '@/utils/cn';
 import {scrollerOf} from '@/utils/scroller-of';
@@ -10,6 +18,8 @@ type StepMovementProps = {
   className?: string;
   children: ReactNode;
 };
+
+const SAME_SPOT = 20;
 
 const MOVES_IN = {
   on: 'motion-safe:slide-in-from-right-3',
@@ -38,10 +48,12 @@ export function StepMovement({
   }>({step, place, way: null});
   if (shown.step !== step) setShown({step, place, way: place < shown.place ? 'back' : 'on'});
   const {way} = shown;
+  const box = useRef<HTMLElement>(null);
   const view = useRef<HTMLElement>(null);
   const tops = useRef(new Map<string, number>());
   const placed = useCallback(
     (self: HTMLDivElement | null) => {
+      box.current = self;
       view.current = self && scrollerOf(self);
       return () => {
         if (self) tops.current.set(step, scrollerOf(self)?.scrollTop ?? 0);
@@ -55,6 +67,26 @@ export function StepMovement({
     if (way === 'back' || !placesItself) endRunningScroll(scroller);
     scroller.scrollTop = tops.current.get(step) ?? 0;
   }, [step, way, placesItself]);
+  const lastPress = useRef<{step: string; x: number; y: number} | null>(null);
+  const ignoreSecondOfDouble = useEffectEvent((event: MouseEvent) => {
+    const {type, detail, clientX: x, clientY: y, target} = event;
+    const last = lastPress.current;
+    const openedStep = last !== null && last.step !== step;
+    if (detail === 2 && openedStep && Math.hypot(x - last.x, y - last.y) < SAME_SPOT) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    } else if (type === 'click')
+      lastPress.current = box.current?.contains(target as Node) ? {step, x, y} : null;
+  });
+  useEffect(() => {
+    const press = (event: MouseEvent) => ignoreSecondOfDouble(event);
+    window.addEventListener('mousedown', press, true);
+    window.addEventListener('click', press, true);
+    return () => {
+      window.removeEventListener('mousedown', press, true);
+      window.removeEventListener('click', press, true);
+    };
+  }, []);
   return (
     <div
       key={step}

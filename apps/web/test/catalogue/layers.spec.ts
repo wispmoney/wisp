@@ -240,20 +240,19 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await opener.focus();
       await page.keyboard.press('Enter');
       await expect(layer(page)).toHaveAccessibleName('Actions');
-      const oldest = layer(page).getByRole(name === 'wide' ? 'menuitemradio' : 'button', {
-        name: 'Oldest',
-      });
+      const oldest = layer(page).getByRole('button', {name: 'Oldest'});
       await oldest.focus();
       await page.keyboard.press('Enter');
       await expect(layer(page)).toHaveCount(0);
       await expect(opener).toBeFocused();
 
       await page.keyboard.press('Enter');
+      await expect(layer(page).getByRole('button', {name: 'Oldest'})).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       await expect(
-        layer(page).getByRole(name === 'wide' ? 'menuitemradio' : 'button', {name: 'Oldest'}),
-      ).toHaveAttribute(name === 'wide' ? 'aria-checked' : 'aria-pressed', 'true');
-      await expect(
-        layer(page).getByRole(name === 'wide' ? 'menuitem' : 'button', {
+        layer(page).getByRole('button', {
           name: 'Undo last bulk edit',
         }),
       ).toBeDisabled();
