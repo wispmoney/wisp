@@ -1,7 +1,7 @@
 import {RotateCw} from 'lucide-react';
 import * as React from 'react';
 
-import {FailedAt, describeFailure, failureKey} from '@/components/shared/load-failure';
+import {describeFailure} from '@/components/shared/load-failure';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
@@ -12,7 +12,6 @@ type StateMessageProps = {
   icon: React.ElementType;
   title: string;
   description: React.ReactNode;
-  detail?: React.ReactNode;
   titleAs?: 'h1' | 'h2' | 'h3';
   preview?: React.ReactNode;
   className?: string;
@@ -25,7 +24,6 @@ export function StateMessage({
   icon: Icon,
   title,
   description,
-  detail,
   titleAs,
   preview,
   className,
@@ -58,9 +56,6 @@ export function StateMessage({
         <p className='mt-0.5 max-w-[60ch] text-body-small text-pretty break-words text-muted-foreground'>
           {description}
         </p>
-        {detail ? (
-          <p className='mt-2 font-mono text-label break-all text-muted-foreground'>{detail}</p>
-        ) : null}
         {children ? <div className='mt-4 flex flex-wrap gap-2'>{children}</div> : null}
       </div>
     </div>
@@ -112,13 +107,6 @@ export function LoadErrorState({
         icon={failure.icon}
         title={failure.offline ? "You're offline" : title}
         description={failure.description}
-        detail={
-          failure.code ? (
-            <>
-              {failure.code} · <FailedAt key={failureKey(error)} />
-            </>
-          ) : undefined
-        }
       >
         <Button
           variant='outline'

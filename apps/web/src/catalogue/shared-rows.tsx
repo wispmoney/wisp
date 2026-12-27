@@ -967,11 +967,7 @@ function FailedLoads() {
       </Specimen>
       <Specimen state='In a section'>
         <div data-sample='failed-section'>
-          <FailedLoad
-            title="Couldn't load bank accounts"
-            showsCode
-            failure={{error: REFUSED, retry: waits}}
-          >
+          <FailedLoad title="Couldn't load bank accounts" failure={{error: REFUSED, retry: waits}}>
             <Button variant='text'>Close</Button>
           </FailedLoad>
         </div>
@@ -1078,7 +1074,7 @@ function PageStates() {
             title="This page doesn't exist"
             titleAs='h3'
             detail='Check the address, or go to Home.'
-            note='404 · /example'
+            note='/example'
             action={<Button width='content'>Go to Home</Button>}
           />
         </div>
@@ -1089,7 +1085,6 @@ function PageStates() {
             title="Can't reach Wisp"
             detail="You're offline. Connect to the internet, then try again."
             action={<Button width='content'>Try again</Button>}
-            note='Code 503'
           />
         </div>
       </Specimen>
@@ -1160,7 +1155,7 @@ export function OfflineFailedLoads() {
         <FailedLoad size='line' title="Couldn't load your tags" failure={OFFLINE} />
       </div>
       <div data-sample='failed-offline-section'>
-        <FailedLoad showsCode title="Couldn't load bank accounts" failure={OFFLINE} />
+        <FailedLoad title="Couldn't load bank accounts" failure={OFFLINE} />
       </div>
       <div data-sample='failed-offline-page'>
         <FailedLoad size='page' title="Couldn't load transactions" failure={OFFLINE} />

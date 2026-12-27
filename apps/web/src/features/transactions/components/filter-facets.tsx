@@ -250,7 +250,7 @@ export function AccountPane({filters, onChange}: PaneProps) {
   if (failure)
     return (
       <div data-fills className='py-3'>
-        <FailedLoad title="Couldn't load bank accounts" titleAs='h3' showsCode failure={failure} />
+        <FailedLoad title="Couldn't load bank accounts" titleAs='h3' failure={failure} />
       </div>
     );
   if (isPending)

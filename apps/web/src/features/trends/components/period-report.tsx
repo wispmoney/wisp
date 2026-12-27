@@ -248,9 +248,7 @@ function PeriodSpending(figures: ReadingProps) {
       figureRoom={<LeftOverRoom {...figures} />}
       reasonRoom={useMissingRateRooms(figures).map(noTotal)}
       deltaRoom={(delta) => <ReportDelta figures={figures}>{delta}</ReportDelta>}
-      failed={
-        failure && <FailedLoad showsCode title="Couldn't load your spending" failure={failure} />
-      }
+      failed={failure && <FailedLoad title="Couldn't load your spending" failure={failure} />}
       above={(picked) => (
         <ReadingLabel note={<UncountedNote figures={figures} part={PART} />}>
           {labelOf(picked)}

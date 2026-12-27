@@ -137,7 +137,7 @@ export function BalanceReading(figures: ReadingProps) {
           columns: {through: 'Balance'},
         },
       }}
-      failed={!known && failure && <FailedLoad showsCode title={FAILED} failure={failure} />}
+      failed={!known && failure && <FailedLoad title={FAILED} failure={failure} />}
       above={(picked) => <ReadingLabel>{labelOf(picked)}</ReadingLabel>}
       figureRoom={<LeftOverRoom {...figures} />}
       reasonRoom={useMissingRateRooms(figures).map(noTotal)}

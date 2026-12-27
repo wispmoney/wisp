@@ -1,12 +1,7 @@
 import {RotateCcw} from 'lucide-react';
 import {type ReactNode, useRef} from 'react';
 
-import {
-  FailedAt,
-  describeFailure,
-  failureKey,
-  loadFailureText,
-} from '@/components/shared/load-failure';
+import {describeFailure, loadFailureText} from '@/components/shared/load-failure';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 
@@ -16,7 +11,6 @@ import {useRetry} from './use-retry';
 
 type TitledLook = {
   titleAs?: 'h1' | 'h2' | 'h3';
-  showsCode?: boolean;
   children?: ReactNode;
 };
 type FailedLoadProps = {
@@ -79,15 +73,9 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
       </div>
     );
 
-  const {size = 'section', titleAs, showsCode = false, isBesideClose = false, children} = look;
-  const {offline, description, code, icon: Icon} = describeFailure(failure.error);
+  const {size = 'section', titleAs, isBesideClose = false, children} = look;
+  const {offline, description, icon: Icon} = describeFailure(failure.error);
   const words = offline ? "You're offline" : title;
-  const note = showsCode && code && (
-    <>
-      {`${code} · `}
-      <FailedAt key={failureKey(failure.error)} />
-    </>
-  );
   const tryAgain = (
     <Button
       variant='text'
@@ -110,7 +98,6 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
           title={words}
           titleAs={titleAs}
           detail={description}
-          note={note}
           action={
             <>
               {tryAgain}
@@ -134,7 +121,6 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
         <Title className='font-text text-copy text-pretty wrap-anywhere text-ink'>{words}</Title>
         <p className='text-detail text-pretty wrap-anywhere text-ink-quiet'>{description}</p>
       </div>
-      {note && <p className='text-detail text-ink-quiet tabular-nums'>{note}</p>}
       <div className='flex flex-wrap items-center gap-x-6'>
         {tryAgain}
         {children}

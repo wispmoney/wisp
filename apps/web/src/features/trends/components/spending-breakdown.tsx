@@ -113,9 +113,7 @@ export function SpendingBreakdown({
     if (isShown && failure) {
       if (shownBy === 'category' && figures.failure)
         return <BreakdownText>Your categories appear once your spending loads.</BreakdownText>;
-      return (
-        <FailedLoad showsCode title={`Couldn't load your ${THINGS[shownBy]}`} failure={failure} />
-      );
+      return <FailedLoad title={`Couldn't load your ${THINGS[shownBy]}`} failure={failure} />;
     }
     return (
       <>
