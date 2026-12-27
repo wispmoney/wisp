@@ -62,7 +62,6 @@ async function listenAsAnotherTab(context: BrowserContext, email: string) {
   return () => listener.evaluate(() => (window as unknown as {heard: object[]}).heard);
 }
 
-/** A sleeping tab hears other tabs only once it wakes. */
 async function sleepsUntilWoken(page: Page) {
   await page.addInitScript(() => {
     const woken = new Promise<void>((wake) => Object.assign(window, {wake}));
