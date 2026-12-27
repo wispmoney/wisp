@@ -7,11 +7,10 @@ import {
   type BankImportLayoutProposal,
   bankNameKey,
 } from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
 
 import {formatDateRange, plural} from './import-format';
 
-const FIELD_NAMES: Record<BankImportLayoutField, string> = {
+export const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   date: 'Date',
   transactionDate: 'Transaction date',
   valueDate: 'Value date',
@@ -29,7 +28,7 @@ const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   pending: 'Pending',
 };
 
-const ONLY_FOR: Record<'moneyIn' | 'moneyOut', string> = {
+export const ONLY_FOR: Record<'moneyIn' | 'moneyOut', string> = {
   moneyIn: 'on money in',
   moneyOut: 'on money out',
 };
@@ -73,16 +72,6 @@ export const previewWords = ({rowCount, dateFrom, dateTo}: BankImportLayoutPrevi
 
 export function previewRowTitle(row: BankImportLayoutPreviewRow) {
   return row.description || row.counterparty || 'Transaction';
-}
-
-// Excel: a date cell holds the number of days since 1900, not the date a person sees.
-const isExcelDayNumber = (written: string) => /^\d{1,5}(\.\d+)?$/.test(written);
-
-export function dateExampleInWords({written, date}: BankImportLayoutProposal['dateExample']) {
-  return {
-    written: isExcelDayNumber(written) ? null : written,
-    read: format(parseISO(date), 'd MMMM yyyy'),
-  };
 }
 
 export const DATE_CHECK_COPY =

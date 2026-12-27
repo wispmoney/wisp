@@ -7,10 +7,7 @@ import {
   nameEndsWithCurrency,
   removeDescription,
 } from '../../src/features/file-import/utils/import-format';
-import {
-  dateExampleInWords,
-  mappingFacts,
-} from '../../src/features/file-import/utils/layout-mapping';
+import {mappingFacts} from '../../src/features/file-import/utils/layout-mapping';
 import {
   type ShownFailure,
   describeRefusal,
@@ -359,17 +356,4 @@ test('a proposed layout in words says when positive amounts are money out', () =
     ['Amount', 'Column 7 "Belopp" · positive for money out'],
     ['Dates', 'Written YYYY-MM-DD'],
   ]);
-});
-
-test('a date in the file is shown as written, but an Excel day number only as the date it was read as', () => {
-  expect(dateExampleInWords({written: '03/04/2026', date: '2026-04-03'})).toEqual({
-    written: '03/04/2026',
-    read: '3 April 2026',
-  });
-  for (const written of ['46115', '46115.5'])
-    expect(dateExampleInWords({written, date: '2026-04-03'}), written).toEqual({
-      written: null,
-      read: '3 April 2026',
-    });
-  expect(dateExampleInWords({written: '260403', date: '2026-04-03'}).written).toBe('260403');
 });
