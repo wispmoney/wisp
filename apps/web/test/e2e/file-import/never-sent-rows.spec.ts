@@ -325,13 +325,7 @@ test.describe('rows a bank never sent, against a mocked API', () => {
       id: '00000000-0000-4000-8000-100000000000',
       row: {...pocket[0].row, amount: '-30.00', counterpartyName: null, description: 'Example Fee'},
     };
-    const removed: BankImportNeverSentRow = {
-      ...pocket[0],
-      id: '00000000-0000-4000-8000-200000000000',
-      kind: 'removed_by_sync',
-      row: {...pocket[0].row, amount: '-12.00', counterpartyName: 'Example Gym', description: null},
-    };
-    const rows = [...pocket, fee, removed];
+    const rows = [...pocket, fee];
     const api = await mockFileImport(page, {
       uploads: [
         created(
@@ -339,12 +333,11 @@ test.describe('rows a bank never sent, against a mocked API', () => {
             rowsAdded: 0,
             rowsDoubtful: 0,
             rowsNotInBank: pocket.length + 1,
-            rowsRemovedBySync: 1,
           }),
         ),
       ],
       neverSentRows: rows,
-      failAdds: {2: 409},
+      failAdds: {1: 409},
     });
     const last = pocket[BANK_IMPORT_MAX_ROWS_PER_ADD].id;
     const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`, {
@@ -361,13 +354,9 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     const group = groups.first();
 
     await group.getByRole('button', {name: 'Add 501 from Example Pocket'}).click();
-    const removedList = statementImport(page).neverSent('Removed transactions').rows;
     try {
       await expect(group.getByRole('listitem').first().getByRole('status')).toHaveText('Added');
       await expect(group.getByRole('button', {name: 'Adding…'})).toBeDisabled();
-      await summaryBody.getByRole('button', {name: '1 transaction removed'}).click();
-      await removedList.getByRole('button', {name: /^Add back .* on 2 Jun$/}).click();
-      await expect(removedList.getByRole('status')).toHaveText('Added back');
     } finally {
       api.added.add(fee.id);
       release();
@@ -376,7 +365,6 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     const again = group.getByRole('button', {name: 'Try again: Add 1 from Example Pocket'});
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect.poll(() => api.neverSentReads).toBe(2);
-    await expect(removedList.getByRole('status')).toHaveText('Added back');
     await again.click();
     await expect(again).toHaveCount(0);
     await expect(group).not.toContainText("Couldn't add");
@@ -390,7 +378,6 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await expect(group.getByRole('listitem').last().getByRole('status')).toHaveText('Added');
     expect(api.adds.map(({rowIds}) => rowIds)).toEqual([
       pocket.slice(0, BANK_IMPORT_MAX_ROWS_PER_ADD).map(({id}) => id),
-      [removed.id],
       [last],
       [last],
     ]);
@@ -474,7 +461,7 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     expect(api.neverSentReads).toBe(1);
   });
 
-  test('keeps what was added back when a list folds and opens again while the other list stays open', async ({
+  test('keeps what was added back when a list folds and opens again while the other list is still adding a row', async ({
     page,
   }) => {
     const row = (
@@ -512,27 +499,37 @@ test.describe('rows a bank never sent, against a mocked API', () => {
       .click();
     const summaryBody = addDataPage(page).root;
     await summaryBody.getByRole('button', {name: '1 row not added'}).click();
-    const removedLine = summaryBody.getByRole('button', {
-      name: '2 transactions removed',
+    const giftList = statementImport(page).neverSent('Rows not added').rows;
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`, {
+      times: 1,
     });
-    await removedLine.click();
+    await giftList.getByRole('button', {name: 'Add Example Gift on 2 Jun'}).click();
     const removedList = statementImport(page).neverSent('Removed transactions').rows;
-    await removedList.getByRole('button', {name: 'Add back Example Fee on 2 Jun'}).click();
-    await expect(removedList.getByRole('status')).toHaveText('Added back');
+    try {
+      const removedLine = summaryBody.getByRole('button', {
+        name: '2 transactions removed',
+      });
+      await removedLine.click();
+      await removedList.getByRole('button', {name: 'Add back Example Fee on 2 Jun'}).click();
+      await expect(removedList.getByRole('status')).toHaveText('Added back');
 
-    const line = summaryBody.getByRole('button', {
-      name: '1 transaction removed',
-    });
-    await line.click();
-    await expect(line).toHaveAttribute('aria-expanded', 'false');
-    await line.click();
-    await expect(removedList.getByRole('status')).toHaveText('Added back');
-    await expect(
-      removedList.getByRole('button', {name: 'Add back Example Fee on 2 Jun'}),
-    ).toHaveCount(0);
+      const line = summaryBody.getByRole('button', {
+        name: '1 transaction removed',
+      });
+      await line.click();
+      await expect(line).toHaveAttribute('aria-expanded', 'false');
+      await line.click();
+      await expect(removedList.getByRole('status')).toHaveText('Added back');
+      await expect(
+        removedList.getByRole('button', {name: 'Add back Example Fee on 2 Jun'}),
+      ).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(giftList.getByRole('status')).toHaveText('Added');
     await expect(
       removedList.getByRole('button', {name: 'Add back Example Pocket on 2 Jun'}),
     ).toBeEnabled();
-    expect(api.adds).toEqual([{rowIds: [rows[1].id]}]);
+    expect(api.adds).toEqual([{rowIds: [rows[1].id]}, {rowIds: [rows[0].id]}]);
   });
 });
