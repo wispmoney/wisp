@@ -42,7 +42,7 @@ export function TotalNote({
         <span className='sr-only'>. {TITLE}</span>
       </Button>
       <Layer open={open} title={TITLE} onClose={() => setOpen(false)} opener={() => button.current}>
-        <div className='flex flex-col gap-3 text-copy text-pretty text-ink-soft'>
+        <div className='flex flex-col gap-3 text-copy text-balance text-ink-soft'>
           {EXPLAINED[direction].map((text) => (
             <p key={text}>{text}</p>
           ))}

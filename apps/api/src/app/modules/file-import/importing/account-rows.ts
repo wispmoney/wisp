@@ -2,7 +2,7 @@ import {BankIdentity, bicBankIdentity, namedBank} from '@modules/banking/bank-id
 
 import {FORMAT_BANKS, NormalizedRow, NormalizedStatement, StatementFormat} from '../parsers/parse-result';
 import {CSV_LAYOUTS} from '../parsers/tables/csv-layouts';
-import {ClosingBalance, RepeatedRows, StatementGap, joinStatements, sum} from './statement-chain';
+import {ClosingBalance, RepeatedRow, StatementGap, joinStatements} from './statement-chain';
 
 export type BankEvidence = {identity: BankIdentity; name: string | null; file: number};
 
@@ -21,7 +21,7 @@ export type AccountRows = {
 		newestFirst: NormalizedRow[];
 		byStatement: NormalizedRow[][];
 	}[];
-	repeated: RepeatedRows;
+	repeated: RepeatedRow[];
 	gaps: StatementGap[];
 	closingBalances: ClosingBalance[];
 };
@@ -108,11 +108,7 @@ export function groupByAccount(
 				newestFirst: joined[index].newestFirst,
 				byStatement: parts[index].statements.map((statement) => statement.rows),
 			})),
-			repeated: {
-				reference: sum(joined.map(({repeated}) => repeated.reference)),
-				balance: sum(joined.map(({repeated}) => repeated.balance)),
-				date: sum(joined.map(({repeated}) => repeated.date)),
-			},
+			repeated: joined.flatMap(({repeated}) => repeated),
 			gaps: joined.flatMap(({gaps}) => gaps),
 			// apps/api/docs/file-import.md, "Balances": of two closing balances on one day, the last one stored is the account's.
 			closingBalances: [...joined].reverse().flatMap(({closingBalances}) => closingBalances),

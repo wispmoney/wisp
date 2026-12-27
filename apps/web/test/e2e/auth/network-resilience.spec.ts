@@ -410,7 +410,6 @@ test.describe('saved app', () => {
       await expect(filters.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
       );
-      await expect(filters.getByText(/^503 · \d{2}:\d{2}$/)).toBeVisible();
       await expect(offlineStatus(page)).toBeHidden();
       expect(await countAfterToasts(page, page.getByText('The server had an error.'))).toBe(1);
     });

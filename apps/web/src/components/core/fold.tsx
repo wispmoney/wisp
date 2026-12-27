@@ -11,7 +11,7 @@ const FOLD =
 function FoldWords({title, value}: {title: ReactNode; value?: ReactNode}) {
   return (
     <span className='flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3'>
-      <span className='min-w-0 text-pretty wrap-anywhere'>{title}</span>
+      <span className='min-w-0 text-balance wrap-anywhere'>{title}</span>
       {value && (
         <span className='text-group-value whitespace-nowrap text-ink-quiet tabular-nums'>
           {value}

@@ -88,9 +88,11 @@ async function openByLink(page: Page) {
 }
 
 async function openAndGoBack(page: Page, opened: Locator) {
+  const leftPage = page.getByRole('region', {name: 'Top merchants', includeHidden: true});
+  await expect(leftPage).toHaveCount(1);
   await opened.click();
   await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
-  await expect(page.getByRole('region', {name: 'Top merchants'})).toHaveCount(0);
+  await expect(leftPage).toHaveCount(0);
   await page.goBack();
   await expect(opened).toBeFocused();
 }

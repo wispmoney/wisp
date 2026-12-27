@@ -68,7 +68,6 @@ test.describe('imports whose reply is lost', () => {
     const failure =
       'The connection was lost. The import may have gone through. The account names are still here. Try again to find out.';
     await expect(files.alert).toHaveText(failure);
-    await expect(files.sheet.getByText(/^No response · \d/)).toBeVisible();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     const again = files.sheet.getByRole('button', {name: 'Try again'});
     const place = await boxOf(again);

@@ -12,7 +12,6 @@ import {
 
 import {describeFailure, rateLimitDescription} from '@/components/shared/load-failure';
 import {HttpError, NetworkError, errorCode} from '@/utils/api';
-import {momentLabel} from '@/utils/day-labels';
 
 import {layoutBank} from './supported-files';
 
@@ -85,7 +84,7 @@ export type ImportFailure =
       mapFile: number | null;
     }
   | {kind: 'question'; code: BankImportErrorCode; questions: BankImportAccountQuestion[]}
-  | {kind: 'failed'; error: unknown; failedAt: number; toasted: boolean; mayHaveArrived?: boolean};
+  | {kind: 'failed'; error: unknown; toasted: boolean; mayHaveArrived?: boolean};
 
 const isBankImportError = (body: unknown): body is BankImportError =>
   typeof body === 'object' &&
@@ -192,23 +191,21 @@ function lostWords(
 ) {
   const files = count === 1 ? 'this file' : 'these files';
   const title = `Couldn't import ${files}`;
-  const {offline, code} = describeFailure(error);
+  const {offline} = describeFailure(error);
   if (mayHaveArrived)
     return {
       title: 'The connection was lost',
       cause: 'The import may have gone through.',
       next: 'Try again to find out.',
-      code,
     };
   if (offline)
     return {
       title: "You're offline",
       cause: '',
       next: 'Try again once this device is back online.',
-      code,
     };
   const limit = rateLimitDescription(error);
-  if (limit) return {title, cause: limit, next: '', code};
+  if (limit) return {title, cause: limit, next: ''};
   return {
     title,
     cause:
@@ -216,7 +213,6 @@ function lostWords(
         ? 'The connection was lost.'
         : `Something went wrong while ${doing} ${files}.`,
     next: 'Try again in a moment.',
-    code,
   };
 }
 
@@ -245,21 +241,17 @@ export function problemWords(
   const refused = failure.kind === 'refused' ? failure : null;
   const alone = names.length === 1 ? names[0] : undefined;
   const file = refused?.file ? names[refused.file - 1] : alone;
-  const {title, cause, next, code} =
+  const {title, cause, next} =
     failure.kind === 'refused'
-      ? {title: failure.title, cause: failure.description, next: '', code: null}
+      ? {title: failure.title, cause: failure.description, next: ''}
       : lostWords(failure, names.length, kept === 'names' ? 'importing' : 'reading');
   return {
     title,
     file: file ?? null,
     count: names.length,
     text: [cause, outcome, next].filter(Boolean).join(' '),
-    code,
   };
 }
-
-export const failureMark = (failure: ShownFailure, code: string | null) =>
-  failure.kind === 'failed' && code !== null && `${code} · ${momentLabel(failure.failedAt)}`;
 
 export function layoutRefusal(error: unknown) {
   if (!(error instanceof HttpError)) return null;

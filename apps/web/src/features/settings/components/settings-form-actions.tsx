@@ -14,7 +14,7 @@ export function SettingsFormActions({
   return (
     <div className='grid grid-cols-1 gap-2'>
       {failure && (
-        <div className='text-copy text-pretty text-ink-soft'>
+        <div className='text-copy text-balance text-ink-soft'>
           <FailingLine failure={failure}>{line}</FailingLine>
         </div>
       )}
