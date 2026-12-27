@@ -82,7 +82,7 @@ export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
   return (
     <div
       ref={strip}
-      className='[scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge'
+      className='scroll-px-edge [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge pointer-coarse:-my-1 pointer-coarse:py-1'
     >
       <TabRow scrolls {...props} />
     </div>
