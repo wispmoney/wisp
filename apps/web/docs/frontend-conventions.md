@@ -133,7 +133,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
 - Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once. `App` keeps that answer; it checks again only when the check failed for another reason than being signed out.
-- After a session ends by itself, the same account's next login returns to the page that was open; the first kept wins. A Settings page asked for while logged out opens for whoever logs in, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id because saved data goes after a day; never the login page's address, which could hold search text. Logging out forgets both.
+- After a session ends by itself, that account's next login returns to the open page; the first kept wins. A Settings page asked for while logged out, or where a session ended, opens for any account, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id as saved data lasts a day; never the login page's address, which could hold search text. Logging out forgets both.
 
 ## Query caches
 

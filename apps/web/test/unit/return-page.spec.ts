@@ -3,7 +3,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   forgetReturnPage,
   isWispAddress,
-  keepFirstReturnPage,
+  keepPageForLogin,
   keepTabAccount,
   returnAddressOf,
 } from '@/utils/return-page';
@@ -40,48 +40,50 @@ describe('the page to return to after an expired login', () => {
 
   it('is known to the account that was on it, and to no other', () => {
     keepTabAccount('first');
-    keepFirstReturnPage({href: '/trends'});
+    keepPageForLogin({href: '/trends'});
     expect(returnAddressOf('first')).toBe('/trends');
     expect(returnAddressOf('second')).toBeUndefined();
   });
 
   it('stays the page the session ended on, whatever opens before the next login', () => {
     keepTabAccount('first');
-    keepFirstReturnPage({href: '/trends'});
-    keepFirstReturnPage({href: '/upcoming'});
+    keepPageForLogin({href: '/trends'});
+    keepPageForLogin({href: '/upcoming'});
     expect(returnAddressOf('first')).toBe('/trends');
   });
 
   it('is unknown in a tab without a login, and after logging out', () => {
-    keepFirstReturnPage({href: '/trends'});
+    keepPageForLogin({href: '/trends'});
     expect(returnAddressOf('first')).toBeUndefined();
     keepTabAccount('first');
     forgetReturnPage();
-    keepFirstReturnPage({href: '/trends'});
+    keepPageForLogin({href: '/trends'});
     expect(stored.size).toBe(0);
   });
 
   it('is the Settings page a signed-out tab asked for last, whoever logs in', () => {
     for (const href of ['/settings/data', '/settings/security?form=change-password'])
-      keepFirstReturnPage({href});
+      keepPageForLogin({href});
     expect(returnAddressOf('first')).toBe('/settings/security');
-    keepFirstReturnPage({href: '/trends'});
+    keepPageForLogin({href: '/trends'});
     expect(stored.size).toBe(0);
   });
 
-  it('is, for someone else, the Settings page alone, without what was open on it', () => {
+  it('is, for someone else, the Settings page alone, without what was open on it, until a page outside Settings opens', () => {
     keepTabAccount('first');
-    for (const href of ['/settings/tags?form=new-tag', '/settings/tags'])
-      keepFirstReturnPage({href});
+    for (const href of ['/settings/tags?form=new-tag', '/settings/tags']) keepPageForLogin({href});
     expect(returnAddressOf('first')).toBe('/settings/tags?form=new-tag');
     expect(returnAddressOf('second')).toBe('/settings/tags');
-    keepFirstReturnPage({href: '/settings/data'});
+    keepPageForLogin({href: '/settings/data'});
     expect(returnAddressOf('first')).toBe('/settings/data');
+    keepPageForLogin({href: '/'});
+    expect(returnAddressOf('first')).toBe('/settings/tags?form=new-tag');
+    expect(returnAddressOf('second')).toBeUndefined();
   });
 
   it('is unknown when what is stored is an address elsewhere or not readable', () => {
     keepTabAccount('first');
-    keepFirstReturnPage({href: '//evil.example'});
+    keepPageForLogin({href: '//evil.example'});
     expect(returnAddressOf('first')).toBeUndefined();
     for (const key of stored.keys()) stored.set(key, '{');
     expect(returnAddressOf('first')).toBeUndefined();

@@ -4,10 +4,11 @@ import {isInSettings} from './is-in-settings';
 import {readStorage, writeStorage} from './storage';
 
 const RETURN_PAGE_KEY = 'wisp-return-page';
+const SETTINGS_PATH_KEY = 'wisp-settings-path';
 const TAB_ACCOUNT_KEY = 'wisp-tab-account';
 
 const returnPageSchema = z.object({
-  accountId: z.string().nullable(),
+  accountId: z.string(),
   href: z.string(),
 });
 
@@ -27,25 +28,19 @@ export const keepTabAccount = (accountId: string | null) =>
 
 const pathOf = (href: string) => href.replace(/[?#].*$/, '');
 
-const storeReturnPage = (page: ReturnPage | null) =>
-  writeStorage('session', RETURN_PAGE_KEY, page && JSON.stringify(page));
-
-export function keepFirstReturnPage({href}: {href: string}) {
-  const accountId = readStorage('session', TAB_ACCOUNT_KEY);
-  if (accountId) {
-    storeReturnPage({accountId, href});
-    keepTabAccount(null);
-    return;
-  }
-  const stored = storedReturnPage();
+export function keepPageForLogin({href}: {href: string}) {
   const path = pathOf(href);
-  if (isInSettings(path)) {
-    if (!stored || pathOf(stored.href) !== path) storeReturnPage({accountId: null, href: path});
-  } else if (stored?.accountId === null) storeReturnPage(null);
+  writeStorage('session', SETTINGS_PATH_KEY, isInSettings(path) ? path : null);
+  const accountId = readStorage('session', TAB_ACCOUNT_KEY);
+  if (!accountId) return;
+  const returnPage: ReturnPage = {accountId, href};
+  writeStorage('session', RETURN_PAGE_KEY, JSON.stringify(returnPage));
+  keepTabAccount(null);
 }
 
 export function forgetReturnPage() {
-  storeReturnPage(null);
+  writeStorage('session', RETURN_PAGE_KEY, null);
+  writeStorage('session', SETTINGS_PATH_KEY, null);
   keepTabAccount(null);
 }
 
@@ -59,9 +54,8 @@ function storedReturnPage() {
 }
 
 export function returnAddressOf(accountId: string) {
+  const settingsPath = readStorage('session', SETTINGS_PATH_KEY) ?? undefined;
   const stored = storedReturnPage();
-  if (!stored || !isWispAddress(stored.href)) return undefined;
-  if (stored.accountId === accountId) return stored.href;
-  const path = pathOf(stored.href);
-  return isInSettings(path) ? path : undefined;
+  if (stored?.accountId !== accountId || !isWispAddress(stored.href)) return settingsPath;
+  return settingsPath && settingsPath !== pathOf(stored.href) ? settingsPath : stored.href;
 }
