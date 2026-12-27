@@ -69,13 +69,13 @@ export async function gapBetween(above: Locator, below: Locator) {
   return lower.y - upper.y - upper.height;
 }
 
+export const textFits = (element: Locator) =>
+  element.evaluate((node) => node.scrollWidth <= node.clientWidth);
+
 /**
  * WebKit: with a drawer's transform, puts the same box a few hundred-thousandths of a pixel apart, so exact equality
  * fails where nothing moved.
  */
-export const textFits = (element: Locator) =>
-  element.evaluate((node) => node.scrollWidth <= node.clientWidth);
-
 export function layoutShifts(before: unknown, after: unknown): string[] {
   return shifts(before, after, 'value');
 }

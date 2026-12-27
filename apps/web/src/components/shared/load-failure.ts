@@ -4,7 +4,7 @@ import {CloudOff, WifiOff} from 'lucide-react';
 import {DEVICE_OFFLINE} from '@/hooks/use-held-failure';
 import {HttpError, NetworkError} from '@/utils/api';
 
-const REFUSED = 'Something went wrong while loading.';
+const FAILED_WHILE_LOADING = 'Something went wrong while loading.';
 
 const isDeviceOffline = (error: unknown) => !navigator.onLine || error === DEVICE_OFFLINE;
 
@@ -41,12 +41,12 @@ export function describeFailure(error: unknown) {
       description:
         error.status >= 500
           ? 'Something went wrong on our side.'
-          : (rateLimitDescription(error) ?? REFUSED),
+          : (rateLimitDescription(error) ?? FAILED_WHILE_LOADING),
     } as const;
   return {
     offline: false,
     icon: CloudOff,
-    description: REFUSED,
+    description: FAILED_WHILE_LOADING,
     code: null,
   } as const;
 }
