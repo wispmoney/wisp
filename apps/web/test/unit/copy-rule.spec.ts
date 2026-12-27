@@ -59,7 +59,7 @@ ruleTester.run('copy/text', copy.rules.text, {
     },
     {
       name: 'through before a name that only holds the letters of a date',
-      code: 'const a = `through ${updates}, through ${candidateCount} and through ${updatedProvider}`; const b = `through ${nameOf(bank, today)}`;',
+      code: "const a = `through ${updates}, through ${candidateCount}, through ${UPDATED_COUNT} and through ${updatedProvider}, through ${format(amount, '0.00')}`; const b = `through ${nameOf(bank, today)}`;",
     },
     {
       name: 'a last day',
@@ -80,6 +80,9 @@ ruleTester.run('copy/text', copy.rules.text, {
       "const a = `So far, through ${format(parseISO(day), 'd MMM yyyy')}`;",
       'const a = `So far, through ${format(period.lastDay)}`;',
       `const a = <p>Counted through {lastDay}</p>;`,
+      'const a = `Counted through ${LAST_DAY}`;',
+      'const a = `Counted through ${TODAY}`;',
+      "const a = `So far, through ${format(parseISO(to), 'd MMM yyyy')}`;",
     ].map((code) => ({
       name: `through before a date: ${code}`,
       code,

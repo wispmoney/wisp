@@ -88,9 +88,15 @@ const ENDS_IN_THROUGH = /\bthrough\s+$/i;
 const THROUGH_EXPRESSION = /\bthrough\s+\{\{([^}]*)\}\}/gi;
 const DATE_WORD = /^(?:day|date|month|today|yesterday)$/i;
 const FORMAT_WORD = /^(?:format|parse)$/i;
+const DATE_PATTERN = /\b(?:do|d{1,2}|M{1,4}|L{1,4}|y{2,4}|E{1,4}|P{1,4})\b/;
+const BETWEEN_WORDS =
+  /[^A-Za-z]+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/;
 
 const hasWord = (name = "", word) =>
-  name.split(/(?=[A-Z])|[^A-Za-z]+/).some((part) => word.test(part));
+  name.split(BETWEEN_WORDS).some((part) => word.test(part));
+
+const isDatePattern = ({ type, value }) =>
+  type === "Literal" && typeof value === "string" && DATE_PATTERN.test(value);
 
 function isDate(expression) {
   if (!/^(?:Call|New)Expression$/.test(expression?.type))
@@ -98,7 +104,8 @@ function isDate(expression) {
   const name = nameOf(expression.callee);
   return (
     hasWord(name, DATE_WORD) ||
-    (hasWord(name, FORMAT_WORD) && expression.arguments.some(isDate))
+    (hasWord(name, FORMAT_WORD) &&
+      expression.arguments.some((one) => isDate(one) || isDatePattern(one)))
   );
 }
 
