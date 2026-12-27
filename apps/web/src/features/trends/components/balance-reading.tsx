@@ -5,15 +5,17 @@ import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
 
 import {useBalance, useBalanceOn} from '../api/report-reads';
+import {useSettledOnce} from '../hooks/use-settled-once';
 import {balanceDays, balanceInterval} from '../utils/balance-days';
 import {
   type KnownBalance,
   comparedBalance,
-  countSameAccounts,
+  holdSameAccounts,
   withoutRate,
 } from '../utils/known-balances';
 import {LeftOverRoom} from './in-and-out';
@@ -24,7 +26,6 @@ const TABLES = {day: 'Day by day', week: 'Week by week', month: 'Month by month'
 
 export function BalanceReading(figures: ReadingProps) {
   const {today, period, choice, round, fallbackCurrency, pickedDay, isRoomKnown} = figures;
-  const {accounts} = choice;
   const interval = balanceInterval(period);
   const {data: known, read} = useBalance(today, choice, interval);
   const failure = useHeldFailure(read, {scope: round, section: {missing: !known, reads: []}});
@@ -33,17 +34,28 @@ export function BalanceReading(figures: ReadingProps) {
   const against = balanceAgainstOf(figures, latest?.date ?? lastDay);
   const {data: asked, read: earlier} = useBalanceOn(today, choice, latest && against.day);
 
-  const earlierFailure = useHeldFailure(earlier, {scope: `${round} ${against.day}`});
+  const before = known && asked && holdSameAccounts(known, asked) ? asked : undefined;
+  const earlierFailure = useHeldFailure(
+    {...earlier, data: before},
+    {scope: `${round} ${against.day}`},
+  );
   const {accounts: named} = useReportAccounts();
   const names = useAccountNames();
 
-  const before = known && asked && countSameAccounts(known, asked) ? asked : undefined;
   const compared = known && before ? comparedBalance(known, before) : null;
   const missingDays = [known, before]
     .map((of) => of?.scope.missingDays ?? [])
     .find((days) => days.length > 0);
   const waits = !before && !missingDays;
-  const unanswered = earlierFailure ? 'failed' : 'waiting';
+  const isSentenceKnown = useSettledOnce(
+    known !== undefined && (!waits || earlierFailure !== undefined),
+  );
+  const nameOfAccount = (id: string) => names.get(id) ?? 'An account';
+  const uncompared = () => {
+    if (waits) return earlierFailure ? 'failed' : 'waiting';
+    if (missingDays) return {missingDays: missingDaysNotes(missingDays, nameOfAccount)};
+    return before?.latest?.lacksRate ? {missingRate: missingRate(before.latest)} : undefined;
+  };
   const reading = known && balanceDays(known, period, {compared, today});
   const currency = known?.baseCurrency ?? null;
   const spanOf = ({from, date}: ReadingDay) =>
@@ -71,24 +83,20 @@ export function BalanceReading(figures: ReadingProps) {
     reading?.counted?.lacksRate === true && reading.days.every(({through}) => through === null);
 
   const words = (day: ReadingDay | undefined) => {
-    if (!reading) return <DeltaBone />;
+    if (!reading || !isSentenceKnown) return <DeltaBone />;
     if (!latest || !day) return `No balance for ${period.name} yet`;
-    if (lacksEveryRate) return null;
-    if (day.lacksRate) return noTotalOn(day.date);
+    if (day.lacksRate) return null;
     if (day.through === null) return `No balance known for ${longDayLabel(day.date)}`;
     return (
       <Comparison
         moreIsGood
         joins='on'
-        progress={waits ? unanswered : undefined}
-        because={before?.latest?.lacksRate ? missingRate(before.latest) : undefined}
-        comparison={missingDays ? 'missing-days' : 'compared'}
+        uncompared={uncompared()}
         compared={day.compared}
         through={day.through}
-        missingDays={missingDays ?? []}
         newAccounts={[]}
         currency={currency}
-        names={(id) => names.get(id) ?? 'An account'}
+        names={nameOfAccount}
         against={against}
       />
     );
@@ -124,13 +132,10 @@ export function BalanceReading(figures: ReadingProps) {
       failed={
         failure && <FailedLoad showsCode title="Couldn't load your balance" failure={failure} />
       }
-      above={(picked) => (
-        <ReadingLabel pace={figures.pace} accounts={accounts} countsPayments={false}>
-          {labelOf(picked)}
-        </ReadingLabel>
-      )}
+      above={(picked) => <ReadingLabel>{labelOf(picked)}</ReadingLabel>}
       figureRoom={<LeftOverRoom {...figures} />}
-      inChartPlace={lacksEveryRate && <p>{noTotalOn(reading.counted!.date)}</p>}
+      hasNoChart={lacksEveryRate}
+      inFigurePlace={(day) => day.lacksRate && noTotalOn(day.date)}
       delta={(day) => (
         <EarlierDelta
           figures={figures}

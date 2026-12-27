@@ -50,7 +50,8 @@ type PeriodReadingProps = {
   above?: (picked: ReadingDay | null) => ReactNode;
   figuresAtRest?: ReactNode;
   figureRoom?: ReactNode;
-  inChartPlace?: ReactNode;
+  hasNoChart?: boolean;
+  inFigurePlace?: (day: ReadingDay) => ReactNode;
   delta: (day: ReadingDay | undefined) => ReactNode;
   children?: ReactNode;
 };
@@ -77,7 +78,8 @@ export function PeriodReading({
   above,
   figuresAtRest,
   figureRoom,
-  inChartPlace,
+  hasNoChart = false,
+  inFigurePlace,
   delta,
   children,
 }: PeriodReadingProps) {
@@ -128,11 +130,12 @@ export function PeriodReading({
         picked={picked !== null}
         figuresAtRest={figuresAtRest}
         figureRoom={figureRoom}
+        inFigurePlace={day && inFigurePlace?.(day)}
         link={day?.known && links?.through ? toRows('figure', links.through) : undefined}
         onReset={pickedDay.reset}
       />
       {delta(day)}
-      {!inChartPlace && !isLoading && currency && days.length > 0 ? (
+      {!hasNoChart && !isLoading && currency && days.length > 0 ? (
         <LineChart
           ref={chart}
           data-report-opener='chart'
@@ -157,7 +160,7 @@ export function PeriodReading({
           }}
         />
       ) : (
-        <ChartRoom loadingIn={isLoading ? fallbackCurrency : undefined}>{inChartPlace}</ChartRoom>
+        <ChartRoom loadingIn={isLoading ? fallbackCurrency : undefined} />
       )}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
@@ -174,7 +177,7 @@ export function PeriodReading({
               <BoneOver>{words.table.title}</BoneOver>
             </span>
           )}
-          {day && currency && !inChartPlace && (
+          {day && currency && !hasNoChart && (
             <Button
               variant='text'
               data-report-opener='daily'
@@ -262,6 +265,7 @@ function ReadingFigure({
   picked,
   figuresAtRest,
   figureRoom,
+  inFigurePlace,
   link,
   onReset,
 }: {
@@ -274,6 +278,7 @@ function ReadingFigure({
   picked: boolean;
   figuresAtRest: ReactNode;
   figureRoom: ReactNode;
+  inFigurePlace: ReactNode;
   link: OpenerLink | undefined;
   onReset: () => void;
 }) {
@@ -288,7 +293,10 @@ function ReadingFigure({
     />
   );
   const figure = () => {
-    if (figuresAtRest && !picked && !isLoading) return figuresAtRest;
+    if (inFigurePlace)
+      return (
+        <span className='font-text text-detail text-pretty text-ink-quiet'>{inFigurePlace}</span>
+      );
     if (link && day && currency && words.figure)
       return (
         <Link
@@ -313,23 +321,26 @@ function ReadingFigure({
       </span>
     );
   };
-  return (
-    <div className='@container/reading'>
-      <div
-        className='flex min-h-reading items-center gap-x-reading-gap @max-reading/reading:flex-wrap'
-        data-testid={`${view}-reading`}
-      >
-        <div className='@container min-h-total min-w-0 flex-1 content-center [--figure-beside:--spacing(7)] @max-reading/reading:basis-full'>
-          {figureRoom ? <HoldRoom room={[figureRoom]}>{figure()}</HoldRoom> : figure()}
-        </div>
-        <Button
-          variant='text'
-          className={cn('ml-auto shrink-0', !picked && 'invisible')}
-          onClick={onReset}
-        >
-          Reset
-        </Button>
+  const isAtRest = Boolean(figuresAtRest) && !picked && !isLoading;
+  const line = isAtRest ? (
+    <div className='grid min-h-total items-end'>{figuresAtRest}</div>
+  ) : (
+    <div className='flex items-center gap-x-reading-gap'>
+      <div className='@container min-h-total min-w-0 flex-1 content-center [--figure-beside:--spacing(7)]'>
+        {figure()}
       </div>
+      <Button
+        variant='text'
+        className={cn('ml-auto shrink-0', !picked && 'invisible')}
+        onClick={onReset}
+      >
+        Reset
+      </Button>
+    </div>
+  );
+  return (
+    <div className={cn('grid min-h-reading', isAtRest ? 'items-end' : 'items-center')}>
+      {figureRoom ? <HoldRoom room={[figureRoom]}>{line}</HoldRoom> : line}
     </div>
   );
 }

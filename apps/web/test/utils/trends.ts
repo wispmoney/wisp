@@ -6,8 +6,9 @@ import type {
   TestBankDataRequest,
 } from '@wisp/contracts';
 
-import {HOME_NOW} from '../data/home-bank-data.data';
+import {type CashFlowOptions, HOME_NOW, cashFlowBankData} from '../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
+import {animationsSettled, boxOf, expectLoaded} from './layout';
 
 export type BankData = (data: TestBankDataRequest) => Promise<unknown>;
 
@@ -175,3 +176,24 @@ export async function watchGrouping(page: Page) {
       greys: [...greys],
     }));
 }
+
+export const openReport = (
+  page: Page,
+  bankData: BankData,
+  address: string,
+  options?: CashFlowOptions & {balance?: string},
+) => openTrends(page, bankData, cashFlowBankData(options), `/trends?${address}`);
+
+export const reportLines = async (page: Page) => {
+  const main = page.getByRole('main');
+  await animationsSettled(main);
+  return {
+    line: (await boxOf(main.getByTestId('chart-room'))).y,
+    heading: (await boxOf(main.getByRole('heading', {level: 2}).last())).y,
+  };
+};
+
+export const reportPlaces = async (page: Page) => {
+  await expectLoaded(page);
+  return reportLines(page);
+};

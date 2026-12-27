@@ -14,17 +14,19 @@ import {incomeSources, sourcesInterval} from '../utils/income-sources';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {shareText, sharedTotal} from '../utils/spending-shares';
 import {BreakdownPlace, BreakdownSection, type ReportFigures} from './report-frame';
-import {BreakdownText, ReportRows} from './report-rows';
+import {BreakdownText, PART, ReportRows} from './report-rows';
+import {UncountedNote} from './uncounted-note';
 
 const NAME = 'From whom';
 
 export function IncomeSources({
-  figures: {today, period, choice, round, isTogether},
+  figures,
   columns,
 }: {
   figures: ReportFigures;
   columns: HTMLElement | null;
 }) {
+  const {today, period, choice, round, isTogether} = figures;
   const {data, read} = useSources(today, choice, sourcesInterval(period));
   const failure = useHeldFailure(read, {scope: round, section: {missing: !data, reads: []}});
   const grown = useGrownList(`sources ${round}`);
@@ -77,7 +79,11 @@ export function IncomeSources({
   };
   return (
     <BreakdownPlace columns={columns} label={NAME} isTogether={isTogether} count={remembered}>
-      <BreakdownSection name={NAME} scrollsAs={`${NAME} ${round}`}>
+      <BreakdownSection
+        name={NAME}
+        scrollsAs={`${NAME} ${round}`}
+        note={(data ?? failure) && <UncountedNote figures={figures} part={PART} />}
+      >
         {rows()}
       </BreakdownSection>
     </BreakdownPlace>

@@ -26,8 +26,9 @@ import {trendsRows} from '../utils/remembered-rows';
 import {MerchantColumn} from './merchant-details';
 import {flowAgainst} from './report-against';
 import {BreakdownPlace, BreakdownSection, type ReportFigures} from './report-frame';
-import {BreakdownText} from './report-rows';
+import {BreakdownText, PART} from './report-rows';
 import {CategoryRows, MerchantRows, TagRows} from './spending-rows';
+import {UncountedNote} from './uncounted-note';
 
 const LABELS: Record<Grouping, string> = {category: 'Category', merchant: 'Merchant', tag: 'Tag'};
 const COUNTS = {category: 'categories', merchant: 'merchants', tag: 'tagRows'} as const;
@@ -168,6 +169,7 @@ export function SpendingBreakdown({
           scrollsAs={`${shownBy} ${round}`}
           scrollLabel={`Spending by ${shownBy}`}
           isBusy={isHeld}
+          note={isShown && <UncountedNote figures={figures} part={PART} />}
         >
           {content()}
         </BreakdownSection>
