@@ -132,19 +132,24 @@ test('an account that starts at zero keeps the balances comparable, also beside 
 test('days without data and a missing exchange rate say why the balances are not compared', () => {
   const now = asked(trendOf(NOW, BOTH));
   const before = asked(trendOf(BEFORE, BOTH));
-  const gapNow = trendOf(NOW, BOTH, {gaps: ['one']});
-  const gapBefore = trendOf(BEFORE, BOTH, {gaps: ['two']});
+  const gapNow = trendOf(NOW, {...BOTH, one: null}, {total: null, gaps: ['one']});
+  const gapBefore = trendOf(BEFORE, {...BOTH, two: null}, {total: null, gaps: ['one', 'two']});
   expect(balanceComparison(asked(gapNow), asked(undefined, RUNNING))).toEqual({
     ...not,
     missingDays: gapNow.scope.missingDays,
   });
   expect(balanceComparison(now, asked(gapBefore))).toEqual({
     ...not,
-    missingDays: gapBefore.scope.missingDays,
+    missingDays: gapBefore.scope.missingDays.slice(1),
   });
   expect(balanceComparison(now, asked(trendOf(BEFORE, BOTH, {total: null})))).toMatchObject({
     ...not,
     lacksRate: {date: BEFORE},
   });
   expect(balanceComparison(now, before)).toEqual(KNOWN);
+});
+
+test('balances known on both days are compared, whatever days are missing around them', () => {
+  const now = asked(trendOf(NOW, BOTH, {gaps: ['one']}));
+  expect(balanceComparison(now, asked(trendOf(BEFORE, BOTH, {gaps: ['two']})))).toEqual(KNOWN);
 });

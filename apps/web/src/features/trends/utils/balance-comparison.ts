@@ -23,23 +23,33 @@ const rowsOf = ({accounts}: KnownBalance) =>
 export const areOfOneMoment = (now: KnownBalances | undefined, before: KnownBalances | undefined) =>
   !now?.latest || !before?.latest || rowsOf(now.latest) === rowsOf(before.latest);
 
+const missingOn = ({latest, scope}: KnownBalances) =>
+  scope.missingDays.filter(
+    ({bankAccountId, from, to}) =>
+      latest &&
+      from <= latest.date &&
+      latest.date <= to &&
+      latest.accounts.some(({id, unknown}) => id === bankAccountId && unknown),
+  );
+
 export function balanceComparison(now: Asked, before: Asked): BalanceComparison {
   const loading = {is: 'loading'} as const;
   const failedCurrent = {is: 'failed', request: 'current'} as const;
   const failedEarlier = {is: 'failed', request: 'earlier'} as const;
   if (!now.answer) return now.hasFailed ? failedCurrent : loading;
-  const {latest, scope} = now.answer;
+  const {latest} = now.answer;
   if (!latest) return {is: 'no-balance'};
-  if (scope.missingDays.length > 0) return {is: 'not-comparable', missingDays: scope.missingDays};
+  const missingNow = missingOn(now.answer);
+  if (missingNow.length > 0) return {is: 'not-comparable', missingDays: missingNow};
   if (!before.answer) return before.hasFailed ? failedEarlier : loading;
   if (!areOfOneMoment(now.answer, before.answer)) {
     if (now.hasFailed) return failedCurrent;
     if (before.hasFailed) return failedEarlier;
     return now.isRunning || before.isRunning ? loading : {is: 'not-comparable'};
   }
-  const {latest: earlier, scope: earlierScope} = before.answer;
-  if (earlierScope.missingDays.length > 0)
-    return {is: 'not-comparable', missingDays: earlierScope.missingDays};
+  const {latest: earlier} = before.answer;
+  const missingBefore = missingOn(before.answer);
+  if (missingBefore.length > 0) return {is: 'not-comparable', missingDays: missingBefore};
   if (!earlier) return {is: 'not-comparable'};
   if (earlier.lacksRate) return {is: 'not-comparable', lacksRate: earlier};
   if (earlier.cents === null || !knowsSameAccounts(latest.accounts, earlier.accounts))
