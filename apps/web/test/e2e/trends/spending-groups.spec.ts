@@ -141,17 +141,18 @@ test('in a short window the merchants scroll with the page, and more come only w
   await page.setViewportSize({width: 1440, height: 900});
   await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
   const list = byMerchant(page).getByRole('listitem');
-  await expect(list).toHaveCount(FIRST_ROWS);
+  const expectFirstRowsOnly = async () => {
+    await expect(list).toHaveCount(FIRST_ROWS);
+    await expectLoaded(page);
+    await nextFrames(page);
+    await nextFrames(page);
+    await expect(list).toHaveCount(FIRST_ROWS);
+  };
+  await expectFirstRowsOnly();
   await page.setViewportSize({width: 1440, height: 280});
-  await nextFrames(page);
-  await nextFrames(page);
-  await expect(list).toHaveCount(FIRST_ROWS);
+  await expectFirstRowsOnly();
   await page.reload();
-  await expect(list).not.toHaveCount(0);
-  await expectLoaded(page);
-  await nextFrames(page);
-  await nextFrames(page);
-  await expect(list).toHaveCount(FIRST_ROWS);
+  await expectFirstRowsOnly();
   await growList(list);
 });
 

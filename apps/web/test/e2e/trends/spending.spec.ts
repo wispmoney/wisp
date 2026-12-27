@@ -222,6 +222,7 @@ test('a difference names its comparison, shortens as a whole, and takes a line o
   await expect(words(usual)).toHaveText('€500.00 more than 17 Dec 2025 – 12 Jan 2026');
   for (const width of [390, 320]) {
     await page.setViewportSize({width, height: 900});
+    await expectLoaded(page);
     await expectShort();
     await expect(usual.getByRole('link')).toHaveAccessibleName(
       /€560\.00 €500\.00 more than 17 Dec 2025 – 12 Jan 2026$/,
