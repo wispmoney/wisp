@@ -278,9 +278,12 @@ async function expectFitsAtLargeTextUnlessNarrowest(page: Page, width: number) {
 
 async function expectCategoryDetailsPlaced(page: Page, spending: Locator, width: number) {
   const main = await boxOf(spending);
-  const side = await boxOf(page.getByRole('complementary', {name: 'Category details'}));
-  if (width >= 1280) expect(side.x).toBeGreaterThan(main.x + main.width);
-  else expect(side.y).toBeGreaterThan(main.y + main.height);
+  const side = page.getByRole('complementary', {name: 'Category details'});
+  const merchants = page.getByRole('region', {name: 'Top merchants'});
+  await expect(side).toHaveCount(width >= 1000 ? 1 : 0);
+  const {x, y} = await boxOf(merchants);
+  if (width >= 1000) expect(x).toBeGreaterThan(main.x + main.width);
+  else expect(y).toBeGreaterThan(main.y + main.height);
 }
 
 type Layout = {name: string; extreme: 'month' | 'year'; width: number; theme: 'light' | 'dark'};
@@ -381,7 +384,7 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
     const merchants = page.getByRole('region', {name: 'Top merchants'});
     const transactions = page.getByRole('region', {name: 'Transactions'});
     await expect(spending.getByRole('list', {name: /^Spent per/})).toBeVisible();
-    await expect(merchants.getByRole('button', {name: /Example/}).first()).toBeVisible();
+    await expect(merchants.getByRole('link', {name: /Example/}).first()).toBeVisible();
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
     await expectLoaded(page);
     await capture(`trends-category-${address.split('=')[1] ?? '12m'}`);
@@ -393,7 +396,7 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
       await expectFitsAtLargeTextUnlessNarrowest(page, width);
       expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
     });
-    expect.soft(await outside(merchants, 'button, span')).toEqual([]);
+    expect.soft(await outside(merchants, 'a, a span:not([data-text])')).toEqual([]);
     const rowHeights = await transactions
       .getByRole('listitem')
       .evaluateAll((rows) => rows.map((row) => row.clientHeight));
