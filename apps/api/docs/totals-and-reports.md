@@ -43,7 +43,7 @@ Defined in `src/app/modules/banking/transactions/bank-transaction-filters.ts`; r
 
 ## Balances over time
 
-An account's balance on an earlier day is its newest balance minus everything booked since. That needs every payment, so where covered days end an older stated balance is asked for (`countBackOverCoveredDays` in `src/app/modules/banking/reports/balances-across-gaps.ts`).
+An account's balance on an earlier day is its newest balance minus everything booked since. Where covered days end, an older stated balance is asked for (`countBackOverCoveredDays` in `src/app/modules/banking/reports/balances-across-gaps.ts`).
 
 One statement ends on 31 December at €900. The next runs from 1 March at €2,400 to 31 October at €2,500.
 
@@ -56,12 +56,12 @@ Details:
 - Covered days are booking days: a statement's, from its opening day or first payment to its closing day, and those bank sync covers. Without a closing balance a statement covers none. Statements sharing a day are one stretch.
 - The stated balance asked for is the last before uncovered days: a statement's closing balance, the bank's from the account's last sync before the latest break (`bank-sync-and-alerts.md`, "The last sync of an account"; no earlier break is checked), or the one a removed bank left on a kept account. Except in a booked balance, a bank counts payments by the day made, however late it books them.
 - It also agrees when the later statement opens at that amount plus known payments between, whatever was removed since.
-- Only a proven balance restarts the count: a booked one from before a break, or a statement's when its opening balance plus the payments since gives its closing balance. Statements that follow on are one, except after one without an opening balance. An opening day without its own payment is left out.
-- The exception: before uncovered days, an unproven balance restarts it too, or all earlier days would go blank. That is a statement that fails that check or has no opening one, and a bank balance not known to be booked, as on a kept account. The cost: a payment the statement lacks, or a pending payment or overdraft in that balance, shifts earlier days. Beside a stored booked balance, an available one only confirms.
+- Only a proven balance restarts the count: a booked one from before a break, or a statement's when its opening balance plus the payments since gives its closing balance. Statements that follow on are one, except after one without an opening balance. An opening day without a payment is left out.
+- The exception: before uncovered days, an unproven balance restarts it too, or all earlier days would go blank. That is a statement that fails that check or has no opening one, or a bank balance not known to be booked, as on a kept account. The cost: a payment the statement lacks, or a pending payment or overdraft in that balance, shifts earlier days. Beside a stored booked balance, an available one only confirms.
 - A kept account's synced days can lack a balance: its last one is from another day, or the bank was linked again later.
-- Without a stated balance before uncovered days, no earlier day has one.
-- A gap's amount is never subtracted: the missing statement would count it twice.
-- A balance the owner enters covers no days.
+- Without one before uncovered days, no earlier day has a balance.
+- A gap's amount is never subtracted: its statement would count it twice.
+- A typed balance covers no days.
 
 ## Stands out
 
