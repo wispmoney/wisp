@@ -13,6 +13,7 @@ import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import {
 	AccountImportCoverage,
 	AccountRecordsCopy,
+	AccountStatements,
 	ImportedRowQuestion,
 	ImportedRowRecords,
 	ImportedRowRecordsRegistry,
@@ -233,6 +234,43 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			WHERE bank_import."accountId" = $1
 			GROUP BY bank_account."id"`,
 			[ownerId],
+		);
+		return rows;
+	}
+
+	async findStatements(manager: EntityManager, ownerId: Account['id']): Promise<AccountStatements[]> {
+		const {rows} = await rawQuery<AccountStatements>(
+			manager,
+			`SELECT bank_account."id" AS "bankAccountId", connection."provider" <> $2 AS "isLinked",
+				COALESCE((
+					SELECT jsonb_agg(jsonb_build_object(
+						'date', closing->>'date', 'amount', closing->>'amount', 'opening', closing->>'opening',
+						'from', COALESCE(
+							closing->>'from',
+							(
+								SELECT MAX(gap->>'to') FROM jsonb_array_elements(bank_import."statementGaps") gap
+								WHERE gap->>'bankAccountId' = bank_account."id"::text AND gap->>'to' <= closing->>'date'
+							),
+							to_char(CASE WHEN cardinality(bank_import."bankAccountIds") = 1 THEN bank_import."dateFrom" ELSE (
+								SELECT MIN(t."bookingDate") FROM "bank_transactions" t
+								WHERE t."importId" = bank_import."id" AND t."bankAccountId" = bank_account."id"
+							) END, 'YYYY-MM-DD')
+						)
+					) ORDER BY bank_import."createdAt" DESC)
+					FROM "bank_imports" bank_import
+					CROSS JOIN LATERAL jsonb_array_elements(bank_import."closingBalances") closing
+					WHERE bank_import."accountId" = $1 AND closing->>'bankAccountId' = bank_account."id"::text
+				), '[]'::jsonb) AS "closingBalances",
+				COALESCE((
+					SELECT jsonb_agg(jsonb_build_object('from', gap->>'from', 'to', gap->>'to'))
+					FROM "bank_imports" bank_import
+					CROSS JOIN LATERAL jsonb_array_elements(bank_import."statementGaps") gap
+					WHERE bank_import."accountId" = $1 AND gap->>'bankAccountId' = bank_account."id"::text
+				), '[]'::jsonb) AS "gaps"
+			FROM "bank_accounts" bank_account
+			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+			WHERE ${ownedBankAccountSql('$1', 'bank_account."id"')}`,
+			[ownerId, BANK_CONNECTION_PROVIDERS.FILE],
 		);
 		return rows;
 	}

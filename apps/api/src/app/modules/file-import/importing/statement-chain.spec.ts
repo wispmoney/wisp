@@ -23,6 +23,13 @@ const row = (bookingDate: string, amount: string, bankReference: string | null =
 
 const balance = (date: string, amount: string): StatementBalance => ({date, amount});
 
+const closing = (date: string, amount: string, from: string, opening: string | null) => ({
+	date,
+	amount,
+	from,
+	opening,
+});
+
 const statement = (
 	rows: NormalizedRow[],
 	openingBalance: StatementBalance | null = null,
@@ -59,7 +66,7 @@ describe('joinStatements', () => {
 			newestFirst: [row('2026-10-06', '-10.00'), row('2026-10-05', '-10.00', 'R1')],
 			repeated: {reference: 0, balance: 0, date: 0},
 			gaps: [],
-			closingBalance: balance('2026-10-06', '80.00'),
+			closingBalances: [closing('2026-10-06', '80.00', '2026-10-05', '100.00')],
 		});
 	});
 
@@ -96,7 +103,7 @@ describe('joinStatements', () => {
 			],
 			repeated: {reference: 1, balance: 0, date: 0},
 			gaps: [],
-			closingBalance: balance('2026-10-07', '40.00'),
+			closingBalances: [closing('2026-10-07', '40.00', '2026-10-05', '100.00')],
 		});
 	});
 
@@ -130,7 +137,7 @@ describe('joinStatements', () => {
 		expect(joined.rows).toHaveLength(2);
 	});
 
-	it('names a gap where a statement does not open at the closing balance of the one before, with its amount', () => {
+	it('names a gap where a statement does not open at the closing balance of the one before, with its amount and the closing balance on each side', () => {
 		const joined = joinStatements([
 			statement([row('2026-10-05', '-10.00')], balance('2026-10-05', '100.00'), balance('2026-10-05', '90.00')),
 			statement([row('2026-10-06', '-20.00')], balance('2026-10-06', '90.00'), balance('2026-10-06', '70.00')),
@@ -143,7 +150,11 @@ describe('joinStatements', () => {
 			{from: '2026-10-06', to: '2026-10-07', amount: '5.00'},
 			{from: '2026-10-07', to: '2026-10-09', amount: '-1200.00'},
 		]);
-		expect(joined.closingBalance).toEqual(balance('2026-10-09', '-1140.00'));
+		expect(joined.closingBalances).toEqual([
+			closing('2026-10-06', '70.00', '2026-10-05', '100.00'),
+			closing('2026-10-07', '60.00', '2026-10-07', '75.00'),
+			closing('2026-10-09', '-1140.00', '2026-10-09', '-1140.00'),
+		]);
 	});
 
 	it('names a gap between statements of one day that do not follow on and share no rows', () => {
@@ -162,6 +173,7 @@ describe('joinStatements', () => {
 
 		expect(joined.rows).toHaveLength(2);
 		expect(joined.gaps).toEqual([{from: '2026-10-05', to: '2026-10-05', amount: '-5.00'}]);
+		expect(joined.closingBalances).toEqual([closing('2026-10-05', '65.00', '2026-10-06', '85.00')]);
 	});
 
 	it('names no gap between overlapping statements or statements without balances', () => {
@@ -174,11 +186,24 @@ describe('joinStatements', () => {
 		).toEqual([]);
 	});
 
+	it('keeps the closing balance of each statement that cannot be shown to follow on', () => {
+		const joined = joinStatements([
+			statement([row('2026-10-05', '-10.00')], null, balance('2026-10-05', '90.00')),
+			statement([row('2026-10-09', '-15.00')], null, balance('2026-10-09', '40.00')),
+		]);
+
+		expect(joined.gaps).toEqual([]);
+		expect(joined.closingBalances).toEqual([
+			closing('2026-10-05', '90.00', '2026-10-05', null),
+			closing('2026-10-09', '40.00', '2026-10-09', null),
+		]);
+	});
+
 	it('dates the closing balance on the last booking day of its statement when that is later', () => {
 		expect(
 			joinStatements([statement([row('2026-10-07', '-15.00')], null, balance('2026-10-06', '60.00'))])
-				.closingBalance,
-		).toEqual(balance('2026-10-07', '60.00'));
+				.closingBalances,
+		).toEqual([closing('2026-10-07', '60.00', '2026-10-07', null)]);
 	});
 });
 

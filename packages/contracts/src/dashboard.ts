@@ -116,19 +116,21 @@ export type BankBalanceTrendPeriod = {
 	/** True once the period is counted through its last day, before `asOf`. */
 	complete: boolean;
 	/**
-	 * Sum of the shown accounts' balances; null when one with history by then has no exchange rate, or when only hidden
-	 * accounts have history by then. Hidden accounts count in no total.
+	 * Sum of the shown accounts' balances; null when one with history by then has no exchange rate or no known balance
+	 * on that day, or when only hidden accounts have history by then. Hidden accounts count in no total.
 	 */
 	total: string | null;
 	/**
-	 * How many shown accounts are missing from `total` because their history starts later, with a balance that isn't
-	 * zero. A change between two periods is real only when the same accounts are `unknown` in both.
+	 * How many shown accounts have no known balance on that day: their history starts later, with a balance that isn't
+	 * zero, or the day lies in or before a gap in their transactions that no stated balance covers. A change between two
+	 * periods is real only when the same accounts are `unknown` in both.
 	 */
 	unknownBalances: number;
 	/**
 	 * Every connected account, hidden ones too, or the accounts a report scope names. `balance` is in the reporting
-	 * currency, null before the account's history starts or without a rate. `ownBalance` is in the account's own
-	 * `currency`, null only before its history starts. `unknown` marks the accounts `unknownBalances` counts.
+	 * currency, null where `ownBalance` is or without a rate. `ownBalance` is in the account's own `currency`, null
+	 * before its history starts and on a day its balance is not known. `unknown` marks the accounts `unknownBalances`
+	 * counts.
 	 */
 	accounts: Array<{id: string; balance: string | null; ownBalance: string | null; unknown: boolean}>;
 };

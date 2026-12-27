@@ -158,7 +158,7 @@ export class BankImportService {
 						bankAccountId: account.id,
 						created,
 						fromFiles: connection.provider === BANK_CONNECTION_PROVIDERS.FILE,
-						closingBalance: rows.closingBalance,
+						closingBalances: rows.closingBalances,
 						lastDay:
 							rows.byFormat
 								.flatMap((part) => part.rows.flatMap(({bookingDate}) => bookingDate ?? []))

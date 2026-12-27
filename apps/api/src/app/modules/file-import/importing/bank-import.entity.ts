@@ -4,7 +4,14 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 
-export type BankImportClosingBalance = {bankAccountId: string; date: string; amount: string};
+// apps/api/docs/file-import.md, "Balances": imports from before `from` and `opening` were stored lack both.
+export type BankImportClosingBalance = {
+	bankAccountId: string;
+	date: string;
+	amount: string;
+	from?: string;
+	opening?: string | null;
+};
 
 export type BankImportAccountLastDay = {bankAccountId: string; date: string};
 

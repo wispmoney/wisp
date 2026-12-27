@@ -113,6 +113,7 @@ import {
 	periodCoverage,
 } from './spending-comparison';
 import {type DailyCents, buildHomePace, buildSpendingPace, comparedPaces, summarizeBaseline} from './spending-pace';
+import {StatedBalanceService} from './stated-balance.service';
 
 type DayRow = {
 	date: string;
@@ -140,6 +141,7 @@ export class BankTransactionSummaryService {
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly recurringSeriesService: RecurringSeriesService,
 		private readonly reportScopeService: ReportScopeService,
+		private readonly statedBalanceService: StatedBalanceService,
 	) {}
 
 	async getSpendingPace(
@@ -546,7 +548,7 @@ export class BankTransactionSummaryService {
 	}
 
 	async getBalanceTrend(
-		owner: ReportingOwner & ReportOwner,
+		owner: ReportingOwner & ReportOwner & Pick<Account, 'timeZone'>,
 		{scope, ...query}: PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>,
 	): Promise<ScopedBankBalanceTrend> {
 		const {interval, asOf} = query;
@@ -576,7 +578,7 @@ export class BankTransactionSummaryService {
 	}
 
 	private async buildBalanceTrend(
-		owner: ReportingOwner,
+		owner: ReportingOwner & Pick<Account, 'timeZone'>,
 		{interval, asOf}: Pick<BankBalanceTrendQuery, 'interval' | 'asOf'>,
 		starts: readonly string[],
 		lastDay: string,
@@ -588,6 +590,8 @@ export class BankTransactionSummaryService {
 			const last = periodEnd(start, interval, calendar);
 			return {start, last, end: last < lastDay ? last : lastDay};
 		});
+		const {manager} = this.bankTransactionRepository;
+		const {balances, gaps} = await this.statedBalanceService.find(manager, owner);
 
 		const {rows} = await rawQuery<{
 			id: string;
@@ -598,9 +602,11 @@ export class BankTransactionSummaryService {
 			hidden: boolean;
 			unknown: boolean;
 		}>(
-			this.bankTransactionRepository.manager,
+			manager,
 			`
-			WITH accounts AS (
+			WITH gaps AS (
+				SELECT * FROM jsonb_to_recordset($9::jsonb) AS gap("bankAccountId" uuid, "from" date, "to" date)
+			), accounts AS (
 				SELECT a."id", a."currency", ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
 					-- A bank reports an instant, taken on the owner's day; an imported balance stores its day at midnight UTC.
 					(a."balanceUpdatedAt" AT TIME ZONE CASE WHEN c."provider" = $6 THEN 'UTC' ELSE o."timeZone" END)::date
@@ -615,26 +621,63 @@ export class BankTransactionSummaryService {
 				JOIN "accounts" o ON o."id" = $1
 				WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
 					AND a."currentBalanceAmount" IS NOT NULL AND ($7::uuid[] IS NULL OR a."id" = ANY($7::uuid[]))
+			), given AS (
+				SELECT * FROM jsonb_to_recordset($8::jsonb) AS b(
+					"bankAccountId" uuid, "day" date, "amount" numeric, "from" date, "opening" numeric, "reportedByBank" boolean
+				)
+			), stated AS (
+				SELECT a."id", b."day", b."amount", b."from", b."opening", b."reportedByBank", FALSE AS "isCurrent"
+				FROM accounts a
+				JOIN given b ON b."bankAccountId" = a."id" AND (a."reported" IS NULL OR b."day" < a."reported")
+				UNION ALL
+				SELECT a."id", COALESCE(a."reported", 'infinity'), a."current", b."from", b."opening", TRUE, TRUE
+				FROM accounts a LEFT JOIN given b ON b."bankAccountId" = a."id" AND b."day" = a."reported"
+			), neighbours AS (
+				SELECT stated.*, LAG("day") OVER earlier AS "previousDay", LAG("amount") OVER earlier AS "previousAmount",
+					LAG("reportedByBank") OVER earlier AS "previousByBank"
+				FROM stated WINDOW earlier AS (PARTITION BY "id" ORDER BY "day")
+			), balances AS MATERIALIZED (
+				-- apps/api/docs/totals-and-reports.md, "Balances over time": days without a balance end before "knownFrom".
+				SELECT n.*, CASE
+					WHEN n."previousDay" IS NULL THEN (
+						SELECT LEAST(MAX(gap."to"), n."from") FROM gaps gap
+						WHERE gap."bankAccountId" = n."id" AND gap."from" < n."day" AND (n."from" IS NULL OR gap."from" < n."from")
+					)
+					WHEN n."opening" = n."previousAmount" OR n."from" <= n."previousDay" + 1 THEN NULL
+					WHEN n."amount" - n."previousAmount" = (
+						SELECT COALESCE(SUM(t."amount"), 0) FROM "bank_transactions" t
+						WHERE t."bankAccountId" = n."id" AND t."bookingDate" > n."previousDay"
+							AND ${heldBySql('n."day"', 'n."reportedByBank"')}
+							AND NOT ${heldBySql('n."previousDay"', 'n."previousByBank"')}
+					) THEN NULL
+					ELSE GREATEST(n."from", (
+						SELECT MAX(gap."to") FROM gaps gap
+						WHERE gap."bankAccountId" = n."id" AND gap."from" < n."day" AND gap."to" > n."previousDay"
+					))
+				END AS "knownFrom"
+				FROM neighbours n
 			), native AS (
 				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
-					CASE WHEN ends."end" >= (SELECT MIN("first") FROM accounts) THEN a."current" - COALESCE((
+					(b."knownFrom" IS NULL OR ends."end" >= LEAST(b."knownFrom", b."day")) AS "known",
+					CASE WHEN ends."end" >= (SELECT MIN("first") FROM accounts) THEN b."amount" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end"
-							AND (a."reported" IS NULL OR t."bookingDate" <= a."reported" OR (
-								ends."end" < a."reported" AND t."transactionStatus" = 'BOOK'
-								AND t."date" <= a."reported"
-							))
+							AND ends."end" < b."day" AND ${heldBySql('b."day"', 'b."reportedByBank"')}
 					), 0) END AS "amount"
 				FROM accounts a CROSS JOIN unnest($3::date[]) AS ends("end")
+				CROSS JOIN LATERAL (
+					SELECT * FROM balances b WHERE b."id" = a."id" AND (b."isCurrent" OR b."day" >= ends."end")
+					ORDER BY b."day" LIMIT 1
+				) b
 			)
 			SELECT n."id", to_char(n."end", 'YYYY-MM-DD') AS "end", n."included", n."hidden",
-				NOT n."included" AND NOT n."hidden" AND ROUND(n."amount", 2) <> 0 AS "unknown",
+				NOT n."hidden" AND (NOT n."known" OR (NOT n."included" AND ROUND(n."amount", 2) <> 0)) AS "unknown",
 				CASE
-					WHEN NOT n."included" THEN NULL
+					WHEN NOT n."included" OR NOT n."known" THEN NULL
 					WHEN n."currency" = $4::varchar THEN ROUND(n."amount", 2)
 					ELSE ${convertAmountSql('n."amount"', 'rate."source"', 'rate."base"')}
 				END::text AS "balance",
-				CASE WHEN n."included" THEN ROUND(n."amount", 2) END::text AS "ownBalance"
+				CASE WHEN n."included" AND n."known" THEN ROUND(n."amount", 2) END::text AS "ownBalance"
 			FROM native n
 			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$4::varchar', 'n."end"')}) rate ON TRUE
 			ORDER BY n."id"`,
@@ -646,6 +689,8 @@ export class BankTransactionSummaryService {
 				asOf,
 				BANK_CONNECTION_PROVIDERS.FILE,
 				bankAccountIds ?? null,
+				JSON.stringify(balances),
+				JSON.stringify(gaps),
 			],
 		);
 
@@ -875,6 +920,10 @@ const NO_COMPARED_PACES: PeriodComparisons = {previous: null, lastYear: null};
 function oldestStart(start: string, usual: readonly string[], {previous, lastYear}: ComparedStarts): string {
 	return [usual[0], previous, lastYear, start].filter((day): day is string => !!day).sort()[0];
 }
+
+// apps/api/docs/totals-and-reports.md, "Balances over time": a bank counts a payment made by the day it reports, however late it books it.
+const heldBySql = (day: string, reportedByBank: string) =>
+	`(t."bookingDate" <= ${day} OR (${reportedByBank} AND t."transactionStatus" = 'BOOK' AND t."date" <= ${day}))`;
 
 function sumBalances(rows: Array<{balance: string | null}>): string | null {
 	let cents = 0n;

@@ -6,6 +6,8 @@ import {amountScale, formatUnits, parseDecimal} from '../parsers/values/decimal'
 
 export type StatementGap = {from: string; to: string; amount: string};
 
+export type ClosingBalance = StatementBalance & {from: string; opening: string | null};
+
 export type RepeatedRows = {reference: number; balance: number; date: number};
 
 export type JoinedStatements = {
@@ -13,7 +15,7 @@ export type JoinedStatements = {
 	newestFirst: NormalizedRow[];
 	repeated: RepeatedRows;
 	gaps: StatementGap[];
-	closingBalance: StatementBalance | null;
+	closingBalances: ClosingBalance[];
 };
 
 export function joinStatements(statements: readonly NormalizedStatement[]): JoinedStatements {
@@ -21,7 +23,7 @@ export function joinStatements(statements: readonly NormalizedStatement[]): Join
 	const newestFirstByStatement: NormalizedRow[][] = [];
 	const repeated: RepeatedRows = {reference: 0, balance: 0, date: 0};
 	const gaps: StatementGap[] = [];
-	let closingBalance: StatementBalance | null = null;
+	const runs: StatementRun[] = [];
 	let previous: NormalizedStatement | null = null;
 
 	for (const statement of statements) {
@@ -38,23 +40,52 @@ export function joinStatements(statements: readonly NormalizedStatement[]): Join
 		const overlaps = kept.length < statement.rows.length;
 		if (previous?.closingBalance && statement.openingBalance && !followsOn && !overlaps) {
 			const from = previous.closingBalance.date;
+			const to = laterDate(statement.openingBalance.date, from);
 			gaps.push({
 				from,
-				to: statement.openingBalance.date > from ? statement.openingBalance.date : from,
+				to,
 				amount: difference(statement.openingBalance.amount, previous.closingBalance.amount),
 			});
+			runs.push(startRun(statement, laterDate(to, addDays(from, 1))));
+		} else if (runs.length === 0 || (!followsOn && !overlaps)) {
+			runs.push(startRun(statement, firstDay(statement)));
 		}
-
-		if (statement.closingBalance) {
-			const last = lastDay(statement.rows);
-			const date = last && last > statement.closingBalance.date ? last : statement.closingBalance.date;
-			if (!closingBalance || date >= closingBalance.date) {
-				closingBalance = {date, amount: statement.closingBalance.amount};
-			}
-		}
+		extendRun(runs.at(-1)!, statement);
 		previous = statement;
 	}
-	return {rows, newestFirst: newestFirstByStatement.flat(), repeated, gaps, closingBalance};
+	return {
+		rows,
+		newestFirst: newestFirstByStatement.flat(),
+		repeated,
+		gaps,
+		closingBalances: closingBalancesOf(runs),
+	};
+}
+
+type StatementRun = {from: string | null; opening: string | null; closing: StatementBalance | null};
+
+function startRun({openingBalance}: NormalizedStatement, from: string | null): StatementRun {
+	return {from, opening: openingBalance?.amount ?? null, closing: null};
+}
+
+function extendRun(run: StatementRun, {rows, closingBalance}: NormalizedStatement): void {
+	if (!closingBalance) return;
+	const last = lastDay(rows);
+	const date = last ? laterDate(last, closingBalance.date) : closingBalance.date;
+	if (!run.closing || date >= run.closing.date) run.closing = {date, amount: closingBalance.amount};
+}
+
+function closingBalancesOf(runs: readonly StatementRun[]): ClosingBalance[] {
+	const byDay = new Map<string, ClosingBalance>();
+	for (const {from, opening, closing} of runs) {
+		if (closing) byDay.set(closing.date, {...closing, from: from ?? closing.date, opening});
+	}
+	return [...byDay.values()].sort((left, right) => left.date.localeCompare(right.date));
+}
+
+function firstDay({rows, openingBalance}: NormalizedStatement): string | null {
+	const days = rows.flatMap((row) => matchDay(row) ?? []).sort();
+	return days[0] ?? openingBalance?.date ?? null;
 }
 
 // apps/api/docs/file-import-formats.md, "Row order and direction": rows of these formats are read oldest first.
