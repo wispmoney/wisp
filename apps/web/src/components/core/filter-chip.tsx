@@ -40,7 +40,7 @@ export function FilterChip({
           onClick={onEdit}
           className={cn(
             PART,
-            '-my-1 py-1.5 pl-3.5 text-center wrap-anywhere underline-offset-3 pointer-fine:hover:underline',
+            '-my-1 py-1.5 pl-3.5 text-center text-balance wrap-anywhere underline-offset-3 pointer-fine:hover:underline',
           )}
         >
           {label}

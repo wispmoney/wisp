@@ -9,6 +9,7 @@ import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-se
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {periodDrill} from '@/features/banking/utils/drill-links';
+import {hiddenKeys} from '@/features/banking/utils/hidden-series';
 import {noPaceData} from '@/features/banking/utils/no-data';
 import {shownPeriod} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
@@ -172,12 +173,18 @@ export function HomeSections({
     ...(!hasBand && accounts && {bankAccountIds: pace?.scope.bankAccountIds ?? accounts}),
   };
 
+  const hidden = hiddenKeys(recurring.data);
   const standsOut =
     known &&
     standsOutRead.data &&
     isBelieved(standsOutRead.data.items.length > 0) &&
     accepted(standsOutRead.data.baseCurrency)
-      ? standsOutRead.data
+      ? {
+          ...standsOutRead.data,
+          items: standsOutRead.data.items.filter(
+            (item) => !('series' in item) || !hidden.has(item.series.key),
+          ),
+        }
       : undefined;
   const standsOutFailure = useHeldFailure(standsOutRead, {
     section: {missing: !standsOut, reads: [reporting]},

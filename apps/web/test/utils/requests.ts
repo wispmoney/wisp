@@ -3,6 +3,12 @@ import type {Page} from '@playwright/test';
 /** TanStack Query: a read that fails is tried three more times. */
 export const READ_TRIES = 4;
 
+/** TanStack Query: coming back online reads the shown data again. */
+export async function reconnect(page: Page) {
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+}
+
 export function recordQueries(
   page: Page,
   path: RegExp,

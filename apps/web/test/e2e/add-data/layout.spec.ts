@@ -183,7 +183,7 @@ test.describe('Add data', () => {
       await page.goto('/accounts');
       await expectTheme(page, theme);
       await sidebar(page).addData.click();
-      const {root, start, heading, connect, importStatements, back} = addDataPage(page);
+      const {root, start, heading, connect, importStatements, back, bankSearch} = addDataPage(page);
       await expect(start).toBeFocused();
       await expectWhole(page);
       await expectAccessible(page);
@@ -198,15 +198,19 @@ test.describe('Add data', () => {
       await back.click();
 
       await importStatements.click();
-      await expect(heading('Which bank is the file from?')).toBeFocused();
+      await expect(heading('Find your bank')).toBeFocused();
       await expectWhole(page);
-      await root.getByRole('searchbox').fill(LONGEST.name.slice(0, 12));
-      await root.getByRole('button', {name: LONGEST.name}).click();
-      await expect(heading('Import a file')).toBeFocused();
+      await expectAccessible(page);
+      await bankSearch.fill(LONGEST.name.slice(0, 12));
+      await root.getByRole('option', {name: LONGEST.name}).click();
+      await expect(root.getByRole('heading', {level: 1})).toBeFocused();
       await expectWhole(page);
+      await expectAccessible(page);
 
       await page.goto('/add-data?step=file&bank=ing-nl');
-      await expect(root.getByText('Netherlands', {exact: true})).toBeVisible();
+      await expect(heading('Get your file from ING')).toBeVisible();
+      await root.getByRole('button', {name: /instead$/}).click();
+      await root.getByRole('button', {name: 'Which files can Wisp read?'}).click();
       await expectWhole(page);
     });
 
@@ -318,7 +322,7 @@ test.describe('Add data', () => {
       await choose();
       await expect(root.getByRole('button', {name: 'Continue', exact: true})).toBeVisible();
       await expectWhole(page);
-      await root.getByRole('button', {name: 'Cancel'}).click();
+      await back.click();
       await choose();
       await expect(heading('Check before you import')).toBeVisible();
       await expectWhole(page);
@@ -402,8 +406,8 @@ test.describe('Add data', () => {
       await animationsSettled(root);
       return (await boxOf(heading(name))).y;
     };
-    await expect(heading('Which bank is the file from?')).toBeVisible();
-    const titleAt = await top('Which bank is the file from?');
+    await expect(heading('Find your bank')).toBeVisible();
+    const titleAt = await top('Find your bank');
     await page.goto(`/add-data?step=connect&country=AT&bank=${encodeURIComponent('Example Bank')}`);
     await expect(heading('Connect Example Bank')).toBeVisible();
     expect(await top('Connect Example Bank')).toBe(titleAt);

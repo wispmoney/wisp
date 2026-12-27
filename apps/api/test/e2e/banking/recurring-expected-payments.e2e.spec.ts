@@ -197,6 +197,44 @@ describe('Recurring series amounts and expected payments', () => {
 		expect(december.nextMonth).toEqual({month: '2027-01', remaining: '155.00'});
 	});
 
+	it('gives what is due after next month only while the 30 days reach it', async () => {
+		const months = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01'];
+		const range = {asOf: '2027-01-31', from: '2027-03-01', to: '2027-03-01'};
+		const owner = await createRecurringOwner({
+			transactionsFetchedThrough: range.asOf,
+			transactions: [
+				...bills(months.map(firstOf), '-650.00', 'Example Rentals'),
+				...bills(
+					months.map((month) => `${month}-02`),
+					'-20.00',
+					'Example Internet',
+				),
+			],
+		});
+		const dueLater = async (asOf: string) =>
+			(await owner.expenses(asOf)).series.map(({name, dueAfterNextMonth}) => [name, dueAfterNextMonth]);
+		const firstOfMarch = {date: '2027-03-01', amount: '650.00', late: false};
+
+		expect(await dueLater('2027-01-30')).toEqual([
+			['Example Rentals', []],
+			['Example Internet', []],
+		]);
+		expect(await dueLater(range.asOf)).toEqual([
+			['Example Rentals', [firstOfMarch]],
+			['Example Internet', []],
+		]);
+		const {payments} = await owner.expected(range);
+		expect(payments.map(({date, amount}) => ({date, amount, late: false}))).toEqual([firstOfMarch]);
+		const {series, nextMonth} = await owner.expenses(range.asOf);
+		expect(nextMonth).toEqual({month: '2027-02', remaining: '670.00'});
+
+		await owner.cancel(series[0].key, range.asOf).expect(204);
+		expect(await dueLater(range.asOf)).toEqual(expect.arrayContaining([['Example Rentals', []]]));
+		await owner.cancel(series[0].key, null).expect(204);
+		await owner.hide(series[0].key).expect(204);
+		expect(await dueLater(range.asOf)).toEqual(expect.arrayContaining([['Example Rentals', []]]));
+	});
+
 	describe('at the day the data counts through', () => {
 		const asOf = '2026-11-19';
 		const streamingPaid = {paid: [{date: '2026-11-06', amount: '50.00'}], due: []};

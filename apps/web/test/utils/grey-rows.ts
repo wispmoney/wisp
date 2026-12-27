@@ -1,9 +1,26 @@
 import type {Locator, Page} from '@playwright/test';
 
-import {expect} from '../fixtures';
+import {expect, sidebar} from '../fixtures';
 import {holdRequests} from './api-mocks';
 import {cellStarts, expectLoaded, layoutShifts} from './layout';
 import {SAVED_DATA_KEY} from './saved-data';
+
+export async function expectHomeOpensInPlace(page: Page) {
+  const release = await holdRequests(page, '**/bank-transactions?**');
+  try {
+    await sidebar(page).link('Home').click();
+    const grey = page.locator('[data-bones="latest"] [data-bone-row] > div').first();
+    await expect(grey).toBeVisible();
+    const waiting = await cellStarts(grey);
+    release();
+    const row = page.locator('[data-transaction-row]').first();
+    await expect(row).toBeVisible();
+    await expectLoaded(page.getByRole('main'));
+    expect(layoutShifts(waiting, await cellStarts(row))).toEqual([]);
+  } finally {
+    release();
+  }
+}
 
 export async function expectGreyRowsInPlace(page: Page, grey: Locator, cells: number) {
   const main = page.getByRole('main');

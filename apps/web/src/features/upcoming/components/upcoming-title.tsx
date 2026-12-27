@@ -1,33 +1,28 @@
-import {ArrowLeft, Repeat} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {Repeat} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
-import {IconButton} from '@/components/core/icon-button';
 
 export type TitleProps = {
   onAll?: () => void;
-  onBack?: () => void;
+  isAllOpen?: boolean;
   waits?: boolean;
 };
 
-export function UpcomingTitle({onAll, onBack, waits = false}: TitleProps) {
-  const title = (text: ReactNode) => (
-    <h1
-      tabIndex={-1}
-      className='min-w-0 pt-display-top font-display text-title text-[length:var(--text-title-fit)] text-ink outline-none'
-    >
-      {text}
-    </h1>
-  );
+export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitleProps) {
   return (
     <>
-      {onBack && <IconButton variant='soft' label='Back' icon={<ArrowLeft />} onClick={onBack} />}
-      {title(onBack ? 'All recurring' : 'Upcoming')}
+      <h1
+        tabIndex={-1}
+        className='min-w-0 pt-display-top font-display text-title text-[length:var(--text-title-fit)] text-ink outline-none'
+      >
+        Upcoming
+      </h1>
       {onAll && (
         <Button
           variant='header'
           disabled={waits}
           data-open-all
+          aria-expanded={isAllOpen}
           icon={<Repeat className='max-sm:hidden' />}
           onClick={onAll}
           className='ml-auto'

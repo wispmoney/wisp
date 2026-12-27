@@ -1,13 +1,12 @@
-import {useQuery} from '@tanstack/react-query';
+import {queryOptions, useQuery} from '@tanstack/react-query';
 import type {BankImportBanks} from '@wisp/contracts';
 
 import {api} from '@/utils/api';
 
 import {bankImportQueryKeys} from './use-bank-imports';
 
-export function useBankImportBanks(proposalId: string, {enabled}: {enabled: boolean}) {
-  return useQuery({
-    enabled,
+const bankImportBanksQueryOptions = (proposalId: string) =>
+  queryOptions({
     queryKey: [...bankImportQueryKeys.banks, proposalId],
     queryFn: () =>
       api.get<BankImportBanks>(`/bank-imports/layout-proposals/${proposalId}/banks`, {
@@ -15,4 +14,7 @@ export function useBankImportBanks(proposalId: string, {enabled}: {enabled: bool
       }),
     select: ({banks}) => banks,
   });
+
+export function useBankImportBanks(proposalId: string, {enabled}: {enabled: boolean}) {
+  return useQuery({...bankImportBanksQueryOptions(proposalId), enabled});
 }

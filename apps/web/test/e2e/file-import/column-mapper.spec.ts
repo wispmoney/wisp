@@ -1,9 +1,15 @@
-import type {Page, Route} from '@playwright/test';
-import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {BankImportError} from '@wisp/contracts';
 
 import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {API_URL, addDataPage, expect, sidebar, test} from '../../fixtures';
-import {MALFORMED_REQUEST, errorReply, fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {
+  MALFORMED_REQUEST,
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {
   KNOWN_BANKS,
   LAYOUT_ID,
@@ -15,18 +21,19 @@ import {
   mockFileImport,
   openImport,
   pickAnotherBank,
+  proposed,
   refused,
+  reopenImport,
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
-
-const proposed =
-  (proposal: BankImportLayoutProposal, hold?: Promise<void>) => async (route: Route) => {
-    await hold;
-    await fulfillJson<BankImportLayoutProposal>(route, proposal, 201);
-  };
 
 test.describe('working out the columns of an unknown file, against a mocked column mapper', () => {
   test.use({
@@ -77,12 +84,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("This file's layout isn't known yet")).toBeVisible();
+    await expect(alert).toContainText('export-example.csv');
     await expect(alert).toContainText(
-      'export-example.csv: You can still work out the columns. This sends the column names and a masked sample of rows to the AI. Nothing was imported.',
+      'Wisp can still work out the columns. This sends the column names and a sample of rows, with letters and digits replaced, to an AI service. Neither file was imported.',
     );
-    await expect(
-      dialog.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
-    ).toHaveCount(2);
     try {
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
@@ -335,7 +340,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(dialog.getByRole('button', {name: 'Looks right'})).toBeEnabled();
   });
 
-  test('on a phone a guessed bank the owner does not have starts as Other with the guess typed in, and another can be picked', async ({
+  test('on a phone a guessed bank the owner does not have starts as Other with the guess typed in, and another can be picked, which survives leaving', async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
@@ -366,6 +371,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(banks.getByRole('radio', {name: 'ING'})).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(banks).toHaveCount(0);
+    await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('ING');
+    await addDataPage(page).leave();
+    await reopenImport(page);
     await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('ING');
     await dialog.getByRole('button', {name: 'Looks right'}).click();
     await importFound(dialog);
@@ -398,9 +406,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(
       dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
     ).toBeVisible();
-    await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
-      'transactions.csv',
-    );
+    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
     try {
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
       await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
@@ -420,8 +426,11 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText('Nothing was imported')).toBeVisible();
-    await expect(alert).toContainText("This layout isn't supported yet.");
-    await expect(dialog.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
+    await expect(alert).toContainText("This file's layout isn't supported yet.");
+    await expect(alert.getByRole('button')).toHaveText([
+      /^Choose another file/,
+      'Tell us your bank',
+    ]);
     expect(api.rejects).toEqual([layoutProposal().id]);
     expect(api.confirms).toEqual([]);
     expect(api.previews).toHaveLength(1);
@@ -482,9 +491,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(alert).toContainText(
       'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
-    await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
-      'transactions.csv',
-    );
+    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
     await expect(alert.getByText("Couldn't work out this file's columns")).toBeVisible();
@@ -509,7 +516,33 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     );
   });
 
-  test('lists Your layouts in Supported files, and removes one in place', async ({page}) => {
+  test('a failed load of Your layouts says so among the files Wisp can read, and Try again lists them', async ({
+    page,
+  }) => {
+    await mockFileImport(page, {
+      mapper: true,
+      layouts: [{id: LAYOUT_ID, bankName: 'Example Bank', createdAt: TODAY.toISOString()}],
+    });
+    let failing = true;
+    await rateLimited(page, `${API_URL}/bank-imports/layouts`, {when: () => failing});
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
+
+    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't load your layouts"});
+    await expect(failed).toBeVisible();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    failing = false;
+    await dialog.getByRole('button', {name: 'Try again'}).click();
+    await expect(dialog.getByRole('list', {name: 'Your layouts'}).getByRole('listitem')).toHaveText(
+      [/^Example Bank/],
+    );
+    await expect(failed).toHaveCount(0);
+  });
+
+  test('lists Your layouts under the files Wisp can read, and removes them in place, saying so when that fails', async ({
+    page,
+  }) => {
     const api = await mockFileImport(page, {
       mapper: true,
       layouts: [
@@ -523,17 +556,30 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     });
     await page.goto('/accounts');
     const dialog = await openImport(page);
-    await dialog.getByRole('button', {name: 'Supported files'}).click();
+    await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
 
-    const supported = page.getByRole('dialog', {name: 'Supported files'});
-    const yours = supported.getByRole('list', {name: 'Your layouts'}).getByRole('listitem');
+    const yours = dialog.getByRole('list', {name: 'Your layouts'}).getByRole('listitem');
     await expect(yours).toHaveText([
-      /^Example Bank\s*Added today\s*Remove$/,
-      /^Example Savings Bank\s*Added 1 Oct\s*Remove$/,
+      /^Example Bank\s*Added today/,
+      /^Example Savings Bank\s*Added 1 Oct/,
     ]);
-    await supported.getByRole('button', {name: 'Remove Example Bank'}).click();
+    const remove = dialog.getByRole('button', {name: 'Remove Example Bank'});
+    const removeNext = dialog.getByRole('button', {name: 'Remove Example Savings Bank'});
+    const nextAt = await boxOf(removeNext);
+    await errorReply(page, `${API_URL}/bank-imports/layouts/${LAYOUT_ID}`, {
+      method: 'DELETE',
+      times: 1,
+    });
+    await remove.click();
+    await expect(yours.first().getByRole('alert')).toHaveText(
+      "Couldn't remove Example Bank. Try again.",
+    );
+    await expect(remove).toBeFocused();
+    expect(layoutShifts(nextAt, await boxOf(removeNext))).toEqual([]);
 
+    await remove.click();
     await expect(yours).toHaveText([/^Example Savings Bank/]);
+    await expect(removeNext).toBeFocused();
     expect(api.removed).toEqual([LAYOUT_ID]);
   });
 
@@ -652,21 +698,19 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       await expect(currency).toHaveText('AED · United Arab Emirates Dirham');
     }
     await dialog.getByRole('button', {name: 'Not right'}).click();
-    await dialog.getByRole('button', {name: 'Supported files'}).click();
-    const supported = page.getByRole('dialog', {name: 'Supported files'});
-    await expect(supported.getByRole('list', {name: 'Your layouts'})).toBeVisible();
-    const remove = supported.getByRole('button', {name: `Remove ${proposal.bankName}`});
+    await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
+    await expect(dialog.getByRole('list', {name: 'Your layouts'})).toBeVisible();
+    const remove = dialog.getByRole('button', {name: `Remove ${proposal.bankName}`});
     for (const width of [390, 320]) {
       await page.setViewportSize({width, height: 700});
-      await animationsSettled(supported);
+      await animationsSettled(dialog);
       await expectNoHorizontalOverflow(page);
-      const [sheet, name, button] = await Promise.all([
-        boxOf(supported),
-        boxOf(supported.getByText(proposal.bankName!, {exact: true})),
+      const [name, button] = await Promise.all([
+        boxOf(dialog.getByText(proposal.bankName!, {exact: true})),
         boxOf(remove),
       ]);
       expect(name.x + name.width).toBeLessThanOrEqual(button.x);
-      expect(button.x + button.width).toBeLessThanOrEqual(sheet.x + sheet.width);
+      expect(button.x + button.width).toBeLessThanOrEqual(width);
       expect(button.height).toBeGreaterThanOrEqual(44);
     }
   });

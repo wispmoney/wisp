@@ -56,11 +56,13 @@ export const PICKER_COUNTRIES = [
 export const isPickerCountry = (code: string) =>
   (PICKER_COUNTRIES as readonly string[]).includes(code);
 
-export const PICKER_COUNTRY_OPTIONS = PICKER_COUNTRIES.map((code) => ({
-  code,
-  label: countryName(code),
-  bankCount: BANK_LIST.filter((bank) => bank.country === code).length,
-})).sort((left, right) => left.label.localeCompare(right.label));
+export const PICKER_BANK_COUNTS = PICKER_COUNTRIES.map(
+  (code) => [code, BANK_LIST.filter((bank) => bank.country === code).length] as const,
+);
+
+const [FIRST_COUNTRY] = [...PICKER_COUNTRIES].sort((left, right) =>
+  countryName(left).localeCompare(countryName(right)),
+);
 
 const TIME_ZONE_COUNTRIES: Record<string, (typeof PICKER_COUNTRIES)[number]> = {
   'Europe/Vienna': 'AT',
@@ -108,15 +110,19 @@ export function likelyPickerCountry(timeZone: string | undefined): string {
   return (
     browserRegion(isPickerCountry) ??
     (timeZone ? TIME_ZONE_COUNTRIES[timeZone] : undefined) ??
-    PICKER_COUNTRY_OPTIONS[0].code
+    FIRST_COUNTRY
   );
 }
 
-export function pickerBanks(country: string, query: string): readonly Bank[] {
-  if (query.trim())
-    return BANK_LIST.filter((bank) => matchesSearch(`${bank.name} ${bankWhere(bank)}`, query));
-  return [
-    ...BANK_LIST.filter((bank) => bank.country === country),
-    ...BANK_LIST.filter((bank) => bank.country === null),
-  ];
+export function pickerBanks(country: string | null, query: string): readonly Bank[] {
+  const listed =
+    country === null
+      ? BANK_LIST
+      : [
+          ...BANK_LIST.filter((bank) => bank.country === country),
+          ...BANK_LIST.filter((bank) => bank.country === null),
+        ];
+  return query
+    ? listed.filter((bank) => matchesSearch(`${bank.name} ${bankWhere(bank)}`, query))
+    : listed;
 }

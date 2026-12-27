@@ -14,14 +14,17 @@ import {
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
+  allRecurring,
   amount,
+  backToAll,
   cancelSwitch,
   closeDetails,
+  costOf,
   detail,
   doneThisMonth,
   expectPropertiesOnOneLine,
-  figureOf,
   hideSwitch,
+  openListedSeries,
   openSeries,
   paymentChart,
   paymentReadout,
@@ -29,6 +32,7 @@ import {
   row,
   section,
   showAllRecurring,
+  viewTab,
 } from '../../utils/upcoming';
 
 const AS_OF = '2026-10-15';
@@ -147,9 +151,6 @@ for (const viewport of [
       await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeVisible();
       await expect(doneThisMonth(page)).toHaveText('Paid in October€38.99');
       expect(listReads.filter((url) => url.includes('/recurring-series?'))).toHaveLength(1);
-      expect(listReads.filter((url) => url.includes('/recurring-series/expected?'))).toHaveLength(
-        1,
-      );
 
       await expect(section(page, 'Late')).toContainText('€78.50');
       await expect(row(section(page, 'Late'), 'Example Energy')).toContainText(
@@ -304,7 +305,7 @@ for (const viewport of [
     }) => {
       await page.goto('/upcoming');
       await showAllRecurring(page);
-      await openSeries(page, 'Example Rentals');
+      await openListedSeries(page, 'Example Rentals');
       await expect(amount(page)).toHaveText('about +€2,200');
       await expect(cancelSwitch(page)).toHaveCount(0);
       await expect(bars(page)).toHaveCount(3);
@@ -320,22 +321,23 @@ for (const viewport of [
     }) => {
       await page.goto('/upcoming');
       await showAllRecurring(page);
-      await expect(row(page, 'Example Streaming')).toContainText('+€2.00 since Aug');
-      await expect(row(page, 'Example Energy')).toContainText('Higher than usual');
-      await expect(row(page, 'Example Gym')).toContainText('€26.00');
-      await expect(row(page, 'Example Gym')).toContainText('€24.00 each');
+      const listed = (name: string) => row(allRecurring(page), name);
+      await expect(listed('Example Streaming')).toContainText('+€2.00 since Aug');
+      await expect(listed('Example Energy')).toContainText('Higher than usual');
+      await expect(listed('Example Gym')).toContainText('€26.00');
+      await expect(listed('Example Gym')).toContainText('€24.00 each');
     });
 
     test('All folds the ended series, whose details say it ended', async ({page}) => {
       await page.goto('/upcoming');
       await showAllRecurring(page);
-      await expect(row(page, 'Example Old Plan')).toBeHidden();
+      await expect(row(allRecurring(page), 'Example Old Plan')).toBeHidden();
       await page.getByRole('button', {name: '1 ended'}).click();
-      await expect(row(section(page, 'Ended'), 'Example Old Plan')).toContainText(
-        'Monthly · last paid 3 Mar 2026',
+      await expect(row(allRecurring(page), 'Example Old Plan')).toContainText(
+        'Monthly · last paid 3 Mar',
       );
       await expectNoHorizontalOverflow(page);
-      await openSeries(page, 'Example Old Plan');
+      await openListedSeries(page, 'Example Old Plan');
       await expect(detail(page)).toContainText('Example Old PlanMonthly · Services · Ended€30.00');
       await expect(properties(page).first()).toHaveText('Latest paymentTue 3 Mar');
       await closeDetails(page);
@@ -356,30 +358,39 @@ for (const viewport of [
     }) => {
       await page.goto('/upcoming');
       await showAllRecurring(page);
-      await openSeries(page, 'Example Gym');
+      await openListedSeries(page, 'Example Gym');
       await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per year€312');
       await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
     });
 
-    test('hiding a bill moves it under Hidden and out of the total', async ({page}) => {
+    test('hiding a bill moves it from All to Hidden, out of the totals here and on the page behind, and Undo brings it back after closing', async ({
+      page,
+    }) => {
       await page.goto('/upcoming');
       await showAllRecurring(page);
-      await page.getByRole('button', {name: '1 ended'}).click();
-      await openSeries(page, 'Example Gym');
+      await expect(row(allRecurring(page), 'Example Gym')).toBeVisible();
+      await openListedSeries(page, 'Example Gym');
       await expect(hideSwitch(page)).not.toBeChecked();
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toBeChecked();
-      await closeDetails(page);
-      await expect(toasts(page)).toContainText('Hidden from recurring payments.');
-      await expect(figureOf(page)).toHaveText('Monthly bills cost about€118.18€1,418.16 a year');
-      await expect(row(page, 'Example Gym')).toHaveCount(1);
-      await expect(row(section(page, 'Hidden'), 'Example Gym')).toBeVisible();
+      await backToAll(page);
+      await expect(costOf(page)).toHaveText('Monthly bills cost about€118.18€1,418.16 a year');
+      await expect(row(allRecurring(page), 'Example Gym')).toHaveCount(0);
+      await viewTab(page, 'Hidden').click();
+      await expect(row(allRecurring(page), 'Example Gym')).toContainText('last paid 2 Oct');
+      await allRecurring(page).getByRole('button', {name: 'Close', exact: true}).click();
+      await expect(allRecurring(page)).toBeHidden();
+      await expect(row(page, 'Example Gym')).toHaveCount(0);
+      await toasts(page).getByRole('button', {name: 'Undo'}).click();
+      await expect(row(page, 'Example Gym').first()).toBeVisible();
+      await showAllRecurring(page);
+      await expect(costOf(page)).toHaveText('Monthly bills cost about€144.18€1,730.16 a year');
     });
 
     const hideGymAndReload = async (page: Page) => {
       await page.goto('/upcoming');
       await showAllRecurring(page);
-      await openSeries(page, 'Example Gym');
+      await openListedSeries(page, 'Example Gym');
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
       await expect(hideSwitch(page)).toBeChecked();
@@ -390,10 +401,11 @@ for (const viewport of [
       page,
     }) => {
       await hideGymAndReload(page);
-      await closeDetails(page);
-      await page.getByRole('button', {name: '1 ended · 1 hidden'}).click();
-      await row(section(page, 'Hidden'), 'Example Gym').getByRole('button').click();
-      await expect(detail(page)).toContainText('Example Gym');
+      await backToAll(page);
+      await viewTab(page, 'Hidden').click();
+      await expect(page).toHaveURL(/view=hidden/);
+      await page.reload();
+      await openListedSeries(page, 'Example Gym');
       await expect(hideSwitch(page)).toBeChecked();
     });
 
@@ -402,8 +414,8 @@ for (const viewport of [
       await expect(hideSwitch(page)).toBeChecked();
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).not.toBeChecked();
-      await closeDetails(page);
-      await expect(figureOf(page)).toHaveText('Monthly bills cost about€144.18€1,730.16 a year');
+      await backToAll(page);
+      await expect(costOf(page)).toHaveText('Monthly bills cost about€144.18€1,730.16 a year');
     });
   });
 }
@@ -454,8 +466,8 @@ for (const {undoUnlinking, ...viewport} of [
     const openMotion = async (page: Page) => {
       await page.goto('/upcoming');
       await showAllRecurring(page);
-      await expect(row(page, 'Example Motion')).toHaveCount(1);
-      await openSeries(page, 'Example Motion Exampletown');
+      await expect(row(allRecurring(page), 'Example Motion')).toHaveCount(1);
+      await openListedSeries(page, 'Example Motion Exampletown');
     };
 
     test.beforeEach(async ({page, bankData}) => {
@@ -478,7 +490,7 @@ for (const {undoUnlinking, ...viewport} of [
       await expect(joinedSwitch(page)).not.toBeChecked();
       await expect(paymentsProperty(page)).toHaveText('Payments4 since Jul 2026');
       await expect(joinedSwitch(page)).toBeFocused();
-      await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
+      await expect(row(page, 'Example Motion Exampletown')).toHaveCount(1);
       await undoUnlinking(page);
       await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(joinedSwitch(page)).toBeChecked();
@@ -681,7 +693,7 @@ test('when the session ends, its messages go and only the expiry is told', async
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
   await showAllRecurring(page);
-  await openSeries(page, 'Example Gym');
+  await openListedSeries(page, 'Example Gym');
   await hideSwitch(page).click();
   await expect(toasts(page).getByRole('button', {name: 'Undo'})).toBeVisible();
   await page.context().clearCookies();

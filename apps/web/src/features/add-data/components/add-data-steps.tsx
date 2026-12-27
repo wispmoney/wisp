@@ -11,7 +11,9 @@ import {
 
 import {notice} from '@/components/core/notice';
 import {StepFrame} from '@/components/core/step-page';
+import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
+import {useIsTellingBank} from '@/features/file-import/api/use-bank-request';
 import {FileImportSteps} from '@/features/file-import/components/file-import-steps';
 import {
   BUSY,
@@ -28,7 +30,6 @@ import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-conne
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
 import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
 import {type AddDataSearch, isImportAddress, placeName} from '../utils/add-data-address';
-import {NO_SEARCH} from '../utils/bank-search';
 import {returnedWords} from '../utils/returned-words';
 import {BankConnected} from './bank-connected';
 import {ConfirmConnect, NotConnected, SyncUnavailable} from './connect-steps';
@@ -40,6 +41,7 @@ import {YourData} from './your-data';
 export type StepsHandle = {answer: (ask: AddDataAsk) => void};
 
 const START: AddDataSearch = {};
+const BANKS = addressKey({step: 'bank'});
 const CONNECT_STEPS: readonly unknown[] = ['connect', 'returned'];
 
 function tellReturned(result: ConnectResult, bank: ConnectingBank | null) {
@@ -73,6 +75,7 @@ export function AddDataSteps({
   const router = useRouter();
   const accountId = useCurrentAccountId();
   const imports = useBankImports();
+  const isTellingBank = useIsTellingBank();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const [lastCountry, setLastCountry] = useState<string>();
   const {search, position, before, from, go, close, startedAsFirstRun, moves} =
@@ -163,7 +166,7 @@ export function AddDataSteps({
   if (!search) return null;
 
   const originName = from ? placeName(from.href) : 'Home';
-  const importInstead = importOn ? () => openNew({keepsFailure: false}) : undefined;
+  const importInstead = importOn ? () => openNew({startsOver: true}) : undefined;
   const pickBank = () => go({step: 'find', country: search.country}, {returns: true});
   const starting = {
     isStarting,
@@ -177,7 +180,8 @@ export function AddDataSteps({
   };
 
   const shownStep = () => {
-    if (isImportAddress(search)) return <FileImportSteps controller={fileImport} />;
+    if (isImportAddress(search))
+      return <FileImportSteps controller={fileImport} followsBanks={before === BANKS} />;
     if (search.step === 'history')
       return (
         <ImportHistory
@@ -241,7 +245,7 @@ export function AddDataSteps({
         onContinue={goOn}
         onResume={() => left && go({step: 'connect', bank: left.name, country: left.country})}
         onConnect={openConnect}
-        onImport={() => openNew({keepsFailure: false})}
+        onImport={() => openNew({startsOver: true})}
         onHistory={() => go({step: 'history'})}
       />
     );
@@ -250,7 +254,7 @@ export function AddDataSteps({
   return (
     <StepFrame
       label='Add data'
-      step={addressKey(search)}
+      step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
       place={position}
       leave={
         before === null
@@ -258,7 +262,7 @@ export function AddDataSteps({
           : {label: 'Back', onLeave: () => window.history.back()}
       }
       onClose={before === null ? undefined : close}
-      locked={isStarting}
+      locked={isStarting || isTellingBank}
       quiet={<YourData />}
     >
       {shownStep()}

@@ -37,6 +37,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Message in a form': ['form-messages'],
   'Support banner': ['support-banner'],
   'Failure in a sheet': ['failures'],
+  'All recurring': ['recurring'],
   Switch: ['switches'],
   Tabs: ['tabs'],
   Notice: ['notices'],
@@ -63,4 +64,5 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Page with a form': ['step-forms'],
   Ribbon: ['ribbons'],
   'Ways to start': ['ways'],
+  'Getting a file': ['file-steps'],
 };
