@@ -29,7 +29,7 @@ import {
   unreachableHeading,
   waitForOfflineShell,
 } from '../../utils/saved-data';
-import {setToastsPaused, toasts} from '../../utils/toasts';
+import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 const PAST_OFFLINE_LIMIT = '25:00:00';
 
@@ -321,6 +321,7 @@ test('an account save finishing after logout in another tab does not restore sav
     await expect(other).toHaveURL(/\/login$/);
     await expect.poll(() => readSavedData(page)).toBe(null);
     await expect(profileSettings(page).name).toBeHidden();
+    await expect(page.locator('[data-layer]')).toHaveCount(0);
   } finally {
     save.release();
   }
@@ -378,7 +379,7 @@ test('logout clears saved data in other open tabs too', async ({page, context, f
   await expect(other).toHaveURL(/\/login$/);
 });
 
-test('a signed-out tab that finds a new session signs out again when that session ends', async ({
+test('a signed-out tab that finds a new session signs out again when that session ends, and says so', async ({
   page,
   context,
   freshAccount,
@@ -402,8 +403,18 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   await expectSignedInAs(page, freshAccount);
 
   await logOutOnServer(page);
-  await refocus(page);
-  await expect(page).toHaveURL(/\/login$/);
+  const release = await holdRequests(page, `${API_URL}/**`, {
+    when: (request) => new URL(request.url()).pathname !== '/accounts/me',
+  });
+  try {
+    await refocus(page);
+    await expect(page).toHaveURL(/\/login$/);
+    const ended = page.getByText('Your session has expired', {exact: true});
+    await expect(ended).toBeVisible();
+    expect(await countAfterToasts(page, ended)).toBe(1);
+  } finally {
+    release();
+  }
 });
 
 test('a logout in another tab leaves a signed-out tab where it is', async ({
@@ -489,10 +500,10 @@ test('does not queue an offline account change for replay after reconnect', asyn
   await profileSettings(page).changeName.click();
   await expect(profileSettings(page).nameInput).toHaveValue(freshAccount.name);
   await profileSettings(page).nameInput.fill('Offline example');
-  await profileSettings(page).saveName.click();
-  await expect(profileSettings(page).nameForm.getByRole('alert')).toHaveText(
-    "Can't reach Wisp. Try again later.",
-  );
+  await expect(
+    profileSettings(page).nameForm.getByRole('button', {name: /^Offline\s· Connect to save$/}),
+  ).toBeDisabled();
+  await page.keyboard.press('Enter');
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');
   await expect(profileSettings(page).nameForm).toBeHidden();

@@ -12,7 +12,6 @@ import {
 
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {selectionHaptic} from '@/utils/haptics';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {CHOICE, ChoiceBones, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
@@ -21,6 +20,7 @@ import {SearchField} from './field';
 import type {FailureInPlace} from './gives-way';
 import {ListRoom} from './list-room';
 import {Mark} from './mark';
+import {PINNED_SEARCH} from './pinned-search';
 
 export type SearchItem = {
   value: string;
@@ -31,9 +31,6 @@ export type SearchItem = {
   onlyFound?: boolean;
   note?: string;
 };
-
-const PINNED =
-  'pinned-paper top-[calc(var(--above-search,0px)-var(--under-lid))] -mt-(--under-lid) pt-(--under-lid) z-10 [--pinned-past:calc(var(--spacing-past-pinned)+var(--spacing-hairline))]';
 
 type Folded = {
   label: string;
@@ -84,6 +81,8 @@ type Shared = {
   clearable?: boolean;
   folded?: Folded;
   leadsOn?: boolean;
+  off?: boolean;
+  line?: ReactNode;
   ownScroll?: {startsOverWith?: string; placeRef?: RefObject<number>; note?: ReactNode};
 };
 
@@ -100,7 +99,7 @@ type SearchListProps = Shared &
 
 export function SearchList(props: SearchListProps) {
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {clearable = false, folded, leadsOn = false, answer, ownScroll} = props;
+  const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
   const [fills] = useState(Boolean(answer?.pending || answer?.searches));
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -111,7 +110,6 @@ export function SearchList(props: SearchListProps) {
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
-  const pointerType = useRef('');
   const [marksRow, setMarksRow] = useState(false);
   const list = useKeptPlace(query, saves !== undefined && folded?.open !== false);
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
@@ -120,9 +118,7 @@ export function SearchList(props: SearchListProps) {
     (option ?? list.current!.querySelector('input')).scrollIntoView({block: 'nearest'});
   };
   const change = (next: SearchItem | SearchItem[] | null) => {
-    const isNew = props.multiple || (next as SearchItem | null)?.value !== props.value;
-    if (isNew) selectionHaptic(pointerType.current);
-    if (saves) return;
+    if (saves || off) return;
     if (props.multiple)
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
@@ -138,9 +134,8 @@ export function SearchList(props: SearchListProps) {
     event.stopPropagation();
     clear();
   };
-  const pick = (value: string, checked: boolean) => {
+  const pick = (value: string) => {
     if (props.multiple || !saves || saves.locked?.(value)) return;
-    if (!checked) selectionHaptic(pointerType.current);
     props.onValueChange(value);
   };
   const option = (item: SearchItem) => {
@@ -153,15 +148,16 @@ export function SearchList(props: SearchListProps) {
         value={item}
         render={<button type='button' />}
         nativeButton
+        aria-disabled={off || undefined}
         {...(saves && {
           'aria-selected': checked,
           'aria-disabled': locked ? true : undefined,
-          onClick: () => pick(item.value, checked),
+          onClick: () => pick(item.value),
         })}
         className={cn(
           CHOICE,
-          'scroll-mt-[calc(var(--spacing-search-room)+var(--above-search,0px))] in-data-fills-page:scroll-mt-0 whole:scroll-mt-0',
-          locked === 'off' && 'opacity-50',
+          'scroll-mt-[calc(var(--spacing-search-room)+var(--line-room,0px)+var(--above-search,0px))] in-data-fills-page:scroll-mt-0 whole:scroll-mt-0',
+          (off || locked === 'off') && 'opacity-50',
         )}
       >
         <ChoiceLabel
@@ -199,7 +195,7 @@ export function SearchList(props: SearchListProps) {
     );
   if (folded && !folded.open)
     return (
-      <div className={PINNED}>
+      <div className={PINNED_SEARCH}>
         <button
           type='button'
           data-folded
@@ -256,16 +252,20 @@ export function SearchList(props: SearchListProps) {
         data-fills={fills || undefined}
         data-marks-row={marksRow || undefined}
         className='flow-root'
-        onPointerDownCapture={(event) => {
-          pointerType.current = event.pointerType;
-          setMarksRow(false);
-        }}
+        onPointerDownCapture={() => setMarksRow(false)}
         onKeyDownCapture={({key}) => {
-          pointerType.current = '';
           if (key === 'ArrowDown' || key === 'ArrowUp') setMarksRow(true);
         }}
       >
-        <div className={cn(PINNED, 'pb-1.5')}>
+        <div className={cn(PINNED_SEARCH, 'pb-1.5')}>
+          {line && (
+            <div
+              ref={keepsLineRoom}
+              className='pb-2 font-text text-detail text-balance text-ink-quiet'
+            >
+              {line}
+            </div>
+          )}
           <SearchField
             label={label}
             maxLength={maxLength}
@@ -313,6 +313,16 @@ export function SearchList(props: SearchListProps) {
     </Combobox.Root>
   );
 }
+
+const keepsLineRoom = (line: HTMLElement | null) => {
+  if (!line) return;
+  const list = line.closest<HTMLElement>('[data-search-list]')!;
+  const observer = new ResizeObserver(() =>
+    list.style.setProperty('--line-room', `${line.offsetHeight}px`),
+  );
+  observer.observe(line);
+  return () => observer.disconnect();
+};
 
 // Base UI: scrolls the list's scroll area to the top on every typed letter.
 function useKeptPlace(query: string, keeps: boolean) {

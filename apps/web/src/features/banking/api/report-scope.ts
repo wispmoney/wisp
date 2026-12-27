@@ -1,4 +1,10 @@
-import type {ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
+import type {QueryClient} from '@tanstack/react-query';
+import type {Account, ReportPeriodQuery, ReportScope, ReportScopeQuery} from '@wisp/contracts';
+
+import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
+import {api} from '@/utils/api';
+
+import {periodAround} from '../utils/report-period';
 
 export type ReportChoice = {
   accounts: string[] | undefined;
@@ -14,9 +20,31 @@ export function scopeParams({accounts, period}: ReportChoice) {
   return params;
 }
 
-export const scopedRead = (
+export const scopedPath = (
   path: string,
   asOf: string,
   choice: ReportChoice,
   more: Record<string, string> = {},
 ) => `${path}?${new URLSearchParams({asOf, ...more})}&${scopeParams(choice)}`;
+
+type Scoped = {scope: Pick<ReportScope, 'from'>};
+
+function fitsMonthStart(client: QueryClient, {scope: {from}}: Scoped, {period}: ReportChoice) {
+  const interval = period?.interval ?? 'month';
+  const account = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+  if (!account || !from || interval === 'custom') return true;
+  return periodAround(interval, from, account.monthStartDay).from === from;
+}
+
+// apps/web/docs/frontend-conventions.md, "Query caches": an answer for a month that starts on another day than the
+// known one waits for the account to be read again.
+export async function readScoped<Answer extends Scoped>(
+  client: QueryClient,
+  ...[path, asOf, choice, more]: Parameters<typeof scopedPath>
+) {
+  const answer = await api.get<Answer>(scopedPath(path, asOf, choice, more));
+  if (fitsMonthStart(client, answer, choice)) return answer;
+  await client.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
+  if (fitsMonthStart(client, answer, choice)) return answer;
+  throw new Error('The figures and the account name different month starts');
+}

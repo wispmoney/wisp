@@ -11,7 +11,7 @@ const listScrollerIn = (element: Element) =>
   element.querySelector<HTMLElement>('[data-fills-page] [role="group"]');
 
 const rowHeightIn = (room: HTMLElement) =>
-  room.querySelector<HTMLElement>('[role="option"]')?.offsetHeight ??
+  room.querySelector<HTMLElement>('[role="option"], li')?.offsetHeight ??
   parseFloat(getComputedStyle(room).getPropertyValue('--spacing-choice'));
 
 function endInsideRow(room: HTMLElement, row: number) {

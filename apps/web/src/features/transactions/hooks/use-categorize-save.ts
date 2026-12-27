@@ -76,6 +76,7 @@ export function useCategorizeSave({
   const queryClient = useQueryClient();
   const arrived = useRef<string[]>([]);
   const {mutateAsync, isPending} = useMutation({
+    meta: {savesChange: true},
     mutationFn: async (attempt: CorrectionAttempt<Filing>) => {
       arrived.current = [];
       for (const part of partsOf(attempt)) {

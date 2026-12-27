@@ -10,6 +10,7 @@ import {invalidateAfterImportChange} from './use-bank-imports';
 export function useSetAccountBalance({failsInPlace = false} = {}) {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation({
+    meta: {savesChange: true},
     mutationFn: async ({accountId, amount}: {accountId: string; amount: string}) => {
       const connectionOf = (connections: BankConnection[] | undefined) =>
         connections?.find(({bankAccounts}) => bankAccounts.some(({id}) => id === accountId))?.id;

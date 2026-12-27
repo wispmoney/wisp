@@ -162,8 +162,8 @@ describe('The imported-files connection', () => {
 		const othersConnection = (await fileConnection(otherOwner.id))!;
 		const othersRows = await importTables().transactions.findBy({bankAccountId: othersAccountId});
 		const sharedBefore = await importTables().imports.findOneByOrFail({id: shared.body.id});
-		expect(sharedBefore.closingBalances.map(({bankAccountId}) => bankAccountId).sort()).toEqual(
-			[keptId, removedId].sort(),
+		expect(new Set(sharedBefore.closingBalances.map(({bankAccountId}) => bankAccountId))).toEqual(
+			new Set([keptId, removedId]),
 		);
 		expect(sharedBefore.statementGaps.map(({bankAccountId}) => bankAccountId)).toEqual([removedId]);
 		await agent

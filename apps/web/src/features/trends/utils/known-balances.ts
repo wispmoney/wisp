@@ -26,26 +26,20 @@ export function knownBalances({
 }: ScopedBankBalanceTrend): KnownBalances {
   const countedOf = ({accounts}: BankBalanceTrendPeriod) =>
     accounts.filter(({id}) => scope.bankAccountIds.includes(id));
-  const lastPeriod = periods[periods.length - 1];
+  const lastKnown = periods.filter(({total}) => total !== null).pop();
   const days = periods.map((period) => {
     const {start, end, total} = period;
-    const balances = countedOf(period);
-    const missing = scope.missingDays
-      .filter(({from, to}) => from <= end && end <= to)
-      .map(({bankAccountId}) => bankAccountId);
-    const counted = balances.map((account) =>
-      missing.includes(account.id)
-        ? {id: account.id, balance: null, ownBalance: null, unknown: true}
-        : account,
-    );
+    const accounts = countedOf(period);
     const isKnown =
-      total !== null && missing.length === 0 && knowsSameAccounts(balances, countedOf(lastPeriod));
+      total !== null &&
+      lastKnown !== undefined &&
+      knowsSameAccounts(accounts, countedOf(lastKnown));
     return {
       from: start,
       date: end,
       cents: isKnown ? toCents(total) : null,
-      lacksRate: total === null && withoutRate(counted).length > 0,
-      accounts: counted,
+      lacksRate: total === null && withoutRate(accounts).length > 0,
+      accounts,
     };
   });
   return {baseCurrency, interval, scope, days, latest: days[days.length - 1]};

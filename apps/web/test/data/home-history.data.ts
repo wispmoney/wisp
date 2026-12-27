@@ -974,6 +974,7 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
         ? history.dayEnds(from, lastDay, asOf)
         : {
             ...history.trend,
+            scope: {...history.trend.scope, from},
             periods: history.trend.periods.filter(
               ({start}) => !query.has('scope[period]') || (start >= from && start <= lastDay),
             ),

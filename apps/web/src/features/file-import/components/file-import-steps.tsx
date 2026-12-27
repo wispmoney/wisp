@@ -4,16 +4,20 @@ import {useEffect, useRef} from 'react';
 import {StepHint} from '@/components/core/step-page';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
+import {doneWords} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
+import {addressKey} from '../utils/step-address';
 import {ChangeColumnsStep} from './change-columns-step';
 import {ChooseStep} from './choose-step';
 import {DuplicatesStep} from './duplicates-step';
+import {FileRowsStep} from './file-rows-step';
 import {ChosenFiles, FileWords} from './file-words';
 import {FindBankStep} from './find-bank-step';
 import {FoundStep} from './found-step';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
+import {ImportedRowsStep} from './imported-rows-step';
 import {OpeningImport} from './opening-import';
 import {PreviewStep} from './preview-step';
 import {QuestionStep} from './question-step';
@@ -144,12 +148,24 @@ export function FileImportSteps({
       />
     );
   const found = step.kind === 'importing' ? step.found : step;
+  if (found.kind === 'found' && controller.isListing)
+    return (
+      <FileRowsStep
+        step={found}
+        isImporting={step.kind === 'importing'}
+        view={controller.rowsViewOf(found.importId)}
+        onView={(changes) => controller.keepRowsView(found.importId, changes)}
+        onImport={(names) => void controller.importFound(found, names)}
+      />
+    );
   if (found.kind === 'found')
     return (
       <FoundStep
         key={found.preview.accounts.map(({id, name}) => id ?? name).join('|')}
         step={found}
         isImporting={step.kind === 'importing'}
+        leftList={controller.leftList}
+        onRows={controller.openRows}
         onNames={(names) => controller.keepTyped({...found, names})}
         onImport={(names) => void controller.importFound(found, names)}
       />
@@ -167,9 +183,23 @@ export function FileImportSteps({
       <SummaryStep
         key={shown!.id}
         summary={shown!}
+        leftList={controller.leftList}
         originName={originName}
         onStep={setStep}
         onImport={() => importAnother(shown!)}
+        onClose={() => close()}
+      />
+    );
+  if (step.kind === 'listed')
+    return (
+      <ImportedRowsStep
+        key={shown!.id}
+        summary={shown!}
+        view={controller.rowsViewOf(addressKey({step: 'rows', import: shown!.id}))}
+        onView={(changes) =>
+          controller.keepRowsView(addressKey({step: 'rows', import: shown!.id}), changes)
+        }
+        doneWords={doneWords(originName)}
         onClose={() => close()}
       />
     );

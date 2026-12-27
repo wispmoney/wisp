@@ -154,7 +154,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		[
 			'balance_trend',
 			'balanceTrend',
-			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month, quarter or year. A period ends on its last day, or on the last day the shown accounts all cover when that is earlier, and is marked incomplete until it is counted through its last day. No period starts after that day.",
+			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month, quarter or year. A period ends on its last day, or on the last day the shown accounts all cover when that is earlier, and is marked incomplete until it is counted through its last day. No period starts after that day. A null balance or total means it is not known for that day, never that it is zero.",
 		],
 	] as const)
 		dataTool(

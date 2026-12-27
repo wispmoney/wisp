@@ -1,23 +1,22 @@
 import {queryOptions, useQuery, useQueryClient} from '@tanstack/react-query';
-import type {HomeReadQuery, StandsOut} from '@wisp/contracts';
+import type {ScopedStandsOut} from '@wisp/contracts';
 import {useMemo} from 'react';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {appendBankTransactionFilterParams} from '@/features/banking/api/bank-transaction-filter-params';
 import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
-import type {ReportChoice} from '@/features/banking/api/report-scope';
+import {type ReportChoice, readScoped} from '@/features/banking/api/report-scope';
 import {spendingQueryOptions} from '@/features/banking/api/use-spending-reading';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
 import type {DayRange} from '@/features/banking/utils/report-period';
-import {api} from '@/utils/api';
+
+const WHOLE_MONTH: ReportChoice = {accounts: undefined, period: undefined};
 
 const standsOutQueryOptions = (asOf: string) =>
   queryOptions({
     queryKey: dashboardQueryKeys.standsOut(asOf),
-    queryFn: () =>
-      api.get<StandsOut>(
-        `/bank-transactions/stands-out?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
-      ),
+    queryFn: ({client}) =>
+      readScoped<ScopedStandsOut>(client, '/bank-transactions/stands-out', asOf, WHOLE_MONTH),
   });
 
 export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {

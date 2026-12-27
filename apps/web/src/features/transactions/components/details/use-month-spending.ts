@@ -1,25 +1,47 @@
-import {useQuery} from '@tanstack/react-query';
-import type {BankTransaction} from '@wisp/contracts';
-import {endOfMonth, format, parseISO, startOfMonth} from 'date-fns';
+import {queryOptions, useQuery} from '@tanstack/react-query';
+import type {BankTransaction, ScopedBankTransactionBreakdown} from '@wisp/contracts';
 
-import {breakdownQueryOptions} from '@/features/banking/api/use-get-bank-transaction-breakdown';
+import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {FRESHNESS} from '@/features/banking/api/refresh-interval';
+import {type ReportChoice, readScoped} from '@/features/banking/api/report-scope';
+import {shownPeriod} from '@/features/banking/utils/shown-period';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
+
+const monthCategoriesQuery = (asOf: string, choice: ReportChoice) =>
+  queryOptions({
+    queryKey: dashboardQueryKeys.scopedCategories(asOf, choice),
+    queryFn: ({client}) =>
+      readScoped<ScopedBankTransactionBreakdown>(
+        client,
+        '/bank-transactions/breakdown',
+        asOf,
+        choice,
+        {interval: 'month', by: 'category'},
+      ),
+    ...FRESHNESS,
+  });
 
 export function useMonthSpending(transaction: BankTransaction) {
   const today = useLocalDate();
-  const month = parseISO(transaction.date ?? today);
-  const from = format(startOfMonth(month), 'yyyy-MM-dd');
-  const end = format(endOfMonth(month), 'yyyy-MM-dd');
-  const through = end < today ? end : today;
-  const {data, isPending, isError, isPaused, isFetching, isFetchedAfterMount, refetch} = useQuery({
-    ...breakdownQueryOptions('month', 'category', from, through, today),
-    enabled: from <= today,
-  });
-  const countedThrough = data ? data.scope.through : through;
+  const startDay = useMonthStartDay();
+  const month = shownPeriod({period: transaction.date ?? today}, {today, startDay});
+  const {start: from, end} = month;
+  const {data, isPending, isError, isPaused, isFetching, isFetchedAfterMount, refetch} = useQuery(
+    monthCategoriesQuery(today, {accounts: undefined, period: month.query}),
+  );
+  const countedThrough = data ? data.scope.through : end;
   const covers = (date: string | null) =>
     date !== null && countedThrough !== null && date >= from && date <= countedThrough;
   const unconfirmed = isPending || isError || !isFetchedAfterMount;
   const loading = isFetching && unconfirmed;
   const failed = !loading && (isError || (isPaused && unconfirmed) || !data?.baseCurrency);
-  return {breakdown: loading || failed ? undefined : data, failed, refetch, month, from, covers};
+  return {
+    breakdown: loading || failed ? undefined : data,
+    failed,
+    refetch,
+    name: month.name,
+    from,
+    covers,
+  };
 }

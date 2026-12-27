@@ -17,8 +17,10 @@ import {
   isFilterSet,
 } from '@/features/banking/utils/drill-filters';
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
+import type {Calendar} from '@/features/banking/utils/shown-period';
 import {useMerchantName} from '@/features/merchants/api/use-merchant-name';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {hasFourDigitYear} from '@/utils/day-labels';
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
@@ -46,8 +48,11 @@ function several(
   };
 }
 
-export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, today: string) {
-  const preset = findDateFilterPreset(range, today);
+export function dateLabel(
+  range: NonNullable<BankTransactionFilterParams['date']>,
+  calendar: Calendar,
+) {
+  const preset = findDateFilterPreset(range, calendar);
   if (preset) return preset.label;
   const day = (date: string) =>
     hasFourDigitYear(date) ? format(parseISO(date), 'd MMM yyyy') : date;
@@ -60,6 +65,7 @@ export function useBankTransactionFilterLabels(
   filters: BankTransactionFilterParams,
   today: string,
 ) {
+  const startDay = useMonthStartDay();
   const {accounts} = useActiveBankAccounts();
   const reportingCurrency = useReportingCurrency().data?.currency;
   const currency = reportingCurrency ?? 'main currency';
@@ -69,7 +75,7 @@ export function useBankTransactionFilterLabels(
   if (filters.uncategorized) chips.push(one('uncategorized', 'Uncategorized'));
   if (filters.waiting) chips.push(one('waiting', 'Waiting'));
   if (filters.date?.from || filters.date?.to)
-    chips.push(one('date', dateLabel(filters.date, today)));
+    chips.push(one('date', dateLabel(filters.date, {today, startDay})));
   if (filters.amount && isFilterSet(filters.amount))
     chips.push(one('amount', amountFilterLabel(filters.amount, reportingCurrency)));
   if (filters.categories?.length)

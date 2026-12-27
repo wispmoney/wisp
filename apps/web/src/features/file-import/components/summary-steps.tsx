@@ -9,7 +9,7 @@ import {RowLine} from '@/components/core/row';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useMounted} from '@/hooks/use-mounted';
 
-import {formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
+import {doneWords, formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
 import {countsIn} from '../utils/preview-counts';
 import {ImportFrame} from './import-frame';
 import {ImportSummaryBody} from './import-summary';
@@ -20,12 +20,14 @@ import {useSummaryReads} from './use-summary-reads';
 
 export function SummaryStep({
   summary,
+  leftList,
   originName,
   onStep,
   onImport,
   onClose,
 }: {
   summary: BankImportSummary;
+  leftList: boolean;
   originName: string;
   onStep: (step: ImportStep) => void;
   onImport: () => void;
@@ -53,6 +55,8 @@ export function SummaryStep({
             key={summary.id}
             summary={summary}
             {...reads}
+            leftList={leftList}
+            onRows={() => onStep({kind: 'listed', summary})}
             onReview={() => onStep({kind: 'review', summary, at: 1, answers: {}})}
             onImport={onImport}
           />
@@ -61,9 +65,7 @@ export function SummaryStep({
       foot={
         !isWaiting && (
           <>
-            <Button onClick={onClose}>
-              {originName === 'Home' ? 'Go to Home' : `Back to ${originName}`}
-            </Button>
+            <Button onClick={onClose}>{doneWords(originName)}</Button>
             <Button variant='text' onClick={() => onStep({kind: 'remove', summary})}>
               Remove import
             </Button>

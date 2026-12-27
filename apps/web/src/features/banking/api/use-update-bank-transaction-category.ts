@@ -25,6 +25,7 @@ export const useUpdateBankTransactionCategory = () => {
     Error,
     CorrectionAttempt<CategoryChange>
   >({
+    meta: {savesChange: true},
     mutationFn: async (attempt) => {
       const {transaction} = await writeTransactions(queryClient, {
         kind: 'category',

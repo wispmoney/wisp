@@ -4,7 +4,6 @@ import type {
   BankTransactionCategory,
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
-import {format} from 'date-fns';
 import {ArrowRight} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
@@ -169,7 +168,7 @@ function EffectPreview({
   category: BankTransactionCategory;
   others: BankTransactionCategoryImpact['transactions'];
 }) {
-  const {breakdown, failed, refetch, month, from, covers} = useMonthSpending(transaction);
+  const {breakdown, failed, refetch, name, from, covers} = useMonthSpending(transaction);
   const online = useIsOnline();
   const currency = breakdown?.baseCurrency;
   const own = transaction.cashFlowTreatment === 'INTERNAL' ? [] : [transaction];
@@ -199,7 +198,7 @@ function EffectPreview({
         className={cn('col-start-1 row-start-1 flex flex-col gap-2.5', failed && 'invisible')}
       >
         <h3 id='effect-heading' className='font-text text-effect-heading text-ink-quiet'>
-          {format(month, 'MMMM yyyy')} · All visible accounts
+          {name} · All visible accounts
         </h3>
         {keys.map((key) => {
           const was = before.get(key) ?? 0;

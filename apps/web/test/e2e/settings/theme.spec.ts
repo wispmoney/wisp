@@ -11,9 +11,9 @@ async function expectSelected(page: Page, selected: 'Light' | 'Dark' | 'System')
   for (const theme of ['Light', 'Dark', 'System']) {
     const option = themeOption(page, theme);
     await expect(option).toHaveAttribute('aria-checked', String(theme === selected));
-    const fill = () => option.evaluate((element) => getComputedStyle(element).backgroundColor);
-    if (theme === selected) await expect.poll(fill).not.toBe('rgba(0, 0, 0, 0)');
-    else await expect.poll(fill).toBe('rgba(0, 0, 0, 0)');
+    await expect(option.locator('[data-picture] > span')).toBeVisible({
+      visible: theme === selected,
+    });
   }
 }
 
@@ -34,6 +34,15 @@ test.describe('Theme Switcher', () => {
       'Dark',
       'System',
     ]);
+  });
+
+  test('a theme can be chosen offline', async ({page}) => {
+    await themeOption(page, 'Light').click();
+    await page.context().setOffline(true);
+    await themeOption(page, 'Dark').click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    expect(await storedTheme(page)).toBe('dark');
+    await expectSelected(page, 'Dark');
   });
 
   test('should switch to light theme', async ({page}) => {

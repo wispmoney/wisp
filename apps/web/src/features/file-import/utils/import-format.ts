@@ -79,6 +79,14 @@ export function missingAmount(amount: string, currency: string) {
   return `${formatCurrency(Number(amount), currency)} not in Wisp`;
 }
 
+export const IMPORTED_ROWS_TITLE = 'Imported transactions';
+
+export const fileRowsTitle = (files: readonly File[]) =>
+  `Transactions in ${files.length === 1 ? 'this file' : 'these files'}`;
+
+export const doneWords = (originName: string) =>
+  originName === 'Home' ? 'Go to Home' : `Back to ${originName}`;
+
 export function summaryTitle({filesCount}: Pick<BankImportSummary, 'filesCount'>) {
   return filesCount === 1 ? 'Statement imported' : 'Statements imported';
 }

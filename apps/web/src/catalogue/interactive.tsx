@@ -52,6 +52,7 @@ import {Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
 import {TagMark} from '@/features/banking/components/tag-mark';
 import {HttpError} from '@/utils/api';
+import {offlineReason} from '@/utils/offline-reason';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -917,6 +918,19 @@ function ListDemos() {
           />
         </div>
       </Specimen>
+      <Specimen state='Offline: it can be searched, but not changed'>
+        <div data-sample='search-offline'>
+          <SearchList
+            off
+            line={offlineReason('save')}
+            label='Find category'
+            empty={NO_MATCHES}
+            items={FEW_CATEGORIES.slice(0, 3)}
+            value='Groceries'
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Saving what was pressed'>
         <div data-sample='search-saving'>
           <SearchList
@@ -1011,6 +1025,11 @@ function ChoiceStates() {
       <Specimen state='Chosen'>
         <Choice data-sample='choice-checked' checked>
           All time
+        </Choice>
+      </Specimen>
+      <Specimen state='With a note at the right'>
+        <Choice data-sample='choice-note' checked note='25 May – 24 Jun'>
+          This month
         </Choice>
       </Specimen>
       <Specimen state='Hover'>

@@ -343,6 +343,12 @@
   --color-inverse-quiet: color-mix(in srgb, var(--color-paper) 74%, var(--color-ink));
   --color-thumb: #ffffff;
   --color-bank-mark-plate: #f4f0f2;
+  --color-preview-light-paper: #fffdfc;
+  --color-preview-light-ink: #211b1f;
+  --color-preview-light-action: #98335a;
+  --color-preview-dark-paper: #0d0c0d;
+  --color-preview-dark-ink: #faf7f6;
+  --color-preview-dark-action: #ffa7be;
   --color-logo-plate: #ffffff;
   --color-logo-ring: color-mix(in srgb, var(--color-ink) 13%, transparent);
   --color-forced-edge: CanvasText;
@@ -2481,19 +2487,6 @@
 
     --radius: 0.375rem;
   }
-
-  :root {
-    --swatch-light: var(--grey-1);
-    --swatch-dark: var(--grey-dark-3);
-  }
-
-  .swatch-system {
-    background: linear-gradient(
-      135deg,
-      var(--swatch-light) calc(50% - 0.5px),
-      var(--swatch-dark) calc(50% + 0.5px)
-    );
-  }
 }
 
 /* Vaul: sets the drawer's transform itself during a drag. */
@@ -2962,6 +2955,12 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-rule: #302c2e;
     --color-action: #ffa7be;
     --color-tint: #3c2b32;
+    --color-preview-light-paper: #fffdfc;
+    --color-preview-light-ink: #211b1f;
+    --color-preview-light-action: #98335a;
+    --color-preview-dark-paper: #0d0c0d;
+    --color-preview-dark-ink: #faf7f6;
+    --color-preview-dark-action: #ffa7be;
     --color-ribbon-hem: #842648;
     --color-ribbon-back: #b83866;
     --color-ribbon-turn: #ed759b;

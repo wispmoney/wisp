@@ -28,3 +28,15 @@ test('the dates name whole months only for a period of whole months, else its da
   expect(days('2026-10-01', TODAY)).toBe('1 Oct – 20 Nov');
   expect(dates({interval: 'week', period: '2026-06-01'}, '2026-06-07')).toBe('1 – 7 Jun');
 });
+
+test('a period that does not start with a calendar month keeps its whole name while it runs, and a span ends on its last day', () => {
+  const calendar = {today: TODAY, startDay: 25};
+  const dates = (search: Parameters<typeof categoryPeriod>[0]) => {
+    const period = categoryPeriod(search, calendar);
+    return datesShown(period.start, TODAY, period, TODAY);
+  };
+  expect(dates({span: 'month'})).toBe('25 Oct – 24 Nov');
+  expect(dates({interval: 'year', period: TODAY})).toBe('25 Jan 2026 – 24 Jan 2027');
+  expect(dates({interval: 'week', period: TODAY})).toBe('16 – 22 Nov');
+  expect(dates({span: '6m'})).toBe('25 May – 20 Nov');
+});

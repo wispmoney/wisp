@@ -4,7 +4,6 @@ import {Search} from 'lucide-react';
 import * as React from 'react';
 
 import {cn} from '@/utils/cn';
-import {selectionHaptic} from '@/utils/haptics';
 
 import {Dialog, DialogContent} from './dialog';
 
@@ -126,8 +125,7 @@ const CommandItem = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item> & {
     checked?: boolean;
   }
->(({className, checked, onClickCapture, onSelect, ...props}, ref) => {
-  const sourceRef = React.useRef('');
+>(({className, checked, ...props}, ref) => {
   return (
     <CommandPrimitive.Item
       ref={ref}
@@ -137,21 +135,6 @@ const CommandItem = React.forwardRef<
         className,
       )}
       {...props}
-      onClickCapture={(event) => {
-        onClickCapture?.(event);
-        sourceRef.current =
-          !event.defaultPrevented &&
-          'pointerType' in event.nativeEvent &&
-          event.nativeEvent.pointerType === 'touch'
-            ? 'touch'
-            : '';
-      }}
-      onSelect={(value) => {
-        const pointerType = sourceRef.current;
-        sourceRef.current = '';
-        if (!props.disabled) selectionHaptic(pointerType);
-        onSelect?.(value);
-      }}
     />
   );
 });
