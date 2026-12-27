@@ -27,6 +27,7 @@ import {
   atLargeText,
   boxOf,
   layoutShifts,
+  textFits,
 } from '../../utils/layout';
 import {offlineStatus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
@@ -130,7 +131,7 @@ async function addTrip(page: Page) {
 }
 
 for (const {device, use} of [
-  {device: 'a phone', use: PHONE},
+  {device: 'a narrow phone', use: {...PHONE, viewport: {width: 320, height: 700}}},
   {device: 'a computer', use: DESKTOP},
 ])
   test.describe(`on ${device}`, () => {
@@ -150,7 +151,9 @@ for (const {device, use} of [
         await bulk.sheet.getByRole('button', {name: 'Close'}).click();
         await expect(bulk.sheet).toHaveCount(0);
 
-        const before = await boxOf(bulk.bar);
+        const places = async () =>
+          Promise.all([bulk.bar, ...(await bulk.actions.all())].map(boxOf));
+        const before = await places();
         await readListAgain(page);
         await expect(transactionList(page).rows).toHaveCount(change.staying);
         await expect(bulk.count).toHaveText('2 not confirmed');
@@ -166,9 +169,11 @@ for (const {device, use} of [
         const release = await holdRequests(page, change.url);
         try {
           await bulk.checkAgain.click();
-          await expect(bulk.bar.getByRole('button', {name: 'Checking…'})).toBeVisible();
+          const checking = bulk.bar.getByRole('button', {name: 'Checking…'});
+          await expect(checking).toBeVisible();
+          expect(await textFits(checking)).toBe(true);
           await expect(bulk.count).toHaveText('2 not confirmed');
-          expect(layoutShifts(before, await boxOf(bulk.bar))).toEqual([]);
+          expect(layoutShifts(before, await places())).toEqual([]);
           await expect.poll(() => release.held.length).toBe(1);
           expect(release.held[0].postDataJSON()).toEqual(lost[0].postDataJSON());
         } finally {

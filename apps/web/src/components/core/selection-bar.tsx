@@ -20,11 +20,12 @@ const UNAVAILABLE = 'text-ink-quiet [&_svg]:text-ink-quiet';
 
 const ReasonId = createContext<string | undefined>(undefined);
 
-type BarActionProps = Omit<ComponentProps<'button'>, 'children'> & {
+export type BarActionProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon: ReactNode;
   unavailable?: boolean;
   busy?: boolean;
   now?: string;
+  widest?: string;
   children: ReactNode;
 };
 
@@ -33,6 +34,7 @@ export function BarAction({
   unavailable = false,
   busy = false,
   now,
+  widest,
   disabled,
   onClick,
   children,
@@ -50,23 +52,27 @@ export function BarAction({
       className={cn(ACTION, 'flex-1 whitespace-nowrap', unavailable && UNAVAILABLE)}
       {...props}
     >
-      {now === undefined ? (
-        <>
+      <span className='grid place-items-center *:col-start-1 *:row-start-1'>
+        {widest && (
+          <span aria-hidden className='invisible -mx-bar-pad flex h-0 items-center gap-bar-gap'>
+            {icon}
+            {widest}
+          </span>
+        )}
+        <span
+          aria-hidden={now ? true : undefined}
+          className={cn('flex items-center gap-bar-gap', now && 'invisible')}
+        >
           {icon}
           {children}
-        </>
-      ) : (
-        <>
-          <span aria-hidden className='invisible flex items-center gap-bar-gap'>
-            {icon}
-            {children}
-          </span>
-          <span className='absolute inset-0 flex items-center justify-center gap-bar-gap'>
+        </span>
+        {now && (
+          <span className='-mx-bar-pad flex items-center gap-bar-gap'>
             {busy && <LoaderCircle aria-hidden className='motion-safe:animate-spin' />}
             {now}
           </span>
-        </>
-      )}
+        )}
+      </span>
     </button>
   );
 }

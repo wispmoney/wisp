@@ -9,7 +9,7 @@ import {
   useRef,
 } from 'react';
 
-import {BarAction, SelectionBar} from '@/components/core/selection-bar';
+import {BarAction, type BarActionProps, SelectionBar} from '@/components/core/selection-bar';
 import {WidestLabel} from '@/components/core/widest-label';
 import {useIsOnline} from '@/hooks/use-connection';
 import {offlineReason} from '@/utils/offline-reason';
@@ -101,42 +101,23 @@ export function BulkEditing({
     if (isUnconfirmed && !online) return offlineReason('check');
     return `${selected.toLocaleString()} ${save.phase === 'saving' ? 'selected' : 'not confirmed'}`;
   };
-  const actionOf = (kind: BulkEdit['kind'], step: BulkStep, icon: ReactNode, label: ReactNode) => {
-    if (save.sent && save.sent.kind !== kind)
-      return (
-        <BarAction disabled icon={icon}>
-          {label}
-        </BarAction>
-      );
-    if (save.sent && isUnconfirmed)
-      return (
-        <BarAction
-          icon={icon}
-          now='Check again'
-          unavailable={!online}
-          onClick={online ? save.check : undefined}
-        >
-          {label}
-        </BarAction>
-      );
-    if (save.sent)
-      return (
-        <BarAction busy icon={icon} now={WAITING[save.phase]}>
-          {label}
-        </BarAction>
-      );
-    return (
-      <BarAction
-        disabled={disabled}
-        unavailable={isTooMany}
-        aria-haspopup='dialog'
-        icon={icon}
-        onClick={(event) => open(step, event.currentTarget)}
-      >
-        {label}
-      </BarAction>
-    );
+  const stateOf = (kind: BulkEdit['kind'], step: BulkStep): Partial<BarActionProps> => {
+    if (save.sent && save.sent.kind !== kind) return {disabled: true};
+    if (isUnconfirmed)
+      return {now: 'Check again', unavailable: !online, onClick: online ? save.check : undefined};
+    if (save.sent) return {now: WAITING[save.phase], busy: true};
+    return {
+      disabled,
+      unavailable: isTooMany,
+      'aria-haspopup': 'dialog',
+      onClick: (event) => open(step, event.currentTarget),
+    };
   };
+  const actionOf = (kind: BulkEdit['kind'], step: BulkStep, icon: ReactNode, label: ReactNode) => (
+    <BarAction icon={icon} widest={WAITING.checking} {...stateOf(kind, step)}>
+      {label}
+    </BarAction>
+  );
   return (
     <>
       {isPicking && (

@@ -2926,13 +2926,18 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-columns: 23px;
     }
   }
+  @media (width < 390px) {
+    :root {
+      --spacing-bar-pad: 6px;
+    }
+  }
   @media (width <= 365px) {
     :root {
       --text-bar: 0.83rem;
       --text-bar-more: 0.83rem;
       --spacing-bar-glyph: 16px;
       --spacing-bar-gap: 4px;
-      --spacing-bar-pad: 6px;
+      --spacing-bar-pad: 4px;
     }
   }
   @media (height <= 800px) {
