@@ -10,7 +10,7 @@ the browser's Back and a reload do what the address says.
 - **Where it leads back to.** The page a person came from is kept in the history entry, and with the bank while they are away at it. Once an import has started, leaving goes there, never back into the steps. An address opened by itself leads to Home.
 - **Leaving cancels nothing.** The steps stay mounted after first use (`src/features/add-data/components/add-data-provider.tsx`): an upload and working out the columns run on, their outcome arrives as a notice with a way back, and Add data offers it first as **Continue**, a refused file too.
 - **One import at a time.** An earlier import opened from Import history or Settings is looked at beside the one in progress and never replaces it.
-- **Importing off.** Import statements is absent, and an import address leads back. Without bank sync, Connect a bank still shows and opens Settings › Plan.
+- **Importing off.** Import statements is absent, and an import address leads back. Without bank sync, Connect a bank still shows, and its step says that bank sync isn't available yet.
 
 On Accounts, **Import a file** and **Import a newer file** (empty page, stale bank, account panel)
 open the import's first step. `/import`, for links in emails, leads there too.

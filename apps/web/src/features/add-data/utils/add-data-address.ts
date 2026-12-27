@@ -42,4 +42,3 @@ const GIVES_WAY: readonly AddDataSearch['step'][] = [
 export const givesWay = (step: AddDataSearch['step']) => GIVES_WAY.includes(step);
 
 export const ADD_DATA_PATH = '/add-data';
-export const PLAN_PATH = '/settings/plan';

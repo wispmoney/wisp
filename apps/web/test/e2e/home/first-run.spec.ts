@@ -566,9 +566,8 @@ test.describe('First run without bank sync', () => {
     {name: 'the empty Trends', path: '/trends', button: 'Connect a bank instead'},
     {name: 'the empty Transactions', path: '/transactions', button: 'Connect a bank'},
     {name: 'the empty Accounts', path: '/accounts', button: 'Connect a bank'},
-    {name: 'Add data', path: '/add-data', button: /^Connect a bank/},
   ])
-    test(`Connect a bank on ${name} opens Plan without asking for the banks, and one Back returns`, async ({
+    test(`Connect a bank on ${name} says that bank sync isn't available without asking for the banks, and one Back returns`, async ({
       page,
     }) => {
       const bankLists: string[] = [];
@@ -578,22 +577,32 @@ test.describe('First run without bank sync', () => {
       await page.goto(path);
       const connect = page.getByRole('main').getByRole('button', {name: button});
       await connect.click();
-      await expect(page).toHaveURL(/\/settings\/plan$/);
-      await expect(
-        page.getByText("Bank sync isn't available yet. You can import statement files until then."),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('main').getByRole('button', {name: 'Connect a bank'}),
-      ).toHaveCount(0);
+      const {root, noBankSync} = addDataPage(page);
+      await expect(noBankSync).toBeFocused();
+      await expect(root).toContainText('You can import statement files until then.');
+      await expect(root.getByRole('button', {name: 'Import a statement file'})).toBeVisible();
       await page.goBack();
       await expect(connect).toBeFocused();
       expect(bankLists).toEqual([]);
     });
 
-  test('Import a statement file on Plan leads through Add data to its result, back to Plan and to a filled Home', async ({
+  test('Connect a bank on Add data says the same, and Back leads to its first step', async ({
     page,
   }) => {
-    await page.goto('/settings/plan');
+    await page.goto('/add-data');
+    const {connect, noBankSync, back, start} = addDataPage(page);
+    await connect.click();
+    await expect(noBankSync).toBeFocused();
+    await back.click();
+    await expect(start).toBeFocused();
+    await expect(connect).toBeVisible();
+  });
+
+  test('Import a statement file on that message goes on to its result and ends where Connect a bank was pressed', async ({
+    page,
+  }) => {
+    await page.goto('/accounts');
+    await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
     const importFile = page.getByRole('button', {name: 'Import a statement file'});
     await importFile.click();
     const sheet = addDataPage(page).root;
@@ -607,18 +616,19 @@ test.describe('First run without bank sync', () => {
     await (await choosing).setFiles(FILE);
     await checkAndImport(sheet);
     await expect(addDataPage(page).heading('Statement imported')).toBeFocused();
-    await sheet.getByRole('button', {name: 'Back to Settings'}).click();
-    await expect(importFile).toBeVisible();
+    await sheet.getByRole('button', {name: 'Back to Accounts'}).click();
+    await expect(page).toHaveURL(/\/accounts$/);
     await sidebar(page).link('Home').click();
     await expectImportedRows(page);
   });
 
-  test('Plan offers no import while importing is off', async ({page}) => {
+  test('the message offers no import while importing is off', async ({page}) => {
     await stackSetting(page, IMPORTS, (route) =>
       fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
     );
-    await page.goto('/settings/plan');
-    await expect(page.getByText(/^Bank sync isn't available yet/)).toBeVisible();
+    await page.goto('/accounts');
+    await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
+    await expect(addDataPage(page).noBankSync).toBeVisible();
     await expect(page.getByRole('button', {name: 'Import a statement file'})).toHaveCount(0);
   });
 });

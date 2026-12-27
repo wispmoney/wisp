@@ -23,7 +23,6 @@ import {
 import {addressKey} from '@/features/file-import/utils/step-address';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useFailureReport} from '@/hooks/use-failure-report';
-import type {Opener} from '@/hooks/use-return-focus';
 import {type ConnectingBank, type Origin, connectingBank} from '@/utils/connecting-bank';
 import {entryKey} from '@/utils/page-scroller';
 import {placeName} from '@/utils/place-name';
@@ -31,10 +30,10 @@ import {placeName} from '@/utils/place-name';
 import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-connect-bank';
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
 import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
-import {type AddDataSearch, PLAN_PATH, isImportAddress} from '../utils/add-data-address';
+import {type AddDataSearch, isImportAddress} from '../utils/add-data-address';
 import {returnedWords} from '../utils/returned-words';
 import {BankConnected} from './bank-connected';
-import {ConfirmConnect, NotConnected} from './connect-steps';
+import {ConfirmConnect, NoBankSync, NotConnected} from './connect-steps';
 import {FindBank} from './find-bank';
 import {ImportHistory} from './import-history';
 import {StartPage} from './start-page';
@@ -61,7 +60,6 @@ export function AddDataSteps({
   awaitsImportAnswer,
   bankSync,
   onConnect,
-  onPlan,
   isStarting,
   onState,
 }: {
@@ -72,7 +70,6 @@ export function AddDataSteps({
   awaitsImportAnswer: boolean;
   bankSync: boolean;
   onConnect: (bank: ConnectingBank, from: Origin | null) => Promise<void>;
-  onPlan: (event?: Opener) => void;
   isStarting: boolean;
   onState: (state: StepsState) => void;
 }) {
@@ -135,18 +132,10 @@ export function AddDataSteps({
   const busy = BUSY.includes(current.kind);
   useEffect(() => onState({open: isOpen, busy}), [busy, onState, isOpen]);
 
-  const openConnect = useCallback(
-    (event?: Opener) => {
-      setBankSearch(NO_SEARCH);
-      if (bankSync) go({step: 'find'});
-      else onPlan(event);
-    },
-    [bankSync, go, onPlan],
-  );
-  const needsBankSync = !bankSync && BANK_SYNC_STEPS.includes(search?.step);
-  useEffect(() => {
-    if (needsBankSync) void navigate({to: PLAN_PATH, replace: true});
-  }, [navigate, needsBankSync]);
+  const openConnect = useCallback(() => {
+    setBankSearch(NO_SEARCH);
+    go({step: 'find'});
+  }, [go]);
 
   const answer = useCallback(
     (ask: AddDataAsk) => {
@@ -176,7 +165,7 @@ export function AddDataSteps({
   );
   useImperativeHandle(ref, () => ({answer}), [answer]);
 
-  if (!search || needsBankSync) return null;
+  if (!search) return null;
 
   const originName = from ? placeName(from.href) : 'Home';
   const importInstead = importOn ? () => openNew({startsOver: true}) : undefined;
@@ -208,6 +197,8 @@ export function AddDataSteps({
           onOpen={(summary) => show({kind: 'summary', summary})}
         />
       );
+    if (!bankSync && BANK_SYNC_STEPS.includes(search.step))
+      return <NoBankSync onImport={importInstead} awaitsImportAnswer={awaitsImportAnswer} />;
     if (search.step === 'connect' && bank)
       return <ConfirmConnect bank={bank} onContinue={() => void connect(bank)} {...starting} />;
     if (search.step === 'find' || search.step === 'connect')

@@ -144,3 +144,26 @@ export function NotConnected({
     />
   );
 }
+
+export function NoBankSync({
+  onImport,
+  awaitsImportAnswer,
+}: {
+  onImport?: () => void;
+  awaitsImportAnswer: boolean;
+}) {
+  return (
+    <StepPage
+      kicker='Connect a bank'
+      title="Bank sync isn't available yet"
+      intro='You can import statement files until then.'
+      foot={
+        (onImport || awaitsImportAnswer) && (
+          <Button onClick={onImport} className={onImport ? undefined : 'invisible'}>
+            Import a statement file
+          </Button>
+        )
+      }
+    />
+  );
+}
