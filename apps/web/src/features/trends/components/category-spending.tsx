@@ -8,13 +8,14 @@ import {LoadingBars} from '@/components/charts/bars-frame';
 import type {BarsLook, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
 import {TextLink} from '@/components/core/button';
-import {FigureRoom, MoneyWords} from '@/components/core/figure';
+import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
 import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
+import {useShownEntry} from '@/hooks/use-shown-entry';
 import {dayLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 
@@ -41,20 +42,14 @@ function Head({
   children: ReactNode;
 }) {
   return (
-    <dl>
-      <div>
-        <dt className='flex flex-wrap items-center justify-between gap-x-4'>
-          <span className={LINE}>{label}</span>
-          {aside}
-        </dt>
-        <dd>
-          <FigureRoom longest={{text: ''}} className='min-h-total content-center'>
-            {total}
-          </FigureRoom>
-        </dd>
+    <>
+      <div className='flex flex-wrap items-center justify-between gap-x-4'>
+        <p className={LINE}>{label}</p>
+        {aside}
       </div>
-      <div className={LINE}>{children}</div>
-    </dl>
+      <p className='@container min-h-total content-center'>{total}</p>
+      <p className={LINE}>{children}</p>
+    </>
   );
 }
 
@@ -104,7 +99,11 @@ export function CategorySpending({
   drill: TransactionsSearch;
 }) {
   const linkFrom = useOpenerLinks(PART);
-  const [picked, setPicked] = useState<number | null>(null);
+  const {opener} = useShownEntry();
+  const [picked, setPicked] = useState<number | null>(() => {
+    const left = bars.findIndex(({key}) => opener?.part === PART && opener.name === key);
+    return left < 0 ? null : left;
+  });
   const {baseCurrency, scope} = months;
   const currency = baseCurrency ?? 'EUR';
   const uncounted = useUncountedInCategory(drill, isPartUncounted) ?? 0;
@@ -151,11 +150,11 @@ export function CategorySpending({
         total={<Total amount={total / 100} currency={currency} />}
       >
         {average !== null && (
-          <span className='flex flex-wrap gap-x-1'>
-            <dt>{AVERAGE}</dt>
-            <dd className='font-semibold text-ink'>
+          <span>
+            {AVERAGE}{' '}
+            <span className='font-semibold text-ink'>
               <MoneyWords size='delta'>{centsMoney(average, currency)}</MoneyWords>
-            </dd>
+            </span>
           </span>
         )}
       </Head>

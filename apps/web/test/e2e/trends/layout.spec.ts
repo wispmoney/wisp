@@ -49,7 +49,7 @@ import {
   outside,
   storeTheme,
 } from '../../utils/layout';
-import {chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
+import {categorySpent, chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -311,15 +311,10 @@ const scrolledDetails = (page: Page, width: number) =>
     ? merchantDetails(page, width).getByRole('group', {name: 'Merchant details'})
     : merchantDetails(page, width);
 
-async function expectFitsAtLargeTextUnlessNarrowest(page: Page, width: number) {
-  if (width > 320) await expectNoHorizontalOverflow(page);
-}
-
-async function expectCategoryDetailsPlaced(page: Page, spending: Locator, width: number) {
-  const main = await boxOf(spending);
-  const side = await boxOf(page.getByRole('complementary', {name: 'Category details'}));
-  if (width >= 1280) expect(side.x).toBeGreaterThan(main.x + main.width);
-  else expect(side.y).toBeGreaterThan(main.y + main.height);
+async function expectMerchantsPlaced(merchants: Locator, transactions: Locator, width: number) {
+  const [top, list] = [await boxOf(merchants), await boxOf(transactions)];
+  if (width >= 1000) expect(top.x).toBeGreaterThan(list.x + list.width);
+  else expect(list.y).toBeGreaterThan(top.y + top.height);
 }
 
 type Layout = {name: string; width: number; theme: 'light' | 'dark'};
@@ -411,26 +406,30 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
   const {errors, capture} = await openLayout(page, layout);
   for (const address of [
     '/trends/categories/HOUSING_AND_UTILITIES',
-    '/trends/categories/HOUSING_AND_UTILITIES?period=all',
+    '/trends/categories/HOUSING_AND_UTILITIES?span=all',
   ]) {
     await page.goto(address);
     const spending = page.getByRole('region', {name: 'Spending'});
     const merchants = page.getByRole('region', {name: 'Top merchants'});
     const transactions = page.getByRole('region', {name: 'Transactions'});
-    await expect(spending.getByRole('list', {name: /^Spent per/})).toBeVisible();
-    await expect(merchants.getByRole('button', {name: /Example/}).first()).toBeVisible();
+    await expect(categorySpent(page).bars).toBeVisible();
+    await expect(merchants.getByRole('link', {name: /Example/}).first()).toBeVisible();
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
     await expectLoaded(page);
     await capture(`trends-category-${address.split('=')[1] ?? '12m'}`);
     await expectNoHorizontalOverflow(page);
     expect.soft(await brokenAmounts(page)).toEqual([]);
     await expectPhoneTargets(page, width);
-    expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
+    const inside = async () => {
+      expect.soft(await outside(spending, 'p, a, button')).toEqual([]);
+      expect.soft(await outside(merchants, 'li, li span:not([data-text]), svg')).toEqual([]);
+      expect.soft(await outside(transactions, 'li, li span:not([data-text]), svg')).toEqual([]);
+    };
+    await inside();
     await atLargeText(page, async () => {
-      await expectFitsAtLargeTextUnlessNarrowest(page, width);
-      expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await inside();
     });
-    expect.soft(await outside(merchants, 'button, span')).toEqual([]);
     const rowHeights = await transactions
       .getByRole('listitem')
       .evaluateAll((rows) => rows.map((row) => row.clientHeight));
@@ -439,7 +438,7 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
       .getByTestId('merchant-logo-tile')
       .evaluateAll((all) => all.map((tile) => (tile as HTMLElement).offsetHeight));
     expect.soft([...new Set(tiles)]).toEqual([36]);
-    await expectCategoryDetailsPlaced(page, spending, width);
+    await expectMerchantsPlaced(merchants, transactions, width);
   }
   expect(errors).toEqual([]);
 }

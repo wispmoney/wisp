@@ -110,7 +110,8 @@ export function CategoryReport({
   });
   const failed = months ? undefined : (failure ?? paceFailure);
   const through = months?.scope.through;
-  const range = months && through ? {from: period.start, to: through} : undefined;
+  const figures = months && categoryFigures(months, category, period, calendar);
+  const range = figures && through ? {from: figures.from, to: through} : undefined;
   const merchants = useCategoryMerchants(today, accounts, category, range);
   const merchantsFailure = useHeldFailure(merchants.read, {
     scope: round,
@@ -133,7 +134,6 @@ export function CategoryReport({
     router.history.back();
   };
 
-  const figures = months && categoryFigures(months, category, period, calendar);
   const firstDate = pace?.firstDate ?? (failed && today);
   const choices = firstDate ? periodChoices(period, firstDate, calendar) : undefined;
   const drill = range && {

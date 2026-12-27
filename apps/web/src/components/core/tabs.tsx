@@ -9,12 +9,21 @@ type TabsProps = {
   value: string;
   onValueChange: (value: string) => void;
   wraps?: boolean;
-  scrolls?: boolean;
   items: ({value: string; label: string; alert?: string} & {[data: `data-${string}`]: string})[];
   children?: ReactNode;
 };
 
-export function Tabs({label, value, onValueChange, wraps, scrolls, items, children}: TabsProps) {
+export const Tabs = (props: TabsProps) => <TabRow {...props} />;
+
+function TabRow({
+  label,
+  value,
+  onValueChange,
+  wraps,
+  scrolls,
+  items,
+  children,
+}: TabsProps & {scrolls?: boolean}) {
   const pairsUp = !wraps && !scrolls && items.length === 4;
   return (
     <BaseTabs.Root
@@ -60,12 +69,12 @@ export function Tabs({label, value, onValueChange, wraps, scrolls, items, childr
   );
 }
 
-export function TabStrip(props: Omit<TabsProps, 'wraps' | 'scrolls' | 'children'>) {
+export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
   const strip = useRef<HTMLDivElement>(null);
   const {value, items} = props;
   useLayoutEffect(() => {
     const area = strip.current!;
-    const chosen = area.querySelector(':scope [data-active][role=tab]');
+    const chosen = area.querySelector('[role=tab][aria-selected=true]');
     if (!chosen) return;
     const [tab, room] = [chosen, area].map((one) => one.getBoundingClientRect());
     area.scrollLeft += tab.left + tab.width / 2 - (room.left + room.width / 2);
@@ -75,7 +84,7 @@ export function TabStrip(props: Omit<TabsProps, 'wraps' | 'scrolls' | 'children'
       ref={strip}
       className='[scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge'
     >
-      <Tabs scrolls {...props} />
+      <TabRow scrolls {...props} />
     </div>
   );
 }

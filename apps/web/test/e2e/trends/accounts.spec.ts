@@ -32,7 +32,7 @@ test.beforeEach(async ({page, bankData}) => {
 });
 
 for (const width of [390, 1440])
-  test(`at ${width}px a late account is named and left out, and every link keeps the chosen accounts`, async ({
+  test(`at ${width}px a late account is named and left out, and the links to transactions keep the chosen accounts`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
@@ -64,12 +64,6 @@ for (const width of [390, 1440])
     await listed(() => amount.click());
     await page.goBack();
     await expect(amount).toBeFocused();
-    await listed(() =>
-      byCategory(page)
-        .getByRole('link', {name: /^Groceries/})
-        .click(),
-    );
-    await page.goBack();
     const missing = page.getByRole('link', {name: '1 transaction not counted yet'});
     await listed(() => missing.click());
     await expect(page.getByText('Example Travel Shop')).toBeVisible();

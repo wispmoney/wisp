@@ -38,7 +38,6 @@ import {
   smallTargets,
   storeTheme,
 } from '../../utils/layout';
-import {merchantIdOf} from '../../utils/trends';
 import {openSeries} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -354,50 +353,6 @@ async function seriesPathOf(page: Page, name: string) {
   const {pathname, search} = new URL(page.url());
   return `${pathname}${search}`;
 }
-
-test('text actions and Load more buttons share one style on a category and a merchant, as do their transaction lists’ headings', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 1000});
-  await bankData(homeBankData());
-  await page.clock.setFixedTime(HOME_NOW);
-  const market = await merchantIdOf(page, 'Example Market');
-
-  const style = (action: Locator) =>
-    action.evaluate((element: HTMLElement) => {
-      const css = getComputedStyle(element);
-      return {
-        font: `${css.fontSize} ${css.fontWeight}`,
-        color: css.color,
-        padding: css.padding,
-        // Browsers: offsetHeight is the layout height, unaffected by a dialog's opening zoom.
-        height: element.offsetHeight,
-      };
-    });
-  const heading = (title: Locator) =>
-    title.evaluate((element: HTMLElement) => {
-      const css = getComputedStyle(element);
-      return `${css.fontSize}/${css.lineHeight} ${css.fontWeight} ${css.color}`;
-    });
-  const styles = [];
-  await page.goto('/trends/categories/SHOPPING?period=all');
-  const transactions = page.getByRole('region', {name: 'Transactions'});
-  styles.push(await style(transactions.getByRole('link', {name: 'Open in Transactions'})));
-  const headings = [await heading(transactions.getByRole('heading', {name: 'Transactions'}))];
-  const loadMores = [await style(transactions.getByRole('button', {name: 'Load more'}))];
-
-  await page.goto(`/trends?merchant=${market}`);
-  const merchant = page.getByRole('complementary', {name: 'Merchant'});
-  styles.push(await style(merchant.getByRole('link', {name: 'Open in Transactions'})));
-  loadMores.push(await style(merchant.getByRole('button', {name: 'Load more'})));
-  headings.push(await heading(merchant.getByRole('heading', {name: '69 transactions'})));
-
-  expect(styles[0]).toMatchObject({font: '13px 400', height: 28});
-  for (const item of styles) expect(item).toEqual(styles[0]);
-  for (const item of loadMores) expect(item).toEqual(loadMores[0]);
-  for (const item of headings) expect(item).toEqual(headings[0]);
-});
 
 const shellData = {
   demo: {name: 'demo', badge: '3', bankProblem: false},

@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUp,
   CalendarDays,
@@ -1138,6 +1139,15 @@ export function Catalogue() {
                 />
               ))}
             </div>
+          </Specimen>
+          <Specimen state='Link, on its own fill'>
+            <IconLink
+              data-sample='icon-link-soft'
+              variant='soft'
+              to='/'
+              label='Back to Trends'
+              icon={<ArrowLeft />}
+            />
           </Specimen>
           <Specimen state='Link, with a mark'>
             <IconLink

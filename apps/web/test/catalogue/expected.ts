@@ -831,6 +831,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36, borderRadius: '8px'},
       ...paint('color', INK),
     },
+    {sample: 'icon-link-soft', both: {width: 36, height: 36}, ...paint('backgroundColor', SURFACE)},
     {sample: 'icon-link-hover', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
     {
       sample: 'icon-link-focus',
@@ -2279,6 +2280,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 240, height: 94},
       wide: {height: 78},
     },
+    {sample: 'tabs-strip', part: ':scope > div', both: {height: 50}, wide: {height: 42}},
     {
       sample: 'tabs-wrap',
       part: '[role="tablist"]',

@@ -296,7 +296,7 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         await storeTheme(page, theme);
         await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
         const images = watchLogoImages(page);
-        await page.goto('/trends/categories/GROCERIES?period=2026-09');
+        await page.goto('/trends/categories/GROCERIES?period=2026-09-01');
         await expectTheme(page, theme);
         const categoryUrl = page.url();
         await page
@@ -503,7 +503,7 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         await storeTheme(page, theme);
         await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
         const images = watchLogoImages(page);
-        await page.goto('/trends/categories/GROCERIES?period=2026-09');
+        await page.goto('/trends/categories/GROCERIES?period=2026-09-01');
         await expectTheme(page, theme);
         const recent = page.getByRole('region', {name: 'Transactions'});
         const recentRow = (title: string) =>
