@@ -23,7 +23,7 @@ import type {CategorySearch} from '../types/trends-search';
 import {type CategoryBar, type CategoryFigures, mayHaveBars} from '../utils/category-figures';
 import type {CategoryPeriod} from '../utils/category-periods';
 import {PART} from './report-frame';
-import {UncountedLink} from './uncounted-note';
+import {NoteBesideLabel, UncountedLink} from './uncounted-note';
 
 const LINE = 'flex min-h-link items-center font-text text-delta text-ink-quiet tabular-nums';
 const SERIES: BarsLook['series'] = [{label: 'Spent', tone: 'out'}];
@@ -32,20 +32,21 @@ const BAR_BONES = 12;
 
 function Head({
   label,
-  aside,
+  note,
   total,
   children,
 }: {
   label: ReactNode;
-  aside?: ReactNode;
+  note?: ReactNode;
   total: ReactNode;
   children: ReactNode;
 }) {
+  const wide = useWide();
   return (
     <>
       <div className='flex items-center justify-between gap-x-4'>
         <p className={LINE}>{label}</p>
-        {aside}
+        {wide && <NoteBesideLabel>{note}</NoteBesideLabel>}
       </div>
       <p className='@container min-h-total content-center'>{total}</p>
       <p className={LINE}>{children}</p>
@@ -108,7 +109,6 @@ export function CategorySpending({
   });
   const {baseCurrency, scope} = months;
   const currency = baseCurrency ?? 'EUR';
-  const wide = useWide();
   const isPart = period.end >= today || scope.through! < period.end;
   const {accounts, compare} = search;
   const linkOf = ({period: {query}}: CategoryBar): PageLink => {
@@ -134,7 +134,9 @@ export function CategorySpending({
     <>
       <Head
         label={isPart ? `Spent so far, to ${dayLabel(scope.through!)}` : 'Spent'}
-        aside={wide && <UncountedLink missing={uncounted} search={drill} part={PART} />}
+        note={
+          <UncountedLink count={uncounted} currency={baseCurrency} search={drill} part={PART} />
+        }
         total={<Total amount={total / 100} currency={currency} />}
       >
         {average !== null && (

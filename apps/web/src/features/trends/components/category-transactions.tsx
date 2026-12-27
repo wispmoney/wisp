@@ -47,12 +47,14 @@ export function CategoryTransactions({
   filters,
   hasUncounted,
   uncounted,
+  baseCurrency,
   today,
 }: {
   category: BankTransactionCategoryFilterValue;
   filters: TransactionsSearch;
   hasUncounted: boolean;
   uncounted: number;
+  baseCurrency: string | null;
   today: string;
 }) {
   const wide = useWide();
@@ -131,7 +133,13 @@ export function CategoryTransactions({
     >
       {rows()}
       {!wide && (pages.data ?? failure) && (
-        <UncountedLink missing={uncounted} search={filters} part={PART} />
+        <UncountedLink
+          endsList
+          count={uncounted}
+          currency={baseCurrency}
+          search={filters}
+          part={PART}
+        />
       )}
     </ListSection>
   );

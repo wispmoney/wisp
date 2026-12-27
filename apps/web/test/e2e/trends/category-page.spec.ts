@@ -227,7 +227,7 @@ test('the chosen accounts come along from Trends, and transactions without an ex
 
   await page.goto(`/trends/categories/SHOPPING?span=month&${chosen}`);
   await expect(page.getByText('No Shopping transactions counted in this period.')).toBeVisible();
-  const missing = page.getByRole('link', {name: '1 transaction not counted yet'});
+  const missing = page.getByRole('link', {name: "1 transaction isn't included in EUR totals"});
   await missing.click();
   await expect(page.getByText('Example Travel Shop')).toBeVisible();
   await page.goBack();

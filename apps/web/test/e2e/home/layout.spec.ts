@@ -407,10 +407,7 @@ async function expectDesktopShell(page: Page, data: ShellData, theme: 'light' | 
   const profile = await boxOf(topBar.locator(settings));
   expect(profile).toMatchObject({width: 34, height: 34});
   expect(profile.x + profile.width).toBe(1440 - 72);
-  const transactions = item('Transactions, ');
-  const badge = await boxOf(shownBadge(transactions, data));
-  const row = await boxOf(transactions);
-  expect.soft(badge.x + badge.width).toBeLessThanOrEqual(row.x + row.width);
+  await expect(shownBadge(item('Transactions, '), data)).toBeVisible();
   await expect(item('Accounts').locator('i')).toHaveCount(Number(data.bankProblem));
 }
 

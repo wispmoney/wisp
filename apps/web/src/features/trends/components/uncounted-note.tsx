@@ -1,44 +1,63 @@
-import {TextLink} from '@/components/core/button';
+import type {ReactNode} from 'react';
+
+import {HoldRoom} from '@/components/core/hold-room';
+import {MissingAmounts, MissingAmountsAtEnd} from '@/features/banking/components/missing-amounts';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {type TransactionsSearch, chosenAccounts} from '@/features/banking/utils/spending-days';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import {missingAmountsLabel} from '@/utils/currency-names';
 
 import type {ReportFigures} from './report-frame';
 
+const LONGEST_NOTE = missingAmountsLabel(888, 'MWK');
+
+export const NoteBesideLabel = ({children}: {children: ReactNode}) => (
+  <div className='flex items-center text-right font-text text-meta'>
+    <HoldRoom as='text' room={[LONGEST_NOTE]}>
+      {children}
+    </HoldRoom>
+  </div>
+);
+
 export function UncountedLink({
-  missing,
+  count,
+  currency,
   search,
   part,
+  endsList = false,
 }: {
-  missing: number;
+  count: number;
+  currency: string | null;
   search: TransactionsSearch;
   part: string;
+  endsList?: boolean;
 }) {
   const linkFrom = useOpenerLinks(part);
-  if (missing === 0) return null;
+  const Note = endsList ? MissingAmountsAtEnd : MissingAmounts;
   return (
-    <div className='flex min-h-link items-center font-text text-delta text-ink-quiet'>
-      <TextLink
-        look='quiet'
-        {...linkFrom('missing', {to: '/transactions', search: {...search, baseAmount: 'MISSING'}})}
-      >
-        {missing === 1
-          ? '1 transaction not counted yet'
-          : `${missing.toLocaleString()} transactions not counted yet`}
-      </TextLink>
-    </div>
+    <Note
+      {...{count, currency}}
+      {...linkFrom('missing', {to: '/transactions', search: {...search, baseAmount: 'MISSING'}})}
+    />
   );
 }
 
 export function UncountedNote({
   figures: {pace, choice},
-  part,
+  ...place
 }: {
   figures: Pick<ReportFigures, 'pace' | 'choice'>;
   part: string;
+  endsList?: boolean;
 }) {
   const through = pace?.scope.through;
   if (!pace || !through) return null;
-  const search = {...periodDrill(pace.start, through), ...chosenAccounts(pace, choice.accounts)};
-  return <UncountedLink missing={pace.excluded.missingBaseAmount} {...{search, part}} />;
+  return (
+    <UncountedLink
+      count={pace.excluded.missingBaseAmount}
+      currency={pace.baseCurrency}
+      search={{...periodDrill(pace.start, through), ...chosenAccounts(pace, choice.accounts)}}
+      {...place}
+    />
+  );
 }

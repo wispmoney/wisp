@@ -299,7 +299,7 @@ test('Back from every link on the page returns to the picked day, and a day put 
   await expect(label).toHaveText('Spent, to 1 Mar');
   for (const link of [
     rows(page).filter({hasText: 'Groceries'}).getByRole('link'),
-    page.getByRole('link', {name: '1 transaction not counted yet'}),
+    page.getByRole('link', {name: "1 transaction isn't included in EUR totals"}),
     page.getByRole('link', {name: 'Every transaction in March'}),
   ]) {
     await link.click();
@@ -454,6 +454,10 @@ test('files imported without a balance keep every month and year of their transa
   await previous.click();
   await expect(page).toHaveURL('/trends?period=2024-12-01');
   await expect(previous).toBeDisabled();
+  await showTab(page, 'Balance').click();
+  await expect(page.getByRole('region', {name: 'Balance in December 2024'})).toContainText(
+    'No balance for December 2024 yet',
+  );
 
   await page.goto('/trends/categories/GROCERIES?interval=year&period=2025-01-01');
   await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText('2025');

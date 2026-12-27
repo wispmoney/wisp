@@ -50,6 +50,7 @@ type PeriodReadingProps = {
   above?: (picked: ReadingDay | null) => ReactNode;
   figuresAtRest?: ReactNode;
   figureRoom?: ReactNode;
+  reasonRoom?: string[];
   hasNoChart?: boolean;
   inFigurePlace?: (day: ReadingDay) => ReactNode;
   delta: (day: ReadingDay | undefined) => ReactNode;
@@ -78,6 +79,7 @@ export function PeriodReading({
   above,
   figuresAtRest,
   figureRoom,
+  reasonRoom = [],
   hasNoChart = false,
   inFigurePlace,
   delta,
@@ -130,6 +132,7 @@ export function PeriodReading({
         picked={picked !== null}
         figuresAtRest={figuresAtRest}
         figureRoom={figureRoom}
+        reasonRoom={reasonRoom}
         inFigurePlace={day && inFigurePlace?.(day)}
         link={day?.known && links?.through ? toRows('figure', links.through) : undefined}
         onReset={pickedDay.reset}
@@ -265,6 +268,7 @@ function ReadingFigure({
   picked,
   figuresAtRest,
   figureRoom,
+  reasonRoom,
   inFigurePlace,
   link,
   onReset,
@@ -278,6 +282,7 @@ function ReadingFigure({
   picked: boolean;
   figuresAtRest: ReactNode;
   figureRoom: ReactNode;
+  reasonRoom: string[];
   inFigurePlace: ReactNode;
   link: OpenerLink | undefined;
   onReset: () => void;
@@ -293,10 +298,7 @@ function ReadingFigure({
     />
   );
   const figure = () => {
-    if (inFigurePlace)
-      return (
-        <span className='font-text text-detail text-pretty text-ink-quiet'>{inFigurePlace}</span>
-      );
+    if (inFigurePlace) return <Reason>{inFigurePlace}</Reason>;
     if (link && day && currency && words.figure)
       return (
         <Link
@@ -322,12 +324,10 @@ function ReadingFigure({
     );
   };
   const isAtRest = Boolean(figuresAtRest) && !picked && !isLoading;
-  const line = isAtRest ? (
-    <div className='grid min-h-total items-end'>{figuresAtRest}</div>
-  ) : (
+  const besideReset = (content: ReactNode) => (
     <div className='flex items-center gap-x-reading-gap'>
       <div className='@container min-h-total min-w-0 flex-1 content-center [--figure-beside:--spacing(7)]'>
-        {figure()}
+        {content}
       </div>
       <Button
         variant='text'
@@ -338,9 +338,19 @@ function ReadingFigure({
       </Button>
     </div>
   );
+  const line = isAtRest ? (
+    <div className='grid min-h-total items-end'>{figuresAtRest}</div>
+  ) : (
+    besideReset(figure())
+  );
+  const room = [figureRoom, ...reasonRoom.map((words) => besideReset(<Reason>{words}</Reason>))];
   return (
     <div className={cn('grid min-h-reading', isAtRest ? 'items-end' : 'items-center')}>
-      {figureRoom ? <HoldRoom room={[figureRoom]}>{line}</HoldRoom> : line}
+      <HoldRoom room={room}>{line}</HoldRoom>
     </div>
   );
 }
+
+const Reason = ({children}: {children: ReactNode}) => (
+  <span className='font-text text-detail text-pretty text-ink-quiet'>{children}</span>
+);

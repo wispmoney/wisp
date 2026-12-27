@@ -72,7 +72,7 @@ export function DocumentLayout({
           <div className='max-wide:hidden'>
             <nav
               aria-label={CONTENTS}
-              className='flex flex-col not-short:sticky not-short:top-0 not-short:-my-6 not-short:max-h-below-chrome not-short:py-6'
+              className='flex flex-col not-short:sticky not-short:top-0 not-short:-my-page-top not-short:max-h-below-chrome not-short:py-page-top'
             >
               <p className='text-group text-ink-quiet'>{CONTENTS}</p>
               <ScrollArea

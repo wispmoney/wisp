@@ -189,6 +189,7 @@ export function CategoryReport({
           filters={drill}
           hasUncounted={hasUncounted}
           uncounted={uncounted}
+          baseCurrency={months!.baseCurrency}
           today={today}
         />
       </>
