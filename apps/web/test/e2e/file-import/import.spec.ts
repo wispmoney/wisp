@@ -26,10 +26,18 @@ import {
 import {nextFrames} from '../../utils/bank-refresh';
 import {runClock} from '../../utils/clock';
 import {sentForm} from '../../utils/file-import';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  cellStarts,
+  expectLoaded,
+  layoutShifts,
+  setTextSize,
+} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   camt053,
+  daysAgo,
   importStatements,
   statementFile,
   watchImportPosts,
@@ -343,6 +351,44 @@ test.describe('importing statement files', () => {
     await files.open();
     await expect(files.sheet.getByText('Drop statement files here')).toBeVisible();
     await expect(files.sheet.getByRole('note', {name: 'What Wisp sends to the AI'})).toHaveCount(0);
+  });
+
+  test('after a first import in francs, Home opened without a reload keeps the columns its grey rows had', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await setTextSize(page, '150%');
+    await page.setViewportSize({width: 1000, height: 900});
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([
+      statementFile(
+        'statement-francs.xml',
+        camt053({
+          currency: 'CHF',
+          entries: [{amount: '-1234.00', day: daysAgo(0), info: 'Example Market'}],
+        }),
+      ),
+    ]);
+    await files.confirm();
+    await files.done.click();
+    await expect(files.sheet).toBeHidden();
+
+    const release = await holdRequests(page, '**/bank-transactions?**');
+    try {
+      await sidebar(page).link('Home').click();
+      const grey = page.locator('[data-bones="latest"] [data-bone-row] > div').first();
+      await expect(grey).toBeVisible();
+      const waiting = await cellStarts(grey);
+      release();
+      const row = page.locator('[data-transaction-row]').first();
+      await expect(row).toBeVisible();
+      await expectLoaded(page.getByRole('main'));
+      expect(layoutShifts(waiting, await cellStarts(row))).toEqual([]);
+    } finally {
+      release();
+    }
   });
 
   test('says when everything in the files was already there', async ({

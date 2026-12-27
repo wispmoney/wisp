@@ -10,6 +10,7 @@ import {
   setTextSize,
 } from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
+import {SAVED_DATA_KEY} from '../../utils/saved-data';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -157,7 +158,7 @@ for (const {screen, address, grey, visit, before} of [
       await page.goto(earlier);
       await expect(row).toBeVisible();
       await expectLoaded(main);
-      await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+      await page.evaluate((key) => localStorage.removeItem(key), SAVED_DATA_KEY);
     }
     const payments = await holdRequests(page, '**/bank-transactions?**');
     const currency = await holdRequests(page, '**/reporting-currency');
