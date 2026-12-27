@@ -1594,6 +1594,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'filters-open',
+      part: 'footer',
+      both: {paddingBottom: 8},
+      wide: {paddingBottom: 2},
+    },
+    {
+      sample: SHEET,
+      opener: 'filters-open',
       part: 'footer button:last-child',
       both: {height: 48},
       wide: {height: 40},
@@ -2557,7 +2564,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'bar',
-      part: 'button:nth-of-type(2)',
+      part: '[role=status] + div > button',
       both: {height: 44, fontSize: 14.08, fontWeight: '550'},
       ...paint('color', ACTION),
     },
@@ -2570,13 +2577,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'bar-unconfirmed',
-      part: '[role=group] > div:last-child > div:last-child > button',
+      part: '[role=group] > div:last-child > div:last-child > button:nth-child(2)',
       both: {height: 44, fontSize: 14.08},
       ...paint('color', INK),
     },
     {
       sample: 'bar-offline',
-      part: '[role=group] > div:last-child > div:last-child > button',
+      part: '[role=group] > div:last-child > div:last-child > button:nth-child(2)',
       both: {height: 44, fontSize: 14.08},
       ...paint('color', INK_QUIET),
     },
@@ -3541,6 +3548,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
     {sample: 'chip', part: 'button', both: {paddingLeft: 14, paddingTop: 6}},
+    {sample: 'chip-line', part: '.chip-line', both: {height: 48}, wide: {height: 136}},
     {
       sample: 'chip-focus',
       part: 'button:first-child::after',

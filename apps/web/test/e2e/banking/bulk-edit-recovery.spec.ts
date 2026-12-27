@@ -56,6 +56,7 @@ const CATEGORY = {
   url: '**/bank-transactions/bulk-category',
   choose: (bulk: Bulk) => bulk.chooseCategory('Groceries'),
   saved: '2 transactions changed to Groceries',
+  unconfirmed: ['Check again', 'Tag', 'Leave out'],
   staying: 2,
 };
 const TAG = {
@@ -64,6 +65,7 @@ const TAG = {
   url: '**/bank-transactions/bulk-tag',
   choose: (bulk: Bulk) => bulk.chooseTag('Example trip'),
   saved: '2 transactions tagged with Example trip',
+  unconfirmed: ['Category', 'Check again', 'Leave out'],
   staying: 4,
 };
 const TOTALS = {
@@ -72,6 +74,7 @@ const TOTALS = {
   url: '**/bank-transactions/bulk-left-out-of-totals',
   choose: (bulk: Bulk) => bulk.totals.click(),
   saved: '2 transactions left out of totals',
+  unconfirmed: ['Category', 'Tag', 'Check again'],
   staying: 2,
 };
 const CHANGES = [CATEGORY, TAG, TOTALS];
@@ -150,9 +153,13 @@ for (const {device, use} of [
         const before = await boxOf(bulk.bar);
         await readListAgain(page);
         await expect(transactionList(page).rows).toHaveCount(change.staying);
-        await expect(bulk.count).toHaveText('2 selected');
+        await expect(bulk.count).toHaveText('2 not confirmed');
         await expect(bulk.all).toHaveCount(0);
-        await expect(bulk.category).toHaveCount(0);
+        for (const [index, name] of change.unconfirmed.entries()) {
+          const action = bulk.actions.nth(index);
+          await expect(action).toHaveAccessibleName(name);
+          await expect(action).toBeEnabled({enabled: name === 'Check again'});
+        }
         await expect(messages(page)).toHaveText(UNCONFIRMED);
         expect(await countAfterToasts(page, messages(page))).toBe(1);
 
@@ -160,7 +167,7 @@ for (const {device, use} of [
         try {
           await bulk.checkAgain.click();
           await expect(bulk.bar.getByRole('button', {name: 'Checking…'})).toBeVisible();
-          await expect(bulk.count).toHaveText('2 selected');
+          await expect(bulk.count).toHaveText('2 not confirmed');
           expect(layoutShifts(before, await boxOf(bulk.bar))).toEqual([]);
           await expect.poll(() => release.held.length).toBe(1);
           expect(release.held[0].postDataJSON()).toEqual(lost[0].postDataJSON());
@@ -327,15 +334,23 @@ test.describe('failures', () => {
     page,
     bankData,
   }) => {
-    const bulk = await chooseForTwo(page, bankData, TOTALS);
-    const release = await holdRequests(page, TOTALS.url, {
+    await page.setViewportSize({width: 320, height: 700});
+    const bulk = await chooseForTwo(page, bankData, TAG);
+    const actionPlaces = async () => Promise.all((await bulk.actions.all()).map(boxOf));
+    await bulk.closeSheet();
+    const places = await actionPlaces();
+    await TAG.choose(bulk);
+    const release = await holdRequests(page, TAG.url, {
       then: (route) => fulfillError(route, 422),
     });
     try {
       await bulk.save.click();
       await page.keyboard.press('Escape');
       await expect(bulk.sheet).toHaveCount(0);
-      await expect(bulk.bar.getByRole('button', {name: 'Saving…'})).toBeVisible();
+      await expect(bulk.state).toHaveAccessibleName('Saving…');
+      expect(layoutShifts(places, await actionPlaces())).toEqual([]);
+      await expect(bulk.category).toBeDisabled();
+      await expect(bulk.totals).toBeDisabled();
       await expect(bulk.cancel).toBeDisabled();
     } finally {
       release();
@@ -691,7 +706,7 @@ test.describe('failures', () => {
 test.describe('keyboard focus when the sheet closes during a save', () => {
   test.use(DESKTOP);
 
-  test('goes to the bar’s state while saving, stays there when it can’t be confirmed, also offline, and to the action after a refusal', async ({
+  test('goes to the pressed action while saving, stays there when it can’t be confirmed, also offline, and to the action after a refusal', async ({
     page,
     bankData,
   }) => {
@@ -714,7 +729,9 @@ test.describe('keyboard focus when the sheet closes during a save', () => {
     } finally {
       saving();
     }
-    await expect(bulk.state).toHaveAccessibleName('Offline · Connect to check');
+    await expect(bulk.count).toHaveText('Offline · Connect to check');
+    await expect(bulk.state).toHaveAccessibleName('Check again');
+    await expect(bulk.state).toHaveAttribute('aria-disabled', 'true');
     await expect(bulk.state).toBeFocused();
     await errorReply(page, TOTALS.url, REFUSED);
     reachable = true;
