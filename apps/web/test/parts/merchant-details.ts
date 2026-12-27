@@ -1,42 +1,44 @@
 import type {Locator, Page} from '@playwright/test';
 
 export function merchantDetails(root: Locator) {
-  const header = root.locator('header').first();
-  const overTime = root.getByRole('region', {name: 'Spending over time'});
-  const statementNames = root.getByRole('region', {name: 'Names on your statements'});
-  const transactions = root.getByRole('region', {name: 'Transactions'});
+  const identity = root
+    .getByRole('group')
+    .filter({has: root.page().getByRole('heading', {level: 3})})
+    .last();
+  const facts = root.locator('[data-facts]');
+  const overTime = root.getByRole('region', {name: 'Over time', exact: true});
+  const transactions = root.getByRole('region', {name: 'Transactions', exact: true});
+  const items = transactions.getByRole('list', {name: /^Transactions with /}).getByRole('listitem');
   return {
     root,
-    kind: header.getByText('Merchant', {exact: true}),
+    kind: root.getByRole('heading', {name: 'Merchant', exact: true}),
     name: (name: string) => root.getByRole('heading', {name, exact: true}),
-    total: header.getByRole('paragraph').nth(1),
-    caption: header.getByRole('paragraph').nth(2),
-    facts: root.getByRole('term').locator('..'),
-    factLabels: root.getByRole('term'),
-    factValues: root.getByRole('definition'),
-    statementNames,
-    foldNames: statementNames.getByRole('button', {name: / names on your statements$/}),
-    names: statementNames.getByRole('listitem'),
+    identity,
+    total: identity.getByRole('paragraph'),
+    figure: identity.getByRole('paragraph').locator(':scope > *'),
+    caption: identity.getByText(/^(Spent|Received|Refunded|Not in totals|No data)\b/),
+    facts: facts.locator('dl'),
+    factLabels: facts.getByRole('term'),
+    factValues: facts.getByRole('definition'),
+    foldNames: root.getByRole('button', {name: / names on your statements$/}),
+    names: root.getByRole('list', {name: 'Names on your statements'}).getByRole('listitem'),
     overTime,
-    interval: overTime.getByRole('radiogroup', {name: 'Group spending by'}),
-    readout: overTime
-      .getByRole('heading', {name: 'Over time', exact: true})
-      .locator('xpath=following-sibling::div[1]/p'),
+    interval: (name: 'Week' | 'Month' | 'Year') => overTime.getByRole('tab', {name}),
+    chart: overTime.getByRole('slider'),
+    bars: overTime.locator('[data-bar]'),
+    reading: overTime.locator('[data-chart-reading] p'),
+    showTransactions: overTime.getByRole('link', {name: /^Show transactions/}),
+    openTable: overTime.getByRole('button', {name: /^(Week by week|Month by month|Year by year)$/}),
+    table: root.getByRole('table'),
     transactions,
-    transactionCount: transactions.getByRole('heading', {level: 3}),
-    items: transactions.getByRole('list').getByRole('listitem'),
-    rows: transactions.getByRole('list').getByRole('listitem').getByRole('link'),
-    loadMore: transactions.getByRole('button', {name: 'Load more'}),
-    openInTransactions: transactions.getByRole('link', {name: 'Open in Transactions'}),
-    back: root.getByRole('button', {name: /^Back to /}),
-    close: root.getByRole('button', {name: 'Close merchant'}),
+    all: transactions.getByRole('link', {name: /^All [\d,]+$/}),
+    items,
+    rows: items.getByRole('link'),
+    ids: () =>
+      items.evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.transactionId)),
+    back: root.getByRole('button', {name: 'Back', exact: true}),
+    close: root.getByRole('button', {name: 'Close', exact: true}),
   };
 }
 
-export function merchantPanel(page: Page) {
-  return merchantDetails(
-    page
-      .getByRole('complementary', {name: /^Merchants?$/})
-      .or(page.getByRole('dialog', {name: /^Merchants?$/})),
-  );
-}
+export const merchantPanel = (page: Page) => merchantDetails(page.locator('[data-layer]'));

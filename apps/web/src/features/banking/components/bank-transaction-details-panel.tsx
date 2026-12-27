@@ -1,7 +1,10 @@
 import {BANK_TRANSACTION_ERROR_COPY, BankTransaction} from '@wisp/contracts';
 import {ArrowLeftRight, FileQuestion} from 'lucide-react';
-import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
+import {type MouseEvent, type ReactNode, type Ref, useEffect, useRef, useState} from 'react';
 
+import {PERIODS} from '@/components/charts/period-bar';
+import {LayerHeader} from '@/components/core/layer';
+import {ScrollArea as CoreScrollArea} from '@/components/core/scroll-area';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {Bone, TextBone} from '@/components/shared/loading';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
@@ -9,7 +12,8 @@ import {PropertyHeader, PropertyTitle} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
+import {useEscapeBeforeSheet} from '@/features/banking/use-escape-before-sheet';
+import {MerchantDetails} from '@/features/merchants/components/merchant-details';
 import {BankTransactionCategoryImpactStep} from '@/features/transactions/components/bank-transaction-category-impact';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
@@ -62,11 +66,16 @@ export function BankTransactionDetailsPanel({
   const accountId = useCurrentAccountId();
   const [draft, setDraft] = useState<CategoryDraft | null>(null);
   const [historyMerchantId, setHistoryMerchantId] = useState<string | null>(null);
+  const [table, setTable] = useState<keyof typeof PERIODS>();
+  const showTransaction = () => {
+    setTable(undefined);
+    setHistoryMerchantId(null);
+  };
   const [shown, setShown] = useState({transactionId, accountId});
   if (shown.transactionId !== transactionId || shown.accountId !== accountId) {
     setShown({transactionId, accountId});
     setDraft(null);
-    setHistoryMerchantId(null);
+    showTransaction();
   }
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -100,7 +109,16 @@ export function BankTransactionDetailsPanel({
   const dropHistory = () => {
     returnFocusRef.current = null;
     returnScrollRef.current = null;
-    setHistoryMerchantId(null);
+    showTransaction();
+  };
+  const openFromMerchant = (picked: string, event: MouseEvent) => {
+    if (!onOpenTransaction || opensNewTab(event)) return;
+    event.preventDefault();
+    if (picked === transactionId) return showTransaction();
+    returnFocusRef.current = null;
+    returnScrollRef.current = null;
+    focusHeadingRef.current = true;
+    onOpenTransaction(picked);
   };
   const startDraft = (next: CategoryDraft) => {
     dropHistory();
@@ -192,7 +210,8 @@ export function BankTransactionDetailsPanel({
         className='relative flex min-h-0 flex-1 flex-col'
         onClickCapture={(event) => {
           const picked = pickedTransaction(event);
-          if (!onOpenTransaction || !picked || picked === transactionId) return;
+          if (historyMerchantId || !onOpenTransaction || !picked || picked === transactionId)
+            return;
           event.preventDefault();
           onOpenTransaction(picked);
         }}
@@ -247,38 +266,57 @@ export function BankTransactionDetailsPanel({
           </div>
         </ScrollArea>
         {historyMerchantId && (
-          <ScrollArea type='auto' className={SCROLL_AREA}>
-            <div
-              ref={historyRef}
-              tabIndex={-1}
-              onClickCapture={(event) => {
-                const picked = pickedTransaction(event);
-                if (!picked) return;
-                if (picked === transactionId) {
-                  event.preventDefault();
-                  setHistoryMerchantId(null);
-                } else {
-                  returnFocusRef.current = null;
-                  returnScrollRef.current = null;
-                  focusHeadingRef.current = true;
-                }
-              }}
-              role='region'
-              aria-label='Merchant'
-              className='px-4 pt-6 pb-6 focus-visible:outline-none'
-            >
-              <MerchantPanel
-                id={historyMerchantId}
-                onBack={() => setHistoryMerchantId(null)}
-                backLabel='Transaction'
-                keepListView
-                currentTransactionId={transactionId}
-                onClose={onClose}
-              />
-            </div>
-          </ScrollArea>
+          <MerchantStep
+            ref={historyRef}
+            title={table ? PERIODS[table].title : 'Merchant'}
+            onBack={table ? () => setTable(undefined) : showTransaction}
+            onClose={onClose}
+          >
+            <MerchantDetails
+              key={historyMerchantId}
+              id={historyMerchantId}
+              isTable={table !== undefined}
+              onTable={setTable}
+              currentTransactionId={transactionId}
+              onPressTransaction={openFromMerchant}
+            />
+          </MerchantStep>
         )}
       </div>
     </CategoryDraftContext.Provider>
+  );
+}
+
+function MerchantStep({
+  ref,
+  title,
+  onBack,
+  onClose,
+  children,
+}: {
+  ref: Ref<HTMLDivElement>;
+  title: string;
+  onBack: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  useEscapeBeforeSheet(onBack, false);
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role='region'
+      aria-label='Merchant'
+      className='flex min-h-0 flex-1 flex-col px-4 pt-3 outline-none'
+    >
+      <LayerHeader presentation='panel' title={title} onBack={onBack} onClose={onClose} />
+      <CoreScrollArea
+        label='Merchant'
+        className='-mx-3 under-lid min-h-0 flex-1'
+        viewportClassName='px-3 pb-6 lid-room'
+      >
+        {children}
+      </CoreScrollArea>
+    </div>
   );
 }

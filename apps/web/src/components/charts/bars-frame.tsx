@@ -23,6 +23,7 @@ import {
 import {ChartRoom} from './plot-frame';
 
 const LONGEST_NAME = '28 Sep – 4 Oct 2026';
+const LONGEST_WEEK = '28 Dec 2026 – 3 Jan 2027';
 const LARGEST_ROOM = {cents: -99_999_999, counts: 99_999};
 const MARK = {width: 8, height: 12};
 
@@ -62,7 +63,7 @@ export function BarsFrame({
   const widest: PeriodBar = {
     key: 'widest',
     tick: '',
-    name: LONGEST_NAME,
+    name: by === 'week' && currency !== null ? LONGEST_WEEK : LONGEST_NAME,
     state: 'partly-covered',
     values: series.map(() => roomFor(values)),
     link: linkLabel ? {to: '/'} : undefined,

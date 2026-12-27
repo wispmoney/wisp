@@ -259,6 +259,23 @@ const BARS: {
     by: 'payment',
     onTable: () => undefined,
   },
+  {
+    state: 'Ten years, with how many transactions',
+    bars: Array.from({length: 10}, (_, index): PeriodBar => {
+      const name = String(2017 + index);
+      if (index < 3) return {key: name, tick: name, name, state: 'no-data'};
+      return {
+        key: name,
+        tick: name,
+        name,
+        state: index === 9 ? 'so-far' : 'complete',
+        values: [index * 31_000],
+        transactions: index * 140,
+        link,
+      };
+    }),
+    by: 'year',
+  },
   {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
   {
     state: 'Counts with a line of steps',

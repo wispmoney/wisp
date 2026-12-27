@@ -6,6 +6,11 @@ import {accountsParam, dayParam} from '@/features/banking/types/report-search';
 import {CATEGORY_PERIOD_PATTERN} from '../utils/trends-period';
 
 const compare = z.enum(['previous', 'lastYear']).optional().catch(undefined);
+const merchant = z
+  .string()
+  .regex(new RegExp(MERCHANT_GROUP_ID_PATTERN))
+  .optional()
+  .catch(undefined);
 const tab = z.literal('cash').optional().catch(undefined);
 
 export const trendsSearchSchema = z.object({
@@ -16,7 +21,7 @@ export const trendsSearchSchema = z.object({
   accounts: accountsParam,
   compare,
   by: z.enum(['merchant', 'tag']).optional().catch(undefined),
-  merchant: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional().catch(undefined),
+  merchant,
   day: dayParam,
 });
 
@@ -32,6 +37,7 @@ export const trendsSubPageSearchSchema = z.object({
     .catch(undefined),
   compare,
   tab,
+  merchant,
 });
 
 export type TrendsSubPageSearch = z.infer<typeof trendsSubPageSearchSchema>;

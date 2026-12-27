@@ -5,12 +5,13 @@ import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
 import {WordsBone} from '@/components/core/line-bone';
 import {Row} from '@/components/core/row';
 import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
+import {drawTransaction, shownCategoryOf} from '@/features/banking/components/transaction-drawing';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
+import {type SecondAmount} from '@/features/banking/utils/transaction-lines';
 import {useLongPress} from '@/hooks/use-long-press';
 import {cn} from '@/utils/cn';
 
-import {type SecondAmount, shortDate} from '../utils/lines';
-import {drawTransaction, shownCategoryOf} from './transaction-drawing';
+import {shortDate} from '../utils/lines';
 
 export type RowPicking = {
   active: boolean;

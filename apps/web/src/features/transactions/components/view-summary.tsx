@@ -7,9 +7,10 @@ import {SectionHeading} from '@/components/core/section-heading';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {missingAmountsLabel} from '@/utils/currency-names';
 import {longestOf} from '@/utils/figure-text';
+import {signedAmount} from '@/utils/format-currency';
 import {formatMoney, toCents} from '@/utils/money';
 
-import {countLabel, signedAmount, summaryFigure} from '../utils/lines';
+import {countLabel, summaryFigure} from '../utils/lines';
 
 type Totals = Pick<
   BankTransactionTotals,

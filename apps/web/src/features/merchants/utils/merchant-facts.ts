@@ -1,0 +1,95 @@
+import type {MerchantGroup} from '@wisp/contracts';
+
+import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
+import {formatMoney, toCents} from '@/utils/money';
+
+import {countLabel, formatFrequency, merchantSummary} from './merchant-format';
+
+const FEWEST_FOR_CHART = 3;
+
+export type MerchantFact = {label: string; value: string; isIncome?: boolean};
+export type MerchantTotal = {text: string; isIncome: boolean; caption: string; scope: string};
+
+export function merchantTotal(merchant: MerchantGroup): MerchantTotal {
+  const {baseCurrency, spent, received, refunded} = merchant;
+  const {kind, payments, since} = merchantSummary(merchant);
+  const words = (caption: string, joint = ' ') => [caption, since].filter(Boolean).join(joint);
+  const scope = 'All accounts, all time';
+  const incoming = (amount: string) => `+${formatMoney(amount, baseCurrency)}`;
+  return {
+    uncounted: {text: payments, isIncome: false, caption: words('Not in totals', ' · '), scope},
+    income: {
+      text: incoming(received),
+      isIncome: true,
+      caption: words(`Received across ${payments}`),
+      scope,
+    },
+    refund: {text: incoming(refunded), isIncome: true, caption: words('Refunded'), scope},
+    spending: {
+      text: formatMoney(spent, baseCurrency),
+      isIncome: false,
+      caption: words(`Spent across ${payments}`),
+      scope,
+    },
+  }[kind];
+}
+
+export function merchantFacts(merchant: MerchantGroup): MerchantFact[] {
+  const {baseCurrency, averagePayment, firstCountedDate, lastCountedDate, excluded} = merchant;
+  const {kind, notInTotals} = merchantSummary(merchant);
+  const money = (amount: string) => formatMoney(amount, baseCurrency);
+  const frequency = formatFrequency(merchant);
+  const isOnlyUnconverted = excluded.leftOutOrHidden === 0;
+  const hasDates = kind !== 'refund' && lastCountedDate !== null;
+  const isOneDay = firstCountedDate === lastCountedDate;
+  const facts: (MerchantFact | false)[] = [
+    averagePayment !== null && {label: 'Average', value: money(averagePayment)},
+    frequency !== null && {label: 'How often', value: frequency},
+    hasDates &&
+      !isOneDay && {label: 'First payment', value: formatBankTransactionDate(firstCountedDate)},
+    hasDates && {
+      label: isOneDay ? 'Paid on' : 'Latest payment',
+      value: formatBankTransactionDate(lastCountedDate),
+    },
+    toCents(merchant.refunded) > 0 &&
+      kind !== 'refund' && {label: 'Refunded', value: money(merchant.refunded)},
+    toCents(merchant.received) > 0 &&
+      kind !== 'income' && {
+        label: 'Received',
+        value: `+${money(merchant.received)}`,
+        isIncome: true,
+      },
+    notInTotals > 0 &&
+      (isOnlyUnconverted || kind !== 'uncounted') && {
+        label: 'Not in totals',
+        value: `${countLabel(notInTotals, 'transaction')}${isOnlyUnconverted ? ' without a converted amount' : ''}`,
+      },
+  ];
+  return facts.filter((fact) => fact !== false);
+}
+
+export function statementNames(merchant: MerchantGroup) {
+  const {baseCurrency} = merchant;
+  const isRefundOnly = merchantSummary(merchant).kind === 'refund';
+  return [...merchant.variants]
+    .sort((a, b) => b.count - a.count)
+    .map(({key, name, count, counted, spent, received, lastDate}) => {
+      const isReceived = toCents(spent) === 0 && toCents(received) > 0;
+      const isRefunded = isRefundOnly && toCents(spent) < 0;
+      const isIncome = isReceived || isRefunded;
+      const amount = isReceived ? received : spent;
+      const text = isIncome
+        ? `+${formatMoney(amount.replace('-', ''), baseCurrency)}`
+        : formatMoney(amount, baseCurrency);
+      return {key, name, count, lastDate, isIncome, amount: counted > 0 ? text : null};
+    });
+}
+
+export function hasPeriods(merchant: MerchantGroup) {
+  const {kind} = merchantSummary(merchant);
+  return (
+    merchant.baseCurrency !== null &&
+    merchant.count >= FEWEST_FOR_CHART &&
+    (kind === 'income' || kind === 'spending')
+  );
+}

@@ -1253,6 +1253,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Report table': [
     {
       sample: SHEET,
+      opener: '[data-bars="Ten years, with how many transactions"] button',
+      part: 'tbody tr:last-child td:last-child',
+      both: {textAlign: 'right'},
+      ...paint('color', INK),
+    },
+    {
+      sample: SHEET,
       opener: '[data-bars="Every state"] button',
       part: 'tbody th',
       both: {fontFamily: GEIST, fontSize: 12.8, fontWeight: '400'},
@@ -3157,6 +3164,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'page-columns-kept', part: ':scope > div', both: {height: 180}},
     {sample: 'side-column', part: 'div:has(> aside)', wide: {paddingLeft: 38.4}},
     {sample: 'side-column', part: 'aside', both: {position: 'sticky'}},
+    {sample: 'layer-header', part: 'header > button', both: {width: 36, height: 36}},
+    {sample: 'layer-header', part: 'h2', both: {fontSize: 15.36, fontWeight: '580'}},
+    {sample: 'side-place', part: ':scope > div > :first-child', both: {position: 'static'}},
+    {
+      sample: 'side-place-taken',
+      part: ':scope > div > :last-child',
+      both: {position: 'sticky'},
+    },
     {sample: 'scroll-beside', part: '[role=group]', both: {overscrollBehaviorY: 'auto'}},
     {
       sample: 'page-title-row',

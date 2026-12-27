@@ -1,4 +1,4 @@
-import {keepPreviousData, useInfiniteQuery} from '@tanstack/react-query';
+import {infiniteQueryOptions, keepPreviousData, useInfiniteQuery} from '@tanstack/react-query';
 import {
   MERCHANT_LIST_DEFAULT_LIMIT,
   type MerchantGroupsQuery,
@@ -8,13 +8,13 @@ import {
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {api} from '@/utils/api';
 
-export const useGetMerchants = (
+const merchantsQueryOptions = (
   search: string,
   range: {from: string; to: string} | null,
   limit = MERCHANT_LIST_DEFAULT_LIMIT,
   category?: MerchantGroupsQuery['category'],
 ) =>
-  useInfiniteQuery({
+  infiniteQueryOptions({
     enabled: range !== null,
     queryKey: merchantQueryKeys.list(search, range, limit, category),
     queryFn: ({pageParam}) => {
@@ -39,3 +39,6 @@ export const useGetMerchants = (
     placeholderData: keepPreviousData,
     refetchOnReconnect: 'always',
   });
+
+export const useGetMerchants = (...request: Parameters<typeof merchantsQueryOptions>) =>
+  useInfiniteQuery(merchantsQueryOptions(...request));

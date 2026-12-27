@@ -38,6 +38,7 @@ import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
+import {LayerHeader} from '@/components/core/layer';
 import {LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
@@ -49,6 +50,7 @@ import {RowBones} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {MessageHeading, SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
+import {SidePlace} from '@/components/core/side-place';
 import {SmallCents, Total} from '@/components/core/total';
 import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
@@ -1621,6 +1623,32 @@ export function Catalogue() {
               <SideColumn label='Side column of its own'>
                 <GroupHeading title='Side column' value='+€12.00' />
               </SideColumn>
+            </div>
+          </Specimen>
+          <Specimen state="Side panel's place, with its list and taken by a panel">
+            <div className='flex flex-col gap-3'>
+              <div data-sample='side-place'>
+                <SidePlace
+                  list={<GroupHeading title='List' value='+€12.00' />}
+                  panel={{ref: null, isOpen: false}}
+                />
+              </div>
+              <div data-sample='side-place-taken' className='h-20'>
+                <SidePlace
+                  list={<GroupHeading title='List' value='+€12.00' />}
+                  panel={{ref: null, isOpen: true}}
+                />
+              </div>
+            </div>
+          </Specimen>
+          <Specimen state="A panel's header without its panel">
+            <div data-sample='layer-header'>
+              <LayerHeader
+                presentation='panel'
+                title='Merchant'
+                onBack={() => undefined}
+                onClose={() => undefined}
+              />
             </div>
           </Specimen>
           <Specimen state='Page title row, at rest and with the page scrolled under it'>

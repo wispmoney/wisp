@@ -1,0 +1,171 @@
+import type {MerchantGroup, ScopedMerchantGroupPeriod} from '@wisp/contracts';
+import {expect, test} from 'vitest';
+
+import {
+  hasPeriods,
+  merchantFacts,
+  merchantTotal,
+  statementNames,
+} from '@/features/merchants/utils/merchant-facts';
+import {periodBars, periodSeries, periodTotal} from '@/features/merchants/utils/merchant-periods';
+
+const merchant = (overrides: Partial<MerchantGroup> = {}): MerchantGroup => ({
+  id: `b_${'0'.repeat(32)}`,
+  name: 'Example Shop',
+  kind: 'BRAND',
+  logoUrl: null,
+  mainCategory: null,
+  baseCurrency: 'EUR',
+  spent: '90.40',
+  paid: '100.40',
+  received: '0.00',
+  refunded: '10.00',
+  count: 12,
+  paymentCount: 9,
+  averagePayment: '11.16',
+  firstDate: '2025-10-20',
+  lastDate: '2026-10-14',
+  firstPaymentDate: '2025-10-20',
+  lastPaymentDate: '2026-10-14',
+  firstCountedDate: '2025-10-20',
+  lastCountedDate: '2026-10-14',
+  excluded: {missingBaseAmount: 2, leftOutOrHidden: 0},
+  variants: [],
+  ...overrides,
+});
+
+const labels = (one: MerchantGroup) => merchantFacts(one).map(({label}) => label);
+
+test('a merchant with payments, refunds, income and uncounted transactions lists every fact', () => {
+  expect(
+    merchantFacts(
+      merchant({received: '1200.00', excluded: {missingBaseAmount: 1, leftOutOrHidden: 1}}),
+    ).map(({label, value}) => `${label}: ${value}`),
+  ).toEqual([
+    'Average: €11.16',
+    'How often: About monthly',
+    'First payment: 20 Oct 2025',
+    'Latest payment: 14 Oct 2026',
+    'Refunded: €10.00',
+    'Received: +€1,200.00',
+    'Not in totals: 2 transactions',
+  ]);
+});
+
+test('one payment has one date and no rhythm, refunds alone have no dates', () => {
+  const none = {missingBaseAmount: 0, leftOutOrHidden: 0};
+  const one = {firstCountedDate: '2026-10-05', lastCountedDate: '2026-10-05', excluded: none};
+  expect(
+    labels(merchant({...one, count: 1, paymentCount: 1, refunded: '0.00', averagePayment: '8.00'})),
+  ).toEqual(['Average', 'Paid on']);
+  const refund = merchant({
+    ...one,
+    count: 1,
+    paymentCount: 0,
+    averagePayment: null,
+    spent: '-10.00',
+  });
+  expect(labels(refund)).toEqual([]);
+  expect(merchantTotal(refund)).toMatchObject({
+    text: '+€10.00',
+    isIncome: true,
+    caption: 'Refunded since Oct 2026',
+  });
+});
+
+test('the total says what it is, and a merchant outside every total says how many payments there are', () => {
+  expect(merchantTotal(merchant({paymentCount: 1234, count: 1236}))).toEqual({
+    text: '€90.40',
+    isIncome: false,
+    caption: 'Spent across 1,234 payments since Oct 2025',
+    scope: 'All accounts, all time',
+  });
+  const uncounted = merchant({
+    count: 3,
+    paymentCount: 0,
+    refunded: '0.00',
+    averagePayment: null,
+    firstCountedDate: null,
+    lastCountedDate: null,
+    excluded: {missingBaseAmount: 0, leftOutOrHidden: 3},
+  });
+  expect(merchantTotal(uncounted)).toMatchObject({
+    text: '3 payments',
+    caption: 'Not in totals · since Oct 2025',
+  });
+  expect(labels(uncounted)).toEqual([]);
+  expect(hasPeriods(uncounted)).toBe(false);
+});
+
+test('statement names come most used first, without an amount where none counts', () => {
+  const name = {spent: '0.00', received: '0.00', counted: 0, lastDate: null};
+  const names = statementNames(
+    merchant({
+      variants: [
+        {...name, key: 'a', name: 'Shop A', count: 1, counted: 1, received: '5.00'},
+        {...name, key: 'b', name: 'Shop B', count: 4},
+      ],
+    }),
+  );
+  expect(names.map(({name, amount}) => [name, amount])).toEqual([
+    ['Shop B', null],
+    ['Shop A', '+€5.00'],
+  ]);
+});
+
+const period = (overrides: Partial<ScopedMerchantGroupPeriod>): ScopedMerchantGroupPeriod => ({
+  start: '2026-10-01',
+  end: '2026-10-31',
+  complete: true,
+  spent: '20.00',
+  received: '0.00',
+  count: 2,
+  ...overrides,
+});
+
+test('a period is a bar in cents that opens its transactions, and says when it runs, misses days or is unknown', () => {
+  const both = merchant({received: '30.00'});
+  const bars = periodBars(
+    both,
+    [
+      period({start: '2026-08-01', end: '2026-08-31', spent: null, received: null}),
+      period({start: '2026-09-01', end: '2026-09-20', complete: false, spent: '-4.00'}),
+      period({end: '2026-10-18', complete: false, received: '30.00'}),
+    ],
+    'month',
+    '2026-10-18',
+  );
+  expect(bars.map(({name, state}) => [name, state])).toEqual([
+    ['August 2026', 'no-data'],
+    ['September 2026', 'partly-covered'],
+    ['October 2026', 'so-far'],
+  ]);
+  expect(bars[1]).toMatchObject({values: [-400, 0], transactions: 2});
+  expect(bars[2]).toMatchObject({
+    values: [2000, 3000],
+    link: {
+      to: '/transactions',
+      search: {merchantGroup: both.id, date: {from: '2026-10-01', to: '2026-10-18'}},
+    },
+  });
+  expect(periodBars(both, [period({start: '2026-10-12'})], 'week', '2026-10-18')[0].name).toBe(
+    '12 – 18 Oct',
+  );
+});
+
+test('the total shows what was received in a period without spending', () => {
+  const received = period({spent: '0.00', received: '30.00'});
+  expect(periodTotal(merchant(), received)).toEqual({
+    text: '+€30.00',
+    isIncome: true,
+    verb: 'Received',
+  });
+  expect(periodTotal(merchant(), period({received: '30.00'})).text).toBe('€20.00');
+  expect(periodTotal(merchant(), period({spent: null, received: null})).text).toBe('—');
+});
+
+test('a merchant that only pays has one row of bars', () => {
+  const pays = merchant({paymentCount: 0, received: '30.00'});
+  expect(periodSeries(pays).map(({label}) => label)).toEqual(['Received']);
+  expect(periodSeries(merchant({received: '30.00'}))).toHaveLength(2);
+});

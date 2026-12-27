@@ -36,7 +36,7 @@ test('a merchant that fails to load says so once and goes back to the transactio
   const merchant = details.root.getByRole('region', {name: 'Merchant', exact: true});
   await expect(merchant.getByText("Couldn't load this merchant", {exact: true})).toHaveCount(1);
   await expect(page.getByText("Couldn't load this merchant", {exact: true})).toHaveCount(1);
-  await merchant.getByRole('button', {name: 'Transaction', exact: true}).click();
+  await merchant.getByRole('button', {name: 'Back', exact: true}).click();
   await expect(merchant).toHaveCount(0);
   await expect(details.amount).toHaveText('-€8.00');
 });
@@ -104,10 +104,10 @@ test('a refund’s details open its merchant, whose total is what was paid less 
   await expect(merchant.total).toHaveText('€40.00');
   await expect(merchant.factLabels).toHaveText(['Average', 'Paid on', 'Refunded']);
   await expect(merchant.factValues).toHaveText(['€60.00', '10 Mar 2025', '€20.00']);
-  await expect(merchant.transactionCount).toHaveText('2 transactions');
+  await expect(merchant.all).toHaveText('All 2');
   await expect(merchant.rows).toHaveText([
-    `${OUTFITTER}14 Mar 2025 · This payment+€20.00`,
-    `${OUTFITTER}10 Mar 2025-€60.00`,
+    new RegExp(`^${OUTFITTER}14 Mar 2025 · This payment.*\\+€20\\.00$`),
+    new RegExp(`^${OUTFITTER}10 Mar 2025.*-€60\\.00$`),
   ]);
   expect(
     await merchant.root.evaluate((element) => element.scrollWidth <= element.clientWidth),
@@ -149,7 +149,7 @@ test('a payment on a hidden account opens a merchant with a count and no total, 
   await row.click();
   await expect(merchant.total).toHaveText('3 payments');
   await expect(merchant.caption).toHaveText('Not in totals · since Sep 2026');
-  await expect(merchant.transactionCount).toHaveText('3 transactions');
+  await expect(merchant.all).toHaveText('All 3');
   await expect(merchant.factLabels).toHaveCount(0);
   await expect(merchant.overTime).toHaveCount(0);
 
@@ -160,7 +160,7 @@ test('a payment on a hidden account opens a merchant with a count and no total, 
   await expect(merchant.caption).toHaveText('Spent across 1 payment since Oct 2026');
   await expect(merchant.factLabels).toHaveText(['Average', 'Paid on', 'Not in totals']);
   await expect(merchant.factValues).toHaveText(['€8.00', '5 Oct 2026', '3 transactions']);
-  await expect(merchant.transactionCount).toHaveText('4 transactions');
+  await expect(merchant.all).toHaveText('All 4');
   await expect(merchant.overTime).toBeVisible();
   await merchant.foldNames.click();
   await expect(merchant.names).toHaveText([

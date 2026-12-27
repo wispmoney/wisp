@@ -4,13 +4,11 @@ import {StickyNote} from 'lucide-react';
 import {Figure} from '@/components/core/figure';
 import {WordsBone} from '@/components/core/line-bone';
 import {PendingTitle} from '@/components/core/row';
-import {
-  isPendingBankTransaction,
-  resolveBankTransactionDisplayTitle,
-} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
+import {signedAmount} from '@/utils/format-currency';
 
-import {type SecondAmount, categoryOf, signedAmount} from '../utils/lines';
+import {isPendingBankTransaction, resolveBankTransactionDisplayTitle} from '../utils/formatters';
+import {type SecondAmount, categoryOf} from '../utils/transaction-lines';
 
 const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
 

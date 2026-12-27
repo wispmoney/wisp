@@ -39,7 +39,6 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 import {formatMoney, formatWholeMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
-import {latestWindow} from '@/utils/period-window';
 
 import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
@@ -244,15 +243,13 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
   const [inspected, setInspected] = useState<number | null>(null);
   const isMobile = useIsMobile();
   const asOf = useLocalDate();
-  const {from, to} = latestWindow(interval, asOf);
-  const {periods, isPending, isError, error, refetch} = useGetMerchantPeriods(
-    merchant.id,
-    interval,
-    from,
-    to,
-    asOf,
-    enabled,
-  );
+  const {
+    data: periods,
+    isPending,
+    isError,
+    error,
+    refetch,
+  } = useGetMerchantPeriods(merchant.id, interval, asOf, enabled);
   const accepted = useFiguresCurrencyAccepted();
   const loaded =
     periods?.interval === interval && accepted(periods.baseCurrency) ? periods : undefined;

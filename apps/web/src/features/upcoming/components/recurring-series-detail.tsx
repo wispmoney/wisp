@@ -3,26 +3,23 @@ import {format} from 'date-fns';
 import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
 
 import {LoadingBars} from '@/components/charts/bars-frame';
-import {TextLink} from '@/components/core/button';
+import {ChartStage} from '@/components/charts/chart-stage';
 import {FailedLoad} from '@/components/core/failed-load';
-import {Figure, FigureRoom} from '@/components/core/figure';
+import {Figure} from '@/components/core/figure';
 import {FormMessage} from '@/components/core/form-message';
 import {GivesWay} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Identity} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
-import {ListEnd} from '@/components/core/list-end';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
-import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {Switch} from '@/components/core/switch';
-import {describeFailure} from '@/components/shared/load-failure';
-import type {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
-import {PaymentMark, SeriesMark} from '@/features/banking/components/merchant-mark';
+import {FIRST_PANEL_ROWS, type PanelPaymentsRead} from '@/features/banking/api/use-panel-payments';
+import {SeriesMark} from '@/features/banking/components/merchant-mark';
+import {PanelPayments} from '@/features/banking/components/panel-payments';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
-import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {
   formatAmount,
   formatRelativeDays,
@@ -30,8 +27,7 @@ import {
   signed,
 } from '@/features/banking/utils/recurring-format';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
-import {drawTransaction} from '@/features/transactions/components/transaction-drawing';
-import {useListedAmounts} from '@/features/transactions/hooks/use-listed-amounts';
+import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
@@ -40,7 +36,6 @@ import {parseCalendarDate} from '@/utils/month';
 import {opensNewTab} from '@/utils/opens-new-tab';
 import {scrollerOf} from '@/utils/scroller-of';
 
-import type {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
 import {paidSince, paidSinceSentence} from '../utils/cancelling';
 import {type PaymentPoint, chartTitle, drawingOf, pointsShown} from '../utils/payment-points';
@@ -49,15 +44,9 @@ import {CancelledAnswers} from './cancelled-answers';
 import type {PaymentChart} from './payment-chart';
 import {SeriesSwitches} from './series-switches';
 
-const FIRST_ROWS = 10;
 const RISE = {warning: 'text-attention', success: 'text-positive'} as const;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
-
-export type ShownPayments = ReturnType<typeof useListedTransactions> & {
-  query: ReturnType<typeof useGetRecurringPayments>;
-  failure: Failure | undefined;
-};
 
 export type PanelBanks = {
   of: (item: MonthItem) => string[];
@@ -86,7 +75,7 @@ export function RecurringSeriesDetail({
   baseCurrency: string | null;
   asOf: string;
   awaited: PanelBanks;
-  payments: ShownPayments;
+  payments: PanelPaymentsRead;
   points: PaymentPoint[];
   updates: SeriesUpdates;
   chart: {Chart: typeof PaymentChart | undefined; failure: Failure | undefined};
@@ -94,6 +83,7 @@ export function RecurringSeriesDetail({
   onOpenPayment: (id: string) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const main = useKnownCurrency();
   useLayoutEffect(() => {
     if (!pressedRef.current) return;
     const {id, top} = pressedRef.current;
@@ -174,10 +164,21 @@ export function RecurringSeriesDetail({
             awaited={awaited}
           />
           <SeriesSwitches series={series} asOf={asOf} updates={updates} />
-          <PaymentRows
-            series={series}
+          <PanelPayments
+            title='Payments'
+            noun='payments'
+            label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}
+            count={series.transactionCount}
+            main={main}
             payments={payments}
-            onOpen={(id) => {
+            linkToAll={{to: '/transactions', search: {recurringSeriesKey: series.key}}}
+            linkTo={(id) => ({
+              to: '/transactions',
+              search: {recurringSeriesKey: series.key, transactionId: id},
+            })}
+            onPress={(id, event) => {
+              if (opensNewTab(event)) return;
+              event.preventDefault();
               pressedRef.current = {id, top: scrollerOf(root.current!)?.scrollTop ?? 0};
               onOpenPayment(id);
             }}
@@ -237,36 +238,26 @@ function ChartSection({
 }: {
   count: number;
   series: RecurringSeries;
-  payments: ShownPayments;
+  payments: PanelPaymentsRead;
   chartFailure: Failure | undefined;
   children: ReactNode;
 }) {
-  const isDrawn = Boolean(query.data && children);
-  const isLoading = !failure && !chartFailure;
+  const instead = failure ? (
+    <p className='py-3 text-detail text-ink-quiet'>The chart appears once the payments load</p>
+  ) : (
+    chartFailure && (
+      <FailedLoad titleAs='h3' title="Couldn't load the chart" failure={chartFailure} />
+    )
+  );
   return (
     <PropertyGroup title={chartTitle(count)} data-payment-chart=''>
-      {isDrawn ? (
-        children
-      ) : (
-        <div className='grid *:col-start-1 *:row-start-1'>
-          <div aria-hidden={!isLoading} className={cn(!isLoading && 'invisible')}>
-            <LoadingBars {...drawingOf(series)} count={count} />
-          </div>
-          {failure && (
-            <p className='py-3 text-detail text-ink-quiet'>
-              The chart appears once the payments load
-            </p>
-          )}
-          {!failure && chartFailure && (
-            <FailedLoad titleAs='h3' title="Couldn't load the chart" failure={chartFailure} />
-          )}
-          {isLoading && (
-            <p role='status' className='sr-only'>
-              Loading payments chart
-            </p>
-          )}
-        </div>
-      )}
+      <ChartStage
+        loading={<LoadingBars {...drawingOf(series)} count={count} />}
+        loadingLabel='Loading payments chart'
+        instead={instead}
+      >
+        {query.data && children}
+      </ChartStage>
     </PropertyGroup>
   );
 }
@@ -340,7 +331,7 @@ function DetailBones() {
           ))}
         </PropertyGroup>
         <PropertyGroup title={<WordBone className='w-20' />}>
-          <RowBones count={FIRST_ROWS} />
+          <RowBones count={FIRST_PANEL_ROWS} />
         </PropertyGroup>
       </div>
     </div>
@@ -449,82 +440,5 @@ function WhenDue({series, asOf, awaited}: Omit<FactsProps, 'baseCurrency'>) {
         </>
       }
     />
-  );
-}
-
-function PaymentRows({
-  series,
-  payments: {query, listed, more, failure},
-  onOpen,
-}: {
-  series: RecurringSeries;
-  payments: ShownPayments;
-  onOpen: (id: string) => void;
-}) {
-  const isIncome = series.direction === 'INCOME';
-  const pages = query.data?.pages;
-  const total = pages?.[pages.length - 1].total ?? series.transactionCount;
-  const {items, longest} = useListedAmounts(listed);
-  return (
-    <PropertyGroup
-      title='Payments'
-      action={
-        <TextLink to='/transactions' search={{recurringSeriesKey: series.key}}>
-          All {total.toLocaleString()}
-        </TextLink>
-      }
-    >
-      {!query.data && !failure && (
-        <div role='status' aria-label='Loading payments'>
-          <RowBones count={Math.min(FIRST_ROWS, total)} />
-        </div>
-      )}
-      {failure && (
-        <FailedLoad titleAs='h3' showsCode title="Couldn't load payments" failure={failure} />
-      )}
-      {query.data && (
-        <>
-          <FigureRoom as='column' longest={longest}>
-            <ul
-              aria-label={`Payments ${isIncome ? 'from' : 'to'} ${series.name}`}
-              className='flex flex-col'
-            >
-              {items.map(({transaction, second}) => (
-                <li
-                  key={transaction.id}
-                  data-transaction-id={transaction.id}
-                  className='@container/rows min-h-row'
-                >
-                  <RowLink
-                    look='list'
-                    to='/transactions'
-                    search={{recurringSeriesKey: series.key, transactionId: transaction.id}}
-                    onClick={(event) => {
-                      if (opensNewTab(event)) return;
-                      event.preventDefault();
-                      onOpen(transaction.id);
-                    }}
-                    leading={<PaymentMark transaction={transaction} />}
-                    {...drawTransaction({
-                      transaction,
-                      account: null,
-                      isAccountAwaited: false,
-                      second,
-                      dateInDetail: formatBankTransactionCompactDate(transaction.date),
-                    })}
-                  />
-                </li>
-              ))}
-            </ul>
-          </FigureRoom>
-          <ListEnd
-            pages={more}
-            loaded={listed.length}
-            noun='payments'
-            failure={more.isFetchNextPageError ? describeFailure(more.error).description : null}
-          />
-        </>
-      )}
-    </PropertyGroup>
   );
 }
