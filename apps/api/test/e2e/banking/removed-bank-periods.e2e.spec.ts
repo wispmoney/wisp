@@ -234,17 +234,19 @@ describe('What a removed bank leaves on an account that is kept', () => {
 			expected: {'2020-06-01': null, '2020-09-10': '900.00'},
 		},
 	])(
-		'keeps the balances of the removed bank, next to another bank’s, once joined to one that $name',
+		'keeps the balances of the removed bank once joined to one that $name, alone and next to another bank’s',
 		async ({sync, expected}) => {
 			const {agent, ownerId, ...first} = await connectedBank({iban: EXAMPLE_IBAN});
 			await first.sync({...MARCH, booked: '500.00'});
 			await first.remove().expect(204);
 			const second = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
 			await second.sync(sync);
-			const other = await linkBankTo({id: ownerId, agent}, OTHER_EXAMPLE_IBAN);
-			await other.sync({...SEPTEMBER, booked: '100.00'});
 
 			expect((await joinOffered(agent)).status).toBe(204);
+
+			expect(await balancesOn(agent, ['2020-03-01'])).toEqual({'2020-03-01': '500.00'});
+			const other = await linkBankTo({id: ownerId, agent}, OTHER_EXAMPLE_IBAN);
+			await other.sync({...SEPTEMBER, booked: '100.00'});
 
 			const days = {'2020-02-05': '530.00', '2020-03-01': '580.00', ...expected};
 			expect(await balancesOn(agent, Object.keys(days))).toEqual(days);

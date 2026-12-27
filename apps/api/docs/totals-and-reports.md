@@ -57,13 +57,16 @@ One statement ends on 31 December at €900. The next runs from 1 March at €2,
 - The exception: before uncovered days, an unproven balance restarts it too, or all earlier days would go blank. That is a statement failing that check or without an opening one, or a bank balance not known to be booked. The cost: a payment the statement lacks, or a pending payment or overdraft in that balance, shifts earlier days. Beside a stored booked balance, an available one only confirms.
 - Without one before uncovered days, no earlier day has a balance.
 - A gap's amount is never subtracted: its statement would count it twice.
-- A typed balance covers no days.
+- A typed balance covers no days. On or after the last covered day it leaves the days before to the last statement that proves itself, or to the removed bank (below).
 
 ### What a removed bank leaves
 
-Removing a bank deletes its syncs and balances. Each kept account stores in `removedBankPeriods` the covered days and the period before their latest break, each with the balance of its last sync: the booked one, else the available one.
+Removing a bank deletes its syncs and balances. Each kept account stores in `removedBankPeriods` the covered days and the period before their latest break, each with the balances of its last sync, booked and available. Without any, the period up to the removal keeps the balance shown then, if its day is covered.
 
-- For past days they replace the stated balance: a typed one counts only after the last stored day.
+- The account's balance counts back over the last stored period only while it agrees with one of that period's balances, as it did before the removal. After a typed balance or a later statement the booked one counts, else the available one.
+- An available balance agrees only with one the bank reported, never with a statement: it proves nothing. While the count still runs from the balance shown at the removal, the days inside a break stay blank as they were.
+- Joined to a bank that sends no balance, the account keeps its balances up to the last stored day and is left out after it. Joined to one that sent a balance but no payments, only that balance's day counts as covered.
+- A period starts at the bank's first payment or its first complete sync, whichever is earlier.
 - Joining adds them to the bank's account, undoing the join takes them off once. The bank's own sync coverage stays: by it a sync decides which imported payments it may remove.
 - A bank's balances of two periods are compared, so an overdraft in the shown balance is no gap.
 - An entry that can't be read counts as not stored. A bank removed before the column existed has none: its stated balance counts if its day is in the covered days.
