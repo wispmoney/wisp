@@ -192,7 +192,7 @@ test.describe('where a scroll area begins', () => {
         await control.focus();
         await animationsSettled(page.locator('body'));
         const {top, bottom} = await ringThickness(page, control);
-        // WebKit: draws an edge between two device pixels into both.
+        // Chromium: draws a 2.5 px outline 2 px thick.
         expect(top).toBeGreaterThanOrEqual(WHOLE_EDGE);
         expect(bottom).toBe(top);
       });

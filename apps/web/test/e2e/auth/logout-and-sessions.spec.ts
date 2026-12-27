@@ -35,8 +35,10 @@ const PAST_OFFLINE_LIMIT = '25:00:00';
 
 async function openWithWaitingMessage(page: Page) {
   await page.clock.install();
+  const lastOfHome = page.waitForResponse(`${API_URL}/import-reminders`);
   await page.goto('/verify-email');
   await expect(sidebar(page).navigation).toBeVisible();
+  await (await lastOfHome).finished();
   const message = toasts(page).filter({hasText: 'Your email has already been verified.'});
   await expect(message).toBeVisible();
   await setToastsPaused(page, true);
