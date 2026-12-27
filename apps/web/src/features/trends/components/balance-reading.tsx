@@ -49,6 +49,7 @@ export function BalanceReading(figures: ReadingProps) {
       isRunning: earlier.fetchStatus === 'fetching',
       hasFailed: earlierFailure !== undefined,
     },
+    pickedDay.day,
   );
   const isSentenceKnown = useSettledOnce(comparison.is !== 'loading');
   const {accounts: named} = useReportAccounts();
@@ -136,6 +137,7 @@ export function BalanceReading(figures: ReadingProps) {
           title: TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
           caption: `Balance at the end of each ${interval}`,
           columns: {through: 'Balance'},
+          noData: 'Not known',
         },
       }}
       failed={!known && failure && <FailedLoad showsCode title={FAILED} failure={failure} />}

@@ -104,6 +104,63 @@ test.each<[Request, BalanceComparison[]]>([
   },
 );
 
+test.each<[string, ScopedBankBalanceTrend['interval'], [string, string][], string]>([
+  [
+    'month',
+    'day',
+    [
+      ['2026-01-10', '2026-01-10'],
+      ['2026-01-15', '2026-01-15'],
+      ['2026-01-31', '2026-01-31'],
+    ],
+    '2026-01-10',
+  ],
+  [
+    'year',
+    'month',
+    [
+      ['2025-01-01', '2025-01-31'],
+      ['2025-02-01', '2025-02-28'],
+      ['2025-03-01', '2025-12-31'],
+    ],
+    '2025-01-31',
+  ],
+])(
+  'in a %s that ends without a known balance, a picked known day is compared, and without one the last known day',
+  (_what, interval, [picked, lastKnown, unknown], day) => {
+    const on = ([start, end]: [string, string], amounts: Amounts, total: string | null) => ({
+      ...trendOf(end, amounts, {total}).periods[0],
+      start,
+    });
+    const now = asked({
+      ...trendOf(unknown[1], {one: null}),
+      interval,
+      periods: [
+        on(picked, ONE, '900.00'),
+        on(lastKnown, ONE, '910.00'),
+        on(unknown, {one: null}, null),
+      ],
+    });
+    const before = asked(trendOf('2024-12-31', ONE, {total: '880.00'}));
+    const compared = {is: 'known', cents: 88_000};
+    expect(balanceComparison(now, before, day)).toEqual(compared);
+    expect(balanceComparison(now, before)).toEqual(compared);
+  },
+);
+
+test('a picked day is compared by its own missing days, not by those of the last known one', () => {
+  const [first, last] = ['2026-11-04', NOW].map((day) => trendOf(day, {a: '1', b: null}));
+  const missing = {bankAccountId: 'b', from: NOW, to: NOW};
+  const now = asked({
+    ...last,
+    periods: [...first.periods, ...last.periods],
+    scope: {...last.scope, missingDays: [missing]},
+  });
+  const before = asked(trendOf(BEFORE, {a: '1', b: null}));
+  expect(balanceComparison(now, before, '2026-11-04')).toEqual(KNOWN);
+  expect(balanceComparison(now, before)).toEqual({...not, missingDays: [missing]});
+});
+
 test('two answered balances of different accounts are not compared, and wait for nothing', () => {
   expect(balanceComparison(asked(trendOf(NOW, BOTH)), asked(trendOf(BEFORE, ONE)))).toEqual(not);
 });
