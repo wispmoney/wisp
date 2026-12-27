@@ -354,7 +354,9 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await page.goto('/accounts');
     await expect(line).toHaveCount(1);
     await expect(accountsPage(page).account('Example Pound Account')).toContainText('£45.00');
-    await expect(main.getByRole('region', {name: 'Total balance'})).not.toContainText(/\d[.,]\d/);
+    expect(await visibleText(main.getByRole('region', {name: 'Total balance'}))).not.toMatch(
+      /\d[.,]\d/,
+    );
   });
 
   test('dialogs wait for figures read while a change elsewhere is converted instead of showing plain numbers', async ({
