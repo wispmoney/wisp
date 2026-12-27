@@ -13,7 +13,6 @@ import {
   type LatestDataExportResponse,
   type NotificationSettings,
   type PendingEmailChange,
-  type PendingEmailChange,
   type PersonalAccessToken,
   ReportingCurrency,
   type Session,
