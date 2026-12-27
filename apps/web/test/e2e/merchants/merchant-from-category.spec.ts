@@ -22,7 +22,7 @@ import {wheelTo} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-const CATEGORY = '/trends/categories/EATING_OUT?period=all';
+const CATEGORY = '/trends/categories/EATING_OUT?span=all';
 
 const shops = ['Example Bakery', 'Example Diner', 'Example Grill', 'Example Noodles'];
 
@@ -90,7 +90,7 @@ async function openByLink(page: Page) {
 async function openAndGoBack(page: Page, opened: Locator) {
   await opened.click();
   await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
-  await expect(page.locator('[data-merchant-row]')).toHaveCount(0);
+  await expect(page.getByRole('region', {name: 'Top merchants'})).toHaveCount(0);
   await page.goBack();
   await expect(opened).toBeFocused();
 }
@@ -217,13 +217,18 @@ test('a window that crosses 1000 px keeps the merchant open with its interval, a
 test('a merchant opened by its link is there at once, and closing it stays on the category', async ({
   page,
 }) => {
-  await page.goto(`${CATEGORY}&merchant=${await merchantIdOf(page, BURGER)}`);
+  const id = await merchantIdOf(page, BURGER);
+  await page.goto('/upcoming');
+  await page.goto(`${CATEGORY}&merchant=${id}`);
   const details = merchantPanel(page);
   await expect(details.name(BURGER)).toBeVisible();
   await details.close.click();
   await expect(details.root).toHaveCount(0);
   await expect(page).toHaveURL(CATEGORY);
   await expect(merchantRow(page)).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL('/upcoming');
+  await page.goForward();
 
   await merchantRow(page).click();
   await expect(details.name(BURGER)).toBeVisible();
@@ -241,7 +246,9 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({width, height: 800});
     const merchant = await merchantIdOf(page, BURGER);
     const details = merchantPanel(page);
-    await page.goto(`/trends/categories/EATING_OUT?period=2026-07&merchant=${merchant}`);
+    await page.goto(
+      `/trends/categories/EATING_OUT?interval=month&period=2026-07-01&merchant=${merchant}`,
+    );
     await expect(details.name(BURGER)).toBeVisible();
     await expect(page.getByText('No data for July 2026')).toBeAttached();
     await rateLimited(page, /\/bank-transactions\/breakdown\?/, {

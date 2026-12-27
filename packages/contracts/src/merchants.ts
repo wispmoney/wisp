@@ -9,6 +9,7 @@ import {
 	type BankTransactionCashFlowQuery,
 	type CashFlowInterval,
 	type ComparedSpending,
+	type ListScopeQuery,
 	type PeriodInterval,
 	type PeriodScopable,
 	type ReportPeriodQuery,
@@ -87,6 +88,15 @@ export type MerchantGroupsResponse = {
 	merchants: MerchantGroupListItem[];
 	total: number;
 };
+
+/**
+ * `GET /merchants` query with a scope: the groups with rows on the scope's accounts, totalled through its last counted
+ * day. When the scope carries a period, the rows are of its days, and `from` and `to` narrow them further.
+ */
+export type ScopableMerchantGroupsQuery = MerchantGroupsQuery & ListScopeQuery;
+
+/** `GET /merchants` with a scope; no merchants when nothing in the days asked for is counted. */
+export type ScopedMerchantGroupsResponse = MerchantGroupsResponse & {scope: ReportScope};
 
 /** One merchant key inside a group. */
 export type MerchantGroupVariant = {

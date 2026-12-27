@@ -20,7 +20,7 @@ export function scopeParams({accounts, period}: ReportChoice) {
   return params;
 }
 
-const scopedPath = (
+export const scopedPath = (
   path: string,
   asOf: string,
   choice: ReportChoice,

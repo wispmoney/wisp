@@ -33,13 +33,13 @@ import {
 	type BankTransactionsQuery,
 	type BankTransactionsResponse,
 	type HomeReadQuery,
+	type ListScopeQuery,
 	type OneOffPurchasesQuery,
 	type PeriodScopable,
 	type PeriodSpendingQuery,
 	type RecurringSeriesQuery,
 	type ReportPeriodQuery,
 	type Scopable,
-	type ScopableBankTransactionsQuery,
 	type ScopedBankBalanceTrend,
 	type ScopedBankTransactionBreakdown,
 	type ScopedBankTransactionCashFlow,
@@ -61,6 +61,7 @@ import {
 	bankTransactionTagsUpdateSchema,
 	bankTransactionTotalsQuerySchema,
 	bankTransactionsQuerySchema,
+	listScopeQuerySchema,
 	recurringSeriesQuerySchema,
 	scopableBalanceTrendQuerySchema,
 	scopableBreakdownQuerySchema,
@@ -69,7 +70,6 @@ import {
 	scopableOneOffPurchasesQuerySchema,
 	scopablePeriodSpendingQuerySchema,
 	scopableSummaryQuerySchema,
-	transactionsScopeQuerySchema,
 } from '@wisp/contracts';
 import {Response} from 'express';
 
@@ -113,8 +113,8 @@ export class BankTransactionController {
 	findAll(
 		@CurrentAccount() account: Account,
 		@Query(TRANSACTIONS_QUERY) query: BankTransactionsQuery,
-		@Query(new ZodValidationPipe(transactionsScopeQuerySchema))
-		{scope, asOf}: Pick<ScopableBankTransactionsQuery, 'scope' | 'asOf'>,
+		@Query(new ZodValidationPipe(listScopeQuerySchema))
+		{scope, asOf}: ListScopeQuery,
 	): Promise<BankTransactionsResponse | ScopedBankTransactionsResponse> {
 		if (scope && asOf) return this.bankTransactionService.findScoped(account, query, scope, asOf);
 		return this.bankTransactionService.findAll(account.id, query);

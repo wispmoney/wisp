@@ -47,7 +47,7 @@ import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {Select} from '@/components/core/select';
 import {StepMovement} from '@/components/core/step-movement';
 import {Switch} from '@/components/core/switch';
-import {TabPanel, Tabs, TabsBone} from '@/components/core/tabs';
+import {TabPanel, TabStrip, Tabs, TabsBone} from '@/components/core/tabs';
 import {Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
 import {TagMark} from '@/features/banking/components/tag-mark';
@@ -1184,6 +1184,7 @@ function ChoiceStates() {
 function TabsDemo() {
   const [metric, setMetric] = useState('spending');
   const [length, setLength] = useState('month');
+  const [period, setPeriod] = useState('2025');
   const [span, setSpan] = useState('month');
   const [view, setView] = useState('income');
   const [grouping, setGrouping] = useState('category');
@@ -1315,6 +1316,23 @@ function TabsDemo() {
               {value: 'quarter', label: 'Quarter'},
               {value: 'year', label: 'Year'},
               {value: 'custom', label: 'Custom'},
+            ]}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='More than fit, scrolled to the chosen one'>
+        <div data-sample='tabs-strip' className='max-w-60'>
+          <TabStrip
+            label='Period'
+            value={period}
+            onValueChange={setPeriod}
+            items={[
+              {value: 'month', label: 'This month'},
+              {value: '6m', label: '6 months'},
+              {value: '12m', label: '12 months'},
+              {value: '2026', label: '2026'},
+              {value: '2025', label: '2025'},
+              {value: 'all', label: 'All'},
             ]}
           />
         </div>

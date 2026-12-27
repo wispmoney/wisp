@@ -5,6 +5,7 @@ import {expect, test, transactionList} from '../../fixtures';
 import {
   byCategory,
   byMerchant,
+  categorySpent,
   chosenAddress,
   groupBy,
   showTab,
@@ -78,7 +79,7 @@ for (const {kind, address, startDay = 1, all, one} of [
     one: '€134.65',
   },
 ])
-  test(`in ${kind}, the total, the line, categories, merchants and transactions add up to one amount, for all accounts and one`, async ({
+  test(`in ${kind}, the total, the line, categories, merchants and transactions add up to one amount, and a category’s page to its row, for all accounts and one`, async ({
     page,
     bankData,
   }) => {
@@ -105,6 +106,15 @@ for (const {kind, address, startDay = 1, all, one} of [
       await expect(transactionList(page).summary).toContainText(`Spent ${total}`);
       const listed = new URL(page.url()).searchParams.get('bankAccountIds');
       expect(listed && (JSON.parse(listed) as string[])).toEqual(ids ?? null);
+
+      await page.goBack();
+      await groupBy(page, 'Category').click();
+      const largest = byCategory(page).getByRole('listitem').first();
+      const share = /€[\d,.]+/.exec((await largest.textContent())!)![0];
+      await largest.getByRole('link').click();
+      await expect(categorySpent(page).amount).toHaveText(share);
+      await page.getByRole('link', {name: 'Open in Transactions'}).click();
+      await expect(transactionList(page).summary).toContainText(`Spent ${share}`);
     }
   });
 

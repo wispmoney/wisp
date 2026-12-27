@@ -1,14 +1,14 @@
 import {createFileRoute} from '@tanstack/react-router';
 
 import {CategoryPage} from '@/features/trends/components/category-page';
-import {trendsSubPageSearchSchema} from '@/features/trends/types/trends-search';
+import {categorySearchSchema} from '@/features/trends/types/trends-search';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 
 export const Route = createFileRoute('/trends/categories/$category')({
   head: pageHead('Trends'),
   component: Category,
-  validateSearch: trendsSubPageSearchSchema,
+  validateSearch: categorySearchSchema,
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
   },

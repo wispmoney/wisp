@@ -1,6 +1,6 @@
 import {Tabs as BaseTabs} from '@base-ui/react/tabs';
 import {CircleAlert} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {type ReactNode, useLayoutEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -13,13 +13,23 @@ type TabsProps = {
   children?: ReactNode;
 };
 
-export function Tabs({label, value, onValueChange, wraps, items, children}: TabsProps) {
-  const pairsUp = !wraps && items.length === 4;
+export const Tabs = (props: TabsProps) => <TabRow {...props} />;
+
+function TabRow({
+  label,
+  value,
+  onValueChange,
+  wraps,
+  scrolls,
+  items,
+  children,
+}: TabsProps & {scrolls?: boolean}) {
+  const pairsUp = !wraps && !scrolls && items.length === 4;
   return (
     <BaseTabs.Root
       value={value}
       onValueChange={(next: string) => onValueChange(next)}
-      className={cn(pairsUp && '@container')}
+      className={cn(pairsUp && '@container', scrolls && 'w-max min-w-full')}
     >
       <BaseTabs.List
         aria-label={label}
@@ -27,7 +37,8 @@ export function Tabs({label, value, onValueChange, wraps, items, children}: Tabs
           'relative isolate grid rounded-tabs bg-surface p-0.75 font-text',
           wraps
             ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))] pointer-coarse:gap-y-control-gap'
-            : 'auto-cols-[1fr] grid-flow-col',
+            : 'grid-flow-col',
+          !wraps && (scrolls ? 'auto-cols-auto *:px-3.5' : 'auto-cols-[1fr]'),
           pairsUp &&
             '@max-four-tabs:grid-flow-row @max-four-tabs:grid-cols-2 pointer-coarse:gap-y-control-gap',
         )}
@@ -55,6 +66,26 @@ export function Tabs({label, value, onValueChange, wraps, items, children}: Tabs
       </BaseTabs.List>
       {children}
     </BaseTabs.Root>
+  );
+}
+
+export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
+  const strip = useRef<HTMLDivElement>(null);
+  const {value, items} = props;
+  useLayoutEffect(() => {
+    const area = strip.current!;
+    const chosen = area.querySelector('[role=tab][aria-selected=true]');
+    if (!chosen) return;
+    const [tab, room] = [chosen, area].map((one) => one.getBoundingClientRect());
+    area.scrollLeft += tab.left + tab.width / 2 - (room.left + room.width / 2);
+  }, [value, items.length]);
+  return (
+    <div
+      ref={strip}
+      className='scroll-px-edge [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge pointer-coarse:-my-1 pointer-coarse:py-1'
+    >
+      <TabRow scrolls {...props} />
+    </div>
   );
 }
 

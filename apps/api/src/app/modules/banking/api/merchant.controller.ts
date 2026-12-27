@@ -1,6 +1,7 @@
 import {Controller, Get, Param, Query, UseInterceptors} from '@nestjs/common';
 import {Throttle} from '@nestjs/throttler';
 import {
+	type ListScopeQuery,
 	type MerchantGroup,
 	type MerchantGroupPeriodsQuery,
 	type MerchantGroupsQuery,
@@ -9,7 +10,9 @@ import {
 	type PeriodScopable,
 	type ReportPeriodQuery,
 	type ScopedMerchantGroupPeriods,
+	type ScopedMerchantGroupsResponse,
 	type ScopedMerchantRanking,
+	listScopeQuerySchema,
 	merchantGroupsQuerySchema,
 	scopableCashFlowQuerySchema,
 	scopableMerchantRankingQuerySchema,
@@ -36,7 +39,9 @@ export class MerchantController {
 	list(
 		@CurrentAccount() account: Account,
 		@Query(new ZodValidationPipe(merchantGroupsQuerySchema)) query: MerchantGroupsQuery,
-	): Promise<MerchantGroupsResponse> {
+		@Query(new ZodValidationPipe(listScopeQuerySchema)) {scope, asOf}: ListScopeQuery,
+	): Promise<MerchantGroupsResponse | ScopedMerchantGroupsResponse> {
+		if (scope && asOf) return this.merchantSpendingService.listScoped(account, query, scope, asOf);
 		return this.merchantSpendingService.list(account, query);
 	}
 

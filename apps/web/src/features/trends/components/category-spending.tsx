@@ -1,0 +1,186 @@
+import type {
+  BankTransactionCategoryFilterValue,
+  ScopedBankTransactionBreakdown,
+} from '@wisp/contracts';
+import {type ReactNode, useState} from 'react';
+
+import {LoadingBars} from '@/components/charts/bars-frame';
+import type {BarsLook, PeriodBar} from '@/components/charts/period-bar';
+import {PeriodBars} from '@/components/charts/period-bars';
+import {MoneyWords} from '@/components/core/figure';
+import {WordBone} from '@/components/core/line-bone';
+import {Total, TotalBone} from '@/components/core/total';
+import {DELTA} from '@/features/banking/components/spending-comparison';
+import {
+  joinedAccounts,
+  missingDaysNote,
+  newAccountNote,
+} from '@/features/banking/utils/scope-notes';
+import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
+import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
+import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
+import {useShownEntry} from '@/hooks/use-shown-entry';
+import {dayLabel} from '@/utils/day-labels';
+import {centsMoney} from '@/utils/money';
+
+import type {CategorySearch} from '../types/trends-search';
+import {type CategoryBar, type CategoryFigures, mayHaveBars} from '../utils/category-figures';
+import type {CategoryPeriod} from '../utils/category-periods';
+import {PART, ReadingLabel} from './report-frame';
+import {UncountedLink} from './uncounted-note';
+
+const ABOVE_BARS = 'pt-5';
+const SERIES: BarsLook['series'] = [{label: 'Spent', tone: 'out'}];
+const AVERAGE = 'Average month';
+const BAR_BONES = 12;
+
+function Head({label, total, children}: {label: ReactNode; total: ReactNode; children: ReactNode}) {
+  return (
+    <>
+      {label}
+      <p className='@container min-h-total content-center'>{total}</p>
+      <div className={DELTA}>{children}</div>
+    </>
+  );
+}
+
+export function LoadingCategorySpending({
+  period,
+  currency,
+  isRoomKnown = true,
+}: {
+  period: CategoryPeriod;
+  currency: string;
+  isRoomKnown?: boolean;
+}) {
+  return (
+    <div aria-busy>
+      <Head
+        label={
+          isRoomKnown ? (
+            <ReadingLabel>Spent</ReadingLabel>
+          ) : (
+            <div className='flex min-h-link items-center font-text text-delta'>
+              <WordBone className='w-24' />
+            </div>
+          )
+        }
+        total={<TotalBone />}
+      >
+        {mayHaveBars(period) && <WordBone className='w-44' />}
+      </Head>
+      {mayHaveBars(period) && (
+        <div className={ABOVE_BARS}>
+          <LoadingBars
+            count={BAR_BONES}
+            series={SERIES}
+            usual={{label: AVERAGE, cents: null}}
+            currency={currency}
+            linkLabel='Open in Trends'
+            by='month'
+            isGrey
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CategorySpending({
+  category,
+  search,
+  figures: {total, average, by, bars},
+  uncounted,
+  months,
+  calendar: {today},
+  period,
+  names,
+  drill,
+}: {
+  category: BankTransactionCategoryFilterValue;
+  search: CategorySearch;
+  figures: CategoryFigures;
+  uncounted: number;
+  months: ScopedBankTransactionBreakdown;
+  calendar: Calendar;
+  period: CategoryPeriod;
+  names: (id: string) => string;
+  drill: TransactionsSearch;
+}) {
+  const linkFrom = useOpenerLinks(PART);
+  const {opener} = useShownEntry();
+  const [picked, setPicked] = useState<number | null>(() => {
+    const left = bars.findIndex(({key}) => opener?.part === PART && opener.name === key);
+    return left < 0 ? null : left;
+  });
+  const {baseCurrency, scope} = months;
+  const currency = baseCurrency ?? 'EUR';
+  const isPart = period.end >= today || scope.through! < period.end;
+  const {accounts, compare} = search;
+  const linkOf = ({period: {query}}: CategoryBar): PageLink => {
+    const kept = {...periodSearch(query), accounts, compare};
+    if (by === 'month') return {to: '/trends', search: kept};
+    return {to: '/trends/categories/$category', params: {category}, search: kept};
+  };
+  const drawn = bars.map(({key, tick, name, state, cents, period}): PeriodBar =>
+    state === 'no-data'
+      ? {key, tick, name, state}
+      : {
+          key,
+          tick,
+          name,
+          state,
+          values: [cents],
+          link: linkFrom(key, linkOf({key, tick, name, state, cents, period})),
+        },
+  );
+  const last = bars[bars.length - 1];
+  const notes = [
+    ...joinedAccounts(scope).map((account) => newAccountNote(account, names, today)),
+    ...scope.missingDays.map((run) => missingDaysNote(run, names, today)),
+  ].join('. ');
+  return (
+    <>
+      <Head
+        label={
+          <ReadingLabel
+            note={
+              <UncountedLink count={uncounted} currency={baseCurrency} search={drill} part={PART} />
+            }
+          >
+            {isPart ? `Spent so far, to ${dayLabel(scope.through!)}` : 'Spent'}
+          </ReadingLabel>
+        }
+        total={<Total amount={total / 100} currency={currency} />}
+      >
+        {average !== null && (
+          <p>
+            {AVERAGE}{' '}
+            <span className='font-semibold text-ink'>
+              <MoneyWords size='delta'>{centsMoney(average, currency)}</MoneyWords>
+            </span>
+          </p>
+        )}
+        {notes && <p className='basis-full text-pretty'>{notes}</p>}
+      </Head>
+      {last && (
+        <div className={ABOVE_BARS}>
+          <PeriodBars
+            label={`Spent per ${by}, ${bars[0].name} to ${last.name}`}
+            bars={drawn}
+            series={SERIES}
+            usual={
+              by === 'month' && average !== null ? {label: AVERAGE, cents: average} : undefined
+            }
+            currency={currency}
+            linkLabel={by === 'month' ? 'Open in Trends' : 'Open year'}
+            by={by}
+            at={picked ?? bars.length - 1}
+            isPicked={picked !== null}
+            onPick={setPicked}
+          />
+        </div>
+      )}
+    </>
+  );
+}

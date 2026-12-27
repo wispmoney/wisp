@@ -13,6 +13,7 @@ import {DataSource, EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
+import {earlierDate, laterDate} from '@core/time/days';
 import type {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
@@ -43,7 +44,7 @@ export function reportCalendar(owner: ReportOwner, scope: ReportScopeQuery | und
 	return scope ? {monthStartDay: owner.monthStartDay} : CALENDAR_MONTHS;
 }
 
-export function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQuery | undefined {
+function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQuery | undefined {
 	if (!scope?.interval || !scope.period) return undefined;
 	return {interval: scope.interval, period: scope.period, to: scope.to};
 }
@@ -92,6 +93,26 @@ export function chartRange(
 	if (!scopePeriod(scope)) return {from: from!, to: to!};
 	const {start, end} = reportPeriod(scope, calendar, asOf, asOf);
 	return {from: start, to: end < asOf ? end : asOf, first: start};
+}
+
+export function listedDays(
+	report: ScopedReport,
+	scope: ReportScopeQuery,
+	{from, to}: {from?: string; to?: string},
+	asOf: string,
+): {dates: {from?: string; to: string} | null; scope: ReportScope} {
+	const inScope = scopePeriod(scope) ? reportPeriod(scope, report.calendar, asOf, asOf) : undefined;
+	const start = inScope?.start ?? from;
+	const end = inScope?.end ?? asOf;
+	const listed = {
+		start: start === undefined ? null : laterDate(from ?? start, start),
+		end: earlierDate(to ?? end, end),
+	};
+	const {through} = report.count(listed);
+	return {
+		dates: through === null ? null : {from: listed.start ?? undefined, to: through},
+		scope: report.describe(listed),
+	};
 }
 
 @Injectable()
