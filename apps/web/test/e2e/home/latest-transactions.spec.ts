@@ -65,34 +65,53 @@ for (const [screen, address] of Object.entries(SCREENS))
 
 const NEW_YEAR = '/?interval=custom&period=2025-12-20&to=2026-01-10';
 
-for (const {width, dates, address, days} of [
+const USUAL = {address: '/', days: ['2026-11-02'], text: '100%', fits: true};
+const OVER_NEW_YEAR = {...USUAL, width: 1000, address: NEW_YEAR};
+
+for (const {width, what, address, days, text, fits} of [
   ...[1000, 1100, 1210, 1440].map((width) => ({
+    ...USUAL,
     width,
-    dates: 'dates of this year',
-    address: '/',
-    days: ['2026-11-02'],
+    what: 'dates of this year',
   })),
-  {width: 1000, dates: 'dates of 2025', address: SCREENS.Home(2025), days: ['2025-11-02']},
+  ...[
+    {width: 1000, fits: false},
+    {width: 1210, fits: false},
+    {width: 1280, fits: false},
+    {width: 1440, fits: true},
+  ].map((at) => ({...USUAL, ...at, text: '150%', what: '150% text'})),
   {
+    ...USUAL,
     width: 1000,
-    dates: 'days on both sides of New Year',
-    address: NEW_YEAR,
+    what: 'dates of 2025',
+    address: SCREENS.Home(2025),
+    days: ['2025-11-02'],
+  },
+  {
+    ...OVER_NEW_YEAR,
+    what: 'days on both sides of New Year',
     days: ['2025-12-30', '2026-01-05'],
+  },
+  {
+    ...OVER_NEW_YEAR,
+    what: "a period over New Year with this year's payments alone",
+    days: ['2026-01-05'],
   },
 ])
   for (const {accounts, cells} of [
     {accounts: ['Example Current'], cells: 3},
-    {accounts: ['Example Current', 'Example Savings'], cells: 4},
+    {accounts: ['Example Current', 'Example Savings'], cells: fits ? 4 : 3},
   ])
-    test(`at ${width}px, with ${dates}, the grey rows of a repeat visit stand in the ${cells} columns before the amount that ${accounts.length === 1 ? 'one account has' : 'two accounts have'}`, async ({
+    test(`at ${width}px, with ${what} and ${accounts.length === 1 ? 'one account' : 'two accounts'}, the grey rows of a repeat visit stand in the ${cells} columns the payments have before their amount`, async ({
       page,
       bankData,
     }) => {
+      await setTextSize(page, text);
       await page.setViewportSize({width, height: 900});
       await bankData({
         accounts: accounts.map((alias) => ({
           alias,
-          transactions: days.map((day) => paid(day, '-12.00', 'Example Market', 'GROCERIES')),
+          transactions: days.map((day) => paid(day, '-1234.00', 'Example Market', 'GROCERIES')),
         })),
       });
       await page.goto(address);

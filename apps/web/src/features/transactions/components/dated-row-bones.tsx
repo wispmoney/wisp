@@ -3,11 +3,10 @@ import type {BankTransaction} from '@wisp/contracts';
 import {FigureRoom} from '@/components/core/figure';
 import {RowBones} from '@/components/core/row-bones';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
-import {cn} from '@/utils/cn';
 import type {FigureText} from '@/utils/figure-text';
 
 import {useListedAmounts} from '../hooks/use-listed-amounts';
-import {leadRoom} from '../utils/lead-room';
+import {DatedRoom} from './dated-room';
 
 const PAYMENTS = [
   {title: 'Example Department Store', category: 'Health and fitness'},
@@ -22,15 +21,11 @@ export function DatedRowBones({
   count,
   withYear = false,
   still,
-  longest = {text: AMOUNT},
+  longest,
 }: DatedRows & {longest?: FigureText}) {
   const {showsAccounts} = useActiveBankAccounts();
   return (
-    <FigureRoom
-      as='column'
-      longest={longest}
-      className={cn('flex grow flex-col', leadRoom(withYear))}
-    >
+    <DatedRoom withYear={withYear} longest={longest} className='flex grow flex-col'>
       <RowBones
         count={count}
         still={still}
@@ -42,7 +37,7 @@ export function DatedRowBones({
           cells: [category, showsAccounts ? ACCOUNT : undefined],
         }))}
       />
-    </FigureRoom>
+    </DatedRoom>
   );
 }
 

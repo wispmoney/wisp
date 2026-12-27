@@ -157,6 +157,7 @@ export function HomeSections({
   const restedDay = isPartOfPeriod(lastRested) ? lastRested : undefined;
   const listPeriod = JSON.stringify(scope);
   const latestTo = restedDay ?? period.end;
+  const hasYears = hasBand || [period.start, period.end].some((day) => inOtherYear(day, today));
   const listedTo = (to: string) => (hasBand ? {} : {days: {from: period.start, to}, accounts});
   const wholePeriod = useLatestTransactions(listedTo(period.end));
   const latest = useLatestTransactions(listedTo(latestTo));
@@ -304,6 +305,7 @@ export function HomeSections({
         headedTo={headedTo(listed.to)}
         pickedDay={listed.to === period.end ? undefined : listed.to}
         today={today}
+        withYear={hasYears}
         all={allTransactions}
         roomFor={periodRows ?? 0}
         remembersAs={view.latest}
@@ -346,7 +348,7 @@ export function HomeSections({
     latest: {
       ...latestHeading(headedTo(latestTo), today),
       action: <AllTransactionsLink search={allTransactions} />,
-      withYear: [period.start, latestTo].some((day) => inOtherYear(day, today)),
+      withYear: hasYears,
     },
   };
   const sectionOf = (key: HomeSectionKey) => {

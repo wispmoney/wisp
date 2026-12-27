@@ -2,14 +2,13 @@ import type {BankTransaction} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 
 import {TextLink} from '@/components/core/button';
-import {FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {RowList} from '@/components/core/row-list';
 import {useWide} from '@/components/core/use-wide';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
+import {DatedRoom} from '@/features/transactions/components/dated-room';
 import {TransactionRow} from '@/features/transactions/components/transaction-row';
 import {useListedAmounts} from '@/features/transactions/hooks/use-listed-amounts';
-import {leadRoom} from '@/features/transactions/utils/lead-room';
 import {useOpenerLinks} from '@/hooks/use-opener';
 
 import {NOTHING_THAT_DAY, inOtherYear, latestHeading} from '../utils/section-names';
@@ -22,6 +21,7 @@ export function LatestTransactions({
   headedTo,
   pickedDay,
   today,
+  withYear,
   all,
   roomFor,
   remembersAs,
@@ -31,6 +31,7 @@ export function LatestTransactions({
   headedTo: string | undefined;
   pickedDay: string | undefined;
   today: string;
+  withYear: boolean;
   all: TransactionsSearch;
   roomFor: number;
   remembersAs: 'latest' | 'chosenLatest';
@@ -60,6 +61,7 @@ export function LatestTransactions({
               transactions={transactions}
               pickedDay={pickedDay}
               today={today}
+              withYear={withYear}
             />
           )}
         </HoldRoom>
@@ -73,18 +75,19 @@ function TransactionLines({
   transactions,
   pickedDay,
   today,
+  withYear,
 }: {
   search: TransactionsSearch;
   transactions: BankTransaction[];
   pickedDay: string | undefined;
   today: string;
+  withYear: boolean;
 }) {
   const wide = useWide();
   const linkFrom = useOpenerLinks('latest');
   const {items, longest} = useListedAmounts(transactions);
-  const hasYears = transactions.some(({date}) => inOtherYear(date, today));
   return (
-    <FigureRoom as='column' longest={longest} className={leadRoom(hasYears)}>
+    <DatedRoom withYear={withYear} longest={longest}>
       <RowList>
         {items.map(({transaction, account, isAccountAwaited, second}) => (
           <TransactionRow
@@ -105,7 +108,7 @@ function TransactionLines({
           />
         ))}
       </RowList>
-    </FigureRoom>
+    </DatedRoom>
   );
 }
 
