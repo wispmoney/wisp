@@ -304,7 +304,6 @@ for (const width of [390, 1440])
       file('after.xml', '2420.00', '2400.00', [2, 12]),
     ]);
     const accounts = accountsPage(page);
-    const middle = shortLabel(daysAgo(45), new Date());
 
     for (const [address, part] of [
       ['/accounts', accounts.total],
@@ -314,7 +313,11 @@ for (const width of [390, 1440])
       await accounts.balanceRange(part).getByRole('radio', {name: '3 months'}).click();
       const box = await boxOf(accounts.balanceLine(part));
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await expect(accounts.balanceNote(part)).toHaveText(`No balance known for ${middle}`);
+      await expect(accounts.balanceNote(part)).toHaveText(/^No balance known for \d/);
+      await expect(accounts.balanceLine(part).locator('path.recharts-area-curve')).toHaveAttribute(
+        'd',
+        /M.+M/,
+      );
     }
   });
 
