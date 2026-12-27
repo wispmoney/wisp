@@ -1163,7 +1163,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 32.97, fontSize: 24.8, paddingTop: 4.46},
       ...paint('color', INK),
     },
-    {sample: 'section-heading', part: 'h2 + span', both: {marginRight: -3}},
+    {sample: 'section-heading', part: 'div:has(> h2) + span', both: {marginRight: -3}},
     {
       sample: 'section-heading-long',
       part: ':scope > div',

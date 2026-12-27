@@ -211,7 +211,8 @@ function drawList({
             <span
               className={cn(
                 CELL,
-                'wide:hidden roomy:flex [&>span]:line-clamp-2 [&>span]:wrap-anywhere',
+                '[&>span]:line-clamp-2 [&>span]:wrap-anywhere',
+                lead === undefined && 'wide:hidden roomy:flex',
               )}
             >
               {cells[1]}

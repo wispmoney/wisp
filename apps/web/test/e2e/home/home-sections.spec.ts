@@ -453,6 +453,51 @@ test('on a phone, Back from Settings returns to the profile button, also when Se
   await expect(profile).toBeFocused();
 });
 
+for (const width of [1000, 1100, 1210])
+  test(`at ${width}px, a latest transaction names its account between its category and its amount, and long names cut no date, category or amount`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.setViewportSize({width, height: 900});
+    await bankData({
+      accounts: [
+        {
+          alias: 'Example Shared Household Account',
+          transactions: [
+            paid(
+              '2026-11-02',
+              '-1234.00',
+              'Example International Department Store',
+              'HOUSING_AND_UTILITIES',
+            ),
+          ],
+        },
+        {
+          alias: 'Example Savings',
+          transactions: [paid('2026-11-01', '12345.00', 'Example Employer', 'INCOME')],
+        },
+      ],
+    });
+    await page.goto('/');
+    const {latest} = home(page);
+    const row = latest.getByRole('listitem').first();
+    const parts = [
+      row.getByText('2 Nov', {exact: true}),
+      row.getByText('Housing and utilities', {exact: true}),
+      row.getByText('Example Shared Household Account', {exact: true}),
+      row.getByText('-€1,234.00', {exact: true}),
+    ];
+    for (const part of parts) await expect(part).toBeVisible();
+    await expect(row).toHaveCSS('height', '51px');
+    const [date, category, account, amount] = await Promise.all(parts.map(boxOf));
+    expect(date.x + date.width).toBeLessThan(category.x);
+    expect(category.x + category.width).toBeLessThan(account.x);
+    expect(account.x + account.width).toBeLessThan(amount.x);
+    expect(await parts[1].evaluate((name) => name.scrollWidth - name.clientWidth)).toBe(0);
+    expect(await brokenAmounts(latest)).toEqual([]);
+  });
+
 test('a row opens in a new tab with the modifier key, and Home stays', async ({page, bankData}) => {
   await bankData(standingOutHome());
   await page.clock.setFixedTime(HOME_NOW);

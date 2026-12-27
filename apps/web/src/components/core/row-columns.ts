@@ -26,7 +26,7 @@ export const LEAD_COLUMNS = {
   plain: LEAD_PLAIN,
   cells: cn(
     LEAD_PLAIN,
-    'wide:grid-cols-[max-content_minmax(0,1.25fr)_minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column,0px))]',
+    'wide:grid-cols-[max-content_minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_max(var(--spacing-amount-narrow),var(--figure-column,0px))]',
     'roomy:grid-cols-[max-content_minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_max(var(--spacing-amount),var(--figure-column,0px))]',
   ),
 };
