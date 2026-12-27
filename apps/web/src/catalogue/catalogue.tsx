@@ -74,6 +74,7 @@ import {
   UNBROKEN,
   UnknownSections,
 } from './parts';
+import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
 import {StepParts} from './step-parts';
@@ -1023,6 +1024,11 @@ export function Catalogue() {
               Undo
             </Button>
           </Specimen>
+          <Specimen state='What it opens is open'>
+            <Button data-sample='header-expanded' aria-expanded variant='header'>
+              All recurring
+            </Button>
+          </Specimen>
           <Specimen state='Waiting'>
             <Button data-sample='header-busy' busy variant='header'>
               Undo
@@ -1948,6 +1954,8 @@ export function Catalogue() {
       <ReportParts />
 
       <CalendarParts />
+
+      <RecurringParts />
 
       <SharedRows />
 

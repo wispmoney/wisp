@@ -6,6 +6,7 @@ import {FittingText} from '@/components/core/fitting-text';
 import {Fold} from '@/components/core/fold';
 import type {RowDetail} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
+import {GroupBones} from '@/components/shared/group-bones';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
@@ -33,6 +34,7 @@ const NOTHING_DUE = {
   INCOME: 'No income expected in the next 30 days',
 } as const;
 const DONE = {EXPENSE: 'Paid', INCOME: 'Received'} as const;
+const ONE_PAYMENT = [1];
 const NOT_COUNTED: Hint = {text: 'Not counted yet'};
 
 type PaymentListProps = {
@@ -48,6 +50,14 @@ type PaymentListProps = {
   onLight: (date: string | undefined) => void;
 };
 
+export function ListBones({counts}: {counts: readonly number[]}) {
+  return (
+    <div role='status' aria-label='Loading recurring payments' aria-busy>
+      <GroupBones counts={counts} />
+    </div>
+  );
+}
+
 export function PaymentList({
   direction,
   schedule,
@@ -60,7 +70,7 @@ export function PaymentList({
   lit,
   onLight,
 }: PaymentListProps) {
-  const {paidSince, waiting, coming, later, paid, unconverted} = schedule;
+  const {paidSince, waiting, coming, later, paid, unconverted, isUpdating} = schedule;
   const late = schedule.late.filter(({date}) => date !== day);
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
   const detailOf = (item: MonthItem): RowDetail => {
@@ -145,7 +155,8 @@ export function PaymentList({
               {items.map(itemRow)}
             </PaymentGroup>
           ))}
-          {coming.length === 0 && (
+          {coming.length === 0 && isUpdating && <ListBones counts={ONE_PAYMENT} />}
+          {coming.length === 0 && !isUpdating && (
             <StateBlock size='section' icon={<CalendarDays />} title={NOTHING_DUE[direction]} />
           )}
           {unconverted > 0 && (

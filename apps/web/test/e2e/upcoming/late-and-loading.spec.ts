@@ -16,6 +16,7 @@ import {
   loseConnection,
   mockApi,
   outsideService,
+  rateLimited,
 } from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
 import {
@@ -27,8 +28,10 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
+import {reconnect} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
 import {
+  allRecurring,
   calendar,
   calendarDay,
   cancelSwitch,
@@ -49,7 +52,6 @@ test.use({
 
 const TODAY = '2026-10-15';
 const LISTS = '**/recurring-series?**';
-const EXPECTED = '**/recurring-series/expected?**';
 const PAYMENTS = '**/bank-transactions?**';
 
 const bill = (
@@ -231,7 +233,7 @@ for (const {width, visits, wait, title, search = ''} of [
     await recordReadable(page);
     for (const bills of visits) {
       await mockRecurringPage(page, recurringLists(bills));
-      const release = await holdRequests(page, EXPECTED, {times: 1});
+      const release = await holdRequests(page, LISTS, {times: 1});
       const today = calendarDay(page, TODAY)
         .getByText(/^(Today|15)$/)
         .filter({visible: true})
@@ -263,7 +265,7 @@ for (const width of [320, 390, 1000])
       bill(60 + index, `Example Income ${index}`, `2026-10-${16 + index}`, {direction: 'INCOME'}),
     );
     await mockRecurringPage(page, recurringLists([PHONE], payments));
-    const release = await holdRequests(page, EXPECTED, {times: 1});
+    const release = await holdRequests(page, LISTS, {times: 1});
     await page.goto('/upcoming?kind=income');
     await atLargeText(page, async () => {
       const top = async () => (await boxOf(calendar(page))).y;
@@ -289,7 +291,7 @@ for (const width of [320, 390, 1000, 1440])
       bill(index, `Example Bill ${index}`, '2026-10-20', {amount: '1234.56'}),
     );
     await mockRecurringPage(page, recurringLists([ENERGY, WATER, PHONE, ...sameDay]));
-    const release = await holdRequests(page, EXPECTED, {times: 1});
+    const release = await holdRequests(page, LISTS, {times: 1});
     await page.goto('/upcoming');
     const sizes = async () => {
       const all = await calendar(page)
@@ -328,7 +330,7 @@ for (const width of [320, 390, 1000, 1440])
     });
   });
 
-test('after a refresh, a bill just paid moves to Paid only once the next 30 days are read too', async ({
+test('after a refresh, a bill just paid moves to Paid, and a failed refresh leaves it where it was', async ({
   page,
 }) => {
   const today = bill(5, 'Example Gym', TODAY, {amount: '19.00'});
@@ -342,32 +344,17 @@ test('after a refresh, a bill just paid moves to Paid only once the next 30 days
     nextMonth: {paid: [], due: [{date: '2026-11-15', amount: '19.00', late: false}]},
   };
   await mockRecurringPage(page, recurringLists([paid, PHONE]));
-  const refresh = async () => {
-    await page.context().setOffline(true);
+  const refresh = async (status: number) => {
     const lists = page.waitForResponse(LISTS);
-    await page.context().setOffline(false);
-    await (await lists).finished();
+    await reconnect(page);
+    expect((await lists).status()).toBe(status);
   };
-  const expectOldPair = async () => {
-    await expect(row(section(page, 'Today'), 'Example Gym')).toBeVisible();
-    await expect(page.getByRole('button', {name: /^Paid in October/})).toHaveCount(0);
-  };
-  const release = await holdRequests(page, EXPECTED, {
-    times: 1,
-    then: (route) => route.fulfill({status: 429}),
-  });
-  const refused = page.waitForResponse((response) => response.status() === 429);
-  try {
-    await refresh();
-    await expect.poll(() => release.held.length).toBe(1);
-    await expectOldPair();
-  } finally {
-    release();
-  }
-  await refused;
-  await expectOldPair();
+  await rateLimited(page, LISTS, {times: 1});
+  await refresh(429);
+  await expect(row(section(page, 'Today'), 'Example Gym')).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Paid in October/})).toHaveCount(0);
 
-  await refresh();
+  await refresh(200);
   await expect(page.getByRole('button', {name: /^Paid in October/})).toBeVisible();
   await expect(section(page, 'Today')).toHaveCount(0);
   await expect(doneThisMonth(page)).toHaveText('Paid in October€19.00');
@@ -475,7 +462,7 @@ for (const {width, at} of [
         },
       ]),
     );
-    const release = await holdRequests(page, EXPECTED);
+    const release = await holdRequests(page, LISTS);
     await page.goto('/upcoming');
     await at(page, async () => {
       await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
@@ -532,12 +519,11 @@ test('the line beside the calendar runs down the whole calendar, whatever the li
   }
 });
 
-test('a failed read of the lists alone says so in All recurring too', async ({page}) => {
+test('a failed read of the lists alone says so in All recurring', async ({page}) => {
   await mockRecurringPage(page, recurringLists([PHONE]));
   await errorReply(page, LISTS, {status: 429});
   await page.goto('/upcoming?view=all');
-  await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Back', exact: true})).toBeVisible();
+  await expect(allRecurring(page).getByText("Couldn't load recurring payments")).toBeVisible();
 });
 
 async function amountTop(line: Locator, amount: string) {
@@ -597,8 +583,7 @@ test('a price hint that gets short enough in a refresh shows', async ({page}) =>
   await expect(tooLong).not.toBeInViewport({ratio: 0.1});
 
   await mockRecurringPage(page, ranged('20.00', '40.00'));
-  await page.context().setOffline(true);
-  await page.context().setOffline(false);
+  await reconnect(page);
   await expect(late.getByText('€20–€40')).toBeInViewport({ratio: 0.9});
 });
 

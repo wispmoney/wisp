@@ -18,12 +18,19 @@ type TransactionPagesOptions = {
   staleTime?: number;
   pageSize?: number;
   keepPrevious?: boolean;
+  enabled?: boolean;
 };
 
 export const useTransactionPages = (
   queryKey: QueryKey,
   filters: Record<string, string> | URLSearchParams,
-  {refetchInterval, staleTime, pageSize = PAGE_SIZE, keepPrevious}: TransactionPagesOptions = {},
+  {
+    refetchInterval,
+    staleTime,
+    pageSize = PAGE_SIZE,
+    keepPrevious,
+    enabled,
+  }: TransactionPagesOptions = {},
 ) =>
   // eslint-disable-next-line @tanstack/query/exhaustive-deps -- each caller's key already names what its filters select
   useInfiniteQuery({
@@ -44,6 +51,7 @@ export const useTransactionPages = (
         ? undefined
         : (query) => (isOnFirstPage(query.state.data) ? refetchInterval : false),
     staleTime,
+    enabled,
     placeholderData: keepPrevious ? keepPreviousData : undefined,
     refetchOnReconnect: 'always',
   });

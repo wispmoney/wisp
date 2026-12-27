@@ -27,7 +27,7 @@ const LABEL_ALIGN = {
 } as const;
 
 const FILLED = cn(
-  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-on-action',
+  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-balance text-on-action',
   'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50',
   'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-4.5',
 );
@@ -58,7 +58,7 @@ const VARIANTS = {
   ),
   header: cn(
     'focus-inside min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
-    'wide:min-h-layer-button wide:text-control',
+    'wide:min-h-layer-button wide:text-control aria-expanded:bg-tint',
     TEXT_STATES,
   ),
 } as const;
