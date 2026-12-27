@@ -38,14 +38,14 @@ function closingBalance(rows: readonly Pick<StatedBalanceRow, 'amount' | 'balanc
 	return only && others.length === 0 && only[1] === 1 ? only[0] : null;
 }
 
-function toUnits(value: string): bigint {
+export function toUnits(value: string): bigint {
 	const [, sign, whole, fraction = ''] = /^([+-]?)(\d+)(?:\.(\d*))?$/.exec(value.trim()) ?? [];
 	if (whole === undefined || fraction.length > SCALE) throw new RangeError('Not a decimal at scale 8');
 	const units = BigInt(whole) * 10n ** BigInt(SCALE) + BigInt(fraction.padEnd(SCALE, '0'));
 	return sign === '-' ? -units : units;
 }
 
-function formatUnits(units: bigint): string {
+export function formatUnits(units: bigint): string {
 	const negative = units < 0n;
 	const digits = (negative ? -units : units).toString().padStart(SCALE + 1, '0');
 	return `${negative ? '-' : ''}${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`;

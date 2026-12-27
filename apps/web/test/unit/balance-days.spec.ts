@@ -53,11 +53,6 @@ test('the line has day ends for up to 92 days, week ends for up to 104 weeks, el
   expect(own('2024-10-06', '2026-10-03')).toBe('month');
 });
 
-type Gap = {from: string; to: string};
-const missing = (of: ScopedBankBalanceTrend, ...gaps: Gap[]): ScopedBankBalanceTrend => ({
-  ...of,
-  scope: {...of.scope, missingDays: gaps.map((gap) => ({bankAccountId: 'one', ...gap}))},
-});
 const FIVE = {start: '2026-09-30', end: '2026-10-05'};
 
 test('a balance stands on every day that knows the same accounts as the last one, and on no other', () => {
@@ -108,19 +103,25 @@ test('a day that knows as many accounts as the last one, but another one, has no
   expect(days.map(({cents}) => cents)).toEqual([null, 10_000]);
 });
 
-test('on a day missing for one account neither the total nor that account has an amount, and a month end stands for all its days', () => {
-  const known = knownBalances(
-    missing(
-      ofBoth(
-        trend('month', [
-          at('2026-08-01', '2026-08-31', '100.00'),
-          at('2026-09-01', '2026-09-30', '200.00'),
-          at('2026-10-01', '2026-10-31', '300.00'),
-        ]),
-      ),
-      {from: '2026-09-29', to: '2026-10-02'},
-    ),
+test('a month end unknown for one account has no total, one the answer knows has it also among missing days, and each stands for all its days', () => {
+  const both = ofBoth(
+    trend('month', [
+      at('2026-08-01', '2026-08-31', '100.00'),
+      at('2026-09-01', '2026-09-30', null),
+      at('2026-10-01', '2026-10-31', '300.00'),
+    ]),
   );
+  const [august, september, october] = both.periods;
+  const [one, two] = BOTH;
+  const accounts = [{...one, balance: null, ownBalance: null, unknown: true}, two];
+  const known = knownBalances({
+    ...both,
+    periods: [august, {...september, unknownBalances: 1, accounts}, october],
+    scope: {
+      ...both.scope,
+      missingDays: [{bankAccountId: 'one', from: '2026-08-31', to: '2026-10-02'}],
+    },
+  });
   expect(known.days.map(({from, date, cents}) => [from, date, cents])).toEqual([
     ['2026-08-01', '2026-08-31', 10_000],
     ['2026-09-01', '2026-09-30', null],
@@ -138,6 +139,30 @@ test('on a day missing for one account neither the total nor that account has an
   );
   expect(days.map(({through}) => through)).toEqual([10_000, null, 30_000]);
 });
+
+test.each<{name: string; totals: (string | null)[]; expected: (number | null)[]}>([
+  {name: 'ends', totals: ['100.00', '200.00', null], expected: [10_000, 20_000, null]},
+  {name: 'starts', totals: [null, '200.00', '300.00'], expected: [null, 20_000, 30_000]},
+  {name: 'starts and ends', totals: [null, null, null], expected: [null, null, null]},
+])(
+  'a period that $name on days without a balance keeps every balance it knows',
+  ({totals, expected}) => {
+    const months = trend(
+      'month',
+      totals.map((total, i) => at(`2026-0${i + 1}-01`, `2026-0${i + 1}-28`, total, total ? 0 : 1)),
+    );
+    const known = knownBalances({
+      ...months,
+      scope: {...months.scope, bankAccountIds: ['one']},
+    });
+    const {days} = balanceDays(
+      known,
+      {start: '2026-01-01', end: '2026-03-28'},
+      {compared: null, today: TODAY},
+    );
+    expect(days.map(({through}) => through)).toEqual(expected);
+  },
+);
 
 test('an account the report leaves out has no amount, and a rate missing for it alone explains nothing', () => {
   const {latest} = knownBalances({

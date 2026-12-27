@@ -29,6 +29,15 @@ Rules for `src/app/modules/banking/sync/`, `src/app/modules/banking/alerts/` and
 - A provider error code is stored or logged only when shaped like one (`providerErrorCode`), otherwise as its failure class.
 - The database requires an amount, currency and direction, so a transaction without a usable one is skipped and recorded as a run failure, never stored half-read (`src/app/modules/banking/sync/sync-run-outcome.ts`).
 
+## The last sync of an account
+
+`src/app/modules/banking/sync/last-account-sync.service.ts` finds it, and the day a stored balance is for.
+
+- It is the newest sync that stored a balance of this account and whose `failures` name no payments of it. A sync belongs to a connection, so its status can come from another account, or it skipped this one.
+- Its day is `requestedTo`: the day its covered days were written with, not the owner's day.
+- When no sync brought a balance, it is the last payment an earlier sync stored.
+- A balance is for the last day whose bookings it holds: the day of its last change, else its reference date, else the sync's day, which is also the latest. For a closing balance the reference date goes first, since banks can work it out a day later. An opening one is for the day before.
+
 ## Alerts
 
 - `src/app/modules/banking/alerts/` raises bank alerts (consent ending, sync broken) by email and push. "Successful" means a SUCCEEDED run: `lastSyncedAt` also advances for PARTIAL runs. The web app warns about a failing sync on the same threshold (`lastSuccessfulSyncAt`). Each alert is recorded once per episode (the connection's marker columns), in the transaction that queues its jobs. Job ids derive from that identity, so a rolled-back marker, a retry or an overlapping scan never sends twice.

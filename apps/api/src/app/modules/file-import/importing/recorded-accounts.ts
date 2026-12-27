@@ -1,11 +1,11 @@
-import type {StatementBalance} from '../parsers/parse-result';
 import type {BankImportAccountLastDay, BankImportClosingBalance} from './bank-import.entity';
+import type {ClosingBalance} from './statement-chain';
 
 export type GroupAccount = {
 	bankAccountId: string;
 	created: boolean;
-	fromFiles: boolean;
-	closingBalance: StatementBalance | null;
+	isLinked: boolean;
+	closingBalances: readonly ClosingBalance[];
 	lastDay: string | null;
 };
 
@@ -15,23 +15,24 @@ export function recordedAccounts(groups: readonly GroupAccount[]): {
 	closingBalances: BankImportClosingBalance[];
 	accountLastDays: BankImportAccountLastDay[];
 } {
-	const closing = new Map<string, StatementBalance>();
 	const lastDays = new Map<string, string>();
 	for (const {bankAccountId, lastDay} of groups) {
 		const known = lastDays.get(bankAccountId);
 		if (lastDay && (!known || lastDay > known)) lastDays.set(bankAccountId, lastDay);
-	}
-	for (const {bankAccountId, fromFiles, closingBalance} of groups) {
-		if (!fromFiles || !closingBalance) continue;
-		const newest = closing.get(bankAccountId);
-		if (!newest || closingBalance.date > newest.date) closing.set(bankAccountId, closingBalance);
 	}
 	return {
 		bankAccountIds: [...new Set(groups.map(({bankAccountId}) => bankAccountId))],
 		createdBankAccountIds: [
 			...new Set(groups.filter(({created}) => created).map(({bankAccountId}) => bankAccountId)),
 		],
-		closingBalances: [...closing].map(([bankAccountId, balance]) => ({bankAccountId, ...balance})),
+		// apps/api/docs/file-import.md, "Balances": of two closing balances on one day, the last one stored is the account's.
+		closingBalances: [...groups].reverse().flatMap(({bankAccountId, isLinked, closingBalances}) =>
+			closingBalances.map((closing) => ({
+				bankAccountId,
+				...closing,
+				...(isLinked && {onlyPastDays: true as const}),
+			})),
+		),
 		accountLastDays: [...lastDays].map(([bankAccountId, date]) => ({bankAccountId, date})),
 	};
 }

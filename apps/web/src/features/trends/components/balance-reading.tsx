@@ -49,6 +49,7 @@ export function BalanceReading(figures: ReadingProps) {
       isRunning: earlier.fetchStatus === 'fetching',
       hasFailed: earlierFailure !== undefined,
     },
+    pickedDay.day,
   );
   const isSentenceKnown = useSettledOnce(comparison.is !== 'loading');
   const {accounts: named} = useReportAccounts();
@@ -64,8 +65,9 @@ export function BalanceReading(figures: ReadingProps) {
     if (comparison.is === 'loading') return 'waiting';
     if (comparison.is === 'failed') return 'failed';
     if (comparison.is !== 'not-comparable') return undefined;
-    const {missingDays, lacksRate} = comparison;
+    const {missingDays, lacksRate, isUnknown} = comparison;
     if (missingDays) return {missingDays: missingDaysNotes(missingDays, nameOfAccount)};
+    if (isUnknown) return 'no-balance';
     return lacksRate && {missingRate: missingRate(lacksRate)};
   };
   const failures = {
@@ -135,6 +137,7 @@ export function BalanceReading(figures: ReadingProps) {
           title: TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
           caption: `Balance at the end of each ${interval}`,
           columns: {through: 'Balance'},
+          noData: 'Not known',
         },
       }}
       failed={!known && failure && <FailedLoad showsCode title={FAILED} failure={failure} />}
