@@ -73,6 +73,9 @@ export async function gapBetween(above: Locator, below: Locator) {
  * WebKit: with a drawer's transform, puts the same box a few hundred-thousandths of a pixel apart, so exact equality
  * fails where nothing moved.
  */
+export const textFits = (element: Locator) =>
+  element.evaluate((node) => node.scrollWidth <= node.clientWidth);
+
 export function layoutShifts(before: unknown, after: unknown): string[] {
   return shifts(before, after, 'value');
 }
@@ -758,6 +761,9 @@ export async function expectPressableAcross44px(scope: Locator) {
       const footer = control.closest('[data-layer]')?.querySelector('footer');
       const isCut = box.bottom > (footer?.getBoundingClientRect().top ?? Infinity);
       if (isCut && !footer!.contains(control)) return [];
+      const search = control.closest('[data-search-list]')?.querySelector('[data-field]');
+      const isCutBySearch = box.top < (search?.parentElement!.getBoundingClientRect().bottom ?? 0);
+      if (isCutBySearch && !search!.contains(control)) return [];
       const edges = [
         [middle.x - 21, middle.y],
         [middle.x + 21, middle.y],

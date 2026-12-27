@@ -28,6 +28,7 @@ import {
   outside,
   pageScroller,
   storeTheme,
+  textFits,
   wheelPage,
 } from '../../utils/layout';
 import {transactionsUncategorized} from '../../utils/transaction-filters';
@@ -114,9 +115,6 @@ const coversRows = (bar: Locator) =>
     return !!hit && element.contains(hit);
   });
 
-const textFits = (element: Locator) =>
-  element.evaluate((node) => node.scrollWidth <= node.clientWidth);
-
 async function expectSearchLineBesideDetails(page: Page) {
   const {search, filters, rows} = transactionList(page);
   await rows.first().getByRole('button').click();
@@ -200,6 +198,7 @@ test('in a short window, the pinned search line leaves room for rows under it', 
   await wheelPage(page.getByRole('main'), 600);
   const [card, bar] = [await contentBox(page), await boxOf(toolbar)];
   expect(Math.round(bar.y)).toBe(Math.round(card.top));
+  await expect(chips.first(), 'the filters scroll with the page').not.toBeInViewport();
   expect(bar.y + bar.height).toBeLessThan((card.top + card.bottom) / 2);
   const row = await boxOf(rows.first());
   expect(card.bottom - bar.y - bar.height).toBeGreaterThan(row.height * 3);
