@@ -8,7 +8,7 @@ import type {Account} from '@modules/account/account.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS, BANK_SYNC_STATUSES} from '../banking-sync.constants';
-import {selectPreferredBalance} from '../banking.utils';
+import {countsOnlyBookedPayments, selectPreferredBalance} from '../banking.utils';
 import {formatUnits, toUnits} from '../connections/file-account-balance';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from '../sync/bank-account-balance.entity';
@@ -122,16 +122,20 @@ export class BalanceStretchService {
 				: null;
 		const synced = [syncedDays(coveredFrom, isLinked(account) ? NO_LAST_DAY : coveredThrough, keptBalance)];
 		if (!firstSynced || !lastSynced || lastSynced >= addDays(coveredFrom, -1)) return synced;
-		const stated = await this.findBalanceBefore(manager, owner, account, coveredFrom);
-		return [syncedDays(firstSynced, laterDate(lastSynced, stated?.day ?? lastSynced), stated), ...synced];
+		const stated = await this.findBalancesBefore(manager, owner, account, coveredFrom);
+		const through = laterDate(lastSynced, stated[0]?.day ?? lastSynced);
+		return [
+			...(stated.length > 0 ? stated : [null]).map((balance) => syncedDays(firstSynced, through, balance)),
+			...synced,
+		];
 	}
 
-	private async findBalanceBefore(
+	private async findBalancesBefore(
 		manager: EntityManager,
 		{id: ownerId, timeZone}: BalanceOwner,
 		{id: bankAccountId, currency, currentBalanceType}: ReportedAccount,
 		coveredFrom: string,
-	): Promise<CoveredPeriod['stated']> {
+	): Promise<Array<NonNullable<CoveredPeriod['stated']>>> {
 		const lastRun = await manager
 			.getRepository(BankSyncRun)
 			.createQueryBuilder('run')
@@ -150,31 +154,43 @@ export class BalanceStretchService {
 			)
 			.orderBy('run.startedAt', 'DESC')
 			.getOne();
-		if (!lastRun || !currentBalanceType) return null;
-		const balance = selectPreferredBalance(
-			await manager
-				.getRepository(BankAccountBalance)
-				.createQueryBuilder('known')
-				.where({bankAccountId, bankSyncRunId: lastRun.id, balanceType: currentBalanceType, currency})
-				.andWhere(ownedBankAccountSql(':ownerId', 'known."bankAccountId"'), {ownerId})
-				.getMany(),
+		if (!lastRun || !currentBalanceType) return [];
+		const balances = await manager
+			.getRepository(BankAccountBalance)
+			.createQueryBuilder('known')
+			.where({bankAccountId, bankSyncRunId: lastRun.id, currency})
+			.andWhere(ownedBankAccountSql(':ownerId', 'known."bankAccountId"'), {ownerId})
+			.getMany();
+		const booked = selectPreferredBalance(balances.filter(countsOnlyBookedPayments));
+		const shown = selectPreferredBalance(balances.filter(({balanceType}) => balanceType === currentBalanceType));
+		const used = [
+			...(booked ? [{balance: booked, byBank: 'restarts' as const}] : []),
+			...(shown && shown !== booked
+				? [{balance: shown, byBank: booked ? ('confirms' as const) : ('restarts' as const)}]
+				: []),
+		];
+		const day = used
+			.map(({balance}) => dateInTimeZone(balance.lastChangeDateTime ?? balance.observedAt, timeZone))
+			.reduce(laterDate, '');
+		return Promise.all(
+			used.map(async ({balance: {amount}, byBank}) => ({
+				...(await this.withoutBookedLater(manager, ownerId, bankAccountId, {day, amount})),
+				byBank,
+			})),
 		);
-		if (!balance) return null;
-		const day = dateInTimeZone(balance.lastChangeDateTime ?? balance.observedAt, timeZone);
-		return this.withoutBookedLater(manager, ownerId, bankAccountId, {day, amount: balance.amount});
 	}
 
 	private async withoutBookedLater(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
-		{day, amount}: NonNullable<CoveredPeriod['stated']>,
-	): Promise<CoveredPeriod['stated']> {
+		{day, amount}: {day: string; amount: string},
+	): Promise<{day: string; amount: string}> {
 		const later = await this.findBookedLater(manager, ownerId, bankAccountId, day);
 		return {day, amount: formatUnits(toUnits(amount) - later)};
 	}
 
-	// apps/api/docs/totals-and-reports.md, "Balances over time": a bank counts a payment made by the day it reports, however late it books it.
+	// apps/api/docs/totals-and-reports.md, "Balances over time": a bank counts payments by the day made, however late it books them.
 	private async findBookedLater(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -225,5 +241,5 @@ function reportedDay(account: ReportedAccount, {timeZone}: BalanceOwner): string
 }
 
 function syncedDays(from: string, through: string, stated: CoveredPeriod['stated']): CoveredPeriod {
-	return {from, through, firstPayment: from, opening: null, stated};
+	return {from, through, firstPayment: from, opening: null, stated: stated && {byBank: 'restarts', ...stated}};
 }

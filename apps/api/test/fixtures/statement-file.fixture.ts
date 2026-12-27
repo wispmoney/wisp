@@ -194,3 +194,24 @@ export function createZip(entries: ZipEntry[]): Buffer {
 	end.writeUInt32LE(offset, 16);
 	return Buffer.concat([...locals, directory, end]);
 }
+
+export type Stated = {
+	opens?: [day: string, amount: string];
+	closes?: [day: string, amount: string];
+	rows: Array<[day: string, amount: string]>;
+};
+
+export const statementOf = ({opens, closes, rows}: Stated, account: Partial<CamtStatement> = {}): CamtStatement => ({
+	openingDate: opens?.[0],
+	opening: opens?.[1],
+	closingDate: closes?.[0],
+	closing: closes?.[1],
+	entries: rows.toReversed().map(([bookingDate, amount]) => ({
+		bookingDate,
+		amount: amount.replace('-', ''),
+		indicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
+		reference: `${account.iban ?? EXAMPLE_IBAN}-${bookingDate}`,
+		info: 'Example Shop',
+	})),
+	...account,
+});

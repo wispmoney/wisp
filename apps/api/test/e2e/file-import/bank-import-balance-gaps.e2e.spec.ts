@@ -5,9 +5,11 @@ import {
 	CamtStatement,
 	EXAMPLE_IBAN,
 	OTHER_EXAMPLE_IBAN,
+	Stated,
 	THIRD_EXAMPLE_IBAN,
 	camt053,
 	exampleNlIban,
+	statementOf,
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {joinCandidates, requestJoin} from '../../utils/account-join';
@@ -17,29 +19,10 @@ import {haveRates} from '../../utils/fx-rates';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
 import {BALANCE_TREND} from '../../utils/report-utils';
+import {everyWayToSplit} from '../../utils/upload-orders';
 
 enableFileImportE2e();
 
-type Stated = {
-	opens?: [day: string, amount: string];
-	closes?: [day: string, amount: string];
-	rows: Array<[day: string, amount: string]>;
-};
-
-const statementOf = ({opens, closes, rows}: Stated, account: Partial<CamtStatement> = {}): CamtStatement => ({
-	openingDate: opens?.[0],
-	opening: opens?.[1],
-	closingDate: closes?.[0],
-	closing: closes?.[1],
-	entries: rows.toReversed().map(([bookingDate, amount]) => ({
-		bookingDate,
-		amount: amount.replace('-', ''),
-		indicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
-		reference: `${account.iban ?? EXAMPLE_IBAN}-${bookingDate}`,
-		info: 'Example Shop',
-	})),
-	...account,
-});
 const fileOf = (stated: Stated, account?: Partial<CamtStatement>) =>
 	Buffer.from(camt053([statementOf(stated, account)]));
 
@@ -163,20 +146,7 @@ describe('Balances around a gap between statements', () => {
 		}
 	}
 
-	function everyWayToAdd(sources: Source[]): Source[][][] {
-		if (sources.length === 0) return [[]];
-		const subsets = sources.reduce<Source[][]>(
-			(all, source) => [...all, ...all.map((some) => [...some, source])],
-			[[]],
-		);
-		return subsets
-			.filter(
-				(upload) => upload.length === 1 || (upload.length > 1 && upload.every((source) => 'file' in source)),
-			)
-			.flatMap((upload) =>
-				everyWayToAdd(sources.filter((source) => !upload.includes(source))).map((later) => [upload, ...later]),
-			);
-	}
+	const everyWayToAdd = (sources: Source[]) => everyWayToSplit(sources, (source) => 'file' in source);
 
 	const file = (stated: Stated): Source => ({file: stated});
 	const statement = (opens: Stated['opens'], closes: Stated['closes'], rows: Stated['rows']) =>
@@ -185,6 +155,7 @@ describe('Balances around a gap between statements', () => {
 
 	const FEBRUARY = statement(['2025-02-01', '1200.00'], ['2025-02-28', '2400.00'], [['2025-02-05', '1200.00']]);
 	const DECEMBER_AT_MIDDAY = file(BEFORE);
+	const EVENING = file({rows: [['2024-12-31', '-20.00']]});
 	const DECEMBER_COMPLETE = statement(
 		['2024-11-01', '1010.00'],
 		['2024-12-31', '880.00'],
@@ -572,10 +543,32 @@ describe('Balances around a gap between statements', () => {
 		},
 		{
 			name: 'a statement read during its last day, a payment of that evening from another file, and the next month',
-			sources: [DECEMBER_AT_MIDDAY, file({rows: [['2024-12-31', '-20.00']]}), JANUARY],
+			sources: [DECEMBER_AT_MIDDAY, EVENING, JANUARY],
 			today: '930.00',
 			expected: {'2024-12-20': '900.00', '2024-12-31': '880.00', '2025-01-05': '880.00', '2025-01-10': '930.00'},
 		},
+		{
+			name: 'a statement read during its last day, a payment of that evening from another file, and a balance entered later',
+			sources: [DECEMBER_AT_MIDDAY, EVENING],
+			entered: '880.00',
+			today: '880.00',
+			expected: {'2024-12-15': '900.00', '2024-12-30': '900.00', '2024-12-31': '880.00'},
+		},
+		...['2025-01-10', '2024-12-31'].map((day) => ({
+			name: `opening balances dated the closing day before, a first payment on ${day}, and 50 missing without a day between`,
+			sources: [
+				statement(['2024-12-01', '1000.00'], ['2024-12-31', '900.00'], [['2024-12-31', '-100.00']]),
+				statement(['2024-12-31', '900.00'], ['2025-01-31', '950.00'], [[day, '50.00']]),
+				statement(['2025-01-31', '1000.00'], ['2025-02-28', '1010.00'], [['2025-02-10', '10.00']]),
+			],
+			today: '1010.00',
+			expected: {
+				'2024-12-31': day === '2024-12-31' ? '950.00' : '900.00',
+				'2025-01-31': '950.00',
+				'2025-02-01': '1000.00',
+				'2025-02-10': '1010.00',
+			},
+		})),
 		...['1900.00', '880.00'].map((balance) => ({
 			name: `a removed bank that reported ${balance} where the next day’s statement opens at 900.00`,
 			sources: [keptBank(balance), OCTOBER],

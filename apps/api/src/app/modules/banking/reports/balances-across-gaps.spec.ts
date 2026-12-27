@@ -121,6 +121,29 @@ describe('countBackOverCoveredDays', () => {
 		]);
 	});
 
+	it('proves a statement by its own opening balance when a bank’s last balance is the same as that', () => {
+		const march = {from: '2026-03-01', through: '2026-03-31', opening: '390.00', closing: '395.00'};
+		const bank = covered({from: '2026-01-01', through: '2026-02-28', closing: '390.00'});
+		const blocks = joinCoveredDays([
+			{...bank, stated: {...bank.stated!, byBank: 'restarts'}},
+			covered(march),
+			covered(APRIL),
+		]);
+		const booked = (after: string, through: string) =>
+			toUnits(after < '2026-03-05' && through >= '2026-03-05' ? '5.00' : '0.00') +
+			toUnits(after < '2026-04-10' && through >= '2026-04-10' ? '100.00' : '0.00');
+
+		expect(countBackOverCoveredDays({day: NEWEST.day, units: toUnits(NEWEST.amount)}, blocks, booked)).toEqual([
+			{through: '2026-03-31', units: toUnits('395.00')},
+		]);
+	});
+
+	it('goes on from a newer balance over a statement that does not follow from its payments', () => {
+		const current = {day: '2026-05-20', amount: '800.00'};
+
+		expect(countBack([{...APRIL, opening: '410.00'}], {current})).toEqual([]);
+	});
+
 	it('takes a statement’s own balance from its last day back when a newer balance does not agree', () => {
 		const current = {day: '2026-05-20', amount: '800.00'};
 

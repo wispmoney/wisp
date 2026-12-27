@@ -104,6 +104,7 @@ describe('Balances from before a bank connection was renewed', () => {
 	}
 
 	const AGREEING = ['530.00', '500.00', '500.00', '500.00', '500.00', '500.00', '520.00'];
+	const FROM_BOOKED = ['530.00', '500.00', '500.00', null, null, '780.00', '800.00'];
 	const UNCHECKED = [null, null, null, null, null, '500.00', '520.00'];
 
 	it.each([
@@ -111,7 +112,7 @@ describe('Balances from before a bank connection was renewed', () => {
 		{
 			name: 'do not agree with it',
 			balance: '800.00',
-			expected: ['530.00', '500.00', '500.00', null, null, '780.00', '800.00'],
+			expected: FROM_BOOKED,
 		},
 	])('hides only the days nobody covered, and only when the balances $name', async ({balance, expected}) => {
 		const {sync, balances} = await connectedUntilMarch();
@@ -120,6 +121,30 @@ describe('Balances from before a bank connection was renewed', () => {
 
 		expect(await balances()).toEqual(expected);
 	});
+
+	it.each([
+		{name: 'nothing missing and a pending payment', available: '480.00', now: '520.00', expected: AGREEING},
+		{name: 'payments missing and a pending payment', available: '480.00', now: '800.00', expected: FROM_BOOKED},
+		{
+			name: 'nothing missing and an overdraft',
+			available: '1500.00',
+			now: '1520.00',
+			expected: AGREEING.map((amount) => `${Number(amount) + 1000}.00`),
+		},
+	])(
+		'starts again only from the booked balance the bank also sent, with $name',
+		async ({available, now, expected}) => {
+			const {bankAccountId, sync, balances} = await connectedUntilMarch();
+			const {balanceRows} = bankingRepositories();
+			const {id: _id, ...sent} = await balanceRows.findOneByOrFail({bankAccountId});
+			await balanceRows.save({...sent, balanceType: 'CLBD'});
+			await balanceRows.update({bankAccountId, balanceType: 'ITAV'}, {amount: available});
+
+			await sync({...RENEWED, balance: now});
+
+			expect(await balances()).toEqual(expected);
+		},
+	);
 
 	it('checks against the last sync that brought both balance and payments', async () => {
 		const {sync, balances} = await connectedUntilMarch();
@@ -138,7 +163,7 @@ describe('Balances from before a bank connection was renewed', () => {
 		{
 			name: 'one of another kind',
 			change: (bankAccountId) =>
-				bankingRepositories().balanceRows.update({bankAccountId, amount: '500.00'}, {balanceType: 'CLBD'}),
+				bankingRepositories().balanceRows.update({bankAccountId, amount: '500.00'}, {balanceType: 'XPCD'}),
 		},
 		{
 			name: 'one in another currency',

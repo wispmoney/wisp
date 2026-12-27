@@ -27,12 +27,14 @@ export type AccountImportCoverage = {
 	gaps: Array<{from: string; to: string}>;
 };
 
+export type BankBalanceUse = 'restarts' | 'confirms';
+
 export type CoveredPeriod = {
 	from: string;
 	through: string;
 	firstPayment: string | null;
 	opening: string | null;
-	stated: {day: string; amount: string} | null;
+	stated: {day: string; amount: string; byBank?: BankBalanceUse} | null;
 };
 
 export type StatementCoverage = CoveredPeriod & {bankAccountId: BankAccount['id']};
