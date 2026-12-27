@@ -3269,7 +3269,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'page-columns-scroll', part: 'aside', both: {position: 'static'}},
     {sample: 'side-column-scroll', part: 'aside', both: {position: 'static'}},
-    {sample: 'scroll-beside', part: '[role=group]', both: {overscrollBehaviorY: 'auto'}},
+    {
+      sample: 'scroll-beside',
+      part: '[role=group]',
+      both: {overscrollBehaviorY: 'auto', position: 'relative'},
+    },
     {
       sample: 'page-title-row',
       part: 'header',

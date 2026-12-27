@@ -324,7 +324,7 @@ test('a merchant’s details leave as much room below as above, also with larger
     return [panel.y - view.y, view.y + view.height - panel.y - panel.height].map(Math.round);
   };
   expect(await gaps()).toEqual([24, 24]);
-  await atLargeText(page, async () => expect(await gaps()).toEqual([24, 24]));
+  await atLargeText(page, async () => expect(await gaps()).toEqual([36, 36]));
 });
 
 const rowsBeside = (page: Page, by: string) => page.getByRole('group', {name: `Spending by ${by}`});
