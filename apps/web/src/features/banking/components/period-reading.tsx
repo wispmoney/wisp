@@ -244,7 +244,8 @@ function OnlyDay({day, currency, words}: {day: ReadingDay; currency: string; wor
 
 function valueText(day: ReadingDay | undefined, currency: string, words: ReadingWords) {
   if (!day) return '';
-  if (day.through === null) return `${longDayLabel(day.date)}, no data`;
+  if (day.through === null)
+    return `${longDayLabel(day.date)}, ${(words.table.noData ?? 'No data').toLowerCase()}`;
   const compared =
     day.compared === null ? '' : `, ${words.compared} ${centsMoney(day.compared, currency)}`;
   return `${longDayLabel(day.date)}, ${words.spoken(centsMoney(day.through, currency))}${compared}`;

@@ -1,14 +1,8 @@
 import {BankIdentity, bicBankIdentity, namedBank} from '@modules/banking/bank-identity';
 
-import {
-	FORMAT_BANKS,
-	NormalizedRow,
-	NormalizedStatement,
-	StatementBalance,
-	StatementFormat,
-} from '../parsers/parse-result';
+import {FORMAT_BANKS, NormalizedRow, NormalizedStatement, StatementFormat} from '../parsers/parse-result';
 import {CSV_LAYOUTS} from '../parsers/tables/csv-layouts';
-import {RepeatedRow, StatementGap, joinStatements} from './statement-chain';
+import {ClosingBalance, RepeatedRow, StatementGap, joinStatements} from './statement-chain';
 
 export type BankEvidence = {identity: BankIdentity; name: string | null; file: number};
 
@@ -29,7 +23,7 @@ export type AccountRows = {
 	}[];
 	repeated: RepeatedRow[];
 	gaps: StatementGap[];
-	closingBalance: StatementBalance | null;
+	closingBalances: ClosingBalance[];
 };
 
 // apps/api/docs/file-import.md, "Matching": each format's rows meet the rows earlier formats added, so a payment
@@ -58,7 +52,7 @@ export function groupByAccount(
 	const ordered = [...statements].sort(compareStatements);
 	const groups = new Map<
 		string,
-		Omit<AccountRows, 'byFormat' | 'repeated' | 'gaps' | 'closingBalance'> & {
+		Omit<AccountRows, 'byFormat' | 'repeated' | 'gaps' | 'closingBalances'> & {
 			parts: {
 				format: StatementFormat;
 				layout: string | null;
@@ -116,11 +110,8 @@ export function groupByAccount(
 			})),
 			repeated: joined.flatMap(({repeated}) => repeated),
 			gaps: joined.flatMap(({gaps}) => gaps),
-			closingBalance: joined.reduce<StatementBalance | null>(
-				(newest, {closingBalance}) =>
-					closingBalance && (!newest || closingBalance.date > newest.date) ? closingBalance : newest,
-				null,
-			),
+			// apps/api/docs/file-import.md, "Balances": of two closing balances on one day, the last one stored is the account's.
+			closingBalances: [...joined].reverse().flatMap(({closingBalances}) => closingBalances),
 		};
 	});
 }
