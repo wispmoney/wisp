@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {expect, transactionDetails} from '../fixtures';
+import {expect, transactionDetails, transactionList, transactionRow} from '../fixtures';
 
 export async function chooseCategory(page: Page, name: string) {
   const details = transactionDetails(page);
@@ -32,4 +32,15 @@ export async function setInTotals(page: Page, label: TotalsLabel) {
   await details.totalsChoice(label).click();
   await expect(details.step).toHaveText('Transaction');
   await expect(details.inTotals).toContainText(label);
+}
+
+export async function openTransactions(page: Page, path = '/transactions') {
+  await page.goto(path);
+  await expect(transactionList(page).rows.first()).toBeVisible();
+}
+
+export async function openFirstDetails(page: Page) {
+  await openTransactions(page);
+  await transactionRow(page, 'Example Bookshop').open.click();
+  return transactionDetails(page);
 }
