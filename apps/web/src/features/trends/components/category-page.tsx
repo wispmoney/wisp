@@ -7,10 +7,10 @@ import {PageFrame, TitleRow, UnderTitleRow} from '@/components/core/page-columns
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
+import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {isBankTransactionCategoryFilterValue} from '@/features/banking/types/bank-transaction';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
-import {useCalendar} from '@/features/banking/hooks/use-calendar';
 
 import type {CategorySearch, TrendsSearch} from '../types/trends-search';
 import {categoryPeriod} from '../utils/category-periods';

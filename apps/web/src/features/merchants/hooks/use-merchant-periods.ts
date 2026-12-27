@@ -2,8 +2,8 @@ import type {MerchantGroup} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {useWide} from '@/components/core/use-wide';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useCalendar} from '@/features/banking/hooks/use-calendar';
+import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
