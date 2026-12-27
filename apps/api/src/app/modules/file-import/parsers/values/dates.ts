@@ -1,4 +1,4 @@
-import type {BankImportDateFormat} from '@wisp/contracts';
+import type {BankImportDateFormat, BankImportDateReadings} from '@wisp/contracts';
 
 import {ParseRefusal} from '../parse-result';
 
@@ -97,24 +97,7 @@ export function tryParseDate(text: string, format: BankImportDateFormat): string
 	return isCalendarDate(date) ? date : null;
 }
 
-export type DateReadings = Partial<Record<BankImportDateFormat, string>>;
-const DATE_FORMATS = Object.keys(DATE_PATTERNS) as BankImportDateFormat[];
+export const DATE_FORMATS = Object.keys(DATE_PATTERNS) as BankImportDateFormat[];
 
-export function dateReadings(text: string): DateReadings {
-	return Object.fromEntries(
-		DATE_FORMATS.flatMap((format) => {
-			const date = tryParseDate(text, format);
-			return date ? [[format, date]] : [];
-		}),
-	);
-}
-
-export const readInEveryFormat = (date: string): DateReadings =>
+export const readInEveryFormat = (date: string): BankImportDateReadings =>
 	Object.fromEntries(DATE_FORMATS.map((format) => [format, date]));
-
-const DAY_COUNT = /^\d+(?:\.\d+)?$/;
-
-export function workbookDateReadings(text: string, system: DateSystem): DateReadings {
-	const date = DAY_COUNT.test(text) ? serialDate(Number(text), system) : null;
-	return date ? readInEveryFormat(date) : dateReadings(text);
-}

@@ -51,4 +51,36 @@ describe('sampleTable', () => {
 		]);
 		expect(examplesOf(workbook)[1]!.readAs['DD/MM/YYYY']).toBe('2026-03-03');
 	});
+
+	it('reads a workbook cell by its type: a number in any notation is a day count, and text of the same digits is no date', () => {
+		const withDate = (date: string | {number: string}) =>
+			createWorkbook([
+				['Date', 'Details', 'Amount'],
+				[date, 'Example Shop', -12.5],
+				[date, 'Example Cafe', -4.2],
+			]);
+
+		expect(examplesOf(withDate({number: '4.6083E4'}))[0]).toMatchObject({
+			isDayCount: true,
+			readAs: {'YYYY-MM-DD': '2026-03-02'},
+		});
+		expect(examplesOf(withDate('46083'))[0]).toEqual({text: '46083', readAs: {}, isDayCount: false});
+	});
+
+	it('takes its examples from a row that counts, and from a pending one only for a column no other row fills', () => {
+		const file = [
+			'Date,Status,Note,Name,Amount',
+			'99/99/2026,Pending,held,Example Hotel,-90.00',
+			'02/03/2026,Booked,,Example Shop,-1.00',
+			'03/03/2026,Booked,,Example Cafe,2.00',
+			'',
+		];
+		expect(textsOf(Buffer.from(file.join('\n')))).toEqual([
+			'02/03/2026',
+			'Booked',
+			'held',
+			'Example Shop',
+			'-1.00',
+		]);
+	});
 });

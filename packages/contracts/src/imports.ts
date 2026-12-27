@@ -436,6 +436,17 @@ export const BANK_IMPORT_LAYOUT_FIELDS = [
 ] as const;
 export type BankImportLayoutField = (typeof BANK_IMPORT_LAYOUT_FIELDS)[number];
 
+const DATE_FIELDS: readonly BankImportLayoutField[] = ['date', 'transactionDate', 'valueDate', 'settlementDate'];
+
+/** Whether one column can hold all of `fields`: a date that marks pending rows, or a name that is the description too. */
+export function mayShareLayoutColumn(fields: readonly BankImportLayoutField[]): boolean {
+	if (fields.length < 2) return true;
+	if (fields.length > 2) return false;
+	return fields.includes('pending')
+		? fields.some((field) => DATE_FIELDS.includes(field))
+		: fields.includes('counterparty') && fields.includes('description');
+}
+
 /** The ways of writing dates that a layout can read. */
 export const BANK_IMPORT_DATE_FORMATS = [
 	'YYYY-MM-DD',

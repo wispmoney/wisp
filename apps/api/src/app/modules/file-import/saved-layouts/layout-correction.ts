@@ -3,7 +3,7 @@ import type {
 	BankImportLayoutField,
 	CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
-import {correctBankImportLayoutProposalRequestSchema} from '@wisp/contracts';
+import {correctBankImportLayoutProposalRequestSchema, mayShareLayoutColumn} from '@wisp/contracts';
 
 import {invalidRequest} from '@core/errors/wisp.error';
 import {invalidSchemaRequest} from '@core/validation/zod-validation.pipe';
@@ -26,12 +26,6 @@ const AMOUNT_FIELDS: Record<CsvAmount['kind'], readonly BankImportLayoutField[]>
 	debitCredit: ['moneyOut', 'moneyIn'],
 };
 const ANY_AMOUNT_FIELD: ReadonlySet<BankImportLayoutField> = new Set(Object.values(AMOUNT_FIELDS).flat());
-const DATE_FIELDS: ReadonlySet<BankImportLayoutField> = new Set([
-	'date',
-	'transactionDate',
-	'valueDate',
-	'settlementDate',
-]);
 const BY_DIRECTION_FIELDS: ReadonlySet<BankImportLayoutField> = new Set(['counterparty', 'counterpartyAccount']);
 
 export const BANK_IMPORT_MAPPING_FIELD = 'mapping';
@@ -72,10 +66,7 @@ export function correctLayout(
 		byField.set(entry.field, [...(byField.get(entry.field) ?? []), {...entry, index}]);
 	}
 	for (const [column, fields] of byColumn) {
-		const pendingOnDate = fields.includes('pending') && fields.some((field) => DATE_FIELDS.has(field));
-		const nameAndDescription = fields.includes('counterparty') && fields.includes('description');
-		if (fields.length > 1 && !(fields.length === 2 && (pendingOnDate || nameAndDescription)))
-			throw refuse('column_used_twice', {column});
+		if (!mayShareLayoutColumn(fields)) throw refuse('column_used_twice', {column});
 	}
 	const one = (field: BankImportLayoutField): number | undefined => {
 		const entries = byField.get(field) ?? [];

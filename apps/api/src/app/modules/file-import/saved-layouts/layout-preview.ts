@@ -12,8 +12,9 @@ import {createHash} from 'node:crypto';
 
 import {NormalizedRow, NormalizedStatement} from '../parsers/parse-result';
 import {CsvByDirection, CsvLayout, csvLayoutColumnCount} from '../parsers/tables/csv-layout';
+import {dateReadings, textCell} from '../parsers/tables/table-cell';
 import {TableSample} from '../parsers/tables/table-sample';
-import {dateReadings, readInEveryFormat} from '../parsers/values/dates';
+import {readInEveryFormat} from '../parsers/values/dates';
 import {amountScale, formatUnits, parseDecimal} from '../parsers/values/decimal';
 import {PreviewOutcome} from '../runner/parse-runner';
 import {BankImportLayoutProposal} from './bank-import-layout-proposal.entity';
@@ -57,7 +58,7 @@ export function fileColumnsOf(
 }
 
 function dateExampleOf({written, date}: {written: string; date: string}): BankImportDateExample {
-	const readAs = dateReadings(written);
+	const readAs = dateReadings(textCell(written));
 	const isDayCount = Object.keys(readAs).length === 0;
 	return {written, date, readAs: isDayCount ? readInEveryFormat(date) : readAs, isDayCount};
 }

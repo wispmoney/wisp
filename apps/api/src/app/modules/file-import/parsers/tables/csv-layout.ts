@@ -78,6 +78,15 @@ export function isPendingWord(value: string): boolean {
 	return PENDING_WORDS.has(value.trim().toLowerCase());
 }
 
+export function mayBePending(cells: readonly string[]): boolean {
+	return cells.some((cell) => isPendingWord(cell) || endsInPending(cell));
+}
+
+function endsInPending(cell: string): boolean {
+	const text = cell.trim().toLowerCase();
+	return PENDING_SUFFIXES.some((suffix) => text.endsWith(suffix));
+}
+
 export function isNotBooked(cells: readonly string[], layout: CsvLayout): boolean {
 	const cell = (column: number) => cells[column] ?? '';
 	const {bookedWords} = layout;
@@ -86,9 +95,7 @@ export function isNotBooked(cells: readonly string[], layout: CsvLayout): boolea
 			(column) => column !== undefined && isPendingWord(cell(column)),
 		) ||
 		(bookedWords !== undefined && !bookedWords.words.includes(cell(bookedWords.column))) ||
-		layout.description.some((column) =>
-			PENDING_SUFFIXES.some((suffix) => cell(column).trim().toLowerCase().endsWith(suffix)),
-		)
+		layout.description.some((column) => endsInPending(cell(column)))
 	);
 }
 

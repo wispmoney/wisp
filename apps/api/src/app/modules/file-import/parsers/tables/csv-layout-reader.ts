@@ -7,7 +7,7 @@ import {readWorkbook} from '../containers/workbook';
 import {type WorkbookSheet} from '../containers/workbook-sheet';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from '../parse-result';
 import {CURRENCY_CODE} from '../values/currency-codes';
-import {DIGITS_OF_DATE, type DateSystem, serialDate, tryParseDate} from '../values/dates';
+import {DIGITS_OF_DATE, tryParseDate} from '../values/dates';
 import {Decimal, amountScale, formatUnits, parseDecimal, parseWorkbookNumber} from '../values/decimal';
 import {balancesAfter, runningBalanceHolds} from '../values/statement-balance';
 import {
@@ -21,6 +21,7 @@ import {
 	isNotBooked,
 } from './csv-layout';
 import {CSV_LAYOUTS} from './csv-layouts';
+import {type TableCell, dateOf, toCells, trimRow, workbookCells} from './table-cell';
 import {
 	endsInDate,
 	joinSpilled,
@@ -40,8 +41,6 @@ export type CsvLayoutRead = {
 	dateCheck: DateReading | null;
 	endsInAmount: boolean;
 };
-
-export type TableCell = {text: string; number: false} | {text: string; number: true; dateSystem: DateSystem};
 
 export type CsvLayoutReadOptions = {
 	owned?: boolean;
@@ -344,28 +343,6 @@ function firstRecords(text: string, dialect: CsvDialect, rows: number): TableCel
 		const kept = withoutEmptyLines(toCells(records));
 		if (kept.length >= rows || records.length < limit) return kept.slice(0, rows);
 	}
-}
-
-function workbookCells({rows, dateSystem}: WorkbookSheet): TableCell[][] {
-	return rows.map((row) =>
-		trimRow(
-			row.map((cell): TableCell =>
-				cell?.type === 'number'
-					? {text: cell.value, number: true, dateSystem}
-					: {text: cell?.value ?? '', number: false},
-			),
-		),
-	);
-}
-
-function toCells(records: string[][]): TableCell[][] {
-	return records.map((record) => record.map((text) => ({text, number: false})));
-}
-
-function trimRow(row: TableCell[]): TableCell[] {
-	let width = row.length;
-	while (width > 0 && row[width - 1].text.trim() === '') width--;
-	return row.slice(0, width);
 }
 
 function rowWidth(row: readonly TableCell[], workbook: boolean): number {
@@ -810,15 +787,9 @@ function thousandsGroups(whole: string, separator: string | null): string[] {
 }
 
 function readDate(cell: TableCell, layout: CsvLayout): string {
-	const date = dateOf(cell, layout);
+	const date = dateOf(cell, layout.dateFormat);
 	if (!date) throw new RowProblem();
 	return date;
-}
-
-function dateOf(cell: TableCell, layout: CsvLayout): string | null {
-	return cell.number
-		? serialDate(Number(cell.text), cell.dateSystem)
-		: tryParseDate(cell.text.trim(), layout.dateFormat);
 }
 
 function lostItsEnd(
@@ -883,7 +854,7 @@ function holdsDateOrItsStart(line: readonly TableCell[], layout: CsvLayout): boo
 
 function hasBookingDate(cells: readonly TableCell[], layout: CsvLayout): boolean {
 	const cell = cells[layout.bookingDate];
-	return cell !== undefined && dateOf(cell, layout) !== null;
+	return cell !== undefined && dateOf(cell, layout.dateFormat) !== null;
 }
 
 function counterpartyIban(value: string | null): string | null {

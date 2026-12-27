@@ -1,9 +1,11 @@
+import type {BankImportDateReadings} from '@wisp/contracts';
+
 import {endsWithLineBreak, readCsv} from '../containers/csv';
 import {readWorkbook} from '../containers/workbook';
 import {type WorkbookSheet} from '../containers/workbook-sheet';
 import {isZip} from '../containers/zip-reader';
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
-import {type DateReadings, type DateSystem, dateReadings, startsLikeDate, workbookDateReadings} from '../values/dates';
+import {startsLikeDate} from '../values/dates';
 import {DATE_WORDS, DATE_WORD_ENDINGS} from './bank-words';
 import {
 	CSV_DELIMITERS,
@@ -12,14 +14,16 @@ import {
 	decodeTable,
 	detectEncoding,
 	isPendingWord,
+	mayBePending,
 	titlesPendingTable,
 } from './csv-layout';
+import {type TableCell, dateReadings, textCell, toCells, workbookCells} from './table-cell';
 import {MaskedTable, maskTable} from './table-mask';
 
 export type TableShape =
 	{source: 'text'; delimiter: CsvDelimiter; quote: '"' | "'"; encoding: CsvTextEncoding} | {source: 'xlsx'};
 
-export type TableExample = {text: string; readAs: DateReadings; isDayCount: boolean};
+export type TableExample = {text: string; readAs: BankImportDateReadings; isDayCount: boolean};
 
 export type TableSample = {
 	shape: TableShape;
@@ -117,10 +121,13 @@ function measureTable(table: FoundTable): MeasuredTable | null {
 		continuationColumn,
 		textSpills: table.textSpills,
 		rowCount: rows.length,
-		examples: () =>
-			Array.from({length: columnCount}, (_, column) =>
-				exampleOf(rows, column, table.dateSystem, outside.isDayCountColumn(column)),
-			),
+		examples: () => {
+			const cells = table
+				.cells()
+				.slice(table.start + firstRow, end)
+				.filter((row) => !continues(row.map(({text}) => text)));
+			return Array.from({length: columnCount}, (_, column) => exampleOf(cells, column, header?.[column] ?? ''));
+		},
 		mask: () =>
 			maskTable({
 				header,
@@ -134,23 +141,19 @@ function measureTable(table: FoundTable): MeasuredTable | null {
 	};
 }
 
-function exampleOf(
-	rows: readonly (readonly string[])[],
-	column: number,
-	dateSystem: DateSystem | null,
-	isDayCount: boolean,
-): TableExample | null {
-	const filled = rows.find((row) => (row[column] ?? '').trim() !== '');
-	if (!filled) return null;
-	const written = filled[column].trim();
-	const characters = [...written.replace(/\s+/g, ' ')];
+function exampleOf(rows: readonly (readonly TableCell[])[], column: number, heading: string): TableExample | null {
+	const filled = rows.filter((row) => (row[column] ?? textCell('')).text.trim() !== '');
+	const counts = filled.find((row) => !mayBePending(row.map(({text}) => text))) ?? filled.at(0);
+	if (!counts) return null;
+	const cell = counts[column];
+	const characters = [...cell.text.trim().replace(/\s+/g, ' ')];
 	return {
 		text:
 			characters.length <= MAX_EXAMPLE_LENGTH
 				? characters.join('')
 				: `${characters.slice(0, MAX_EXAMPLE_LENGTH - 1).join('')}…`,
-		readAs: dateSystem ? workbookDateReadings(written, dateSystem) : dateReadings(written),
-		isDayCount,
+		readAs: dateReadings(cell),
+		isDayCount: cell.number && SERIAL_DATE.test(String(Number(cell.text))) && namesDate(heading),
 	};
 }
 
@@ -217,7 +220,6 @@ export function rowsOfTable(
 	below: (cells: readonly string[]) => boolean;
 	fitsDateColumns: (cells: readonly string[]) => boolean;
 	cutRow: (cells: readonly string[]) => boolean;
-	isDayCountColumn: (column: number) => boolean;
 } {
 	const isDate = (cell: string, column: number) =>
 		DATE_SHAPE.test(cell) || (SERIAL_DATE.test(cell) && namesDate(workbookHeader?.[column] ?? ''));
@@ -255,13 +257,7 @@ export function rowsOfTable(
 	const cutRow = (cells: readonly string[]) =>
 		hasDateInDateColumn(cells) ||
 		dateColumns.some((column) => endsInDate(cells, column, rows.map((row) => row[column] ?? '').join('')));
-	return {
-		above: (cells) => cells.length >= columnCount && below(cells),
-		below,
-		fitsDateColumns,
-		cutRow,
-		isDayCountColumn: (column) => dayCountColumns.includes(column),
-	};
+	return {above: (cells) => cells.length >= columnCount && below(cells), below, fitsDateColumns, cutRow};
 }
 
 export function endsInDate(cells: readonly string[], dateColumn: number, dateCharacters: string): boolean {
@@ -285,8 +281,8 @@ function looksLikeHeader(row: readonly string[]): boolean {
 
 type FoundTable = {
 	shape: TableShape;
-	dateSystem: DateSystem | null;
 	records: string[][];
+	cells: () => TableCell[][];
 	start: number;
 	end: number;
 	textSpills: boolean;
@@ -303,7 +299,7 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 	const encoding = detectEncoding(bytes);
 	const text = decodeTable(bytes, encoding);
 	if (text === null || BINARY.test(text)) return null;
-	let best: (FoundTable & {length: number; columns: number}) | null = null;
+	let best: (Omit<FoundTable, 'cells'> & {length: number; columns: number}) | null = null;
 	for (const quote of ['"', "'"] as const) {
 		for (const delimiter of CSV_DELIMITERS) {
 			let lines: string[][];
@@ -324,7 +320,6 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 			if (!best || length > best.length || (length === best.length && columns > best.columns)) {
 				best = {
 					shape: {source: 'text', delimiter, quote, encoding},
-					dateSystem: null,
 					records,
 					...run,
 					length,
@@ -335,17 +330,17 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 			}
 		}
 	}
-	return (
-		best && {
-			shape: best.shape,
-			dateSystem: null,
-			records: best.records,
-			start: best.start,
-			end: best.end,
-			textSpills: best.textSpills,
-			endsWithLineBreak: best.endsWithLineBreak,
-		}
-	);
+	if (!best) return null;
+	const {records} = best;
+	return {
+		shape: best.shape,
+		records,
+		cells: () => toCells(records),
+		start: best.start,
+		end: best.end,
+		textSpills: best.textSpills,
+		endsWithLineBreak: best.endsWithLineBreak,
+	};
 }
 
 function withSpilledText(records: string[][]): string[][] | null {
@@ -448,19 +443,22 @@ function longestRun(records: readonly string[][]): {start: number; end: number} 
 	return best;
 }
 
-function workbookTable({rows, dateSystem}: WorkbookSheet): FoundTable | null {
-	const {records} = withoutPendingTable(
-		rows.map((row) => {
-			const cells = row.map((cell) => cell?.value ?? '');
-			while (cells.length > 0 && cells[cells.length - 1].trim() === '') cells.pop();
-			return cells;
-		}),
-	);
+function workbookTable(sheet: WorkbookSheet): FoundTable | null {
+	const {records: cells} = withoutPendingTable(workbookCells(sheet));
+	const records = cells.map((row) => row.map(({text}) => text));
 	const width = Math.max(0, ...records.map((row) => row.length));
 	if (width < 2) return null;
 	const start = records.findIndex((row) => row.length === width);
 	let end = start + 1;
 	while (end < records.length && records[end].length >= 2) end++;
 	if (end - start < 2) return null;
-	return {shape: {source: 'xlsx'}, dateSystem, records, start, end, textSpills: false, endsWithLineBreak: null};
+	return {
+		shape: {source: 'xlsx'},
+		records,
+		cells: () => cells,
+		start,
+		end,
+		textSpills: false,
+		endsWithLineBreak: null,
+	};
 }
