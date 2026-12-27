@@ -723,12 +723,10 @@ test('Settings links the stats page for the operator only', async ({
   await signInAsOperator(page);
   await page.goto('/settings');
   const nav = page.getByRole('navigation', {name: 'Settings sections'});
-  await expect(
-    nav.getByRole('list', {name: 'Operator'}).getByRole('link', {name: 'Stats'}),
-  ).toHaveAttribute('href', '/stats');
+  await expect(nav.getByRole('link', {name: 'Stats'})).toHaveAttribute('href', '/stats');
 
   await page.unroute('**/accounts/me');
   await page.reload();
-  await expect(nav.getByRole('link', {name: /^Profile/})).toBeVisible();
+  await expect(nav.getByRole('link', {name: 'Security'})).toBeVisible();
   await expect(nav.getByRole('link', {name: 'Stats'})).toHaveCount(0);
 });

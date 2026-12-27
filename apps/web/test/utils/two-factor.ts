@@ -1,4 +1,4 @@
-import {type APIRequestContext, expect} from '@playwright/test';
+import {type APIRequestContext, type Locator, expect} from '@playwright/test';
 import type {TwoFactorEnableRequest, TwoFactorSetup, TwoFactorSetupRequest} from '@wisp/contracts';
 import {Secret, TOTP} from 'otpauth';
 
@@ -8,6 +8,14 @@ export function authenticatorCode(secret: string, stepsAhead = 0): string {
   return new TOTP({secret: Secret.fromBase32(secret)}).generate({
     timestamp: Date.now() + stepsAhead * 30_000,
   });
+}
+
+export const setupKey = (form: Locator) =>
+  form.getByRole('group', {name: 'Setup key'}).getByText(/^[A-Z2-7]{32}$/);
+
+export async function enterAuthenticatorCode(form: Locator) {
+  const code = authenticatorCode((await setupKey(form).textContent())!);
+  await form.getByLabel('6-digit code', {exact: true}).fill(code);
 }
 
 export async function turnOnThroughApi(request: APIRequestContext, password: string) {

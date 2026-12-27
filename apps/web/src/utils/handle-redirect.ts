@@ -10,7 +10,7 @@ type Context = {
 
 export function handleAuthenticatedRedirect(
   context: Context,
-  location?: {search: unknown; href: string; maskedLocation?: {href: string}},
+  location?: {search: unknown; href: string},
 ) {
   if (!context.isAuthenticated) {
     if (location) keepFirstReturnPage(location);

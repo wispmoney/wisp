@@ -9,4 +9,6 @@ const subscribe = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
-export const useIsWide = () => useSyncExternalStore(subscribe, () => getWideQuery().matches);
+export const isWide = () => getWideQuery().matches;
+
+export const useIsWide = () => useSyncExternalStore(subscribe, isWide);

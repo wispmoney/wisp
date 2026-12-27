@@ -133,7 +133,7 @@ async function closeSample(page: Page, expected: Expectation) {
   if (!expected.opener) return;
   const close = page
     .locator(located(expected.sample))
-    .getByRole('button', {name: 'Close', disabled: false});
+    .getByRole('button', {name: expected.closedBy ?? 'Close', disabled: false});
   if (await close.count()) await close.click();
   else await page.keyboard.press('Escape');
   await expect(page.locator(located(expected.sample))).toHaveCount(0);
@@ -646,7 +646,7 @@ for (const width of [320, 390, 1280]) {
     });
 
     for (const [at, sections] of sectionsBy(HALF).entries())
-      test(`half ${at + 1} of the sections: option rows, property rows that can be changed and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse`, async ({
+      test(`half ${at + 1} of the sections: option rows, places to go, property rows that can be changed and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse`, async ({
         page,
         browser,
       }) => {
@@ -657,7 +657,7 @@ for (const width of [320, 390, 1280]) {
               const grows = Object.entries({
                 '[data-folded]': 50,
                 '[data-property]': 46,
-                '[data-option], [data-field] > input, [data-variant="field"]': 44,
+                '[data-option], [data-field] > input, [data-variant="field"], [data-sample^="row-place"]': 44,
               }).reduce((height, [grown, to]) => (control.matches(grown) ? to : height), 0);
               const box = control.getBoundingClientRect();
               return {

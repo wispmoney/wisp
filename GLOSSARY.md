@@ -168,6 +168,10 @@ _Avoid_: money movement, transfer between accounts
 A reference at a bank data provider (a session, a connection or a whole user) that Wisp has dropped and the provider has not yet confirmed deleted.
 _Avoid_: disconnect retry, pending close, revocation job
 
+**Plan**:
+What an account can use of Wisp, above all whether it has **bank sync**, and the page in Settings that says so.
+_Avoid_: billing, tier, subscription (a **recurring payment** can be one)
+
 **Possible duplicates**:
 Rows of an imported file that may already be in Wisp, which the owner answers one by one: the same transaction, or a new one. In code and the API they are doubtful rows.
 _Avoid_: to check, need a look, rows to check

@@ -1,33 +1,30 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useEffect, useRef} from 'react';
-import {useForm} from 'react-hook-form';
+import {useForm, useWatch} from 'react-hook-form';
 
-import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
 import {useCurrentAccount} from '@/hooks/use-current-account';
-import {useFailureReport} from '@/hooks/use-failure-report';
 
 import {NAME_SAVE_FAILED, usePatchAccount} from '../api/use-patch-account';
 import {NameChangeDto, nameChangeDtoSchema} from '../types/name-change.dto';
-import {SettingsFormActions} from './settings-form';
+import {SettingsFormActions} from './settings-form-actions';
+import {useFormFailure} from './use-form-failure';
 import {useSettingsForm} from './use-settings-form';
 
 export function NameChangeForm() {
   const currentName = useCurrentAccount({skipFetch: true}).currentAccount?.name ?? '';
   const {close} = useSettingsForm();
   const {patchAccount, isPending} = usePatchAccount();
-  const failure = useFailureReport(NAME_SAVE_FAILED);
-  const {trackOpen} = failure;
-  useEffect(() => trackOpen(true), [trackOpen]);
 
   const form = useForm<NameChangeDto>({
     resolver: zodResolver(nameChangeDtoSchema),
     mode: 'onSubmit',
     defaultValues: {name: currentName},
   });
+  const failure = useFormFailure(NAME_SAVE_FAILED, useWatch({control: form.control}));
   const waiting = useRef(isPending);
   useEffect(() => {
     if (!waiting.current || isPending) return;
@@ -37,7 +34,7 @@ export function NameChangeForm() {
 
   const onSubmit = async ({name}: NameChangeDto) => {
     const trimmedName = name.trim();
-    if (trimmedName === currentName.trim()) return close();
+    if (trimmedName === currentName.trim() && !failure.mayHaveSaved()) return close();
     const reportFailure = failure.attempt();
     try {
       await patchAccount({name: trimmedName});
@@ -53,7 +50,6 @@ export function NameChangeForm() {
         <p className='text-body-small text-muted-foreground'>
           Shown across the app and used to greet you in emails.
         </p>
-        {failure.failed && <FailureAlert>{NAME_SAVE_FAILED}</FailureAlert>}
         <FormField
           control={form.control}
           name='name'
@@ -74,7 +70,7 @@ export function NameChangeForm() {
             </FormItem>
           )}
         />
-        <SettingsFormActions>
+        <SettingsFormActions failure={failure.inPlace}>
           <Button type='submit' disabled={isPending} data-testid='save-name-button'>
             {isPending ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
           </Button>

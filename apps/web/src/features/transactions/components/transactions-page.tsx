@@ -6,6 +6,7 @@ import {
   Download,
   Ellipsis,
   FileUp,
+  Landmark,
   Layers,
   ListChecks,
   ReceiptText,
@@ -55,11 +56,12 @@ import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/util
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
+import {useEntryDraft} from '@/hooks/use-entry-draft';
 import {useEscape} from '@/hooks/use-escape';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
-import {useSettingsView} from '@/hooks/use-settings-view';
+import {useIsNextLoading} from '@/hooks/use-shown-entry';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {offlineReason} from '@/utils/offline-reason';
@@ -742,7 +744,7 @@ function MoreMenu({
 }
 
 function NoTransactionsYet() {
-  const {bankSync, importOn, openImport} = useAddData();
+  const {bankSync, importOn, awaitsImportAnswer, openConnect, openImport} = useAddData();
   const {bankConnections} = useGetAllBankConnections();
   const needsBank = bankSync && bankConnections?.filter(isConnectedBank).length === 0;
   const detail = () => {
@@ -753,11 +755,18 @@ function NoTransactionsYet() {
       : 'They appear here once your banks finish their first sync.';
   };
   const action = () => {
-    if (!bankSync && importOn)
+    if (!bankSync)
       return (
-        <Button variant='text' icon={<FileUp />} onClick={openImport}>
-          Import a file
-        </Button>
+        <span className='flex flex-wrap justify-center gap-x-6 gap-y-1.5'>
+          {(importOn || awaitsImportAnswer) && (
+            <Button variant='text' icon={<FileUp />} onClick={openImport}>
+              Import a file
+            </Button>
+          )}
+          <Button variant='text' icon={<Landmark />} onClick={openConnect}>
+            Connect a bank
+          </Button>
+        </span>
       );
     if (needsBank)
       return (
@@ -782,19 +791,20 @@ function countOtherFilters(filters: BankTransactionSearchParams) {
 
 function LedgerSearch({search}: {search: string | undefined}) {
   const navigate = useNavigate({from: '/transactions/'});
-  const [input, setInput] = useState(search || '');
+  const [input, setInput] = useEntryDraft(search || '');
+  const isNextLoading = useIsNextLoading();
   const [shownSearch, setShownSearch] = useState(search);
   if (search !== shownSearch) {
     setShownSearch(search);
     setInput(search || '');
   }
   const settled = useDebouncedValue(input);
-  const settingsOpen = useSettingsView() !== undefined;
   useEffect(() => {
     const next = settled.trim() || undefined;
-    if (settingsOpen || settled !== input || next === search) return;
+    if (isNextLoading() || settled !== input || next === search) return;
     void navigate({search: (prev) => ({...prev, search: next})});
-  }, [search, navigate, input, settled, settingsOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- isNextLoading is a new function each render
+  }, [search, navigate, input, settled]);
 
   return (
     <div className='min-w-0 flex-1'>

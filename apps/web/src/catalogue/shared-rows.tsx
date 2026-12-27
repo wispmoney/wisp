@@ -428,6 +428,40 @@ function LinkRows() {
           secondValue='−€11.71'
         />
       </Specimen>
+      <Specimen state='Places to go: alone, open now, with a detail and long, and one that acts'>
+        <RowLink
+          data-sample='row-place'
+          look='place'
+          to='/help'
+          leading={<Shapes aria-hidden />}
+          title='Categories'
+        />
+        <RowLink
+          data-sample='row-place-current'
+          look='place'
+          to='/'
+          selected
+          aria-current='page'
+          leading={<Shapes aria-hidden />}
+          title='Categories'
+        />
+        <RowLink
+          data-sample='row-place-long'
+          look='place'
+          to='/help'
+          leading={BASKET}
+          title={LONG_NAME}
+          detail={LONG_NAME}
+        />
+        <Row
+          data-sample='row-place-action'
+          look='place'
+          leading={<Shapes aria-hidden />}
+          title='Log out'
+          icon={false}
+          onClick={nothing}
+        />
+      </Specimen>
       <Specimen state='A second value that stays whole: in full, short, on a line of its own, with nothing beside it, and a row without one'>
         {(
           [
