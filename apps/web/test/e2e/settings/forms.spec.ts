@@ -151,100 +151,249 @@ for (const {what, path, open, title, name, submit, url, method, said} of [
     expect(await countAfterToasts(page, page.getByText(said))).toBe(1);
   });
 
-for (const {title, path, open, submit, busy, url, method, said, fill} of [
+const press = (name: string) => (page: Page) =>
+  page.getByRole('button', {name, exact: true}).click();
+const labelled = (label: string) => (form: Locator) => form.getByLabel(label, {exact: true});
+const withPassword = (form: Locator, password: string) =>
+  labelled('Current password')(form).fill(password);
+const nothingMore = () => Promise.resolve();
+
+async function addTags(page: Page) {
+  for (const name of ['Example one', 'Example two'])
+    await page.request.post(`${API_URL}/tags`, {
+      data: {name, color: 'blue'} satisfies TagSaveRequest,
+      headers: APP_ORIGIN_HEADERS,
+    });
+  await page.reload();
+  await page.getByRole('button', {name: /^Example one/}).click();
+}
+
+type FailingForm = {
+  form: Locator;
+  still: Locator;
+  keeps: () => Promise<void>;
+  submit: string;
+  busy: string;
+  url: string;
+  method: string;
+  said: string;
+};
+
+async function expectFailuresInPlace(
+  page: Page,
+  {form, still, keeps, submit, busy, url, method, said}: FailingForm,
+) {
+  await animationsSettled(form);
+  const send = form.getByRole('button', {name: submit, exact: true});
+  const places = async () => ({
+    window: await boxOf(form),
+    title: await boxOf(form.getByRole('heading').first()),
+    still: await boxOf(still),
+    submit: (await boxOf(form.locator('button[type=submit]'))).y,
+  });
+  const before = await places();
+  const expectSaid = async (text: string) => {
+    await expect(form.getByRole('alert').filter({hasText: /./})).toHaveText(text);
+    expect(layoutShifts(before, await places()), text).toEqual([]);
+    await keeps();
+    await expect(send).toBeEnabled();
+    expect(await countAfterToasts(page, toasts(page)), text).toBe(0);
+  };
+  const failures: [string, (route: Route) => Promise<void>][] = [
+    [said, (route) => fulfillError(route, 500)],
+    [
+      'Too many requests. Wait 30 seconds.',
+      (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
+    ],
+    ["Couldn't confirm it. Check if it worked.", (route) => route.abort()],
+  ];
+  for (const [text, then] of failures) {
+    const release = await holdRequests(page, url, {method, then});
+    try {
+      await send.click();
+      await expect(form.getByRole('button', {name: busy})).toBeVisible();
+      expect(layoutShifts(before, await places()), `sending, before: ${text}`).toEqual([]);
+    } finally {
+      release();
+    }
+    await expectSaid(text);
+    await page.unroute(url);
+  }
+  await page.context().setOffline(true);
+  await send.click();
+  await expectSaid("Can't reach Wisp. Try again later.");
+}
+
+for (const {title, path, open, field, typed, more, submit, busy, url, method, said} of [
   {
     title: 'New access token',
     path: '/settings/integrations',
-    open: 'New token',
+    open: press('New token'),
+    field: labelled('Name'),
+    typed: 'Example',
+    more: withPassword,
     submit: 'Create token',
     busy: 'Creating…',
-    url: '/personal-access-tokens',
+    url: `${API_URL}/personal-access-tokens`,
     method: 'POST',
     said: "Couldn't create your token. Try again.",
-    fill: (form: Locator, password: string) =>
-      form.getByLabel('Current password', {exact: true}).fill(password),
   },
   {
     title: 'New tag',
     path: '/settings/tags',
-    open: 'New tag',
+    open: press('New tag'),
+    field: labelled('Name'),
+    typed: 'Example',
+    more: nothingMore,
     submit: 'Create tag',
     busy: 'Creating…',
-    url: '/tags',
+    url: `${API_URL}/tags`,
     method: 'POST',
     said: "Couldn't create the tag. Try again.",
-    fill: () => Promise.resolve(),
+  },
+  {
+    title: 'Edit tag',
+    path: '/settings/tags',
+    open: addTags,
+    field: labelled('Name'),
+    typed: 'Example',
+    more: nothingMore,
+    submit: 'Save',
+    busy: 'Saving…',
+    url: `${API_URL}/tags/*`,
+    method: 'PATCH',
+    said: "Couldn't save the tag. Try again.",
   },
   {
     title: 'Change name',
     path: '/settings/profile',
-    open: 'Change name',
+    open: press('Change name'),
+    field: labelled('Name'),
+    typed: 'Example',
+    more: nothingMore,
     submit: 'Save',
     busy: 'Saving…',
-    url: '/accounts/me',
+    url: `${API_URL}/accounts/me`,
     method: 'PATCH',
     said: "Couldn't save your name. Try again.",
-    fill: () => Promise.resolve(),
+  },
+  {
+    title: 'Change email',
+    path: '/settings/profile',
+    open: press('Change email'),
+    field: labelled('New email'),
+    typed: 'next@example.com',
+    more: withPassword,
+    submit: 'Send verification link',
+    busy: 'Sending…',
+    url: `${API_URL}/auth/change-email/request`,
+    method: 'POST',
+    said: "Couldn't send a verification link. Try again.",
+  },
+  {
+    title: 'Change password',
+    path: '/settings/security',
+    open: press('Change password'),
+    field: labelled('New password'),
+    typed: 'another-example-password',
+    more: withPassword,
+    submit: 'Change password',
+    busy: 'Changing password…',
+    url: `${API_URL}/auth/change-password`,
+    method: 'POST',
+    said: "Couldn't change your password. Try again.",
+  },
+  {
+    title: 'Two-factor setup',
+    path: '/settings/security',
+    open: press('Turn on two-factor authentication'),
+    field: labelled('Current password'),
+    typed: 'example-password',
+    more: nothingMore,
+    submit: 'Continue',
+    busy: 'Checking…',
+    url: `${API_URL}/auth/two-factor/setup`,
+    method: 'POST',
+    said: "Couldn't start setting up two-factor authentication. Try again.",
   },
 ])
   for (const width of [390, 1440])
-    test(`at ${width}px, "${title}" stays in place while it sends, fails for any reason and tries again, and says it only there`, async ({
+    test(`at ${width}px, "${title}" keeps its place and what was typed while it sends, fails for any reason or is offline, and says why only there`, async ({
       page,
       freshAccount,
     }) => {
       await page.setViewportSize({width, height: 900});
       await page.goto(path);
-      await page.getByRole('button', {name: open, exact: true}).click();
+      await open(page);
       const form = settingsDialog(page).form(title);
-      const name = form.getByLabel('Name', {exact: true});
-      await name.fill('Example');
-      await fill(form, freshAccount.password);
+      const input = field(form);
+      await input.fill(typed);
+      await more(form, freshAccount.password);
       await animationsSettled(form);
-      const places = async () => ({
-        window: await boxOf(form),
-        title: await boxOf(form.getByRole('heading', {name: title})),
-        name: await boxOf(name),
-        submit: (await boxOf(form.locator('button[type=submit]'))).y,
+      await expectFailuresInPlace(page, {
+        form,
+        still: input,
+        keeps: () => expect(input).toHaveValue(typed),
+        ...{submit, busy, url, method, said},
       });
-      const before = await places();
-      const failures: [string, (route: Route) => Promise<void>][] = [
-        [said, (route) => fulfillError(route, 500)],
-        [
-          'Too many requests. Wait 30 seconds.',
-          (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
-        ],
-        ["Couldn't confirm it. Check if it worked.", (route) => route.abort()],
-      ];
-      for (const [text, then] of failures) {
-        const release = await holdRequests(page, `${API_URL}${url}`, {
-          method,
-          then,
-        });
-        try {
-          await form.getByRole('button', {name: submit, exact: true}).click();
-          await expect(form.getByRole('button', {name: busy})).toBeVisible();
-          expect(layoutShifts(before, await places()), `sending, before: ${text}`).toEqual([]);
-        } finally {
-          release();
-        }
-        await expect(form.getByRole('alert')).toHaveText(text);
-        expect(layoutShifts(before, await places()), text).toEqual([]);
-        expect(await countAfterToasts(page, toasts(page))).toBe(0);
-        await page.unroute(`${API_URL}${url}`);
-      }
     });
+
+for (const width of [390, 1440]) {
+  test(`at ${width}px, Merge keeps its place and the chosen tag through every failure, and says why only there`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/settings/tags');
+    await addTags(page);
+    await page.getByRole('button', {name: 'Merge into another tag'}).click();
+    const form = settingsDialog(page).form('Merge tag');
+    const target = form.getByRole('button', {name: /^Merge into /});
+    await target.click();
+    await page.getByRole('option', {name: 'Example two'}).click();
+    await expect(target).toContainText('Example two');
+    await expectFailuresInPlace(page, {
+      form,
+      still: target,
+      keeps: () => expect(target).toContainText('Example two'),
+      submit: 'Merge tag',
+      busy: 'Merging…',
+      url: `${API_URL}/tags/*/merge`,
+      method: 'POST',
+      said: "Couldn't merge the tags. Try again.",
+    });
+  });
+
+  test(`at ${width}px, the authenticator code keeps its place through every failure, and says why only there`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/settings/security');
+    await press('Turn on two-factor authentication')(page);
+    const form = settingsDialog(page).form('Two-factor setup');
+    await withPassword(form, freshAccount.password);
+    await press('Continue')(page);
+    const code = labelled('6-digit code')(form);
+    await code.fill('123456');
+    await expectFailuresInPlace(page, {
+      form,
+      still: code,
+      keeps: () => expect(code).toHaveValue('123456'),
+      submit: 'Turn on',
+      busy: 'Turning on…',
+      url: `${API_URL}/auth/two-factor/enable`,
+      method: 'POST',
+      said: "Couldn't turn on two-factor authentication. Try again.",
+    });
+  });
+}
 
 for (const {name, open, start, next, back} of [
   {
     name: 'Merge, opened from Edit tag by a double click,',
     open: async (page: Page) => {
-      for (const tag of ['Example one', 'Example two'])
-        await page.request.post(`${API_URL}/tags`, {
-          data: {name: tag, color: 'blue'} satisfies TagSaveRequest,
-          headers: APP_ORIGIN_HEADERS,
-        });
       await page.goto('/settings/tags');
-      await page.getByRole('button', {name: /^Example one/}).click();
+      await addTags(page);
     },
     start: (form: Locator) => form.getByRole('button', {name: 'Merge into another tag'}).dblclick(),
     next: (form: Locator) => form.getByRole('button', {name: /^Merge into Choose a tag/}),
