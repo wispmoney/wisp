@@ -91,7 +91,9 @@ const PAGES: PageScan[] = [
   {
     route: '/trends/categories/$category',
     visit: withHistory('/trends/categories/SHOPPING?span=all', (page) => [
-      page.getByRole('link', {name: /^Example Bookshop/}),
+      page
+        .getByRole('region', {name: 'Top merchants'})
+        .getByRole('link', {name: /^Example Bookshop/}),
     ]),
   },
   {

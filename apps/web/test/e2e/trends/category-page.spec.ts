@@ -211,7 +211,11 @@ test('the chosen accounts come along from Trends, and transactions without an ex
   bankData,
 }) => {
   await page.clock.setFixedTime(OCTOBER_NOW);
-  const [{bankAccounts}] = await Promise.all(lateSavingsHome().map((bank) => bankData(bank)));
+  const [current, savings] = lateSavingsHome();
+  const [{bankAccounts}] = await Promise.all([
+    bankData(withRows(current, paid('2026-09-10', '-45.00', 'Example Store', 'SHOPPING'))),
+    bankData(savings),
+  ]);
   await page.setViewportSize({width: 1440, height: 900});
   const chosen = chosenAddress([bankAccounts[0].id]);
   await page.goto(`/trends?${chosen}`);
@@ -222,6 +226,7 @@ test('the chosen accounts come along from Trends, and transactions without an ex
   await expect(categorySpent(page).amount).toHaveText(amount);
 
   await page.goto(`/trends/categories/SHOPPING?span=month&${chosen}`);
+  await expect(page.getByText('No Shopping transactions counted in this period.')).toBeVisible();
   const missing = page.getByRole('link', {name: '1 transaction not counted yet'});
   await missing.click();
   await expect(page.getByText('Example Travel Shop')).toBeVisible();
@@ -231,6 +236,7 @@ test('the chosen accounts come along from Trends, and transactions without an ex
   expect((await boxOf(missing)).y).toBeLessThan(beside.y + beside.height);
 
   await page.setViewportSize({width: 390, height: 900});
+  await page.goto(`/trends/categories/SHOPPING?${chosen}`);
   const last = page.getByRole('region', {name: 'Transactions'}).getByRole('listitem').last();
   await expect(last).toBeVisible();
   const above = await boxOf(last);

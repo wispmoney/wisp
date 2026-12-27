@@ -3,8 +3,10 @@ import {ChevronRight} from 'lucide-react';
 
 import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
+import {WordBone} from '@/components/core/line-bone';
 import {ListEnd} from '@/components/core/list-end';
 import {RowList} from '@/components/core/row-list';
+import {SectionHeading} from '@/components/core/section-heading';
 import {useWide} from '@/components/core/use-wide';
 import {ListSection} from '@/components/shared/list-section';
 import {LoadingLabel} from '@/components/shared/loading';
@@ -24,6 +26,21 @@ import {UncountedLink} from './uncounted-note';
 
 const PART = 'transactions';
 const BONES = 8;
+
+const isOtherYear = (from: string | undefined, today: string) =>
+  from?.slice(0, 4) !== today.slice(0, 4);
+
+export function LoadingCategoryTransactions({from, today}: {from: string; today: string}) {
+  return (
+    <div aria-busy>
+      <LoadingLabel>Loading transactions</LoadingLabel>
+      <div aria-hidden>
+        <SectionHeading title={<WordBone className='w-40' />} />
+        <DatedRowBones count={BONES} withYear={isOtherYear(from, today)} />
+      </div>
+    </div>
+  );
+}
 
 export function CategoryTransactions({
   category,
@@ -51,7 +68,7 @@ export function CategoryTransactions({
   ];
   const {items, longest} = useListedAmounts(transactions);
   const thisYear = today.slice(0, 4);
-  const withYear = filters.date?.from?.slice(0, 4) !== thisYear;
+  const withYear = isOtherYear(filters.date?.from, today);
 
   const rows = () => {
     if (!pages.data && failure)
@@ -65,7 +82,9 @@ export function CategoryTransactions({
       );
     if (transactions.length === 0)
       return (
-        <BreakdownText>No {categoryLabel(category)} transactions in this period.</BreakdownText>
+        <BreakdownText>
+          No {categoryLabel(category)} transactions {uncounted > 0 && 'counted '}in this period.
+        </BreakdownText>
       );
     return (
       <>

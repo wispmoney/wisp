@@ -37,7 +37,7 @@ import {categoryPeriod, datesShown, periodChoices} from '../utils/category-perio
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {CategoryMerchants} from './category-merchants';
 import {CategorySpending, LoadingCategorySpending} from './category-spending';
-import {CategoryTransactions} from './category-transactions';
+import {CategoryTransactions, LoadingCategoryTransactions} from './category-transactions';
 import {MerchantColumn, MerchantSheet} from './merchant-details';
 import {PART} from './report-frame';
 
@@ -172,11 +172,12 @@ export function CategoryReport({
   );
 
   const lists = () => {
+    if (!drill && wide) return <LoadingCategoryTransactions from={period.start} today={today} />;
     if (!drill || (!wide && !areMerchantsSettled))
-      return failed ? null : (
+      return (
         <LoadingTogether
           label='Loading merchants and transactions'
-          counts={wide ? [TRANSACTION_BONES] : [remembered.categoryMerchants, TRANSACTION_BONES]}
+          counts={[remembered.categoryMerchants, TRANSACTION_BONES]}
         />
       );
     return (
