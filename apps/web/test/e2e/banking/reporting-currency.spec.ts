@@ -17,6 +17,7 @@ import {
   loginForm,
   settingsDialog,
   test,
+  transactionList,
 } from '../../fixtures';
 import {
   errorReply,
@@ -37,6 +38,7 @@ import {
   isInScroller,
   layoutShifts,
   setTextSize,
+  visibleText,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -545,7 +547,7 @@ test.describe('choosing the main currency', () => {
     });
   }
 
-  test('before a main currency is chosen, Home asks for one and shows what is coming up and the latest transactions', async ({
+  test('before a main currency is chosen, Home asks for one and shows what is coming up and the latest transactions, and Transactions has no totals', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -597,6 +599,10 @@ test.describe('choosing the main currency', () => {
       'href',
       '/transactions',
     );
+    await page.goto('/transactions');
+    await expect
+      .poll(() => visibleText(transactionList(page).totals))
+      .toBe('In this view Spending — Income — Left over — 10 transactions');
   });
 
   test.describe('the Main currency row in Settings', () => {

@@ -82,11 +82,11 @@ export function ViewTotals({
   inactive?: boolean;
 }) {
   const currency = totals?.baseCurrency ?? null;
-  const money = (value: string) => (currency ? formatMoney(value, currency) : '');
+  const money = (value: string) => (currency ? formatMoney(value, currency) : '—');
   const figures = totals && {
     SPENDING: money(totals.spending),
     INCOME: money(totals.income),
-    net: currency ? signedAmount(Number(totals.net), currency) : '',
+    net: currency ? signedAmount(Number(totals.net), currency) : '—',
   };
   const longest = longestOf(Object.values(figures ?? {}).map((text) => ({text})));
   const figure = (key: 'SPENDING' | 'INCOME' | 'net') => (
@@ -119,7 +119,8 @@ export function ViewTotals({
       {totals && (
         <p className='pt-2 font-text text-meta text-ink-quiet'>
           {countLabel(totals.count)}
-          {!settling &&
+          {currency &&
+            !settling &&
             filters.baseAmount !== 'MISSING' &&
             totals.excluded.missingBaseAmount > 0 && (
               <>
