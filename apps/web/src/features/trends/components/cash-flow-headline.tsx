@@ -2,13 +2,13 @@ import type {SpendingComparison} from '@wisp/contracts';
 
 import {BandMessage} from '@/components/shared/band-message';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {noData} from '@/features/banking/utils/no-data';
 import {signed} from '@/utils/format';
 import {historyFrom} from '@/utils/history';
 
 import type {useCashFlowHistory} from '../api/use-cash-flow-history';
 import {usePeriodSpending} from '../api/use-period-spending';
 import {comparedLeftOver, hasData, leftOverIn} from '../utils/cash-flow-months';
-import {noData} from '../utils/no-data';
 import {notableChange} from '../utils/spending-changes';
 import {type SpendingPeriod, countedDay} from '../utils/spending-period';
 import {ComparisonMenu} from './comparison-menu';

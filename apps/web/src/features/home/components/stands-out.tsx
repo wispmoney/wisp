@@ -1,6 +1,5 @@
 import type {StandsOutItem, StandsOut as StandsOutResponse} from '@wisp/contracts';
 import {ArrowUpRight, Receipt, Repeat, TrendingDown, TrendingUp} from 'lucide-react';
-import {useLayoutEffect, useRef} from 'react';
 
 import {MoneyWords} from '@/components/core/figure';
 import {RowLink} from '@/components/core/row';
@@ -10,7 +9,8 @@ import {PriceChange} from '@/features/banking/components/price-change';
 import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
 
-import {rememberSectionCounts, roomOf} from '../utils/section-counts';
+import {useRememberedRoom} from '../hooks/use-remembered-room';
+import {STANDS_OUT_ROWS} from '../utils/section-counts';
 import {type StandsOutWords, standsOutWords} from '../utils/stands-out';
 import {HomeSection} from './home-section';
 
@@ -23,16 +23,14 @@ const END = {
 } as const;
 
 export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: number}) {
-  const {items, baseCurrency} = standsOut;
+  const {baseCurrency} = standsOut;
+  const items = standsOut.items.slice(0, STANDS_OUT_ROWS);
   const linkFrom = useOpenerLinks('standsOut');
-  const list = useRef<HTMLUListElement>(null);
-  useLayoutEffect(() => {
-    rememberSectionCounts({standsOutRoom: roomOf(list.current)});
-  }, [items]);
+  const list = useRememberedRoom<HTMLUListElement>('standsOutRoom', items.length > 0);
   if (items.length === 0) return null;
   return (
     <HomeSection part='standsOut'>
-      <RowList ref={list} columns={2}>
+      <RowList ref={list}>
         {items.map((item) => {
           const {title, detail} = standsOutWords(item, baseCurrency, now);
           return (

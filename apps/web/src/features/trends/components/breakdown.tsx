@@ -10,6 +10,7 @@ import {useWide} from '@/components/core/use-wide';
 import {LoadingRows} from '@/components/shared/list-section';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {Against} from '@/features/banking/utils/against';
+import type {ShownPeriod} from '@/features/banking/utils/shown-period';
 import {type GrownRows, ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import type {Failure} from '@/hooks/use-held-failure';
 
@@ -18,7 +19,6 @@ import {usePrefetchReport} from '../api/use-prefetch-report';
 import type {Grouping, useGrouping} from '../hooks/use-grouping';
 import type {TrendsSearch} from '../types/trends-search';
 import {trendsRows} from '../utils/remembered-rows';
-import type {ShownPeriod} from '../utils/shown-period';
 import {BreakdownText, CategoryRows, MerchantRows, TagRows} from './breakdown-rows';
 
 const LABELS: Record<Grouping, string> = {category: 'Category', merchant: 'Merchant', tag: 'Tag'};

@@ -39,11 +39,13 @@ export const useActiveBankAccounts = () => {
   const isCountLost = failure !== undefined && count === undefined;
   const countWith = (rows: NamedByAccount[]) =>
     bankConnections ? accounts.length : Math.max(count ?? 0, countAccounts(rows));
+  const areAccountsNamed = (rows: NamedByAccount[]) => countWith(rows) > 1 || isCountLost;
   const rowAccount = (transaction: NamedByAccount, rows: NamedByAccount[] = []) =>
-    countWith(rows) < 2 && !isCountLost ? null : accountNameOf(transaction);
+    areAccountsNamed(rows) ? accountNameOf(transaction) : null;
   const awaitsAccounts = (rows: NamedByAccount[]) =>
     isPending && count === undefined && countWith(rows) < 2;
 
+  const showsAccounts = areAccountsNamed([]) || awaitsAccounts([]);
   const showsAccountFilter = isPending || failure !== undefined || accounts.length > 1;
 
   return {
@@ -51,6 +53,7 @@ export const useActiveBankAccounts = () => {
     accountNameOf,
     rowAccount,
     awaitsAccounts,
+    showsAccounts,
     showsAccountFilter,
     isPending,
     failure,

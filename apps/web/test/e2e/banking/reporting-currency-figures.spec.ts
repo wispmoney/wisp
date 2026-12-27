@@ -291,7 +291,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await page.goto('/');
     await expect(home(page).figure).toContainText('€');
     const standsOut = home(page).section('Stands out this month');
-    await expect(standsOut).toContainText('Example Furniture');
+    await expect(standsOut).toContainText('Example Gym');
 
     const changed = await chooseCurrencyElsewhere(page, 'USD');
     expect(((await changed.json()) as ReportingCurrency).recalculating).toBe(true);
