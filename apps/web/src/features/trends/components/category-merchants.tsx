@@ -1,5 +1,5 @@
 import type {ScopedMerchantGroupsResponse} from '@wisp/contracts';
-import {useEffect, useRef} from 'react';
+import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -11,7 +11,7 @@ import {useRetry} from '@/components/core/use-retry';
 import {LoadingRows} from '@/components/shared/list-section';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {keptGrownList, useGrownList} from '@/hooks/use-grown-list';
+import {ROWS_AT_ONCE, keptGrownList, useGrownList} from '@/hooks/use-grown-list';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLeavePage} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
@@ -32,28 +32,59 @@ const NAME = 'Top merchants';
 
 const allLabel = (count: number) => `All ${count.toLocaleString()} merchants`;
 
+const FAILED = "Couldn't load them. Try again";
+
+const LineRoom = ({children}: {children: ReactNode}) => (
+  <HoldRoom
+    room={[
+      <Button key='failed' variant='text'>
+        {FAILED}
+      </Button>,
+    ]}
+  >
+    {children}
+  </HoldRoom>
+);
+
 export const MoreMerchantsBone = () => (
-  <BoneOver>
-    <Button variant='text'>{allLabel(88)}</Button>
-  </BoneOver>
+  <LineRoom>
+    <BoneOver>
+      <Button variant='text'>{allLabel(88)}</Button>
+    </BoneOver>
+  </LineRoom>
 );
 
 function MoreMerchants({
   count,
   isLoading,
+  failure,
   onOpen,
 }: {
   count: number;
   isLoading: boolean;
+  failure: Failure | undefined;
   onOpen: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const {retry: open} = useRetry(root, onOpen);
+  const {retrying, tries, retry: press} = useRetry(root, failure?.retry ?? onOpen);
+  const isBusy = isLoading || retrying;
+  const hasFailed = failure !== undefined && !isBusy;
   return (
     <div ref={root}>
-      <Button variant='text' busy={isLoading} busyLabel='Loading…' onClick={open}>
-        {allLabel(count)}
-      </Button>
+      <LineRoom>
+        <span key={tries} role='alert' className='sr-only'>
+          {hasFailed && "Couldn't load all merchants."}
+        </span>
+        <Button
+          variant='text'
+          tone={hasFailed ? 'negative' : 'action'}
+          busy={isBusy}
+          busyLabel='Loading…'
+          onClick={press}
+        >
+          {failure ? FAILED : allLabel(count)}
+        </Button>
+      </LineRoom>
     </div>
   );
 }
@@ -78,20 +109,21 @@ export function CategoryMerchants({
   const leave = useLeavePage();
   const shown = useShownEntry();
   const {count: opened, showMore: open} = useGrownList('category-merchants', round, TOP_MERCHANTS);
-  const withSpending = answer?.withSpending ?? 0;
-  const hasMore = withSpending > TOP_MERCHANTS;
+  const totalWithSpending = answer?.totalWithSpending ?? 0;
+  const hasMore = totalWithSpending > TOP_MERCHANTS;
   const isOpen = hasMore && opened > TOP_MERCHANTS;
+  const [pressedIn, setPressedIn] = useState<string>();
   const {data, read: pages} = useAllCategoryMerchants(read, isOpen);
   const all = isOpen ? data : undefined;
   const allFailure = useHeldFailure(pages, {scope: round});
   const merchants = (all ?? answer)?.merchants.filter(({spent}) => toCents(spent) > 0) ?? [];
   useEffect(() => {
-    if (withSpending > 0)
+    if (totalWithSpending > 0)
       rememberTrendsRows({
-        categoryMerchants: Math.min(withSpending, TOP_MERCHANTS),
+        categoryMerchants: Math.min(totalWithSpending, TOP_MERCHANTS),
         moreCategoryMerchants: Number(hasMore),
       });
-  }, [withSpending, hasMore]);
+  }, [totalWithSpending, hasMore]);
   const end = () => {
     if (!hasMore) return null;
     if (all)
@@ -107,9 +139,24 @@ export function CategoryMerchants({
           }
         />
       );
-    if (isOpen && allFailure)
-      return <FailedLoad size='line' title="Couldn't load all merchants" failure={allFailure} />;
-    return <MoreMerchants count={withSpending} isLoading={isOpen} onOpen={open} />;
+    if (isOpen && !allFailure && pressedIn !== round)
+      return (
+        <LoadingRows
+          label='Loading merchants'
+          count={Math.min(totalWithSpending, ROWS_AT_ONCE) - TOP_MERCHANTS}
+        />
+      );
+    return (
+      <MoreMerchants
+        count={totalWithSpending}
+        isLoading={isOpen && !allFailure}
+        failure={isOpen ? allFailure : undefined}
+        onOpen={() => {
+          setPressedIn(round);
+          open();
+        }}
+      />
+    );
   };
   const rows = () => {
     if (!answer && failure)
@@ -164,7 +211,7 @@ export function CategoryMerchants({
     );
   };
   return (
-    <BreakdownSection name={NAME} scrollsAs={NAME}>
+    <BreakdownSection name={NAME} scrollsAs={`${NAME} ${round}`}>
       {rows()}
     </BreakdownSection>
   );

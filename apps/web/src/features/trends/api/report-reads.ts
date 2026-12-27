@@ -1,5 +1,7 @@
 import {
+  type QueryKey,
   type UseQueryResult,
+  hashKey,
   infiniteQueryOptions,
   queryOptions,
   useInfiniteQuery,
@@ -169,11 +171,28 @@ const readCategoryMerchants = (
     } satisfies Record<keyof Pick<MerchantGroupsQuery, 'category' | 'limit' | 'offset'>, string>),
   );
 
+type Range = {from: string; to: string};
+
+const withoutLastDay = (key: QueryKey) =>
+  hashKey(
+    key.map((part) =>
+      part && typeof part === 'object' && 'to' in part ? (part as Range).from : part,
+    ),
+  );
+
+const shownUntilNextDayLoads =
+  (key: QueryKey) =>
+  <Data>(shown: Data | undefined, last: {queryKey: QueryKey} | undefined) =>
+    last && withoutLastDay(last.queryKey) === withoutLastDay(key) ? shown : undefined;
+
 const categoryMerchantsQuery = (...[asOf, accounts, category, range]: CategoryMerchantsRead) =>
   queryOptions({
     queryKey: merchantQueryKeys.inCategory(category, asOf, accounts, range),
     queryFn: () => readCategoryMerchants({limit: TOP_MERCHANTS}, asOf, accounts, category, range),
     enabled: range !== undefined,
+    placeholderData: shownUntilNextDayLoads(
+      merchantQueryKeys.inCategory(category, asOf, accounts, range),
+    ),
     ...FRESHNESS,
   });
 
@@ -195,10 +214,13 @@ const allCategoryMerchantsQuery = (...[asOf, accounts, category, range]: Categor
         range,
       ),
     initialPageParam: 0,
-    getNextPageParam: ({withSpending}, pages) => {
+    getNextPageParam: ({totalWithSpending}, pages) => {
       const next = pages.length * ROWS_AT_ONCE;
-      return next < withSpending ? next : undefined;
+      return next < totalWithSpending ? next : undefined;
     },
+    placeholderData: shownUntilNextDayLoads(
+      merchantQueryKeys.allInCategory(category, asOf, accounts, range),
+    ),
     select: ({pages}) => ({
       baseCurrency: pages[0].baseCurrency,
       merchants: [

@@ -84,6 +84,7 @@ const TEXT_HEIGHTS = {row: TEXT_ROOM, line: 'min-h-6'} as const;
 const TONES = {
   action: undefined,
   quiet: 'text-ink-quiet',
+  negative: 'text-negative',
   ink: 'text-ink aria-disabled:not-aria-busy:text-ink aria-disabled:opacity-50',
 } as const;
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;

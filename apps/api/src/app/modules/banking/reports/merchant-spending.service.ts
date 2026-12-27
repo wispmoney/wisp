@@ -129,7 +129,7 @@ export class MerchantSpendingService {
 	) {}
 
 	async list(owner: ReportingOwner, query: MerchantGroupsQuery): Promise<MerchantGroupsResponse> {
-		const {withSpending: _withSpending, ...page} = await this.findPage(owner, query);
+		const {totalWithSpending: _totalWithSpending, ...page} = await this.findPage(owner, query);
 		return page;
 	}
 
@@ -157,7 +157,7 @@ export class MerchantSpendingService {
 			baseCurrency,
 			merchants: page.map(toListItem),
 			total: groups.length,
-			withSpending: groups.filter(({spentCents}) => spentCents > 0n).length,
+			totalWithSpending: groups.filter(({spentCents}) => spentCents > 0n).length,
 		};
 	}
 
@@ -171,7 +171,7 @@ export class MerchantSpendingService {
 		const {dates, scope: described} = listedDays(report, scope, query, asOf);
 		const page = dates
 			? await this.findPage(owner, {...query, ...dates}, report.bankAccountIds)
-			: {baseCurrency: totalsCurrency(owner), merchants: [], total: 0, withSpending: 0};
+			: {baseCurrency: totalsCurrency(owner), merchants: [], total: 0, totalWithSpending: 0};
 		return {...page, scope: described};
 	}
 

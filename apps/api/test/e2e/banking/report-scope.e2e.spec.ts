@@ -322,7 +322,7 @@ describe('Report scope', () => {
 		expect(all).toEqual({
 			baseCurrency: 'EUR',
 			total: 3,
-			withSpending: 2,
+			totalWithSpending: 2,
 			merchants: [
 				expect.objectContaining({name: 'Example Market', spent: '42.00', count: 2, lastDate: '2026-10-10'}),
 				expect.objectContaining({name: 'Example Shop', spent: '40.00', count: 1}),
@@ -339,7 +339,7 @@ describe('Report scope', () => {
 		expect((await merchants({...month, search: 'market'}, 'late')).merchants).toEqual(late);
 		expect(await merchants({from: '2026-10-15'}, ...RANKED)).toMatchObject({
 			total: 0,
-			withSpending: 0,
+			totalWithSpending: 0,
 			merchants: [],
 			scope: {from: '2026-10-15', through: null, heldBackBy: summary.scope.heldBackBy},
 		});
