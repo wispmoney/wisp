@@ -917,6 +917,18 @@ function ListDemos() {
           />
         </div>
       </Specimen>
+      <Specimen state='Offline: it can be searched, but not changed'>
+        <div data-sample='search-offline'>
+          <SearchList
+            off
+            label='Find category'
+            empty={NO_MATCHES}
+            items={FEW_CATEGORIES.slice(0, 3)}
+            value='Groceries'
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Saving what was pressed'>
         <div data-sample='search-saving'>
           <SearchList

@@ -1846,6 +1846,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'search-folded', both: {height: 52}, wide: {height: 46}},
     {sample: 'search-folded-off', part: '[data-folded]', both: {opacity: '0.5'}},
     {sample: 'search-off', part: '[role=option]', both: {opacity: '0.5'}},
+    {sample: 'search-offline', part: '[role=option]', both: {opacity: '0.5'}},
     {sample: 'search-saving', part: '[data-saving]', ...paint('color', INK_QUIET)},
     {sample: 'search-failed', part: '.text-negative', ...paint('color', COLOURS.negative)},
     {
