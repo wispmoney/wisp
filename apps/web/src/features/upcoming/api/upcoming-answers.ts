@@ -45,10 +45,11 @@ export function useUpcomingAnswers(
   const both = useQuery({...answersQueryOptions(today), enabled});
   const onItsOwn = enabled && readsLists && both.isError;
   const listsRead = useGetRecurringSeries(today, {enabled: onItsOwn});
-  const lists = readsLists || both.data ? (listsRead.data ?? both.data?.lists) : undefined;
+  const lists = readsLists ? listsRead.data : both.data?.lists;
   return {
     lists,
-    expected: both.data?.expected,
+    answers: both.data,
+    newestLists: listsRead.data,
     read: both,
     listsRead: onItsOwn ? listsRead : both,
     isSettled:

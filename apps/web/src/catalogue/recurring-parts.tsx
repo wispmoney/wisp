@@ -118,7 +118,7 @@ export function RecurringParts() {
         <Specimen state='Nothing hidden'>
           <AllRecurringSpecimen starts='hidden' />
         </Specimen>
-        <Specimen state='A detail that takes a second line where none of its texts fit on one'>
+        <Specimen state='A detail with no room beside the amount takes a line of its own'>
           <Narrow>
             <Row
               data-sample='row-detail-wraps'

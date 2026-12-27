@@ -30,7 +30,7 @@ import {useOpenSeries} from '../hooks/use-open-series';
 import {preloadPanelContent} from '../hooks/use-panel-content';
 import {useUpcomingAddress} from '../hooks/use-upcoming-address';
 import type {RecurringSearch} from '../types/recurring-search';
-import {itemsOn, scheduleOf} from '../utils/schedule';
+import {itemsOn, scheduleOf, withoutHidden} from '../utils/schedule';
 import {AllRecurring} from './all-recurring';
 import {SchedulePage} from './schedule-page';
 import {SeriesPanel} from './series-panel';
@@ -104,7 +104,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const today = useLocalDate();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const {mayBeEmpty, connections} = useStartData();
-  const {lists, expected, read, listsRead, isSettled} = useUpcomingAnswers(today, {
+  const {lists, newestLists, answers, read, listsRead, isSettled} = useUpcomingAnswers(today, {
     enabled: isReady,
     readsLists: view !== undefined,
   });
@@ -128,13 +128,15 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const isAccepted = (figures: {baseCurrency: string | null}[]) =>
     all.length === 0 || figures.every(({baseCurrency}) => accepted(baseCurrency));
   const areListsAccepted = lists !== undefined && isAccepted([lists.expenses, lists.income]);
-  const isExpectedAccepted = expected !== undefined && isAccepted([expected]);
+  const areAnswersAccepted =
+    answers !== undefined &&
+    isAccepted([answers.lists.expenses, answers.lists.income, answers.expected]);
   const schedule = useMemo(
     () =>
-      lists && areListsAccepted && expected && isExpectedAccepted
-        ? scheduleOf(lists, expected)
+      answers && areAnswersAccepted
+        ? scheduleOf(withoutHidden(answers.lists, newestLists), answers.expected)
         : undefined,
-    [lists, areListsAccepted, expected, isExpectedAccepted],
+    [answers, areAnswersAccepted, newestLists],
   );
 
   const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';

@@ -64,11 +64,47 @@ function comingItems(lists: RecurringSeriesLists, expected: RecurringExpectedPay
   return expected.payments
     .flatMap(({date, amount, series: {key}}): MonthItem[] => {
       const series = shown.get(key);
-      if (!series || date < series.nextExpectedDate) return [];
+      if (!series) return [];
       const cents = amount === null ? null : toCents(amount);
       return [{id: `${key}-${date}`, series, date, kind: 'coming', cents}];
     })
     .sort(byDate);
+}
+
+function listWithoutHidden(list: RecurringSeriesList, hidden: ReadonlySet<string>) {
+  const isGone = (one: RecurringSeries) => !one.hidden && hidden.has(one.key);
+  const gone = list.series.filter(isGone);
+  if (gone.length === 0) return list;
+  const due = gone.flatMap(({thisMonth}) => thisMonth?.due ?? []);
+  const dueCents = due.reduce((sum, {amount}) => sum + (amount === null ? 0 : toCents(amount)), 0);
+  const unconverted = gone.filter((one) => isCounted(one) && one.monthlyEquivalent === null);
+  return {
+    ...list,
+    series: list.series.map((one) =>
+      isGone(one) ? {...one, hidden: true, thisMonth: null, nextMonth: null} : one,
+    ),
+    unconvertedCount: list.unconvertedCount - unconverted.length,
+    thisMonth: {
+      ...list.thisMonth,
+      remaining: ((toCents(list.thisMonth.remaining) - dueCents) / 100).toFixed(2),
+    },
+  };
+}
+
+export function withoutHidden(
+  lists: RecurringSeriesLists,
+  newest: RecurringSeriesLists | undefined,
+): RecurringSeriesLists {
+  if (!newest) return lists;
+  const hidden = new Set(
+    [...newest.expenses.series, ...newest.income.series]
+      .filter((one) => one.hidden)
+      .map(({key}) => key),
+  );
+  return {
+    expenses: listWithoutHidden(lists.expenses, hidden),
+    income: listWithoutHidden(lists.income, hidden),
+  };
 }
 
 const nextPayment = (series: RecurringSeries): MonthItem => ({

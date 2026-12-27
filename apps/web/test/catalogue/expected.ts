@@ -2437,6 +2437,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
+  'All recurring': [
+    {sample: 'fold-kept', part: 'button > svg', both: {rotate: '90deg'}},
+    {sample: 'row-detail-wraps', both: {height: 65.19}, wide: {height: 63.14}},
+  ],
   'Payment calendar': [
     {
       sample: 'payment-calendar',
@@ -2591,8 +2595,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'fold-line-above', part: 'p', both: {height: 50, borderTopWidth: 1}},
     {sample: 'fold-open', part: 'button', both: {height: 50}},
     {sample: 'fold-open', part: 'button > svg', both: {rotate: '90deg'}},
-    {sample: 'fold-kept', part: 'button > svg', both: {rotate: '90deg'}},
-    {sample: 'row-detail-wraps', both: {height: 65}, wide: {height: 63}},
     {
       sample: 'property-field',
       part: '[data-field]',

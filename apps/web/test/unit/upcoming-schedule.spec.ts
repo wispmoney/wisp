@@ -13,6 +13,7 @@ import {
   scheduleOf,
   sumCents,
   windowOf,
+  withoutHidden,
 } from '../../src/features/upcoming/utils/schedule';
 import {shiftMonth} from '../../src/utils/month';
 
@@ -26,7 +27,7 @@ type Bill = Pick<RecurringSeries, 'name'> &
     after?: string[];
   };
 
-function answersOn(today: string, bills: Bill[]) {
+function readOn(today: string, bills: Bill[]) {
   const month = today.slice(0, 7);
   const {from, to} = windowOf(today);
   const priceOf = ({price}: Bill) => (price === undefined ? '10.00' : price);
@@ -89,6 +90,11 @@ function answersOn(today: string, bills: Bill[]) {
             .map((date) => ({date, amount: priceOf(bill), series: all[index]})),
     ),
   };
+  return {lists, expected};
+}
+
+function answersOn(today: string, bills: Bill[]) {
+  const {lists, expected} = readOn(today, bills);
   return scheduleOf(lists, expected);
 }
 
@@ -194,6 +200,20 @@ test('income and bills keep their own figures, and ended, unconverted and just h
   expect(EXPENSE).toMatchObject({totalCents: 1_000, leftCents: 1_000, unconverted: 1});
   expect(shown(INCOME).coming).toEqual(['2026-10-25 Salary']);
   expect(INCOME).toMatchObject({totalCents: 250_000, leftCents: 250_000, unconverted: 0});
+});
+
+test('payments hidden since the last whole answer count in no figure and no list', () => {
+  const read = (hidden: boolean) =>
+    readOn('2026-10-15', [
+      {name: 'Gym', due: ['2026-10-20'], next: ['2026-11-20']},
+      {name: 'Phone', hidden, late: ['2026-10-08'], due: ['2026-10-28'], next: ['2026-11-08']},
+      {name: 'Hosting', hidden, price: null, due: ['2026-10-20'], next: ['2026-11-20']},
+      {name: 'Salary', hidden, direction: 'INCOME', price: '2500.00', due: ['2026-10-25']},
+    ]);
+  const [whole, newest] = [read(false), read(true)];
+  const schedule = scheduleOf(withoutHidden(whole.lists, newest.lists), whole.expected);
+  expect(schedule).toEqual(scheduleOf(newest.lists, whole.expected));
+  expect(schedule.EXPENSE).toMatchObject({leftCents: 1_000, totalCents: 1_000});
 });
 
 test('the late, waiting and due payments of this month add up to what is left to pay', () => {
