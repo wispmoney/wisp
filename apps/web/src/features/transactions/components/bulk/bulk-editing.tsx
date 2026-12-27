@@ -135,6 +135,7 @@ export function BulkEditing({
             onEnd();
           }}
           reason={online ? undefined : offlineReason('save')}
+          widestLine={offlineReason('check')}
           sent={save.sent ? sentLine(save.sent) : undefined}
         >
           {actionOf('category', 'category', <Shapes aria-hidden />, 'Category')}

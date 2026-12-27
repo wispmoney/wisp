@@ -1,4 +1,4 @@
-import {CloudOff, LoaderCircle, X} from 'lucide-react';
+import {LoaderCircle, X} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, createContext, use, useId} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -108,6 +108,7 @@ type SelectionBarProps = {
   isCancelDisabled?: boolean;
   sent?: string;
   reason?: string;
+  widestLine?: string;
   children: ReactNode;
   cancelRef?: Ref<HTMLButtonElement>;
   isFloating?: boolean;
@@ -124,11 +125,13 @@ export function SelectionBar({
   isCancelDisabled = false,
   sent,
   reason,
+  widestLine,
   children,
   cancelRef,
   isFloating = true,
 }: SelectionBarProps) {
   const explained = !sent && reason !== undefined;
+  const instead = sent ?? reason;
   const reasonId = useId();
   const all = `All ${matching.toLocaleString()}`;
   return (
@@ -154,15 +157,24 @@ export function SelectionBar({
         </button>
         <div className='grid flex-1 items-center'>
           <span
+            id={reasonId}
             role='status'
             className='pointer-events-none col-start-1 row-start-1 justify-self-start text-bar-count tabular-nums wide:pr-2'
           >
-            {sent ?? `${selected.toLocaleString()} selected`}
+            {instead ?? `${selected.toLocaleString()} selected`}
           </span>
+          {widestLine && (
+            <span
+              aria-hidden
+              className='invisible col-start-1 row-start-1 h-0 text-bar-count max-wide:hidden wide:pr-2'
+            >
+              {widestLine}
+            </span>
+          )}
           <div
             className={cn(
               'col-start-1 row-start-1 flex items-center wide:gap-1',
-              sent && 'invisible',
+              instead && 'invisible',
             )}
           >
             <span
@@ -190,23 +202,9 @@ export function SelectionBar({
         </div>
       </div>
       <div className='grid border-rule max-wide:border-t max-wide:pt-1 wide:border-l wide:pl-2.5 wide:max-roomy:short:border-t wide:max-roomy:short:border-l-0 wide:max-roomy:short:pt-1 wide:max-roomy:short:pl-0'>
-        <div
-          className={cn(
-            'col-start-1 row-start-1 flex flex-wrap items-center wide:grid wide:auto-cols-fr wide:grid-flow-col wide:gap-1',
-            explained && 'pointer-events-none opacity-0',
-          )}
-        >
+        <div className='flex flex-wrap items-center wide:grid wide:auto-cols-fr wide:grid-flow-col wide:gap-1'>
           <ReasonId value={explained ? reasonId : undefined}>{children}</ReasonId>
         </div>
-        {explained && (
-          <p
-            id={reasonId}
-            className='col-start-1 row-start-1 flex items-center justify-center gap-bar-gap px-bar-pad text-bar text-ink-quiet'
-          >
-            <CloudOff aria-hidden className='size-bar-glyph shrink-0 icon-stroke' />
-            {reason}
-          </p>
-        )}
       </div>
     </div>
   );

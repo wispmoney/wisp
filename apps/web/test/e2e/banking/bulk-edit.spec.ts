@@ -185,20 +185,20 @@ for (const {device, use} of [
       await expect(notice(page).root).toBeVisible();
       await bulk.start();
       await animationsSettled(bulk.bar);
-      const online = await boxOf(bulk.bar);
-      const reason = bulk.bar.getByText('Offline · Connect to save');
+      const parts = async () =>
+        Promise.all([bulk.bar, bulk.category, bulk.tag, bulk.totals].map(boxOf));
+      const online = await parts();
       await expect(bulk.category).toBeDisabled();
-      await expect(reason).toHaveCount(0);
+      await expect(bulk.count).toHaveText('0 selected');
 
       await context.setOffline(true);
       for (const {open} of rows.slice(0, 2)) await open.click();
-      await expect(bulk.count).toHaveText('2 selected');
-      await expect(reason).toBeVisible();
+      await expect(bulk.count).toHaveText('Offline · Connect to save');
       for (const action of [bulk.category, bulk.tag, bulk.totals]) {
         await expect(action).toBeDisabled();
         await expect(action).toHaveAccessibleDescription('Offline · Connect to save');
       }
-      expect(layoutShifts(online, await boxOf(bulk.bar))).toEqual([]);
+      expect(layoutShifts(online, await parts())).toEqual([]);
       await bulk.cancel.click();
       await menu.open();
       await expect(menu.undo).toBeDisabled();

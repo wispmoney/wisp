@@ -2050,7 +2050,12 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Rows picked while offline'>
             <div data-sample='bar-reason'>
-              <SelectionBar {...BAR} selected={3} reason={'Offline\u00a0· Connect to save'}>
+              <SelectionBar
+                {...BAR}
+                selected={3}
+                reason={'Offline\u00a0· Connect to save'}
+                widestLine={'Offline\u00a0· Connect to check'}
+              >
                 {BAR_ACTION}
               </SelectionBar>
             </div>
@@ -2091,7 +2096,7 @@ export function Catalogue() {
                 <BarAction disabled icon={<Shapes />}>
                   Category
                 </BarAction>
-                <BarAction icon={<Tag />} now='Check again' unavailable>
+                <BarAction icon={<Tag />} now='Check again' widest='Checking…' unavailable>
                   Tag
                 </BarAction>
                 <BarAction disabled icon={<CircleSlash2 />}>

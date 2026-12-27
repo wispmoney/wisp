@@ -2577,9 +2577,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'bar-saving', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
     {
       sample: 'bar-reason',
-      part: '[role=group] p',
-      both: {height: 44, fontSize: 14.08, columnGap: 7},
-      ...paint('color', INK_QUIET),
+      part: '[role=status]',
+      both: {fontSize: 14.4},
+      ...paint('color', INK),
     },
     {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
