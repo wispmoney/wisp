@@ -5,12 +5,6 @@ import type {ReportChoice} from './report-scope';
 
 export const merchantQueryKeys = {
   root: ['merchants'] as const,
-  list: (
-    search: string,
-    range: {from: string; to: string} | null,
-    limit: number,
-    category: string | undefined,
-  ) => [...merchantQueryKeys.root, 'list', search, range, limit, category ?? null] as const,
   inCategory: (
     category: string,
     asOf: string,

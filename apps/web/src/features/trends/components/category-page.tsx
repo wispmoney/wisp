@@ -1,11 +1,9 @@
 import {useNavigate} from '@tanstack/react-router';
 import {ArrowLeft, FileQuestion} from 'lucide-react';
-import {useState} from 'react';
 
 import {ButtonLink} from '@/components/core/button';
-import {GroupTop} from '@/components/core/group-top';
 import {IconLink} from '@/components/core/icon-button';
-import {PageFrame, TitleRow} from '@/components/core/page-columns';
+import {PageFrame, TitleRow, UnderTitleRow} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
@@ -32,13 +30,13 @@ function trendsOf(
 
 export function CategoryPage({category, search}: {category: string; search: CategorySearch}) {
   const navigate = useNavigate({from: '/trends/categories/$category'});
-  const change = (next: Partial<CategorySearch>) =>
+  const change = (next: Partial<CategorySearch>, {replace = false} = {}) =>
     void navigate({
-      search: (previous) => ({...previous, merchant: undefined, ...next}),
+      replace,
+      search: (previous) => ({...previous, ...next}),
       resetScroll: false,
     });
   const wide = useWide();
-  const [titleRow, setTitleRow] = useState<HTMLElement | null>(null);
   const calendar = {today: useLocalDate(), startDay: useMonthStartDay()};
   const isCategory = isBankTransactionCategoryFilterValue(category);
   const trends = {to: '/trends', search: trendsOf(search, calendar)} as const;
@@ -55,21 +53,20 @@ export function CategoryPage({category, search}: {category: string; search: Cate
   );
   return (
     <PageFrame className='mb-6' phoneRow={!wide && title}>
-      {wide && <TitleRow ref={setTitleRow}>{title}</TitleRow>}
-      <GroupTop below={titleRow}>
-        {isCategory ? (
-          <TrendsGate title={null}>
-            <CategoryReport {...{category, search, calendar}} onChange={change} />
-          </TrendsGate>
-        ) : (
+      {isCategory ? (
+        <TrendsGate title={wide && <TitleRow>{title}</TitleRow>}>
+          <CategoryReport {...{title, category, search, calendar}} onChange={change} />
+        </TrendsGate>
+      ) : (
+        <UnderTitleRow title={title}>
           <StateBlock
             icon={<FileQuestion />}
             title='No category at this address'
             detail='Check the address, or choose a category in Trends.'
             action={<ButtonLink {...trends}>Open Trends</ButtonLink>}
           />
-        )}
-      </GroupTop>
+        </UnderTitleRow>
+      )}
     </PageFrame>
   );
 }

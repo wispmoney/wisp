@@ -200,7 +200,7 @@ function drawList({
   return {
     className: cn(
       LINE,
-      hasSecondLine || cells
+      hasSecondLine || cells || lead !== undefined
         ? ['grid', cells ? cellColumns : plain, cells && CELLS_ROW, hasSecondLine && NARROW.row]
         : ONE_LINE,
     ),

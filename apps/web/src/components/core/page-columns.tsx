@@ -1,8 +1,11 @@
-import type {ComponentProps, ReactNode, Ref} from 'react';
+import {type ComponentProps, type ReactNode, type Ref, useState} from 'react';
 
 import {PhoneFrameTop} from '@/components/shared/layout/phone-frame';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {cn} from '@/utils/cn';
+
+import {GroupTop} from './group-top';
+import {useWide} from './use-wide';
 
 type PageColumnsProps = {
   ref?: Ref<HTMLDivElement>;
@@ -70,6 +73,17 @@ export function TitleRow({ref, children}: {ref?: Ref<HTMLElement>; children: Rea
       >
         {children}
       </header>
+    </>
+  );
+}
+
+export function UnderTitleRow({title, children}: {title: ReactNode; children: ReactNode}) {
+  const wide = useWide();
+  const [titleRow, setTitleRow] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      {wide && <TitleRow ref={setTitleRow}>{title}</TitleRow>}
+      <GroupTop below={titleRow}>{children}</GroupTop>
     </>
   );
 }

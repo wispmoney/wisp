@@ -1,9 +1,9 @@
 import {useRouter} from '@tanstack/react-router';
 import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
-import {useEffect, useState} from 'react';
+import {type ReactNode, useEffect, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
-import {PageColumns} from '@/components/core/page-columns';
+import {PageColumns, UnderTitleRow} from '@/components/core/page-columns';
 import {TabStrip, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
 import {BandMessage} from '@/components/shared/band-message';
@@ -31,6 +31,7 @@ import {holdPageScroll} from '@/utils/page-scroller';
 import {useCategoryHistory, useCategoryMerchants} from '../api/report-reads';
 import {useUncountedInCategory} from '../api/use-category-transactions';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
+import {useHistoryMonths} from '../api/use-history-months';
 import type {CategorySearch} from '../types/trends-search';
 import {categoryFigures} from '../utils/category-figures';
 import {categoryPeriod, datesShown, periodChoices} from '../utils/category-periods';
@@ -44,15 +45,17 @@ import {PART} from './report-frame';
 const TRANSACTION_BONES = 8;
 
 export function CategoryReport({
+  title,
   category,
   search,
   calendar,
   onChange,
 }: {
+  title: ReactNode;
   category: BankTransactionCategoryFilterValue;
   search: CategorySearch;
   calendar: Calendar;
-  onChange: (next: Partial<CategorySearch>) => void;
+  onChange: (next: Partial<CategorySearch>, options?: {replace: boolean}) => void;
 }) {
   const {today} = calendar;
   const {accounts, merchant} = search;
@@ -130,12 +133,14 @@ export function CategoryReport({
   const isTogether = waitsForNotes && isVisitInTime && !(months ?? failed);
 
   const closeMerchant = () => {
-    if (!shown.merchantOpened) return onChange({merchant: undefined});
+    if (!shown.merchantOpened) return onChange({merchant: undefined}, {replace: true});
     holdPageScroll();
     router.history.back();
   };
 
-  const firstDate = pace?.firstDate ?? (failed && today);
+  const whole = useHistoryMonths(today);
+  const firstMonth = whole.history?.months[0];
+  const firstDate = firstMonth ? `${firstMonth}-01` : (whole.history ?? whole.isError) && today;
   const choices = firstDate ? periodChoices(period, firstDate, calendar) : undefined;
   const drill = range && {
     ...categoryDrill(category, range.from, range.to),
@@ -148,7 +153,7 @@ export function CategoryReport({
   const strip = (
     <div className='pb-2'>
       <p className='min-h-link content-center font-text text-delta text-ink-quiet tabular-nums'>
-        {figures && through && !missing && datesShown(figures.from, through, calendar)}
+        {figures && through && !missing && datesShown(figures.from, through, period, today)}
       </p>
       {choices ? (
         <TabStrip
@@ -218,7 +223,7 @@ export function CategoryReport({
     <>
       <PageColumns
         main={
-          <>
+          <UnderTitleRow title={title}>
             {strip}
             <div className='flex flex-col gap-8'>
               <section aria-label='Spending' data-opener-part={PART} className='@container'>
@@ -235,7 +240,7 @@ export function CategoryReport({
               </section>
               {hasSide && lists()}
             </div>
-          </>
+          </UnderTitleRow>
         }
         side={
           wide &&

@@ -44,7 +44,7 @@ export function reportCalendar(owner: ReportOwner, scope: ReportScopeQuery | und
 	return scope ? {monthStartDay: owner.monthStartDay} : CALENDAR_MONTHS;
 }
 
-export function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQuery | undefined {
+function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQuery | undefined {
 	if (!scope?.interval || !scope.period) return undefined;
 	return {interval: scope.interval, period: scope.period, to: scope.to};
 }

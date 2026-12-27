@@ -39,13 +39,11 @@ export function TransactionList({
     'bar-room',
     picking?.active && 'pb-(--bar-room) [&_button]:scroll-mb-(--bar-room)',
   );
-  const row = ({transaction, account, isAccountAwaited, second}: ListedTransaction) => (
+  const row = ({transaction, ...drawn}: ListedTransaction) => (
     <TransactionRow
       key={transaction.id}
       transaction={transaction}
-      account={account}
-      isAccountAwaited={isAccountAwaited}
-      second={second}
+      {...drawn}
       dated={byDay ? false : {withYear}}
       open={transaction.id === openId}
       picking={picking}

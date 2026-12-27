@@ -38,6 +38,7 @@ export type RowWords = {
   value?: string;
   lead?: string;
   cells?: [string, string | undefined];
+  hasCellMark?: boolean;
 };
 
 const USUAL: RowWords[] = [
@@ -70,6 +71,7 @@ export function RowBones({
           value,
           lead,
           cells: inCells = cells ? CELLS : undefined,
+          hasCellMark = true,
         } = rows[index % rows.length];
         const words = {
           title: wordsOf(title),
@@ -95,7 +97,7 @@ export function RowBones({
             cells={
               inCells && [
                 <Fragment key='first'>
-                  <LineBone className='size-cell-mark' />
+                  {hasCellMark && <LineBone className='size-cell-mark' />}
                   <span>{wordsOf(inCells[0])}</span>
                 </Fragment>,
                 inCells[1] && <span key='second'>{wordsOf(inCells[1])}</span>,

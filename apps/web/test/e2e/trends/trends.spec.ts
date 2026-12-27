@@ -133,7 +133,7 @@ const closeByButton = (_page: Page, panel: Locator) =>
   panel.getByRole('button', {name: 'Close merchant'}).click();
 async function closeBySwipe(page: Page, panel: Locator) {
   // Vaul: a drawer takes drags once it has been open half a second.
-  await page.clock.setFixedTime(new Date(NOW.getTime() + 1000));
+  await page.clock.setFixedTime((await page.evaluate(() => Date.now())) + 1000);
   await swipeDrawerDown(page, panel);
 }
 
@@ -157,12 +157,21 @@ for (const {width, details, close} of [
     await expect(page).toHaveURL(
       /\/UNCATEGORIZED\?interval=year&period=2026-01-01&merchant=k_[0-9a-f]+$/,
     );
+    const id = new URL(page.url()).searchParams.get('merchant')!;
     await page.reload();
     await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
     await close(page, panel);
     await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL(address);
     await expect(row).toBeVisible();
+
+    await page.goto('/upcoming');
+    await page.goto(`${address}&merchant=${id}`);
+    await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
+    await close(page, panel);
+    await expect(panel).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL('/upcoming');
   });
 
 for (const how of ['keyboard', 'mouse', 'touch'] as const)

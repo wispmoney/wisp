@@ -7,7 +7,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {failLaterPages, rateLimited, staggerHome} from '../../utils/api-mocks';
+import {failLaterPages, holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, setTextSize, wheelPage} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {
@@ -18,6 +18,7 @@ import {
   openTrends,
   shownPeriod,
   spent,
+  startMonthOn,
 } from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -67,6 +68,8 @@ for (const width of [390, 1440])
     await expect(average).toHaveText('Average month €500.00');
     await expect(page.getByRole('main')).toContainText('December 2024 – November 2026');
     await expect(chosen).toBeInViewport({ratio: 1});
+    const [last, content] = [await boxOf(chosen), await boxOf(region)];
+    expect(last.x + last.width).toBeLessThanOrEqual(content.x + content.width);
     await expect(bars).toHaveAttribute(
       'aria-valuetext',
       'November 2026, so far, Spent €0.00, Average month €500.00',
@@ -95,14 +98,83 @@ test('an opened quarter comes first in the strip, a broken period opens 12 month
   await expect(chosen).toHaveText('1 Jul – 30 Sep');
   await expect(amount).toHaveText('€1,500.00');
 
+  const merchants = page.getByRole('region', {name: 'Top merchants'});
+  await merchants.getByRole('link').click();
+  const merchant = page.getByRole('complementary', {name: 'Merchant'});
+  await tabs.filter({hasText: '2025'}).click();
+  await expect(amount).toHaveText('€6,000.00');
+  await merchant.getByRole('button', {name: 'Close merchant'}).click();
+  await expect(merchants).toBeVisible();
+  await expect(page).toHaveURL(`${GROCERIES}?interval=year&period=2025-01-01`);
+
+  const days = 'interval=custom&period=2026-10-01&to=2026-10-09';
+  await page.goto(`/trends?${days}`);
+  await categoryRows(page)
+    .getByRole('link', {name: /^Groceries/})
+    .click();
+  await expect(chosen).toHaveText('1 – 9 Oct');
+  expect(new URL(page.url()).searchParams.has('compare')).toBe(false);
+
   await page.goto(`${GROCERIES}?span=9m`);
   await expect(chosen).toHaveText('12 months');
   await expect(amount).toHaveText('€5,500.00');
-  await tabs.filter({hasText: '2025'}).click();
+  const answers = await holdRequests(page, /\/bank-transactions\/(breakdown|spending-pace)\?/);
+  try {
+    await tabs.filter({hasText: '2025'}).click();
+    await expect.poll(() => answers.held.length).toBeGreaterThan(0);
+    await expect(chosen).toHaveText('2025');
+    await expect(chosen).toBeFocused();
+    await expect(tabs).toHaveCount(7);
+  } finally {
+    answers();
+  }
   await expect(amount).toHaveText('€6,000.00');
   await page.goBack();
   await expect(chosen).toHaveText('12 months');
   await expect(amount).toHaveText('€5,500.00');
+});
+
+test('at the end of December, with months from the 25th, All reads twenty years of months', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(cashFlowBankData());
+  await startMonthOn(page, 25);
+  await page.clock.setFixedTime(new Date('2026-12-27T12:00:00.000Z'));
+  await page.goto(`${GROCERIES}?span=all`);
+  await expect(categorySpent(page).amount).toHaveText('€11,500.00');
+});
+
+test('an account that joined later is named under the average with its first day, and one without transactions keeps the periods to choose', async ({
+  page,
+  bankData,
+}) => {
+  const data = cashFlowBankData();
+  data.accounts.push(
+    {
+      alias: 'Savings',
+      transactionsFetchedThrough: '2026-11-05',
+      transactions: [paid('2025-12-10', '-20.00', 'Example Market', 'GROCERIES')],
+    },
+    {alias: 'Empty', transactions: []},
+  );
+  await page.clock.setFixedTime(HOME_NOW);
+  const [{bankAccounts}] = [await bankData(data)];
+  await page.goto(`${GROCERIES}?span=all`);
+  const {region} = categorySpent(page);
+  await expect(region).toContainText('Savings counts from 10 Dec 2025');
+  await expect(region).not.toContainText('counts from 1 Dec');
+
+  await page.goto(`${GROCERIES}?${chosenAddress([bankAccounts[2].id])}`);
+  await expect(categoryPeriods(page).getByRole('tab')).toHaveText([
+    'This month',
+    '6 months',
+    '12 months',
+    '2026',
+    '2025',
+    '2024',
+    'All',
+  ]);
 });
 
 test('more than two years of months are drawn as years, and a year opens on the page', async ({
@@ -262,6 +334,9 @@ test('merchants and transactions that cannot load say so on their own, and an un
     'Example Market11 transactions€5,500.00',
   ]);
   await expect(transactions.getByRole('listitem')).toHaveCount(11);
+  await expect(transactions.getByRole('listitem').first()).toHaveText(
+    /^\d+ Oct\s*Example Market, \d+ Oct\s*-€500\.00$/,
+  );
 
   await page.goto(`${GROCERIES}?span=month`);
   await expect(merchants).toContainText('No merchants in this period.');
@@ -274,7 +349,40 @@ test('merchants and transactions that cannot load say so on their own, and an un
   await expect(spent(page).amount).toBeVisible();
 });
 
+test('on a phone, merchants that load after all leave the transactions where they are, and a payment shows its date without the page’s category', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await bankData(manyMarkets());
+  await page.clock.setFixedTime(HOME_NOW);
+  let failing = false;
+  await rateLimited(page, '**/merchants?**', {
+    body: {statusCode: 429, message: 'Too Many Requests'},
+    when: () => failing,
+  });
+  await page.goto(GROCERIES);
+  const merchants = page.getByRole('region', {name: 'Top merchants'});
+  const transactions = page.getByRole('region', {name: 'Transactions'});
+  await expect(merchants.getByRole('listitem')).toHaveCount(6);
+  await expect(transactions.getByRole('listitem').last()).toHaveText(
+    /^Example Market( \d{3})?\d+ \w{3}( 2025)?-€[\d.]+$/,
+  );
+  failing = true;
+  await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+  await page.reload();
+  await expect(merchants.getByRole('alert')).toContainText("Couldn't load merchants");
+  await expect(transactions.getByRole('listitem').first()).toBeVisible();
+  const roomAbove = async () => (await boxOf(transactions)).y - (await boxOf(merchants)).y;
+  const before = await roomAbove();
+  failing = false;
+  await merchants.getByRole('button', {name: 'Try again'}).click();
+  await expect(merchants.getByRole('listitem')).toHaveCount(6);
+  expect(await roomAbove()).toBeCloseTo(before, 0);
+});
+
 const STAGGER: [string, number][] = [
+  ['**/bank-transactions/cash-flow?**', 100],
   ['**/bank-transactions/breakdown?**', 200],
   ['**/bank-transactions/spending-pace?**', 400],
   ['**/bank-connections', 500],

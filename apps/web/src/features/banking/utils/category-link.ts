@@ -8,11 +8,11 @@ export const categoryLink = (
   {
     period,
     accounts,
-    comparison = 'usual',
+    compare,
   }: {
     period: ReportPeriodQuery;
     accounts: string[] | undefined;
-    comparison?: SpendingComparison;
+    compare?: Exclude<SpendingComparison, 'usual'>;
   },
 ) =>
   linkOptions({
@@ -21,6 +21,6 @@ export const categoryLink = (
     search: {
       ...periodSearch(period),
       accounts,
-      compare: comparison === 'usual' ? undefined : comparison,
+      compare,
     },
   });

@@ -3302,6 +3302,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {position: 'sticky', borderBottomWidth: 1},
       ...paint('borderBottomColor', TRANSPARENT),
     },
+    {sample: 'under-title-row', both: {height: 46}, wide: {height: 85}},
     {
       sample: 'page-title-row-stuck',
       part: 'header',

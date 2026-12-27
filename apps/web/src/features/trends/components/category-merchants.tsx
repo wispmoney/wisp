@@ -2,6 +2,8 @@ import type {ScopedMerchantGroupsResponse} from '@wisp/contracts';
 import {useEffect} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
+import {RowBones} from '@/components/core/row-bones';
 import {LoadingRows} from '@/components/shared/list-section';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
@@ -34,7 +36,11 @@ export function CategoryMerchants({
   }, [merchants.length]);
   const rows = () => {
     if (!answer && failure)
-      return <FailedLoad showsCode title="Couldn't load merchants" failure={failure} />;
+      return (
+        <HoldRoom room={[<RowBones key='rows' still count={count} />]}>
+          <FailedLoad showsCode title="Couldn't load merchants" failure={failure} />
+        </HoldRoom>
+      );
     if (!answer) return <LoadingRows label='Loading merchants' count={count} />;
     if (merchants.length === 0) return <BreakdownText>No merchants in this period.</BreakdownText>;
     return (

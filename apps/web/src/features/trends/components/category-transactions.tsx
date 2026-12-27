@@ -36,7 +36,7 @@ export function LoadingCategoryTransactions({from, today}: {from: string; today:
       <LoadingLabel>Loading transactions</LoadingLabel>
       <div aria-hidden>
         <SectionHeading title={<WordBone className='w-40' />} />
-        <DatedRowBones count={BONES} withYear={isOtherYear(from, today)} />
+        <DatedRowBones withoutCategory count={BONES} withYear={isOtherYear(from, today)} />
       </div>
     </div>
   );
@@ -79,7 +79,7 @@ export function CategoryTransactions({
       return (
         <div aria-busy>
           <LoadingLabel>Loading transactions</LoadingLabel>
-          <DatedRowBones count={BONES} withYear={withYear} />
+          <DatedRowBones withoutCategory count={BONES} withYear={withYear} />
         </div>
       );
     if (transactions.length === 0)
@@ -95,6 +95,7 @@ export function CategoryTransactions({
             {items.map(({transaction, ...drawn}) => (
               <TransactionRow
                 key={transaction.id}
+                withoutCategory
                 transaction={transaction}
                 {...drawn}
                 dated={{withYear: !transaction.date?.startsWith(thisYear), onSecondLine: !wide}}
@@ -110,7 +111,9 @@ export function CategoryTransactions({
           pages={pages}
           loaded={transactions.length}
           noun='transactions'
-          bones={<NextRowBones after={transactions} byDay={false} withYear={withYear} />}
+          bones={
+            <NextRowBones withoutCategory after={transactions} byDay={false} withYear={withYear} />
+          }
           failure={
             pages.isFetchNextPageError && !wasToasted(pages.error)
               ? "Couldn't load more transactions."

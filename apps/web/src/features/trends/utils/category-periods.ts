@@ -1,6 +1,6 @@
 import {format, parseISO} from 'date-fns';
 
-import {ownerMonthStart} from '@/features/banking/utils/owner-months';
+import {monthsAfter} from '@/features/banking/utils/owner-months';
 import {
   type Calendar,
   type ShownPeriod,
@@ -8,8 +8,8 @@ import {
   periodSearch,
   shownPeriod,
 } from '@/features/banking/utils/shown-period';
-import {datedRangeLabel} from '@/utils/day-labels';
-import {historyFrom} from '@/utils/history';
+import {datedRangeLabel, daysAfter} from '@/utils/day-labels';
+import {HISTORY_YEARS} from '@/utils/history';
 
 import type {CategorySearch} from '../types/trends-search';
 
@@ -64,7 +64,11 @@ export function categoryPeriod(search: CategorySearch, calendar: Calendar): Cate
   if (span === 'month')
     return {key: span, name: thisMonth.name, ...daysOf(thisMonth), opened: thisMonth};
   const long = {key: span, name: LONG_SPANS[span], end: thisMonth.end, opened: undefined};
-  if (span === 'all') return {...long, start: historyFrom(calendar.today)};
+  if (span === 'all') {
+    const thisYear = shownPeriod({interval: 'year', period: calendar.today}, calendar);
+    const yearsBack = 12 * (HISTORY_YEARS - 1);
+    return {...long, start: monthsAfter(thisYear.start, -yearsBack, calendar.startDay)};
+  }
   let first = thisMonth;
   for (let month = 1; month < MONTHS[span]; month++) first = besidePeriod(first, -1, calendar);
   return {...long, start: first.start};
@@ -99,8 +103,15 @@ export function periodChoices(
   ];
 }
 
-export function datesShown(from: string, through: string, {today, startDay}: Calendar) {
-  if (startDay !== 1 || ownerMonthStart(from, startDay) !== from)
+const startsMonth = (day: string) => day.endsWith('-01');
+
+export function datesShown(
+  from: string,
+  through: string,
+  {end}: Pick<CategoryPeriod, 'end'>,
+  today: string,
+) {
+  if (!startsMonth(from) || !startsMonth(daysAfter(end, 1)))
     return datedRangeLabel(from, through, today);
   const [first, last] = [from, through].map((day) => format(parseISO(day), 'MMMM yyyy'));
   return first === last ? first : `${first} – ${last}`;

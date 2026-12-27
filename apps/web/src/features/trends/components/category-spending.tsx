@@ -10,8 +10,12 @@ import {PeriodBars} from '@/components/charts/period-bars';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
-import {useWide} from '@/components/core/use-wide';
-import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
+import {DELTA} from '@/features/banking/components/spending-comparison';
+import {
+  joinedAccounts,
+  missingDaysNote,
+  newAccountNote,
+} from '@/features/banking/utils/scope-notes';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
@@ -22,34 +26,20 @@ import {centsMoney} from '@/utils/money';
 import type {CategorySearch} from '../types/trends-search';
 import {type CategoryBar, type CategoryFigures, mayHaveBars} from '../utils/category-figures';
 import type {CategoryPeriod} from '../utils/category-periods';
-import {PART} from './report-frame';
-import {NoteBesideLabel, UncountedLink} from './uncounted-note';
+import {PART, ReadingLabel} from './report-frame';
+import {UncountedLink} from './uncounted-note';
 
-const LINE = 'flex min-h-link items-center font-text text-delta text-ink-quiet tabular-nums';
+const ABOVE_BARS = 'pt-5';
 const SERIES: BarsLook['series'] = [{label: 'Spent', tone: 'out'}];
 const AVERAGE = 'Average month';
 const BAR_BONES = 12;
 
-function Head({
-  label,
-  note,
-  total,
-  children,
-}: {
-  label: ReactNode;
-  note?: ReactNode;
-  total: ReactNode;
-  children: ReactNode;
-}) {
-  const wide = useWide();
+function Head({label, total, children}: {label: ReactNode; total: ReactNode; children: ReactNode}) {
   return (
     <>
-      <div className='flex items-center justify-between gap-x-4'>
-        <p className={LINE}>{label}</p>
-        {wide && <NoteBesideLabel>{note}</NoteBesideLabel>}
-      </div>
+      {label}
       <p className='@container min-h-total content-center'>{total}</p>
-      <p className={LINE}>{children}</p>
+      <div className={DELTA}>{children}</div>
     </>
   );
 }
@@ -63,19 +53,32 @@ export function LoadingCategorySpending({
 }) {
   return (
     <div aria-busy>
-      <Head label={isRoomKnown ? 'Spent' : <WordBone className='w-24' />} total={<TotalBone />}>
+      <Head
+        label={
+          isRoomKnown ? (
+            <ReadingLabel>Spent</ReadingLabel>
+          ) : (
+            <div className='flex min-h-link items-center font-text text-delta'>
+              <WordBone className='w-24' />
+            </div>
+          )
+        }
+        total={<TotalBone />}
+      >
         {mayHaveBars(period) && <WordBone className='w-44' />}
       </Head>
       {mayHaveBars(period) && (
-        <LoadingBars
-          count={BAR_BONES}
-          series={SERIES}
-          usual={{label: AVERAGE, cents: null}}
-          currency={null}
-          linkLabel='Open in Trends'
-          by='month'
-          hasWords={isRoomKnown}
-        />
+        <div className={ABOVE_BARS}>
+          <LoadingBars
+            count={BAR_BONES}
+            series={SERIES}
+            usual={{label: AVERAGE, cents: null}}
+            currency={null}
+            linkLabel='Open in Trends'
+            by='month'
+            hasWords={false}
+          />
+        </div>
       )}
     </div>
   );
@@ -130,41 +133,51 @@ export function CategorySpending({
         },
   );
   const last = bars[bars.length - 1];
-  const missingDays = missingDaysNotes(scope.missingDays, names);
+  const notes = [
+    ...joinedAccounts(scope).map((account) => newAccountNote(account, names, today)),
+    ...scope.missingDays.map((run) => missingDaysNote(run, names, today)),
+  ].join('. ');
   return (
     <>
       <Head
-        label={isPart ? `Spent so far, to ${dayLabel(scope.through!)}` : 'Spent'}
-        note={
-          <UncountedLink count={uncounted} currency={baseCurrency} search={drill} part={PART} />
+        label={
+          <ReadingLabel
+            note={
+              <UncountedLink count={uncounted} currency={baseCurrency} search={drill} part={PART} />
+            }
+          >
+            {isPart ? `Spent so far, to ${dayLabel(scope.through!)}` : 'Spent'}
+          </ReadingLabel>
         }
         total={<Total amount={total / 100} currency={currency} />}
       >
         {average !== null && (
-          <span>
+          <p>
             {AVERAGE}{' '}
             <span className='font-semibold text-ink'>
               <MoneyWords size='delta'>{centsMoney(average, currency)}</MoneyWords>
             </span>
-          </span>
+          </p>
         )}
+        {notes && <p className='basis-full text-pretty'>{notes}</p>}
       </Head>
-      {missingDays && (
-        <p className='pb-2 font-text text-detail text-pretty text-ink-quiet'>{missingDays}</p>
-      )}
       {last && (
-        <PeriodBars
-          label={`Spent per ${by}, ${bars[0].name} to ${last.name}`}
-          bars={drawn}
-          series={SERIES}
-          usual={by === 'month' && average !== null ? {label: AVERAGE, cents: average} : undefined}
-          currency={currency}
-          linkLabel={by === 'month' ? 'Open in Trends' : 'Open year'}
-          by={by}
-          at={picked ?? bars.length - 1}
-          isPicked={picked !== null}
-          onPick={setPicked}
-        />
+        <div className={ABOVE_BARS}>
+          <PeriodBars
+            label={`Spent per ${by}, ${bars[0].name} to ${last.name}`}
+            bars={drawn}
+            series={SERIES}
+            usual={
+              by === 'month' && average !== null ? {label: AVERAGE, cents: average} : undefined
+            }
+            currency={currency}
+            linkLabel={by === 'month' ? 'Open in Trends' : 'Open year'}
+            by={by}
+            at={picked ?? bars.length - 1}
+            isPicked={picked !== null}
+            onPick={setPicked}
+          />
+        </div>
       )}
     </>
   );

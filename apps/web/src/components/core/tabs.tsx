@@ -29,7 +29,7 @@ function TabRow({
     <BaseTabs.Root
       value={value}
       onValueChange={(next: string) => onValueChange(next)}
-      className={cn(pairsUp && '@container')}
+      className={cn(pairsUp && '@container', scrolls && 'w-max min-w-full')}
     >
       <BaseTabs.List
         aria-label={label}
@@ -38,7 +38,7 @@ function TabRow({
           wraps
             ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))] pointer-coarse:gap-y-control-gap'
             : 'grid-flow-col',
-          !wraps && (scrolls ? 'min-w-max auto-cols-auto *:px-3.5' : 'auto-cols-[1fr]'),
+          !wraps && (scrolls ? 'auto-cols-auto *:px-3.5' : 'auto-cols-[1fr]'),
           pairsUp &&
             '@max-four-tabs:grid-flow-row @max-four-tabs:grid-cols-2 pointer-coarse:gap-y-control-gap',
         )}

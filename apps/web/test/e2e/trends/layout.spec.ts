@@ -439,6 +439,12 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
       expect.soft(await outside(transactions, 'li, li svg')).toEqual([]);
     };
     await inside();
+    const titleRow = page.getByTestId('page-title-row').filter({visible: true});
+    const main = await boxOf(spending);
+    const title = await boxOf(titleRow);
+    expect
+      .soft(title.x + title.width)
+      .toBeLessThanOrEqual(width < 1000 ? width : main.x + main.width);
     await atLargeText(page, async () => {
       await expectNoHorizontalOverflow(page);
       await inside();

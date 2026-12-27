@@ -72,7 +72,8 @@ export function CategoryRows({
   period,
   accounts,
   against,
-}: RowsOf<ScopedPeriodSpending>) {
+  compare,
+}: RowsOf<ScopedPeriodSpending> & Pick<TrendsSearch, 'compare'>) {
   const {categories, baseCurrency} = spending;
   const count = categories.length;
   useEffect(() => {
@@ -92,11 +93,7 @@ export function CategoryRows({
           mark: <SpendingCategoryMark category={row.category} />,
           share: shareText(cents / total),
           ...drawChange(rowChange(row, spending, against.value), baseCurrency, against.name),
-          link: categoryLink(row.category, {
-            period: period.query,
-            accounts,
-            comparison: against.value,
-          }),
+          link: categoryLink(row.category, {period: period.query, accounts, compare}),
         };
       }}
     />

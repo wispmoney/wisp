@@ -15,11 +15,17 @@ const PAYMENTS = [
 const ACCOUNT = 'Example account';
 const AMOUNT = '-€100.00';
 
-export type DatedRows = {count: number; withYear?: boolean; still?: boolean};
+export type DatedRows = {
+  count: number;
+  withYear?: boolean;
+  withoutCategory?: boolean;
+  still?: boolean;
+};
 
 export function DatedRowBones({
   count,
   withYear = false,
+  withoutCategory = false,
   still,
   longest,
 }: DatedRows & {longest?: FigureText}) {
@@ -29,13 +35,19 @@ export function DatedRowBones({
       <RowBones
         count={count}
         still={still}
-        rows={PAYMENTS.map(({title, category}) => ({
-          lead: withYear ? '30 Sep 2026' : '30 Sep',
-          title,
-          detail: showsAccounts ? `${category} · ${ACCOUNT}` : category,
-          value: AMOUNT,
-          cells: [category, showsAccounts ? ACCOUNT : undefined],
-        }))}
+        rows={PAYMENTS.map(({title, category}) => {
+          const [first, second] = [!withoutCategory && category, showsAccounts && ACCOUNT].filter(
+            (words) => words !== false,
+          );
+          return {
+            lead: withYear ? '30 Sep 2026' : '30 Sep',
+            title,
+            detail: second ? `${first} · ${second}` : first,
+            value: AMOUNT,
+            cells: first ? [first, second] : undefined,
+            hasCellMark: !withoutCategory,
+          };
+        })}
       />
     </DatedRoom>
   );
@@ -45,13 +57,15 @@ export function NextRowBones({
   after,
   byDay,
   withYear,
+  withoutCategory,
 }: {
   after: BankTransaction[];
   byDay: boolean;
   withYear: boolean;
+  withoutCategory?: boolean;
 }) {
   const {longest} = useListedAmounts(after);
-  if (!byDay) return <DatedRowBones count={2} withYear={withYear} longest={longest} />;
+  if (!byDay) return <DatedRowBones count={2} {...{withYear, withoutCategory, longest}} />;
   return (
     <FigureRoom as='column' longest={longest}>
       <RowBones count={2} cells />

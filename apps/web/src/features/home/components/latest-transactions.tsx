@@ -89,13 +89,11 @@ function TransactionLines({
   return (
     <DatedRoom withYear={withYear} longest={longest}>
       <RowList>
-        {items.map(({transaction, account, isAccountAwaited, second}) => (
+        {items.map(({transaction, ...drawn}) => (
           <TransactionRow
             key={transaction.id}
             transaction={transaction}
-            account={account}
-            isAccountAwaited={isAccountAwaited}
-            second={second}
+            {...drawn}
             dated={{
               withYear: inOtherYear(transaction.date, today),
               onSecondLine: !wide,

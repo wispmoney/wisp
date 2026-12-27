@@ -43,7 +43,13 @@ import {IconButton, IconLink} from '@/components/core/icon-button';
 import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
-import {PageColumns, PageFrame, SideColumn, TitleRow} from '@/components/core/page-columns';
+import {
+  PageColumns,
+  PageFrame,
+  SideColumn,
+  TitleRow,
+  UnderTitleRow,
+} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow} from '@/components/core/preview-row';
 import {PendingTitle, Row, RowLine} from '@/components/core/row';
@@ -1749,6 +1755,11 @@ export function Catalogue() {
                 <TitleRow>
                   <GroupHeading title='Title' />
                 </TitleRow>
+              </div>
+              <div data-sample='under-title-row'>
+                <UnderTitleRow title={<GroupHeading title='Title' />}>
+                  <GroupHeading title='Under the title' />
+                </UnderTitleRow>
               </div>
               <div data-sample='page-title-row-stuck' className='*:first:fixed *:first:-top-4'>
                 <TitleRow>

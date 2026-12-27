@@ -51,7 +51,7 @@
   },
   "src/components/shared/layout/phone-frame.tsx": {
     "design/values": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/shared/list-bones.tsx": {
@@ -357,11 +357,6 @@
     }
   },
   "src/features/merchants/api/use-get-merchant.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/merchants/api/use-get-merchants.ts": {
     "queries/shared-options": {
       "count": 1
     }
