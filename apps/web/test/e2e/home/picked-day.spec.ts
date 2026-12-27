@@ -287,16 +287,15 @@ test("a day picked in Home's own month asks for nothing new, stays with its mont
   await expect(periodButton).toHaveAccessibleName('Period, November 2026');
 });
 
-test('a Settings address opened afresh on a wide screen shows Home behind it', async ({
+test('a Settings address opened afresh on a wide screen shows its section, and leaving it leads to Home with its figures', async ({
   page,
   bankData,
 }) => {
   await bankData(HISTORY);
   await page.goto('/settings/profile');
-  const {root} = settingsDialog(page);
-  await expect(root).toBeVisible();
-  await expect(page.locator('main')).toContainText('€11.00');
-  await root.getByRole('button', {name: 'Close Settings'}).click();
+  const settings = settingsDialog(page);
+  await expect(settings.title('Profile')).toBeVisible();
+  await settings.close.click();
   await expect(home(page).figure).toHaveText('€11.00');
 });
 
