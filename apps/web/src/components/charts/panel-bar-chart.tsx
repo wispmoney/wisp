@@ -155,9 +155,9 @@ export function PanelBarChart({
   const {width: labelWidth, measurer} = useLabelWidth(ticks.map((value) => axis.format(value)));
   const yWidth = labelWidth + Y_GAP + 1;
   const {ref: chart, width: chartWidth} = useWidth();
-  const {width: xWidth, measurer: xMeasurer} = useLabelWidth(xTicks.map(xLabel), X_TICK);
+  const {width: xWidth, measurer: xMeasurer} = useLabelWidth([xTicks.map(xLabel).join('')], X_TICK);
   const xRoom = chartWidth - yWidth - RIGHT;
-  const hasRoom = xTicks.length * (xWidth + TICK_GAP) - TICK_GAP <= xRoom;
+  const hasRoom = xWidth + (xTicks.length - 1) * TICK_GAP <= xRoom;
   const xWords = hasRoom ? xLabel : xShortLabel;
 
   return (

@@ -46,9 +46,10 @@ export function fitsMonthStart(
     interval === 'custom' ||
     interval === 'day' ||
     periodAround(interval, date, startDay).from === date;
+  const isCut = (index: number, start: string) => index === 0 && !!period && start === from;
   return (
     (from === null || starts(period ?? listed ?? 'month', from)) &&
-    (!listed || periods.every(({start}) => starts(listed, start)))
+    (!listed || periods.every(({start}, index) => isCut(index, start) || starts(listed, start)))
   );
 }
 

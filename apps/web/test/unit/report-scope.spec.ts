@@ -32,3 +32,32 @@ test('days, weeks, chosen dates and an answer without a first day fit every mont
   expect(fitsMonthStart({scope: {from: '2026-04-12'}}, {period: 'custom'}, 25)).toBe(true);
   expect(fitsMonthStart({scope: {from: null}}, {}, 25)).toBe(true);
 });
+
+test.for([
+  {listed: 'week', startDay: 1, starts: ['2026-06-10', '2026-06-15', '2026-06-22']},
+  {listed: 'week', startDay: 25, starts: ['2026-06-10', '2026-06-15', '2026-06-22']},
+  {listed: 'month', startDay: 1, starts: ['2026-06-10', '2026-07-01', '2026-08-01']},
+  {listed: 'month', startDay: 25, starts: ['2026-06-10', '2026-06-25', '2026-07-25']},
+  {listed: 'quarter', startDay: 1, starts: ['2026-06-10', '2026-07-01', '2026-10-01']},
+  {listed: 'quarter', startDay: 25, starts: ['2026-06-10', '2026-07-25', '2026-10-25']},
+  {listed: 'year', startDay: 1, starts: ['2025-12-01', '2026-01-01']},
+  {listed: 'year', startDay: 25, starts: ['2025-12-01', '2026-01-25']},
+] as const)(
+  'chosen dates listed by $listed from day $startDay may cut the first period, and no other',
+  ({listed, startDay, starts}) => {
+    const chosen = {period: 'custom', listed} as const;
+    const [cut, whole, ...later] = starts;
+    expect(fitsMonthStart(answer([...starts]), chosen, startDay)).toBe(true);
+    expect(fitsMonthStart(answer([whole, cut, ...later], whole), chosen, startDay)).toBe(false);
+    expect(fitsMonthStart(answer([...starts], '2025-11-30'), chosen, startDay)).toBe(false);
+    expect(fitsMonthStart(answer([...starts]), {listed}, startDay)).toBe(false);
+  },
+);
+
+test('a week or month chosen as the period may be listed in longer ones', () => {
+  const week = answer(['2026-10-05']);
+  expect(fitsMonthStart(week, {period: 'week', listed: 'month'}, 1)).toBe(true);
+  const month = answer(['2026-09-25']);
+  expect(fitsMonthStart(month, {period: 'month', listed: 'year'}, 25)).toBe(true);
+  expect(fitsMonthStart(month, {period: 'month', listed: 'year'}, 1)).toBe(false);
+});
