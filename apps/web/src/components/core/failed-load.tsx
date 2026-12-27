@@ -24,7 +24,7 @@ type FailedLoadProps = {
   | ({size?: 'section'; isBesideClose?: boolean} & TitledLook)
 );
 
-const LINE = 'font-text text-message text-balance text-ink-soft';
+const LINE = 'font-text text-message text-pretty text-ink-soft';
 const RETRYING = 'Trying again…';
 
 export function FailedLineRoom({title}: {title: string}) {
