@@ -12,8 +12,9 @@ import {
   type ImportReminderUpdate,
   type LatestDataExportResponse,
   type NotificationSettings,
+  type PendingEmailChange,
   type PersonalAccessToken,
-  type ReportingCurrency,
+  ReportingCurrency,
   type Session,
   TAG_COLORS,
   TAG_NAME_MAX_LENGTH,
@@ -138,6 +139,10 @@ const worstCase = {
   allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
   waiting: {waiting: 987_654, waitingUntil: '2026-12-05', waitingLast: '2027-03-14'},
   waitingLinks: 1,
+  waitingEmail: {
+    email: 'bartholomew.fitzgerald.the.second@northwind-industries-holdings.example.com',
+    expiresAt: new Date(Date.now() + DAY_MS).toISOString(),
+  },
   groceries: /128,590$/,
   uncategorized: /^Uncategorized\s*99,980$/,
   card: 'Gemeinschaftskonto Ferienwohnung Ostseeküste Kreditkartenabrechnung · EUR',
@@ -234,7 +239,7 @@ async function expectDesktopColumns(settings: Locator, width: number) {
   const section = await boxOf(settings.getByRole('heading', {level: 2, name: 'Profile'}));
   expect(section.x).toBeGreaterThan(list.x + list.width);
   expect(section.y).toBeCloseTo(title.y, 0);
-  const values = await boxOf(settings.getByRole('definition').first());
+  const values = await boxOf(settings.getByRole('button', {name: /^Name /}));
   expect(values.x + values.width - section.x).toBeLessThanOrEqual(620);
 }
 
@@ -328,8 +333,9 @@ async function expectSettingsScreensFit(
     for (const {view, title} of [
       {view: 'edit-time-zone', title: 'Time zone'},
       {view: 'edit-reporting-currency', title: 'Main currency'},
+      {view: 'edit-month-start', title: 'Month start'},
     ]) {
-      await settings.getByRole('combobox', {name: title}).click();
+      await settings.getByRole('button', {name: new RegExp(`^${title} `)}).click();
       const list = page.getByRole('dialog', {name: title});
       await expect(list).toBeVisible();
       await animationsSettled(list);
@@ -412,6 +418,9 @@ test.describe('against worst-case replies', () => {
       await page.setViewportSize({width, height: 900});
       await storeTheme(page, theme);
       await mockApi<Account>(page, '**/accounts/me', worstCase.account);
+      await mockApi<PendingEmailChange>(page, '**/auth/change-email', {
+        pending: worstCase.waitingEmail,
+      });
       await mockApi<Session[]>(page, '**/auth/sessions', []);
       await mockApi<AiAllowance>(page, '**/accounts/me/ai-allowance', worstCase.allowance);
       await mockApi<ReportingCurrency>(page, '**/reporting-currency', CURRENCY);

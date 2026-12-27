@@ -1,7 +1,5 @@
 import {ChevronDown} from 'lucide-react';
-import {type ComponentProps, Fragment, useRef, useState} from 'react';
-
-import {selectionHaptic} from '@/utils/haptics';
+import {type ComponentProps, Fragment, useState} from 'react';
 
 import {Button} from './button';
 import {Menu, MenuDivider, MenuRadioGroup, MenuRadioItem, MenuStartsAtChosen} from './menu';
@@ -27,43 +25,32 @@ export function OptionsMenu({
   onOpenChange,
   trigger,
 }: OptionsMenuProps) {
-  const pointerType = useRef('');
   return (
     <Menu title={title} open={open} onOpenChange={onOpenChange} trigger={trigger}>
       <MenuStartsAtChosen>
-        <div
-          onPointerDownCapture={(event) => {
-            pointerType.current = event.pointerType;
-          }}
-          onKeyDownCapture={() => {
-            pointerType.current = '';
+        <MenuRadioGroup
+          value={value ?? ''}
+          onValueChange={(next) => {
+            onOpenChange(false);
+            if (next !== value) onValueChange(next);
           }}
         >
-          <MenuRadioGroup
-            value={value ?? ''}
-            onValueChange={(next) => {
-              if (next !== value) selectionHaptic(pointerType.current);
-              onOpenChange(false);
-              if (next !== value) onValueChange(next);
-            }}
-          >
-            {options.map((option) => (
-              <Fragment key={option.value}>
-                {option.startsGroup && <MenuDivider />}
-                <MenuRadioItem value={option.value}>
-                  {option.detail ? (
-                    <span className='flex flex-wrap items-baseline gap-x-2.5'>
-                      {option.label}{' '}
-                      <span className='text-detail text-ink-quiet'>{option.detail}</span>
-                    </span>
-                  ) : (
-                    option.label
-                  )}
-                </MenuRadioItem>
-              </Fragment>
-            ))}
-          </MenuRadioGroup>
-        </div>
+          {options.map((option) => (
+            <Fragment key={option.value}>
+              {option.startsGroup && <MenuDivider />}
+              <MenuRadioItem value={option.value}>
+                {option.detail ? (
+                  <span className='flex flex-wrap items-baseline gap-x-2.5'>
+                    {option.label}{' '}
+                    <span className='text-detail text-ink-quiet'>{option.detail}</span>
+                  </span>
+                ) : (
+                  option.label
+                )}
+              </MenuRadioItem>
+            </Fragment>
+          ))}
+        </MenuRadioGroup>
       </MenuStartsAtChosen>
     </Menu>
   );

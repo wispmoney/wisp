@@ -136,8 +136,9 @@ export function useBalanceView({
       const when = () => {
         if (knownThrough && shown.end > knownThrough.day)
           return `No data after ${knownThrough.label}`;
-        if (!shown.complete) return 'So far today';
-        return `On ${shortDate(shown.end, parseISO(today))}`;
+        const day = shortDate(shown.end, parseISO(today));
+        if (shown.balance === null) return `No balance known for ${day}`;
+        return shown.complete ? `On ${day}` : 'So far today';
       };
       return (
         <>

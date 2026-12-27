@@ -22,6 +22,7 @@ type ReportTableProps = {
   columns: string[];
   rows: ReportRow[];
   longest: FigureText;
+  noData?: string;
   'data-testid'?: string;
 };
 
@@ -30,21 +31,27 @@ const ROW =
 const PRESSED_ROW =
   'pointer-coarse:gap-y-press-gap pointer-coarse:[--day-space:calc(var(--spacing-press-gap)/2)]';
 const NAME = 'absolute top-(--day-space) left-0 text-left font-normal';
-const TWO_LINES = 'min-h-[calc(2lh+2*var(--day-space)+1px)]';
-const NAME_ROOM = {
-  day: {row: 'pl-14.5', name: undefined},
-  period: {row: 'pl-33', name: 'w-31'},
-} as const;
+const DAY_ROOM = {row: 'pl-14.5', name: undefined};
+const PERIOD_ROOMS = [
+  {letters: 17, row: 'pl-33', name: 'w-31'},
+  {letters: 23, row: 'pl-38', name: 'w-36'},
+] as const;
 const NAME_ABOVE = {
+  always: {
+    row: 'pl-0',
+    name: 'static col-span-full w-auto',
+    pressedRow: 'pointer-coarse:gap-y-0 pointer-coarse:pb-0 pointer-coarse:[&>td]:my-(--day-space)',
+    pressedName: 'pointer-coarse:-mb-(--day-space)',
+  },
   two: {
-    row: '@max-phone:min-h-0 @max-phone:pl-0',
+    row: '@max-phone:pl-0',
     name: '@max-phone:static @max-phone:col-span-full @max-phone:w-auto',
     pressedRow:
       'pointer-coarse:@max-phone:gap-y-0 pointer-coarse:@max-phone:pb-0 pointer-coarse:@max-phone:[&>td]:my-(--day-space)',
     pressedName: 'pointer-coarse:@max-phone:-mb-(--day-space)',
   },
   three: {
-    row: '@max-sm:min-h-0 @max-sm:pl-0',
+    row: '@max-sm:pl-0',
     name: '@max-sm:static @max-sm:col-span-full @max-sm:w-auto',
     pressedRow:
       'pointer-coarse:@max-sm:gap-y-0 pointer-coarse:@max-sm:pb-0 pointer-coarse:@max-sm:[&>td]:my-(--day-space)',
@@ -55,16 +62,34 @@ const HEAD = 'text-right font-normal';
 const HEAD_LETTER = 0.48;
 const LINK = 'hit-area hit-side-tight rounded-focus text-action focus-inside hover:underline';
 
+export const DetailedName = ({name, detail}: Pick<ReportRow, 'name' | 'detail'>) => (
+  <>
+    {name}
+    {detail && <span className='text-ink-quiet'>, {detail}</span>}
+  </>
+);
+
+function nameLayout(room: 'day' | 'period', columns: number, rows: ReportRow[]) {
+  if (room === 'day') return {beside: DAY_ROOM, above: undefined};
+  const longest = Math.max(
+    0,
+    ...rows.map(({name, detail}) => (detail ? `${name}, ${detail}` : name).length),
+  );
+  const beside = PERIOD_ROOMS.find(({letters}) => longest <= letters);
+  if (!beside) return {beside: undefined, above: NAME_ABOVE.always};
+  return {beside, above: NAME_ABOVE[columns > 2 ? 'three' : 'two']};
+}
+
 export function ReportTable({
   caption,
   names,
   columns,
   rows,
   longest,
+  noData = 'No data',
   'data-testid': testId,
 }: ReportTableProps) {
-  const {row: nameRoom, name: nameWidth} = NAME_ROOM[names.room];
-  const above = names.room === 'period' && NAME_ABOVE[columns.length > 2 ? 'three' : 'two'];
+  const {beside, above} = nameLayout(names.room, columns.length, rows);
   const headLetters = Math.max(...columns.map((column) => column.length));
   const row = {
     role: 'row',
@@ -74,7 +99,7 @@ export function ReportTable({
       '--column-share': `calc((100% - ${columns.length - 1} * var(--column-gap)) / ${columns.length} - 0.5px)`,
     },
   };
-  const name = cn(NAME, nameWidth, above && above.name);
+  const name = cn(NAME, beside?.name, above?.name);
   return (
     <div className='@container'>
       <table
@@ -84,7 +109,7 @@ export function ReportTable({
       >
         <caption className='sr-only'>{caption}</caption>
         <thead role='rowgroup' className='text-ink-quiet'>
-          <tr {...row} className={cn(ROW, nameRoom, above && above.row)}>
+          <tr {...row} className={cn(ROW, beside?.row, above?.row)}>
             <th role='columnheader' scope='col' className={name}>
               {names.label}
             </th>
@@ -100,24 +125,17 @@ export function ReportTable({
             <tr
               key={key}
               {...row}
-              className={cn(
-                ROW,
-                PRESSED_ROW,
-                nameRoom,
-                detail && TWO_LINES,
-                above && [above.row, above.pressedRow],
-              )}
+              className={cn(ROW, PRESSED_ROW, beside?.row, above?.row, above?.pressedRow)}
             >
-              <th role='rowheader' scope='row' className={cn(name, above && above.pressedName)}>
+              <th role='rowheader' scope='row' className={cn(name, above?.pressedName)}>
                 {spokenName ? (
                   <>
                     <span aria-hidden>{shown}</span>
                     <span className='sr-only'>{spokenName}</span>
                   </>
                 ) : (
-                  shown
+                  <DetailedName name={shown} detail={detail} />
                 )}
-                {detail && <span className='block text-ink-quiet'>{detail}</span>}
               </th>
               {cells === 'no-data' ? (
                 <td
@@ -125,7 +143,7 @@ export function ReportTable({
                   colSpan={columns.length}
                   className='col-span-full text-right text-ink-quiet'
                 >
-                  No data
+                  {noData}
                 </td>
               ) : (
                 cells.map((cell, index) => (

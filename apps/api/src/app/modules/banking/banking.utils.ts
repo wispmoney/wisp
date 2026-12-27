@@ -27,13 +27,36 @@ const BALANCE_PREFERENCES: Readonly<Record<string, number>> = {
 	XPCD: UNKNOWN_BALANCE_PREFERENCE,
 };
 
-export function getBalancePreference(balanceType: string): number {
-	const normalizedType = balanceType
+function normalizeBalanceType(balanceType: string): string {
+	return balanceType
 		.trim()
 		.toUpperCase()
 		.replace(/[\s_-]+/g, '');
-	const preference = BALANCE_PREFERENCES[normalizedType];
+}
+
+export function getBalancePreference(balanceType: string): number {
+	const preference = BALANCE_PREFERENCES[normalizeBalanceType(balanceType)];
 	return typeof preference === 'number' ? preference : UNKNOWN_BALANCE_PREFERENCE;
+}
+
+export function countsOnlyBookedPayments({balanceType}: Pick<BalanceCandidate, 'balanceType'>): boolean {
+	return getBalancePreference(balanceType) === BOOKED_BALANCE_PREFERENCE;
+}
+
+const BALANCE_MOMENTS: Readonly<Record<string, 'opening' | 'closing'>> = {
+	OPAV: 'opening',
+	OPBD: 'opening',
+	OPENINGAVAILABLE: 'opening',
+	OPENINGBOOKED: 'opening',
+	CLAV: 'closing',
+	CLBD: 'closing',
+	CLOSINGAVAILABLE: 'closing',
+	CLOSINGBOOKED: 'closing',
+	PRCD: 'closing',
+};
+
+export function balanceMoment(balanceType: string): 'opening' | 'closing' | 'any' {
+	return BALANCE_MOMENTS[normalizeBalanceType(balanceType)] ?? 'any';
 }
 
 function compareDescending(left: string, right: string): number {

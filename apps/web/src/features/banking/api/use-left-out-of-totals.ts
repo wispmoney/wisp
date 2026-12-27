@@ -6,7 +6,7 @@ import {HttpError, api} from '@/utils/api';
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {writeTransactions} from './transaction-writes';
 
-export const useUpdateLeftOutOfTotals = () => {
+export const useUpdateLeftOutOfTotals = ({savesChange = true} = {}) => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending, variables} = useMutation<
     BankTransaction,
@@ -16,6 +16,7 @@ export const useUpdateLeftOutOfTotals = () => {
       quietIfUnanswered?: boolean;
     }
   >({
+    meta: {savesChange},
     mutationFn: ({id, leftOutOfTotals, quietIfUnanswered}) =>
       writeTransactions(queryClient, {
         kind: 'totals',
