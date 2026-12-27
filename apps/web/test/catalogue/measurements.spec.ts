@@ -70,6 +70,7 @@ async function read(page: Page, {sample, part}: Expectation, properties: string[
       const values: Record<string, string> = {
         width: String(box.width),
         height: String(box.height),
+        words: target.textContent ?? '',
       };
       for (const property of properties)
         if (!(property in values))
@@ -149,6 +150,7 @@ async function expectDrawn(page: Page, expected: Expectation, width: Width, them
   const actual = await read(page, expected, [...Object.keys(measured), ...Object.keys(painted)]);
   expect(actual, `${expected.sample} ${expected.part ?? ''} is drawn`).not.toBeNull();
   const where = `${expected.sample}${expected.part ? ` ${expected.part}` : ''}`;
+  expect(actual!.words, `${where}: words`).toBe(expected.words ?? actual!.words);
   for (const [property, value] of Object.entries(measured)) {
     const got = actual![property];
     if (typeof value === 'number')

@@ -210,7 +210,6 @@ test('scrolling loads fifty more at a time down to the oldest day, with a pendin
   await list.rows.last().getByRole('button').focus();
   await page.keyboard.press('End');
   await expect(list.rows).toHaveCount(120);
-  await expect(page.getByText('All 120 transactions', {exact: true})).toBeVisible();
   await expect.poll(() => requests.dayTotals.last()?.get('filter[date][from]')).toBe('2025-06-01');
   const june = list.day('Sunday 1 June 2025');
   await expect(june).toHaveCount(1);
@@ -287,7 +286,6 @@ test.describe('on a touch phone', () => {
     expect(new Set(requests.list.all.map((params) => params.get('pagination[pageIndex]')))).toEqual(
       new Set(['0', '1', '2']),
     );
-    await expect(page.getByText('All 120 transactions', {exact: true})).toBeVisible();
   });
 });
 

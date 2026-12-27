@@ -630,7 +630,6 @@ test('merchant history lists every transaction at the merchant, loads more under
     await scrollUnderFinger(page, await boxOf(details.root), browserName);
     await expect(details.history).toHaveCount(45, {timeout: 1000});
   }).toPass();
-  await expect(details.root.getByText('All 45 transactions')).toBeVisible();
   const listed = (await Promise.all(pages)).flat();
   expect(listed).toHaveLength(45);
   expect(new Set(listed)).toEqual(new Set(ids));

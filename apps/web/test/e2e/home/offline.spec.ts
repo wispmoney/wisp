@@ -3,7 +3,7 @@ import type {
   BankConnectionAspsp,
   BankLogo,
   BankTransactionsResponse,
-  ScopedOneOffPurchases,
+  ScopedPeriodSpending,
   TestBankDataRequest,
   TestBankDataResponse,
 } from '@wisp/contracts';
@@ -40,7 +40,7 @@ import {
 } from '../../utils/layout';
 import {placedOn, recordPlaces} from '../../utils/placed';
 import {waitForOfflineShell} from '../../utils/saved-data';
-import {spentFigure} from '../../utils/trends';
+import {categoryRows, spentFigure} from '../../utils/trends';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -60,8 +60,7 @@ const readCache = (page: Page) =>
 const offlineStatus = (page: Page) => page.getByRole('status').filter({hasText: /^Offline/});
 const reviewBadge = (page: Page, count: number) =>
   page.getByRole('link', {name: `Transactions, ${count} uncategorized`}).first();
-const purchases = (page: Page) =>
-  page.getByRole('region', {name: 'One-off purchases'}).getByRole('listitem');
+const shopping = (page: Page) => categoryRows(page).filter({hasText: 'Shopping'});
 const phoneHeader = (page: Page) => page.getByTestId('app-phone-header');
 const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#2563eb"/></svg>',
@@ -91,7 +90,7 @@ async function mockBankLogos(page: Page) {
 
 async function openSavedHome(page: Page) {
   await page.goto('/trends?period=2026-09-01');
-  await expect(purchases(page)).toContainText('Example Sofa');
+  await expect(shopping(page)).toContainText('€1,');
   await page
     .getByRole('navigation', {name: 'Primary'})
     .getByRole('link', {name: 'Home', exact: true})
@@ -182,7 +181,7 @@ test.describe('saved Home', () => {
   test('offline, Trends steps between the saved months', async ({page, context, bankData}) => {
     await openSavedHomeOffline(page, context, bankData);
     await page.goto('/trends?period=2026-09-01');
-    await expect(purchases(page)).toContainText('Example Sofa');
+    await expect(shopping(page)).toContainText('€1,');
     await page.getByRole('button', {name: 'Previous month'}).click();
     await expect(page).toHaveURL('/trends?period=2026-08-01');
     await expect(spentFigure(page, 'August 2026')).toBeVisible();
@@ -190,7 +189,7 @@ test.describe('saved Home', () => {
     await expect(page.getByText('Example Sofa')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
     await expect(spentFigure(page, 'September 2026')).toContainText('€3,305');
-    await expect(purchases(page)).toContainText('Example Sofa');
+    await expect(shopping(page)).toContainText('€1,');
   });
 
   for (const {width, at, text, page: name, path, reasonBelow} of [
@@ -309,31 +308,28 @@ test.describe('saved Home', () => {
     await mockBankLogos(page);
     for (const url of [
       `${API_URL}/bank-transactions?**`,
-      '**/bank-transactions/one-off-purchases?**',
+      '**/bank-transactions/period-spending?**',
     ])
       await worstCaseReply(page, url, async (route) => {
         const response = await route.fetch();
-        const body = (await response.json()) as BankTransactionsResponse | ScopedOneOffPurchases;
-        await fulfillJson<BankTransactionsResponse | ScopedOneOffPurchases>(
+        const body = (await response.json()) as BankTransactionsResponse | ScopedPeriodSpending;
+        await fulfillJson<BankTransactionsResponse | ScopedPeriodSpending>(
           route,
           {...body, ...PADDING},
           response,
         );
       });
     await page.goto('/trends?period=2026-07-01');
-    await expect(purchases(page)).toContainText('Example Furniture');
-    for (const [month, bought] of [
-      ['2026-08', 'Example Laptop'],
-      ['2026-09', 'Example Sofa'],
-    ]) {
+    await expect(shopping(page)).toContainText('€');
+    for (const month of ['2026-08', '2026-09']) {
       await page.getByRole('button', {name: 'Next month'}).click();
       await expect(page).toHaveURL(`/trends?period=${month}-01`);
-      await expect(purchases(page)).toContainText(bought);
+      await expect(shopping(page)).toContainText('€1,');
       await page.clock.runFor(1100);
     }
     const savedMonths = async () =>
       (await readCache(page))?.clientState.queries
-        .filter((query) => query.queryKey[1] === 'one-off-purchases')
+        .filter((query) => query.queryKey[1] === 'scoped-period-spending')
         .map(({queryKey}) => savedPeriod(queryKey))
         .sort();
     await expect.poll(savedMonths).toEqual(['2026-07', '2026-08', '2026-09']);
@@ -353,7 +349,7 @@ test.describe('saved Home', () => {
     expect(
       queries.some(
         (query) =>
-          query.queryKey[0] === 'bank-dashboard' && query.queryKey[1] !== 'one-off-purchases',
+          query.queryKey[0] === 'bank-dashboard' && query.queryKey[1] !== 'scoped-period-spending',
       ),
     ).toBe(true);
   });

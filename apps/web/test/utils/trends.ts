@@ -120,24 +120,20 @@ export async function watchGrouping(page: Page) {
     const frames = {
       tops: new Set<number>(),
       greys: new Set<string>(),
-      purchases: new Set<number>(),
     };
     const look = () => {
       if (!tabs.isConnected) return void frames.greys.add('the tabs are gone');
       frames.tops.add(tabs.getBoundingClientRect().top);
       for (const {textContent} of document.querySelectorAll('main .sr-only'))
         if (/^Loading /.test(textContent)) frames.greys.add(textContent);
-      const list = document.querySelector('main section[aria-label="One-off purchases"]');
-      frames.purchases.add(list?.querySelectorAll('li').length ?? 0);
       requestAnimationFrame(look);
     };
     look();
     return frames;
   });
   return () =>
-    seen.evaluate(({tops, greys, purchases}) => ({
+    seen.evaluate(({tops, greys}) => ({
       moved: Math.max(...tops) - Math.min(...tops),
       greys: [...greys],
-      purchases: [...purchases],
     }));
 }
