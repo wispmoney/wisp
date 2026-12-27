@@ -161,7 +161,7 @@
   },
   "src/features/accounts/components/account-panel.tsx": {
     "design/values": {
-      "count": 16
+      "count": 15
     }
   },
   "src/features/accounts/components/accounts-list.tsx": {
