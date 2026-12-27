@@ -283,14 +283,17 @@ test.describe('Email Verification', () => {
       await expect(verifyEmailForm(linkTab).password).toBeVisible();
     });
 
-    for (const place of ['the sign-up tab', 'another tab'])
+    for (const {place, tabToLogIn} of [
+      {place: 'the sign-up tab', tabToLogIn: (page: Page) => page},
+      {place: 'another tab', tabToLogIn: (page: Page) => page.context().newPage()},
+    ])
       test(`logging out in ${place} ends the sign-up, so a link asks for the password`, async ({
         page,
         context,
       }) => {
         const {email, code} = await signUpIn(page);
         const confirmations = countConfirmations(context);
-        const loggedIn = place === 'another tab' ? await context.newPage() : page;
+        const loggedIn = await tabToLogIn(page);
         await loggedIn.goto('/login');
         await loginForm(loggedIn).logIn(email, PASSWORD);
         await verifyEmailForm(loggedIn).signUpAgain.click();
