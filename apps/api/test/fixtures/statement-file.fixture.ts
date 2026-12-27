@@ -215,3 +215,9 @@ export const statementOf = ({opens, closes, rows}: Stated, account: Partial<Camt
 	})),
 	...account,
 });
+
+export const THREE_MONTHS: readonly Stated[] = [
+	{opens: ['2025-01-01', '1000.00'], closes: ['2025-01-31', '900.00'], rows: [['2025-01-20', '-100.00']]},
+	{opens: ['2025-02-01', '900.00'], closes: ['2025-02-28', '1000.00'], rows: [['2025-02-10', '100.00']]},
+	{opens: ['2025-03-01', '1050.00'], closes: ['2025-03-31', '1060.00'], rows: [['2025-03-10', '10.00']]},
+];

@@ -206,6 +206,19 @@ describe('joinStatements', () => {
 		]);
 	});
 
+	it('keeps the opening balance of a statement that follows on from one without', () => {
+		const joined = joinStatements([
+			statement([row('2026-10-05', '-10.00')], null, balance('2026-10-05', '90.00')),
+			statement([row('2026-10-06', '-15.00')], balance('2026-10-06', '90.00'), balance('2026-10-06', '75.00')),
+		]);
+
+		expect(joined.gaps).toEqual([]);
+		expect(joined.closingBalances).toEqual([
+			closing('2026-10-05', '90.00', '2026-10-05', null),
+			closing('2026-10-06', '75.00', '2026-10-06', '90.00'),
+		]);
+	});
+
 	it('covers no days between two statements that hold the same balance on each side of them', () => {
 		const joined = joinStatements([
 			statement([row('2026-10-05', '-10.00')], balance('2026-10-05', '100.00'), balance('2026-10-05', '90.00')),

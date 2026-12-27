@@ -79,11 +79,12 @@ function joinStatementsThatFollowOn(parts: readonly CoveredPeriod[]): CoveredPer
 	return joined;
 }
 
-function followsOn({from, opening}: CoveredPeriod, {through, stated}: CoveredPeriod): boolean {
+function followsOn({from, opening}: CoveredPeriod, earlier: CoveredPeriod): boolean {
+	const {through, stated} = earlier;
 	return (
 		opening !== null &&
+		earlier.opening !== null &&
 		stated !== null &&
-		!stated.byBank &&
 		toUnits(stated.amount) === toUnits(opening) &&
 		from >= through &&
 		from <= addDays(through, 1)

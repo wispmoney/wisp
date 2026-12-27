@@ -75,6 +75,11 @@ describe('countBackOverCoveredDays', () => {
 			expected: [],
 		},
 		{
+			name: 'a statement without an opening balance between two that prove themselves',
+			statements: [JANUARY, {from: '2026-02-01', through: '2026-03-31', closing: '390.00'}, APRIL],
+			expected: [['2026-01-31', 90]],
+		},
+		{
 			name: 'a balance without an opening one, on the day before a statement',
 			statements: [{from: '2026-01-01', through: '2026-03-31', closing: '390.00'}, APRIL],
 			expected: [],

@@ -7,14 +7,15 @@ import {
 	OTHER_EXAMPLE_IBAN,
 	Stated,
 	THIRD_EXAMPLE_IBAN,
+	THREE_MONTHS,
 	camt053,
 	exampleNlIban,
 	statementOf,
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
-import {joinCandidates, requestJoin} from '../../utils/account-join';
-import {addBankAccount, importTables, ownerRows, removeImport, setBalance} from '../../utils/bank-import-data';
-import {bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
+import {BankDays, linkBank} from '../../utils/account-join';
+import {importTables, ownerRows, removeImport, setBalance} from '../../utils/bank-import-data';
+import {createOwnerReportingIn} from '../../utils/bank-rows';
 import {haveRates} from '../../utils/fx-rates';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
@@ -95,42 +96,7 @@ describe('Balances around a gap between statements', () => {
 	});
 
 	type Source = {file: Stated} | {bank: BankDays};
-	type BankDays = {
-		balance: string;
-		covers: [from: string, through: string];
-		rows: Array<[day: string, amount: string, madeOn?: string]>;
-		reportedOn?: string;
-		removed?: boolean;
-		linkedAgain?: BankDays;
-	};
 	type Expected = Record<string, string | null>;
-
-	async function linkBank(
-		agent: TestAgent,
-		iban: string,
-		{balance, covers: [from, through], rows, reportedOn = through, removed, linkedAgain}: BankDays,
-	) {
-		const {connectionId} = await addBankAccount(
-			agent,
-			{
-				iban,
-				balance,
-				syncCoveredFrom: from,
-				syncCoveredThrough: through,
-				transactions: rows.map(([bookingDate, amount, transactionDate]) =>
-					bankRow(bookingDate, amount, {description: 'Example Shop', transactionDate}),
-				),
-			},
-			{syncedAt: `${reportedOn}T12:00:00Z`, bankName: 'ABN AMRO'},
-		);
-		const [candidate] = await joinCandidates(agent);
-		if (candidate) {
-			const {importedAccountId, syncedAccountId} = candidate;
-			await requestJoin(agent, {join: [{importedAccountId, syncedAccountId}]}).expect(204);
-		}
-		if (removed) await agent.delete(`/bank-connections/${connectionId}`).send({keepAccounts: true}).expect(204);
-		if (linkedAgain) await linkBank(agent, iban, linkedAgain);
-	}
 
 	type Way = {iban: string; uploads: Source[][]};
 
@@ -198,6 +164,8 @@ describe('Balances around a gap between statements', () => {
 		],
 	});
 	const NOVEMBER_WITHOUT_BALANCES = file({rows: [['2025-11-15', '-10.00']]});
+	const threeMonths = ({withoutOpening}: {withoutOpening: 0 | 1}) =>
+		THREE_MONTHS.map((month, index) => file(index === withoutOpening ? {...month, opens: undefined} : month));
 	const linkedBank = (balance: string, from: string) =>
 		bank({balance, covers: [from, '2025-10-31'], rows: [['2025-10-31', '50.00']]});
 
@@ -569,6 +537,42 @@ describe('Balances around a gap between statements', () => {
 				'2025-02-10': '1010.00',
 			},
 		})),
+		{
+			name: 'a statement without an opening balance, one that follows on, and 50 missing before the third',
+			sources: threeMonths({withoutOpening: 0}),
+			today: '1060.00',
+			expected: {
+				'2025-01-25': '900.00',
+				'2025-02-05': '900.00',
+				'2025-02-28': '1000.00',
+				'2025-03-01': '1050.00',
+			},
+		},
+		{
+			name: 'a statement without an opening balance between two with one, and 50 missing before the last',
+			sources: threeMonths({withoutOpening: 1}),
+			today: '1060.00',
+			expected: {
+				'2025-01-25': '900.00',
+				'2025-02-05': null,
+				'2025-02-28': '1050.00',
+				'2025-03-01': '1050.00',
+			},
+		},
+		{
+			name: 'a statement without an opening balance, one that follows on, and a balance entered later',
+			sources: threeMonths({withoutOpening: 0}).slice(0, 2),
+			entered: '1200.00',
+			today: '1200.00',
+			expected: {'2025-01-25': '900.00', '2025-02-05': '900.00', '2025-02-10': '1000.00'},
+		},
+		{
+			name: 'a statement, one without an opening balance that follows it, and a balance entered later',
+			sources: threeMonths({withoutOpening: 1}).slice(0, 2),
+			entered: '1200.00',
+			today: '1200.00',
+			expected: {'2025-01-25': '900.00', '2025-02-05': null, '2025-02-10': '1200.00'},
+		},
 		...['1900.00', '880.00'].map((balance) => ({
 			name: `a removed bank that reported ${balance} where the next day’s statement opens at 900.00`,
 			sources: [keptBank(balance), OCTOBER],

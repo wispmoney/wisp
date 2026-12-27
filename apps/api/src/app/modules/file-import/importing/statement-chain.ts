@@ -65,6 +65,7 @@ function addClosingBalance(
 	const last = stated.at(-1);
 	const continuesLast =
 		last &&
+		last.opening !== null &&
 		openingBalance &&
 		sameAmount(last.amount, openingBalance.amount) &&
 		from >= last.date &&

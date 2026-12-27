@@ -13,6 +13,8 @@ import {BankImportDoubtfulRow} from '@modules/file-import/importing/bank-import-
 
 import {type CamtEntry, type CamtStatement, camt053} from '../fixtures/statement-file.fixture';
 import {getApp} from '../setup/e2e.setup';
+import {addBankAccount} from './bank-import-data';
+import {bankRow} from './bank-rows';
 import {importFile} from './import-utils';
 
 export function debit(amount: string, bookingDate: string, info: string, reference: string): CamtEntry {
@@ -87,4 +89,40 @@ export function purchase(bookingDate: string, amount: string, shop: string): Tes
 		categoryStatus: 'COMPLETED',
 		categorySource: 'AI',
 	};
+}
+
+export type BankDays = {
+	balance: string;
+	covers: [from: string, through: string];
+	rows: Array<[day: string, amount: string, madeOn?: string]>;
+	reportedOn?: string;
+	removed?: boolean;
+	linkedAgain?: BankDays;
+};
+
+export async function linkBank(
+	agent: TestAgent,
+	iban: string,
+	{balance, covers: [from, through], rows, reportedOn = through, removed, linkedAgain}: BankDays,
+) {
+	const {connectionId} = await addBankAccount(
+		agent,
+		{
+			iban,
+			balance,
+			syncCoveredFrom: from,
+			syncCoveredThrough: through,
+			transactions: rows.map(([bookingDate, amount, transactionDate]) =>
+				bankRow(bookingDate, amount, {description: 'Example Shop', transactionDate}),
+			),
+		},
+		{syncedAt: `${reportedOn}T12:00:00Z`, bankName: 'ABN AMRO'},
+	);
+	const [candidate] = await joinCandidates(agent);
+	if (candidate) {
+		const {importedAccountId, syncedAccountId} = candidate;
+		await requestJoin(agent, {join: [{importedAccountId, syncedAccountId}]}).expect(204);
+	}
+	if (removed) await agent.delete(`/bank-connections/${connectionId}`).send({keepAccounts: true}).expect(204);
+	if (linkedAgain) await linkBank(agent, iban, linkedAgain);
 }
