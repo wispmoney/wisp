@@ -81,26 +81,26 @@ test('Categories lists every category under its group with the transactions the 
   ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
   await expect(list.getByText('Money in', {exact: true})).toBeVisible();
   const heading = page.getByRole('heading', {name: 'Transactions per category'});
-  const title = settingsDialog(page).root.getByRole('heading', {
-    level: 2,
-    name: 'Categories',
-    exact: true,
-  });
   await animationsSettled(settingsDialog(page).root);
-  const [from, to] = await Promise.all([boxOf(title), boxOf(heading)]);
-  const still = () =>
-    page.screenshot({
-      clip: {x: to.x, y: from.y, width: 400, height: to.y + to.height - from.y},
-    });
-  const before = await still();
   const scroller = page
     .locator('[data-radix-scroll-area-viewport]')
     .filter({has: page.getByRole('list', {name: 'Money in'})})
     .last();
-  for (const top of [1, 7.4, 33.3, 150.6]) {
-    await scroller.evaluate((element, y) => (element.scrollTop = y), top);
-    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-    expect((await still()).equals(before), `pixels after scrolling ${top}px`).toBe(true);
+  const scrollTo = (top: number) =>
+    scroller.evaluate((element, y) => {
+      element.scrollTop = y;
+    }, top);
+  const pinned = Math.ceil((await boxOf(heading)).y - (await boxOf(scroller)).y);
+  await scrollTo(pinned);
+  const {x, y, height} = await boxOf(heading);
+  const still = () => page.screenshot({clip: {x, y, width: 400, height}});
+  const before = await still();
+  for (const further of [1, 7.4, 33.3, 150.6]) {
+    await scrollTo(pinned + further);
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(pinned);
+    expect((await still()).equals(before), `pixels ${further}px past the pinned place`).toBe(true);
   }
 
   const params = new URL((await breakdownRequest).url()).searchParams;

@@ -13,7 +13,10 @@ import {
 } from '../../fixtures';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const confirmation = (page: Page) => page.getByRole('dialog', {name: /^Log out /});
+const confirmation = (page: Page) =>
+  page
+    .getByRole('dialog', {name: /^Log out /})
+    .or(page.getByRole('alertdialog', {name: /^Log out /}));
 
 test.describe('Account Settings: Sessions', () => {
   let page2: Page;
