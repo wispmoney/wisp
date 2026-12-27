@@ -1619,6 +1619,32 @@
   }
 }
 
+@keyframes fold-away {
+  from {
+    height: var(--folds-from);
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@utility folds-away {
+  overflow: hidden;
+  height: 0;
+  animation: fold-away var(--transition-duration-change) var(--ease-settle);
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+@utility only-bones {
+  visibility: hidden;
+  & :is(.outline-shape, .outline-word, .word-bone) {
+    visibility: visible;
+  }
+}
+
 @utility outline-axis {
   [data-outline='still'] & {
     --color-outline: transparent;

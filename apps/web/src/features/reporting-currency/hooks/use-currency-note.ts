@@ -1,22 +1,20 @@
 import {useState} from 'react';
 
 import {useCurrentAccountId} from '@/hooks/use-current-account';
-import {readStorage, writeStorage} from '@/utils/storage';
 
 import {asksForCurrency, useReportingCurrency} from '../api/use-reporting-currency';
-
-const closedKey = (accountId: string) => `wisp-currency-note-closed:${accountId}`;
+import {closeCurrencyNote, closedCurrencyNote} from '../utils/currency-note';
 
 export function useCurrencyNote() {
   const {data: settings} = useReportingCurrency();
   const accountId = useCurrentAccountId();
   const [closedHere, setClosedHere] = useState<string>();
-  if (!accountId || !settings?.setupRequired || asksForCurrency(settings)) return undefined;
-  const currency = settings.currency!;
-  const key = closedKey(accountId);
-  if (closedHere === currency || readStorage('local', key) === currency) return undefined;
+  if (!accountId || !settings?.currency || asksForCurrency(settings)) return undefined;
+  const {currency, connectedCurrencies} = settings;
+  if (!connectedCurrencies.some((connected) => connected !== currency)) return undefined;
+  if (closedHere === currency || closedCurrencyNote(accountId) === currency) return undefined;
   const close = () => {
-    writeStorage('local', key, currency);
+    closeCurrencyNote(accountId, currency);
     setClosedHere(currency);
   };
   return {currency, close};

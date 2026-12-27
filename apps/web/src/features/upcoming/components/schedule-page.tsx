@@ -7,9 +7,11 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import type {PanelPlace} from '@/components/core/side-place';
 import {Total, TotalBone} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
+import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
 import type {OutlineLook} from '@/components/shared/use-outline';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
+import {cn} from '@/utils/cn';
 import {longestOf, smallCents} from '@/utils/figure-text';
 import {roomToStay} from '@/utils/page-scroller';
 
@@ -38,6 +40,7 @@ export type SchedulePageProps = {
   outline?: OutlineLook;
   message?: ReactNode;
   recalculating?: boolean;
+  waitsForMessage?: boolean;
   schedule: Schedule | undefined;
   currency: string | null;
   today: string;
@@ -79,6 +82,7 @@ export function SchedulePage({
   outline,
   message,
   recalculating = false,
+  waitsForMessage = false,
   schedule,
   currency,
   today,
@@ -170,9 +174,12 @@ export function SchedulePage({
           )
         }
       >
-        {message && <div className='pt-3 pb-8'>{message}</div>}
+        <MessagePlace className='pt-3 pb-8'>{message}</MessagePlace>
         {drawn(
-          <div data-sweeps={recalculating || undefined}>
+          <div
+            data-sweeps={recalculating || undefined}
+            className={cn(waitsForMessage && 'only-bones')}
+          >
             <section aria-label={SUMMARY[direction]}>
               <div className='flex flex-col gap-x-6 wide:flex-row-reverse wide:items-center wide:justify-between'>
                 <div className='wide:w-66 wide:max-w-[47%] wide:shrink-0'>

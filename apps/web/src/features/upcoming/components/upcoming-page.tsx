@@ -7,15 +7,17 @@ import {StateBlock} from '@/components/core/state-block';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
-import {useStartData} from '@/features/add-data/use-start-data';
+import {usePageState} from '@/features/add-data/use-page-state';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
+import {FirstFetchFailed} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
-import {awaitingFirstFetch, isArriving, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
 import {allSeries} from '@/features/banking/utils/hidden-series';
+import {outlineLookOf} from '@/features/banking/utils/page-state';
 import {
   moneyFiguresReady,
+  useCurrencyAnswer,
   useFiguresCurrencyAccepted,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
@@ -23,7 +25,6 @@ import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
-import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 
@@ -73,13 +74,10 @@ function EmptySchedule({message}: {message: ReactNode}) {
 
 function Gate(props: PageProps) {
   const reporting = useReportingCurrency();
-  const isOnline = useIsOnline();
-  const {isEmpty} = useStartData();
-  const {data: settings} = reporting;
-  if (isEmpty) return <EmptySchedule message={<AddFirstData page='upcoming' />} />;
-  if (settings?.setupRequired && settings.currency === null)
-    return <EmptySchedule message={<ReportingCurrencySetup />} />;
-  const recalculating = isOnline && settings?.recalculating === true;
+  const state = usePageState({...useCurrencyAnswer(), hasData: undefined});
+  if (state.is === 'nothing') return <EmptySchedule message={<AddFirstData page='upcoming' />} />;
+  if (state.is === 'asking') return <EmptySchedule message={<ReportingCurrencySetup />} />;
+  const recalculating = state.is === 'recalculating';
   return (
     <Recurring
       isReady={recalculating || moneyFiguresReady(reporting)}
@@ -95,13 +93,11 @@ function Recurring({
   search,
   address,
 }: PageProps & {isReady: boolean; recalculating: boolean}) {
-  const isOnline = useIsOnline();
-  const {data: settings} = useReportingCurrency();
+  const currency = useCurrencyAnswer();
   const {change, openSeries, showPayment, closePanel, pressAll, show} = address;
   const {view} = search;
   const today = useLocalDate();
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const {mayBeEmpty, connections} = useStartData();
   const read = useGetRecurringSeries(today, {enabled: isReady});
   const {data: lists} = read;
   const isSettled = lists !== undefined && read.isFetchedAfterMount && read.fetchStatus === 'idle';
@@ -150,9 +146,21 @@ function Recurring({
   }, [isRead]);
 
   const isFound = all.length > 0;
-  const isShown = isReady && isRead && (isFound || !mayBeEmpty);
-  const fetching = connections?.filter(isOnFirstFetch) ?? [];
-  const isAwaited = isShown && !isFound && isOnline && awaitingFirstFetch(fetching, undefined);
+  const state = usePageState({...currency, hasData: isRead ? isFound : undefined});
+  const isShown = isReady && isRead && state.is !== 'unread';
+  const isAwaited = isShown && (state.is === 'arriving' || state.is === 'late');
+  if (state.is === 'failed' || state.is === 'offline')
+    return (
+      <UpcomingFrame>
+        <FailedLoad size='page' title="Couldn't load recurring payments" failure={state.failure} />
+      </UpcomingFrame>
+    );
+  if (state.is === 'bankFailed')
+    return (
+      <UpcomingFrame>
+        <FirstFetchFailed connections={state.connections} />
+      </UpcomingFrame>
+    );
   if (isShown && !isFound && !isAwaited && !recalculating)
     return (
       <UpcomingFrame>
@@ -164,13 +172,12 @@ function Recurring({
       </UpcomingFrame>
     );
 
-  const outline = () => {
-    if (!isAwaited) return undefined;
-    return fetching.some(isArriving) ? 'sweep' : 'still';
-  };
   const message = () => {
-    if (recalculating) return <RecalculatingTotals currency={settings?.currency ?? null} />;
-    return isAwaited ? <FirstFetchMessage connections={fetching} /> : undefined;
+    if (state.is === 'arriving' || state.is === 'late')
+      return <FirstFetchMessage connections={state.connections} />;
+    return recalculating ? (
+      <RecalculatingTotals currency={currency.settings?.currency ?? null} />
+    ) : undefined;
   };
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
@@ -217,7 +224,8 @@ function Recurring({
     );
   return (
     <SchedulePage
-      outline={outline()}
+      outline={isAwaited ? outlineLookOf(state) : undefined}
+      waitsForMessage={!currency.isCurrencyKnown}
       message={message()}
       recalculating={recalculating}
       schedule={isShown && !isAwaited ? schedule : undefined}

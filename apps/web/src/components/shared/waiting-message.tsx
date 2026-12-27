@@ -1,9 +1,9 @@
 import {Clock3, LoaderCircle} from 'lucide-react';
-import {type ReactNode, use, useEffect, useLayoutEffect} from 'react';
+import {type ReactNode, use, useEffect} from 'react';
 
 import {Card} from '@/components/core/card';
 
-import {PageStatus, pageHeading, usePageStatus} from './page-status';
+import {PageStatus, usePageStatus} from './page-status';
 
 export function WaitingPage({name, children}: {name: string; children: ReactNode}) {
   const {text, actions} = usePageStatus(name);
@@ -28,13 +28,6 @@ export function WaitingMessage({
 }) {
   const {waits, waitingHeading} = use(PageStatus)!;
   useEffect(() => waits(title), [waits, title]);
-  useLayoutEffect(() => {
-    const heading = waitingHeading.current!;
-    return () => {
-      if (heading.matches(':focus'))
-        requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
-    };
-  }, [waitingHeading]);
   return (
     <Card
       aria-label={title}

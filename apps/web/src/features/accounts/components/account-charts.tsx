@@ -1,6 +1,6 @@
 import type {Ref} from 'react';
 
-import {Bone, TextBone} from '@/components/shared/loading';
+import {TextBone} from '@/components/shared/loading';
 import {useIsOutline} from '@/components/shared/use-outline';
 import type {Money} from '@/features/banking/utils/account-groups';
 import {cn} from '@/utils/cn';
@@ -74,7 +74,7 @@ function FigurePlaceholder() {
       className={cn(headlineFigure(typical), 'relative mt-1 max-w-full overflow-hidden')}
     >
       <span className='invisible'>{typical}</span>
-      <Bone className='absolute inset-x-0 inset-y-1' />
+      <TextBone className='absolute inset-x-0 inset-y-1 h-auto' />
     </p>
   );
 }

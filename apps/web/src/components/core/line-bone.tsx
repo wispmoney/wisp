@@ -27,7 +27,13 @@ export function WordsBone({children}: {children: ReactNode}) {
 
 export function WordBone(shape: {className: string} | {words: string}) {
   if ('words' in shape)
-    return <span data-words={shape.words} className='word-bone motion-safe:animate-breathe' />;
+    return (
+      <span
+        aria-hidden
+        data-words={shape.words}
+        className='word-bone motion-safe:animate-breathe'
+      />
+    );
   const {className} = shape;
   return (
     <span className={cn('block max-w-full', className)}>

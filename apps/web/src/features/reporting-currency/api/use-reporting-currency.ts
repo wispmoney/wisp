@@ -39,6 +39,12 @@ export function reportingCurrencyKnown({
   return !isPending || fetchStatus === 'paused';
 }
 
+export function useCurrencyAnswer() {
+  const query = useReportingCurrency();
+  const hasFailedOnce = query.failureCount > 0;
+  return {settings: query.data, isCurrencyKnown: reportingCurrencyKnown(query) || hasFailedOnce};
+}
+
 export function moneyFiguresReady(query: ReturnType<typeof useReportingCurrency>) {
   const {data} = query;
   return (

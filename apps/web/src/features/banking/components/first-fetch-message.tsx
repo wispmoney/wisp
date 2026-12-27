@@ -4,14 +4,10 @@ import {WaitingMessage} from '@/components/shared/waiting-message';
 import {listed} from '@/utils/listed';
 
 import {getAutomaticSyncProblem} from '../utils/bank-sync-status';
-import {isArriving} from '../utils/first-fetch';
-
-const namesOf = (connections: readonly BankConnection[]) => [
-  ...new Set(connections.map(({aspspName}) => aspspName.trim())),
-];
+import {bankNamesOf, isArriving} from '../utils/first-fetch';
 
 export function FirstFetchMessage({connections}: {connections: readonly BankConnection[]}) {
-  const arriving = namesOf(connections.filter((connection) => isArriving(connection)));
+  const arriving = bankNamesOf(connections.filter((connection) => isArriving(connection)));
   if (arriving.length > 0)
     return (
       <WaitingMessage
@@ -22,7 +18,7 @@ export function FirstFetchMessage({connections}: {connections: readonly BankConn
     );
   const problem = connections.map(getAutomaticSyncProblem).find(Boolean);
   return (
-    <WaitingMessage isLate title={`No transactions from ${listed(namesOf(connections))} yet`}>
+    <WaitingMessage isLate title={`No transactions from ${listed(bankNamesOf(connections))} yet`}>
       {problem ?? 'Automatic sync takes longer than usual'}. It retries on its own.
     </WaitingMessage>
   );

@@ -15,16 +15,10 @@ export function isOnFirstFetch(connection: BankConnection) {
 export const isArriving = (connection: BankConnection) =>
   isOnFirstFetch(connection) && !isSyncBroken(connection);
 
-export function onFirstFetch(connections: readonly BankConnection[]) {
-  return connections.some(isOnFirstFetch);
-}
-
-export function awaitingFirstFetch(
-  connections: readonly BankConnection[],
-  hasTransactions: boolean | undefined,
-) {
-  return hasTransactions !== true && onFirstFetch(connections);
-}
+export const failedFirstFetch = (connection: BankConnection) =>
+  !isFileConnection(connection) &&
+  connection.lastSyncedAt === null &&
+  (connection.syncStatus === 'FAILED' || connection.syncStatus === 'EXPIRED');
 
 export const hasNoData = (connections: readonly BankConnection[]) =>
   withData(connections.filter(isConnectedBank)).length === 0;
@@ -34,3 +28,14 @@ export function withData(connections: readonly BankConnection[]) {
     (connection) => !isFileConnection(connection) || connection.bankAccounts.length > 0,
   );
 }
+
+export const bankNamesOf = (connections: readonly BankConnection[]) => [
+  ...new Set(connections.map(({aspspName}) => aspspName.trim())),
+];
+
+export const hasReceivedNothing = (connections: readonly BankConnection[]) =>
+  connections.every((connection) =>
+    isFileConnection(connection)
+      ? connection.bankAccounts.length === 0
+      : connection.lastSyncedAt === null,
+  );

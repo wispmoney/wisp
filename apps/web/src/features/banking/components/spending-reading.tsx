@@ -12,7 +12,7 @@ import {type NewAccounts, SpendingDelta} from './spending-comparison';
 
 type SpendingReadingProps = {
   part: string;
-  period: Pick<ShownPeriod, 'start' | 'end'>;
+  period: Pick<ShownPeriod, 'start' | 'end' | 'isRunning'>;
   today: string;
   pace: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;

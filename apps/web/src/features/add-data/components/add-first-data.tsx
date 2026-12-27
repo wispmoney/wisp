@@ -11,28 +11,27 @@ const WORDS = {
   home: {
     leadsHome: true,
     title: 'No data yet',
-    detail: 'Add a statement file from your bank to see your spending, bills and balance here.',
+    rest: 'from your bank to see your spending, bills and balance here.',
   },
   transactions: {
     leadsHome: false,
     title: 'No transactions yet',
-    detail: 'Add a statement file from your bank to see every payment here, day by day.',
+    rest: 'from your bank to see every payment here, day by day.',
   },
   trends: {
     leadsHome: true,
     title: 'No data yet',
-    detail: 'Add a statement file from your bank to see where your money goes, for any period.',
+    rest: 'from your bank to see where your money goes, for any period.',
   },
   upcoming: {
     leadsHome: true,
     title: 'No bills found yet',
-    detail:
-      'Add a statement file of a few months or more. Bills that repeat then show here before they are due.',
+    rest: 'of a few months or more. Bills that repeat then show here before they are due.',
   },
   accounts: {
     leadsHome: false,
     title: 'No accounts yet',
-    detail: 'Add a statement file from your bank to see its accounts and balances here.',
+    rest: 'from your bank to see its accounts and balances here.',
   },
 } as const;
 
@@ -40,7 +39,7 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
   const {importOn, openImport, openMenu, openConnect, setFirstRun} = useAddData();
   const [offersImport] = useState(importOn);
   const canDrop = useCanDropFiles();
-  const {title, detail, leadsHome} = WORDS[page];
+  const {title, rest, leadsHome} = WORDS[page];
   useEffect(() => {
     setFirstRun(leadsHome);
     return () => setFirstRun(false);
@@ -72,7 +71,7 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
         </>
       }
     >
-      {detail}
+      {`Add ${offersImport ? 'a statement file' : 'data'} ${rest}`}
     </BandMessage>
   );
 }

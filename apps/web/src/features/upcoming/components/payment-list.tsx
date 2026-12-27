@@ -78,6 +78,7 @@ export function PaymentList({
   const {paidSince, waiting, coming, later, paid, unconverted, isUpdating} = schedule;
   const late = schedule.late.filter(({date}) => date !== day);
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
+  const isPaidTotalKnown = !recalculating || paid.every(({cents}) => cents !== null);
   const detailOf = (item: MonthItem): RowDetail => {
     if (item.kind === 'late') return {wholeDetail: lateDetail(item.date, today)};
     const banks = awaited(item);
@@ -215,12 +216,13 @@ export function PaymentList({
                 <Fold
                   title={`${done} in ${month}`}
                   value={
-                    total(paid) ??
-                    (recalculating && (
+                    isPaidTotalKnown ? (
+                      total(paid)
+                    ) : (
                       <span data-sweeps>
                         <WordBone words='€1,000.00' />
                       </span>
-                    ))
+                    )
                   }
                 >
                   <ul className='flex flex-col pb-4'>

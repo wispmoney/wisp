@@ -26,7 +26,6 @@ import {
   loseReplies,
   outsideService,
   rateLimited,
-  stackSetting,
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
@@ -41,6 +40,7 @@ import {
   setTextSize,
   visibleText,
 } from '../../utils/layout';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
@@ -447,17 +447,8 @@ test.describe('choosing the main currency', () => {
     bankData,
   }) => {
     await connectIn(bankData, 'Example Bank', 'EUR');
+    expect((await chooseCurrencyElsewhere(page, 'EUR')).status()).toBe(200);
     await connectIn(bankData, 'Example Second Bank', 'GBP');
-    let currency = 'EUR';
-    await stackSetting(page, `${API_URL}/reporting-currency`, async (route) => {
-      const response = await route.fetch();
-      const settings = (await response.json()) as ReportingCurrency;
-      await fulfillJson<ReportingCurrency>(
-        route,
-        {...settings, currency, setupRequired: true, recalculating: false},
-        response,
-      );
-    });
     const note = page.getByRole('region', {name: 'Main currency'});
     const others = page.getByRole('heading', {level: 1, name: 'Transactions'});
     await page.goto('/accounts');
@@ -479,7 +470,8 @@ test.describe('choosing the main currency', () => {
     await expect(accountsPage(page).account('Example GBP account')).toBeVisible();
     await expect(note).toHaveCount(0);
 
-    currency = 'GBP';
+    expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
+    await bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
     await page.goto('/accounts');
     await expect(note).toHaveText('Totals are in GBP. You can change this in Settings.');
   });

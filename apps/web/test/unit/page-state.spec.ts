@@ -1,0 +1,115 @@
+import type {BankConnection} from '@wisp/contracts';
+import {describe, expect, test} from 'vitest';
+
+import {
+  type PageFacts,
+  type PageState,
+  outlineLookOf,
+  pageStateOf,
+} from '../../src/features/banking/utils/page-state';
+import {MOCK_CONNECTION} from '../data/bank-connection.data';
+import {importedFiles} from '../data/bank-import.data';
+
+const bank = (fields: Partial<BankConnection>): BankConnection => ({
+  ...MOCK_CONNECTION,
+  createdAt: new Date().toISOString(),
+  lastSyncedAt: null,
+  lastSuccessfulSyncAt: null,
+  syncStatus: 'QUEUED',
+  ...fields,
+});
+const synced = bank({syncStatus: 'SUCCEEDED', lastSyncedAt: '2026-11-12T09:00:00Z'});
+const readAgain = {...synced, syncStatus: 'RUNNING'} as const;
+const queued = bank({});
+const silent = bank({syncStatus: 'RATE_LIMITED', createdAt: '2026-01-01T09:00:00Z'});
+const failed = bank({syncStatus: 'FAILED'});
+const expired = bank({syncStatus: 'EXPIRED', status: 'EXPIRED'});
+const EUR = {currency: 'EUR', setupRequired: false, recalculating: false};
+const failure = {error: new Error('Example'), retry: () => undefined};
+const offline = {error: new Error('Offline'), retry: () => undefined};
+
+const READ: PageFacts = {
+  banks: [synced],
+  banksFailure: undefined,
+  deviceOffline: undefined,
+  awaitsImportAnswer: false,
+  settings: EUR,
+  isCurrencyKnown: true,
+  hasData: true,
+};
+const NO_SETTINGS = {settings: undefined, isCurrencyKnown: false};
+const RECALCULATING = {settings: {...EUR, recalculating: true}};
+const ASKING = {settings: {...EUR, currency: null, setupRequired: true}};
+
+const CASES: [string, Partial<PageFacts>, PageState['is']][] = [
+  ['everything read', {}, 'data'],
+  ['a synced bank without payments', {hasData: false}, 'data'],
+  ['own data before the banks', {banks: undefined}, 'data'],
+  ['own data beside a new bank', {banks: [synced, queued]}, 'data'],
+  ['own data without a connected bank', {banks: []}, 'data'],
+
+  ['banks unread, own data unread', {banks: undefined, hasData: undefined}, 'unread'],
+  ['banks unread, own answer empty', {banks: undefined, hasData: false}, 'unread'],
+  ['a new bank, own data unread', {banks: [queued], hasData: undefined}, 'unread'],
+  ['currency unread', NO_SETTINGS, 'unread'],
+  ['no bank, importing unread', {banks: [], hasData: false, awaitsImportAnswer: true}, 'unread'],
+
+  ['no bank', {banks: [], hasData: undefined}, 'nothing'],
+  ['no bank, currency unread', {banks: [], hasData: undefined, ...NO_SETTINGS}, 'nothing'],
+  ['no bank, offline', {banks: [], hasData: false, deviceOffline: offline}, 'nothing'],
+  ['files without imports', {banks: [importedFiles([])], hasData: false}, 'nothing'],
+
+  ['no main currency', ASKING, 'asking'],
+  ['totals recalculated', RECALCULATING, 'recalculating'],
+  ['totals recalculated, offline', {...RECALCULATING, deviceOffline: offline}, 'data'],
+
+  ['a new bank', {banks: [queued], hasData: false}, 'arriving'],
+  ['a new bank beside a silent one', {banks: [silent, queued], hasData: false}, 'arriving'],
+  ['a new bank, recalculating', {...RECALCULATING, banks: [queued], hasData: false}, 'arriving'],
+  ['a new bank, not queued yet', {banks: [bank({syncStatus: 'IDLE'})], hasData: false}, 'arriving'],
+  ['a new bank, being read', {banks: [bank({syncStatus: 'RUNNING'})], hasData: false}, 'arriving'],
+  ['a synced bank, read again', {banks: [readAgain], hasData: false}, 'data'],
+  ['a bank silent for a day', {banks: [silent], hasData: false}, 'late'],
+
+  ['a failed first fetch', {banks: [failed], hasData: false}, 'bankFailed'],
+  ['an expired first fetch', {banks: [expired], hasData: false}, 'bankFailed'],
+  ['a failed first fetch beside own data', {banks: [failed]}, 'data'],
+  ['a new bank, offline', {banks: [queued], hasData: false, deviceOffline: offline}, 'offline'],
+  ['a failed bank, offline', {banks: [failed], hasData: false, deviceOffline: offline}, 'offline'],
+  [
+    'banks unread, offline',
+    {banks: undefined, banksFailure: offline, hasData: false, deviceOffline: offline},
+    'offline',
+  ],
+  [
+    'banks failed, own answer empty',
+    {banks: undefined, banksFailure: failure, hasData: false},
+    'failed',
+  ],
+  [
+    'banks failed, own data unread',
+    {banks: undefined, banksFailure: failure, hasData: undefined},
+    'data',
+  ],
+  ['banks failed, own data', {banks: undefined, banksFailure: failure}, 'data'],
+];
+
+describe('what a page shows, from what is read so far', () => {
+  test.each(CASES)('%s', (_name, facts, state) => {
+    expect(pageStateOf({...READ, ...facts}).is).toBe(state);
+  });
+
+  test('a waiting message names only the banks that are still on their first fetch', () => {
+    const state = pageStateOf({...READ, banks: [synced, queued], hasData: false});
+    expect(state).toEqual({is: 'arriving', connections: [queued]});
+  });
+
+  test('an outline sweeps only while something is on its way', () => {
+    const lookIn = (facts: Partial<PageFacts>) => outlineLookOf(pageStateOf({...READ, ...facts}));
+    expect(lookIn({banks: [queued], hasData: false})).toBe('sweep');
+    expect(lookIn(RECALCULATING)).toBe('sweep');
+    expect(lookIn({banks: [silent], hasData: false})).toBe('still');
+    expect(lookIn({banks: [], hasData: false})).toBe('still');
+    expect(lookIn(ASKING)).toBe('still');
+  });
+});

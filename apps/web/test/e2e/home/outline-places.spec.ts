@@ -40,12 +40,14 @@ const placesOf = (
 ): Promise<Places> =>
   page.getByRole('main').evaluate(
     (main, {headings, parts}) => {
-      const top = main.querySelector('h1')!.getBoundingClientRect().x;
+      const title = main.querySelector('h1')!.getBoundingClientRect();
+      const message = main.querySelector('[data-message-place]')!.getBoundingClientRect();
+      const folded = title.y + message.height;
       const place = (element: Element | undefined | null) => {
         if (!element) return null;
         const {x, y, width, height} = element.getBoundingClientRect();
-        const part = element.closest('[data-opener-part]') ?? element;
-        return {x: x - top, y: y - part.getBoundingClientRect().y, width, height};
+        const above = message.bottom <= y ? folded : title.y;
+        return {x: x - title.x, y: y - above, width, height};
       };
       const named = (text: string) =>
         [...main.querySelectorAll('h2, h3, p, span, div')].find(

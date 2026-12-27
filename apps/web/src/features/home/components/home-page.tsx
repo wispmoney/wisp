@@ -7,15 +7,18 @@ import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
+import {usePageState} from '@/features/add-data/use-page-state';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
-import {awaitingFirstFetch, isArriving, isOnFirstFetch} from '@/features/banking/utils/first-fetch';
+import {isArriving} from '@/features/banking/utils/first-fetch';
+import {type PageState, outlineLookOf} from '@/features/banking/utils/page-state';
 import {
   asksForCurrency,
   reportingCurrencyKnown,
+  useCurrencyAnswer,
   useReportingCurrency,
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {CurrencyNote} from '@/features/reporting-currency/components/currency-note';
@@ -24,14 +27,13 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
-import {useIsOnline} from '@/hooks/use-connection';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {writeStorage} from '@/utils/storage';
 
-import {type HomePeriod, useHomePeriod} from '../hooks/use-home-period';
+import {useHomePeriod} from '../hooks/use-home-period';
 import {BalanceButton} from './balance-summary';
 import {HomeOutline} from './home-outline';
 import {HomeSections} from './home-sections';
@@ -86,73 +88,75 @@ function useForgetSectionLayout() {
 function useHomeStart() {
   const reporting = useReportingCurrency();
   const connectionsRead = useGetAllBankConnections();
-  const {isEmpty, mayBeEmpty, isHeld, connections} = useStartData();
-  const known = reportingCurrencyKnown(reporting) && !isHeld;
+  const {mayBeEmpty, connections} = useStartData();
+  const chosen = useHomePeriod(route.useSearch());
+  const {data, isError} = useSpendingReading(chosen.calendar.today, {
+    ...chosen.scope,
+    accounts: undefined,
+  });
+  const {isCurrencyKnown} = useCurrencyAnswer();
+  const hasHiddenAccount = connections?.some(({bankAccounts}) =>
+    bankAccounts.some(({isHidden}) => isHidden),
+  );
+  const firstDate = data && !reporting.data?.recalculating ? data.firstDate !== null : undefined;
+  const state = usePageState({
+    settings: reporting.data,
+    isCurrencyKnown,
+    hasData: isError || hasHiddenAccount || firstDate,
+  });
+  const isFigureKnown = reportingCurrencyKnown(reporting) && state.is !== 'unread';
   const failure = useHeldFailure(
     {...connectionsRead, data: connections},
     {
-      section: {missing: !connections || !known, reads: [reporting]},
+      section: {missing: !connections || !isFigureKnown, reads: [reporting]},
     },
   );
   return {
+    chosen,
+    state,
     settings: reporting.data,
     connectionsRead,
-    isEmpty,
     mayBeEmpty,
     connections,
-    known,
+    isCurrencyKnown,
+    isFigureKnown,
     failure,
   };
 }
 
 type Start = ReturnType<typeof useHomeStart>;
 
-function HomeBody({start}: {start: Start}) {
-  const chosen = useHomePeriod(route.useSearch());
-  const now = useNow();
-  const {settings, known, isEmpty} = start;
-  const outline = {now, chosen};
-  if (isEmpty)
-    return <HomeOutline {...outline} look='still' message={<AddFirstData page='home' />} />;
-  if (known && settings?.setupRequired && settings.currency === null)
-    return <HomeOutline {...outline} look='still' message={<ReportingCurrencySetup />} />;
-  return <HomeWithData start={start} chosen={chosen} />;
+function wholeMessage(state: PageState) {
+  switch (state.is) {
+    case 'nothing':
+      return <AddFirstData page='home' />;
+    case 'asking':
+      return <ReportingCurrencySetup />;
+    case 'arriving':
+    case 'late':
+      return <FirstFetchMessage connections={state.connections} />;
+    case 'unread':
+    case 'recalculating':
+    case 'bankFailed':
+    case 'failed':
+    case 'offline':
+    case 'data':
+      return undefined;
+  }
 }
 
-function HomeWithData({
-  start: {settings, connectionsRead, mayBeEmpty, connections, known, failure},
-  chosen,
-}: {
-  start: Start;
-  chosen: HomePeriod;
-}) {
+function HomeBody({start}: {start: Start}) {
   const now = useNow();
-  const isOnline = useIsOnline();
   const search = route.useSearch();
-  const {data, isError} = useSpendingReading(chosen.calendar.today, {
-    ...chosen.scope,
-    accounts: undefined,
-  });
   const note = useCurrencyNote();
-  const recalculating = known && isOnline && settings?.recalculating === true;
-  const hasHiddenAccount = connections?.some(({bankAccounts}) =>
-    bankAccounts.some(({isHidden}) => isHidden),
-  );
-  const fetching = connections?.filter(isOnFirstFetch) ?? [];
-  const mayHaveTransactions =
-    recalculating || isError || data?.firstDate !== null || hasHiddenAccount;
-  if (isOnline && awaitingFirstFetch(fetching, mayHaveTransactions))
-    return (
-      <HomeOutline
-        now={now}
-        chosen={chosen}
-        look={fetching.some(isArriving) ? 'sweep' : 'still'}
-        message={<FirstFetchMessage connections={fetching} />}
-      />
-    );
+  const {chosen, state, settings, isCurrencyKnown, isFigureKnown} = start;
+  const whole = wholeMessage(state);
+  if (whole)
+    return <HomeOutline now={now} chosen={chosen} look={outlineLookOf(state)} message={whole} />;
+  const recalculating = state.is === 'recalculating';
   const messageOf = () => {
-    if (recalculating) return <RecalculatingTotals currency={settings.currency} />;
-    if (!known || !settings || fetching.length > 0) return undefined;
+    if (recalculating) return <RecalculatingTotals currency={state.currency} />;
+    if (state.is === 'unread' || !settings) return undefined;
     return asksForCurrency(settings) ? (
       <ReportingCurrencySetup />
     ) : (
@@ -161,15 +165,16 @@ function HomeWithData({
   };
   return (
     <HomeSections
-      connections={connections}
-      connectionsRead={connectionsRead}
-      failure={failure}
-      known={known}
+      connections={start.connections}
+      connectionsRead={start.connectionsRead}
+      failure={start.failure}
+      known={isFigureKnown}
+      waitsForMessage={!isCurrencyKnown}
       recalculating={recalculating}
       message={messageOf()}
       search={search}
       chosen={chosen}
-      mayBeEmpty={mayBeEmpty}
+      mayBeEmpty={start.mayBeEmpty}
     />
   );
 }

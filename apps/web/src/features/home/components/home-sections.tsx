@@ -49,7 +49,7 @@ import {ComingUp, UpcomingLink} from './coming-up';
 import {CountedRange} from './counted-range';
 import {ActionBone, HomeBones} from './home-bones';
 import {FailedSection, HomeSection, LoadingSection, SectionNote} from './home-section';
-import {HomeStack} from './home-stack';
+import {HomeMessage, HomeStack} from './home-stack';
 import {KeptRoom} from './kept-room';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {NeedsCount, NeedsYou} from './needs-you';
@@ -66,6 +66,7 @@ export function HomeSections({
   connectionsRead,
   failure,
   known,
+  waitsForMessage,
   recalculating,
   message,
   search,
@@ -76,6 +77,7 @@ export function HomeSections({
   connectionsRead: Read;
   failure: Failure | undefined;
   known: boolean;
+  waitsForMessage: boolean;
   recalculating: boolean;
   message?: ReactNode;
   search: HomeSearch;
@@ -417,29 +419,31 @@ export function HomeSections({
     <PageColumns
       sideScrolls
       main={
-        <HomeStack startsWithText={message !== undefined} sweeps={recalculating}>
-          {message}
-          <SpendingPanel
-            today={today}
-            startDay={startDay}
-            period={period}
-            search={search}
-            pace={pace}
-            firstDate={reading.data?.firstDate ?? undefined}
-            missing={missing}
-            remembersAs={view}
-            rooms={isRoomKnown ? {} : {notes: counts[view.notes], delta: counts[view.delta]}}
-            periodDays={inPeriod}
-            counted={counted}
-            pickedDay={pickedDay}
-            fallbackCurrency={fallbackCurrency}
-            failure={spendingFailure}
-            isRoomKnown={isRoomKnown}
-            recalculating={recalculating}
-            {...notes}
-          />
-          {columnOf(main)}
-        </HomeStack>
+        <>
+          <HomeMessage>{message}</HomeMessage>
+          <HomeStack sweeps={recalculating} waitsForMessage={waitsForMessage}>
+            <SpendingPanel
+              today={today}
+              startDay={startDay}
+              period={period}
+              search={search}
+              pace={pace}
+              firstDate={reading.data?.firstDate ?? undefined}
+              missing={missing}
+              remembersAs={view}
+              rooms={isRoomKnown ? {} : {notes: counts[view.notes], delta: counts[view.delta]}}
+              periodDays={inPeriod}
+              counted={counted}
+              pickedDay={pickedDay}
+              fallbackCurrency={fallbackCurrency}
+              failure={spendingFailure}
+              isRoomKnown={isRoomKnown}
+              recalculating={recalculating}
+              {...notes}
+            />
+            {columnOf(main)}
+          </HomeStack>
+        </>
       }
       side={
         wide && (

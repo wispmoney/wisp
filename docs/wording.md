@@ -9,7 +9,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 | Moment          | Write                                                                     | Not                                                |
 | --------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
 | A figure        | €40 more than usual by the 17th                                           | Careful, you're overspending!                      |
-| Nothing yet     | No transactions yet. Import a statement file to see them here.            | It's quiet in here. Let's get you started!         |
+| Nothing yet     | No transactions yet. Add a statement file to see them here.               | It's quiet in here. Let's get you started!         |
 | A failed save   | Couldn't save the category. Try again.                                    | Oops, something went wrong.                        |
 | A finished edit | 12 transactions changed to Groceries                                      | Done! Your transactions were successfully updated. |
 | A big decision  | Delete this account? Its 240 transactions are deleted too.                | Are you sure?                                      |

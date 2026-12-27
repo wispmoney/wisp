@@ -5,13 +5,14 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadingBar} from '@/components/shared/loading-bar';
+import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {type ConnectResult, useAddData} from '@/features/add-data/use-add-data';
-import {useStartData} from '@/features/add-data/use-start-data';
+import {usePageState} from '@/features/add-data/use-page-state';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {
   bankConnectionsQueryOptions,
@@ -22,15 +23,18 @@ import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {isArriving} from '@/features/banking/utils/first-fetch';
+import {outlineLookOf} from '@/features/banking/utils/page-state';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
-import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {
+  asksForCurrency,
+  useCurrencyAnswer,
+} from '@/features/reporting-currency/api/use-reporting-currency';
 import {CurrencyNote} from '@/features/reporting-currency/components/currency-note';
 import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
-import {useIsOnline} from '@/hooks/use-connection';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
@@ -119,30 +123,34 @@ function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps
   const entries = connections.flatMap((connection) =>
     connection.bankAccounts.map((account) => ({account, connection})),
   );
-  const isOnline = useIsOnline();
-  const {data: currencySettings} = useReportingCurrency();
+  const currency = useCurrencyAnswer();
   const currencyNote = useCurrencyNote();
-  const {isHeld} = useStartData();
   const isRead = !isPending && !isError;
   const {groups, hidden, total: sum} = groupAccounts(connections, now, bankSync);
   const total = isRead ? sum : null;
   const isBlank = isRead && groups.length === 0 && hidden.length === 0;
-  const arriving = connections.filter(isArriving);
   const isAwaited =
-    isRead &&
-    isOnline &&
-    arriving.length > 0 &&
+    connections.some(isArriving) &&
     entries.every(
-      ({account, connection}) =>
-        arriving.includes(connection) && account.currentBalanceAmount === null,
+      ({account, connection}) => isArriving(connection) && account.currentBalanceAmount === null,
     );
-  const recalculating = isOnline && currencySettings?.recalculating === true;
-  usePageContent(isRead && !isBlank && !isAwaited && !recalculating);
+  const state = usePageState({
+    ...currency,
+    hasData: isRead ? !isBlank && !isAwaited : undefined,
+  });
+  const waits = isPending || (isRead && state.is === 'unread');
+  const recalculating = state.is === 'recalculating';
+  const isFirstFetch = state.is === 'arriving' || state.is === 'late';
+  const isOutline = isFirstFetch || (isBlank && !waits);
+  usePageContent(isRead && !waits && !isOutline && !recalculating);
   const message = () => {
-    if (isAwaited) return <FirstFetchMessage connections={arriving} />;
-    if (isBlank) return !isHeld && <AddFirstData page='accounts' />;
-    if (recalculating) return <RecalculatingTotals currency={currencySettings.currency} />;
-    return currencyNote ? <CurrencyNote {...currencyNote} /> : <ReportingCurrencySetup />;
+    if (waits) return undefined;
+    if (state.is === 'arriving' || state.is === 'late')
+      return <FirstFetchMessage connections={state.connections} />;
+    if (isBlank) return <AddFirstData page='accounts' />;
+    if (recalculating) return <RecalculatingTotals currency={state.currency} />;
+    if (currency.settings && asksForCurrency(currency.settings)) return <ReportingCurrencySetup />;
+    return currencyNote && <CurrencyNote {...currencyNote} />;
   };
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
   const panelOpen = !!accountId && !isPending && !isError;
@@ -191,17 +199,18 @@ function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps
             total={total}
             showTotal={pastTotal}
           />
-          <div className='mt-4 grid grid-cols-1 gap-4'>
-            <div className='pb-4 empty:hidden'>{message()}</div>
-            {isBlank || isAwaited ? (
-              <Outline look={isAwaited || isHeld ? 'sweep' : 'still'}>
+          <div className='mt-4 grid grid-cols-1'>
+            <MessagePlace className='pb-8'>{message()}</MessagePlace>
+            {isOutline ? (
+              <Outline look={outlineLookOf(state)}>
                 <AccountsBones range={range} onRange={onRange} />
               </Outline>
             ) : (
               <AccountsList
+                waitsForMessage={!currency.isCurrencyKnown}
                 recalculating={recalculating}
                 connections={connections}
-                isPending={isPending}
+                isPending={waits}
                 isError={isError}
                 error={query.error}
                 onRetry={() => query.refetch()}

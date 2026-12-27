@@ -3,8 +3,10 @@ import {type Ref, useState} from 'react';
 
 import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
+import {MessagePlace} from '@/components/shared/message-place';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
+import {outlineLookOf} from '@/features/banking/utils/page-state';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {keptGrownList} from '@/hooks/use-grown-list';
@@ -23,6 +25,7 @@ import type {TrendsSearch} from '../types/trends-search';
 import {merchantRow} from '../utils/merchant-row';
 import {PeriodReport} from './period-report';
 import {TrendsHeader} from './trends-header';
+import {trendsMessage} from './trends-message';
 import {TrendsOutline} from './trends-outline';
 
 export function TrendsPage({search}: {search: TrendsSearch}) {
@@ -97,12 +100,13 @@ function TrendsReport({
   const room = useKeptRoom(JSON.stringify([choice, today, search.view]));
 
   const state = useTrendsState();
+  const message = trendsMessage(state);
   const report = {columns, room, calendar, period, choice, search, onChange, merchantRef};
 
   const header = (
     <TrendsHeader
       ref={setPinned}
-      hasFigures={!state || state.is === 'recalculating'}
+      hasFigures={!message || state.is === 'recalculating'}
       period={period}
       today={today}
       startDay={startDay}
@@ -124,8 +128,9 @@ function TrendsReport({
           {header}
           <GroupTop below={pinned}>
             <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
-              {state ? (
-                <TrendsOutline state={state} {...report} />
+              <MessagePlace className='pt-2 pb-8'>{message}</MessagePlace>
+              {message ? (
+                <TrendsOutline look={outlineLookOf(state)} {...report} />
               ) : (
                 <PeriodReport {...report} categories={categories} />
               )}

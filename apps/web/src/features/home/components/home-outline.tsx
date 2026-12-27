@@ -13,7 +13,7 @@ import type {HomeSectionKey} from '../utils/section-names';
 import {BalanceColumn} from './balance-summary';
 import {CountedRange} from './counted-range';
 import {LoadingSection} from './home-section';
-import {HomeStack} from './home-stack';
+import {HomeMessage, HomeStack} from './home-stack';
 import {AllTransactionsLink} from './latest-transactions';
 import {SpendingPanel} from './spending-panel';
 
@@ -43,16 +43,17 @@ export function HomeOutline({look, message, now, chosen}: OutlineProps) {
   return (
     <PageColumns
       sideScrolls
+      sideLabel={null}
       main={
-        <HomeStack startsWithText>
-          {message}
+        <>
+          <HomeMessage>{message}</HomeMessage>
           <Outline look={look}>
             <HomeStack>
               <OutlinedSpending chosen={chosen} />
               {main.map(sectionOf)}
             </HomeStack>
           </Outline>
-        </HomeStack>
+        </>
       }
       side={
         wide && (

@@ -3,7 +3,11 @@ import type {RecurringSeries, RecurringSeriesList, RecurringSeriesLists} from '@
 function inOwnCurrency(series: RecurringSeries, isAddedUp: boolean): RecurringSeries {
   const due = <Payment extends {amount: string | null}>(payments: Payment[]) =>
     payments.map((payment) => ({...payment, amount: isAddedUp ? series.typicalAmount : null}));
-  const paidOn = (day: string) => series.recentPayments.find(({date}) => date === day)?.amount;
+  const known = [...series.recentPayments];
+  const takePaid = (day: string) => {
+    const index = known.findIndex(({date}) => date === day);
+    return index < 0 ? null : known.splice(index, 1)[0].amount;
+  };
   const {thisMonth, nextMonth, dueAfterNextMonth} = series;
   return {
     ...series,
@@ -12,7 +16,7 @@ function inOwnCurrency(series: RecurringSeries, isAddedUp: boolean): RecurringSe
       due: due(thisMonth.due),
       paid: thisMonth.paid.map((payment) => ({
         ...payment,
-        amount: (isAddedUp && paidOn(payment.date)) || null,
+        amount: isAddedUp ? takePaid(payment.date) : null,
       })),
     },
     nextMonth: nextMonth && {...nextMonth, due: due(nextMonth.due)},

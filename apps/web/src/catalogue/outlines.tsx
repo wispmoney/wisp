@@ -6,10 +6,17 @@ import {BandMessage} from '@/components/shared/band-message';
 import {GroupBones} from '@/components/shared/group-bones';
 import {Outline} from '@/components/shared/outline';
 import {WaitingMessage, WaitingPage} from '@/components/shared/waiting-message';
+import {ReportNotes} from '@/features/banking/components/report-notes';
 
-import {Chapter, Specimen, Specimens} from './parts';
+import {Chapter, LONG_NAME, Specimen, Specimens} from './parts';
 
 const DATES = ['1 Dec', '11 Dec', '21 Dec', '31 Dec'].map((label) => ({key: label, label}));
+
+const WITHOUT_DATA = ['first', 'second'];
+const NAMES: Record<string, string> = {
+  first: 'Example Savings',
+  second: LONG_NAME,
+};
 
 function ExamplePage() {
   return (
@@ -69,6 +76,27 @@ export function Outlines() {
               Automatic sync is rate-limited. It retries on its own.
             </WaitingMessage>
           </WaitingPage>
+        </Specimen>
+        <Specimen state='A line that opens a list'>
+          <div data-sample='no-data-line'>
+            <ReportNotes
+              shown={{
+                chosen: undefined,
+                through: null,
+                behind: [],
+                others: [],
+                outOfDate: WITHOUT_DATA.map((bankAccountId) => ({
+                  bankAccountId,
+                  coveredThrough: null,
+                })),
+              }}
+              reachable={[]}
+              names={(id) => NAMES[id]}
+              onLeaveOut={() => undefined}
+              showAll={{to: '.'}}
+              onShowAll={() => undefined}
+            />
+          </div>
         </Specimen>
       </Specimens>
     </Chapter>

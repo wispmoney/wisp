@@ -11,6 +11,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
 import {useIsOutline} from '@/components/shared/use-outline';
+import {useLocalDate} from '@/hooks/use-local-date';
 import {type OpenerLink, useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
@@ -35,7 +36,7 @@ export type ReadingWords = {
 type PeriodReadingProps = {
   view: 'spending' | 'income' | 'left-over' | 'balance';
   part: string;
-  period: Pick<ShownPeriod, 'start' | 'end'>;
+  period: Pick<ShownPeriod, 'start' | 'end' | 'isRunning'>;
   reading: Pick<ReadingDays, 'days' | 'counted'> | undefined;
   roomFor?: ReadingDay[];
   currency: string | null;
@@ -63,8 +64,11 @@ type PeriodReadingProps = {
 
 const NO_DAYS: ReadingDay[] = [];
 
-const datesOf = ({start, end}: PeriodReadingProps['period'], nameOf: (date: string) => string) =>
-  daysBetween(start, end).map((date) => ({key: date, label: nameOf(date)}));
+const datesOf = (
+  {start, end, isRunning}: PeriodReadingProps['period'],
+  today: string,
+  nameOf: (date: string) => string,
+) => daysBetween(start, isRunning ? today : end).map((date) => ({key: date, label: nameOf(date)}));
 
 export function PeriodReading({
   view,
@@ -98,6 +102,7 @@ export function PeriodReading({
   const linkFrom = useOpenerLinks(part);
   const {chart, save} = pickedDay;
   const isOutline = useIsOutline();
+  const today = useLocalDate();
   const isLoading = !reading;
   const {days, counted} = reading ?? {days: NO_DAYS, counted: null};
   const found = indexOfDay(days, pickedDay.day);
@@ -175,7 +180,7 @@ export function PeriodReading({
       ) : (
         <ChartRoom
           loadingIn={isLoading ? fallbackCurrency : undefined}
-          dates={isOutline || areDatesKnown ? datesOf(period, nameOf) : undefined}
+          dates={isOutline || areDatesKnown ? datesOf(period, today, nameOf) : undefined}
         />
       )}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>

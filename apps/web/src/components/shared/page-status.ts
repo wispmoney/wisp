@@ -10,9 +10,12 @@ export function pageHeading() {
 
 const QUIET = {text: '', isWaiting: false};
 
+type LeftMessage = {copy: Node; height: number; hadFocus: boolean};
+
 export function usePageStatus(name: string) {
   const [status, setStatus] = useState(QUIET);
   const waitingHeading = useRef<HTMLHeadingElement>(null);
+  const leftMessage = useRef<LeftMessage>(null);
   const actions = useMemo(() => {
     const sayAfterWaiting = (text: string) => {
       setStatus((now) => (now.isWaiting ? {text, isWaiting: false} : now));
@@ -27,6 +30,14 @@ export function usePageStatus(name: string) {
       showsContent: () => sayAfterWaiting(`${name} has loaded`),
       placeForFocus: () => waitingHeading.current ?? pageHeading(),
       waitingHeading,
+      keepLeft: (message: LeftMessage) => {
+        leftMessage.current = message;
+      },
+      takeLeft: () => {
+        const left = leftMessage.current;
+        leftMessage.current = null;
+        return left;
+      },
     };
   }, [name]);
   return {text: status.text, actions};
