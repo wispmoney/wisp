@@ -125,6 +125,20 @@ test('a payment with a note, nine tags, a long name and a second amount that is 
   }
 });
 
+const wholeSigns = (row: Locator) =>
+  row.locator('[data-sign]').evaluateAll((signs) =>
+    signs.flatMap((sign) => {
+      const box = sign.getBoundingClientRect();
+      let cut = box.width === 0;
+      for (let around = sign.parentElement; around; around = around.parentElement) {
+        if (!getComputedStyle(around).overflowY.match(/hidden|clip/)) continue;
+        const {bottom, right} = around.getBoundingClientRect();
+        cut ||= box.top >= bottom - 1 || box.left >= right - 1;
+      }
+      return cut ? [] : [(sign as HTMLElement).dataset.sign];
+    }),
+  );
+
 test("a row's signs say what they are under the pointer, and all together a moment after keyboard focus until Escape", async ({
   page,
   bankData,
@@ -141,6 +155,8 @@ test("a row's signs say what they are under the pointer, and all together a mome
             transactionDate: '2026-10-12',
             pending: true,
             description: 'Example Hotel',
+            category: 'HOUSING_AND_UTILITIES',
+            categoryStatus: 'COMPLETED',
             note,
             tags: [
               {name: 'Rome trip', color: 'blue'},
@@ -152,14 +168,27 @@ test("a row's signs say what they are under the pointer, and all together a mome
       },
     ],
   });
+  await worstCaseReply(page, '**/bank-transactions?**', async (route) => {
+    const response = await route.fetch();
+    const reply = (await response.json()) as BankTransactionsResponse;
+    const transactions = reply.transactions.map((transaction) => ({
+      ...transaction,
+      recurring: transaction.note !== null,
+    }));
+    await fulfillJson<BankTransactionsResponse>(route, {...reply, transactions}, response);
+  });
   await page.goto('/transactions');
   const hotel = transactionRow(page, 'Example Hotel');
   const bubble = page.locator('[data-layer=tooltip]');
   await expect(hotel.open).toHaveAccessibleName(
-    new RegExp(`, pending, note: ${note}, tagged Italy, Rome trip `),
+    new RegExp(`, pending, recurring payment, note: ${note}, tagged Italy, Rome trip `),
+  );
+  await expect(hotel.open.locator('[data-sign=tags]').filter({visible: true})).toHaveText(
+    'Italy+1',
   );
   for (const [kind, says] of [
     ['pending', 'Pending'],
+    ['recurring', 'Recurring payment'],
     ['note', note],
     ['tags', 'ItalyRome trip'],
   ]) {
@@ -176,10 +205,20 @@ test("a row's signs say what they are under the pointer, and all together a mome
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await expect(hotel.open).toBeFocused();
-  await expect(bubble).toHaveText(`Pending${note}ItalyRome trip`);
+  await expect(bubble).toHaveText(`PendingRecurring payment${note}ItalyRome trip`);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(bubble).toHaveCount(0);
   await expect(details.heading('Example Museum')).toBeVisible();
   await expect(hotel.open).toBeFocused();
+
+  await hotel.open.click();
+  await expect(details.heading('Example Hotel')).toBeVisible();
+  await expect(details.root).toContainText(/12 Oct 2026( · [^·]+)? · Pending/);
+  await details.close.click();
+  expect(await wholeSigns(hotel.open)).toEqual(['pending', 'note', 'tags', 'recurring']);
+  await page.setViewportSize({width: 320, height: 900});
+  await atLargeText(page, async () => {
+    expect(await wholeSigns(hotel.open)).toEqual(['pending', 'note', 'tags']);
+  });
 });

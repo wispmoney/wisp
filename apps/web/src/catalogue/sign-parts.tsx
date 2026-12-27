@@ -5,7 +5,7 @@ import type {ReactNode} from 'react';
 import {Mark} from '@/components/core/mark';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {Row, RowLink} from '@/components/core/row';
-import {RowSigns, SignedTitle} from '@/features/banking/components/row-signs';
+import {NoteSign, RowSigns, SignedTitle} from '@/features/banking/components/row-signs';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {type Signed, hasSigns} from '@/features/banking/utils/spoken-signs';
 
@@ -111,6 +111,7 @@ export function SignParts() {
               data-sample='property-note'
               label='Note'
               look='note'
+              mark={<NoteSign />}
               value={`${LONG_NAME}. `.repeat(8)}
               onClick={nothing}
             />

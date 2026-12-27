@@ -22,7 +22,7 @@ export function TagLabel({
     <span
       data-tag-label
       className={cn(
-        'inline-flex max-w-full min-w-0 items-center rounded-tag bg-label align-top font-text whitespace-nowrap text-ink-soft',
+        'inline-flex max-w-full min-w-0 items-center rounded-tag bg-label-ground align-top font-text whitespace-nowrap text-ink-soft',
         label,
       )}
     >

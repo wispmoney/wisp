@@ -99,7 +99,7 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line under the first, and only that row grows.
 - A row's signs are quiet, and never add a line or push the category away (`RowSigns`). A clock right after the name means pending; the name is cut before it. Then come note, tags and the recurring sign, which goes first when room is short; then the account gives way. With columns they stand beside or under the name, the first tag by name, then "+2"; elsewhere after the category.
-- Nothing in a row can be pressed by itself. A sign says what it is under the pointer, all together on keyboard focus, and in the row's name. On a phone the details say it.
+- A sign can't be pressed. It says what it is under the pointer, on keyboard focus and in the row's name; on a phone the details do.
 - Own transfers and currency exchanges have one row, Type, in their details, and In totals only when left out or on a hidden account.
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview, as on Home, ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.

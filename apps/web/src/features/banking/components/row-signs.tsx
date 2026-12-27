@@ -21,18 +21,24 @@ const TagLabels = ({tags}: Pick<Signed, 'tags'>) => (
   </span>
 );
 
+const SIGN =
+  'flex h-lh min-w-0 items-center gap-1 text-ink-quiet [&_svg]:size-sign [&_svg]:shrink-0 [&_svg]:icon-stroke';
+
 function Sign({kind, says, children}: {kind: string; says: ReactNode; children: ReactNode}) {
   return (
     <Tooltip label={says} side='bottom'>
-      <span
-        data-sign={kind}
-        className='flex h-lh min-w-0 items-center gap-1 text-ink-quiet [&_svg]:size-sign [&_svg]:shrink-0 [&_svg]:icon-stroke'
-      >
+      <span data-sign={kind} className={SIGN}>
         {children}
       </span>
     </Tooltip>
   );
 }
+
+export const NoteSign = () => (
+  <span className={SIGN}>
+    <StickyNote aria-hidden />
+  </span>
+);
 
 export function SignedTitle({name, transaction}: {name: string; transaction: Signed}) {
   const {note, tags, recurring} = transaction;
@@ -82,46 +88,50 @@ export function RowSigns({
   const [first, ...rest] = tags;
   const more = tagsAs === 'label' ? rest.length : tags.length;
   return (
-    <span className='flex h-lh min-w-0 flex-wrap overflow-hidden'>
-      <span className='flex max-w-full min-w-0 items-center'>
-        {children}
-        {(note || first) && (
-          <span
-            aria-hidden
-            className={cn('flex min-w-0 shrink-0 items-center gap-1.5', children && 'pl-1.75')}
-          >
-            {note && (
-              <Sign kind='note' says={<NoteText>{note}</NoteText>}>
-                <StickyNote />
-              </Sign>
-            )}
-            {first && (
-              <Sign kind='tags' says={<TagLabels tags={tags} />}>
-                {tagsAs === 'label' ? (
-                  <span className='flex max-w-row-tag min-w-0'>
-                    <TagLabel tag={first} size='row' />
-                  </span>
-                ) : (
-                  <Tag className={cn('text-(--tag)', TAG_COLOR_META[first.color].className)} />
-                )}
-                {rest.length > 0 && (
-                  <span className='text-tag-row tabular-nums'>
-                    {tagsAs === 'label' && '+'}
-                    {more}
-                  </span>
-                )}
-              </Sign>
-            )}
+    <span className="grid min-w-0 overflow-hidden *:col-start-1 *:row-start-1 before:col-start-1 before:row-start-1 before:content-['\00a0'/'']">
+      <span className='flex h-0 min-w-0 flex-wrap content-start'>
+        <span className='flex max-w-full min-w-0 flex-wrap items-center'>
+          {children && (
+            <span className='flex max-w-max min-w-0 flex-1 basis-14 items-center'>{children}</span>
+          )}
+          {(note || first) && (
+            <span
+              aria-hidden
+              className={cn('flex min-w-0 shrink-0 items-center gap-1.5', children && 'pl-1.75')}
+            >
+              {note && (
+                <Sign kind='note' says={<NoteText>{note}</NoteText>}>
+                  <StickyNote />
+                </Sign>
+              )}
+              {first && (
+                <Sign kind='tags' says={<TagLabels tags={tags} />}>
+                  {tagsAs === 'label' ? (
+                    <span className='flex max-w-row-tag min-w-0'>
+                      <TagLabel tag={first} size='row' />
+                    </span>
+                  ) : (
+                    <Tag className={cn('text-(--tag)', TAG_COLOR_META[first.color].className)} />
+                  )}
+                  {rest.length > 0 && (
+                    <span className='text-tag-row tabular-nums'>
+                      {tagsAs === 'label' && '+'}
+                      {more}
+                    </span>
+                  )}
+                </Sign>
+              )}
+            </span>
+          )}
+        </span>
+        {recurring && (
+          <span aria-hidden className={cn((children || note || first) && 'pl-1.5')}>
+            <Sign kind='recurring' says={RECURRING_SIGN}>
+              <Repeat />
+            </Sign>
           </span>
         )}
       </span>
-      {recurring && (
-        <span aria-hidden className={cn((children || note || first) && 'pl-1.5')}>
-          <Sign kind='recurring' says={RECURRING_SIGN}>
-            <Repeat />
-          </Sign>
-        </span>
-      )}
     </span>
   );
 }

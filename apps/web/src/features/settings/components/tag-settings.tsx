@@ -72,14 +72,7 @@ export function TagSettings() {
         />
       );
     if (!tags)
-      return (
-        <ListBones
-          label='Loading tags'
-          size={size}
-          empty={NO_TAGS}
-          row={<RowBone marked={false} />}
-        />
-      );
+      return <ListBones label='Loading tags' size={size} empty={NO_TAGS} row={<RowBone tag />} />;
     if (tags.length === 0)
       return <p className='py-3 text-body-small text-muted-foreground'>{NO_TAGS}</p>;
     return (

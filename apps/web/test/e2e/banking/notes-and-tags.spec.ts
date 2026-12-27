@@ -107,13 +107,17 @@ test.describe('notes and tags', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block'});
 
-  test('adds a note to a row on a phone, and the row says it has a note', async ({
+  test('adds a note to a row on a phone, and the row says it has a note, on Home too', async ({
     page,
     bankData,
   }) => {
     await addPayments(bankData);
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto('/transactions');
+    await page.goto('/');
+    const onHome = page.getByRole('main').getByRole('link', {name: /^Example Hotel/});
+    await expect(onHome).toHaveAccessibleName(/^(?!.*note:)/);
+    const pages = page.getByRole('navigation');
+    await pages.getByRole('link', {name: 'Transactions'}).click();
 
     await rowButton(page, 'Example Hotel').click();
     await saveNote(page, 'Two nights');
@@ -122,6 +126,8 @@ test.describe('notes and tags', () => {
     await expectAccessible(page);
     await details.close.click();
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/, note: Two nights /);
+    await pages.getByRole('link', {name: 'Home'}).click();
+    await expect(onHome).toHaveAccessibleName(/, note: Two nights /);
   });
 
   test.describe('on a computer', () => {

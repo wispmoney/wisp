@@ -145,6 +145,7 @@ type StoredState = {
 	hides: RecurringSeriesHide[];
 	cancellations: RecurringSeriesCancellation[];
 	unlinks: RecurringContinuationUnlink[];
+	countedIds: string[];
 };
 
 type Detection = {
@@ -612,12 +613,16 @@ export class RecurringSeriesService {
 	// apps/api/docs/recurring-detection.md, "When the stored result is reused": a list of transactions never waits for a detection.
 	async findRecurringAmong(accountId: Account['id'], transactionIds: readonly string[]): Promise<Set<string>> {
 		if (transactionIds.length === 0) return new Set();
+		const counted = this.candidateRows(accountId, this.bankTransactionRepository)
+			.select('"transaction"."id"')
+			.andWhere('"transaction"."id" IN (:...transactionIds)', {transactionIds});
 		const [stored] = await this.bankTransactionRepository.manager
 			.createQueryBuilder()
 			.select('"snapshot"."payload"', 'payload')
 			.addSelect(decisionsSql('recurring_series_hides'), 'hides')
 			.addSelect(decisionsSql('recurring_series_cancellations'), 'cancellations')
 			.addSelect(decisionsSql('recurring_continuation_unlinks'), 'unlinks')
+			.addSelect(`ARRAY(${counted.getQuery()})`, 'countedIds')
 			.from('accounts', 'account')
 			.innerJoin(
 				RecurringSnapshot,
@@ -626,9 +631,10 @@ export class RecurringSeriesService {
 				{rulesVersion: RECURRING_DETECTION_RULES_VERSION},
 			)
 			.where('account.id = :accountId', {accountId})
+			.setParameters(counted.getParameters())
 			.getRawMany<StoredState>();
 		if (!stored) return new Set();
-		const {hides, cancellations, unlinks} = stored;
+		const {hides, cancellations, unlinks, countedIds} = stored;
 		const {series, pairs, retail} = fromPayload(stored.payload);
 		const {detected} = linkContinuations(series, pairs, unlinks);
 		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
@@ -644,7 +650,7 @@ export class RecurringSeriesService {
 				.flatMap((decision) => decision.transactionIds)
 				.filter((id) => !hiddenIds.has(id)),
 		]);
-		return new Set(transactionIds.filter((id) => recurring.has(id)));
+		return new Set(countedIds.filter((id) => recurring.has(id)));
 	}
 
 	async findTransactionIds(accountId: Account['id'], seriesKey: string): Promise<string[]> {

@@ -240,9 +240,9 @@ test.describe('a merchant opened from its category on a phone', () => {
     await expect(details.all).toHaveText('All 12');
     const {rows} = details;
     await expect(rows.first()).toContainText('14 Oct');
-    await expect(rows.first()).toContainText('Pending');
+    await expect(rows.first()).toHaveAccessibleName(/, pending /);
     await expect(rows.nth(1)).toContainText('12 Oct');
-    await expect(rows.nth(1)).not.toContainText('Pending');
+    await expect(rows.nth(1)).toHaveAccessibleName(/^(?!.*pending)/);
     expect(listed.some((params) => params.get('filter[merchantGroup]') === merchant)).toBe(true);
     await expectNoHorizontalOverflow(page);
     expect(await isInScroller(rows.last())).toBe(false);

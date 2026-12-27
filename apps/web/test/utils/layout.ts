@@ -450,6 +450,13 @@ export const brokenAmounts = (scope: Page | Locator) =>
         // Browsers: a field's value scrolls inside it rather than wrapping.
         .filter((element) => !(element instanceof HTMLInputElement))
         .filter((element) => {
+          const sign = element.closest('[data-sign]');
+          const line = sign?.closest('.overflow-hidden');
+          return (
+            !line || sign!.getBoundingClientRect().top < line.getBoundingClientRect().bottom - 1
+          );
+        })
+        .filter((element) => {
           const range = document.createRange();
           range.selectNodeContents(element);
           // Browsers: text on more than one line has client rects one below the other.

@@ -315,7 +315,7 @@
   --color-row-selected: #f6e8ed;
   --color-row-selected-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-row-selected));
   --color-row-selected-press: color-mix(in srgb, var(--color-ink) 8%, var(--color-row-selected));
-  --color-label: color-mix(in srgb, var(--color-ink) 7%, var(--color-paper));
+  --color-label-ground: color-mix(in srgb, var(--color-ink) 7%, var(--color-paper));
   --color-day-lit: color-mix(in srgb, var(--color-ink) 6%, var(--color-surface));
   --color-bone: color-mix(in srgb, var(--color-ink-quiet) 14%, var(--color-paper));
   --color-spending: #c13360;
@@ -687,8 +687,8 @@
   --spacing-cells-row: max(
     var(--spacing-row),
     2 * var(--text-cell--line-height) * var(--text-cell) + --spacing(3),
-    var(--text-row--line-height) * var(--text-row) + var(--text-tag-row--line-height) +
-      --spacing(3.75)
+    var(--text-row--line-height) * var(--text-row) + var(--text-detail--line-height) *
+      var(--text-detail) + --spacing(3.75)
   );
   --spacing-sign: 1.08em;
   --spacing-mark: 39px;
@@ -2186,14 +2186,14 @@
     --hue-dark-transfer-in: #aca7c6;
     --hue-dark-transfer-out: #bbaea5;
 
-    --hue-tag-blue: #5182ea;
-    --hue-tag-orange: #d36224;
-    --hue-tag-teal: #259689;
+    --hue-tag-blue: #4e7ee2;
+    --hue-tag-orange: #d06023;
+    --hue-tag-teal: #249084;
     --hue-tag-pink: #d74e8c;
-    --hue-tag-green: #3d9939;
+    --hue-tag-green: #3a9237;
     --hue-tag-violet: #9d66df;
-    --hue-tag-amber: #ae7e03;
-    --hue-tag-sky: #1690c0;
+    --hue-tag-amber: #a87903;
+    --hue-tag-sky: #158ab8;
 
     --hue-dark-tag-blue: #6295fe;
     --hue-dark-tag-orange: #e67236;
@@ -2948,7 +2948,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-ribbon-rose: #ef86a3;
     --color-ribbon-glint: #ffe1e7;
     --color-row-selected: #241b20;
-    --color-label: color-mix(in srgb, var(--color-ink) 11%, var(--color-paper));
+    --color-label-ground: color-mix(in srgb, var(--color-ink) 11%, var(--color-paper));
     --color-spending: #ff93ad;
     --color-usual: #a1919c;
     --color-grid: #383136;

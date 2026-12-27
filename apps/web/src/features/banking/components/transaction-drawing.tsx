@@ -26,9 +26,11 @@ export function drawTransaction({
   second,
   dateBefore,
   dateInDetail,
+  name = resolveBankTransactionDisplayTitle(transaction),
   withoutRecurring = false,
 }: {
   transaction: BankTransaction;
+  name?: string;
   account: string | null;
   isAccountAwaited: boolean;
   second: SecondAmount | undefined;
@@ -36,7 +38,6 @@ export function drawTransaction({
   dateInDetail?: ReactNode;
   withoutRecurring?: boolean;
 }) {
-  const name = resolveBankTransactionDisplayTitle(transaction);
   const leftOut = transaction.leftOutOfTotals || transaction.bankAccountHidden;
   const amount = Number(transaction.amount);
   const shownAmount = signedAmount(amount, transaction.currency);

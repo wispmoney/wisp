@@ -211,7 +211,7 @@ describe('Recurring detection snapshot', () => {
 		}
 	});
 
-	it('says which rows of a page belong to a recurring payment with one read of the stored detection, whatever the page size, and never detects for it', async () => {
+	it('says which rows of a page belong to a recurring payment with one read of the stored detection, whatever the page size, leaves out what a detection wouldn\'t count, and never detects for it', async () => {
 		const owner = await createRecurringOwner([
 			...monthly('16', '-7.00', 'Example Cache Bill'),
 			...monthly('17', '-9.00', 'Example Storage Bill'),
@@ -230,7 +230,11 @@ describe('Recurring detection snapshot', () => {
 		}
 		const stored = await snapshots().findOneByOrFail({accountId: owner.id});
 		await bankingRepositories().transactionRows.update({id: owner.ids[0]}, {amount: '-8.00'});
-		expect(await owner.recurringRows()).toHaveLength(6);
+		const shown = await owner.recurringRows();
+		expect(shown).toHaveLength(6);
+		await bankingRepositories().transactionRows.update({id: shown[0]}, {ownTransferEvidence: 'IBAN'});
+		await bankingRepositories().transactionRows.update({id: shown[1]}, {leftOutOfTotals: true});
+		expect(await owner.recurringRows()).toEqual(shown.slice(2));
 		expect(await snapshots().findOneByOrFail({accountId: owner.id})).toEqual(stored);
 	});
 

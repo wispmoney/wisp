@@ -1,5 +1,5 @@
 import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts';
-import {FileQuestion, StickyNote} from 'lucide-react';
+import {Clock, FileQuestion} from 'lucide-react';
 import {useEffect, useState} from 'react';
 
 import {InlineAction} from '@/components/core/button';
@@ -16,14 +16,17 @@ import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-acco
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
+import {NoteSign} from '@/features/banking/components/row-signs';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
   formatBankTransactionType,
+  isPendingBankTransaction,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
+import {PENDING_SIGN} from '@/features/banking/utils/spoken-signs';
 import {categoryOf} from '@/features/banking/utils/transaction-lines';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
@@ -47,12 +50,6 @@ import {
 import type {Step} from './transaction-details';
 
 const FLASH_MS = 2400;
-
-const NoteMark = () => (
-  <span className='flex h-lh shrink-0 items-center text-ink-quiet'>
-    <StickyNote aria-hidden className='size-sign icon-stroke' />
-  </span>
-);
 
 function useFlash(text: string | null) {
   const [shown, setShown] = useState<string | null>(null);
@@ -153,9 +150,23 @@ export function DetailsStep({
             </span>
           }
           title={title}
-          caption={[formatBankTransactionDate(transaction.date), account]
-            .filter(Boolean)
-            .join(' · ')}
+          caption={
+            <>
+              {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
+              {isPendingBankTransaction(transaction) && (
+                <>
+                  {' · '}
+                  <span className='whitespace-nowrap'>
+                    <Clock
+                      aria-hidden
+                      className='mr-1 inline size-sign icon-stroke align-[-0.15em]'
+                    />
+                    {PENDING_SIGN}
+                  </span>
+                </>
+              )}
+            </>
+          }
           amount={
             <Figure
               size='figure'
@@ -208,7 +219,7 @@ export function DetailsStep({
             {...(transaction.note
               ? {
                   look: 'note' as const,
-                  mark: <NoteMark />,
+                  mark: <NoteSign />,
                   value: transaction.note,
                 }
               : {value: 'Add note'})}
