@@ -574,7 +574,7 @@ function ColorChoice({
         disabled={disabled}
         // Radix: a single ToggleGroup clears its value when the active item is clicked again.
         onValueChange={(next) => next && onChange(next as TagColor)}
-        className='w-full flex-nowrap gap-0 sm:-ml-1.5'
+        className='w-full flex-nowrap justify-start gap-0 sm:-ml-1.5'
       >
         {TAG_COLORS.map((color) => (
           <ToggleGroupItem
