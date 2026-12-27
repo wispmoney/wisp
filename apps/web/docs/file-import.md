@@ -67,10 +67,17 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Imports list.** In Settings › Your data (every import), and in an account's panel for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Its confirmation names the imported accounts going with it.
-- **Column preview.** The bank a layout is saved under is a `ResponsiveSelect` of the owner's own banks, then
-  **Other** with a "Bank name" input. A failed load of that list is a section `LoadErrorState` and
-  no notice (`quiet`), and Looks right stays disabled until it loads. With no guess from Wisp nothing is picked.
+- **Check the columns.** The bank a layout is saved under is a choice of the owner's own banks, then
+  **Other** with a "Bank name" input. The banks load while the columns are worked out. A failed load says so in the field's place and nowhere else, and Looks right waits until it loads.
+  With no guess from Wisp nothing is picked.
   **Not right** ignores a failed discard, since the proposal expires an hour after it is made.
+- **Change columns.** A step of its own, one Back from Check the columns. Its choices live in
+  `src/features/file-import/utils/columns-draft.ts`: a use belongs to one column, except a description, so choosing
+  it elsewhere takes it from the first. What is missing is said before anything is sent, with the button waiting;
+  a refusal by the API shows in the same place and keeps every choice. Only an expired proposal ends the step.
+  Choices not yet shown survive leaving, like what was typed in the other steps. The names, examples and the guessed
+  bank come from the proposal, since a correction does not answer them again.
+- **Dates from Excel.** A cell that holds a day count shows only the date it was read as, on both steps, as Excel does.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its
   statements named none; the panel's Bank picker changes it) and runs to its own last covered day.
   After 35 days a bank of only imported accounts shows a warning and asks for a newer file; beside sync
