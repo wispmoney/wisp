@@ -13,6 +13,8 @@ import {API_URL, APP_ORIGIN_HEADERS, expect, merchantPanel, test} from '../../fi
 import {failLaterPages, holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {
+  atLargeText,
+  atUsualText,
   boxOf,
   expectLoaded,
   layoutShifts,
@@ -455,6 +457,46 @@ test('on a phone, merchants that load after all leave the transactions where the
   await merchants.getByRole('button', {name: 'Try again'}).click();
   await expect(merchants.getByRole('listitem')).toHaveCount(6);
   expect(await roomAbove()).toBeCloseTo(before, 0);
+});
+
+test('a payment on a category’s page shows its note and tags at the height of one without, with one account too', async ({
+  page,
+  bankData,
+}) => {
+  const DELI = 'Example Deli and Bakery by the Old Harbour';
+  await bankData(
+    withRows(cashFlowBankData(), paid('2026-09-15', '-8.00', 'Example Bakery', 'GROCERIES'), {
+      ...paid('2026-09-15', '-9.00', DELI, 'GROCERIES'),
+      note: 'Shared dinner',
+      tags: [
+        {name: 'Garden party', color: 'blue'},
+        {name: 'Shared', color: 'orange'},
+      ],
+    }),
+  );
+  await page.clock.setFixedTime(HOME_NOW);
+  const rows = page.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
+  const signed = rows.filter({hasText: DELI}).first();
+  const plain = rows.filter({hasText: 'Example Bakery'}).first();
+  for (const [width, tags] of [
+    [1440, /^Garden party\+1/],
+    [1000, /^Garden party\+1/],
+    [390, '2'],
+    [320, '2'],
+  ] as const) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto(GROCERIES);
+    await expect(signed.getByRole('link')).toHaveAccessibleName(
+      /^Example Deli and Bakery by the Old Harbour.*, note: Shared dinner, tagged Garden party, Shared /,
+    );
+    for (const at of [atUsualText, atLargeText])
+      await at(page, async () => {
+        const shown = signed.locator('[data-sign]').filter({visible: true});
+        await expect(shown).toHaveText(['', tags]);
+        const {height} = await boxOf(plain);
+        expect((await boxOf(signed)).height, `${width}px`).toBeCloseTo(height, 1);
+      });
+  }
 });
 
 test('with months from the 25th a period reads the same here and on Trends, and a day chosen elsewhere reaches the next period with its months', async ({

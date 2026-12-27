@@ -27,7 +27,7 @@ type SpendingRowProps = {
   link: Pick<LinkProps, 'to' | 'params' | 'search'>;
   opener: string;
   onClick: (event: MouseEvent) => void;
-  mark: ReactNode;
+  mark?: ReactNode;
   label: ReactNode;
   detail?: ReactNode;
   keepsDetail?: boolean;

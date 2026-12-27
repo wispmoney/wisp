@@ -85,14 +85,15 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, as in Filters, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, a crosshair on charts read by moving, an arrow on anything off or busy.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
-- Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are plain ink.
+- Editable values in details are Mulberry with a faint underline, and the whole row is the button. Tags and a note have none. Facts are plain ink.
 
 ## Marks
 
 A round mark starts a row and only decorates. One shared part draws each kind.
 
 - **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize.
-- **A category or a tag by itself** (`CategoryMark`, `TagMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle. A tag is a dot only inside a small label or beside running text.
+- **A category by itself** (`CategoryMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle.
+- **A tag** is a small neutral label, its name after a dot in its colour, the same everywhere (`TagLabel`). Without room for a name, a tag icon in the first tag's colour stands for it, with their number from two on.
 - **An account** has its bank's logo, or the bank's initials.
 
 ## Transactions
@@ -100,6 +101,10 @@ A round mark starts a row and only decorates. One shared part draws each kind.
 A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row, like a category page's category.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line; only that row grows.
+- A row's signs never add a line or push the category away (`RowSigns`). A clock right after the name means pending and always stays. With columns, note, first tag by name, "+2" and recurring sign stand by the name; elsewhere after the category, tags as icon and count.
+- Without room the recurring sign goes first, then the tag's name (ellipsis, then icon and count), then the account. No sign is cut.
+- A sign can't be pressed. It says what it is under the pointer, on keyboard focus and in the row's name; on a phone the details do.
+- Own transfers and currency exchanges have one row in their details, Type, and In totals only when left out or on a hidden account.
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview, as on Home, ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
