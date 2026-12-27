@@ -51,7 +51,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
 - **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, coming near the top, changing page or keyboard focus in the dock restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. Distances: `src/components/shell/use-shrink-while-scrolling.ts`.
 - **The highlight slides** to the open page's tab, from where it is if pressed midway; from a page without a tab, at once.
-- **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction fills it and leaves the list where it was.
+- **Desktop:** the same names along the top, plus Accounts, with a panel beside the content. Opening a transaction or merchant fills it; the list keeps its place.
 - The profile button opens Settings.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 

@@ -1,10 +1,19 @@
 import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
-import {type ComponentProps, useEffect, useEffectEvent, useLayoutEffect, useState} from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import {createPortal} from 'react-dom';
 
 import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SideColumn} from '@/components/core/page-columns';
+import {SidePlace} from '@/components/core/side-place';
 import {useWide} from '@/components/core/use-wide';
 import {BandMessage} from '@/components/shared/band-message';
 import {LoadingTogether} from '@/components/shared/list-section';
@@ -41,7 +50,6 @@ import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {Breakdown} from './breakdown';
 import {ComparisonChoice, ComparisonRoom} from './comparison-choice';
 import {EveryTransaction} from './every-transaction';
-import {MerchantColumn} from './merchant-details';
 
 const PART = 'spending';
 
@@ -55,7 +63,7 @@ type SpendingReportProps = {
   search: TrendsSearch;
   categories: ReturnType<typeof useCategories>;
   onChange: (next: Partial<TrendsSearch>) => void;
-  onMerchantClose: () => void;
+  merchantRef: Ref<HTMLDivElement>;
 };
 
 export function SpendingReport({
@@ -68,7 +76,7 @@ export function SpendingReport({
   search,
   categories,
   onChange,
-  onMerchantClose,
+  merchantRef,
 }: SpendingReportProps) {
   const wide = useWide();
   const {accounts} = choice;
@@ -160,11 +168,23 @@ export function SpendingReport({
       names={notes.names}
     />
   );
+  const isMerchantOpen = search.merchant !== undefined;
+  const beside = (list?: ReactNode) =>
+    wide &&
+    columns &&
+    (list || isMerchantOpen) &&
+    createPortal(
+      <SideColumn label={list ? sectionName : undefined}>
+        <SidePlace list={list} panel={{ref: merchantRef, isOpen: isMerchantOpen}} />
+      </SideColumn>,
+      columns,
+    );
   if (missing)
     return (
       <>
         {notesAbove}
         <BandMessage title={missing.title}>{missing.detail}</BandMessage>
+        {beside()}
       </>
     );
 
@@ -244,18 +264,7 @@ export function SpendingReport({
             breakdown
           ))}
       </div>
-      {wide &&
-        columns &&
-        createPortal(
-          <SideColumn label={search.merchant ? 'Merchant' : sectionName}>
-            {search.merchant ? (
-              <MerchantColumn id={search.merchant} onClose={onMerchantClose} />
-            ) : (
-              breakdown
-            )}
-          </SideColumn>,
-          columns,
-        )}
+      {beside(breakdown)}
     </>
   );
 }

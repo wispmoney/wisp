@@ -1,7 +1,7 @@
 import {Link, type LinkProps, useNavigate, useRouter} from '@tanstack/react-router';
 import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
 import {FileQuestion} from 'lucide-react';
-import {type ReactNode, useEffect, useRef, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {Figure as CoreFigure} from '@/components/core/figure';
 import {PageColumns} from '@/components/core/page-columns';
@@ -58,7 +58,7 @@ import {TrendsGate} from './trends-gate';
 
 const TOP = 6;
 
-const merchantRow = (id: string | undefined) =>
+const merchantRow = (id: string) =>
   document.querySelector<HTMLElement>(`main [data-merchant-row='${id}']`);
 
 export function CategoryPage({category, search}: {category: string; search: TrendsSubPageSearch}) {
@@ -133,10 +133,6 @@ function CategoryReport({
   const router = useRouter();
   const wide = useWide();
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const lastMerchant = useRef(search.merchant);
-  useEffect(() => {
-    if (search.merchant) lastMerchant.current = search.merchant;
-  }, [search.merchant]);
   const closeMerchant = () => {
     holdPageScroll();
     if (router.history.location.state.merchantOpened) return router.history.back();
@@ -306,7 +302,7 @@ function CategoryReport({
       <MerchantLayer
         id={search.merchant}
         panel={host}
-        opener={() => merchantRow(lastMerchant.current)}
+        openerOf={merchantRow}
         onClose={closeMerchant}
       />
     </div>

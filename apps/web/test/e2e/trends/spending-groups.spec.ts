@@ -216,7 +216,7 @@ test('a merchant’s details scroll in the panel while the chart beside them sta
   await expect(transactions).toBeVisible();
   const {chart} = spent(page);
   const chartBefore = await boxOf(chart);
-  await details.getByRole('group', {name: 'Merchant details'}).hover();
+  await details.getByRole('group', {name: 'Merchant', exact: true}).hover();
   await page.mouse.wheel(0, 2000);
   await expect(transactions).toBeInViewport({ratio: 0.5});
   expect(await boxOf(chart)).toEqual(chartBefore);
@@ -236,14 +236,9 @@ for (const {width, height} of [
     await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
     const details = page.getByRole('complementary', {name: 'Merchant', exact: true});
     await expect(details.getByRole('region', {name: 'Transactions'})).toBeVisible();
-    const close = details.getByRole('button', {name: 'Close merchant'});
-    const [button, panel] = [
-      await boxOf(close),
-      await boxOf(details.getByRole('group', {name: 'Merchant details'})),
-    ];
-    const OUTLINE = 4;
-    expect(button.y - OUTLINE).toBeGreaterThanOrEqual(panel.y);
-    expect(button.x + button.width + OUTLINE).toBeLessThanOrEqual(panel.x + panel.width);
+    const close = details.getByRole('button', {name: 'Close'});
+    await expect(close).toBeInViewport({ratio: 1});
+    const button = await boxOf(close);
     await page.mouse.click(button.x + button.width / 2, button.y + 1);
     await expect(details).toHaveCount(0);
   });
@@ -296,7 +291,7 @@ test('Close keeps the day picked beside a merchant’s details, and Back brings 
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(label).toHaveText('Spent, to 30 Oct');
-  await details.getByRole('button', {name: 'Close merchant'}).click();
+  await details.getByRole('button', {name: 'Close'}).click();
   await expect(details).toHaveCount(0);
   await expect(first).toBeFocused();
   await expect(label).toHaveText('Spent, to 30 Oct');
@@ -320,16 +315,16 @@ test('a merchant’s details leave as much room below as above, also with larger
   await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
   const details = merchantDetails(page);
   await expect(details.getByRole('region', {name: 'Transactions'})).toBeVisible();
-  const room = async () => {
-    const [around, panel] = [
-      await boxOf(details),
-      await boxOf(details.getByRole('group', {name: 'Merchant details'})),
-    ];
-    const above = await details.evaluate((aside) => parseFloat(getComputedStyle(aside).top));
-    return panel.y + panel.height - around.y + 2 * above;
+  await expectLoaded(details);
+  const gaps = async () => {
+    await spent(page).chart.hover();
+    await page.mouse.wheel(0, 2000);
+    await pageScrollSettled(page);
+    const [view, panel] = [await boxOf(pageScroller(page)), await boxOf(details)];
+    return [panel.y - view.y, view.y + view.height - panel.y - panel.height].map(Math.round);
   };
-  const usual = await room();
-  await atLargeText(page, async () => expect(await room()).toBeCloseTo(usual, 0));
+  expect(await gaps()).toEqual([24, 24]);
+  await atLargeText(page, async () => expect(await gaps()).toEqual([24, 24]));
 });
 
 const rowsBeside = (page: Page, by: string) => page.getByRole('group', {name: `Spending by ${by}`});
@@ -364,7 +359,7 @@ test('by keyboard every tab and row of a breakdown higher than the window is who
   expect(await cutBy(pageScroller(page), 0), 'the last row, in the window').toBe(0);
 });
 
-test('by keyboard the last button of a merchant’s details is whole with its outline', async ({
+test('by keyboard the last transaction of a merchant’s details is whole with its outline', async ({
   page,
   bankData,
 }) => {
@@ -372,10 +367,10 @@ test('by keyboard the last button of a merchant’s details is whole with its ou
   await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01&by=merchant');
   await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
   const details = merchantDetails(page);
-  const more = details.getByRole('button', {name: 'Load more'});
-  await expect(more).toBeVisible();
-  await more.focus();
-  expect(await cutBy(details.getByRole('group', {name: 'Merchant details'}), 4)).toBe(0);
+  const last = details.getByRole('region', {name: 'Transactions'}).getByRole('link').last();
+  await expectLoaded(details);
+  await last.focus();
+  expect(await cutBy(details.getByRole('group', {name: 'Merchant', exact: true}), 4)).toBe(0);
 });
 
 async function openGrownList(page: Page) {
@@ -436,7 +431,7 @@ test('a merchant opened while a slow next page loads closes onto the grown list 
     await list.first().getByRole('link').click();
     const details = merchantDetails(page);
     await expect(details).toBeVisible();
-    await details.getByRole('button', {name: 'Close merchant'}).click();
+    await details.getByRole('button', {name: 'Close'}).click();
     await expect(details).toHaveCount(0);
     await expect(list).toHaveCount(GROWN_ROWS);
   } finally {
@@ -531,7 +526,7 @@ test('Close keeps the place in the grown list, also with another day picked mean
   await expect(details).toBeVisible();
   await spent(page).chart.press('ArrowLeft');
   await expect(page).toHaveURL(/day=2026-10-30/);
-  await details.getByRole('button', {name: 'Close merchant'}).click();
+  await details.getByRole('button', {name: 'Close'}).click();
   await expect(row).toBeFocused();
   await expect(spent(page).label).toHaveText('Spent, to 30 Oct');
   expect(await scrollTop(rowsBeside(page, 'merchant'))).toBe(before);

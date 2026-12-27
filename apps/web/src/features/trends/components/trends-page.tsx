@@ -1,11 +1,12 @@
 import {useNavigate, useRouter} from '@tanstack/react-router';
-import {useState} from 'react';
+import {type Ref, useState} from 'react';
 
 import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {periodSearch} from '@/features/banking/utils/shown-period';
+import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {keptGrownList} from '@/hooks/use-grown-list';
 import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -20,16 +21,21 @@ import {usePrefetchReport} from '../api/use-prefetch-report';
 import type {TrendsSearch} from '../types/trends-search';
 import {periodOnTab, tabSearch} from '../utils/trends-links';
 import {CashFlowReport} from './cash-flow-report';
-import {MerchantSheet} from './merchant-details';
 import {SpendingReport} from './spending-report';
 import {TrendsGate} from './trends-gate';
 import {TrendsHeader, TrendsTitle} from './trends-header';
+
+const merchantRow = (id: string) =>
+  document.querySelector<HTMLElement>(
+    `[data-opener-part='breakdown'] [data-report-opener='${CSS.escape(id)}']`,
+  );
 
 export function TrendsPage({search}: {search: TrendsSearch}) {
   const navigate = useNavigate({from: '/trends/'});
   const router = useRouter();
   const shown = useShownEntry();
   const isNextLoading = useIsNextLoading();
+  const [merchantPlace, setMerchantPlace] = useState<HTMLElement | null>(null);
   const change = (next: Partial<TrendsSearch>, {replace = false} = {}) =>
     void navigate({
       replace,
@@ -59,10 +65,12 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
   return (
     <PageFrame className='mb-6'>
       <TrendsGate title={<TrendsTitle />}>
-        <TrendsReport search={search} onChange={change} onMerchantClose={closeMerchant} />
+        <TrendsReport search={search} onChange={change} merchantRef={setMerchantPlace} />
       </TrendsGate>
-      <MerchantSheet
+      <MerchantLayer
         id={search.tab === 'cash' ? undefined : search.merchant}
+        panel={merchantPlace}
+        openerOf={merchantRow}
         onClose={closeMerchant}
       />
     </PageFrame>
@@ -72,11 +80,11 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
 function TrendsReport({
   search,
   onChange,
-  onMerchantClose,
+  merchantRef,
 }: {
   search: TrendsSearch;
   onChange: (next: Partial<TrendsSearch>) => void;
-  onMerchantClose: () => void;
+  merchantRef: Ref<HTMLDivElement>;
 }) {
   const today = useLocalDate();
   const ownStartDay = useMonthStartDay();
@@ -134,7 +142,7 @@ function TrendsReport({
               ) : (
                 <SpendingReport
                   {...{columns, room, today, startDay, period, choice, search, categories}}
-                  {...{onChange, onMerchantClose}}
+                  {...{onChange, merchantRef}}
                 />
               )}
             </div>

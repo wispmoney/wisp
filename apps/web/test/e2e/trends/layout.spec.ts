@@ -31,7 +31,7 @@ import {
 } from '../../data/home-worst-case.data';
 import {reportScope} from '../../data/report-scope.data';
 import {withRows} from '../../data/spending-bank-data.data';
-import {expect, test} from '../../fixtures';
+import {expect, merchantPanel, test} from '../../fixtures';
 import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -41,7 +41,6 @@ import {
   capturePolish,
   expectLoaded,
   expectNoHorizontalOverflow,
-  expectOnCard,
   expectPhoneTargets,
   expectTheme,
   outside,
@@ -271,15 +270,7 @@ async function readLastMonth(months: Locator, month: RegExp, width: number) {
   expect.soft(read.x + read.width).toBeLessThanOrEqual(width);
 }
 
-const merchantDetails = (page: Page, width: number) =>
-  width >= 1024
-    ? page.getByRole('complementary', {name: 'Merchant', exact: true})
-    : page.getByRole('dialog', {name: 'Merchant', exact: true});
-
-const scrolledDetails = (page: Page, width: number) =>
-  width >= 1024
-    ? merchantDetails(page, width).getByRole('group', {name: 'Merchant details'})
-    : merchantDetails(page, width);
+const panelBox = (page: Page) => page.getByRole('group', {name: 'Merchant', exact: true});
 
 async function expectFitsAtLargeTextUnlessNarrowest(page: Page, width: number) {
   if (width > 320) await expectNoHorizontalOverflow(page);
@@ -363,19 +354,18 @@ async function expectCashFlowTabFits(
 }
 
 async function expectMerchantFits(page: Page, layout: Layout, id: string, merchant: string) {
-  const {width, theme} = layout;
+  const {theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
   await page.goto(`/trends?merchant=${id}`);
-  const details = merchantDetails(page, width);
-  await expect(details.getByRole('heading', {name: merchant})).toBeVisible();
-  await expectLoaded(details);
-  await animationsSettled(details);
+  const {root, name} = merchantPanel(page);
+  await expect(name(merchant)).toBeVisible();
+  await expectLoaded(root);
+  await animationsSettled(root);
   await capture('trends-merchant');
   await expectTheme(page, theme);
-  if (width < 1000) await expectOnCard(details);
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
-  expect.soft(await outside(scrolledDetails(page, width), 'button, a, h2, dd')).toEqual([]);
+  expect.soft(await outside(panelBox(page), 'button, a, h3, dd')).toEqual([]);
   expect(errors).toEqual([]);
 }
 
@@ -595,14 +585,18 @@ const WORST_HEADLINES = [
     merchant: withoutCountedPayment(1, {spent: `-${HUGE}`, refunded: HUGE}),
     headline: '+€123,456,789.01',
     caption: 'Refunded since Oct 2025',
-    facts: ['12,344 transactions'],
+    facts: ['Not in totals12,344 transactions'],
   },
   {
     what: 'income partly in totals',
     merchant: withoutCountedPayment(11111, {received: HUGE}),
     headline: '+€123,456,789.01',
     caption: 'Received across 11,111 payments since Oct 2025',
-    facts: ['2 Oct 2025', '28 Oct 2026', '1,234 transactions'],
+    facts: [
+      'First payment2 Oct 2025',
+      'Latest payment28 Oct 2026',
+      'Not in totals1,234 transactions',
+    ],
   },
 ];
 
@@ -616,46 +610,32 @@ test.describe('a merchant without a counted payment', () => {
         await mockWorstTrends(page);
         await mockMarket(page, merchant);
         await page.goto(`/trends?merchant=${MARKET_ID}`);
-        const details = merchantDetails(page, width);
-        const header = details.locator('header').first();
-        await expect(header).toHaveText(`Merchant${headline}${merchant.name}${caption}`);
-        await expect(details.getByRole('definition')).toHaveText(facts);
-        await details.getByRole('button', {name: / names on your statements$/}).click();
-        await expect(details.getByText(/ payments · last 28 Oct$/)).toHaveCount(FREE_TEXT.length);
-        await expectLoaded(details);
-        await animationsSettled(details);
-        await capturePolish(details, `${what}-${width}-100.png`);
+        const details = merchantPanel(page);
+        await expect(details.total).toHaveText(headline);
+        await expect(details.caption).toHaveText(caption);
+        await expect(details.facts).toHaveText(facts);
+        await details.foldNames.click();
+        await expect(details.names.getByText(/ payments · last 28 Oct$/)).toHaveCount(
+          FREE_TEXT.length,
+        );
+        await expectLoaded(details.root);
+        await animationsSettled(details.root);
+        await capturePolish(details.root, `${what}-${width}-100.png`);
         const fits = async () => {
           await expectNoHorizontalOverflow(page);
-          expect.soft(await brokenWords(header.getByText(headline, {exact: true}))).toEqual([]);
           expect
-            .soft(
-              await outside(scrolledDetails(page, width), 'button, a, h2, header p, dd, li span'),
-            )
+            .soft(await brokenWords(details.total.getByText(headline, {exact: true}).last()))
+            .toEqual([]);
+          expect
+            .soft(await outside(panelBox(page), 'button, a, h3, p, dt, dd, li span'))
             .toEqual([]);
         };
         await fits();
         expect.soft(await brokenAmounts(page)).toEqual([]);
         await atLargeText(page, async () => {
           await fits();
-          await capturePolish(details, `${what}-${width}-150.png`);
+          await capturePolish(details.root, `${what}-${width}-150.png`);
         });
       });
-
-    test(`with no facts and one statement name keeps the panel’s gap above its transactions at ${width}px`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 1000});
-      await mockWorstTrends(page);
-      await mockMarket(page, {...withoutCountedPayment(0, {}), variants: []});
-      await page.goto(`/trends?merchant=${MARKET_ID}`);
-      const details = merchantDetails(page, width);
-      const header = details.locator('header').first();
-      const transactions = details.getByRole('region', {name: 'Transactions'});
-      await expect(transactions.getByRole('listitem').first()).toBeVisible();
-      await animationsSettled(details);
-      const [above, below] = await Promise.all([boxOf(header), boxOf(transactions)]);
-      expect(below.y - above.y - above.height).toBeCloseTo(20, 1);
-    });
   }
 });

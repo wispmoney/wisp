@@ -475,7 +475,8 @@ function Panel({
     const escape = (event: globalThis.KeyboardEvent) => {
       const layer = (event.target as Element).closest?.('[data-layer]');
       const fromOtherLayer = layer && layer.getAttribute('data-layer') !== 'panel';
-      if (event.key !== 'Escape' || event.defaultPrevented || fromOtherLayer) return;
+      if (event.key !== 'Escape' || event.repeat || event.defaultPrevented || fromOtherLayer)
+        return;
       if (openPanels[openPanels.length - 1] !== self) return;
       event.preventDefault();
       latestOnEscape.current();

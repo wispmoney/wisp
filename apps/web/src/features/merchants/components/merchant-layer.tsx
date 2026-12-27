@@ -8,12 +8,13 @@ import {useMerchantPlace} from '../hooks/use-merchant-place';
 import type {MerchantInterval} from '../utils/merchant-periods';
 import {MerchantDetails} from './merchant-details';
 
-type MerchantLayerProps = Pick<LayerProps, 'opener' | 'onClose'> & {
+type MerchantLayerProps = Pick<LayerProps, 'onClose'> & {
   id: string | undefined;
   panel: HTMLElement | null;
+  openerOf: (id: string) => HTMLElement | null;
 };
 
-export function MerchantLayer({id, panel, opener, onClose}: MerchantLayerProps) {
+export function MerchantLayer({id, panel, openerOf, onClose}: MerchantLayerProps) {
   const router = useRouter();
   const isReturn = useMerchantPlace(id) !== undefined;
   const [last, setLast] = useState({
@@ -34,7 +35,8 @@ export function MerchantLayer({id, panel, opener, onClose}: MerchantLayerProps) 
   }
   const [table, setTable] = useState<{visit: number; interval: MerchantInterval}>();
   const shownTable = table?.visit === last.visit ? table : undefined;
-  if (last.id === undefined) return null;
+  const merchant = last.id;
+  if (merchant === undefined) return null;
   return (
     <Layer
       open={open}
@@ -42,13 +44,13 @@ export function MerchantLayer({id, panel, opener, onClose}: MerchantLayerProps) 
       title={shownTable ? PERIODS[shownTable.interval].title : 'Merchant'}
       panel={panel}
       tall
-      opener={opener}
+      opener={() => openerOf(merchant)}
       onClose={onClose}
       onBack={shownTable && (() => setTable(undefined))}
     >
       <MerchantDetails
         key={last.visit}
-        id={last.id}
+        id={merchant}
         isTable={shownTable !== undefined}
         onTable={(interval) => setTable({visit: last.visit, interval})}
       />
