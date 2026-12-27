@@ -170,7 +170,7 @@ test('on a narrow phone with large text the months chart in History names its fi
   await expect(months.getByRole('row').last()).toContainText('25 Oct – 24 Nov so far');
   const labels = page
     .getByRole('img', {name: /per month, /})
-    .locator('.recharts-xAxis .recharts-cartesian-axis-tick-value');
+    .locator('.recharts-xAxis-tick-labels text');
   await expect(labels).toHaveText(['25 Nov 2025', '25 Oct 2026']);
   for (const label of await labels.all()) {
     const {x, width} = await boxOf(label);
