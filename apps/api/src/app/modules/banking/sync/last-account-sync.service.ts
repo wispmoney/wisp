@@ -22,6 +22,7 @@ export type SyncedPeriod = PeriodDays & {balances: PeriodBalance[]};
 export type SyncedAccount = Pick<BankAccount, 'id' | 'currency' | 'currentBalanceType'> & {
 	coveredFrom: string | null;
 	removedBankPeriods: unknown;
+	firstSynced?: string | null;
 };
 
 type AccountBefore = {ownerId: Account['id']; bankAccountId: BankAccount['id']; day: string};
@@ -53,7 +54,7 @@ export class LastAccountSyncService {
 	async findEarlierPeriods(
 		manager: EntityManager,
 		ownerId: Account['id'],
-		{id: bankAccountId, currency, currentBalanceType, coveredFrom, removedBankPeriods}: SyncedAccount,
+		{id: bankAccountId, currency, currentBalanceType, coveredFrom, removedBankPeriods, firstSynced}: SyncedAccount,
 	): Promise<SyncedPeriod[]> {
 		const kept = readRemovedBankPeriods(removedBankPeriods).map(({from, through, balance}) => ({
 			from,
@@ -68,6 +69,7 @@ export class LastAccountSyncService {
 			coveredFrom,
 			kept,
 			through: sync.through,
+			firstSynced,
 		});
 		return days ? [...kept, {...days, balances: periodBalances(sync, {currency, currentBalanceType})}] : kept;
 	}
@@ -98,13 +100,23 @@ export class LastAccountSyncService {
 			coveredFrom,
 			kept,
 			through,
-		}: {bankAccountId: BankAccount['id']; coveredFrom: string; kept: readonly PeriodDays[]; through: string},
+			firstSynced,
+		}: {
+			bankAccountId: BankAccount['id'];
+			coveredFrom: string;
+			kept: readonly PeriodDays[];
+			through: string;
+			firstSynced?: string | null;
+		},
 	): Promise<PeriodDays | null> {
 		const keptThrough = kept
 			.filter(({from}) => from < coveredFrom)
 			.reduce<string | null>((last, period) => laterDate(last ?? period.through, period.through), null);
 		if (keptThrough && through <= keptThrough) return null;
-		const firstPayment = await this.findFirstPayment(manager, {ownerId, bankAccountId, after: keptThrough});
+		const firstPayment =
+			keptThrough === null && firstSynced !== undefined
+				? firstSynced
+				: await this.findFirstPayment(manager, {ownerId, bankAccountId, after: keptThrough});
 		return {from: earlierDate(firstPayment ?? through, through), through};
 	}
 

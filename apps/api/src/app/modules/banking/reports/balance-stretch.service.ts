@@ -28,6 +28,7 @@ type ReportedAccount = Pick<
 	coveredFrom: string | null;
 	coveredThrough: string | null;
 	removedBankPeriods: unknown;
+	firstSynced: string | null;
 };
 
 const NO_LAST_DAY = '9999-12-31';
@@ -92,6 +93,11 @@ export class BalanceStretchService {
 			.addSelect(`to_char(bank_account.syncCoveredFrom, 'YYYY-MM-DD')`, 'coveredFrom')
 			.addSelect(`to_char(bank_account.syncCoveredThrough, 'YYYY-MM-DD')`, 'coveredThrough')
 			.addSelect('bank_account.removedBankPeriods', 'removedBankPeriods')
+			.addSelect(
+				`(SELECT to_char(MIN(row."bookingDate"), 'YYYY-MM-DD') FROM "bank_transactions" row
+				WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS NULL)`,
+				'firstSynced',
+			)
 			.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId})
 			.andWhere('bank_account.currentBalanceAmount IS NOT NULL')
 			.getRawMany<ReportedAccount>();
