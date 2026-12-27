@@ -30,6 +30,7 @@ export function useUndoBulkEdit() {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({
     mutationKey: UNDO_BULK_EDIT,
+    meta: {savesChange: true},
     mutationFn: ({undoId, refresh}: UndoableBulkEdit) =>
       writeTransactions(queryClient, {
         kind: 'undo',

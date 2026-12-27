@@ -28,6 +28,7 @@ export function useCreatePersonalAccessToken(onCreated: (token: string) => void)
   ]);
   return useMutation({
     ...writes,
+    meta: {savesChange: true},
     mutationFn: handOverOutsideCache(
       (dto: PersonalAccessTokenCreateRequest) =>
         api.post<CreatedPersonalAccessToken>(RESOURCE, dto, {
@@ -51,6 +52,7 @@ export function useRevokePersonalAccessToken() {
   });
   return useMutation({
     ...writes,
+    meta: {savesChange: true},
     mutationFn: async (id: string) => {
       await api.delete(`${RESOURCE}/${id}`);
     },

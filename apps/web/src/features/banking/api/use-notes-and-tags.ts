@@ -97,6 +97,7 @@ export const useUpdateNote = () => {
     HttpError,
     BankTransactionNoteUpdate & {id: BankTransaction['id']}
   >({
+    meta: {savesChange: true},
     mutationFn: ({id, note}) =>
       writeTransactions(queryClient, {
         kind: 'note',
@@ -119,6 +120,7 @@ export const useUpdateTransactionTags = () => {
     HttpError,
     BankTransactionTagsUpdate & {id: BankTransaction['id']}
   >({
+    meta: {savesChange: true},
     mutationFn: ({id, tagIds}) =>
       writeTransactions(queryClient, {
         kind: 'tags',
@@ -150,10 +152,14 @@ export function tagSaveFailure(error: unknown, otherFailure: string): string | n
   return wasToasted(error) ? null : otherFailure;
 }
 
-export const useCreateTag = ({failsInPlace}: {failsInPlace?: boolean} = {}) => {
+export const useCreateTag = ({
+  failsInPlace,
+  savesChange,
+}: {failsInPlace?: boolean; savesChange?: boolean} = {}) => {
   const writes = useWritesTo<Tag, TagSaveRequest>([{queryKey: tagQueryKeys.all}], {waits: true});
   const {mutateAsync, isPending} = useMutation({
     ...writes,
+    meta: {savesChange},
     mutationFn: (body: TagSaveRequest) => api.post<Tag>('/tags', body, {failsInPlace}),
   });
   return {createTag: mutateAsync, isPending};
@@ -184,6 +190,7 @@ export const useUpdateTag = () => {
   const {mutateAsync} = useMutation({
     ...writes,
     mutationKey: UPDATE_TAG_KEY,
+    meta: {savesChange: true},
     mutationFn: ({id, ...body}: TagUpdateRequest & {id: Tag['id']}) =>
       writeTransactions(queryClient, {
         kind: 'tags',
@@ -208,6 +215,7 @@ export const useMergeTag = () => {
   const {mutateAsync} = useMutation({
     ...writes,
     mutationKey: MERGE_TAG_KEY,
+    meta: {savesChange: true},
     mutationFn: async ({id, into}: {id: Tag['id']; into: TagWithCount}) => {
       if (unconfirmed) {
         const tags = await readTags({failsInPlace: true}).catch(asUnsent);
@@ -241,6 +249,7 @@ export const useDeleteTag = () => {
   const {mutateAsync} = useMutation({
     ...writes,
     mutationKey: DELETE_TAG_KEY,
+    meta: {savesChange: true},
     mutationFn: (id: Tag['id']) =>
       writeTransactions(queryClient, {
         kind: 'tags',

@@ -1,44 +1,21 @@
-import {PropertyRow} from '@/components/shared/property-list';
-import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
+import {PictureChoice, type PictureOption} from '@/components/core/picture-choice';
+import {PropertyGroup} from '@/components/core/property-row';
 import {useTheme} from '@/hooks/use-theme';
-import {Theme} from '@/providers/theme-context';
-import {cn} from '@/utils/cn';
+import type {Theme} from '@/providers/theme-context';
 
-const OPTIONS: {value: Theme; label: string; swatch: string}[] = [
-  {value: 'light', label: 'Light', swatch: 'bg-(--swatch-light)'},
-  {value: 'dark', label: 'Dark', swatch: 'bg-(--swatch-dark)'},
-  {
-    value: 'system',
-    label: 'System',
-    swatch: 'swatch-system',
-  },
+import {ThemePicture} from './theme-picture';
+
+const OPTIONS: PictureOption<Theme>[] = [
+  {value: 'light', label: 'Light', picture: <ThemePicture theme='light' />},
+  {value: 'dark', label: 'Dark', picture: <ThemePicture theme='dark' />},
+  {value: 'system', label: 'System', picture: <ThemePicture theme='system' />},
 ];
 
 export function ThemeSwitcher() {
   const {theme, setTheme} = useTheme();
-
   return (
-    <PropertyRow label='Theme' stackOnPhone>
-      <ToggleGroup
-        type='single'
-        variant='segment'
-        size='segment'
-        aria-label='Theme'
-        value={theme}
-        // Radix: a single ToggleGroup clears its value when the active item is clicked again.
-        onValueChange={(value) => value && setTheme(value as Theme)}
-        className='w-fit flex-wrap justify-start'
-      >
-        {OPTIONS.map(({value, label, swatch}) => (
-          <ToggleGroupItem key={value} value={value}>
-            <span
-              aria-hidden='true'
-              className={cn('size-5 shrink-0 rounded-full border border-input', swatch)}
-            />
-            {label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </PropertyRow>
+    <PropertyGroup title='Theme'>
+      <PictureChoice label='Theme' options={OPTIONS} value={theme} onValueChange={setTheme} />
+    </PropertyGroup>
   );
 }
