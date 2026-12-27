@@ -74,6 +74,7 @@ export function LoadingCategorySpending({
           currency={null}
           linkLabel='Open in Trends'
           by='month'
+          hasWords={isRoomKnown}
         />
       )}
     </div>

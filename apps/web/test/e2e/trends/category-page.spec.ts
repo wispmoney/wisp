@@ -7,15 +7,9 @@ import {
 } from '../../data/home-bank-data.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {failLaterPages, rateLimited, slowReplies} from '../../utils/api-mocks';
-import {
-  atLargeText,
-  atUsualText,
-  boxOf,
-  expectLoaded,
-  layoutShifts,
-  wheelPage,
-} from '../../utils/layout';
+import {failLaterPages, rateLimited, staggerHome} from '../../utils/api-mocks';
+import {boxOf, expectLoaded, setTextSize, wheelPage} from '../../utils/layout';
+import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {
   categoryPeriods,
   categoryRows,
@@ -280,41 +274,44 @@ test('merchants and transactions that cannot load say so on their own, and an un
   await expect(spent(page).amount).toBeVisible();
 });
 
-for (const {width, text, at} of [
-  {width: 390, text: 'usual', at: atUsualText},
-  {width: 320, text: '150%', at: atLargeText},
-  {width: 1000, text: '150%', at: atLargeText},
+const STAGGER: [string, number][] = [
+  ['**/bank-transactions/breakdown?**', 200],
+  ['**/bank-transactions/spending-pace?**', 400],
+  ['**/bank-connections', 500],
+  ['**/bank-connections/coverage?**', 700],
+  ['**/merchants?**', 900],
+  ['**/bank-transactions?**', 1100],
+];
+
+for (const {width, text} of [
+  {width: 390, text: '100%'},
+  {width: 320, text: '150%'},
+  {width: 1000, text: '150%'},
 ])
-  test(`at ${width}px with ${text} text nothing readable moves while a category's answers arrive one by one`, async ({
+  test(`at ${width}px and ${text} text nothing readable on a category’s page moves on a first visit or the next one, with its answers one by one`, async ({
     page,
     bankData,
   }) => {
+    test.setTimeout(30_000);
     for (const bank of lateSavingsHome()) await bankData(bank);
+    await setTextSize(page, text);
     await page.setViewportSize({width, height: 900});
-    await page.clock.setFixedTime(OCTOBER_NOW);
-    await page.goto(GROCERIES);
-    await expectLoaded(page);
-    for (const [read, ms] of [
-      ['**/bank-transactions/breakdown?**', 200],
-      ['**/bank-transactions/spending-pace?**', 400],
-      ['**/bank-connections/coverage?**', 700],
-      ['**/merchants?**', 900],
-      ['**/bank-transactions?**', 1100],
-    ] as const)
-      await slowReplies(page, read, ms);
-    const {amount, region} = categorySpent(page);
-    await at(page, async () => {
-      await page.reload();
-      await expect(amount).toBeVisible();
-      const strip = await boxOf(categoryPeriods(page));
-      const total = await boxOf(amount);
-      const top = await boxOf(region);
-      const heading = page.getByRole('heading', {name: 'Transactions', exact: true});
-      const below = await boxOf(heading);
+    await page.clock.install({time: OCTOBER_NOW});
+    await recordPlaces(page);
+    (await staggerHome(page, STAGGER)).release();
+    const visit = async () => {
+      await page.goto(GROCERIES);
+      await expect(categorySpent(page).amount).toBeVisible();
+      await expect(categorySpent(page).region).toContainText('Savings');
+      await expect(
+        page.getByRole('region', {name: 'Transactions'}).getByRole('listitem').first(),
+      ).toBeVisible();
       await expectLoaded(page);
-      expect(layoutShifts(strip, await boxOf(categoryPeriods(page)))).toEqual([]);
-      expect(layoutShifts(total, await boxOf(amount))).toEqual([]);
-      expect((await boxOf(region)).y).toBe(top.y);
-      expect((await boxOf(heading)).y).toBe(below.y);
-    });
+      return movedPlaces(page);
+    };
+    expect(await visit(), 'first visit').toEqual([]);
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+      .toContain('"coverage"');
+    expect(await visit(), 'next visit').toEqual([]);
   });

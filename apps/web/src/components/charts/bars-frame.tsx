@@ -4,7 +4,7 @@ import type {MouseEventHandler, ReactNode, RefObject} from 'react';
 import {Button, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
-import {LineBone} from '@/components/core/line-bone';
+import {BoneOver, LineBone} from '@/components/core/line-bone';
 
 import {barPath} from './bar-shapes';
 import {
@@ -31,6 +31,7 @@ type BarsFrameProps = BarsLook & {
   bar?: PeriodBar;
   at?: number;
   isLoading?: boolean;
+  hasWords?: boolean;
   soFar?: boolean;
   linkRef?: RefObject<HTMLAnchorElement | null>;
   onTable?: MouseEventHandler<HTMLButtonElement>;
@@ -48,6 +49,7 @@ export function BarsFrame({
   bar,
   at = 0,
   isLoading = false,
+  hasWords = true,
   soFar = false,
   linkRef,
   onTable,
@@ -95,17 +97,30 @@ export function BarsFrame({
         <HoldRoom
           room={[<Legend key='full' series={series} steps={steps} usual={usual?.label} soFar />]}
         >
-          <Legend series={series} steps={steps} usual={usual?.label} soFar={soFar} />
+          {hasWords ? (
+            <Legend series={series} steps={steps} usual={usual?.label} soFar={soFar} />
+          ) : (
+            <LineBone className='h-3 w-24' />
+          )}
         </HoldRoom>
-        <Button variant='text' disabled={!onTable} onClick={onTable}>
-          {PERIODS[by].title}
-        </Button>
+        {hasWords ? (
+          <Button variant='text' disabled={!onTable} onClick={onTable}>
+            {PERIODS[by].title}
+          </Button>
+        ) : (
+          <span className='text-link'>
+            <BoneOver>{PERIODS[by].title}</BoneOver>
+          </span>
+        )}
       </div>
     </div>
   );
 }
 
-export function LoadingBars({count, ...look}: BarsLook & {count: number}) {
+export function LoadingBars({
+  count,
+  ...look
+}: BarsLook & Pick<BarsFrameProps, 'hasWords'> & {count: number}) {
   return (
     <BarsFrame isLoading {...look}>
       <ChartRoom loadingIn={look.currency} bars={count} />
