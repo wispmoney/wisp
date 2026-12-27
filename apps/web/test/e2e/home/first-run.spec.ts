@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {Account, ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
-import {API_URL, addDataPage, expect, home, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   FILE_IMPORT_OFF,
@@ -590,7 +590,7 @@ test.describe('First run without bank sync', () => {
       expect(bankLists).toEqual([]);
     });
 
-  test('Import a statement file on Plan leads through Add data to a filled Home, and Back returns to Plan', async ({
+  test('Import a statement file on Plan leads through Add data to its result, back to Plan and to a filled Home', async ({
     page,
   }) => {
     await page.goto('/settings/plan');
@@ -606,7 +606,11 @@ test.describe('First run without bank sync', () => {
     await sheet.getByRole('button', {name: 'Choose files'}).click();
     await (await choosing).setFiles(FILE);
     await checkAndImport(sheet);
-    await expect(page.getByText('Imported 1 file')).toBeVisible();
+    await expect(addDataPage(page).heading('Statement imported')).toBeFocused();
+    await sheet.getByRole('button', {name: 'Back to Settings'}).click();
+    await expect(importFile).toBeVisible();
+    await sidebar(page).link('Home').click();
+    await expectImportedRows(page);
   });
 
   test('Plan offers no import while importing is off', async ({page}) => {

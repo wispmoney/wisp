@@ -5,7 +5,7 @@ import {
   type BankImportLayoutMapping,
   type CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
-import {useEffect, useId, useState} from 'react';
+import {useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {TextField} from '@/components/core/field';
@@ -14,7 +14,7 @@ import {PropertyControl} from '@/components/core/property-row';
 import {Select, type ShortOption} from '@/components/core/select';
 import {StepAction} from '@/components/core/step-form';
 import {StepHint} from '@/components/core/step-page';
-import {useFailureReport} from '@/hooks/use-failure-report';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {NetworkError} from '@/utils/api';
 
 import {
@@ -79,11 +79,10 @@ export function ChangeColumnsStep({
   const draft = step.draft ?? draftOf(proposal.mapping);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string>();
-  const {inPlace, giveWay, trackShown, attempt} = useFailureReport(`${READ_FAILED}. Try again.`, {
+  const {inPlace, giveWay, attempt} = useFailureInPlace(`${READ_FAILED}. Try again.`, {
     toastId: 'bank-import-columns-failed',
     toast: {title: READ_FAILED, description: 'Try again in a moment.'},
   });
-  useEffect(() => trackShown(true), [trackShown]);
   const cell = dateCell(step, draft);
   const shape = cell ?? dateCell(step, draftOf(proposal.mapping));
   const reading = cell && readDate(cell, draft.dateFormat);
