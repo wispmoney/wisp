@@ -144,6 +144,14 @@ async function openTransaction(
   return {ids, details};
 }
 
+async function holdEscape(page: Page) {
+  for (let repeat = 0; repeat < 6; repeat++) {
+    await page.keyboard.down('Escape');
+    await nextFrames(page);
+  }
+  await page.keyboard.up('Escape');
+}
+
 async function openMerchant(details: ReturnType<typeof paymentDetails>, scenario: Scenario) {
   const page = details.root.page();
   if (scenario.scale > 1)
@@ -243,9 +251,7 @@ for (const scenario of scenarios) {
       await expect(line).toBeInViewport();
       await line.click();
       await expect(region).toBeFocused();
-      for (let repeat = 0; repeat < 6; repeat++) await page.keyboard.down('Escape');
-      await nextFrames(page);
-      await page.keyboard.up('Escape');
+      await holdEscape(page);
       await expect(region).toHaveCount(0);
       await expect(line).toBeFocused();
       await expect(details.root).toBeVisible();
@@ -258,10 +264,7 @@ for (const scenario of scenarios) {
       const {details} = await openTransaction(page, bankData, scenario);
       const {region, merchant} = await openMerchant(details, scenario);
       const heading = region.getByRole('heading', {level: 2});
-      for (const leave of [
-        () => merchant.back.press('Enter'),
-        () => page.keyboard.press('Escape'),
-      ]) {
+      for (const leave of [() => merchant.back.press('Enter'), () => holdEscape(page)]) {
         await merchant.openTable.press('Enter');
         await expect(merchant.table).toBeVisible();
         await expect(heading).toHaveText('Month by month');
