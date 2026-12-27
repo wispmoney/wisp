@@ -184,6 +184,7 @@ export function CategoryReport({
       failure={merchantsFailure}
       search={search}
       count={remembered.categoryMerchants}
+      mayHaveUncounted={uncounted.count !== 0}
     />
   );
 
