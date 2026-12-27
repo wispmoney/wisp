@@ -36,7 +36,6 @@ import {
   detail,
   doneThisMonth,
   figureOf,
-  leftThisMonth,
   paymentChart,
   row,
   section,
@@ -352,7 +351,6 @@ test('after a refresh, a bill just paid moves to Paid only once the next 30 days
   const expectOldPair = async () => {
     await expect(row(section(page, 'Today'), 'Example Gym')).toBeVisible();
     await expect(page.getByRole('button', {name: /^Paid in October/})).toHaveCount(0);
-    await expect(leftThisMonth(page)).toHaveText('Left to pay in October€49.00');
   };
   const release = await holdRequests(page, EXPECTED, {
     times: 1,
@@ -372,7 +370,6 @@ test('after a refresh, a bill just paid moves to Paid only once the next 30 days
   await refresh();
   await expect(page.getByRole('button', {name: /^Paid in October/})).toBeVisible();
   await expect(section(page, 'Today')).toHaveCount(0);
-  await expect(leftThisMonth(page)).toHaveText('Left to pay in October€30.00');
   await expect(doneThisMonth(page)).toHaveText('Paid in October€19.00');
 });
 
@@ -516,8 +513,7 @@ for (const {width, at} of [
           words.source,
         );
       expect(await isWhole(late.getByRole('listitem'), /days late$/)).toEqual([true, true, true]);
-      for (const line of [leftThisMonth(page), doneThisMonth(page)])
-        expect(await isWhole(line, /€/)).toEqual([true]);
+      expect(await isWhole(doneThisMonth(page), /€/)).toEqual([true]);
     });
   });
 

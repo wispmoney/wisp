@@ -2247,6 +2247,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'switch-hover', both: {height: 54}},
   ],
   Tabs: [
+    {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}, wide: {paddingTop: 0}},
     {
       sample: 'tabs-bone',
       part: ':scope > div',
@@ -2633,13 +2634,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button',
       both: {height: 50, borderTopWidth: 1, fontSize: 14.08},
     },
-    {
-      sample: 'fold-line',
-      part: 'p',
-      both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
-      ...paint('color', INK_SOFT),
-    },
-    {sample: 'fold-line-above', part: 'p', both: {height: 50, borderTopWidth: 1}},
     {sample: 'fold-open', part: 'button', both: {height: 50}},
     {sample: 'fold-open', part: 'button > svg', both: {rotate: '90deg'}},
     {

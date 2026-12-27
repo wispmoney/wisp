@@ -3,8 +3,8 @@ import {Wallet} from 'lucide-react';
 import {type Ref, useState} from 'react';
 
 import {IconButton} from '@/components/core/icon-button';
+import {PageSwitch} from '@/components/core/page-switch';
 import {PageTitle} from '@/components/core/page-title';
-import {Tabs} from '@/components/core/tabs';
 import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
@@ -55,7 +55,7 @@ export function TrendsHeader({
       data-opener-part='header'
       className='pinned-paper top-0 z-20 pb-2 short:top-auto'
     >
-      <header className='flex flex-wrap items-center justify-between gap-x-2 pb-2'>
+      <header className='flex flex-wrap items-center justify-between gap-x-2 max-md:pb-px wide:pb-2'>
         <TrendsTitle />
         <div className='-mr-1.5 ml-auto flex items-center'>
           <PeriodStepper {...{period, today, startDay, firstDate, onPeriod, onAboutToOpen}} />
@@ -70,14 +70,12 @@ export function TrendsHeader({
           />
         </div>
       </header>
-      <div className='wide:max-w-side'>
-        <Tabs
-          label='Show'
-          value={tab ?? 'spending'}
-          onValueChange={(next) => onTab(next === 'cash' ? 'cash' : undefined)}
-          items={TABS}
-        />
-      </div>
+      <PageSwitch
+        label='Show'
+        value={tab ?? 'spending'}
+        onValueChange={(next) => onTab(next === 'cash' ? 'cash' : undefined)}
+        items={TABS}
+      />
       <AccountChooser
         open={isOpen}
         opener={opener}
