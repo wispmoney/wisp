@@ -138,9 +138,9 @@ test('a new password whose answer got lost takes the other devices off the list'
 }) => {
   await logInOnOtherDevice(playwright, freshAccount);
   await page.goto('/settings/security');
-  const otherDevice = page.getByText(OTHER_DEVICE, {exact: true});
-  await expect(otherDevice).toBeVisible();
-  await button(page, 'Change password').click();
+  const otherDevice = securitySettings(page).otherDevices.filter({hasText: OTHER_DEVICE});
+  await expect(otherDevice).toHaveCount(1);
+  await securitySettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await form.getByLabel('New password', {exact: true}).fill('another-example-password');

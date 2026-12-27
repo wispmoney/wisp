@@ -195,11 +195,11 @@ test('offline, the devices stay listed, and logging one out and changing the pas
   ).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(deviceConfirmation(page)).toBeHidden();
+  await expect(security.devices).toHaveCount(2);
   await security.changePassword.click();
   await expect(
     security.passwordForm.getByRole('button', {name: 'Offline · Connect to save'}),
   ).toBeDisabled();
-  await expect(security.devices).toHaveCount(2);
 
   await context.setOffline(false);
   await expect(security.confirmPassword).toBeEnabled();
