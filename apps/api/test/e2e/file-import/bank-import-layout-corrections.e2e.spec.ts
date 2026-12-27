@@ -4,7 +4,7 @@ import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {invalidRequest} from '../../utils/auth-utils';
 import {importTables} from '../../utils/bank-import-data';
 import {importFile} from '../../utils/import-utils';
-import {ANSWER, CARD_CSV, SETTLEMENT_CSV} from '../../utils/layout-answers';
+import {ANSWER, CARD_CSV, HEADERLESS_CSV, SETTLEMENT_CSV} from '../../utils/layout-answers';
 import {
 	CARD_MAPPING,
 	confirm,
@@ -50,7 +50,8 @@ describe('Bank import column corrections', () => {
 				accountLine: null,
 				dateFormat: 'DD/MM/YYYY',
 			},
-			dateCheck: {written: expect.any(String), date: expect.any(String)},
+			dateExample: {written: '02/03/2026', date: '2026-03-02'},
+			dateCheck: {written: '02/03/2026', date: '2026-03-02'},
 			endCheck: null,
 			preview: {
 				rowCount: 3,
@@ -234,7 +235,7 @@ describe('Bank import column corrections', () => {
 		expect(await layoutTables().proposals.findOneByOrFail({id: proposed.id})).toEqual(before);
 	});
 
-	it('clears and sets an optional column', async () => {
+	it('reads the same rows with the mapping unchanged, reads dates another way, and clears and sets an optional column', async () => {
 		const {agent} = await createOwner();
 		mapLayout.mockResolvedValueOnce(ANSWER.settlement);
 		const settled = (await propose(agent, SETTLEMENT_CSV).expect(201)).body as BankImportLayoutProposal;
@@ -244,6 +245,23 @@ describe('Bank import column corrections', () => {
 			{field: 'amount', column: 4, header: 'Amount'},
 			{field: 'counterparty', column: 3, header: 'Merchant'},
 		]);
+		const {bankName: _bankName, fileColumns, ...asProposed} = settled;
+		expect(fileColumns).toEqual([
+			{column: 1, header: 'Purchased', example: '02/10/2026'},
+			{column: 2, header: 'Settled', example: '10-03'},
+			{column: 3, header: 'Merchant', example: 'Example Shop'},
+			{column: 4, header: 'Amount', example: '-12.50'},
+		]);
+		const unchanged = await correct(agent, settled.id, SETTLEMENT_CSV, settled.mapping).expect(200);
+		expect(unchanged.body).toEqual(asProposed);
+		const otherDates = await correct(agent, settled.id, SETTLEMENT_CSV, {
+			...settled.mapping,
+			dateFormat: 'MM/DD/YYYY',
+		}).expect(200);
+		expect((otherDates.body as BankImportLayoutProposal).dateExample).toEqual({
+			written: '02/10/2026',
+			date: '2026-02-10',
+		});
 		const withoutSettlement = settled.mapping.columns.filter(({field}) => field !== 'settlementDate');
 		const cleared = await correct(agent, settled.id, SETTLEMENT_CSV, {
 			...settled.mapping,
@@ -253,5 +271,23 @@ describe('Bank import column corrections', () => {
 		const setAgain = await correct(agent, settled.id, SETTLEMENT_CSV, settled.mapping).expect(200);
 		expect((setAgain.body as BankImportLayoutProposal).mapping.columns).toEqual(settled.mapping.columns);
 		expect(mapLayout).toHaveBeenCalledTimes(1);
+	});
+
+	it('lists the columns of a file without a header by number and example, and reads the same rows with the mapping unchanged', async () => {
+		const {agent} = await createOwner();
+		mapLayout.mockResolvedValueOnce(ANSWER.headerless);
+
+		const proposed = (await propose(agent, HEADERLESS_CSV).expect(201)).body as BankImportLayoutProposal;
+
+		const {bankName: _bankName, fileColumns, ...asProposed} = proposed;
+		expect(fileColumns).toEqual([
+			{column: 1, header: null, example: '2026-03-02'},
+			{column: 2, header: null, example: '-12.50'},
+			{column: 3, header: null, example: 'EUR'},
+			{column: 4, header: null, example: 'Example Shop'},
+		]);
+		expect(proposed.dateExample).toEqual({written: '2026-03-02', date: '2026-03-02'});
+		const unchanged = await correct(agent, proposed.id, HEADERLESS_CSV, proposed.mapping).expect(200);
+		expect(unchanged.body).toEqual(asProposed);
 	});
 });

@@ -1,3 +1,4 @@
+import {Logger} from '@nestjs/common';
 import type {BankImportLayoutProposal} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
@@ -36,6 +37,9 @@ describe('Bank import column mapper', () => {
 	it("works out a file's columns with one call on a masked sample, saves the confirmed layout for its owner only under the picked bank and imports the same drop with it", async () => {
 		const {id: ownerId, agent} = await createOwner();
 		expect((await agent.get('/bank-imports').expect(200)).body).toEqual({imports: [], mapper: true});
+		const logged = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map((level) =>
+			jest.spyOn(Logger.prototype, level),
+		);
 		const picked = {bankId: 'gls-bank'};
 		expect((await importFiles(agent, [DEBIT_CREDIT_CSV], picked).expect(422)).body).toMatchObject({
 			code: 'layout_unknown',
@@ -67,6 +71,16 @@ describe('Bank import column mapper', () => {
 				accountLine: 2,
 				dateFormat: 'DD.MM.YYYY',
 			},
+			fileColumns: [
+				{column: 1, header: 'Buchungstag', example: '02.03.2026'},
+				{column: 2, header: 'Valuta', example: '02.03.2026'},
+				{column: 3, header: 'Auftraggeber/Empfänger', example: 'Example Shop GmbH'},
+				{column: 4, header: 'Verwendungszweck', example: 'Kartenzahlung Example Shop'},
+				{column: 5, header: 'Soll', example: '12,50'},
+				{column: 6, header: 'Haben', example: '2.500,00'},
+				{column: 7, header: 'Währung', example: 'EUR'},
+			],
+			dateExample: {written: '02.03.2026', date: '2026-03-02'},
 			dateCheck: null,
 			endCheck: null,
 			preview: {
@@ -110,6 +124,11 @@ describe('Bank import column mapper', () => {
 		]);
 		const kept = JSON.stringify([stored.headerCells, stored.columnShapes, stored.layout]);
 		for (const value of DEBIT_CREDIT_CONTENT) expect(kept).not.toContain(value);
+		const storedAndLogged = JSON.stringify([stored, logged.map(({mock}) => mock.calls)]);
+		expect(storedAndLogged).toContain(proposed.body.id);
+		for (const value of ['02.03.2026', 'Example Shop', 'Kartenzahlung', '12,50', '2.500,00'])
+			expect(storedAndLogged).not.toContain(value);
+		for (const spy of logged) spy.mockRestore();
 
 		await addBankAccount(agent, {}, {bankName: 'Rabobank', bankCountry: 'NL'});
 		expect((await banksFor(agent, proposed.body.id).expect(200)).body).toEqual({banks: ['Rabobank']});

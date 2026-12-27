@@ -246,6 +246,7 @@ describe('validateSampleOutput', () => {
 			continuationColumn: 2,
 			textSpills: true,
 			rowCount: 2,
+			examples: ['05-03-2026', '-12,50', null],
 			...fields,
 			masked: {
 				header: ['Datum', 'Bedrag', 'Af Bij'],
@@ -270,6 +271,8 @@ describe('validateSampleOutput', () => {
 	it.each([
 		{name: 'no answer on its last line break', fields: {endsWithLineBreak: undefined}},
 		{name: 'no answer on a cut last row', fields: {endsInCutRow: undefined}},
+		{name: 'examples for fewer columns than the table', fields: {examples: ['05-03-2026']}},
+		{name: 'an example that is no text', fields: {examples: ['05-03-2026', -12.5, null]}},
 	])('refuses a sample with $name', ({fields}) => {
 		expect(() => validateSampleOutput(sample({}, fields))).toThrow(new ParseRefusal('parse_failed'));
 	});
@@ -311,13 +314,19 @@ describe('validateSampleOutput', () => {
 });
 
 describe('validatePreviewOutput', () => {
-	it('passes whether the last line ends in an amount, and refuses a preview that does not say', () => {
+	it('passes whether the last line ends in an amount and one date as written and as read, and refuses a preview without them', () => {
 		const layout = {id: 'proposed', bank: 'Proposed'} as CsvLayout;
-		const preview = {ok: true, statements: [], dateCheck: null, endsInAmount: true};
+		const dateExample = {written: '05-03-2026', date: '2026-03-05'};
+		const preview = {ok: true, statements: [], dateExample, dateCheck: null, endsInAmount: true};
 
 		expect(validatePreviewOutput(preview, layout)).toEqual(preview);
-		expect(() => validatePreviewOutput({...preview, endsInAmount: undefined}, layout)).toThrow(
-			new ParseRefusal('parse_failed'),
-		);
+		for (const missing of [
+			{endsInAmount: undefined},
+			{dateExample: null},
+			{dateExample: {...dateExample, date: null}},
+		])
+			expect(() => validatePreviewOutput({...preview, ...missing}, layout)).toThrow(
+				new ParseRefusal('parse_failed'),
+			);
 	});
 });

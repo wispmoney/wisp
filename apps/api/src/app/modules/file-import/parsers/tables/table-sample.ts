@@ -32,8 +32,11 @@ export type TableSample = {
 	continuationColumn: number | null;
 	textSpills: boolean;
 	rowCount: number;
+	examples: (string | null)[];
 	masked: MaskedTable;
 };
+
+export const MAX_EXAMPLE_LENGTH = 60;
 
 const BINARY = /[\u0000-\u0008\u000e-\u001f]/;
 const DIGIT = /\p{Nd}/u;
@@ -43,8 +46,8 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 	const table = findTable(bytes);
 	const measured = table && measureTable(table);
 	if (!measured) return null;
-	const {mask, ...sample} = measured;
-	return {...sample, masked: mask()};
+	const {examples, mask, ...sample} = measured;
+	return {...sample, examples: examples(), masked: mask()};
 }
 
 export function holdsTable(bytes: Uint8Array, sheet: WorkbookSheet | null): boolean {
@@ -52,7 +55,12 @@ export function holdsTable(bytes: Uint8Array, sheet: WorkbookSheet | null): bool
 	return table !== null && measureTable(table) !== null;
 }
 
-function measureTable(table: FoundTable): (Omit<TableSample, 'masked'> & {mask: () => MaskedTable}) | null {
+type MeasuredTable = Omit<TableSample, 'examples' | 'masked'> & {
+	examples: () => TableSample['examples'];
+	mask: () => MaskedTable;
+};
+
+function measureTable(table: FoundTable): MeasuredTable | null {
 	const {shape, records} = table;
 	const text = shape.source === 'text';
 	const columnCount = Math.max(...records.slice(table.start, table.end).map((row) => row.length));
@@ -107,6 +115,7 @@ function measureTable(table: FoundTable): (Omit<TableSample, 'masked'> & {mask: 
 		continuationColumn,
 		textSpills: table.textSpills,
 		rowCount: rows.length,
+		examples: () => Array.from({length: columnCount}, (_, column) => exampleOf(rows, column)),
 		mask: () =>
 			maskTable({
 				header,
@@ -118,6 +127,15 @@ function measureTable(table: FoundTable): (Omit<TableSample, 'masked'> & {mask: 
 				columnCount,
 			}),
 	};
+}
+
+function exampleOf(rows: readonly (readonly string[])[], column: number): string | null {
+	const filled = rows.find((row) => (row[column] ?? '').trim() !== '');
+	if (!filled) return null;
+	const characters = [...filled[column].replace(/\s+/g, ' ').trim()];
+	return characters.length <= MAX_EXAMPLE_LENGTH
+		? characters.join('')
+		: `${characters.slice(0, MAX_EXAMPLE_LENGTH - 1).join('')}…`;
 }
 
 function headerNamesDate(

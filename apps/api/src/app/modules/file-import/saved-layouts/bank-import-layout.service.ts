@@ -39,7 +39,7 @@ import {bankNameOf, layoutBankName, reservedBank, reservedLayoutBank} from './ba
 import {correctLayout} from './layout-correction';
 import {IMPORT_CURRENCY_CODES, buildLayout} from './layout-from-answer';
 import {recordLayoutMisses} from './layout-misses';
-import {proposalView} from './layout-preview';
+import {fileColumnsOf, proposalView} from './layout-preview';
 import {LayoutMapper, LayoutMapperError} from './mapper/layout-mapper';
 import {LayoutAnswer, MAX_MAPPER_INPUT_BYTES, toMapperInput} from './mapper/layout-mapper.contract';
 
@@ -233,7 +233,13 @@ export class BankImportLayoutService {
 			defaultCurrency,
 			preview,
 		);
-		return {id, expiresAt, bankName: bankNameOf(answer.bankName), ...view};
+		return {
+			id,
+			expiresAt,
+			bankName: bankNameOf(answer.bankName),
+			fileColumns: fileColumnsOf(validation.layout, sample),
+			...view,
+		};
 	}
 
 	async correct(

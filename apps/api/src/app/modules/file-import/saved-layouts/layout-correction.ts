@@ -8,13 +8,7 @@ import {correctBankImportLayoutProposalRequestSchema} from '@wisp/contracts';
 import {invalidRequest} from '@core/errors/wisp.error';
 import {invalidSchemaRequest} from '@core/validation/zod-validation.pipe';
 
-import {
-	CSV_DATE_FORMATS,
-	CsvAmount,
-	CsvByDirection,
-	CsvLayout,
-	csvLayoutColumnCount,
-} from '../parsers/tables/csv-layout';
+import {CsvAmount, CsvByDirection, CsvLayout, csvLayoutColumnCount} from '../parsers/tables/csv-layout';
 import {BankImportLayoutRefusalError} from './bank-import-layout-refusal.error';
 
 const refuse = (code: BankImportLayoutErrorCode, details: {column?: number} = {}) =>
@@ -53,8 +47,6 @@ export function parseLayoutCorrection(value: unknown): CorrectBankImportLayoutPr
 	}
 	const correction = correctBankImportLayoutProposalRequestSchema.safeParse(parsed);
 	if (!correction.success) throw invalidSchemaRequest(correction.error, [BANK_IMPORT_MAPPING_FIELD]);
-	if (!CSV_DATE_FORMATS.some((format) => format === correction.data.dateFormat))
-		throw refuseMapping('dateFormat', `Must be one of ${CSV_DATE_FORMATS.join(', ')}.`);
 	return correction.data;
 }
 

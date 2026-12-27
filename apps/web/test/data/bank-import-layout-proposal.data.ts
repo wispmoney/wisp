@@ -32,6 +32,16 @@ export function layoutProposal(
       accountLine: 2,
       dateFormat: 'DD.MM.YYYY',
     },
+    fileColumns: [
+      {column: 1, header: 'Buchungstag', example: '02.03.2026'},
+      {column: 2, header: 'Valuta', example: '02.03.2026'},
+      {column: 3, header: 'Auftraggeber/Empfänger', example: 'Example Shop GmbH'},
+      {column: 4, header: 'Verwendungszweck', example: 'Card payment Example Shop'},
+      {column: 5, header: 'Soll', example: '12,50'},
+      {column: 6, header: 'Haben', example: '2.500,00'},
+      {column: 7, header: 'Währung', example: 'EUR'},
+    ],
+    dateExample: {written: '02.03.2026', date: '2026-03-02'},
     dateCheck: null,
     endCheck: null,
     preview: {

@@ -312,12 +312,18 @@ describe("an owner's saved layouts", () => {
 		expect(refusal('Date,Description,Type,Amount,Balance\n', [BALANCE])).toEqual(nearMiss);
 	});
 
-	it('flag a file whose every date reads day first and month first, with one that reads differently', () => {
-		const read = (text: string) =>
-			readCsvLayout(file(text), [BALANCE], {owned: true, today: '2026-11-13'})?.dateCheck;
+	it('give one date as written and as read, and flag a file whose every date reads day first and month first with one that reads differently', () => {
+		const read = (text: string) => {
+			const {dateExample, dateCheck} = readCsvLayout(file(text), [BALANCE], {owned: true, today: '2026-11-13'})!;
+			return {dateExample, dateCheck};
+		};
+		const ambiguous = {written: '02/03/2026', date: '2026-03-02'};
+		const later = {written: '04/03/2026', date: '2026-03-04'};
+		const balances = fixture('any-bank/csv-balance-column');
 
-		expect(read(fixture('any-bank/csv-balance-column'))).toEqual({written: '02/03/2026', date: '2026-03-02'});
-		expect(read(fixture('any-bank/csv-balance-column').replace('05/03/2026', '25/03/2026'))).toBeNull();
+		expect(read(balances)).toEqual({dateExample: ambiguous, dateCheck: ambiguous});
+		expect(read(balances.replace('02/03/2026', '03/03/2026'))).toEqual({dateExample: later, dateCheck: later});
+		expect(read(balances.replace('05/03/2026', '25/03/2026'))).toEqual({dateExample: ambiguous, dateCheck: null});
 	});
 
 	it('are tried after every built-in layout and reader, and read a near miss of a built-in layout', () => {

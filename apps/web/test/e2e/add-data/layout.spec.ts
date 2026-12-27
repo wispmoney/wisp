@@ -80,6 +80,8 @@ const PROPOSAL: BankImportLayoutProposal = {
     accountLine: 2,
     dateFormat: 'DD.MM.YYYY',
   },
+  fileColumns: [],
+  dateExample: {written: '02.03.2026', date: '2026-03-02'},
   dateCheck: null,
   endCheck: null,
   preview: PREVIEW,

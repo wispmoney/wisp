@@ -644,6 +644,7 @@ describe('sampleTable', () => {
 			header: null,
 			rowCount: 4,
 			skipBefore: 0,
+			examples: ['2026-03-02', '-12.50', 'EUR', 'Example Shop'],
 		});
 		const workbook = createWorkbook([
 			['Example statement'],
@@ -657,6 +658,7 @@ describe('sampleTable', () => {
 			skipBefore: 1,
 			header: ['Date', 'Details', 'Amount'],
 			rowCount: 2,
+			examples: ['46083', 'Example Shop', '-12.5'],
 			masked: {
 				rows: [
 					['99999', 'Aaaaaaa Aaaa', '-99.9'],

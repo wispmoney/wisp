@@ -1,3 +1,5 @@
+import type {BankImportDateFormat} from '@wisp/contracts';
+
 import {normalizeIban} from '../../../banking/bank-text/iban';
 import {unguardFormula} from '../../../banking/export/wisp-export-header';
 import {type CsvDialect, closesQuotes, endsWithLineBreak, readCsv} from '../containers/csv';
@@ -5,13 +7,19 @@ import {readWorkbook} from '../containers/workbook';
 import {type WorkbookSheet} from '../containers/workbook-sheet';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from '../parse-result';
 import {CURRENCY_CODE} from '../values/currency-codes';
-import {DIGITS_OF_DATE, type DateSystem, MONTH_NUMBERS, isCalendarDate, serialDate} from '../values/dates';
+import {
+	DATE_PATTERNS,
+	DIGITS_OF_DATE,
+	type DateSystem,
+	MONTH_NUMBERS,
+	isCalendarDate,
+	serialDate,
+} from '../values/dates';
 import {Decimal, amountScale, formatUnits, parseDecimal, parseWorkbookNumber} from '../values/decimal';
 import {balancesAfter, runningBalanceHolds} from '../values/statement-balance';
 import {
 	BalanceLine,
 	CsvByDirection,
-	CsvDateFormat,
 	CsvLayout,
 	CsvTextEncoding,
 	balanceLineOf,
@@ -30,10 +38,13 @@ import {
 	withoutPendingTable,
 } from './table-sample';
 
+type DateReading = {written: string; date: string};
+
 export type CsvLayoutRead = {
 	layout: CsvLayout;
 	statements: NormalizedStatement[];
-	dateCheck: {written: string; date: string} | null;
+	dateExample: DateReading | null;
+	dateCheck: DateReading | null;
 	endsInAmount: boolean;
 };
 
@@ -45,31 +56,7 @@ export type CsvLayoutReadOptions = {
 };
 
 const BYTE_ORDER_MARK = /\ufeff/g;
-const TIME_OF_DAY = String.raw`(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:\s?[AaPp][Mm])?(?:\s?(?:Z|[+-]\d{2}:?\d{2}))?)?`;
-type DatePattern = {pattern: RegExp; order: [year: number, month: number, day: number]; shortYear?: true};
-const MONTH = String.raw`(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)`;
-const datePattern = (source: string, order: DatePattern['order'], shortYear?: true): DatePattern => ({
-	pattern: new RegExp(`^${source}${TIME_OF_DAY}$`, 'i'),
-	order,
-	...(shortYear ? {shortYear} : {}),
-});
-const DATE_PATTERNS: Record<CsvDateFormat, DatePattern> = {
-	'YYYY-MM-DD': datePattern(String.raw`(\d{4})-(\d{2})-(\d{2})`, [1, 2, 3]),
-	YYYYMMDD: datePattern(String.raw`(\d{4})(\d{2})(\d{2})`, [1, 2, 3]),
-	'DD-MM-YYYY': datePattern(String.raw`(\d{2})-(\d{2})-(\d{4})`, [3, 2, 1]),
-	'DD/MM/YYYY': datePattern(String.raw`(\d{1,2})/(\d{1,2})/(\d{4})`, [3, 2, 1]),
-	'MM/DD/YYYY': datePattern(String.raw`(\d{1,2})/(\d{1,2})/(\d{4})`, [3, 1, 2]),
-	'DD.MM.YYYY': datePattern(String.raw`(\d{1,2})\.(\d{1,2})\.(\d{4})`, [3, 2, 1]),
-	'YYYY/MM/DD': datePattern(String.raw`(\d{4})/(\d{1,2})/(\d{1,2})`, [1, 2, 3]),
-	'DD-MM-YY': datePattern(String.raw`(\d{1,2})-(\d{1,2})-(\d{2})`, [3, 2, 1], true),
-	'DD/MM/YY': datePattern(String.raw`(\d{1,2})/(\d{1,2})/(\d{2})`, [3, 2, 1], true),
-	'MM/DD/YY': datePattern(String.raw`(\d{1,2})/(\d{1,2})/(\d{2})`, [3, 1, 2], true),
-	'DD.MM.YY': datePattern(String.raw`(\d{1,2})\.(\d{1,2})\.(\d{2})`, [3, 2, 1], true),
-	'DD MMM YYYY': datePattern(String.raw`(\d{1,2})[ -]${MONTH}[ -](\d{4})`, [3, 2, 1]),
-	'DD MMM YY': datePattern(String.raw`(\d{1,2})[ -]${MONTH}[ -](\d{2})`, [3, 2, 1], true),
-	'YYYY.MM.DD': datePattern(String.raw`(\d{4})\.(\d{1,2})\.(\d{1,2})\.?`, [1, 2, 3]),
-};
-const SWAPPED_DATE_FORMATS: Partial<Record<CsvDateFormat, CsvDateFormat>> = {
+const SWAPPED_DATE_FORMATS: Partial<Record<BankImportDateFormat, BankImportDateFormat>> = {
 	'DD/MM/YYYY': 'MM/DD/YYYY',
 	'MM/DD/YYYY': 'DD/MM/YYYY',
 	'DD/MM/YY': 'MM/DD/YY',
@@ -425,15 +412,13 @@ function readTable(
 	if (!statements || statements === 'severalAccounts') return statements;
 	if (policy.plausibleOn !== null && !plausible(statements, policy.plausibleOn)) return null;
 	if (statements.length > 0) statements[0].entriesSkipped = groups.length - entries.length;
+	const rows = body.map(([row]) => row);
+	const swappedDate = policy.dateCheck ? dateCheck(rows, layout) : null;
 	return {
 		layout,
 		statements,
-		dateCheck: policy.dateCheck
-			? dateCheck(
-					body.map(([row]) => row),
-					layout,
-				)
-			: null,
+		dateExample: swappedDate ?? firstDate(rows, layout),
+		dateCheck: swappedDate,
 		endsInAmount:
 			end === records.length &&
 			groups.at(-1)?.length === 1 &&
@@ -506,6 +491,11 @@ function plausible(statements: readonly NormalizedStatement[], today: string): b
 			),
 		)
 	);
+}
+
+function firstDate([row]: readonly TableCell[][], layout: CsvLayout): DateReading | null {
+	const cell = row?.[layout.bookingDate];
+	return cell ? {written: cell.text.trim(), date: readDate(cell, layout)} : null;
 }
 
 function dateCheck(body: readonly TableCell[][], layout: CsvLayout): CsvLayoutRead['dateCheck'] {
@@ -903,7 +893,7 @@ function hasBookingDate(cells: readonly TableCell[], layout: CsvLayout): boolean
 	return cell !== undefined && dateOf(cell, layout) !== null;
 }
 
-function tryParseDate(text: string, format: CsvDateFormat): string | null {
+function tryParseDate(text: string, format: BankImportDateFormat): string | null {
 	const {pattern, order, shortYear} = DATE_PATTERNS[format];
 	const parts = pattern.exec(text);
 	if (!parts) return null;

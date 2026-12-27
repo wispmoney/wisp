@@ -1,5 +1,6 @@
 import type {
 	BankImportCorrectedLayoutProposal,
+	BankImportFileColumn,
 	BankImportLayoutColumn,
 	BankImportLayoutMapping,
 	BankImportLayoutPreview,
@@ -8,7 +9,8 @@ import type {
 } from '@wisp/contracts';
 
 import {NormalizedRow, NormalizedStatement} from '../parsers/parse-result';
-import {CsvByDirection, CsvLayout} from '../parsers/tables/csv-layout';
+import {CsvByDirection, CsvLayout, csvLayoutColumnCount} from '../parsers/tables/csv-layout';
+import {TableSample} from '../parsers/tables/table-sample';
 import {amountScale, formatUnits, parseDecimal} from '../parsers/values/decimal';
 import {PreviewOutcome} from '../runner/parse-runner';
 import {BankImportLayoutProposal} from './bank-import-layout-proposal.entity';
@@ -30,10 +32,22 @@ export function proposalView(
 		currencyNeeded,
 		defaultCurrency,
 		mapping: mappingOf(layout, header),
+		dateExample: preview.dateExample,
 		dateCheck: preview.dateCheck,
 		endCheck: endCheckOf(layout, preview.endsInAmount),
 		preview: previewOf(preview.statements),
 	};
+}
+
+export function fileColumnsOf(
+	layout: CsvLayout,
+	{header, examples}: Pick<TableSample, 'header' | 'examples'>,
+): BankImportFileColumn[] {
+	return Array.from({length: csvLayoutColumnCount(layout)}, (_, index) => ({
+		column: index + 1,
+		header: header?.[index] || null,
+		example: examples[index],
+	}));
 }
 
 function endCheckOf(layout: CsvLayout, endsInAmount: boolean): BankImportLayoutProposalResponse['endCheck'] {

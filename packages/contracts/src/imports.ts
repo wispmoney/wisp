@@ -434,6 +434,26 @@ export const BANK_IMPORT_LAYOUT_FIELDS = [
 ] as const;
 export type BankImportLayoutField = (typeof BANK_IMPORT_LAYOUT_FIELDS)[number];
 
+/** The ways of writing dates that a layout can read. */
+export const BANK_IMPORT_DATE_FORMATS = [
+	'YYYY-MM-DD',
+	'YYYYMMDD',
+	'DD-MM-YYYY',
+	'DD/MM/YYYY',
+	'MM/DD/YYYY',
+	'DD.MM.YYYY',
+	'YYYY/MM/DD',
+	'DD-MM-YY',
+	'DD/MM/YY',
+	'MM/DD/YY',
+	'DD.MM.YY',
+	'DD MMM YYYY',
+	'DD MMM YY',
+	// apps/api/docs/file-import-tables.md, "Columns and cells": `YYYY.MM.DD` takes a trailing dot (`2026.10.05.`).
+	'YYYY.MM.DD',
+] as const;
+export type BankImportDateFormat = (typeof BANK_IMPORT_DATE_FORMATS)[number];
+
 /** A column of the file and what it holds; a field such as `description` can take several columns. */
 export type BankImportLayoutColumn = {
 	field: BankImportLayoutField;
@@ -458,8 +478,20 @@ export type BankImportLayoutMapping = {
 	balance: 'after' | 'before' | null;
 	/** The 1-based line above the table that names the account; null when a column does, or nothing does. */
 	accountLine: number | null;
-	/** How dates are written, such as `DD.MM.YYYY`. */
-	dateFormat: string;
+	dateFormat: BankImportDateFormat;
+};
+
+/** A column of the file, whether the mapping uses it or not. */
+export type BankImportFileColumn = {
+	/** 1-based, as in `BankImportLayoutColumn`. */
+	column: number;
+	/** The column's heading in the file; null when it has none. */
+	header: string | null;
+	/**
+	 * The column's first filled cell as the file writes it, a longer one cut to 60 characters with `…` as the last; null
+	 * when every cell is empty. Returned once and never stored.
+	 */
+	example: string | null;
 };
 
 /** A row of the owner's file as Wisp would store it. Amounts are signed decimal strings. */
@@ -510,6 +542,10 @@ export type BankImportLayoutProposal = {
 	/** The owner's base currency, else EUR. */
 	defaultCurrency: string;
 	mapping: BankImportLayoutMapping;
+	/** Every column the mapping can use, in the file's order. */
+	fileColumns: BankImportFileColumn[];
+	/** One date as written and as read: the one in `dateCheck` when that is set. A workbook can write a date as a day number. */
+	dateExample: {written: string; date: string};
 	/** When every date reads day first as well as month first: one date as written and as read, for the owner to check. */
 	dateCheck: {written: string; date: string} | null;
 	/**
@@ -552,11 +588,14 @@ export const correctBankImportLayoutProposalRequestSchema = z.object({
 	direction: z.object({moneyOut: z.string(), moneyIn: z.string()}).nullable(),
 	balance: z.enum(['after', 'before']).nullable(),
 	accountLine: z.int().min(1).nullable(),
-	dateFormat: z.string(),
+	dateFormat: z.enum(BANK_IMPORT_DATE_FORMATS),
 }) satisfies z.ZodType<CorrectBankImportLayoutProposalRequest>;
 
-/** The proposal's file read with the corrected columns: what `BankImportLayoutProposal` holds, except the bank name. */
-export type BankImportCorrectedLayoutProposal = Omit<BankImportLayoutProposal, 'bankName'>;
+/**
+ * The proposal's file read with the corrected columns: what `BankImportLayoutProposal` holds, except the bank name and
+ * the file's columns, which a correction doesn't change.
+ */
+export type BankImportCorrectedLayoutProposal = Omit<BankImportLayoutProposal, 'bankName' | 'fileColumns'>;
 
 /** `POST /bank-imports/layout-proposals/:proposalId/confirm`, answered with the saved `BankImportLayout` (201). */
 export const confirmBankImportLayoutProposalRequestSchema = z.object({

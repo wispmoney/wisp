@@ -116,11 +116,11 @@ Before that check, a text file with no final line break is refused with `parse_f
 
 `src/app/modules/file-import/parsers/tables/table-mask.ts` decides everything the model may learn: masked headers, a few masked rows and per-column masked shapes, with only currency codes and direction or status words sent as written. No other row value is, because in a short export a repeated name looks like a direction column. A header naming a date over a date column is sent as written, except its cells holding a numeral (an account number in a title line); any other header is masked like a row, because a holder's details line above a headerless table can pass for a header. Masking that costs no accuracy stays; showing more needs a measured gain on synthetic exports. AI features send what they need to work well, nothing more.
 
-A correction (`src/app/modules/file-import/saved-layouts/layout-correction.ts`) resends the unstored file and must read every row like a proposal. It replaces the proposal's layout with no model call, daily proposal or new expiry, and its amount kind replaces the proposed one, never flipping it twice.
+A correction (`src/app/modules/file-import/saved-layouts/layout-correction.ts`) resends the unstored file and must read every row like a proposal. It answers no list of the file's columns again: the web keeps the proposal's. It replaces the proposal's layout with no model call, daily proposal or new expiry, and its amount kind replaces the proposed one, never flipping it twice.
 
 A saved layout without header or account can read another bank's export of its shape, so a drop without a chosen account asks which account (its bank's fitting ones first), with each file's first rows as read.
 
-Proposals and saved layouts are limited per user. Proposals store the header and column shapes, never row content. Learned layouts are never shared between users.
+Proposals and saved layouts are limited per user. Proposals store the header and column shapes, never row content. The answer to a proposal also lists every column with its heading and one cell as written (`fileColumns`), and one date as written and as read (`dateExample`), for the owner to choose columns by. These are read beside the masked sample, go to nobody but the sender of the file, and are never stored, logged or part of the model's input, which `toMapperInput` builds from the masked sample alone. Learned layouts are never shared between users.
 
 ## Picked bank, misses and bank requests
 
@@ -136,6 +136,8 @@ Every refusal is a typed code of `@wisp/contracts`, worded once in `packages/con
 ## Running time
 
 The import runs inside the upload request: an immediate result, no job state or stored uploads, at the cost of the wait and of few imports at a time. Measured on staging with one CPU each for API and database and synthetic data, a 20,000-row drop took 13 to 16 s and held other requests up to about 2 s; 1,000 rows took about 1 s, and peak API memory stayed near 420 MB of 768 MB. Repeat the measurement on any new host.
+
+Every file is parsed in a new process, which takes only types from `@wisp/contracts`: loading the package there added about 100 ms and 27 MB per file.
 
 ## Testing
 
