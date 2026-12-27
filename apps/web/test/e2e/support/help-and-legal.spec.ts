@@ -409,10 +409,10 @@ test('from 1000px the list of sections stays in view, down to its last entry in 
   await expect(contents(page).getByRole('link')).toHaveCount(0);
 });
 
-for (const {width, isTouch, open} of [
-  {width: 390, isTouch: true, open: (link: Locator) => link.tap()},
-  {width: 390, isTouch: false, open: (link: Locator) => link.press('Enter')},
-  {width: 1440, isTouch: false, open: (link: Locator) => link.press('Enter')},
+for (const {width, isTouch, passes, open} of [
+  {width: 390, isTouch: true, passes: ['Settings'], open: (link: Locator) => link.tap()},
+  {width: 390, isTouch: false, passes: ['Settings'], open: (link: Locator) => link.press('Enter')},
+  {width: 1440, isTouch: false, passes: [], open: (link: Locator) => link.press('Enter')},
 ])
   test.describe(`at ${width}px by ${isTouch ? 'touch' : 'keyboard'}`, () => {
     test.use({viewport: {width, height: 700}, hasTouch: isTouch});
@@ -441,7 +441,15 @@ for (const {width, isTouch, open} of [
           await page.mouse.wheel(0, wheel);
           await expect(link).toBeInViewport({ratio: 1, timeout: 200});
         }).toPass({intervals: [50]});
-        for (const close of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
+        const settings = settingsDialog(page);
+        const escape = async () => {
+          for (const title of passes) {
+            await page.keyboard.press('Escape');
+            await expect(settings.title(title)).toBeFocused();
+          }
+          await page.keyboard.press('Escape');
+        };
+        for (const close of [escape, () => page.goBack()]) {
           await expect(async () => {
             const {y} = await boxOf(link);
             await nextFrames(page);
@@ -449,17 +457,16 @@ for (const {width, isTouch, open} of [
           }).toPass();
           const before = (await boxOf(link)).y;
           await open(link);
-          await expect(settingsDialog(page).root).toBeVisible();
+          await expect(settings.root).toBeVisible();
           await close();
-          await expect(settingsDialog(page).root).toBeHidden();
+          await expect(settings.root).toBeHidden();
           await expect(page).toHaveURL(new RegExp(`${address}$`));
           await expect(link).toBeFocused();
           await expect.poll(async () => layoutShifts(before, (await boxOf(link)).y)).toEqual([]);
         }
         await page.goForward();
-        await expect(settingsDialog(page).root).toBeVisible();
-        await nextFrames(page);
-        await expect(settingsDialog(page).root).toBeFocused();
+        await expect(settings.root).toBeVisible();
+        await expect(settings.root.getByRole('heading', {level: 1})).toBeFocused();
       });
   });
 

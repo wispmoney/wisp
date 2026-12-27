@@ -48,7 +48,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Failed loads': ['failed-loads'],
   'Preview row': ['lists'],
   'Side panel': ['layers'],
-  Dialog: ['dialogs'],
+  Dialog: ['dialogs', 'failures'],
   Select: ['menus'],
   Checkbox: ['checkboxes'],
   'Date field': ['fields'],

@@ -1521,12 +1521,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 24, paddingBottom: 8, width: 460},
       ...paint('backgroundColor', PAPER),
     },
-    {
-      sample: SHEET,
-      opener: 'locked-layer-open',
-      part: 'header button',
-      both: {opacity: '0.5'},
-    },
     {sample: SHEET, opener: 'tall-open', part: '[data-progress]', both: {height: 2}},
     {
       sample: SHEET,

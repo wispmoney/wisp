@@ -424,7 +424,7 @@ function LinkRows() {
         <RowLink
           data-sample='row-place'
           look='place'
-          to='/'
+          to='/help'
           leading={<Shapes aria-hidden />}
           title='Categories'
         />
@@ -440,7 +440,7 @@ function LinkRows() {
         <RowLink
           data-sample='row-place-long'
           look='place'
-          to='/'
+          to='/help'
           leading={BASKET}
           title={LONG_NAME}
           detail={LONG_NAME}
