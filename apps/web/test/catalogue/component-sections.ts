@@ -59,6 +59,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Standalone search field': ['fields', 'choices'],
   'Date range': ['date-ranges'],
   Tooltip: ['tooltips'],
+  'Tags, notes and signs': ['signs'],
   'Negative button': ['buttons'],
   'List rows and group headings': ['lists'],
   'Filter chip and filter button': ['lists'],

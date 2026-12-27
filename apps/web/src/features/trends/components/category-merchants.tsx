@@ -23,11 +23,13 @@ export function CategoryMerchants({
   failure,
   search,
   count,
+  mayHaveUncounted,
 }: {
   answer: ScopedMerchantGroupsResponse | undefined;
   failure: Failure | undefined;
   search: CategorySearch;
   count: number;
+  mayHaveUncounted: boolean;
 }) {
   const leave = useLeavePage();
   const merchants = answer?.merchants.filter(({spent}) => toCents(spent) > 0) ?? [];
@@ -42,7 +44,10 @@ export function CategoryMerchants({
         </HoldRoom>
       );
     if (!answer) return <LoadingRows label='Loading merchants' count={count} />;
-    if (merchants.length === 0) return <BreakdownText>No merchants in this period.</BreakdownText>;
+    if (merchants.length === 0)
+      return (
+        <BreakdownText>No merchants {mayHaveUncounted && 'counted '}in this period.</BreakdownText>
+      );
     return (
       <ReportRows
         items={merchants}

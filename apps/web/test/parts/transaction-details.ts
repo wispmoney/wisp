@@ -28,7 +28,7 @@ export function transactionDetails(page: Page) {
     category: button(/^(Category|Updated|\d+ updated|No change|Undone)/),
     tags: button(/^Tags/),
     note: button(/^Note/),
-    inTotals: button(/^In totals/),
+    inTotals: button(/^(In totals|Type)/),
     totalsChoices: root.getByRole('group', {name: 'How should this count?'}).getByRole('button'),
     totalsChoice: (label: string) =>
       root

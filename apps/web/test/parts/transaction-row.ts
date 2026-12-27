@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const CATEGORY_CELL = ':scope > span > span[aria-hidden] + span';
-const DETAIL_LINE = ':scope > span > span > span.truncate + span';
+const DETAIL_LINE = ':scope > span > span > span.truncate ~ span:last-child';
 
 function partsOf(root: Locator, open: Locator) {
   const line = open.locator(`${CATEGORY_CELL}, ${DETAIL_LINE}`).filter({visible: true});
@@ -16,7 +16,7 @@ function partsOf(root: Locator, open: Locator) {
     amounts: open.locator('.figure'),
     leftOut: line.filter({hasText: /(^|· )(Left out|Hidden account)( ·|$)/}),
     waiting: line.filter({hasText: /(^|· )Waiting( ·|$)/}),
-    pending: open.getByText('Pending', {exact: true}),
+    pending: open.locator('[data-sign=pending]'),
     tile: root.getByTestId('merchant-logo-tile').or(open.locator('span.contents > *')),
     categoryMark: open.locator('xpath=./span/span[@aria-hidden][following-sibling::span]'),
   };

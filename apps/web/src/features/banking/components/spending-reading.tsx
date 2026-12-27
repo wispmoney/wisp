@@ -28,7 +28,7 @@ type SpendingReadingProps = {
   above?: (picked: ReadingDay | null) => ReactNode;
   figureRoom?: ReactNode;
   reasonRoom?: string[];
-  children?: ReactNode;
+  children?: (day: ReadingDay | undefined) => ReactNode;
 };
 
 export function SpendingReading({

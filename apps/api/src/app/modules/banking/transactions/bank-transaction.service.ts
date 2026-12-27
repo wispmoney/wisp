@@ -390,17 +390,17 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		transactions: BankTransaction[],
 	): Promise<BankTransactionResponse[]> {
-		const [logos, groups, tags] = await Promise.all([
+		const ids = transactions.map(({id}) => id);
+		const [logos, groups, tags, recurring] = await Promise.all([
 			this.merchantLogoService.getLogoUrls(accountId, transactions),
 			this.findMerchantGroupIds(accountId, transactions),
-			this.tagService.findForTransactions(
-				accountId,
-				transactions.map(({id}) => id),
-			),
+			this.tagService.findForTransactions(accountId, ids),
+			this.recurringSeriesService.findRecurringAmong(accountId, ids),
 		]);
 		return transactions.map((transaction) => ({
 			...this.toResponse(transaction, logos.get(transaction.id) ?? null, groups.get(transaction.id) ?? null),
 			tags: tags.get(transaction.id) ?? [],
+			recurring: recurring.has(transaction.id),
 		}));
 	}
 
@@ -422,7 +422,7 @@ export class BankTransactionService {
 		transaction: BankTransaction,
 		merchantLogoUrl: string | null,
 		merchantGroupId: string | null,
-	): Omit<BankTransactionResponse, 'tags'> {
+	): Omit<BankTransactionResponse, 'tags' | 'recurring'> {
 		return {
 			...this.toSharedResponseFields(transaction, merchantLogoUrl),
 			categoryWaitingUntil: transaction.category === null ? transaction.categoryWaitingUntil : null,
