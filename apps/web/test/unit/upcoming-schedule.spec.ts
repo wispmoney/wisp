@@ -7,6 +7,7 @@ import type {
 } from '@wisp/contracts';
 import {describe, expect, test} from 'vitest';
 
+import {isCounted} from '../../src/features/banking/utils/recurring-format';
 import type {MonthItem} from '../../src/features/banking/utils/recurring-month';
 import {
   type KindSchedule,
@@ -64,7 +65,8 @@ function readOn(today: string, bills: Bill[]) {
     const months = series.flatMap(({thisMonth}) => thisMonth ?? []);
     return {
       series,
-      unconvertedCount: series.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
+      unconvertedCount: series.filter((one) => isCounted(one) && one.monthlyEquivalent === null)
+        .length,
       thisMonth: {
         month,
         paid: sum(months.flatMap(({paid}) => paid.map(({amount}) => amount))),
