@@ -25,7 +25,7 @@ import {
 import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
-import {forgetReturnPage, keepFirstReturnPage, keepTabAccount} from '@/utils/return-page';
+import {forgetReturnPage, keepPageForLogin, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 import {confirmSaved} from '@/utils/vibration';
 
@@ -57,7 +57,7 @@ function changeAccount(account: Account | null) {
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
   if (account) noteTabAccount(account);
-  keepFirstReturnPage(router.state.location);
+  keepPageForLogin(router.state.location);
 }
 
 export function signIn(account: Account) {
