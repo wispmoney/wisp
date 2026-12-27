@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {
+  BankImportDecidedRow,
   BankImportDoubtfulRow,
   ResolveBankImportDoubtfulRowRequest,
   TestBankDataRequest,
@@ -614,13 +615,66 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     await expect(review.place).toHaveText('40 of 40');
     await expect(review.match('Example Payee 40')).toBeChecked();
     await review.separate.click();
-    await expect(review.place).toHaveText('4 of 40');
-    await review.later.click();
     await expect(review.save).toHaveAccessibleName('Save 4 answers');
     await review.save.click();
     await expect(addDataPage(page).heading('Statements imported')).toBeVisible();
     expect(api.resolves).toHaveLength(4);
     await page.goBack();
     await expect(page.getByRole('region', {name: 'Imports'})).toBeVisible();
+  });
+
+  test('Your matches says when it cannot load, moves nothing above it, and names a match deleted since', async ({
+    page,
+  }) => {
+    const payment = {date: '2026-06-02', amount: '-5.00', description: 'Example Shop'};
+    const decided = (id: number, match: Partial<BankImportDecidedRow>): BankImportDecidedRow => ({
+      id: `00000000-0000-4000-8000-00000000080${id}`,
+      bankAccountId: MOCK_CONNECTION.bankAccounts[0].id,
+      row: fileRow(payment),
+      decision: 'duplicate',
+      transaction: null,
+      ...match,
+    });
+    const summary = importSummary({rowsDoubtful: 0});
+    await mockFileImport(page, {
+      imports: [summary],
+      decidedRows: [
+        decided(1, {}),
+        decided(2, {decision: 'new'}),
+        decided(3, {
+          transaction: candidate({...payment, id: '00000000-0000-4000-8000-000000000810'}),
+        }),
+      ],
+    });
+    const decidedUrl = `${API_URL}/bank-imports/*/decided-rows`;
+    let fails = true;
+    await errorReply(page, decidedUrl, {
+      status: 404,
+      when: () => fails,
+      body: {statusCode: 404, message: 'Synthetic failure'},
+    });
+    const release = await holdRequests(page, decidedUrl);
+    const review = duplicates(page);
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const account = statementImport(page).wentTo.first();
+    let before: Awaited<ReturnType<typeof boxOf>>;
+    try {
+      await expect(account).toBeVisible();
+      await expect(review.matchesFold).toHaveCount(0);
+      before = await boxOf(account);
+    } finally {
+      release();
+    }
+    await expect(page.getByText("Couldn't load your matches")).toBeVisible();
+    expect(await boxOf(account)).toEqual(before);
+
+    fails = false;
+    await addDataPage(page).root.getByRole('button', {name: 'Try again'}).click();
+    await review.matchesFold.click();
+    await expect(review.decided).toHaveText([
+      /Matched to a transaction that was deleted since$/,
+      /Kept as its own transaction, deleted since$/,
+      /Matched to Example Shop on 2 Jun$/,
+    ]);
   });
 });

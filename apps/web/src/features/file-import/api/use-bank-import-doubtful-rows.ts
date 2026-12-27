@@ -5,6 +5,7 @@ import type {
   BankImportSummary,
   ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
+import {useCallback} from 'react';
 
 import {api} from '@/utils/api';
 
@@ -27,6 +28,20 @@ const decidedRowsQueryOptions = (importId: string) =>
     queryKey: bankImportQueryKeys.decidedRows(importId),
     queryFn: () => api.get<BankImportDecidedRow[]>(`/bank-imports/${importId}/decided-rows`),
   });
+
+const LONGEST_WAIT_FOR_MATCHES = 1000;
+
+export function useMatchesInTime() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (importId: string) =>
+      Promise.race([
+        queryClient.prefetchQuery({...decidedRowsQueryOptions(importId), retry: false}),
+        new Promise<void>((resolve) => setTimeout(resolve, LONGEST_WAIT_FOR_MATCHES)),
+      ]),
+    [queryClient],
+  );
+}
 
 export function useBankImportDoubtfulRows(importId: string) {
   return useQuery(doubtfulRowsQueryOptions(importId));

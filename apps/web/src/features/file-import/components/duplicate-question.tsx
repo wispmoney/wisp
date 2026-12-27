@@ -62,7 +62,6 @@ export function DuplicateQuestion({
   const separate = (
     <Button
       variant={candidates.length > 0 ? 'field' : 'primary'}
-      className='flex-1'
       onClick={() => onAnswer({decision: 'new'})}
     >
       {separateLabel(row)}
@@ -130,10 +129,9 @@ export function DuplicateQuestion({
       }
       foot={
         <>
-          <div className='flex w-full gap-2.5'>
+          <div className='grid w-full auto-cols-fr grid-flow-col gap-2.5'>
             {candidates.length > 0 && (
               <Button
-                className='flex-1'
                 disabled={picked === null}
                 onClick={() => onAnswer({decision: 'duplicate', transactionId: picked!})}
               >

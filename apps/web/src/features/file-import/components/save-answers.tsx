@@ -13,7 +13,7 @@ import {HttpError, NetworkError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {saveFailureText} from '@/utils/save-failure';
 
-import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
+import {useMatchesInTime, useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
 import {
   type DuplicateAnswers,
   amountOf,
@@ -54,6 +54,7 @@ export function SaveAnswers({
   onPrevious: () => void;
 }) {
   const {resolveDoubtfulRow} = useResolveDoubtfulRow();
+  const matchesInTime = useMatchesInTime();
   const isHere = useMounted();
   const [shown, setShown] = useState(ROWS_AT_ONCE);
   const [saving, setSaving] = useState(false);
@@ -89,15 +90,23 @@ export function SaveAnswers({
         hasGone ||= isGone(error);
       }
     }
-    if (!isHere.current) return;
-    if (latest && done.size === answered.length) {
-      notice(`${plural(done.size, 'answer')} saved`, {id: `bank-import-answers-${importId}`});
-      return onDone(latest);
+    const missed = answered.length - done.size;
+    const id = `bank-import-answers-${importId}`;
+    if (latest && missed === 0) {
+      await matchesInTime(importId);
+      notice(`${plural(done.size, 'answer')} saved`, {id});
+      if (isHere.current) onDone(latest);
+      return;
     }
+    if (!isHere.current)
+      return notice.failure(`Couldn't save ${plural(missed, 'answer')}`, {
+        description: 'Open the import to answer again.',
+        id,
+      });
     setSaving(false);
     setSaved(new Set());
     setFailed(refused);
-    const left = `Couldn't save ${plural(answered.length - done.size, 'answer')}. Try again.`;
+    const left = `Couldn't save ${plural(missed, 'answer')}. Try again.`;
     setFailure(stopped === undefined ? left : saveFailureText(stopped, left));
     onSaved(done);
     if (hasGone) onGone();

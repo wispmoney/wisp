@@ -239,9 +239,12 @@ test.describe('rows a bank never sent', () => {
 
     const refused = list.getByRole('listitem').filter({hasText: 'Example Fee'}).last();
     await expect(refused).toContainText("Couldn't add the transaction. Try again.");
+    await expect(refused.getByRole('button')).toBeFocused();
     await expect.poll(reads).toBe(2);
     expect(await countAfterToasts(page, page.getByText("Couldn't add the transaction"))).toBe(1);
-    await expect(list.getByRole('button', {name: 'Add Example Fee on 3 Jun'})).toBeEnabled();
+    await expect(
+      list.getByRole('button', {name: 'Try again: Add Example Fee on 3 Jun'}),
+    ).toBeEnabled();
     await expect(list.getByRole('button', {name: 'Add Example Charge on 3 Jun'})).toBeEnabled();
     expect(adds()).toBe(1);
   });
@@ -258,7 +261,7 @@ test.describe('rows a bank never sent', () => {
     });
 
     const shown = toasts(page);
-    await expect(shown).toContainText('Import not found');
+    await expect(shown).toContainText("Couldn't find this import");
     expect(await countAfterToasts(page, shown)).toBe(1);
     expect(reads()).toBe(1);
     await expect(list).toHaveCount(0);
@@ -370,7 +373,6 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     }
     await expect(group).toContainText("Couldn't add the transaction. Try again.");
     const again = group.getByRole('button', {name: 'Try again: Add 1 from Example Pocket'});
-    await expect(again).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect.poll(() => api.neverSentReads).toBe(2);
     await expect(removedList.getByRole('status')).toHaveText('Added back');

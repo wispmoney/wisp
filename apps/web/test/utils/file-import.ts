@@ -173,6 +173,7 @@ export async function mockFileImport(
     imports = [],
     uploads = [],
     doubtfulRows = [],
+    decidedRows = [],
     neverSentRows = [],
     holdAdd,
     failAdds = {},
@@ -185,6 +186,7 @@ export async function mockFileImport(
     imports?: BankImportSummary[];
     uploads?: UploadAnswer[];
     doubtfulRows?: BankImportDoubtfulRow[];
+    decidedRows?: readonly BankImportDecidedRow[];
     neverSentRows?: BankImportNeverSentRow[];
     holdAdd?: () => Promise<void>;
     failAdds?: Record<number, number>;
@@ -228,7 +230,7 @@ export async function mockFileImport(
     uploads.shift();
     await answer(route, api);
   });
-  const decided: BankImportDecidedRow[] = [];
+  const decided = [...decidedRows];
   await page.route(`${API_URL}/bank-imports/*/doubtful-rows`, (route) =>
     fulfillJson<BankImportDoubtfulRow[]>(
       route,
