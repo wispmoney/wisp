@@ -71,7 +71,7 @@ export function AllRecurring({
   rows,
 }: AllRecurringProps) {
   const failed = failure && (
-    <FailedLoad size='page' showsCode title="Couldn't load recurring payments" failure={failure} />
+    <FailedLoad size='page' title="Couldn't load recurring payments" failure={failure} />
   );
   const list = {today, rows};
   return (

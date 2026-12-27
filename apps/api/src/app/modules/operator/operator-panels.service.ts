@@ -3,12 +3,12 @@ import {InjectDataSource} from '@nestjs/typeorm';
 import {
 	type AiCallKind,
 	BANK_LIST,
-	type BankRequestFileType,
 	type OperatorAiSpend,
 	type OperatorBankLayouts,
 	type OperatorBankRequests,
 	type OperatorBanks,
 	type OperatorLayoutMisses,
+	type StoredBankRequestFileType,
 	bankNameKey,
 	bankNameSpelling,
 	isPdfOnly,
@@ -69,7 +69,7 @@ export class OperatorPanelsService {
 			.getRawMany<{
 				bankName: string;
 				country: string;
-				fileTypes: BankRequestFileType[];
+				fileTypes: StoredBankRequestFileType[];
 				accountId: string;
 			}>();
 		const banks = new Map<

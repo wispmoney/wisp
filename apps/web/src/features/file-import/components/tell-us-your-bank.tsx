@@ -47,10 +47,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
   const [failed, setFailed] = useState(false);
   const {country, fileTypes} = draft;
   const bankName = bankNameSpelling(draft.bankName);
-  const request =
-    bankName.length > 0 && country !== null && fileTypes.length > 0
-      ? {bankName, country, fileTypes}
-      : null;
+  const request = bankName.length > 0 && country !== null ? {bankName, country, fileTypes} : null;
   const change = (part: Partial<typeof draft>) => !isPending && setDraft({...draft, ...part});
 
   const send = async () => {
@@ -121,7 +118,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
               </Checkbox>
             ))}
           </div>
-          <p className='pt-3 font-text text-detail text-pretty text-ink-quiet'>
+          <p className='pt-3 font-text text-detail text-balance text-ink-quiet'>
             Your file isn&apos;t sent. Only the bank&apos;s name, country and file type are. You
             won&apos;t get a reply.
           </p>

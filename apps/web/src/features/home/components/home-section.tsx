@@ -45,7 +45,7 @@ export function LoadingSection({
 }
 
 export function SectionNote({children}: {children: ReactNode}) {
-  return <p className='py-3 font-text text-detail text-pretty text-ink-quiet'>{children}</p>;
+  return <p className='py-3 font-text text-detail text-balance text-ink-quiet'>{children}</p>;
 }
 
 type FailedProps = {
@@ -66,7 +66,7 @@ export function FailedSection({part, note, count, height, ...failed}: FailedProp
         {failed.title === undefined ? (
           failed.children
         ) : (
-          <FailedLoad showsCode title={failed.title} failure={failed.failure} />
+          <FailedLoad title={failed.title} failure={failed.failure} />
         )}
       </HoldRoom>
     </HomeSection>

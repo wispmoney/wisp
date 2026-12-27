@@ -122,7 +122,7 @@ export function CategoryMerchants({
             </div>,
           ]}
         >
-          <FailedLoad showsCode title="Couldn't load merchants" failure={failure} />
+          <FailedLoad title="Couldn't load merchants" failure={failure} />
         </HoldRoom>
       );
     if (!answer)

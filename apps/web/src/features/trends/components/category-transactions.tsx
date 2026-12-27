@@ -102,7 +102,7 @@ export function CategoryTransactions({
   const rows = () => {
     const isUnsure = transactions.length === 0 && uncounted.count === undefined;
     const unread = pages.data ? isUnsure && uncounted.failure : failure;
-    if (unread) return <FailedLoad showsCode title="Couldn't load transactions" failure={unread} />;
+    if (unread) return <FailedLoad title="Couldn't load transactions" failure={unread} />;
     if (!pages.data || isUnsure)
       return (
         <div aria-busy>

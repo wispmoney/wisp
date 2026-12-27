@@ -22,7 +22,7 @@ const message = (page: Page, title: string) => {
   return {
     title: page.getByRole('heading', {level: 1}),
     announced: main.getByRole('status').or(main.getByRole('alert')).filter({hasText: title}),
-    address: main.getByText(`404 · ${LONG_ADDRESS}`),
+    address: main.getByText(LONG_ADDRESS, {exact: true}),
     symbol: main.locator('img').filter({visible: true}),
     home: main.getByRole('link', {name: 'Back to Home'}),
     reload: main.getByRole('button', {name: 'Reload'}),

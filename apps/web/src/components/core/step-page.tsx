@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 import {Button} from './button';
 import {HoldRoom} from './hold-room';
 import {IconButton} from './icon-button';
-import {marksPageFoot} from './page-marks';
+import {marksPageFoot, marksWhatFootCovers} from './page-marks';
 import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
 import {StepMovement} from './step-movement';
@@ -92,7 +92,7 @@ export function StepFrame({
 
 const TITLE =
   'relative font-display text-step-title text-balance wrap-anywhere outline-none wide:-mr-8';
-const INTRO = 'mt-2.25 max-w-message text-copy text-pretty wrap-anywhere text-ink-quiet';
+const INTRO = 'mt-2.25 max-w-message text-copy text-balance wrap-anywhere text-ink-quiet';
 
 function TitleWords({children}: {children: string}) {
   const line = useRef<HTMLSpanElement>(null);
@@ -153,6 +153,11 @@ function measuresLead(lead: HTMLElement | null) {
   return () => sizes.disconnect();
 }
 
+function marksStepFoot(foot: HTMLElement | null) {
+  const stops = [marksPageFoot(foot), marksWhatFootCovers(foot)];
+  return () => stops.forEach((stop) => stop?.());
+}
+
 const ARRIVES = 'motion-safe:animate-arrive';
 
 type StepPageProps = {
@@ -197,7 +202,7 @@ export function StepPage({
       heading.current!.focus({preventScroll: true});
   }, [opensVisit]);
   const drawnFoot = foot && (
-    <div ref={marksPageFoot} className='step-foot'>
+    <div ref={marksStepFoot} className='step-foot'>
       {foot}
     </div>
   );
@@ -279,7 +284,7 @@ export function StepPoint({
       </span>
       <div className='min-w-0'>
         <h2 className='text-nav-title text-ink'>{title}</h2>
-        <p className='mt-1 max-w-message text-copy text-pretty text-ink-quiet'>{children}</p>
+        <p className='mt-1 max-w-message text-copy text-balance text-ink-quiet'>{children}</p>
       </div>
     </div>
   );
@@ -290,7 +295,7 @@ type StepHintProps = {id?: string; children: ReactNode} & (
   | {icon?: undefined; working: true; keepsRoomFor?: ReactNode}
 );
 
-const HINT = 'flex gap-2 pb-3.5 font-text text-copy text-pretty text-ink-soft';
+const HINT = 'flex gap-2 pb-3.5 font-text text-copy text-balance text-ink-soft';
 
 export function StepHint({id, icon, working = false, keepsRoomFor, children}: StepHintProps) {
   const mark = working ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : icon;

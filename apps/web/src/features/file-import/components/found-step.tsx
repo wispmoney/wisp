@@ -5,13 +5,12 @@ import {CountStrip} from '@/components/core/count-strip';
 import {FailingLine} from '@/components/core/gives-way';
 import {StepHint} from '@/components/core/step-page';
 import {bringIntoView} from '@/utils/bring-into-view';
-import {cn} from '@/utils/cn';
 
 import {namesIn} from '../utils/found-accounts';
 import {fileRowsTitle, formatCount, formatDateRange, plural} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {countsIn, hasNothingNew, totalIn} from '../utils/preview-counts';
-import {type ShownFailure, failureMark, problemWords} from '../utils/refusal-copy';
+import {type ShownFailure, problemWords} from '../utils/refusal-copy';
 import {ChosenFiles, FileWords} from './file-words';
 import {FoundAccounts} from './found-accounts';
 import {ImportBankMark} from './import-bank-mark';
@@ -26,8 +25,8 @@ function useLastFailure(failure: ShownFailure | undefined, names: readonly strin
   const [last, setLast] = useState(failure);
   if (failure && failure !== last) setLast(failure);
   if (!last) return null;
-  const {title, text, code} = problemWords(last, names, 'names');
-  return {text: `${title}. ${text}`, mark: failureMark(last, code)};
+  const {title, text} = problemWords(last, names, 'names');
+  return `${title}. ${text}`;
 }
 
 export function FoundStep({
@@ -113,15 +112,12 @@ export function FoundStep({
           >
             <FailingLine
               failure={{
-                text: fails ? last?.text : undefined,
-                room: last ? [TRUST, last.text] : [TRUST],
+                text: fails ? (last ?? undefined) : undefined,
+                room: last ? [TRUST, last] : [TRUST],
               }}
             >
               {TRUST}
             </FailingLine>
-            {last?.mark && (
-              <span className={cn('block tabular-nums', !fails && 'invisible')}>{last.mark}</span>
-            )}
           </div>
         </>
       }

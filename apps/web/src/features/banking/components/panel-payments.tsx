@@ -57,9 +57,7 @@ export function PanelPayments({
           <RowBones count={Math.min(FIRST_PANEL_ROWS, total)} />
         </div>
       )}
-      {failure && (
-        <FailedLoad titleAs='h3' showsCode title={`Couldn't load ${noun}`} failure={failure} />
-      )}
+      {failure && <FailedLoad titleAs='h3' title={`Couldn't load ${noun}`} failure={failure} />}
       {query.data && (
         <>
           <FigureRoom as='column' longest={longest}>
