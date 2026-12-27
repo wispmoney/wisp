@@ -109,9 +109,9 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 ## Charts
 
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
-- Pointing, dragging, arrow keys, Home and End read a chart. The mouse is a hand: a press keeps the day. Leaving returns the pressed or latest. The reading's figures, headline amounts too, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
+- Pointing, dragging, arrow keys, Home and End read a chart. The mouse is a hand: a press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
-- Bars start at zero, in their category's colour; beside money received, spending's. The chosen one is stronger and labelled. A running one is outlined and paler; a line ends hollow.
+- Bars start at zero, in their category's colour; beside money received, spending's. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
 - Lines and markers keep their shape at any size.
 - A chart that needs a sentence to explain it is wrong.
