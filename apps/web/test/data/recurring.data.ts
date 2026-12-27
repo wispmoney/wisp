@@ -151,6 +151,7 @@ const SLOW_CONNECTION: BankConnection = {
 };
 
 const key = (index: number) => index.toString(16).padStart(32, 'a');
+const CHANGED = new Set([10, 12, 18, 16, 19, 20, 300].map(key));
 
 export function worstCaseRecurring(): ScopedRecurringSeriesLists {
   const onTheFirst = Array.from({length: 8}, (_, index) =>
@@ -421,7 +422,7 @@ export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeries
     fulfillJson<RecurringChanges>(route, {
       month: new URL(route.request().url()).searchParams.get('month')!,
       changes: all
-        .filter(({hidden, name}) => !hidden && name.length > 40)
+        .filter((one) => !one.hidden && CHANGED.has(one.key))
         .flatMap((series): RecurringChanges['changes'] => {
           const {key, typicalAmount: amount} = series;
           const fifth = (Number(amount) / 5).toFixed(2);

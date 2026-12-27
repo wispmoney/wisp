@@ -309,13 +309,13 @@ async function expectListFits(
     await expectLoaded(allRecurring(page));
     await openFolds(page, /^\d+ ended$/);
     if (name !== 'Changes') expect.soft(await offRows(page)).toEqual([]);
-    const areDaysWhole = async () => {
+    const expectWholeDays = async () => {
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await cutListedDays(page)).toEqual([]);
     };
-    await areDaysWhole();
-    await atLargeText(page, areDaysWhole);
+    await expectWholeDays();
+    await atLargeText(page, expectWholeDays);
   }
 
   expect(errors).toEqual([]);

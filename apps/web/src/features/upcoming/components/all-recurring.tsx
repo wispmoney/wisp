@@ -88,6 +88,7 @@ export function AllRecurring({
         {failed ?? (
           <RecurringChanges
             month={month}
+            lists={lists}
             firstMonth={lists && firstMonthOf(lists)}
             onMonth={(next) => onShow({month: next})}
             {...list}

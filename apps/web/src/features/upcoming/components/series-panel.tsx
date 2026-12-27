@@ -14,7 +14,7 @@ import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {usePanelContent} from '../hooks/use-panel-content';
 import type {RecurringView} from '../types/recurring-search';
-import {chartTitle, paymentPoints} from '../utils/payment-points';
+import {type PaymentPoint, chartTitle, paymentPoints} from '../utils/payment-points';
 import {OpenedPayment} from './opened-payment';
 import {
   type PanelBanks,
@@ -101,8 +101,9 @@ export function SeriesPanel({
   const opener = last.view ? allOpener : seriesOpener;
   const back = last.view && last.shown ? onBack : undefined;
   const title = last.shown ? 'Recurring payment' : 'All recurring';
-  const tableTitle =
-    last.shown && isTable ? chartTitle(paymentPoints(last.shown.series, loaded).length) : undefined;
+  const points =
+    last.shown?.series.amountKind === 'VARIABLE' ? paymentPoints(last.shown.series, loaded) : [];
+  const tableTitle = isTable ? chartTitle(points.length) : undefined;
   return (
     <>
       {paymentId === null && (
@@ -146,6 +147,7 @@ export function SeriesPanel({
           slot={slot}
           onClose={onClose}
           isTable={isTable}
+          points={points}
           onTable={() => setTableVisit(last.visit)}
           returnFocus={last.view ? () => allOpener()?.focus({preventScroll: true}) : returnFocus}
           paymentId={paymentId}
@@ -193,6 +195,7 @@ function Session({
   awaited,
   onClose,
   isTable,
+  points,
   onTable,
   returnFocus,
   paymentId,
@@ -205,6 +208,7 @@ function Session({
   open: boolean;
   slot: HTMLElement | null;
   isTable: boolean;
+  points: PaymentPoint[];
   onTable: () => void;
 }) {
   const [opened] = useState(series);
@@ -214,7 +218,6 @@ function Session({
   const loading = usePanelContent(open);
   const query = useGetRecurringPayments(series.key);
   const payments = {...useListedTransactions(query), query, failure: useHeldFailure(query)};
-  const points = series.amountKind === 'VARIABLE' ? paymentPoints(series, payments.loaded) : [];
 
   const isOpen = useRef(open);
   useEffect(() => {

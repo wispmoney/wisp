@@ -7,6 +7,7 @@ import type {
 } from '@wisp/contracts';
 import {describe, expect, test} from 'vitest';
 
+import {withHidden} from '../../src/features/banking/utils/hidden-series';
 import {isCounted} from '../../src/features/banking/utils/recurring-format';
 import type {MonthItem} from '../../src/features/banking/utils/recurring-month';
 import {
@@ -14,7 +15,7 @@ import {
   scheduleOf,
   sumCents,
   windowOf,
-  withoutHidden,
+  withNewestHidden,
 } from '../../src/features/upcoming/utils/schedule';
 import {shiftMonth} from '../../src/utils/month';
 
@@ -72,7 +73,13 @@ function readOn(today: string, bills: Bill[]) {
         paid: sum(months.flatMap(({paid}) => paid.map(({amount}) => amount))),
         remaining: sum(months.flatMap(({due}) => due.map(({amount}) => amount))),
       },
-      nextMonth: {month: shiftMonth(month, 1), remaining: '0.00'},
+      nextMonth: {
+        month: shiftMonth(month, 1),
+        remaining: sum(
+          series.flatMap(({nextMonth}) => nextMonth?.due ?? []).map(({amount}) => amount),
+        ),
+      },
+      monthlyTotal: sum(series.filter(isCounted).map((one) => one.monthlyEquivalent)),
       baseCurrency: 'EUR',
     } as RecurringSeriesList;
   };
@@ -84,7 +91,7 @@ function readOn(today: string, bills: Bill[]) {
     incomeTotal: '0.00',
     baseCurrency: 'EUR',
     payments: bills.flatMap((bill, index) =>
-      bill.status === 'ENDED'
+      bill.status === 'ENDED' || bill.hidden
         ? []
         : [bill.due, bill.next, bill.after]
             .flatMap((dates) => dates ?? [])
@@ -204,7 +211,7 @@ test('income and bills keep their own figures, and ended, unconverted and just h
   expect(INCOME).toMatchObject({totalCents: 250_000, leftCents: 250_000, unconverted: 0});
 });
 
-test('payments hidden since the last whole answer count in no figure and no list', () => {
+describe('when the newest list hides or shows payments the last whole answer had otherwise', () => {
   const read = (hidden: boolean) =>
     readOn('2026-10-15', [
       {name: 'Gym', due: ['2026-10-20'], next: ['2026-11-20']},
@@ -212,10 +219,27 @@ test('payments hidden since the last whole answer count in no figure and no list
       {name: 'Hosting', hidden, price: null, due: ['2026-10-20'], next: ['2026-11-20']},
       {name: 'Salary', hidden, direction: 'INCOME', price: '2500.00', due: ['2026-10-25']},
     ]);
-  const [whole, newest] = [read(false), read(true)];
-  const schedule = scheduleOf(withoutHidden(whole.lists, newest.lists), whole.expected);
-  expect(schedule).toEqual(scheduleOf(newest.lists, whole.expected));
-  expect(schedule.EXPENSE).toMatchObject({leftCents: 1_000, totalCents: 1_000});
+
+  test.each([
+    {name: 'hidden', now: true, leftCents: 1_000},
+    {name: 'counted again', now: false, leftCents: 3_000},
+  ])('$name ones follow the newest list in every figure', ({now, leftCents}) => {
+    const [whole, newest] = [read(!now), read(now)];
+    const {lists, expected} = withNewestHidden(whole, newest.lists);
+    expect(lists).toEqual(newest.lists);
+    expect(scheduleOf(lists, expected)).toEqual(scheduleOf(newest.lists, newest.expected));
+    expect(scheduleOf(lists, expected).EXPENSE).toMatchObject({leftCents, isUpdating: false});
+  });
+
+  test('one counted again without known days leaves its kind updating', () => {
+    const whole = read(true);
+    const phone = whole.lists.expenses.series.find(({name}) => name === 'Phone')!;
+    const newest = withHidden(whole.lists, phone.key, false, phone);
+    const {lists, expected} = withNewestHidden(whole, newest);
+    const {EXPENSE, INCOME} = scheduleOf(lists, expected);
+    expect(EXPENSE.isUpdating).toBe(true);
+    expect(INCOME.isUpdating).toBe(false);
+  });
 });
 
 test('the late, waiting and due payments of this month add up to what is left to pay', () => {

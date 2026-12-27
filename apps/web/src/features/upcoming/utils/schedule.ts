@@ -6,6 +6,7 @@ import type {
   RecurringSeriesLists,
 } from '@wisp/contracts';
 
+import {allSeries, withHidden} from '@/features/banking/utils/hidden-series';
 import {isCounted} from '@/features/banking/utils/recurring-format';
 import {
   type MonthItem,
@@ -40,6 +41,7 @@ export type KindSchedule = {
   totalCents: number;
   leftCents: number;
   unconverted: number;
+  isUpdating: boolean;
 };
 
 export type Schedule = Record<RecurringSeriesDirection, KindSchedule> & {
@@ -71,39 +73,38 @@ function comingItems(lists: RecurringSeriesLists, expected: RecurringExpectedPay
     .sort(byDate);
 }
 
-function listWithoutHidden(list: RecurringSeriesList, hidden: ReadonlySet<string>) {
-  const isGone = (one: RecurringSeries) => !one.hidden && hidden.has(one.key);
-  const gone = list.series.filter(isGone);
-  if (gone.length === 0) return list;
-  const due = gone.flatMap(({thisMonth}) => thisMonth?.due ?? []);
-  const dueCents = due.reduce((sum, {amount}) => sum + (amount === null ? 0 : toCents(amount)), 0);
-  const unconverted = gone.filter((one) => isCounted(one) && one.monthlyEquivalent === null);
-  return {
-    ...list,
-    series: list.series.map((one) =>
-      isGone(one) ? {...one, hidden: true, thisMonth: null, nextMonth: null} : one,
-    ),
-    unconvertedCount: list.unconvertedCount - unconverted.length,
-    thisMonth: {
-      ...list.thisMonth,
-      remaining: ((toCents(list.thisMonth.remaining) - dueCents) / 100).toFixed(2),
-    },
-  };
-}
+type Answers<Lists> = {lists: Lists; expected: RecurringExpectedPayments};
 
-export function withoutHidden(
-  lists: RecurringSeriesLists,
+const NO_MONTHS = {thisMonth: null, nextMonth: null};
+
+export function withNewestHidden<Lists extends RecurringSeriesLists>(
+  {lists, expected}: Answers<Lists>,
   newest: RecurringSeriesLists | undefined,
-): RecurringSeriesLists {
-  if (!newest) return lists;
-  const hidden = new Set(
-    [...newest.expenses.series, ...newest.income.series]
-      .filter((one) => one.hidden)
-      .map(({key}) => key),
+): Answers<Lists> {
+  const read = new Map(allSeries(lists).map((one) => [one.key, one]));
+  const changed = (newest ? allSeries(newest) : []).filter(
+    ({key, hidden}) => read.has(key) && read.get(key)!.hidden !== hidden,
   );
+  if (!newest || changed.length === 0) return {lists, expected};
+  const {from, to} = expected;
+  const areDaysKnown = to.slice(0, 7) <= newest.expenses.nextMonth.month;
+  const keys = new Set(changed.map(({key}) => key));
+  const payments = changed
+    .filter(isCounted)
+    .flatMap((series) =>
+      [...(series.thisMonth?.due ?? []), ...(series.nextMonth?.due ?? [])]
+        .filter(({date}) => from <= date && date <= to)
+        .map(({date, amount}) => ({date, amount, series})),
+    );
   return {
-    expenses: listWithoutHidden(lists.expenses, hidden),
-    income: listWithoutHidden(lists.income, hidden),
+    lists: changed.reduce(
+      (all, one) => withHidden(all, one.key, one.hidden, areDaysKnown ? one : NO_MONTHS),
+      lists,
+    ),
+    expected: {
+      ...expected,
+      payments: [...expected.payments.filter(({series}) => !keys.has(series.key)), ...payments],
+    },
   };
 }
 
@@ -169,6 +170,7 @@ export function scheduleOf(
       totalCents: sumCents(window),
       leftCents: toCents(remaining),
       unconverted: unconvertedCount,
+      isUpdating: series.some((one) => isCounted(one) && one.thisMonth === null),
     };
   };
 

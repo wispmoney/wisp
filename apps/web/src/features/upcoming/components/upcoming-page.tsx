@@ -30,7 +30,7 @@ import {useOpenSeries} from '../hooks/use-open-series';
 import {preloadPanelContent} from '../hooks/use-panel-content';
 import {useUpcomingAddress} from '../hooks/use-upcoming-address';
 import type {RecurringSearch} from '../types/recurring-search';
-import {itemsOn, scheduleOf, withoutHidden} from '../utils/schedule';
+import {itemsOn, scheduleOf} from '../utils/schedule';
 import {AllRecurring} from './all-recurring';
 import {SchedulePage} from './schedule-page';
 import {SeriesPanel} from './series-panel';
@@ -104,7 +104,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
   const today = useLocalDate();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const {mayBeEmpty, connections} = useStartData();
-  const {lists, newestLists, answers, read, listsRead, isSettled} = useUpcomingAnswers(today, {
+  const {lists, answers, read, listsRead, isSettled} = useUpcomingAnswers(today, {
     enabled: isReady,
     readsLists: view !== undefined,
   });
@@ -132,11 +132,8 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
     answers !== undefined &&
     isAccepted([answers.lists.expenses, answers.lists.income, answers.expected]);
   const schedule = useMemo(
-    () =>
-      answers && areAnswersAccepted
-        ? scheduleOf(withoutHidden(answers.lists, newestLists), answers.expected)
-        : undefined,
-    [answers, areAnswersAccepted, newestLists],
+    () => (answers && areAnswersAccepted ? scheduleOf(answers.lists, answers.expected) : undefined),
+    [answers, areAnswersAccepted],
   );
 
   const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';
@@ -181,7 +178,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
 
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
-  const isLost = opened === null && listsFailure !== undefined;
+  const isSeriesUnread = opened === null && listsFailure !== undefined;
   const side = {ref: setHost, isOpen: opened !== null || view !== undefined};
   const panel = (
     <SeriesPanel
@@ -209,7 +206,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       seriesOpener={address.seriesOpener}
       allOpener={address.allOpener}
       returnFocus={address.returnFocus}
-      paymentId={(!isLost && search.payment) || null}
+      paymentId={(!isSeriesUnread && search.payment) || null}
       onPayment={showPayment}
     />
   );

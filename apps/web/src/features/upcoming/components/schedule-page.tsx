@@ -1,3 +1,4 @@
+import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {WordBone} from '@/components/core/line-bone';
@@ -58,6 +59,23 @@ function ListBones() {
       <GroupBones counts={BONES} />
     </div>
   );
+}
+
+function SummaryNote({
+  schedule,
+  direction,
+}: {
+  schedule: KindSchedule | undefined;
+  direction: RecurringSeriesDirection;
+}) {
+  if (!schedule) return <WordBone className='w-44 text-meta' />;
+  if (schedule.isUpdating)
+    return (
+      <p role='status' className='font-text text-meta text-ink-quiet'>
+        Updating this figure
+      </p>
+    );
+  return <TotalNote count={schedule.coming.length} direction={direction} />;
 }
 
 export function SchedulePage({
@@ -164,7 +182,7 @@ export function SchedulePage({
             <div className='min-w-0 flex-1 max-wide:pt-6 max-wide:text-center wide:pt-4'>
               <div className='@container min-h-total content-center'>
                 <Total
-                  amount={own ? own.totalCents / 100 : null}
+                  amount={own && !own.isUpdating ? own.totalCents / 100 : null}
                   currency={currency ?? 'EUR'}
                   longest={longest}
                 />
@@ -172,11 +190,7 @@ export function SchedulePage({
             </div>
           </div>
           <div className='flex min-h-note-line items-center max-wide:justify-center'>
-            {own ? (
-              <TotalNote count={own.coming.length} direction={direction} />
-            ) : (
-              <WordBone className='w-44 text-meta' />
-            )}
+            <SummaryNote schedule={own} direction={direction} />
           </div>
         </section>
         <div ref={calendar} className='pt-3'>

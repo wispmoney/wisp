@@ -10,6 +10,7 @@ import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
+import {withoutHidden} from '@/features/banking/utils/hidden-series';
 import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
@@ -124,7 +125,10 @@ export function HomeSections({
     standsOutRead.data &&
     isBelieved(standsOutRead.data.items.length > 0) &&
     accepted(standsOutRead.data.baseCurrency)
-      ? standsOutRead.data
+      ? {
+          ...standsOutRead.data,
+          items: withoutHidden(standsOutRead.data.items, recurring.data),
+        }
       : undefined;
   const standsOutFailure = useHeldFailure(standsOutRead, {
     section: {missing: !standsOut, reads: [reporting]},

@@ -64,7 +64,7 @@ export function PaymentList({
   lit,
   onLight,
 }: PaymentListProps) {
-  const {paidSince, waiting, coming, later, paid, leftCents, unconverted} = schedule;
+  const {paidSince, waiting, coming, later, paid, leftCents, unconverted, isUpdating} = schedule;
   const late = schedule.late.filter(({date}) => date !== day);
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
   const detailOf = (item: MonthItem): RowDetail => {
@@ -149,7 +149,7 @@ export function PaymentList({
               {items.map(itemRow)}
             </PaymentGroup>
           ))}
-          {coming.length === 0 && (
+          {coming.length === 0 && !isUpdating && (
             <StateBlock size='section' icon={<CalendarDays />} title={NOTHING_DUE[direction]} />
           )}
           {unconverted > 0 && (
@@ -196,7 +196,7 @@ export function PaymentList({
             )}
             <FoldLine
               title={`${left} in ${month}`}
-              value={signedCents(leftCents, direction, currency)}
+              value={isUpdating ? 'Updating' : signedCents(leftCents, direction, currency)}
               aboveFold={paid.length > 0}
             />
             {paid.length > 0 && (

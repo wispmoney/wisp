@@ -1,5 +1,6 @@
 import {type QueryClient, queryOptions, useQuery} from '@tanstack/react-query';
 import type {RecurringExpectedQuery, ScopedRecurringExpectedPayments} from '@wisp/contracts';
+import {useMemo} from 'react';
 
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
 import {
@@ -9,7 +10,7 @@ import {
 import {api} from '@/utils/api';
 import {storeAnswer} from '@/utils/last-refresh';
 
-import {windowOf} from '../utils/schedule';
+import {windowOf, withNewestHidden} from '../utils/schedule';
 
 async function readLists(queryClient: QueryClient, asOf: string, signal: AbortSignal) {
   const lists = await readRecurringSeries(asOf);
@@ -45,11 +46,13 @@ export function useUpcomingAnswers(
   const both = useQuery({...answersQueryOptions(today), enabled});
   const onItsOwn = enabled && readsLists && both.isError;
   const listsRead = useGetRecurringSeries(today, {enabled: onItsOwn});
-  const lists = readsLists ? listsRead.data : both.data?.lists;
+  const {data} = both;
+  const newest = listsRead.data;
+  const answers = useMemo(() => data && withNewestHidden(data, newest), [data, newest]);
+  const lists = readsLists ? newest : answers?.lists;
   return {
     lists,
-    answers: both.data,
-    newestLists: listsRead.data,
+    answers,
     read: both,
     listsRead: onItsOwn ? listsRead : both,
     isSettled:

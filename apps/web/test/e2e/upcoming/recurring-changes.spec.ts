@@ -9,6 +9,7 @@ import {
   allRecurring,
   backToAll,
   detail,
+  hideSwitch,
   openListedSeries,
   row,
   viewTab,
@@ -98,6 +99,22 @@ for (const width of [390, 1280])
       }
       await expect(step(page, 'Previous month')).toHaveAttribute('aria-disabled', 'true');
       await expect(detail(page)).toBeHidden();
+    });
+
+    test('a bill hidden from Changes leaves its month while the changes fail to load again', async ({
+      page,
+    }) => {
+      await page.goto('/upcoming?view=changes');
+      await step(page, 'Previous month').click();
+      await expect(changes(page)).toHaveCount(2);
+      await openListedSeries(page, 'Example Phone');
+      await rateLimited(page, CHANGES);
+      await hideSwitch(page).click();
+      await expect(page.getByText('Hidden from recurring payments.')).toBeAttached();
+      await expect(hideSwitch(page)).toBeChecked();
+      await backToAll(page);
+      await expect(month(page, 'September 2026')).toBeVisible();
+      await expect(changes(page)).toHaveText([/^Example Streaming/]);
     });
 
     test('while a month loads its tabs and steps stay in place, and a failed month says so and can be tried again', async ({
