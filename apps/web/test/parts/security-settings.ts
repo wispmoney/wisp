@@ -9,9 +9,7 @@ export function securitySettings(page: Page) {
   const twoFactor = settings.getByRole('button', {name: /^Two-factor/});
   const confirmPassword = passwordForm.getByRole('button', {name: 'Change password'});
   const confirm = (name: string) =>
-    page
-      .getByRole('alertdialog', {name: /^Log out /})
-      .getByRole('button', {name, exact: true});
+    page.getByRole('alertdialog', {name: /^Log out /}).getByRole('button', {name, exact: true});
   return {
     devices,
     thisDevice,
