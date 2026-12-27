@@ -1,5 +1,5 @@
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, statementImport, test} from '../../fixtures';
+import {API_URL, expect, sidebar, statementImport, test} from '../../fixtures';
 import {errorReply, holdRequests, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
@@ -55,7 +55,7 @@ test.describe('the monthly reminder on an import, against a mocked API', () => {
     const read = page.waitForResponse(REMINDERS);
     await page.goto('/settings/notifications');
     await read;
-    await page.getByRole('button', {name: 'Close Settings'}).click();
+    await sidebar(page).link('Home').click();
     reminders.push(reminder(FILE_ACCOUNT_ID));
     let failing = true;
     await errorReply(page, REMINDERS, {
