@@ -24,6 +24,8 @@ type BalanceOwner = Pick<Account, 'id' | 'timeZone'>;
 
 type AccountStretch = {bankAccountId: BankAccount['id']; through: string; amount: string | null};
 
+type FirstDay = {bankAccountId: BankAccount['id']; day: string};
+
 type ReportedAccount = Pick<
 	BankAccount,
 	'id' | 'currency' | 'currentBalanceAmount' | 'currentBalanceType' | 'statedBalanceAmount' | 'balanceUpdatedAt'
@@ -45,7 +47,10 @@ export class BalanceStretchService {
 		private readonly lastAccountSync: LastAccountSyncService,
 	) {}
 
-	async find(manager: EntityManager, owner: BalanceOwner): Promise<AccountStretch[]> {
+	async find(
+		manager: EntityManager,
+		owner: BalanceOwner,
+	): Promise<{stretches: AccountStretch[]; firstDays: FirstDay[]}> {
 		const [accounts, statements] = await Promise.all([
 			this.findAccounts(manager, owner.id),
 			this.importedRowRecords.records.findStatementCoverage(manager, owner.id),
@@ -62,7 +67,7 @@ export class BalanceStretchService {
 			if (source !== 'stated' && blocks.length === 1 && blocks[0].through >= day) continue;
 			found.push(...(await this.countBack(manager, owner.id, account, {day, source}, blocks)));
 		}
-		return found;
+		return {stretches: found, firstDays: accounts.flatMap(firstStoredDay)};
 	}
 
 	private async countBack(
@@ -218,6 +223,11 @@ function balanceSource(account: ReportedAccount, imported: readonly CoveredPerio
 	if (isLinked(account)) return 'bank';
 	const {statedOn} = account;
 	return statedOn !== null && imported.every(({stated}) => !stated || stated.day <= statedOn) ? 'stated' : 'file';
+}
+
+function firstStoredDay({id, removedBankPeriods}: ReportedAccount): FirstDay[] {
+	const [first] = removedBankPeriods.map(({from}) => from).sort();
+	return first ? [{bankAccountId: id, day: first}] : [];
 }
 
 function reportedDay(account: ReportedAccount, {timeZone}: BalanceOwner): string {

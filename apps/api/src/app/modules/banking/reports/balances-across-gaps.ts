@@ -37,6 +37,7 @@ export function countBackOverCoveredDays(
 	let counted: DayBalance | null = current;
 	let later: CoveredBlock | null = null;
 	let uncoveredThrough: string | null = null;
+	let countsFromShown = current !== null && current.source !== 'file';
 
 	for (const earlier of [...blocks].reverse()) {
 		const {through} = earlier;
@@ -46,6 +47,7 @@ export function countBackOverCoveredDays(
 			later = earlier;
 			continue;
 		}
+		if (earlier.parts.some(({stated}) => stated && !stated.byBank)) countsFromShown = false;
 		if (later && later.from > addDays(through, 1)) uncoveredThrough = addDays(later.from, -1);
 		const isBeforeGap = uncoveredThrough !== null;
 		const stated = lastStatedBalances(earlier, bookedBetween).filter(
@@ -55,7 +57,6 @@ export function countBackOverCoveredDays(
 		const agrees = (one: StatedBalance[], balances: bigint[]) => one.some(({units}) => balances.includes(units));
 		const proven = stated.filter(({byBank}) => byBank !== 'confirms');
 		const [restart] = proven;
-		const countsFromShown = counted === current && current?.source !== 'file';
 		const goesOn =
 			counted !== null &&
 			(agrees(countsFromShown ? stated : proven, [counted.units - bookedBetween(through, counted.day)]) ||
@@ -67,6 +68,7 @@ export function countBackOverCoveredDays(
 			if (uncoveredThrough) stretches.set(uncoveredThrough, null);
 			stretches.set(until, restart.units + bookedBetween(through, until) - bookedBetween(until, through));
 			counted = {day: through, units: restart.units};
+			countsFromShown = false;
 		}
 		later = earlier;
 		uncoveredThrough = null;

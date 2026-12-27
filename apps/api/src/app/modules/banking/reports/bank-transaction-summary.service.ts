@@ -591,7 +591,7 @@ export class BankTransactionSummaryService {
 			return {start, last, end: last < lastDay ? last : lastDay};
 		});
 		const {manager} = this.bankTransactionRepository;
-		const stretches = await this.balanceStretchService.find(manager, owner);
+		const {stretches, firstDays} = await this.balanceStretchService.find(manager, owner);
 
 		const {rows} = await rawQuery<{
 			id: string;
@@ -600,6 +600,7 @@ export class BankTransactionSummaryService {
 			ownBalance: string | null;
 			included: boolean;
 			hidden: boolean;
+			hasCurrent: boolean;
 			unknown: boolean;
 		}>(
 			manager,
@@ -612,7 +613,9 @@ export class BankTransactionSummaryService {
 					LEAST(
 						$5::date,
 						(a."createdAt" AT TIME ZONE o."timeZone")::date,
-						(SELECT MIN(t."bookingDate") FROM "bank_transactions" t WHERE t."bankAccountId" = a."id")
+						(SELECT MIN(t."bookingDate") FROM "bank_transactions" t WHERE t."bankAccountId" = a."id"),
+						(SELECT kept."day" FROM jsonb_to_recordset($9::jsonb) AS kept("bankAccountId" uuid, "day" date)
+							WHERE kept."bankAccountId" = a."id")
 					) AS "first"
 				FROM "bank_accounts" a
 				JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
@@ -622,9 +625,9 @@ export class BankTransactionSummaryService {
 			), stretches AS (
 				SELECT * FROM jsonb_to_recordset($8::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric)
 			), native AS (
-				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
+				SELECT a."id", a."currency", a."hidden", a."current" IS NOT NULL AS "hasCurrent", ends."end", ends."end" >= a."first" AS "included",
 					stretch."through" IS NULL OR stretch."amount" IS NOT NULL AS "known",
-					CASE WHEN ends."end" < (SELECT MIN("first") FROM accounts) THEN NULL WHEN stretch."through" IS NOT NULL THEN stretch."amount" - COALESCE((
+					CASE WHEN ends."end" < LEAST(a."first", (SELECT MIN("first") FROM accounts WHERE "current" IS NOT NULL)) THEN NULL WHEN stretch."through" IS NOT NULL THEN stretch."amount" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end" AND t."bookingDate" <= stretch."through"
 					), 0) ELSE a."current" - COALESCE((
@@ -643,8 +646,8 @@ export class BankTransactionSummaryService {
 				) stretch ON TRUE
 				WHERE a."current" IS NOT NULL OR stretch."through" IS NOT NULL
 			)
-			SELECT n."id", to_char(n."end", 'YYYY-MM-DD') AS "end", n."included", n."hidden",
-				NOT n."hidden" AND (NOT n."known" OR (NOT n."included" AND ROUND(n."amount", 2) <> 0)) AS "unknown",
+			SELECT n."id", to_char(n."end", 'YYYY-MM-DD') AS "end", n."included", n."hidden", n."hasCurrent",
+				n."hasCurrent" AND NOT n."hidden" AND (NOT n."known" OR (NOT n."included" AND ROUND(n."amount", 2) <> 0)) AS "unknown",
 				CASE
 					WHEN NOT n."included" THEN NULL
 					WHEN n."currency" = $4::varchar THEN ROUND(n."amount", 2)
@@ -663,6 +666,7 @@ export class BankTransactionSummaryService {
 				BANK_CONNECTION_PROVIDERS.FILE,
 				bankAccountIds ?? null,
 				JSON.stringify(stretches),
+				JSON.stringify(firstDays),
 			],
 		);
 
@@ -676,7 +680,7 @@ export class BankTransactionSummaryService {
 		for (const {start, last, end} of windows) {
 			const accounts = byEnd.get(end) ?? [];
 			if (!accounts.some((row) => row.included)) continue;
-			const counted = accounts.filter((row) => row.included && !row.hidden);
+			const counted = accounts.filter((row) => row.included && row.hasCurrent && !row.hidden);
 			periods.push({
 				start,
 				end,

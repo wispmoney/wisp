@@ -65,7 +65,9 @@ Removing a bank deletes its syncs and balances. Each kept account stores in `rem
 
 - The account's balance counts back over the last stored period only while it agrees with one of that period's balances, as it did before the removal. After a typed balance or a later statement the booked one counts, else the available one.
 - An available balance agrees only with one the bank reported, never with a statement: it proves nothing. While the count still runs from the balance shown at the removal, the days inside a break stay blank as they were.
-- Joined to a bank that sends no balance, the account keeps its balances up to the last stored day and is left out after it. Joined to one that sent a balance but no payments, only that balance's day counts as covered.
+- An account without a balance today counts in no total, so none jumps. Its own line shows the stored days, as after a join to a bank that sends no balance. Joined to one that sent a balance but no payments, only that balance's day counts as covered.
+- An available balance also stops agreeing once a statement's balance lies between: typing one later changes no day before.
+- Each period is read by the kinds of balance its own sync brought, only in the account's currency.
 - A period starts at the bank's first payment or its first complete sync, whichever is earlier.
 - Joining adds them to the bank's account, undoing the join takes them off once. The bank's own sync coverage stays: by it a sync decides which imported payments it may remove.
 - A bank's balances of two periods are compared, so an overdraft in the shown balance is no gap.

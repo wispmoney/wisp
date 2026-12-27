@@ -72,19 +72,39 @@ export class LastAccountSyncService {
 		ownerId: Account['id'],
 		account: SyncedAccount & {coveredThrough: string | null; shown: PeriodBalance | null},
 	): Promise<RemovedBankPeriod[]> {
-		const {id: bankAccountId, coveredFrom: from, coveredThrough: through, currency, shown} = account;
+		const {id: bankAccountId, coveredFrom: from, coveredThrough: through, shown} = account;
 		if (!from || !through) return account.removedBankPeriods;
-		const [before, last] = [
-			await this.findBefore(manager, {ownerId, bankAccountId, day: from}),
-			await this.findBefore(manager, {ownerId, bankAccountId, day: addDays(through, 1)}),
-		];
-		const preferred = last && selectPreferredBalance(last.balances.filter((each) => each.currency === currency));
-		const currentBalanceType = preferred?.balanceType ?? account.currentBalanceType;
-		const earlier = await this.findEarlierPeriods(manager, ownerId, {...account, currentBalanceType}, before);
-		const brought = last && last.through >= from ? periodBalances(last, {currency, currentBalanceType}) : [];
-		const isShownInside = shown !== null && shown.day >= from && shown.day <= through;
-		const balances = brought.length === 0 && isShownInside ? [shown] : brought;
-		return [...earlier, {from, through, balances}];
+		const before = await this.findBefore(manager, {ownerId, bankAccountId, day: from});
+		const last = await this.findBefore(manager, {ownerId, bankAccountId, day: addDays(through, 1)});
+		const earlier = await this.findEarlierPeriods(manager, ownerId, withKindOf(before, account), before);
+		const brought = last && last.through >= from ? periodBalances(last, withKindOf(last, account)) : [];
+		const keepsShown =
+			brought.length === 0 &&
+			shown !== null &&
+			shown.day >= from &&
+			shown.day <= through &&
+			(await this.isShownInOwnCurrency(manager, ownerId, account));
+		return [...earlier, {from, through, balances: keepsShown ? [shown] : brought}];
+	}
+
+	private async isShownInOwnCurrency(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		{id: bankAccountId, currency}: Pick<BankAccount, 'id' | 'currency'>,
+	): Promise<boolean> {
+		const newest = await manager
+			.getRepository(BankAccountBalance)
+			.createQueryBuilder('brought')
+			.where({bankAccountId})
+			.andWhere(ownedBankAccountSql(':ownerId', 'brought."bankAccountId"'), {ownerId})
+			.andWhere(
+				`brought."observedAt" = (
+					SELECT MAX(other."observedAt") FROM "bank_account_balances" other WHERE other."bankAccountId" = :bankAccountId
+				)`,
+				{bankAccountId},
+			)
+			.getMany();
+		return selectPreferredBalance(newest)?.currency === currency;
 	}
 
 	private async findFirstSyncedDay(
@@ -140,6 +160,14 @@ export class LastAccountSyncService {
 			.getRawOne<{through: string | null}>();
 		return row?.through ? {through: row.through, balances: []} : null;
 	}
+}
+
+function withKindOf<T extends Pick<BankAccount, 'currency' | 'currentBalanceType'>>(
+	sync: AccountSync | null,
+	account: T,
+): T {
+	const own = sync?.balances.filter(({currency}) => currency === account.currency) ?? [];
+	return {...account, currentBalanceType: selectPreferredBalance(own)?.balanceType ?? account.currentBalanceType};
 }
 
 function periodBalances(

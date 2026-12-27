@@ -8,6 +8,7 @@ import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053, statementOf} from '../../fixt
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {storedBankAccount} from '../../utils/account-history';
 import {joinCandidates, requestJoin} from '../../utils/account-join';
+import {daysOf, trendOf} from '../../utils/balance-orders';
 import {setBalance} from '../../utils/bank-import-data';
 import {type Sync, connectedBank, linkBankTo} from '../../utils/bank-syncs';
 import {bankingRepositories} from '../../utils/banking-repositories';
@@ -216,6 +217,14 @@ describe('What a removed bank leaves on an account that is kept', () => {
 			],
 			expected: {'2020-02-05': '530.00', '2020-03-02': '500.00', '2020-06-01': null, '2020-11-05': '2000.00'},
 		},
+		{
+			name: 'the bank sent another kind of balance after a break',
+			syncs: [
+				{...MARCH, available: '500.00'},
+				{...SEPTEMBER, available: {amount: '800.00', type: 'CLAV'}},
+			],
+			expected: {'2020-02-05': '530.00', '2020-03-01': '500.00', '2020-06-01': null, '2020-09-10': '800.00'},
+		},
 	])('keeps a balance for the days before a gap when $name', async ({syncs, expected}) => {
 		const {agent, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
 		for (const each of syncs) await sync(each);
@@ -226,32 +235,76 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
 	});
 
-	it.each<{name: string; sync: Sync; expected: Record<string, string | null>}>([
-		{name: 'sends no balance', sync: SEPTEMBER, expected: {'2020-06-01': '80.00', '2020-09-10': '100.00'}},
-		{
-			name: 'sends a balance but no payments',
-			sync: {on: '2020-09-10', available: '800.00', brings: 'only balances'},
-			expected: {'2020-06-01': null, '2020-09-10': '900.00'},
-		},
-	])(
-		'keeps the balances of the removed bank once joined to one that $name, alone and next to another bank’s',
-		async ({sync, expected}) => {
-			const {agent, ownerId, ...first} = await connectedBank({iban: EXAMPLE_IBAN});
-			await first.sync({...MARCH, booked: '500.00'});
-			await first.remove().expect(204);
-			const second = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
-			await second.sync(sync);
+	it('keeps no balance in another currency than the account’s', async () => {
+		const {bankAccountId, sync, remove} = await connectedBank();
+		await sync({on: '2020-03-01', available: {amount: '500.00', currency: 'USD'}, brings: 'only balances'});
+		await sync({on: '2020-03-03', payments: MARCH.payments});
 
-			expect((await joinOffered(agent)).status).toBe(204);
+		await remove().expect(204);
 
-			expect(await balancesOn(agent, ['2020-03-01'])).toEqual({'2020-03-01': '500.00'});
-			const other = await linkBankTo({id: ownerId, agent}, OTHER_EXAMPLE_IBAN);
-			await other.sync({...SEPTEMBER, booked: '100.00'});
+		expect(await periodsOf(bankAccountId)).toEqual([{from: '2020-02-03', through: '2020-03-03', balances: []}]);
+	});
 
-			const days = {'2020-02-05': '530.00', '2020-03-01': '580.00', ...expected};
-			expect(await balancesOn(agent, Object.keys(days))).toEqual(days);
-		},
-	);
+	it('shows the stored balance from before the new account’s first day when the removed bank had no payments', async () => {
+		const {agent, ownerId, ...first} = await connectedBank({iban: EXAMPLE_IBAN});
+		await first.sync({on: '2020-03-01', booked: '500.00'});
+		await first.remove().expect(204);
+		const second = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
+		await second.sync({...SEPTEMBER, booked: '800.00'});
+		const createdAt = new Date('2020-09-10T08:00:00Z');
+		await bankingRepositories().accountRows.update(second.bankAccountId, {createdAt});
+
+		expect((await joinOffered(agent)).status).toBe(204);
+
+		expect(await balancesOn(agent, ['2020-03-01', '2020-06-01', '2020-09-10'])).toEqual({
+			'2020-03-01': '500.00',
+			'2020-06-01': null,
+			'2020-09-10': '800.00',
+		});
+	});
+
+	async function joinedNextToAnotherBank(sync: Sync) {
+		const {agent, ownerId, ...first} = await connectedBank({iban: EXAMPLE_IBAN});
+		await first.sync({...MARCH, booked: '500.00'});
+		await first.remove().expect(204);
+		const second = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
+		await second.sync(sync);
+		expect((await joinOffered(agent)).status).toBe(204);
+		const alone = await trendOf(agent, daysOf('2020-03-01', '2020-03-01'));
+		const other = await linkBankTo({id: ownerId, agent}, OTHER_EXAMPLE_IBAN);
+		await other.sync({...SEPTEMBER, booked: '100.00'});
+		return {agent, alone, bankAccountId: second.bankAccountId};
+	}
+
+	it('keeps the balances of the removed bank once joined to one whose payments could not be fetched', async () => {
+		const {agent, alone} = await joinedNextToAnotherBank({
+			on: '2020-09-10',
+			available: '800.00',
+			brings: 'only balances',
+		});
+
+		expect(alone).toMatchObject([{total: '500.00'}]);
+		expect(await balancesOn(agent, ['2020-02-05', '2020-03-01', '2020-06-01', '2020-09-10'])).toEqual({
+			'2020-02-05': '530.00',
+			'2020-03-01': '580.00',
+			'2020-06-01': null,
+			'2020-09-10': '900.00',
+		});
+	});
+
+	it('keeps the balances of the removed bank for the account alone, and out of the total, once joined to one that sends none', async () => {
+		const {agent, alone, bankAccountId} = await joinedNextToAnotherBank(SEPTEMBER);
+
+		const on = async (day: string) => {
+			const [{total, unknownBalances, accounts}] = await trendOf(agent, daysOf(day, day));
+			return [total, unknownBalances, accounts.find(({id}) => id === bankAccountId)?.ownBalance];
+		};
+		expect(alone).toMatchObject([{total: null, unknownBalances: 0, accounts: [{ownBalance: '500.00'}]}]);
+		expect(await on('2020-02-05')).toEqual([null, 0, '530.00']);
+		expect(await on('2020-03-01')).toEqual(['80.00', 0, '500.00']);
+		expect(await on('2020-06-01')).toEqual(['80.00', 0, undefined]);
+		expect(await on('2020-09-10')).toEqual(['100.00', 0, undefined]);
+	});
 
 	it('names no day missing that a bank linked again had synced without a payment', async () => {
 		const {agent, ownerId, ...first} = await connectedBank({iban: EXAMPLE_IBAN});

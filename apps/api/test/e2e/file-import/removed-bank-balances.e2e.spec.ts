@@ -210,6 +210,13 @@ describe('Balances of an account whose bank was removed', () => {
 			},
 		]),
 		{
+			name: 'a removed bank that reported 880.00 with 900.00 booked, a statement that opens at 880.00 two days later, and its closing balance entered after it',
+			sources: [keptBank('880.00', {booked: '900.00'}), afterTwoDays('880.00')],
+			entered: '930.00',
+			today: '930.00',
+			expected: {...BOOKED_DAYS, '2025-10-01': null, '2025-10-02': null, '2025-10-05': '880.00'},
+		},
+		{
 			name: 'a removed bank that reported only an available 880.00, and a statement that opens at 900.00 two days later',
 			sources: [keptBank('880.00'), afterTwoDays('900.00')],
 			today: '950.00',
