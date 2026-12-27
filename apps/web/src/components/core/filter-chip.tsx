@@ -43,10 +43,10 @@ export function FilterChip({
           onClick={onEdit}
           className={cn(
             PART,
-            '-my-1 py-1.5 pl-3.5 text-center text-balance wrap-anywhere underline-offset-3 in-[.chip-line]:max-wide:truncate pointer-fine:hover:underline',
+            '-my-1 min-w-0 py-1.5 pl-3.5 text-center text-balance wrap-anywhere underline-offset-3 pointer-fine:hover:underline',
           )}
         >
-          {label}
+          <span className='block in-[.chip-line]:max-wide:truncate'>{label}</span>
         </button>
       ) : (
         <span className='-my-1 flex min-h-chip items-center py-1.5 pl-3.5 wrap-anywhere in-[.chip-line]:max-wide:whitespace-nowrap'>

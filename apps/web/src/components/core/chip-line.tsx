@@ -33,7 +33,10 @@ export function ChipLine({settings, chipsRef, children}: ChipLineProps) {
           bringIntoLine(view.current!, fits ? chip : target);
         }}
       >
-        <div ref={chipsRef} className='flex w-max gap-x-1.5 gap-y-1 wide:w-auto wide:flex-wrap'>
+        <div
+          ref={chipsRef}
+          className='flex w-max gap-x-1.5 gap-y-1 pr-px wide:w-auto wide:flex-wrap wide:pr-0'
+        >
           {children}
         </div>
       </ScrollArea.Viewport>
