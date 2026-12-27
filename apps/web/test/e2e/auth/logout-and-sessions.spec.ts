@@ -490,9 +490,9 @@ test('does not queue an offline account change for replay after reconnect', asyn
   await expect(profileSettings(page).nameInput).toHaveValue(freshAccount.name);
   await profileSettings(page).nameInput.fill('Offline example');
   await profileSettings(page).saveName.click();
-  await expect(
-    page.getByText("Can't save changes while Wisp is unreachable.", {exact: true}),
-  ).toBeVisible();
+  await expect(profileSettings(page).nameForm.getByRole('alert')).toHaveText(
+    "Can't reach Wisp. Try again later.",
+  );
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');
   await expect(profileSettings(page).nameForm).toBeHidden();

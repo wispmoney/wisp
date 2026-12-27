@@ -1,7 +1,6 @@
 import type {Page} from '@playwright/test';
 
 import {expect, profileSettings, test} from '../../fixtures';
-import {rateLimited} from '../../utils/api-mocks';
 import {themeColour} from '../../utils/panel-chart';
 import {toasts} from '../../utils/toasts';
 
@@ -64,10 +63,9 @@ test.describe('Theme Switcher', () => {
     await expect(page.locator('html')).toHaveClass(/dark/);
     await expectSelected(page, 'Dark');
 
-    await rateLimited(page, '**/accounts/me', {method: 'PATCH'});
     await page.goto('/settings/profile');
     await profileSettings(page).rename('Example Name');
-    await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
+    await expect(toasts(page)).toHaveText('Name saved.');
     await expect(toasts(page)).toHaveCSS('background-color', await themeColour(page, 'ink'));
   });
 
