@@ -80,7 +80,7 @@ export function SpendingPanel({
   names,
 }: SpendingPanelProps) {
   const failed = pace ? undefined : failure;
-  const isRemembered = isRoomKnown && pace !== undefined;
+  const isRemembered = isRoomKnown && pace !== undefined && firstDate !== undefined;
   const navigate = useNavigate({from: '/'});
   const prefetch = usePrefetchSpending(today);
   return (

@@ -91,6 +91,7 @@ type PeriodReportProps = {
   choice: ReportChoice;
   search: TrendsSearch;
   categories: ReturnType<typeof useCategories>;
+  isAwaited?: boolean;
   onChange: (next: Partial<TrendsSearch>) => void;
   merchantRef: Ref<HTMLDivElement>;
 };
@@ -103,6 +104,7 @@ export function PeriodReport({
   choice,
   search,
   categories,
+  isAwaited = true,
   onChange,
   merchantRef,
 }: PeriodReportProps) {
@@ -152,8 +154,8 @@ export function PeriodReport({
   const [waitsForTotal] = useState(!isRoomKnown);
   const isTogether = waitsForTotal && isVisitInTime && !(pace ?? totalFailure);
   const missing = spending
-    ? noData(spending, period, words)
-    : pace && noPaceData(pace, period, words);
+    ? noData(spending, period, {words, isAwaited})
+    : pace && noPaceData(pace, period, {words, isAwaited});
   const notesAbove = (
     <SpendingNotes
       part={PART}

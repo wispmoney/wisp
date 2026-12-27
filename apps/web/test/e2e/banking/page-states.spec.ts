@@ -1,3 +1,4 @@
+import type {Locator} from '@playwright/test';
 import type {BankConnection, ReportingCurrency} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid, standingOutHome} from '../../data/home-bank-data.data';
@@ -6,23 +7,37 @@ import {
   errorReply,
   fulfillJson,
   holdRequests,
+  loseConnection,
+  rateLimited,
   stackSetting,
   transformBankConnections,
 } from '../../utils/api-mocks';
-import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, expectNoHorizontalOverflow, setTextSize, visibleText} from '../../utils/layout';
+import {nextFrames, reopenTab} from '../../utils/bank-refresh';
+import {runClock} from '../../utils/clock';
+import {
+  boxOf,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  setTextSize,
+  visibleText,
+} from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
+import {SAVED_DATA_KEY} from '../../utils/saved-data';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CONNECTIONS = `${API_URL}/bank-connections`;
 const SETTINGS = '**/reporting-currency';
 const OWN_ANSWER: Record<string, RegExp> = {
   '/': /\/bank-transactions\?/,
   '/transactions': /\/bank-transactions\?/,
+  '/trends': /\/bank-transactions\/cash-flow\?/,
   '/upcoming': /\/bank-connections$/,
   '/accounts': /\/bank-connections$/,
 };
 const NOTHING = 'No transactions yet';
+const SENDING = 'Example Bank is sending your transactions';
+const FAILED = "Couldn't get transactions from Example Bank";
 
 const notSynced = (syncStatus: BankConnection['syncStatus']) => (connection: BankConnection) => ({
   ...connection,
@@ -45,7 +60,7 @@ test.describe('What a page says before it has data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-  test('Transactions says that there is nothing only once the banks are read, and says so when they fail to load', async ({
+  test('Transactions keeps its loading shape until the banks are read, and says so when they fail to load', async ({
     page,
     bankData,
   }) => {
@@ -96,7 +111,123 @@ test.describe('What a page says before it has data', () => {
     await expect(main.locator('[data-outline]')).toHaveCount(0);
   });
 
-  test('Trends shows itself, not a first fetch, while the history of someone with data loads beside a new bank', async ({
+  for (const {path, name, leads} of [
+    {path: '/', name: 'Home', leads: true},
+    {path: '/trends', name: 'Trends', leads: true},
+    {path: '/trends?view=income', name: 'Income in Trends', leads: true},
+    {path: '/accounts', name: 'Accounts', leads: false},
+  ])
+    test(`${name} names a bank whose first fetch failed above its own page, and promises no transactions`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Account'}]});
+      await transformBankConnections(page, (all) => all.map(notSynced('FAILED')));
+      const main = page.getByRole('main');
+      await page.goto(path);
+      await expect(main.getByRole('region', {name: FAILED})).toBeVisible();
+      await expect(main.getByRole('link', {name: 'Open Accounts'})).toHaveCount(leads ? 1 : 0);
+      await expect(main.locator('[data-outline]')).toHaveCount(0);
+      await expect(main.getByText(/transactions arrive/)).toHaveCount(0);
+    });
+
+  test('Transactions says that Wisp is out of reach while the device is online', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{}]});
+    await transformBankConnections(page, (all) => all.map(notSynced('RUNNING')));
+    const main = page.getByRole('main');
+    await page.goto('/transactions');
+    await expect(
+      main.getByRole('heading', {name: 'Example Bank is sending your transactions'}),
+    ).toBeVisible();
+    await loseConnection(page, `${API_URL}/**`);
+    await reopenTab(page);
+    await expect(main.getByText("The server can't be reached right now.")).toBeVisible();
+    await expect(main.getByText("You're offline")).toHaveCount(0);
+  });
+
+  for (const {state, settings} of [
+    {state: 'totals are recalculated', settings: {recalculating: true}},
+    {state: 'a main currency has to be chosen', settings: {currency: null, setupRequired: true}},
+  ])
+    test(`while ${state}, an empty Transactions names the bank whose first fetch failed, and says it after clearing a search`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData({bankName: 'Example Bank', accounts: [{}]});
+      await transformBankConnections(page, (all) => all.map(notSynced('FAILED')));
+      await stackSetting(page, SETTINGS, async (route) => {
+        const response = await route.fetch();
+        const answer = (await response.json()) as ReportingCurrency;
+        await fulfillJson<ReportingCurrency>(route, {...answer, ...settings}, response);
+      });
+      const failure = "Couldn't get transactions from Example Bank";
+      await page.goto('/transactions?search=bakery');
+      await expect(page.getByRole('heading', {name: 'No matches'})).toBeVisible();
+      await page.getByRole('button', {name: 'Clear search and filters'}).click();
+      await expect(page.getByRole('heading', {name: failure})).toBeVisible();
+      await expect(page.getByRole('heading', {name: NOTHING})).toHaveCount(0);
+      await expect(page.getByRole('alert')).toContainText(failure);
+      await expect(page.getByRole('status').filter({hasText: /./})).toHaveCount(0);
+      await expect(page.getByRole('heading', {level: 1, name: 'Transactions'})).toBeFocused();
+    });
+
+  for (const {path, name, figures} of [
+    {path: '/', name: 'Home', figures: '**/bank-transactions/spending-pace?**'},
+    {path: '/trends', name: 'Trends', figures: '**/bank-transactions/cash-flow?**'},
+  ])
+    test(`without any bank, ${name} says that there is no data yet, also when its figures can't be read`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await rateLimited(page, figures);
+      const answered = page.waitForResponse(figures);
+      await page.goto(path);
+      await (await answered).finished();
+      await nextFrames(page);
+      await expect(
+        page.getByRole('main').getByRole('heading', {name: 'No data yet'}),
+      ).toBeVisible();
+    });
+
+  test('a message that leaves for a failed bank hands its focus to the title, and nothing folds away later above the new rows', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{}]});
+    let answer: (all: BankConnection[]) => BankConnection[] = (all) =>
+      all.map(notSynced('RUNNING'));
+    await transformBankConnections(page, (all) => answer(all));
+    await page.clock.install({time: HOME_NOW});
+    await page.goto('/transactions');
+    const main = page.getByRole('main');
+    const message = main.getByRole('heading', {name: 'Example Bank is sending your transactions'});
+    await message.focus();
+    answer = (all) => all.map(notSynced('FAILED'));
+    await page.clock.runFor(6_000);
+    await expect(
+      main.getByRole('heading', {name: "Couldn't get transactions from Example Bank"}),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', {level: 1, name: 'Transactions'})).toBeFocused();
+
+    await page.evaluate(() => {
+      new MutationObserver((changes) => {
+        for (const node of changes.flatMap(({addedNodes}) => [...addedNodes]))
+          if (node instanceof HTMLElement && node.className === 'folds-away')
+            document.body.dataset.folded = '';
+      }).observe(document.body, {childList: true, subtree: true});
+    });
+    answer = (all) => all;
+    await bankData(homeBankData());
+    await runClock(page, 61_000);
+    await reopenTab(page);
+    await expect(transactionList(page).rows.first()).toBeVisible();
+    await expect(page.locator('body')).not.toHaveAttribute('data-folded');
+  });
+
+  test('Trends shows its figures while the history loads beside a new bank', async ({
     page,
     bankData,
   }) => {
@@ -120,9 +251,17 @@ test.describe('What a page says before it has data', () => {
     expect(said.filter((what) => what.includes('is sending your transactions'))).toEqual([]);
   });
 
-  for (const {path, name} of [
+  const listed = (main: Locator) =>
+    main.getByRole('listitem').filter({hasText: /\d/, visible: true}).first();
+  for (const {path, name, content = listed, later = content} of [
     {path: '/', name: 'Home'},
     {path: '/transactions', name: 'Transactions'},
+    {
+      path: '/trends',
+      name: 'Trends',
+      content: (main: Locator) => main.getByRole('region', {name: /^Spent in/}),
+      later: (main: Locator) => main.locator('[data-outline]'),
+    },
     {path: '/upcoming', name: 'Upcoming'},
     {path: '/accounts', name: 'Accounts'},
   ])
@@ -138,19 +277,18 @@ test.describe('What a page says before it has data', () => {
       const main = page.getByRole('main');
       const settings = await holdRequests(page, SETTINGS);
       const line = main.getByRole('heading', {name: 'Recalculating totals in GBP'});
-      const shown = main.getByRole('listitem').filter({hasText: /\d/, visible: true});
       const answered = page.waitForResponse(OWN_ANSWER[path]);
       try {
         await page.goto(path);
         await expect.poll(() => settings.held.length).toBeGreaterThan(0);
         await answered;
         await nextFrames(page);
-        await expect(shown).toHaveCount(0);
+        await expect(content(main)).toHaveCount(0);
       } finally {
         settings();
       }
       await expect(line).toBeVisible();
-      await expect(shown.first()).toBeVisible();
+      await expect(later(main)).toBeVisible();
       expect(await movedPlaces(page)).toEqual([]);
     });
 
@@ -161,7 +299,7 @@ test.describe('What a page says before it has data', () => {
     {path: '/upcoming', name: 'Upcoming'},
     {path: '/accounts', name: 'Accounts'},
   ])
-    test(`when the first transactions arrive on ${name}, its message folds away from its full height, and the focus goes to the title`, async ({
+    test(`when the first transactions arrive on ${name}, its message folds away from its full height, the focus goes to the title, and it is said once that the page has loaded`, async ({
       page,
       bankData,
     }) => {
@@ -187,6 +325,9 @@ test.describe('What a page says before it has data', () => {
         name: 'Example Bank is sending your transactions',
       });
       await expect(message).toBeVisible();
+      const said = page.getByRole('status').filter({hasText: /./});
+      await nextFrames(page);
+      await expect(said).toHaveText(['Example Bank is sending your transactions']);
       const place = main.locator('[data-message-place]');
       const {height} = await boxOf(place);
       await page.evaluate(() => {
@@ -208,42 +349,58 @@ test.describe('What a page says before it has data', () => {
       );
       await expect.poll(async () => (await boxOf(place)).height).toBe(0);
       await expect(page.getByRole('heading', {level: 1, name})).toBeFocused();
+      await expect(said).toHaveText([`${name} has loaded`]);
     });
 
-  test('when the first transactions arrive on Home, no section leaves again while the others load', async ({
-    page,
-    bankData,
-  }) => {
-    await page.setViewportSize({width: 390, height: 844});
-    await bankData({bankName: 'Example Bank', accounts: [{}]});
-    let fetched = false;
-    await transformBankConnections(page, (all) =>
-      fetched ? all : all.map((one) => notSynced('RUNNING')(one)),
-    );
-    await page.clock.install({time: HOME_NOW});
-    await page.goto('/transactions');
-    await page.goto('/');
-    const {latest, section} = home(page);
-    await expect(
-      page.getByRole('heading', {name: 'Example Bank is sending your transactions'}),
-    ).toBeVisible();
-    await bankData(standingOutHome());
-    fetched = true;
-    const later = await holdRequests(page, /stands-out|recurring-series/);
-    const heading = latest.getByRole('heading', {name: 'Latest transactions'});
-    try {
-      await page.clock.runFor(5_500);
-      await expect(page.locator('[data-outline]')).toHaveCount(0);
+  for (const {before, status, says, width} of [
+    {before: 'Transactions', status: 'RUNNING', says: SENDING, width: 390},
+    {before: 'Upcoming', status: 'RUNNING', says: SENDING, width: 1440},
+    {before: 'Upcoming', status: 'FAILED', says: FAILED, width: 390},
+  ] as const)
+    test(`when the first transactions arrive on Home, opened after ${before} with a bank that is ${status}, its sections keep their loading shape until their own answers are there`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await bankData({bankName: 'Example Bank', accounts: [{}]});
+      let fetched = false;
+      await transformBankConnections(page, (all) =>
+        fetched ? all : all.map((one) => notSynced(status)(one)),
+      );
+      await page.clock.install({time: HOME_NOW});
+      await page.goto(`/${before.toLowerCase()}`);
+      await expect(page.getByRole('heading', {name: says})).toBeVisible();
+      await page.getByRole('link', {name: 'Home'}).first().click();
+      const {latest, section} = home(page);
+      await expect(page.getByRole('heading', {level: 1, name: 'Home'})).toBeAttached();
+      await expect(page.locator('[data-outline]').first()).toBeAttached({
+        attached: status === 'RUNNING',
+      });
       await page.clock.runFor(2_500);
-      await expect(section('Coming up')).toHaveCount(0);
-      await expect(heading).toHaveCount(0);
-    } finally {
-      later();
-    }
-    await expect(heading).toBeVisible();
-    await expect(section('Stands out this month')).toBeVisible();
-    await expect(section('Coming up')).toBeVisible();
-  });
+      await nextFrames(page);
+      await expect(page.getByRole('main').getByRole('heading', {name: says})).toBeVisible();
+      const later = await holdRequests(page, /stands-out|recurring-series/);
+      await bankData(standingOutHome());
+      fetched = true;
+      const main = page.getByRole('main');
+      const comingUp = main.locator('[data-bones=coming], section[aria-label="Coming up"]');
+      const standsOut = main.locator(
+        '[data-bones=standsOut], section[aria-label="Stands out this month"]',
+      );
+      try {
+        await reopenTab(page);
+        await page.clock.runFor(5_500);
+        await expect(page.locator('[data-outline]')).toHaveCount(0);
+        await page.clock.runFor(2_500);
+        await expect(comingUp).toBeVisible();
+        await expect(standsOut).toBeVisible();
+      } finally {
+        later();
+      }
+      await expect(latest.getByRole('listitem').first()).toBeVisible();
+      await expect(section('Stands out this month')).toBeVisible();
+      await expect(section('Coming up')).toBeVisible();
+    });
 
   test("the page shows without a message when the main currency's answer fails", async ({
     page,
@@ -256,6 +413,62 @@ test.describe('What a page says before it has data', () => {
     await expect(transactionList(page).rows.first()).toBeVisible();
     await page.goto('/accounts');
     await expect(accountsPage(page).accounts.first()).toBeVisible();
+  });
+
+  test('on a repeat visit the remembered main currency shows the rows at once', async ({
+    page,
+    bankData,
+  }) => {
+    await page.clock.setFixedTime(HOME_NOW);
+    await bankData(homeBankData());
+    await page.goto('/transactions');
+    const row = transactionList(page).rows.first();
+    await expect(row).toBeVisible();
+    await expect
+      .poll(() => page.evaluate((key) => localStorage.getItem(key), SAVED_DATA_KEY))
+      .toContain('reporting-currency');
+    const settings = await holdRequests(page, SETTINGS);
+    try {
+      await page.reload();
+      await expect.poll(() => settings.held.length).toBeGreaterThan(0);
+      await expect(row).toBeVisible();
+    } finally {
+      settings();
+    }
+  });
+
+  test('while the main currency is rate limited, the rows stay, also on returning to the tab, without a notice or a run of requests', async ({
+    page,
+    bankData,
+  }) => {
+    await page.clock.setFixedTime(HOME_NOW);
+    await bankData(homeBankData());
+    await rateLimited(page, SETTINGS);
+    let asked = 0;
+    page.on('request', (request) => {
+      if (/\/reporting-currency$/.test(request.url())) asked++;
+    });
+    await page.goto('/transactions');
+    const row = transactionList(page).rows.first();
+    await expect(row).toBeVisible();
+    const element = await row.elementHandle();
+    const stays = () =>
+      element.evaluate((node) => node.checkVisibility({visibilityProperty: true}));
+    const untilNow = asked;
+    const {held} = await holdRequests(page, SETTINGS);
+    await reopenTab(page);
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    await nextFrames(page);
+    expect(await stays()).toBe(true);
+    await page.unroute(SETTINGS);
+    await rateLimited(page, SETTINGS);
+    await page.reload();
+    await expect(row).toBeVisible();
+    const before = asked;
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 2_000)));
+    expect(asked - before).toBeLessThan(5);
+    expect(untilNow).toBeLessThan(10);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
 });
 
@@ -326,7 +539,7 @@ test('a long bank name and long account names stay inside a narrow page, also at
   await expectNoHorizontalOverflow(page);
 });
 
-test('an empty Transactions has no side region for a screen reader to meet', async ({
+test('an empty Transactions shows its totals column to the eye alone', async ({
   page,
   freshAccount: _account,
 }) => {

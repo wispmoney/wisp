@@ -10,8 +10,9 @@ export function MessagePlace({className, children}: {className?: string; childre
   const hasMessage = Boolean(children);
   useLayoutEffect(() => {
     const left = takeLeft();
-    if (hasMessage || !left) return;
+    if (!left) return;
     if (left.hadFocus) pageHeading()?.focus({preventScroll: true});
+    if (hasMessage) return;
     const folding = document.createElement('div');
     folding.inert = true;
     folding.ariaHidden = 'true';

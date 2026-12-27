@@ -11,6 +11,7 @@ import {usePageState} from '@/features/add-data/use-page-state';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
+import {FirstFetchFailedCard} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {isArriving} from '@/features/banking/utils/first-fetch';
@@ -99,10 +100,11 @@ function useHomeStart() {
     bankAccounts.some(({isHidden}) => isHidden),
   );
   const firstDate = data && !reporting.data?.recalculating ? data.firstDate !== null : undefined;
+  const figures = firstDate ?? (isError ? 'failed' : undefined);
   const state = usePageState({
     settings: reporting.data,
     isCurrencyKnown,
-    hasData: isError || hasHiddenAccount || firstDate,
+    hasData: hasHiddenAccount || figures,
   });
   const isFigureKnown = reportingCurrencyKnown(reporting) && state.is !== 'unread';
   const failure = useHeldFailure(
@@ -132,8 +134,7 @@ function wholeMessage(state: PageState) {
       return <AddFirstData page='home' />;
     case 'asking':
       return <ReportingCurrencySetup />;
-    case 'arriving':
-    case 'late':
+    case 'firstFetch':
       return <FirstFetchMessage connections={state.connections} />;
     case 'unread':
     case 'recalculating':
@@ -155,6 +156,7 @@ function HomeBody({start}: {start: Start}) {
     return <HomeOutline now={now} chosen={chosen} look={outlineLookOf(state)} message={whole} />;
   const recalculating = state.is === 'recalculating';
   const messageOf = () => {
+    if (state.is === 'bankFailed') return <FirstFetchFailedCard connections={state.connections} />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
     if (state.is === 'unread' || !settings) return undefined;
     return asksForCurrency(settings) ? (
@@ -172,6 +174,7 @@ function HomeBody({start}: {start: Start}) {
       waitsForMessage={!isCurrencyKnown}
       recalculating={recalculating}
       message={messageOf()}
+      isAwaited={state.is !== 'bankFailed'}
       search={search}
       chosen={chosen}
       mayBeEmpty={start.mayBeEmpty}

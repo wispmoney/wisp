@@ -74,7 +74,8 @@ function EmptySchedule({message}: {message: ReactNode}) {
 
 function Gate(props: PageProps) {
   const reporting = useReportingCurrency();
-  const state = usePageState({...useCurrencyAnswer(), hasData: undefined});
+  const currency = useCurrencyAnswer();
+  const state = usePageState({...currency, hasData: undefined});
   if (state.is === 'nothing') return <EmptySchedule message={<AddFirstData page='upcoming' />} />;
   if (state.is === 'asking') return <EmptySchedule message={<ReportingCurrencySetup />} />;
   const recalculating = state.is === 'recalculating';
@@ -82,6 +83,7 @@ function Gate(props: PageProps) {
     <Recurring
       isReady={recalculating || moneyFiguresReady(reporting)}
       recalculating={recalculating}
+      currency={currency}
       {...props}
     />
   );
@@ -90,10 +92,14 @@ function Gate(props: PageProps) {
 function Recurring({
   isReady,
   recalculating,
+  currency,
   search,
   address,
-}: PageProps & {isReady: boolean; recalculating: boolean}) {
-  const currency = useCurrencyAnswer();
+}: PageProps & {
+  isReady: boolean;
+  recalculating: boolean;
+  currency: ReturnType<typeof useCurrencyAnswer>;
+}) {
   const {change, openSeries, showPayment, closePanel, pressAll, show} = address;
   const {view} = search;
   const today = useLocalDate();
@@ -134,7 +140,6 @@ function Recurring({
     if (dropsDay) change({day: undefined});
   }, [dropsDay, change]);
   const isRead = schedule !== undefined;
-  usePageContent(isRead && !recalculating);
   const namesPayment = search.series !== undefined;
   useEffect(() => {
     if (namesPayment) preloadPanelContent();
@@ -148,7 +153,8 @@ function Recurring({
   const isFound = all.length > 0;
   const state = usePageState({...currency, hasData: isRead ? isFound : undefined});
   const isShown = isReady && isRead && state.is !== 'unread';
-  const isAwaited = isShown && (state.is === 'arriving' || state.is === 'late');
+  const isAwaited = isShown && state.is === 'firstFetch';
+  usePageContent(isShown && state.is === 'data');
   if (state.is === 'failed' || state.is === 'offline')
     return (
       <UpcomingFrame>
@@ -173,8 +179,7 @@ function Recurring({
     );
 
   const message = () => {
-    if (state.is === 'arriving' || state.is === 'late')
-      return <FirstFetchMessage connections={state.connections} />;
+    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
     return recalculating ? (
       <RecalculatingTotals currency={currency.settings?.currency ?? null} />
     ) : undefined;

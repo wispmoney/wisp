@@ -1,5 +1,7 @@
 import type {BankConnection, BankSyncStatus} from '@wisp/contracts';
 
+import {listed} from '@/utils/listed';
+
 import {isConnectedBank, isFileConnection, isSyncBroken} from './bank-sync-status';
 
 const FETCHING: readonly BankSyncStatus[] = ['IDLE', 'QUEUED', 'RUNNING', 'RATE_LIMITED'];
@@ -32,6 +34,9 @@ export function withData(connections: readonly BankConnection[]) {
 export const bankNamesOf = (connections: readonly BankConnection[]) => [
   ...new Set(connections.map(({aspspName}) => aspspName.trim())),
 ];
+
+export const firstFetchFailure = (connections: readonly BankConnection[]) =>
+  `Couldn't get transactions from ${listed(bankNamesOf(connections))}`;
 
 export const hasReceivedNothing = (connections: readonly BankConnection[]) =>
   connections.every((connection) =>

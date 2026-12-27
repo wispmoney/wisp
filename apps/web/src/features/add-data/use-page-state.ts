@@ -2,9 +2,9 @@ import type {ReportingCurrency} from '@wisp/contracts';
 
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
-import {pageStateOf} from '@/features/banking/utils/page-state';
+import {type PageFacts, pageStateOf} from '@/features/banking/utils/page-state';
 import {useIsOnline} from '@/hooks/use-connection';
-import {DEVICE_OFFLINE, useHeldFailure} from '@/hooks/use-held-failure';
+import {DEVICE_OFFLINE, WISP_UNREACHABLE, useHeldFailure} from '@/hooks/use-held-failure';
 
 import {useAddData} from './use-add-data';
 
@@ -13,7 +13,7 @@ type CurrencyAnswer = {settings: ReportingCurrency | undefined; isCurrencyKnown:
 export function usePageState({
   hasData,
   ...currency
-}: CurrencyAnswer & {hasData: boolean | undefined}) {
+}: CurrencyAnswer & {hasData: PageFacts['hasData']}) {
   const {bankConnections, ...read} = useGetAllBankConnections();
   const banksFailure = useHeldFailure({...read, data: bankConnections});
   const isOnline = useIsOnline();
@@ -24,6 +24,8 @@ export function usePageState({
     awaitsImportAnswer,
     banks: bankConnections?.filter(isConnectedBank),
     banksFailure,
-    deviceOffline: isOnline ? undefined : {error: DEVICE_OFFLINE, retry: read.refetch},
+    offline: isOnline
+      ? undefined
+      : {error: navigator.onLine ? WISP_UNREACHABLE : DEVICE_OFFLINE, retry: read.refetch},
   });
 }

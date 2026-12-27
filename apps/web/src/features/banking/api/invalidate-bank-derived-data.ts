@@ -1,7 +1,7 @@
 import type {Query, QueryClient} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
 
-import {hasReceivedNothing} from '../utils/first-fetch';
+import {failedFirstFetch, hasReceivedNothing, isOnFirstFetch} from '../utils/first-fetch';
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {merchantQueryKeys} from './merchant-query-keys';
 import {bankQueryKeys} from './query-keys';
@@ -32,9 +32,12 @@ export function invalidateBankDerivedData(
   {exceptTransactionId}: Refreshed = {},
 ) {
   const connections = queryClient.getQueryData<BankConnection[]>(bankQueryKeys.connections);
-  if (connections && hasReceivedNothing(connections))
-    queryClient.removeQueries({type: 'inactive', predicate: derivedExcept(exceptTransactionId)});
-  return queryClient.invalidateQueries({predicate: derivedExcept(exceptTransactionId)});
+  const predicate = derivedExcept(exceptTransactionId);
+  const isFirstData = connections !== undefined && hasReceivedNothing(connections);
+  if (isFirstData) queryClient.removeQueries({type: 'inactive', predicate});
+  if (isFirstData && connections.some(failedFirstFetch) && !connections.some(isOnFirstFetch))
+    return queryClient.resetQueries({predicate});
+  return queryClient.invalidateQueries({predicate});
 }
 
 export async function refreshBankDerivedData(

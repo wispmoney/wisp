@@ -1,4 +1,4 @@
-import {createContext, use, useEffect, useMemo, useRef, useState} from 'react';
+import {createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 
 import {isShown} from '@/utils/is-shown';
 
@@ -16,6 +16,13 @@ export function usePageStatus(name: string) {
   const [status, setStatus] = useState(QUIET);
   const waitingHeading = useRef<HTMLHeadingElement>(null);
   const leftMessage = useRef<LeftMessage>(null);
+  const isOpen = useRef(false);
+  useLayoutEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
   const actions = useMemo(() => {
     const sayAfterWaiting = (text: string) => {
       setStatus((now) => (now.isWaiting ? {text, isWaiting: false} : now));
@@ -32,6 +39,11 @@ export function usePageStatus(name: string) {
       waitingHeading,
       keepLeft: (message: LeftMessage) => {
         leftMessage.current = message;
+        queueMicrotask(() => {
+          if (leftMessage.current !== message) return;
+          leftMessage.current = null;
+          if (message.hadFocus && isOpen.current) pageHeading()?.focus({preventScroll: true});
+        });
       },
       takeLeft: () => {
         const left = leftMessage.current;

@@ -9,12 +9,14 @@ import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {outlineLookOf} from '@/features/banking/utils/page-state';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
+import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {keptGrownList} from '@/hooks/use-grown-list';
 import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {useFocusOpener} from '@/hooks/use-opener';
 import {useIsNextLoading, useShownEntry} from '@/hooks/use-shown-entry';
+import {cn} from '@/utils/cn';
 import {holdScrollOf} from '@/utils/page-scroller';
 
 import {useCategories} from '../api/report-reads';
@@ -99,14 +101,16 @@ function TrendsReport({
   const [columns, setColumns] = useState<HTMLElement | null>(null);
   const room = useKeptRoom(JSON.stringify([choice, today, search.view]));
 
-  const state = useTrendsState();
+  const currency = useCurrencyAnswer();
+  const state = useTrendsState(currency);
   const message = trendsMessage(state);
+  const isOutline = Boolean(message) && state.is !== 'bankFailed';
   const report = {columns, room, calendar, period, choice, search, onChange, merchantRef};
 
   const header = (
     <TrendsHeader
       ref={setPinned}
-      hasFigures={!message || state.is === 'recalculating'}
+      hasFigures={!isOutline || state.is === 'recalculating'}
       period={period}
       today={today}
       startDay={startDay}
@@ -129,10 +133,16 @@ function TrendsReport({
           <GroupTop below={pinned}>
             <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
               <MessagePlace className='pt-2 pb-8'>{message}</MessagePlace>
-              {message ? (
+              {isOutline ? (
                 <TrendsOutline look={outlineLookOf(state)} {...report} />
               ) : (
-                <PeriodReport {...report} categories={categories} />
+                <div className={cn(!currency.isCurrencyKnown && 'only-bones')}>
+                  <PeriodReport
+                    {...report}
+                    categories={categories}
+                    isAwaited={state.is !== 'bankFailed'}
+                  />
+                </div>
               )}
             </div>
           </GroupTop>

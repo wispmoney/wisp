@@ -54,7 +54,7 @@ import {
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
-import {outlineLookOf} from '@/features/banking/utils/page-state';
+import {type PageState, outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
@@ -102,6 +102,7 @@ const NOUN = 'transactions';
 const NO_MATCHES = 'No matches';
 const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
+const LOAD_FAILED = "Couldn't load transactions";
 const TOTALS_FAILED = "Couldn't load the totals";
 const COUNTS_FAILED = "Couldn't load what's uncategorized";
 
@@ -278,29 +279,34 @@ function Ledger({searchParams}: PageProps) {
     !isFiltered &&
     (hasNoAccounts || (!isListPending && !isError && !pages.isPlaceholderData && total === 0));
   const currency = useCurrencyAnswer();
-  const state = usePageState({...currency, hasData: !isListEmpty});
+  const page = usePageState({...currency, hasData: !isListEmpty});
+  const state = isListEmpty ? withoutCurrency(page) : page;
   const isPending = isListPending || state.is === 'unread';
   const isEmpty = isListEmpty && state.is !== 'unread';
   const recalculating = state.is === 'recalculating';
   const totalsFailure = recalculating ? undefined : heldTotalsFailure;
-  const isAwaited = state.is === 'arriving' || state.is === 'late';
   usePageContent(rows.length > 0 && !isPending && !recalculating);
   const settled = !pages.isPlaceholderData && !isPending;
   const noMatches = settled && rows.length === 0;
   const onlyUncategorized = Boolean(filters.uncategorized) && countOtherFilters(filters) === 0;
   const view = JSON.stringify(filters);
-  const [announced, setAnnounced] = useState<{view: string; text: string | null}>({view, text: ''});
+  const [announced, setAnnounced] = useState<{
+    view: string;
+    text: string | null;
+    isChanged: boolean;
+  }>({view, text: '', isChanged: false});
   const resultsText = () => {
-    if (isAwaited) return '';
-    if (isEmpty) return NOTHING_YET;
+    if (isEmpty) return emptyResult(state);
     if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : NO_MATCHES;
     return countLabel(total);
   };
   const isFetched = settled && !isError && pages.fetchStatus !== 'fetching';
-  if (announced.view !== view) setAnnounced({view, text: null});
-  else if (announced.text === null && isFetched) setAnnounced({view, text: resultsText()});
+  if (announced.view !== view) setAnnounced({view, text: null, isChanged: true});
+  else if (announced.text && isEmpty && announced.text !== emptyResult(state))
+    setAnnounced({...announced, text: emptyResult(state)});
+  else if (announced.text === null && isFetched) setAnnounced({...announced, text: resultsText()});
   const heading = useRef<HTMLHeadingElement>(null);
-  const isEmptied = announced.text === NOTHING_YET;
+  const isEmptied = isEmpty && announced.isChanged && announced.text !== null;
   useEffect(() => {
     if (isEmptied && !document.querySelector(':focus'))
       heading.current?.focus({preventScroll: true});
@@ -538,8 +544,7 @@ function Ledger({searchParams}: PageProps) {
 
   const outlineLook = outlineLookOf(state);
   const emptyMessage = () => {
-    if (state.is === 'arriving' || state.is === 'late')
-      return <FirstFetchMessage connections={state.connections} />;
+    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
     return <AddFirstData page='transactions' />;
   };
   const main = () => {
@@ -549,7 +554,7 @@ function Ledger({searchParams}: PageProps) {
           {header}
           {searchLine}
           {bulkEditing}
-          <FailedLoad size='page' title="Couldn't load transactions" failure={failure}>
+          <FailedLoad size='page' title={LOAD_FAILED} failure={failure}>
             {isFiltered && (
               <Button variant='text' onClick={clearEverything}>
                 {clearLabel}
@@ -563,7 +568,7 @@ function Ledger({searchParams}: PageProps) {
       return (
         <>
           {header}
-          <FailedLoad size='page' title="Couldn't load transactions" failure={state.failure} />
+          <FailedLoad size='page' title={LOAD_FAILED} failure={state.failure} />
         </>
       );
     if (state.is === 'bankFailed')
@@ -724,6 +729,22 @@ function Ledger({searchParams}: PageProps) {
       />
     </>
   );
+}
+
+function emptyResult(state: PageState) {
+  switch (state.is) {
+    case 'bankFailed':
+    case 'firstFetch':
+    case 'failed':
+    case 'offline':
+      return '';
+    case 'unread':
+    case 'asking':
+    case 'recalculating':
+    case 'nothing':
+    case 'data':
+      return NOTHING_YET;
+  }
 }
 
 function MoreMenu({

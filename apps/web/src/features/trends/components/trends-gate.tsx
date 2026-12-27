@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 
 import {WaitingPage} from '@/components/shared/waiting-message';
+import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 
 import {useTrendsState} from '../hooks/use-trends-state';
 import {trendsMessage} from './trends-message';
@@ -16,7 +17,7 @@ export function TrendsGate(props: GateProps) {
 }
 
 function Gate({title, children}: GateProps) {
-  const message = trendsMessage(useTrendsState());
+  const message = trendsMessage(useTrendsState(useCurrencyAnswer()));
   if (!message) return children;
   return (
     <>

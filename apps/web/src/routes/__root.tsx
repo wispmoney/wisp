@@ -30,7 +30,7 @@ export const Route = createRootRouteWithContext<{
 });
 
 function EarlyReads() {
-  usePrefetchQuery(reportingCurrencyQueryOptions);
+  usePrefetchQuery({...reportingCurrencyQueryOptions, meta: {background: true}});
   return null;
 }
 

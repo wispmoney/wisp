@@ -151,7 +151,8 @@ export function SchedulePage({
     return {value, label, alert: own && alertOf(own)};
   });
   const drawn = (part: ReactNode) => (outline ? <Outline look={outline}>{part}</Outline> : part);
-  const waitsForTotal = outline !== undefined || (recalculating && currency === null);
+  const waitsForTotal =
+    outline !== undefined || waitsForMessage || (recalculating && currency === null);
   const onDay = own && day ? itemsOn(own, day) : [];
 
   return (

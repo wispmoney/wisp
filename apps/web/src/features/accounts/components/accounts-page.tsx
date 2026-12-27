@@ -18,11 +18,12 @@ import {
   bankConnectionsQueryOptions,
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
+import {FirstFetchFailedCard} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {isArriving} from '@/features/banking/utils/first-fetch';
+import {failedFirstFetch, isArriving} from '@/features/banking/utils/first-fetch';
 import {outlineLookOf} from '@/features/banking/utils/page-state';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {
@@ -134,19 +135,23 @@ function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps
     entries.every(
       ({account, connection}) => isArriving(connection) && account.currentBalanceAmount === null,
     );
+  const haveAllFailed =
+    connections.some(failedFirstFetch) &&
+    entries.every(({connection}) => failedFirstFetch(connection));
   const state = usePageState({
     ...currency,
-    hasData: isRead ? !isBlank && !isAwaited : undefined,
+    hasData: isRead ? !isBlank && !isAwaited && !haveAllFailed : undefined,
   });
   const waits = isPending || (isRead && state.is === 'unread');
   const recalculating = state.is === 'recalculating';
-  const isFirstFetch = state.is === 'arriving' || state.is === 'late';
+  const isFirstFetch = state.is === 'firstFetch';
   const isOutline = isFirstFetch || (isBlank && !waits);
   usePageContent(isRead && !waits && !isOutline && !recalculating);
   const message = () => {
     if (waits) return undefined;
-    if (state.is === 'arriving' || state.is === 'late')
-      return <FirstFetchMessage connections={state.connections} />;
+    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
+    if (state.is === 'bankFailed')
+      return <FirstFetchFailedCard connections={state.connections} isInAccounts />;
     if (isBlank) return <AddFirstData page='accounts' />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
     if (currency.settings && asksForCurrency(currency.settings)) return <ReportingCurrencySetup />;

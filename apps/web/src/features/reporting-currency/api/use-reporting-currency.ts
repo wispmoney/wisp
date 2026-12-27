@@ -1,6 +1,6 @@
 import {queryOptions, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {ReportingCurrency} from '@wisp/contracts';
-import {useEffect} from 'react';
+import {useEffect, useState} from 'react';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
@@ -34,15 +34,18 @@ export function resetMoneyFigures(queryClient: ReturnType<typeof useQueryClient>
 
 export function reportingCurrencyKnown({
   isPending,
+  isFetched,
   fetchStatus,
-}: Pick<ReturnType<typeof useReportingCurrency>, 'isPending' | 'fetchStatus'>) {
-  return !isPending || fetchStatus === 'paused';
+}: Pick<ReturnType<typeof useReportingCurrency>, 'isPending' | 'isFetched' | 'fetchStatus'>) {
+  return !isPending || isFetched || fetchStatus === 'paused';
 }
 
 export function useCurrencyAnswer() {
   const query = useReportingCurrency();
-  const hasFailedOnce = query.failureCount > 0;
-  return {settings: query.data, isCurrencyKnown: reportingCurrencyKnown(query) || hasFailedOnce};
+  const [wasKnown, setWasKnown] = useState(false);
+  const isCurrencyKnown = wasKnown || reportingCurrencyKnown(query) || query.failureCount > 0;
+  if (isCurrencyKnown && !wasKnown) setWasKnown(true);
+  return {settings: query.data, isCurrencyKnown};
 }
 
 export function moneyFiguresReady(query: ReturnType<typeof useReportingCurrency>) {

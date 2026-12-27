@@ -69,6 +69,7 @@ export function HomeSections({
   waitsForMessage,
   recalculating,
   message,
+  isAwaited,
   search,
   chosen,
   mayBeEmpty,
@@ -80,6 +81,7 @@ export function HomeSections({
   waitsForMessage: boolean;
   recalculating: boolean;
   message?: ReactNode;
+  isAwaited: boolean;
   search: HomeSearch;
   chosen: HomePeriod;
   mayBeEmpty: boolean;
@@ -146,7 +148,7 @@ export function HomeSections({
   });
   const spendingFailure = recalculating ? undefined : heldFailure;
 
-  const missing = (pace && noPaceData(pace, period)) ?? undefined;
+  const missing = (pace && noPaceData(pace, period, {isAwaited})) ?? undefined;
   const pickedDay = usePickedDay(search.day, keptWith(period));
   const inPeriod = pace && periodDays(pace, today);
   const counted = (inPeriod && countedDays(inPeriod, pickedDay.day)) ?? undefined;
@@ -221,16 +223,18 @@ export function HomeSections({
   const categoryCount = pace && Math.max(1, categoryRowCount(pace.categories.length).all);
   const isRead = connections !== undefined;
   useEffect(() => {
-    if (hasNotes !== undefined && !isAsked) rememberSectionCounts({hasNotes: Number(hasNotes)});
-  }, [hasNotes, isAsked]);
+    if (hasData && hasNotes !== undefined && !isAsked)
+      rememberSectionCounts({hasNotes: Number(hasNotes)});
+  }, [hasData, hasNotes, isAsked]);
   useEffect(() => {
-    if (!isRead) return;
+    if (!isRead || !hasData) return;
     if (categoryCount !== undefined) rememberSectionCounts({[view.categories]: categoryCount});
     if (latestCount !== undefined) rememberSectionCounts({[view.latest]: latestCount});
     if (standsOutCount !== undefined) rememberSectionCounts({standsOut: standsOutCount});
     if (dueCount !== undefined) rememberSectionCounts({due: dueCount, dueMore});
   }, [
     isRead,
+    hasData,
     view.categories,
     view.latest,
     categoryCount,
@@ -297,7 +301,7 @@ export function HomeSections({
           />
         ) : (
           <HomeSection part='categories' note={rangeRoom}>
-            <RememberedRoom as={`${view.categories}Room`} height={usualRoom}>
+            <RememberedRoom as={`${view.categories}Room`} isRemembered={hasData} height={usualRoom}>
               <SectionNote>{missing?.detail ?? 'No spending in this period.'}</SectionNote>
             </RememberedRoom>
           </HomeSection>
@@ -319,6 +323,7 @@ export function HomeSections({
         all={allTransactions}
         roomFor={periodRows ?? 0}
         remembersAs={view.latest}
+        isRemembered={hasData}
         nothing={missing?.detail ?? 'No transactions in this period.'}
       />
     ),
@@ -394,7 +399,7 @@ export function HomeSections({
           <KeptRoom
             key={key}
             isLoading={loaded[key] === undefined && !saysFailed(key)}
-            remembersAs={key === 'standsOut' ? 'standsOutSectionRoom' : undefined}
+            remembersAs={hasData && key === 'standsOut' ? 'standsOutSectionRoom' : undefined}
             isKept={FOLLOWS_PERIOD.includes(key) || loaded[key] === undefined || saysFailed(key)}
           >
             {sectionOf(key)}

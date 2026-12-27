@@ -131,8 +131,8 @@ export function CategoryReport({
 
   const missingIn = (): ReturnType<typeof noData> => {
     if (!pace || !months) return null;
-    if (period.opened) return noPaceData(pace, period.opened);
-    return noData({...pace, through: months.scope.through}, period);
+    if (period.opened) return noPaceData(pace, period.opened, {isAwaited: true});
+    return noData({...pace, through: months.scope.through}, period, {isAwaited: true});
   };
   const missing = missingIn();
   const [waitsForNotes] = useState(!isRoomKnown);

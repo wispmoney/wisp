@@ -1640,7 +1640,7 @@
 
 @utility only-bones {
   visibility: hidden;
-  & :is(.outline-shape, .outline-word, .word-bone) {
+  & :is(.outline-shape, .outline-word, .word-bone, [data-bone-row], [data-day]) {
     visibility: visible;
   }
 }
