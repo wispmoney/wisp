@@ -1,7 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 import type {Account, ErrorResponse} from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
+import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {API_URL, addDataPage, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -24,6 +24,7 @@ import {
 import {placedOn, recordPlaces} from '../../utils/placed';
 import {refocus} from '../../utils/saved-data';
 import {toasts} from '../../utils/toasts';
+import type {BankData} from '../../utils/trends';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -483,13 +484,9 @@ test.describe('First run without bank sync', () => {
 });
 
 test.describe('Home while a new bank fetches', () => {
-  test.use({timezoneId: 'Europe/Amsterdam', named: false});
+  test.use({timezoneId: 'Europe/Amsterdam', named: false, serviceWorkers: 'block'});
 
-  test('with a year of payments and a second bank on its first fetch, a repeat visit shows Home in every frame', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(homeBankData());
+  const fetchSecondBank = async (page: Page, bankData: BankData) => {
     await bankData({bankName: 'Example Second Bank', accounts: [{}]});
     await transformBankConnections(page, (connections) =>
       connections.map((connection) =>
@@ -500,6 +497,31 @@ test.describe('Home while a new bank fetches', () => {
     );
     await page.clock.setFixedTime(HOME_NOW);
     await page.goto('/');
+  };
+
+  test('with payments in a hidden account alone, Home shows its sections and lists them', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      accounts: [
+        {
+          hidden: true,
+          transactions: [paid('2026-11-02', '-11.00', 'Example Market', 'GROCERIES')],
+        },
+      ],
+    });
+    await fetchSecondBank(page, bankData);
+    await expect(home(page).latest.getByRole('listitem')).toContainText('Example Market');
+    await expect(home(page).section('By category')).toBeVisible();
+  });
+
+  test('with a year of payments and a second bank on its first fetch, a repeat visit shows Home in every frame', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(homeBankData());
+    await fetchSecondBank(page, bankData);
     const {figure, latest} = home(page);
     await expect(figure).toHaveText('€1,200.00');
     await expect(latest.getByRole('listitem').first()).toBeVisible();

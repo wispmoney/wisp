@@ -122,7 +122,10 @@ function HomeWithData({
   });
   const band = bandOf(known ? settings : undefined);
   const fetching = band ? [] : (connections ?? []).filter(isOnFirstFetch);
-  const mayHaveTransactions = isError || data?.firstDate !== null;
+  const hasHiddenAccount = connections?.some(({bankAccounts}) =>
+    bankAccounts.some(({isHidden}) => isHidden),
+  );
+  const mayHaveTransactions = isError || data?.firstDate !== null || hasHiddenAccount;
   if (awaitingFirstFetch(fetching, mayHaveTransactions))
     return (
       <HomeStack startsWithText>
