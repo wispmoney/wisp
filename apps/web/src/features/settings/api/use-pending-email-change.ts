@@ -31,7 +31,7 @@ export function useCancelEmailChange() {
     ...writes,
     meta: {savesChange: true},
     mutationFn: async () => {
-      await api.delete('/auth/change-email', {failsInPlace: true});
+      await api.delete('/auth/change-email', undefined, {failsInPlace: true});
     },
   });
   return {cancelEmailChange, isPending};

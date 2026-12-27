@@ -140,22 +140,26 @@ test.describe('Account Settings: Email change', () => {
       await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
       await expect(waitingEmail).toBeVisible();
       const before = await boxOf(waitingEmail);
-      const release = await holdRequests(page, '**/auth/change-email', {
-        method: 'DELETE',
-        then: (route) => fulfillError(route, 500),
-      });
-      try {
-        await cancelChange.click();
-        await expect(cancelChange).toHaveAccessibleName('Cancelling…');
-      } finally {
-        release();
+      for (const {status, says} of [
+        {status: 500, says: "Couldn't cancel the change. Try again."},
+        {status: 429, says: /^Too many requests\./},
+      ]) {
+        const release = await holdRequests(page, '**/auth/change-email', {
+          method: 'DELETE',
+          then: (route) => fulfillError(route, status),
+        });
+        try {
+          await cancelChange.click();
+          await expect(cancelChange).toHaveAccessibleName('Cancelling…');
+        } finally {
+          release();
+        }
+        await expect(waitingEmail.getByRole('alert')).toHaveText(says);
+        await expect(cancelChange).toHaveAccessibleName('Try again');
+        expect(await boxOf(waitingEmail)).toEqual(before);
+        expect(await countAfterToasts(page, toasts(page))).toBe(0);
+        await page.unroute('**/auth/change-email');
       }
-      await expect(waitingEmail.getByRole('alert')).toHaveText(
-        "Couldn't cancel the change. Try again.",
-      );
-      await expect(cancelChange).toHaveAccessibleName('Try again');
-      expect(await boxOf(waitingEmail)).toEqual(before);
-      expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
       await page.reload();
       await expect(waitingEmail).toContainText('Waiting for confirmation');
