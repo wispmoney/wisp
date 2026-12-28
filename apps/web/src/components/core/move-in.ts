@@ -11,6 +11,7 @@ export const movesIn = (way: Way | null) => way && MOVES_IN[way];
 
 export function moveIn(part: HTMLElement, way: Way) {
   const classes = MOVES_IN[way].split(' ');
+  for (const running of part.getAnimations()) running.cancel();
   part.classList.add(...classes);
   const stop = () => {
     part.classList.remove(...classes);
@@ -20,5 +21,7 @@ export function moveIn(part: HTMLElement, way: Way) {
     if (target === part) stop();
   };
   part.addEventListener('animationend', end);
+  const isStill = part.getAnimations().length === 0;
+  if (isStill) stop();
   return stop;
 }
