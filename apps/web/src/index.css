@@ -709,6 +709,7 @@
   --spacing-inline-action: 22px;
   --spacing-glyph: 21px;
   --spacing-soft-glyph: 14px;
+  --spacing-step-bleed: 14px;
   --spacing-state-dot: 1em;
   --spacing-focus-outset: 2px;
   --spacing-focus-offset: var(--spacing-focus-outset);

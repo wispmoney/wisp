@@ -58,7 +58,7 @@ export function PeriodStepper({
   const noun = period.interval === 'custom' ? 'period' : period.interval;
   const nameOf = wide ? ({name}: ShownPeriod) => name : shortName;
   return (
-    <div className='flex items-center max-wide:-ml-3.5'>
+    <div className='flex items-center max-wide:-ml-step-bleed'>
       <IconButton label={`Previous ${noun}`} icon={<ChevronLeft />} variant='step' {...step(-1)} />
       <Button
         variant='period'
