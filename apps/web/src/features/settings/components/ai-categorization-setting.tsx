@@ -66,7 +66,7 @@ function AiAllowance() {
   const waiting = useGetBankTransactionReviewCounts().reviewCounts?.waiting ?? 0;
   const {data} = allowance;
   return (
-    <div className='border-t border-rule py-3.5 font-text text-detail text-balance text-ink-quiet'>
+    <div className='border-t border-rule py-3.5 font-text text-detail text-pretty text-ink-quiet'>
       {failure && (
         <FailedLoad size='line' isInRow title="Couldn't load your allowance" failure={failure} />
       )}

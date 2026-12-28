@@ -78,6 +78,12 @@ const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWid
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
 const CARD = {light: '#ffffff', dark: '#1a1a1d', lightWide: '#ffffff', darkWide: '#1a1a1d'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
+const LABEL_GROUND = {
+  light: '#efeded',
+  dark: '#272627',
+  lightWide: '#f0eeee',
+  darkWide: '#2c2a2c',
+};
 const RULE = {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'};
 const DAY_LIT = {light: '#e9e5e7', dark: '#2c2a2c', lightWide: '#e9e6e7', darkWide: '#2f2d30'};
 const ROW_HOVER = {light: '#f6f4f3', dark: '#161516', lightWide: '#f6f5f5', darkWide: '#1b1a1c'};
@@ -1412,7 +1418,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'data-table',
       part: 'tbody th',
-      both: {fontFamily: GEIST, fontSize: 13.44, fontWeight: '400', textAlign: 'left'},
+      both: {fontFamily: GEIST, fontSize: 15.36, fontWeight: '400', textAlign: 'left'},
+      wide: {fontSize: 13.44},
       ...paint('color', INK),
     },
     {
@@ -1423,12 +1430,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'data-table',
       part: 'thead tr',
-      both: {fontSize: 12.8, borderBottomWidth: 1},
+      both: {fontSize: 13.44, borderBottomWidth: 1},
+      wide: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
     {sample: 'data-table-wide', part: 'table', both: {width: 440}, wide: {width: 564}},
-    {sample: 'data-table-short', part: 'tbody tr', both: {height: 37.15}},
-    {sample: 'table-bones', part: '.border-b', both: {height: 37.15}},
+    {sample: 'data-table-short', part: 'tbody tr', both: {height: 36.65}, wide: {height: 37.15}},
+    {sample: 'table-bones', part: '.border-b', both: {height: 36.65}, wide: {height: 37.15}},
   ],
   Meter: [
     {sample: 'meter', part: '[role=meter] > span', both: {height: 5}},
@@ -2470,43 +2478,46 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'tabs-bone',
       part: ':scope > div',
-      both: {height: 50, borderRadius: '16px'},
-      wide: {height: 42, borderRadius: '9px'},
+      both: {width: 192, height: 32, borderRadius: '9px'},
+      wide: {height: 28},
       ...paint('backgroundColor', SURFACE),
     },
     {
       sample: 'tabs-pairs',
       part: '[role="tablist"]',
-      both: {width: 240, height: 94},
-      wide: {height: 78},
+      both: {marginLeft: -13, height: 66},
+      wide: {marginLeft: -12, height: 58},
     },
-    {sample: 'tabs-strip', part: ':scope > div', both: {height: 50}, wide: {height: 42}},
+    {sample: 'tabs-strip', part: ':scope > div', both: {height: 32}, wide: {height: 28}},
     {
       sample: 'tabs-wrap',
       part: '[role="tablist"]',
-      both: {width: 240, height: 94, borderRadius: '16px'},
-      wide: {height: 78, borderRadius: '9px'},
-      ...paint('backgroundColor', SURFACE),
+      both: {marginLeft: -13, height: 66},
+      wide: {marginLeft: -12, height: 58},
     },
     {
       sample: 'tabs',
       part: '[role="tablist"]',
-      both: {height: 50, borderRadius: '16px', paddingTop: 3},
-      wide: {height: 42, borderRadius: '9px'},
-      ...paint('backgroundColor', SURFACE),
+      both: {height: 32, marginLeft: -13},
+      wide: {height: 28, marginLeft: -12},
     },
     {
       sample: 'tabs',
       part: '[role="tab"][aria-selected="true"]',
-      both: {height: 44, fontSize: 13.92, fontWeight: '550', borderRadius: '13px'},
-      wide: {height: 36, borderRadius: '9px'},
+      both: {height: 32, paddingLeft: 13, fontSize: 13.92, fontWeight: '550', borderRadius: '9px'},
+      wide: {height: 28, paddingLeft: 12},
       ...paint('color', INK),
+    },
+    {
+      sample: 'tabs',
+      part: '[role="tablist"] > :last-child',
+      ...paint('backgroundColor', LABEL_GROUND),
     },
     {sample: 'tabs', part: '[role="tab"][aria-selected="false"]', ...paint('color', INK_QUIET)},
     {
       sample: 'tabs-alert',
       part: '[role="tab"] svg',
-      both: {width: 16, height: 16},
+      both: {width: 12, height: 12},
       ...paint('color', COLOURS.attention),
     },
     {
@@ -2518,8 +2529,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'tab-focus',
       part: '::after',
       ...FOCUS_INSIDE,
-      both: {...FOCUS_INSIDE.both, borderRadius: '13px'},
-      wide: {...FOCUS_INSIDE.wide, borderRadius: '9px'},
+      both: {...FOCUS_INSIDE.both, borderRadius: '9px'},
+      wide: {...FOCUS_INSIDE.wide},
     },
     {
       sample: 'panel-focus',

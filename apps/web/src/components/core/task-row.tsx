@@ -30,9 +30,7 @@ export function TaskRow({
         <div className='min-w-0 flex-[1_1_9rem]'>
           <p className='text-balance wrap-anywhere'>{title}</p>
           {detail && (
-            <p className='mt-0.75 text-detail text-balance wrap-anywhere text-ink-quiet'>
-              {detail}
-            </p>
+            <p className='mt-0.75 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
           )}
         </div>
         {(action ?? onClose) && (

@@ -263,7 +263,7 @@ export function SearchList(props: SearchListProps) {
           {line && (
             <div
               ref={keepsLineRoom}
-              className='pb-2 font-text text-detail text-balance text-ink-quiet'
+              className='pb-2 font-text text-detail text-pretty text-ink-quiet'
             >
               {line}
             </div>

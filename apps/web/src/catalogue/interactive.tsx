@@ -1310,7 +1310,6 @@ function TabsDemo() {
       <Specimen state='Five that wrap where they do not fit'>
         <div data-sample='tabs-wrap' className='max-w-60'>
           <Tabs
-            wraps
             label='Length'
             value={span}
             onValueChange={setSpan}

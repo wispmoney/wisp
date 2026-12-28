@@ -212,7 +212,7 @@ export function Step({
           <p className='max-w-full truncate'>{whenAndWhere(payment)}</p>
         )}
         {reason ? (
-          <p className='text-balance'>{reason}</p>
+          <p className='text-pretty'>{reason}</p>
         ) : (
           bankText && <p className='line-clamp-2 wrap-anywhere'>{bankText}</p>
         )}

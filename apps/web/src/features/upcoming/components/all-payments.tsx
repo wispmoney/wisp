@@ -154,7 +154,7 @@ export function AllPayments({
         }
       >
         <p>{money(billsTotal * 12)} a year</p>
-        {unconverted > 0 && <p className='text-balance'>{leftOutLine(unconverted)}</p>}
+        {unconverted > 0 && <p className='text-pretty'>{leftOutLine(unconverted)}</p>}
       </Costs>
       {categories.map(([key, series]) => (
         <PaymentGroup key={key} title={categoryLabel(key)} value={`${money(sum(series))} a month`}>

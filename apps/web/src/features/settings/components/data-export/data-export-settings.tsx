@@ -29,7 +29,7 @@ const said = ({title, detail}: {title: string; detail?: string}) =>
   detail ? `${title}. ${detail}` : title;
 
 const EXPLAINED = (
-  <p className='flex h-full items-center text-copy text-balance text-ink-quiet'>
+  <p className='flex h-full items-center text-copy text-pretty text-ink-quiet'>
     A copy of everything in your account, to keep or to take elsewhere.
   </p>
 );

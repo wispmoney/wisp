@@ -60,7 +60,7 @@ export function AccountsButton({
               </li>
             ))}
           </ul>
-          {note && <p className='pt-3 text-copy text-balance text-ink-quiet'>{note}</p>}
+          {note && <p className='pt-3 text-copy text-pretty text-ink-quiet'>{note}</p>}
         </Layer>
       )}
     </>

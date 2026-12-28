@@ -182,7 +182,7 @@ export function CategorySpending({
           </p>
         )}
         {(joined.length > 0 || missingDays) && (
-          <p className='basis-full text-balance'>
+          <p className='basis-full text-pretty'>
             {joined.length > 0 && <NewAccounts accounts={joined} names={names} today={today} />}
             {joined.length > 0 && missingDays && '. '}
             {missingDays}

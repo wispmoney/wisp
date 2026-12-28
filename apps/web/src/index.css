@@ -288,9 +288,7 @@
   --container-phone: 17.5rem;
   --container-list-meta: 16rem;
   --container-summary: 20rem;
-  --container-tab: 3.375rem;
   --container-answer: 7rem;
-  --container-four-tabs: 16rem;
   --container-day-line: 13.5rem;
   --container-stat: 19rem;
   --container-notice-text: 9rem;
@@ -703,6 +701,8 @@
   );
   --spacing-bleed-to-label: calc(var(--spacing-bleed) - var(--spacing));
   --spacing-control: 44px;
+  --spacing-tab: 32px;
+  --spacing-tab-side: 13px;
   --spacing-link: 44px;
   --spacing-link-line: max(var(--spacing) * 2, (var(--spacing-link) - 1lh) / 2);
   --spacing-input: 48px;
@@ -908,6 +908,7 @@
   --spacing-reading: 67px;
   --spacing-press-gap: max(0px, var(--spacing-touch) - 1lh);
   --spacing-control-gap: calc(var(--spacing-touch) - var(--spacing-control));
+  --spacing-tab-gap: calc(var(--spacing-touch) - var(--spacing-tab));
   --spacing-control-line: clamp(1.05em, var(--spacing-control) / 2, 1.25em);
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
   --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
@@ -974,13 +975,11 @@
   --radius-choice: 9px;
   --radius-check: 6px;
   --radius-tag: 0.36em;
-  --radius-tabs: 16px;
-  --radius-segment: 13px;
+  --radius-segment: 9px;
   --radius-notice: 22px;
   --radius-chip: 22px;
 
   --shadow-lift: 0 12px 54px #200f1a22, 0 2px 6px #200f1a0e;
-  --shadow-tab: 0 1px 5px #2107121a;
   --shadow-notice: 0 4px 22px #0002;
   --shadow-pin: 0 2px 8px #50253718;
   --shadow-chart-dot: 0 0 0 4px color-mix(in srgb, var(--color-spending) 15%, transparent);
@@ -3069,6 +3068,8 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-edge: clamp(30px, 5vw, 86px);
       --spacing-page-top: 24px;
       --spacing-control: 36px;
+      --spacing-tab: 28px;
+      --spacing-tab-side: 12px;
       --spacing-link: 34px;
       --spacing-day-line: var(--spacing-link);
       --spacing-note-line: var(--spacing-link);
@@ -3113,8 +3114,6 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --radius-sheet: 16px;
       --radius-field: 12px;
       --radius-option: 7px;
-      --radius-tabs: 9px;
-      --radius-segment: 9px;
       --radius-notice: 15px;
       --radius-bar: 38px;
       --spacing-bar-pad: 13px;

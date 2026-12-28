@@ -69,13 +69,13 @@ export function ImportReminders() {
     );
   const content = () => {
     if (accounts && !(failure && lacksAccount))
-      return <p className='text-copy text-balance text-ink-quiet'>{NO_ACCOUNTS}</p>;
+      return <p className='text-copy text-pretty text-ink-quiet'>{NO_ACCOUNTS}</p>;
     if (failure) return <FailedLoad title="Couldn't load import reminders" failure={failure} />;
     return (
       <div role='status'>
         <span className='sr-only'>Loading import reminders</span>
         {size === 0 ? (
-          <p className='text-copy text-balance'>
+          <p className='text-copy text-pretty'>
             <WordBone words={NO_ACCOUNTS} />
           </p>
         ) : (

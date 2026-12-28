@@ -8,7 +8,6 @@ type TabsProps = {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
-  wraps?: boolean;
   items: ({value: string; label: string; alert?: string; spokenLabel?: string} & {
     [data: `data-${string}`]: string;
   })[];
@@ -21,28 +20,21 @@ function TabRow({
   label,
   value,
   onValueChange,
-  wraps,
   scrolls,
   items,
   children,
 }: TabsProps & {scrolls?: boolean}) {
-  const pairsUp = !wraps && !scrolls && items.length === 4;
   return (
     <BaseTabs.Root
       value={value}
       onValueChange={(next: string) => onValueChange(next)}
-      className={cn(pairsUp && '@container', scrolls && 'w-max min-w-full')}
+      className={cn(scrolls && 'w-max')}
     >
       <BaseTabs.List
         aria-label={label}
         className={cn(
-          'relative isolate grid rounded-tabs bg-surface p-0.75 font-text',
-          wraps
-            ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))] pointer-coarse:gap-y-control-gap'
-            : 'grid-flow-col',
-          !wraps && (scrolls ? 'auto-cols-auto *:px-3.5' : 'auto-cols-[1fr]'),
-          pairsUp &&
-            '@max-four-tabs:grid-flow-row @max-four-tabs:grid-cols-2 pointer-coarse:gap-y-control-gap',
+          'relative isolate -mx-tab-side flex w-fit gap-0.5 font-text pointer-coarse:my-[calc(var(--spacing-tab-gap)/2)] pointer-coarse:gap-y-tab-gap',
+          !scrolls && 'flex-wrap',
         )}
       >
         {items.map(({value: tab, label: name, alert, spokenLabel, ...data}) => (
@@ -51,27 +43,27 @@ function TabRow({
             value={tab}
             aria-label={alert ? `${name}, ${alert}` : spokenLabel}
             {...data}
-            className='hit-area min-h-control press rounded-segment px-0.5 text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
+            className='hit-area min-h-tab press rounded-segment px-tab-side text-segment whitespace-nowrap text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
           >
             <span className='relative'>
               {alert && (
                 <CircleAlert
                   aria-hidden
-                  className='absolute inset-y-0 right-full my-auto mr-1 size-4 icon-stroke text-attention'
+                  className='absolute inset-y-0 right-full my-auto mr-px size-3 icon-stroke text-attention'
                 />
               )}
               {name}
             </span>
           </BaseTabs.Tab>
         ))}
-        <BaseTabs.Indicator className='absolute top-0 left-0 -z-1 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-segment bg-paper shadow-tab transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge' />
+        <BaseTabs.Indicator className='absolute top-0 left-0 -z-1 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-segment bg-label-ground transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge' />
       </BaseTabs.List>
       {children}
     </BaseTabs.Root>
   );
 }
 
-export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
+export function TabStrip(props: Omit<TabsProps, 'children'>) {
   const strip = useRef<HTMLDivElement>(null);
   const {value, items} = props;
   useLayoutEffect(() => {
@@ -84,7 +76,7 @@ export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
   return (
     <div
       ref={strip}
-      className='scroll-px-edge [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge pointer-coarse:-my-1 pointer-coarse:py-1'
+      className='scroll-px-edge [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge wide:-mx-tab-side wide:px-tab-side'
     >
       <TabRow scrolls {...props} />
     </div>
@@ -92,9 +84,10 @@ export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
 }
 
 export const TabsBone = () => (
-  <div aria-hidden className='rounded-tabs bg-surface p-0.75'>
-    <div className='min-h-control' />
-  </div>
+  <div
+    aria-hidden
+    className='h-tab w-48 max-w-full rounded-segment bg-surface pointer-coarse:my-[calc(var(--spacing-tab-gap)/2)]'
+  />
 );
 
 export function TabPanel({
