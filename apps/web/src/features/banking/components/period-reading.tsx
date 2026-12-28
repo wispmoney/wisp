@@ -10,15 +10,18 @@ import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
+import {useIsOutline} from '@/components/shared/use-outline';
+import {useLocalDate} from '@/hooks/use-local-date';
 import {type OpenerLink, useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
-import {dayLabel, longDayLabel} from '@/utils/day-labels';
+import {dayLabel, daysBetween, longDayLabel} from '@/utils/day-labels';
 import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {type ReadingDay, type ReadingDays, indexOfDay} from '../utils/reading-days';
+import type {ShownPeriod} from '../utils/shown-period';
 import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
 
 export type ReadingWords = {
@@ -33,12 +36,14 @@ export type ReadingWords = {
 type PeriodReadingProps = {
   view: 'spending' | 'income' | 'left-over' | 'balance';
   part: string;
+  period: Pick<ShownPeriod, 'start' | 'end' | 'isRunning'>;
   reading: Pick<ReadingDays, 'days' | 'counted'> | undefined;
   roomFor?: ReadingDay[];
   currency: string | null;
   fallbackCurrency: string;
   pickedDay: PickedDay;
   isRoomKnown: boolean;
+  areDatesKnown?: boolean;
   words: ReadingWords;
   linksOf: (day: ReadingDay) => DayLinks;
   isDated?: boolean;
@@ -59,15 +64,23 @@ type PeriodReadingProps = {
 
 const NO_DAYS: ReadingDay[] = [];
 
+const datesOf = (
+  {start, end, isRunning}: PeriodReadingProps['period'],
+  today: string,
+  nameOf: (date: string) => string,
+) => daysBetween(start, isRunning ? today : end).map((date) => ({key: date, label: nameOf(date)}));
+
 export function PeriodReading({
   view,
   part,
+  period,
   reading,
   roomFor = NO_DAYS,
   currency,
   fallbackCurrency,
   pickedDay,
   isRoomKnown,
+  areDatesKnown = false,
   words,
   linksOf,
   isDated = false,
@@ -88,6 +101,8 @@ export function PeriodReading({
   const leave = useLeavePage();
   const linkFrom = useOpenerLinks(part);
   const {chart, save} = pickedDay;
+  const isOutline = useIsOutline();
+  const today = useLocalDate();
   const isLoading = !reading;
   const {days, counted} = reading ?? {days: NO_DAYS, counted: null};
   const found = indexOfDay(days, pickedDay.day);
@@ -178,7 +193,10 @@ export function PeriodReading({
           }}
         />
       ) : (
-        <ChartRoom loadingIn={isLoading ? fallbackCurrency : undefined} />
+        <ChartRoom
+          loadingIn={isLoading ? fallbackCurrency : undefined}
+          dates={isOutline || areDatesKnown ? datesOf(period, today, nameOf) : undefined}
+        />
       )}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>

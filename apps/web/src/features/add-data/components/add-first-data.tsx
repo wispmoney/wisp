@@ -1,5 +1,5 @@
 import {FileUp, Landmark} from 'lucide-react';
-import {type ReactNode, useEffect, useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {BandMessage} from '@/components/shared/band-message';
@@ -8,20 +8,50 @@ import {useStatementBankId} from '@/hooks/use-current-account';
 
 import {useAddData} from '../use-add-data';
 import {OTHER_WAYS, addYourFile} from '../utils/first-setup-copy';
+import {AddDataReminder} from './add-data-reminder';
 
-export function AddFirstData({after}: {after?: ReactNode}) {
+const WORDS = {
+  home: {
+    leadsHome: true,
+    title: 'No data yet',
+    rest: 'from your bank to see your spending, bills and balance here.',
+  },
+  transactions: {
+    leadsHome: false,
+    title: 'No transactions yet',
+    rest: 'from your bank to see every payment here, day by day.',
+  },
+  trends: {
+    leadsHome: true,
+    title: 'No data yet',
+    rest: 'from your bank to see where your money goes, for any period.',
+  },
+  upcoming: {
+    leadsHome: true,
+    title: 'No bills found yet',
+    rest: 'of a few months or more. Bills that repeat then show here before they are due.',
+  },
+  accounts: {
+    leadsHome: false,
+    title: 'No accounts yet',
+    rest: 'from your bank to see its accounts and balances here.',
+  },
+} as const;
+
+export function AddFirstData({page}: {page: keyof typeof WORDS}) {
   const {importOn, openImport, openBankFile, openMenu, openConnect, setFirstRun} = useAddData();
   const [offersImport] = useState(importOn);
   const statementBankId = useStatementBankId();
   const bankId = offersImport ? statementBankId : null;
   const canDrop = useCanDropFiles();
+  const {title, rest, leadsHome} = WORDS[page];
   useEffect(() => {
-    setFirstRun(true);
+    setFirstRun(leadsHome);
     return () => setFirstRun(false);
-  }, [setFirstRun]);
+  }, [leadsHome, setFirstRun]);
   return (
     <BandMessage
-      title='See where your money goes, from one bank statement'
+      title={title}
       after={
         <>
           <div className='mt-5 flex flex-col gap-x-6 gap-y-1.5 wide:flex-row wide:items-center'>
@@ -31,7 +61,7 @@ export function AddFirstData({after}: {after?: ReactNode}) {
                 icon={<FileUp aria-hidden />}
                 onClick={(event) => (bankId ? openBankFile(bankId, event) : openImport(event))}
               >
-                {bankId ? addYourFile(bankId) : 'Choose your bank'}
+                {bankId ? addYourFile(bankId) : 'Add a statement'}
               </Button>
             ) : (
               <Button width='content' onClick={openMenu}>
@@ -45,7 +75,7 @@ export function AddFirstData({after}: {after?: ReactNode}) {
                 </Button>
               ) : (
                 <Button variant='text' icon={<Landmark aria-hidden />} onClick={openConnect}>
-                  {offersImport ? 'Connect a bank instead' : 'Connect a bank'}
+                  Connect a bank
                 </Button>
               )}
             </span>
@@ -55,12 +85,11 @@ export function AddFirstData({after}: {after?: ReactNode}) {
               Already have the file? Drop it anywhere on this page.
             </p>
           )}
-          {after}
+          {page === 'home' && <AddDataReminder />}
         </>
       }
     >
-      Download a statement file from your bank&apos;s website and add it here. You&apos;ll see the
-      steps for your bank.
+      {`Add ${offersImport ? 'a statement file' : 'data'} ${rest}`}
     </BandMessage>
   );
 }
