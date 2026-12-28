@@ -1,17 +1,16 @@
 import type {PushSubscriptionRegistration} from '@wisp/contracts';
 
-import {iosVersion, isStandalone} from '@/utils/installed-app';
+import {iosVersion, isAppleMobile, isStandalone} from '@/utils/installed-app';
 import {readStorage, writeStorage} from '@/utils/storage';
 
 // iOS: delivers web push only to apps added to the Home Screen, from iOS 16.4.
-export type PushSupport =
-  'supported' | 'ios-add-to-home-screen' | 'ios-update' | 'android-install' | 'unsupported';
+export type PushSupport = 'supported' | 'needs-install' | 'ios-update' | 'unsupported';
 
 export function getPushSupport(): PushSupport {
   const ios = iosVersion();
   if (ios !== null && ios < 1604) return 'ios-update';
-  if (ios !== null && !isStandalone()) return 'ios-add-to-home-screen';
-  if (/Android/.test(navigator.userAgent) && !isStandalone()) return 'android-install';
+  if ((isAppleMobile() || /Android/.test(navigator.userAgent)) && !isStandalone())
+    return 'needs-install';
   const capable =
     window.isSecureContext &&
     'serviceWorker' in navigator &&
