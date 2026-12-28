@@ -1,6 +1,5 @@
 import {type BrowserIdentity, SAFARI, iosVersion, isAppleMobile} from '@/utils/installed-app';
 
-/** A name in braces is drawn as the control people see in their browser. */
 export type InstallGuide = {
   steps: string[];
   note?: string;
@@ -124,7 +123,6 @@ function iosGuide(browser: BrowserIdentity): InstallGuide {
   return {steps: [...(first ? [first] : []), share, ...IOS_ADD[release]], note};
 }
 
-/** How this browser adds Wisp to the home screen, or null on a computer. */
 export function installGuide(browser: BrowserIdentity = navigator): InstallGuide | null {
   if (isAppleMobile(browser)) return iosGuide(browser);
   if (/Android/.test(browser.userAgent)) return rowFor(ANDROID_BROWSERS, browser.userAgent);
