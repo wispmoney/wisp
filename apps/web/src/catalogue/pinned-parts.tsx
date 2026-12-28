@@ -12,7 +12,7 @@ import {cn} from '@/utils/cn';
 
 import {Chapter, Specimen, Specimens} from './parts';
 
-const PassesUnder = () => <div data-passes-under className='-mx-1.5 h-160 bg-negative' />;
+const PassesUnder = () => <div data-loud className='-mx-1.5 h-160 bg-negative' />;
 
 function Scroller({
   name,
@@ -24,7 +24,8 @@ function Scroller({
   children: ReactNode;
 }) {
   return (
-    <div data-sample={`pinned-${name}`} className='h-64'>
+    <div data-sample={`pinned-${name}`} data-passes-under className='h-64'>
+      <div className='scroll-lid-paper -mx-3 h-3 [--lid-over:var(--spacing-hairline)]' />
       <ScrollArea
         label={name}
         className={cn('-mx-3 h-64', inLayer && 'under-lid')}

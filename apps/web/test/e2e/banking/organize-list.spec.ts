@@ -93,10 +93,10 @@ for (const viewport of [
     await bankData({
       accounts: [
         {
-          transactions: [
-            {...paid('2026-10-05', '-22.00', 'Example Market', 'GROCERIES'), tags: manyTags},
-            paid('2026-10-06', '-23.00', 'Example Store', 'SHOPPING'),
-          ],
+          transactions: manyTags.map((tag, index) => ({
+            ...paid('2026-10-05', '-22.00', `Example Shop ${index + 1}`, 'GROCERIES'),
+            tags: [tag],
+          })),
         },
       ],
     });

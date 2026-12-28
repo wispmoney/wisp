@@ -6,8 +6,12 @@ import {coloursIn} from '../utils/pixels';
 
 const PARTS = ['slim-bar', 'step-top', 'toolbar', 'group', 'facts'];
 const PLACES = [0, 0.3, 0.5, 0.8];
-const LOUD = '[data-passes-under] { background: #0f0 !important }';
-const A_TRACE = 6;
+const LOUD = `
+  [data-loud] { background: #0f0 !important }
+  [data-sample] *, [data-sample] ::placeholder { color: transparent !important }
+`;
+const LEFT_EDGE = 40;
+const A_TRACE = 4;
 
 const loudness = ([red, green, blue]: number[]) => green - Math.max(red, blue);
 
@@ -33,11 +37,11 @@ for (const deviceScaleFactor of [1, 1.25, 1.5, 2, 2.625])
                 .map((one) => one.getBoundingClientRect().bottom),
             ),
           );
-          const {x, y, width} = await boxOf(part);
+          const {x, y} = await boxOf(part);
           const top = Math.ceil(y);
           const height = Math.floor(pinnedTo) - 1 - top;
           expect(height).toBeGreaterThan(10);
-          const colours = await coloursIn(page, {x, y: top, width, height});
+          const colours = await coloursIn(page, {x, y: top, width: LEFT_EDGE, height});
           seen.push(colours.reduce((most, colour) => Math.max(most, loudness(colour)), 0));
         }
         expect(Math.max(...seen)).toBeLessThan(A_TRACE);

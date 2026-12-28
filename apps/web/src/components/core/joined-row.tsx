@@ -3,10 +3,10 @@ import type {ComponentProps, ReactNode} from 'react';
 export function JoinedRow({row, action}: {row: ReactNode; action: ReactNode}) {
   return (
     <div className='flex'>
-      <div className='min-w-0 flex-1 [--fill-inset:0_0_0_calc(var(--spacing-past-row)*-1)] [--fill-radius-right:0px]'>
+      <div className='min-w-0 flex-1 [--fill-inset:0_0_0_calc(var(--spacing-past-row)*-1)] [--fill-radius-right:0px] *:pr-1.5'>
         {row}
       </div>
-      <div className='grid w-control shrink-0 [--fill-inset:0_calc(var(--spacing-past-row)*-1)_0_0] [--fill-radius-left:0px]'>
+      <div className='grid w-touch shrink-0 [--fill-inset:0_calc(var(--spacing-past-row)*-1)_0_0] [--fill-radius-left:0px]'>
         {action}
       </div>
     </div>
