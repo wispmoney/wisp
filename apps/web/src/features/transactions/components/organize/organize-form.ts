@@ -8,6 +8,7 @@ type OrganizeForm = {
   foot: HTMLElement | null;
   said: string | null;
   isLive: () => boolean;
+  back: () => void;
   goTo: (to: Organizing) => void;
   toTags: (said?: string) => void;
   leaveBy: (row: HTMLElement) => void;

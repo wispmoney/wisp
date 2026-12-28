@@ -1,4 +1,4 @@
-import {beforeEach, expect, test, vi} from 'vitest';
+import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
 const ROME = '00000000-0000-4000-8000-000000000001';
 const ITALY = '00000000-0000-4000-8000-000000000002';
@@ -8,39 +8,56 @@ const tags = (...ids: string[]) => ids.map((id) => ({id}));
 type GoneTags = typeof import('@/features/banking/api/gone-tags');
 let goneTags: GoneTags;
 
-beforeEach(async () => {
+async function loadPage() {
   vi.resetModules();
   goneTags = await import('@/features/banking/api/gone-tags');
+}
+
+beforeEach(async () => {
+  const saved = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => void saved.set(key, value),
+  });
+  await loadPage();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+test('a filter on a merged tag becomes its target, once, also through a second merge and after a reload', async () => {
+  goneTags.noteTags(tags(ROME, ITALY, TRIPS));
+  goneTags.noteMerge(ROME, ITALY);
+  expect(goneTags.currentTagIds([ROME])).toEqual([ROME]);
+  goneTags.noteTags(tags(ITALY, TRIPS));
+  expect(goneTags.currentTagIds([ROME])).toEqual([ITALY]);
+  expect(goneTags.currentTagIds([ROME, ITALY])).toEqual([ITALY]);
+  goneTags.noteMerge(ITALY, TRIPS);
+  goneTags.noteTags(tags(TRIPS));
+  expect(goneTags.currentTagIds([ROME])).toEqual([TRIPS]);
+  await loadPage();
+  expect(goneTags.currentTagIds([ROME])).toEqual([ROME]);
+  goneTags.noteTags(tags(TRIPS));
+  expect(goneTags.currentTagIds([ROME])).toEqual([TRIPS]);
 });
 
-test('a filter on a merged tag becomes its target, once, also through a second merge', () => {
+test('a merge whose tag is still listed did not happen, so the tag deleted later leaves the filter', () => {
   const {currentTagIds, noteMerge, noteTags} = goneTags;
-  noteTags(tags(ROME, ITALY, TRIPS));
   noteMerge(ROME, ITALY);
-  expect(currentTagIds([ROME])).toEqual([ROME]);
-  noteTags(tags(ITALY, TRIPS));
-  expect(currentTagIds([ROME])).toEqual([ITALY]);
-  expect(currentTagIds([ROME, ITALY])).toEqual([ITALY]);
-  noteMerge(ITALY, TRIPS);
-  noteTags(tags(TRIPS));
-  expect(currentTagIds([ROME])).toEqual([TRIPS]);
+  noteTags(tags(ROME, ITALY));
+  noteTags(tags(ITALY));
+  expect(currentTagIds([ROME])).toBeUndefined();
 });
 
-test('a filter loses a deleted tag, keeps the others, and ends with its last one', () => {
+test('a filter loses a tag that is not in the list, keeps the others, and ends with its last one', () => {
   const {currentTagIds, noteTags} = goneTags;
-  noteTags(tags(ROME, ITALY));
   noteTags(tags(ITALY));
   expect(currentTagIds([ROME, ITALY])).toEqual([ITALY]);
   expect(currentTagIds([ROME])).toBeUndefined();
 });
 
-test('a tag this browser never listed stays in the filter, and one that is listed again is back', () => {
-  const {currentTagIds, noteTags} = goneTags;
-  noteTags(tags(ITALY));
+test('a filter stays until the tags are read, and on a tag that was just made', () => {
+  const {currentTagIds, noteNewTag, noteTags} = goneTags;
   expect(currentTagIds([ROME])).toEqual([ROME]);
-  noteTags(tags(ROME, ITALY));
   noteTags(tags(ITALY));
-  expect(currentTagIds([ROME])).toBeUndefined();
-  noteTags(tags(ROME, ITALY));
+  noteNewTag({id: ROME});
   expect(currentTagIds([ROME])).toEqual([ROME]);
 });

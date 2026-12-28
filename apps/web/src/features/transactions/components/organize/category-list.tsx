@@ -28,9 +28,9 @@ const GROUPS: Group[] = groupCategories(PICKABLE_CATEGORIES);
 const UNCATEGORIZED: Group = {label: 'Other', categories: [BANK_TRANSACTION_UNCATEGORIZED]};
 
 function useCategoryCounts() {
-  const today = useLocalDate();
+  const lastDay = `${Number(useLocalDate().slice(0, 4)) + 1}-12-31`;
   const breakdown = useQuery(
-    breakdownQueryOptions('year', 'allCategories', historyFrom(today), today, today),
+    breakdownQueryOptions('year', 'allCategories', historyFrom(lastDay), lastDay, lastDay),
   );
   const failure = useHeldFailure(breakdown);
   if (!breakdown.data) return {counts: null, failure};

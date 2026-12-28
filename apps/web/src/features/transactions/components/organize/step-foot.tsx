@@ -37,7 +37,7 @@ export function StepFoot({
           negative={negative}
           busy={busy}
           busyLabel={busyLabel}
-          disabled={disabled}
+          disabled={disabled && !busy}
           failure={null}
           onClick={onCommit}
         >

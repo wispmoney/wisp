@@ -23,7 +23,7 @@ export function CountRow({
   const {leaveBy} = useOrganizeForm();
   const value = () => {
     if (count === 'loading') return <WordBone className='w-8' />;
-    if (count === 'unknown') return undefined;
+    if (count === 'unknown') return '';
     return (
       <span className={cn(count === 0 && 'text-ink-quiet')}>
         {count.toLocaleString()}
