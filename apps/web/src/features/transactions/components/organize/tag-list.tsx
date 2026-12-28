@@ -73,7 +73,7 @@ export function TagList() {
         <li>
           <Row
             data-opens='new-tag'
-            className='text-action'
+            action
             leading={<Plus aria-hidden className='-ml-0.75 size-soft-glyph shrink-0 icon-stroke' />}
             title='New tag'
             onClick={() => goTo({step: 'new-tag'})}

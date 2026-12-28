@@ -41,7 +41,10 @@ export type RowDetail =
   | {detail?: undefined; wholeDetail?: undefined; wrappingDetail: FittingTexts};
 type FreeLook = Omit<Given, 'lead' | 'cells' | 'signs' | 'secondValue'>;
 
-type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
+type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {
+  selected?: boolean;
+  action?: boolean;
+} & (
     | ({look?: 'list'} & ListLook & RowDetail)
     | ({
         look: 'wrapped' | 'ruled' | 'way' | 'place';
@@ -472,6 +475,7 @@ function useDetailRoom(
 export function Row({
   look = 'list',
   selected = false,
+  action = false,
   type = 'button',
   wholeDetail,
   wrappingDetail,
@@ -484,7 +488,7 @@ export function Row({
       type={type}
       aria-current={selected || undefined}
       data-selected={selected || undefined}
-      className={className}
+      className={cn(className, action && 'text-action')}
       {...rest}
     >
       {children}

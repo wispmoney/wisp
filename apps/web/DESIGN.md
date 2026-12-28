@@ -35,7 +35,7 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Space and shape
 
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
-- A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
+- A pinned part covers all that passes under it, also past its sides (`pinned-paper`). Two pinned parts overlap: touching ones show a gap at fractional sizes. The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
 - Phone content fades under pinned parts and the dock, without blur.
 - A phone title's controls share its line or drop together.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
@@ -45,6 +45,8 @@ Components use the named roles only. A missing role is added there first, for bo
 - A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself. Search lines and day headings scroll up first.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and reads; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
+- A row's second action joins it without a gap (`JoinedRow`), tinted by itself.
+- Colour circles reach both edges of their room, evenly apart.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
 
 ## Finding your way
@@ -89,11 +91,11 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 ## Marks
 
-A round mark starts a row and only decorates. One shared part draws each kind.
+A round mark starts a row and only decorates.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter. Payments outside Wisp have none.
 - **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
-- **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). Without room for names, an icon in the first tag's colour stands for them, with their number from two on. The list of tags has that icon on a pale circle (`TagMark`).
+- **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). Without room for names, an icon in the first tag's colour stands for them, with their number from two on.
 - **An account** has its bank's logo, or the bank's initials.
 
 ## Transactions

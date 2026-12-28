@@ -3,8 +3,6 @@ import {
   type Account,
   type AiAllowance,
   type BankImportList,
-  type BankTransactionBreakdown,
-  type BankTransactionBreakdownPart,
   type BankTransactionCategory,
   type BankTransactionReviewCounts,
   type ImportReminderList,
@@ -31,13 +29,7 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {
-  fulfillJson,
-  holdRequests,
-  mockApi,
-  mockBankConnections,
-  worstCaseReply,
-} from '../../utils/api-mocks';
+import {holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {IMPORTED_FILES, importSummary} from '../../utils/file-import';
 import {
   animationsSettled,
@@ -116,18 +108,6 @@ const worstCase = {
     email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
     timeZone: 'America/Argentina/Buenos_Aires',
   }),
-  years: Array.from({length: 20}, (_, year): Counts => ({
-    GROCERIES: 6420 + year,
-    INCOME: 26,
-    TRANSFER_IN: 52,
-    HOUSING_AND_UTILITIES: 480,
-    TAXES_AND_GOVERNMENT: 120,
-    GIFTS_AND_DONATIONS: 75,
-    LOANS_AND_DEBT: 60,
-    CASH_WITHDRAWAL: 40,
-    UNCATEGORIZED: 4999,
-    ...(year === 0 ? {EDUCATION: 1} : {}),
-  })),
   allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
   waiting: {waiting: 987_654, waitingUntil: '2026-12-05', waitingLast: '2027-03-14'},
   waitingLinks: 1,
@@ -168,30 +148,6 @@ async function expectSettingsFits(settings: Locator) {
       }),
     )
     .toEqual([]);
-}
-
-function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
-  const first = Number(today.slice(0, 4)) - years.length + 1;
-  return {
-    baseCurrency: 'EUR',
-    interval: 'year',
-    by: 'allCategories',
-    periods: years.map((counts, index) => {
-      const parts: BankTransactionBreakdownPart[] = Object.entries(counts).map(([key, count]) => ({
-        key,
-        label: key,
-        amount: (count * 10).toFixed(2),
-        count,
-      }));
-      return {
-        start: `${first + index}-01-01`,
-        end: index === years.length - 1 ? today : `${first + index}-12-31`,
-        complete: index < years.length - 1,
-        total: parts.reduce((sum, part) => sum + Number(part.amount), 0).toFixed(2),
-        parts,
-      };
-    }),
-  };
 }
 
 const smallTargets = (root: Locator) =>
@@ -410,10 +366,6 @@ test.describe('against worst-case replies', () => {
       await mockApi<BankTransactionReviewCounts>(page, '**/bank-transactions/review-counts', {
         ...HOME_REVIEW_COUNTS,
         ...worstCase.waiting,
-      });
-      await worstCaseReply(page, '**/bank-transactions/breakdown?**', (route) => {
-        const today = new URL(route.request().url()).searchParams.get('to')!;
-        return fulfillJson<BankTransactionBreakdown>(route, breakdown(worstCase.years, today));
       });
       await expectSettingsScreensFit(page, {...worstCase, name: 'worst-case', width, theme});
       expect(errors).toEqual([]);

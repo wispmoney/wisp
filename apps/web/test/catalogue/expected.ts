@@ -3090,8 +3090,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'identity-loading', both: {height: 202.13}, wide: {height: 182.53}},
   ],
   'Rows that open a page': [
-    {sample: 'joined-row-blue', part: 'a', both: {height: 64}, wide: {height: 51}},
-    {sample: 'joined-row-blue', part: 'button', both: {width: 44, height: 64}, wide: {height: 51}},
+    {sample: 'row-action', both: {height: 64}, wide: {height: 51}, ...paint('color', ACTION)},
+    {sample: 'joined-row', part: 'a', both: {height: 64}, wide: {height: 51}},
+    {sample: 'joined-row', part: 'button', both: {width: 44, height: 64}, wide: {height: 51}},
     {sample: 'spending-row', part: 'li', both: {height: 64}, wide: {height: 51}},
     {sample: 'spending-row-quiet', part: 'li', both: {height: 64}, wide: {height: 51}},
     {

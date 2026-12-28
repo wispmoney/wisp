@@ -7,6 +7,7 @@ import {
   Inbox,
   Landmark,
   Link2Off,
+  Plus,
   Receipt,
   ScanFace,
   Search,
@@ -426,26 +427,37 @@ const linkRows = (titles: string[]) =>
 function LinkRows() {
   return (
     <Specimens>
-      <Specimen state='Two buttons in one row'>
-        {(['blue', 'teal'] as const).map((color, index) => (
-          <div key={color} data-sample={`joined-row-${color}`}>
-            <JoinedRow
-              row={
-                <RowLink
-                  to='/'
-                  title={
-                    <TagLabel
-                      size='choice'
-                      tag={{name: ['Example trip', LONG_NAME][index], color}}
-                    />
-                  }
-                  value='12'
-                />
-              }
-              action={<RowAction label='Edit tag' icon={<Ellipsis />} />}
-            />
-          </div>
-        ))}
+      <Specimen state='A row that adds one, above rows with two buttons'>
+        <Row
+          action
+          data-sample='row-action'
+          leading={<Plus aria-hidden className='-ml-0.75 size-soft-glyph shrink-0 icon-stroke' />}
+          title='New tag'
+        />
+        <div data-sample='joined-row'>
+          <JoinedRow
+            row={
+              <RowLink
+                to='/'
+                title={<TagLabel size='choice' tag={{name: 'Example trip', color: 'teal'}} />}
+                value='12'
+              />
+            }
+            action={<RowAction label='Edit tag' icon={<Ellipsis />} />}
+          />
+        </div>
+        <div data-sample='joined-row-long'>
+          <JoinedRow
+            row={
+              <RowLink
+                to='/'
+                title={<TagLabel size='choice' tag={{name: LONG_NAME, color: 'teal'}} />}
+                value='12'
+              />
+            }
+            action={<RowAction label='Edit tag' icon={<Ellipsis />} />}
+          />
+        </div>
       </Specimen>
       <Specimen state='Rows that open a page'>
         <RowLink
