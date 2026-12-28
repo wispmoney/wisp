@@ -109,8 +109,9 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
     const keepPressed = ({target}: KeyboardEvent) => {
       pressedOn = target;
     };
-    const clearFocusOfFade = ({target}: KeyboardEvent) => {
-      if (target === pressedOn || !(target instanceof Element)) return;
+    const clearFocusOfFade = ({key, target}: KeyboardEvent) => {
+      const hasMoved = key === 'Tab' || target !== pressedOn;
+      if (!hasMoved || !(target instanceof Element)) return;
       pressedOn = target;
       if (!isDrawn() || target.closest(`.${PINNED}`)) return;
       for (let pass = 0; pass < PASSES; pass++) {
