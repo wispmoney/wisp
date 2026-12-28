@@ -23,10 +23,11 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
   pageScroller,
+  setTextSize,
   visibleText,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
-import {refocus} from '../../utils/saved-data';
+import {readSavedData, refocus} from '../../utils/saved-data';
 import {pressUntil} from '../../utils/transaction-category';
 import {chooseCategory} from '../../utils/transaction-details';
 import {
@@ -531,11 +532,11 @@ test('going offline ends the wait for the waiting note, and the rows show at onc
 });
 
 for (const width of [320, 390, 1440])
-  test(`at ${width}px a waiting note whose rows were categorized elsewhere loses its words but keeps its room until the next visit`, async ({
+  test(`at ${width}px a waiting note whose rows were categorized elsewhere loses its words but keeps its room, and a new one waits for the next visit`, async ({
     page,
     bankData,
   }) => {
-    const {ids, list, note, categorize} = await waitingHistory(page, bankData);
+    const {ids, list, note, row, categorize, addWaiting} = await waitingHistory(page, bankData);
     await page.clock.setFixedTime(TODAY);
     await page.setViewportSize({width, height: 844});
     await page.goto('/transactions');
@@ -549,10 +550,45 @@ for (const width of [320, 390, 1440])
     await expect(note).toHaveCount(0);
     await nextFrames(page);
     expect(layoutShifts(place, await boxOf(list.dayHeadings.first()))).toEqual([]);
+    await addWaiting('Example Waiting Later', '2027-02-10');
+    const counts = page.waitForResponse(REVIEW_COUNTS);
+    await page.clock.setFixedTime(new Date(TODAY).getTime() + 10 * 60_000);
+    await refocus(page);
+    await counts;
+    await expect(row('Example Waiting Later').open).toBeVisible();
+    await nextFrames(page);
+    await expect(note).toHaveCount(0);
+    await page.clock.setFixedTime(new Date(TODAY).getTime() + 11 * 60_000);
+    await expect
+      .poll(async () => {
+        const saved = await readSavedData(page);
+        return saved?.clientState.queries.map(({state}) => state.data);
+      })
+      .toContainEqual(expect.objectContaining({waiting: 1, waitingUntil: '2027-02-10'}));
     await page.reload();
-    await expect(list.rows).toHaveCount(50);
-    expect((await boxOf(list.dayHeadings.first())).y).toBeLessThan(place.y - 40);
+    await expect(note.getByRole('heading')).toContainText('1 transaction is over the AI limit');
   });
+
+test('at 320px with 150% text a waiting note whose words grow a line leaves the rows in place', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, list, note, categorize} = await waitingHistory(page, bankData);
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 320, height: 844});
+  await setTextSize(page, '150%');
+  await page.goto('/transactions');
+  await expect(list.rows).toHaveCount(50);
+  const heading = note.getByRole('heading');
+  await expect(heading).toContainText('2 transactions are');
+  const [place, words] = await Promise.all([list.dayHeadings.first(), heading].map(boxOf));
+  expect((await categorize(ids[2])).status()).toBe(200);
+  await page.clock.setFixedTime(new Date(TODAY).getTime() + 5 * 60_000);
+  await refocus(page);
+  await expect(heading).toContainText('from 15 Jan 2027');
+  expect((await boxOf(heading)).height).toBeGreaterThan(words.height + 10);
+  expect(layoutShifts(place, await boxOf(list.dayHeadings.first()))).toEqual([]);
+});
 
 test('the waiting note’s Show lists the waiting rows under a Waiting chip and keeps the note', async ({
   page,

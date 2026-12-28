@@ -36,13 +36,18 @@ function Note({waiting: {count, until}, onShow, onClose}: NoteProps) {
   );
 }
 
+const longest = ({count}: Waiting): Waiting => ({
+  count: 10 ** String(count).length,
+  until: '2099-12-28',
+});
+
 export function WaitingNote({
   note,
   room,
   ...actions
 }: Omit<NoteProps, 'waiting'> & {note: Waiting | null; room: Waiting | null}) {
   return (
-    <HoldRoom room={room ? [<Note key='room' waiting={room} {...actions} />] : []}>
+    <HoldRoom room={room ? [<Note key='room' waiting={longest(room)} {...actions} />] : []}>
       {note && <Note waiting={note} {...actions} />}
     </HoldRoom>
   );
