@@ -972,6 +972,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 18, height: 18},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'page-message-action', part: 'button', ...paint('color', ACTION)},
     {sample: 'page-message-failure', part: 'h3', ...paint('color', COLOURS.negative)},
     {sample: 'page-message-failure', part: 'svg', ...paint('color', COLOURS.negative)},
   ],

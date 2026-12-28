@@ -1373,6 +1373,7 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='With an action'>
             <PageMessage
+              data-sample='page-message-action'
               icon={<Clock3 aria-hidden />}
               title='Install Wisp on this phone'
               action={<Button variant='text'>Install</Button>}
