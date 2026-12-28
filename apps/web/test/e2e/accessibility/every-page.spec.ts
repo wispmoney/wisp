@@ -26,10 +26,11 @@ import {expectPointers} from '../../utils/mouse-pointer';
 import {signInAsOperator} from '../../utils/operator';
 import {routerPaths} from '../../utils/router-paths';
 
-type Visit = {url: string; landsOn?: string; ready: Locator[]};
+type Visit = {url: string; ready: Locator[]};
 
 type PageScan = {
   route: string;
+  showing?: string;
   width?: number;
   visit: (page: Page) => Promise<Visit>;
 };
@@ -108,13 +109,13 @@ const PAGES: PageScan[] = [
     visit: withHistory('/accounts', (page) => [accountsPage(page).accounts.first()]),
   },
   {
-    route: '/accounts/$accountId',
+    route: '/accounts/',
+    showing: ' with an account open',
     visit: async (page) => {
       const {bankAccountId} = await signUpWithHistory(page);
       const accounts = accountsPage(page);
       return {
-        url: `/accounts/${bankAccountId}`,
-        landsOn: '/accounts',
+        url: `/accounts?accountId=${bankAccountId}`,
         ready: [accounts.balanceRange(accounts.panel)],
       };
     },
@@ -217,8 +218,6 @@ const PAGES: PageScan[] = [
 const NOT_SCANNED: Record<string, string> = {
   '/settings': 'the parent of every Settings address; scanned with each section',
   '/import': 'moves to Add data, at the bank picker',
-  '/bank-connections/': 'moves to Accounts',
-  '/bank-transactions/': 'moves to Transactions',
   '/verify-email-change': "sends the link's code and moves to Settings › Profile",
 };
 
@@ -237,20 +236,20 @@ test('every route is scanned or has a reason not to be', () => {
   ).toEqual([]);
 });
 
-for (const {route, width = 1280, visit} of PAGES) {
-  test.describe(`${route}`, () => {
+for (const {route, showing = '', width = 1280, visit} of PAGES) {
+  test.describe(`${route}${showing}`, () => {
     test.use({timezoneId: 'Europe/Amsterdam', viewport: {width, height: 900}});
 
     test('has no serious or critical accessibility findings, and a hand on every working control', async ({
       page,
     }) => {
-      const {url, landsOn = url, ready} = await visit(page);
+      const {url, ready} = await visit(page);
       await page.goto(url);
 
       await expect(page).toHaveURL(
         (address) =>
           withoutTrailingSlash(address.pathname) ===
-          withoutTrailingSlash(new URL(landsOn, address).pathname),
+          withoutTrailingSlash(new URL(url, address).pathname),
       );
       await expect(page.getByRole('heading', {level: 1})).toBeVisible();
       for (const content of ready) await expect(content).toBeVisible();

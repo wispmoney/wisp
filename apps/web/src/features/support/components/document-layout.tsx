@@ -115,7 +115,7 @@ export function DocumentLayout({
             </article>
 
             <footer className='mt-14 border-t border-rule pt-4 text-detail wrap-anywhere text-ink-quiet'>
-              Questions? Email{' '}
+              Questions? Write to{' '}
               <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>.
             </footer>
           </div>

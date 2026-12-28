@@ -6,17 +6,17 @@ How Wisp speaks, in every text a person reads: the app, API messages, emails, no
 
 Wisp says the fact, then what you can do. It is friendly because it is clear, not because it chats. People read it about their own money, often in a hurry, so it never judges, cheers or alarms.
 
-| Moment          | Write                                                                     | Not                                                |
-| --------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
-| A figure        | €40 more than usual by the 17th                                           | Careful, you're overspending!                      |
-| Nothing yet     | No transactions yet. Add a statement file to see them here.               | It's quiet in here. Let's get you started!         |
-| A failed save   | Couldn't save the category. Try again.                                    | Oops, something went wrong.                        |
-| A finished edit | 12 transactions changed to Groceries                                      | Done! Your transactions were successfully updated. |
-| A big decision  | Delete this account? Its 240 transactions are deleted too.                | Are you sure?                                      |
-| Not available   | Bank sync isn't available yet. You can import statement files until then. | Upgrade to unlock bank sync!                       |
+| Moment          | Write                                                             | Not                                                |
+| --------------- | ----------------------------------------------------------------- | -------------------------------------------------- |
+| A figure        | €40 more than usual by the 17th                                   | Careful, you're overspending!                      |
+| Nothing yet     | No transactions yet. Add a statement to see them here.            | It's quiet in here. Let's get you started!         |
+| A failed save   | Couldn't save the category. Try again.                            | Oops, something went wrong.                        |
+| A finished edit | 12 transactions changed to Groceries                              | Done! Your transactions were successfully updated. |
+| A big decision  | Delete this account? Its 240 transactions are deleted too.        | Are you sure?                                      |
+| Not available   | Bank sync isn't available yet. You can add statements until then. | Upgrade to unlock bank sync!                       |
 
 - No praise, blame, jokes, apologies, exclamation marks or emoji.
-- The person is "you". Wisp is "Wisp", never "we" or "I".
+- The person is "you". Wisp is "Wisp", never "we" or "I". One exception, for a fault on Wisp's side: "Something went wrong on our side."
 - Spending is never good or bad. Say more, less or the same.
 - Serious things (deleting, losing access, security) use the same voice with more facts, not more warning words.
 - Free and paid users see the same app. A paid feature says what it does and what it costs where someone reaches for it, and nowhere else.
@@ -31,7 +31,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 - No "not just X, but Y", no lists of three for rhythm, no closing line that adds nothing.
 - No metaphors. Say the literal thing.
 - Hedge only with a reason: "about" for an estimate ("about €63"), "may" once for an outcome Wisp can't know. Leave out "simply", "easily" and "manually".
-- No dashes or parentheses as punctuation, and no colon joining two sentences.
+- No dashes or parentheses as punctuation, and no colon joining two sentences. Parentheses hold one thing: the translation of a button in a bank's own language, "Exportieren" (export).
 - A last day is "to" on a label ("So far, to 26 Dec") and "up to and including 26 December" in a sentence. Never "through" before a date: outside American English it doesn't say whether that day counts.
 - Sentence case everywhere. Straight quotes. "…" is one character.
 - No technical words in text a person reads: no status numbers, error codes, field or key names, ids, and no words such as invalid, error or server.
@@ -39,6 +39,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 By kind of text:
 
 - **Buttons** name the result: "Show 6 transactions", "Delete account". Not "OK", "Submit" or "Yes".
+- **A field left empty** says "Enter your password.", without "Please".
 - **Labels, buttons and table headings** are words, not sentences, and have no full stop.
 - **Titles** of empty and failed states say what is missing or failed, without a full stop. The line under it gives the cause and the next step.
 - **Emails** start with what happened, and name the bank or account when it is about one. One link, one thing to do.
@@ -48,7 +49,10 @@ By kind of text:
 ## Names
 
 - One name per thing, the same in the app, API messages, emails and AI tool text. `GLOSSARY.md` lists domain terms and the words they avoid.
-- Log in and log out (never sign in), Try again (never Retry), Too many requests, Choose (never Pick), Delete for what can't be undone.
+- Log in and log out (never sign in), Try again (never Retry), Too many requests, Choose (never Pick, and Select only for marking rows or text), Confirm an email address (never Verify).
+- Delete when data is lost, Remove when it is kept. "Delete account" is one bank account, "Delete Wisp account" the whole one.
+- "Add a statement" starts it, "Add a newer statement" for the next one. "Import" is what Wisp then does with it: "Import 48 transactions", "Import history".
+- "Transaction" is any row, "payment" only money going out. "Email" on a label, "email address" in a sentence.
 - Name a feature by its use and an item by convention (tab `Integrations`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
 - Leave Wisp's name out when the sentence is clear without it. Failures start with "Couldn't" or "Can't": "Couldn't find this tag.", "Can't read this file". Name Wisp only as the app or account itself ("Log in to Wisp", "Your Wisp password was changed"), to tell it apart from a bank or another company ("Wisp never asks for your bank password"), or in the terms and privacy pages.
 - Never name Wisp's bank-data, AI or logo providers, except the registered provider in `apps/web/src/components/shared/bank-connection-line.tsx`, the privacy notice, and where someone is about to be sent to its page or asks how connecting works (the Connect step, Help), because they will see that name. The person's own banks, export formats and AI tools may be named.
@@ -57,8 +61,8 @@ By kind of text:
 
 - Failures read "Couldn't …", not "Unable to" or "could not be …".
 - Say what the person can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported").
-- Say "Try again in a moment." for a short wait. Name a duration only when the server gives a real one (`formatRetryAfter`).
-- No "Please" before "try again".
+- Say "Try again in a moment." for a short wait, never "later". Name a duration only when the server gives a real one (`formatRetryAfter`).
+- A save without an answer: "Can't reach Wisp, so the change may not be saved. Check it before you try again."
 - No setup snippets that need a local checkout path.
 
 ## API errors: two audiences
