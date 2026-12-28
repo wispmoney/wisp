@@ -77,12 +77,15 @@ test('a chosen day shows the month it makes, and Home and Trends then count that
   await expect(row).toContainText('25th');
 });
 
-for (const width of [320, 1440])
+for (const {width, height} of [
+  {width: 320, height: 844},
+  {width: 1440, height: 900},
+])
   test(`at ${width}px a save that fails or can't be sent keeps the old day, says why in the sheet and moves nothing`, async ({
     page,
     freshAccount: _account,
   }) => {
-    await page.setViewportSize({width, height: 900});
+    await page.setViewportSize({width, height});
     await page.goto('/settings/preferences');
     const {row, sheet, day, save, submit} = monthStart(page);
     await row.click();
@@ -91,6 +94,7 @@ for (const width of [320, 1440])
       const large = await boxOf(sheet);
       await day('31st').click();
       expect(layoutShifts(large, await boxOf(sheet))).toEqual([]);
+      await expect(save).toBeInViewport({ratio: 1});
     });
     await day('10th').click();
     await animationsSettled(sheet);
