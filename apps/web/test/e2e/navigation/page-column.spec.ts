@@ -14,6 +14,7 @@ import {
   pageColumn,
   pageScroller,
   pastTheCover,
+  wheelPage,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
@@ -313,6 +314,20 @@ test('starts the title at the same place on Transactions, Upcoming and Trends, l
       expect(layoutShifts(beside, await boxOf(side))).toEqual([]);
       await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
     });
+});
+
+test('on a phone, the title and the switch of Trends cover the top edge of a scrolled page', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 500});
+  await page.clock.setFixedTime(HOME_NOW);
+  await bankData(billsBankData());
+  await page.goto('/trends');
+  await expectLoaded(page);
+  await wheelPage(page.getByRole('main'), 300);
+  const header = await boxOf(page.locator('[data-opener-part=header]'));
+  expect(header.y).toBeCloseTo((await boxOf(pageScroller(page))).y - UNDER_THE_LID, 1);
 });
 
 test('keeps the title row of Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and the total once its figure scrolls under', async ({

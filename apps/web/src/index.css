@@ -2055,7 +2055,7 @@
 @utility pinned-first {
   top: calc(var(--spacing-hairline) * -1);
   margin-top: calc(var(--spacing-hairline) * -1);
-  padding-top: calc(var(--room-above, 0px) + var(--spacing-hairline));
+  padding-top: var(--spacing-hairline);
 }
 
 @utility under-lid {

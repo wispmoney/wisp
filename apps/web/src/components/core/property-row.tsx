@@ -9,7 +9,7 @@ const ROW =
   'flex min-h-property w-full flex-wrap content-center items-center gap-x-2 py-property-room text-left font-text wide:pointer-fine:min-h-property-wide';
 const LABEL = 'max-w-full shrink-0 text-property wrap-anywhere text-ink-quiet';
 const BESIDE_LABEL =
-  'grid grid-cols-[minmax(5rem,1fr)_minmax(min-content,max-content)] items-baseline';
+  'grid grid-cols-[minmax(4.5rem,1fr)_minmax(min-content,max-content)] items-baseline';
 const VALUE =
   'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
 
