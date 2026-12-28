@@ -4,6 +4,8 @@ import {cn} from '@/utils/cn';
 import {guardsOpenedStep} from '@/utils/double-press';
 import {scrollerOf} from '@/utils/scroller-of';
 
+import {type Way, movesIn} from './move-in';
+
 type StepMovementProps = {
   step: string;
   place: number;
@@ -21,11 +23,6 @@ function takeLostFocus(step: HTMLElement) {
   if (place?.matches('h2, h3, h4')) place.tabIndex = -1;
   place?.focus({preventScroll: true});
 }
-
-const MOVES_IN = {
-  on: 'motion-safe:slide-in-from-right-3',
-  back: 'motion-safe:slide-in-from-left-3',
-};
 
 // Chromium: carries a running scroll on into new content, unless its box was gone for a moment.
 function endRunningScroll(scroller: HTMLElement) {
@@ -45,7 +42,7 @@ export function StepMovement({
   const [shown, setShown] = useState<{
     step: string;
     place: number;
-    way: keyof typeof MOVES_IN | null;
+    way: Way | null;
   }>({step, place, way: null});
   if (shown.step !== step) setShown({step, place, way: place < shown.place ? 'back' : 'on'});
   const {way} = shown;
@@ -81,14 +78,7 @@ export function StepMovement({
       key={step}
       ref={placed}
       data-step
-      className={cn(
-        'min-w-0 grid-cols-1 [&_:is(h2,h3,h4)]:outline-none',
-        way && [
-          'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in',
-          MOVES_IN[way],
-        ],
-        className,
-      )}
+      className={cn('min-w-0 grid-cols-1 [&_:is(h2,h3,h4)]:outline-none', movesIn(way), className)}
     >
       {children}
     </div>

@@ -9,6 +9,8 @@ import {
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 
 import {BrokenApp} from '@/components/shared/layout/broken-page';
+import {PageMovement} from '@/components/shared/layout/page-movement';
+import {PageStepContext} from '@/components/shared/layout/page-step-context';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {AppShell} from '@/components/shell/app-shell';
 import {QuickSearchProvider} from '@/components/shell/quick-search-provider';
@@ -17,6 +19,7 @@ import {TooltipProvider} from '@/components/ui/tooltip';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {reportingCurrencyQueryOptions} from '@/features/reporting-currency/api/use-reporting-currency';
+import {usePageStep} from '@/hooks/use-page-step';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
@@ -40,7 +43,10 @@ function Root() {
   const isAddingData = useMatch({from: '/add-data', shouldThrow: false}) !== undefined;
   const isConfirmingEmail = useMatch({from: '/verify-email', shouldThrow: false}) !== undefined;
 
-  if (!isAuthenticated || !isEmailVerified || isConfirmingEmail) {
+  const isInApp = isAuthenticated && isEmailVerified && !isConfirmingEmail;
+  const pageStep = usePageStep(isInApp);
+
+  if (!isInApp) {
     return (
       <>
         <HeadContent />
@@ -53,28 +59,32 @@ function Root() {
   }
 
   return (
-    <TooltipProvider delayDuration={0}>
-      <HeadContent />
-      <EarlyReads />
-      <AddDataProvider>
-        {isAddingData ? (
-          <AddDataDrop />
-        ) : (
-          <QuickSearchProvider>
-            <PhoneFrameProvider>
-              <AppShell>
-                <div data-testid='page-content' className='relative min-w-0'>
-                  <AddDataDrop />
-                  <Outlet />
-                </div>
-              </AppShell>
-            </PhoneFrameProvider>
-          </QuickSearchProvider>
-        )}
-        <DeviceAlerts />
-        <SettingsReturnFocus />
-        {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}
-      </AddDataProvider>
-    </TooltipProvider>
+    <PageStepContext value={pageStep}>
+      <TooltipProvider delayDuration={0}>
+        <HeadContent />
+        <EarlyReads />
+        <AddDataProvider>
+          {isAddingData ? (
+            <AddDataDrop />
+          ) : (
+            <QuickSearchProvider>
+              <PhoneFrameProvider>
+                <AppShell>
+                  <div data-testid='page-content' className='relative min-w-0'>
+                    <AddDataDrop />
+                    <PageMovement>
+                      <Outlet />
+                    </PageMovement>
+                  </div>
+                </AppShell>
+              </PhoneFrameProvider>
+            </QuickSearchProvider>
+          )}
+          <DeviceAlerts />
+          <SettingsReturnFocus />
+          {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}
+        </AddDataProvider>
+      </TooltipProvider>
+    </PageStepContext>
   );
 }

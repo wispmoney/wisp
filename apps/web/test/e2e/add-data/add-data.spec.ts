@@ -34,6 +34,7 @@ import {
   expectLoaded,
   setBottomInset,
 } from '../../utils/layout';
+import {recordPageMoves} from '../../utils/page-moves';
 import {importStatements, statementFile} from '../../utils/statement-files';
 import {watchSteps} from '../../utils/steps';
 import {toasts} from '../../utils/toasts';
@@ -323,11 +324,14 @@ test.describe('Add data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 1100, height: 800});
+    const moves = await recordPageMoves(page);
     await page.goto('/accounts');
     await expectLoaded(page);
     await sidebar(page).addData.click();
     const name = 'What happens with your data';
     const {root} = addDataPage(page);
+    await expect(root).toBeVisible();
+    expect(await moves()).toEqual(['from the right']);
     await root.getByRole('button', {name}).click();
     const words = page.getByRole('dialog', {name});
     await expect(words).toBeVisible();
@@ -344,6 +348,7 @@ test.describe('Add data', () => {
     await expect(words).toBeVisible();
     await page.goBack();
     await expect(root).toBeHidden();
+    expect(await moves()).toEqual(['from the left']);
     await sidebar(page).addData.click();
     await expect(root.getByRole('button', {name})).toBeVisible();
     await nextFrames(page);
