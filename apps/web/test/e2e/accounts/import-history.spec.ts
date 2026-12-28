@@ -142,17 +142,22 @@ for (const {when, prepare} of [
     await expect(importHistory).toHaveCount(0);
   });
 
-async function visitWithoutImports(page: Page) {
+async function visitAndLeave(page: Page) {
+  const answered = page.waitForResponse(`${API_URL}/bank-imports`);
   await page.goto('/accounts');
+  await answered;
   await expect(accountsPage(page).mixRows).toHaveCount(2);
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
-    .toContain('"bank-imports"');
+  await page.getByRole('link', {name: 'Trends'}).click();
+  await expect(page.getByRole('heading', {name: 'Trends', level: 1})).toBeVisible();
 }
 
-for (const {when, prepare} of [
-  {when: 'on a first visit', prepare: async () => {}},
-  {when: 'after a visit without imports', prepare: visitWithoutImports},
+for (const {when, prepare, open} of [
+  {when: 'on a first visit', prepare: async () => {}, open: (page: Page) => page.goto('/accounts')},
+  {
+    when: 'after a visit without imports',
+    prepare: visitAndLeave,
+    open: (page: Page) => page.goBack(),
+  },
 ])
   test(`on a phone, an import history that is known late ${when} comes under the shares and moves nothing`, async ({
     page,
@@ -176,7 +181,7 @@ for (const {when, prepare} of [
     ]);
     const release = await holdRequests(page, `${API_URL}/bank-imports`);
     try {
-      await page.goto('/accounts');
+      await open(page);
       await expect(mixRows).toHaveCount(3);
       const before = await boxOf(mix);
       release();

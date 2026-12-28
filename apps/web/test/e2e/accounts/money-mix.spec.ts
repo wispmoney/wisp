@@ -311,23 +311,25 @@ test('an account opened from the shares and closed in a narrower window has its 
   await expect(row).toBeInViewport();
 });
 
-test('an account opened from far down the shares and closed again has its row in view there', async ({
+test('an account opened from a row cut off at the top of the shares has that row whole once it closes', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 600});
-  const {mix, mixRows, panel, closePanel} = await openAccounts(
+  const {mixRows, panel, closePanel} = await openAccounts(
     page,
     bankData,
     Array.from({length: 20}, (_, index) => ({...current, alias: `Example ${index}`})),
   );
   await expect(mixRows).toHaveCount(20);
-  const row = mixRows.last();
-  const {x, y, width} = await boxOf(mix);
-  await page.mouse.move(x + width / 2, y + 200);
-  await page.mouse.wheel(0, 5000);
-  await expect(row).toBeInViewport({ratio: 1});
-  await row.click();
+  const row = mixRows.nth(3);
+  const top = await boxOf(mixRows.first());
+  const {y, height} = await boxOf(row);
+  const middle = top.x + top.width / 2;
+  await page.mouse.move(middle, top.y + height);
+  await page.mouse.wheel(0, y - top.y + height / 2);
+  await expect.poll(async () => (await boxOf(row)).y).toBeCloseTo(top.y - height / 2, 0);
+  await page.mouse.click(middle, top.y + height / 4);
   await expect(panel).toBeVisible();
   await closePanel.click();
   await expect(panel).toBeHidden();
