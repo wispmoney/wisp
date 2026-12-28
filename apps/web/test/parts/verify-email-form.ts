@@ -8,6 +8,9 @@ export function verifyEmailForm(page: Page) {
   const verify = page.getByRole('button', {name: 'Verify email'});
   return {
     heading: page.getByRole('heading', {name: 'Check your email', level: 1}),
+    confirming: page.getByRole('heading', {name: 'Confirming your email', level: 1}),
+    confirmedElsewhere: page.getByRole('heading', {name: 'Your email is confirmed', level: 1}),
+    continueHere: page.getByRole('link', {name: 'Continue here'}),
     code,
     password,
     verify,
