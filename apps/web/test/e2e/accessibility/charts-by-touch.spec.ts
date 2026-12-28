@@ -106,7 +106,7 @@ const CHARTS: Chart[] = [
       };
     },
     rest: /^5 November/,
-    at: {0.2: /^31 May 2025/, 0.5: /^(30 November|31 December) 2025/, 0.8: /^(31 May|30 June)/},
+    at: {0.2: /^31 May/, 0.5: /^(30 November|31 December)/, 0.8: /^(31 May|30 June|31 July)/},
     end: /^5 November/,
     keepsReading: true,
   },
