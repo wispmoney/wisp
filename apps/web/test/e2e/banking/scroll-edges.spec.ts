@@ -168,7 +168,7 @@ test.describe('on a phone', () => {
     await expect(walk.slimBar).toHaveCSS('border-bottom-width', '0px');
   });
 
-  test('scrolling that stops as the slim bar of Categorize appears leaves the fade below the bar', async ({
+  test('the slim bar of Categorize holds the fade only once it shows, also when scrolling stops right then', async ({
     page,
   }) => {
     await page.goto('/transactions?uncategorized=true&oneByOne=true');
@@ -176,6 +176,9 @@ test.describe('on a phone', () => {
     await walk.allCategories.click();
     await expect(walk.search).toBeVisible();
     await animationsSettled(walk.root);
+    const early = (await fadeAt(walk.search, walk.root.locator('[data-scroll-edge]'), 8))!;
+    const slimFoot = () => walk.slimBar.evaluate((bar) => bar.getBoundingClientRect().bottom);
+    expect(early.at, 'a hidden bar holds no fade').toBeLessThan((await slimFoot()) - 1);
     await walk.slimBar.evaluate(async (bar) => {
       let scroller = bar.parentElement!;
       while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
@@ -187,14 +190,14 @@ test.describe('on a phone', () => {
         );
       }
     });
-    const {bottom} = await walk.slimBar.evaluate((bar) => bar.getBoundingClientRect());
+    const foot = await slimFoot();
     await expect
       .poll(() =>
         walk.root
           .locator('[data-scroll-edge][data-on]')
           .evaluateAll((all) => Math.max(...all.map((fade) => fade.getBoundingClientRect().top))),
       )
-      .toBeGreaterThanOrEqual(bottom - 1);
+      .toBeGreaterThanOrEqual(foot - 1);
   });
 
   test('in Add data the page fades under its top row, and the banks under their search once it is pinned below that row', async ({

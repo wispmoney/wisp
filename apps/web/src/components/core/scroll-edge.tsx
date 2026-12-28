@@ -104,9 +104,14 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
     const ask = () => {
       frame ||= requestAnimationFrame(place);
     };
-    const clearFocusOfFade = ({key, target}: KeyboardEvent) => {
-      if (!isDrawn()) return;
-      if (key !== 'Tab' || !(target instanceof Element) || target.closest(`.${PINNED}`)) return;
+    let pressedOn: EventTarget | null = null;
+    const keepPressed = ({target}: KeyboardEvent) => {
+      pressedOn = target;
+    };
+    const clearFocusOfFade = ({target}: KeyboardEvent) => {
+      if (target === pressedOn || !(target instanceof Element)) return;
+      pressedOn = target;
+      if (!isDrawn() || target.closest(`.${PINNED}`)) return;
       const {under, over} = edgesOf(scroller, most);
       const clear = Math.max(under.at, over.at) + most + FOCUS_RING;
       const {top, height} = target.getBoundingClientRect();
@@ -117,6 +122,7 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
     const bars = new MutationObserver(ask);
     bars.observe(scroller, {subtree: true, attributeFilter: [PUT_AWAY]});
     scroller.addEventListener('scroll', ask, {passive: true});
+    document.addEventListener('keydown', keepPressed, {capture: true});
     scroller.addEventListener('keyup', clearFocusOfFade);
     place();
     return () => {
@@ -124,6 +130,7 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
       sizes.disconnect();
       bars.disconnect();
       scroller.removeEventListener('scroll', ask);
+      document.removeEventListener('keydown', keepPressed, {capture: true});
       scroller.removeEventListener('keyup', clearFocusOfFade);
     };
   }, [wide]);
