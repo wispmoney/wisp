@@ -246,7 +246,9 @@ function valueText(day: ReadingDay | undefined, currency: string, words: LineWor
   if (!day) return '';
   if (day.through === null)
     return `${longDayLabel(day.date)}, ${(words.table.noData ?? 'No data').toLowerCase()}`;
+  const reason = words.table.whyNoChange?.(day);
   const compared =
     day.compared === null ? '' : `, ${words.compared} ${centsMoney(day.compared, currency)}`;
-  return `${longDayLabel(day.date)}, ${words.spoken(centsMoney(day.through, currency))}${compared}`;
+  const added = reason ? `, ${reason[0].toLowerCase()}${reason.slice(1)}` : compared;
+  return `${longDayLabel(day.date)}, ${words.spoken(centsMoney(day.through, currency))}${added}`;
 }

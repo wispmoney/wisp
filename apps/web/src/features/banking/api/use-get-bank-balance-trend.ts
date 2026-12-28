@@ -22,7 +22,7 @@ export const useGetBankBalanceTrend = (
         '/bank-transactions/balance-trend',
         asOf,
         {accounts: onlyAccount ? [onlyAccount] : undefined, period: undefined},
-        {interval, from, to},
+        {interval, from, to, ...(onlyAccount && {outOfDate: 'carryOn'})},
       ),
     refetchInterval: BALANCE_TREND_REFRESH_MS,
     staleTime: BALANCE_TREND_REFRESH_MS,

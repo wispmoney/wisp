@@ -3,12 +3,11 @@ import type {BankAccount} from '@wisp/contracts';
 import {HoldRoom} from '@/components/core/hold-room';
 import {ResetButton} from '@/features/banking/components/figure-beside-reset';
 import {accountBalance} from '@/features/banking/utils/account-groups';
-import {useLocalDate} from '@/hooks/use-local-date';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
 import {formatCurrency} from '@/utils/format-currency';
 
-import {type BalanceRange, isOutOfDate} from '../utils/balance-range';
+import type {BalanceRange} from '../utils/balance-range';
 import {useBalanceOverTime} from './use-balance-over-time';
 
 declare module '@tanstack/react-router' {
@@ -19,14 +18,7 @@ declare module '@tanstack/react-router' {
 
 const PART = 'account-balance';
 
-export function useAccountChart({
-  account,
-  coveredThrough,
-}: {
-  account: BankAccount;
-  coveredThrough?: string | null;
-}) {
-  const today = useLocalDate();
+export function useAccountChart(account: BankAccount) {
   const keep = useKeepInEntry();
   const {accountLine} = useShownEntry();
   const saved = accountLine?.accountId === account.id ? accountLine : undefined;
@@ -46,14 +38,7 @@ export function useAccountChart({
       ? {cents: Math.round(balance.amount * 100), currency: balance.currency}
       : undefined,
     counted: [{id: account.id, currency: account.currency, amountNow: balance?.amount ?? null}],
-    account: {
-      id: account.id,
-      coveredThrough,
-      isAskedAlone:
-        !account.isHidden &&
-        coveredThrough !== null &&
-        !(coveredThrough && isOutOfDate(coveredThrough, today)),
-    },
+    onlyAccount: account.id,
   });
   const figureOf = (cents: number | null) =>
     cents === null ? '—' : formatCurrency(cents / 100, account.currency);

@@ -171,13 +171,8 @@ export function missingDataWords(
   };
 }
 
-export function heldBackNote(
-  notes: ScopeNotes,
-  names: Names,
-  today: string,
-  {isOfOneAccount = false}: {isOfOneAccount?: boolean} = {},
-) {
-  if (isOfOneAccount ? notes.behind.length === 0 : !canLeaveOut(notes)) return undefined;
+export function heldBackNote(notes: ScopeNotes, names: Names, today: string) {
+  if (!canLeaveOut(notes)) return undefined;
   const accounts = notes.behind.map((bankAccountId) => ({
     bankAccountId,
     coveredThrough: notes.through,

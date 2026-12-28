@@ -190,7 +190,10 @@ test("an account's line is in its own currency, starts with its history, keeps l
     [{bankAccountId: 'mine', coveredFrom: '2026-08-10'}],
   );
   const mine = {counted: [holds('mine', 'GBP', -40.05)]};
-  const {days, since, currency} = balanceReadings(months, {...mine, coveredThrough: '2026-10-31'});
+  const {days, since, currency, on} = balanceReadings(months, {
+    ...mine,
+    coveredThrough: '2026-10-31',
+  });
   expect(currency).toBe('GBP');
   expect(days.map(({date, through, carriedOn}) => [date, through, carriedOn])).toEqual([
     ['2026-08-31', 120050, false],
@@ -199,6 +202,10 @@ test("an account's line is in its own currency, starts with its history, keeps l
     ['2026-11-26', -4005, true],
   ]);
   expect(since).toBe('2026-08-31');
+  expect(days.slice(-2).map((day) => on(day))).toMatchObject([
+    {date: '2026-10-31', cents: -4005},
+    {date: '2026-10-31', cents: -4005},
+  ]);
   expect(balanceReadings(months, mine).days.some(({carriedOn}) => carriedOn)).toBe(false);
   expect(balanceReadings(months, {counted: [holds('missing', 'GBP')]}).days).toEqual([]);
 });

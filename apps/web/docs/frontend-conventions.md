@@ -112,7 +112,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 `balanceReadings` (`src/features/accounts/utils/balance-readings.ts`) alone works out a balance over time on Accounts. The figure, its label, the sentence, the line and the table all read its result.
 
-- **Accounts:** the total counts shown accounts, an account's line only itself. It is asked for alone, so no other account holds it back, unless it is hidden, out of date or has no covered day: a report leaves those out.
+- **Accounts:** the total counts shown accounts, an account's line only itself. It is asked for alone, hidden or not, so no other account holds it back. One that is out of date is carried on to today, faint and with the day its data ends (`scope.outOfDate`).
 - **Currency:** the one currency of every balance that isn't zero, at every point; otherwise the main one.
 - **Unknown:** a sum is unknown where one of its accounts is. One whose history starts later (`scope.newAccounts`) counts as nothing until then, with or without an exchange rate. A gap stays, also where the range starts in it.
 - **Day:** at rest the figure is today's; a read point gives its own day and balance.

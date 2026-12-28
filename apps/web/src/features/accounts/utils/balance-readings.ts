@@ -143,8 +143,8 @@ export function balanceReadings(
     days,
     since: start?.day.date,
     atRest,
-    on: ({date, through, compared}: BalanceLineDay): BalanceReading => ({
-      date,
+    on: ({date, through, compared, carriedOn}: BalanceLineDay): BalanceReading => ({
+      date: carriedOn ? coveredThrough! : date,
       cents: through,
       currency,
       change: change(compared),
