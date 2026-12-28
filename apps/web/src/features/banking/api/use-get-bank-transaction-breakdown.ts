@@ -1,4 +1,4 @@
-import {queryOptions, useQuery} from '@tanstack/react-query';
+import {queryOptions} from '@tanstack/react-query';
 import type {
   BankTransactionBreakdown,
   BankTransactionBreakdownQuery,
@@ -39,19 +39,3 @@ export const breakdownQueryOptions = <By extends BreakdownDimension>(
     staleTime: HOME_REFRESH_INTERVAL_MS,
     refetchOnReconnect: 'always',
   });
-
-export const useGetBankTransactionBreakdown = <By extends BreakdownDimension>(
-  interval: BreakdownInterval,
-  by: By,
-  from: string,
-  to: string,
-  asOf: string,
-  enabled = true,
-) => {
-  const {data, isPending, isError, error, refetch} = useQuery({
-    ...breakdownQueryOptions(interval, by, from, to, asOf),
-    enabled,
-  });
-
-  return {breakdown: data, isPending, isError, error, refetch};
-};
