@@ -10,6 +10,7 @@ import {Fragment} from 'react';
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
 import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 import {CommitButton} from '@/components/shared/commit-button';
@@ -84,6 +85,12 @@ export function ReviewStep({
         {resolveBankTransactionDisplayTitle(transaction)} ·{' '}
         {formatBankTransactionDate(transaction.date)}
       </ChosenCategory>
+      <EffectPreview
+        transaction={transaction}
+        category={category}
+        similar={impact.data?.action === 'APPLY' ? rows : []}
+        ticked={ticked}
+      />
       {impact.isPending && !impact.isPaused && !failure && <RowBones count={2} />}
       {failure && online && (
         <FailedLoad titleAs='h3' title="Couldn't find similar transactions" failure={failure} />
@@ -136,11 +143,6 @@ export function ReviewStep({
           )}
         </div>
       )}
-      <EffectPreview
-        transaction={transaction}
-        category={category}
-        others={impact.data?.action === 'APPLY' ? rows.filter(({id}) => ticked.includes(id)) : []}
-      />
     </div>
   );
 }
@@ -194,37 +196,63 @@ const move = (amount: number, current: string | null, target: BankTransactionCat
   to: spendingKey(amount, target),
 });
 
+type Amounts = Map<string, number>;
+
+const amountOf = (amounts: Amounts, key: string) => amounts.get(key) ?? 0;
+
+function changesBy(moves: Move[]) {
+  const changes = moves.flatMap(({amount, from, to}) => [
+    ...(from ? [{key: from, change: -amount}] : []),
+    ...(to ? [{key: to, change: amount}] : []),
+  ]);
+  const sumOf = (those: typeof changes): Amounts =>
+    new Map(
+      [...groupBy(those, ({key}) => key)].map(([key, group]) => [
+        key,
+        group.reduce((cents, {change}) => cents + Math.round(change * 100), 0) / 100,
+      ]),
+    );
+  return {
+    all: sumOf(changes),
+    up: sumOf(changes.filter(({change}) => change > 0)),
+    down: sumOf(changes.filter(({change}) => change < 0)),
+  };
+}
+
 function EffectPreview({
   transaction,
   category,
-  others,
+  similar,
+  ticked,
 }: {
   transaction: BankTransaction;
   category: BankTransactionCategory;
-  others: BankTransactionCategoryImpact['transactions'];
+  similar: ImpactRow[];
+  ticked: string[];
 }) {
   const {breakdown, failed, refetch, name, from, covers} = useMonthSpending(transaction);
   const online = useIsOnline();
   const currency = breakdown?.baseCurrency;
   const own = transaction.cashFlowTreatment === 'INTERNAL' ? [] : [transaction];
-  const moves = [...own, ...others]
-    .filter((row) => counted(row) && covers(row.date))
-    .map((row) => move(Number(row.amountInBaseCurrency), row.category, category))
-    .filter((row) => row.from !== row.to);
-  if (moves.length === 0) return null;
+  const movesOf = (rows: (BankTransaction | ImpactRow)[]) =>
+    rows
+      .filter((row) => counted(row) && covers(row.date))
+      .map((row) => move(Number(row.amountInBaseCurrency), row.category, category))
+      .filter((row) => row.from !== row.to);
+  const possible = movesOf([...own, ...similar]);
+  if (possible.length === 0) return null;
 
   const period = breakdown?.periods.find((candidate) => candidate.start === from);
-  const before = new Map(period?.parts.map((part) => [part.key, Number(part.amount)]));
-  const after = new Map(before);
-  for (const row of moves) {
-    if (row.from) after.set(row.from, (after.get(row.from) ?? 0) - row.amount);
-    if (row.to) after.set(row.to, (after.get(row.to) ?? 0) + row.amount);
-  }
+  const before: Amounts = new Map(period?.parts.map((part) => [part.key, Number(part.amount)]));
+  const {all: changes} = changesBy(
+    movesOf([...own, ...similar.filter(({id}) => ticked.includes(id))]),
+  );
+  const {up, down} = changesBy(possible);
   const keys = [
-    ...new Set(moves.flatMap((row) => (row.from ? [row.from] : []))),
-    ...(moves.some((row) => row.to) ? [category] : []),
-  ].filter((key, index, all) => all.indexOf(key) === index);
-  const largest = Math.max(...keys.flatMap((key) => [before.get(key) ?? 0, after.get(key) ?? 0]));
+    ...new Set(possible.flatMap(({from}) => (from ? [from] : []))),
+    ...(possible.some(({to}) => to) ? [category] : []),
+  ];
+  const largest = Math.max(...keys.map((key) => amountOf(before, key) + amountOf(up, key)));
   return (
     <div className='grid grid-cols-[minmax(0,1fr)] border-t border-rule pt-4'>
       <section
@@ -236,8 +264,9 @@ function EffectPreview({
           {name} · All visible accounts
         </h3>
         {keys.map((key) => {
-          const was = before.get(key) ?? 0;
-          const will = after.get(key) ?? 0;
+          const was = amountOf(before, key);
+          const will = was + amountOf(changes, key);
+          const moves = changes.has(key);
           const shown = key === UNCATEGORIZED ? 'NEEDS_REVIEW' : (key as BankTransactionCategory);
           const {tone} = categoryMark(shown);
           return (
@@ -250,13 +279,22 @@ function EffectPreview({
                   </span>
                   {currency ? (
                     <span className='ml-auto flex shrink-0 items-center gap-1.5 tabular-nums'>
-                      <span className='text-effect-before text-ink-quiet'>
-                        {formatCurrency(was, currency)}
+                      <span className={cn('flex items-center gap-1.5', !moves && 'invisible')}>
+                        <span className='text-effect-before text-ink-quiet'>
+                          {formatCurrency(was, currency)}
+                        </span>
+                        <ArrowRight aria-hidden className='size-3.5 icon-stroke text-ink-quiet' />
+                        <span className='sr-only'> becomes </span>
                       </span>
-                      <ArrowRight aria-hidden className='size-3.5 icon-stroke text-ink-quiet' />
-                      <span className='sr-only'> becomes </span>
-                      <span className='text-effect-after text-ink'>
-                        {formatCurrency(will, currency)}
+                      <span className='text-right text-effect-after text-ink'>
+                        <HoldRoom
+                          as='text'
+                          room={[up, down].map((most) =>
+                            formatCurrency(was + amountOf(most, key), currency),
+                          )}
+                        >
+                          {formatCurrency(will, currency)}
+                        </HoldRoom>
                       </span>
                     </span>
                   ) : (

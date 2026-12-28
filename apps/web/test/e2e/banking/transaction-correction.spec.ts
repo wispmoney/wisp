@@ -491,7 +491,8 @@ for (const {when, bookingDate} of [
     });
     await chooseCategory(page, 'Groceries');
     await expect(details.update).toBeVisible();
-    await expect(details.effect).toHaveCount(0);
+    await expect(details.effect).toContainText('€');
+    await expect(details.effect.getByText('becomes').filter({visible: true})).toHaveCount(0);
     expect(asked.filter((from) => from && from > '2026-12-10')).toEqual([]);
   });
 

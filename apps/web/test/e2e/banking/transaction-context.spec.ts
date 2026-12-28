@@ -337,6 +337,36 @@ test('a correction that takes a payment out of its recurring payment shows the m
   await expect(details.around).not.toContainText('than before');
 });
 
+test('on a phone, ticking the one similar transaction of another category moves nothing in the review', async ({
+  page,
+  bankData,
+}) => {
+  const name = 'Example Market';
+  await page.setViewportSize({width: 390, height: 844});
+  const {bankAccounts} = await bankData(
+    fetchedThrough(TODAY, [
+      ...payments(name, 'SERVICES', [['2026-11-02', '-10.00']]),
+      ...payments(name, 'GROCERIES', [['2026-11-01', '-1200.00']]),
+    ]),
+  );
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await chooseCategory(page, 'Eating out');
+  const other = details.similar.getByRole('checkbox', {name: /€1,200\.00/});
+  await expect(details.effect).toContainText('Services€10.00 becomes €0.00');
+  await expect(details.effect).toContainText('Eating out€0.00 becomes €10.00');
+  await animationsSettled(details.root);
+  const places = () => Promise.all([other, details.update, details.effect].map(boxOf));
+  const before = await places();
+  await other.click();
+  await expect(details.effect).toContainText('Groceries€1,200.00 becomes €0.00');
+  await expect(details.effect).toContainText('Eating out€0.00 becomes €1,210.00');
+  expect(layoutShifts(before, await places())).toEqual([]);
+  await other.click();
+  await expect(details.effect).toContainText('Eating out€0.00 becomes €10.00');
+  expect(layoutShifts(before, await places())).toEqual([]);
+});
+
 test('similar transactions are ticked by their present category in one press, and saved with the change', async ({
   page,
   bankData,
