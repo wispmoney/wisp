@@ -149,7 +149,7 @@ export function Dialog({
                   {line(note)}
                 </div>
               )}
-              <div className='mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,--spacing(32)),1fr))] gap-2.5'>
+              <div className='mt-4 flex flex-wrap gap-2.5 *:min-w-fit *:flex-1'>
                 <BaseDialog.Close
                   render={
                     <Button variant='quiet' aria-disabled={locked || undefined}>

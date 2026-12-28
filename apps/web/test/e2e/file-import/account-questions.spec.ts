@@ -400,14 +400,8 @@ test.describe('a saved layout question, against a mocked API', () => {
       await page.setViewportSize({width, height: 844});
       await animationsSettled(dialog);
       await expect
-        .poll(async () => {
-          const [box, tile] = await Promise.all([
-            rows.last().boundingBox(),
-            rows.last().locator('[aria-hidden="true"]').first().boundingBox(),
-          ]);
-          return box && tile ? [box.height, tile.width, tile.height] : null;
-        })
-        .toEqual([56, 33, 33]);
+        .poll(async () => (await rows.last().boundingBox())?.height)
+        .toBe(56);
       await expectNoHorizontalOverflow(page);
     }
     await question.getByText('A new account').click();

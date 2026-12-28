@@ -51,7 +51,7 @@ function PhoneRow({children}: {children: ReactNode}) {
           data-testid='page-title-row'
           data-frame-row=''
           data-stuck={stuck || undefined}
-          className='flex items-center gap-x-2 bg-paper px-edge *:has-[+h1]:mr-1 max-md:mx-auto max-md:max-w-page max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-sm:gap-x-1 max-sm:*:has-[+h1]:mr-2 wide:hidden md:-mx-edge'
+          className='flex items-center gap-x-2 bg-paper px-edge *:has-[+h1]:mr-1 max-md:mx-auto max-md:max-w-page max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-sm:gap-x-1 max-sm:*:has-[+h1]:mr-2 wide:hidden md:-mx-edge max-md:[&>:has(+h1)+h1]:flex-1'
         >
           {children}
         </div>

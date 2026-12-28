@@ -62,7 +62,8 @@ export function usePopupPlace(open: boolean, opener: Element | null, preferred: 
   const onParts = useCallback(
     (measured: PopupParts) =>
       setParts((current) => {
-        const next = {...measured, list: measured.list && Math.max(measured.list, current.list)};
+        const opensOnList = current === UNMEASURED || current.list > 0;
+        const next = {...measured, list: opensOnList ? Math.max(measured.list, current.list) : 0};
         return PARTS.every((part) => current[part] === next[part]) ? current : next;
       }),
     [],
