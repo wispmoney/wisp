@@ -1,7 +1,17 @@
 import type {Page, Request, Route} from '@playwright/test';
 import type {BankConnection, TestBankAccountInput, UpdateBankAccountRequest} from '@wisp/contracts';
+import {addDays, format, subMonths} from 'date-fns';
 
-import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
+import {paid} from '../../data/home-bank-data.data';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  expect,
+  home,
+  sidebar,
+  test,
+} from '../../fixtures';
 import {
   errorReply,
   fulfillError,
@@ -147,6 +157,48 @@ test.describe('removing a bank connection', () => {
     ).toBeVisible();
     await expect(accounts.bank(BANK).getByRole('listitem')).toHaveCount(2);
   });
+
+  for (const {choice, label, coming} of [
+    {choice: 'Delete everything', label: 'without the bank’s bills', coming: [/^Example Gym/]},
+    {
+      choice: 'Keep accounts and history',
+      label: 'with them all',
+      coming: [/^Example Phone/, /^Example Gym/],
+    },
+  ] as const)
+    test(`Home, seen before, lists what is coming up ${label} after a bank is removed with ${choice}`, async ({
+      page,
+      bankData,
+    }) => {
+      const monthly = (name: string, dueIn: number) =>
+        [1, 2, 3, 4, 5].map((months) =>
+          paid(
+            format(subMonths(addDays(new Date(), dueIn), months), 'yyyy-MM-dd'),
+            '-15.00',
+            name,
+            'SERVICES',
+          ),
+        );
+      const upToDate = {transactionsFetchedThrough: format(new Date(), 'yyyy-MM-dd')};
+      await bankData({
+        bankName: BANK,
+        accounts: [{...checking, ...upToDate, transactions: monthly('Example Phone', 2)}],
+      });
+      await bankData({
+        bankName: 'Example Second Bank',
+        accounts: [{...savings, ...upToDate, transactions: monthly('Example Gym', 3)}],
+      });
+      const bills = home(page).section('Coming up').getByRole('listitem');
+      await page.goto('/');
+      await expect(bills).toHaveText([/^Example Phone/, /^Example Gym/]);
+      await sidebar(page).link('Accounts').click();
+      const accounts = await openRemoval(page, 'Example Checking');
+      await accounts.removal.getByText(choice, {exact: true}).click();
+      await accounts.confirmRemoval.click();
+      await expect(accounts.removal).toHaveCount(0);
+      await sidebar(page).link('Home').click();
+      await expect(bills).toHaveText([...coming]);
+    });
 
   test('removes a bank connection after failed attempts: in the open dialog, rate-limited, and after closing', async ({
     page,
