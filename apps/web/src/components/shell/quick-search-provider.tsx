@@ -12,7 +12,7 @@ type Asked = {open: boolean; opener: HTMLElement | null; visit: number; startTex
 export function QuickSearchProvider({children}: {children: ReactNode}) {
   const [asked, setAsked] = useState<Asked>();
   const [Panel, setPanel] = useState<Awaited<ReturnType<typeof loadPanel>>['QuickSearch']>();
-  const entry = useLocation({select: ({state}) => state.__TSR_key});
+  const entry = useLocation({select: ({state}) => state.__TSR_index});
   const [shownEntry, setShownEntry] = useState(entry);
   if (entry !== shownEntry) {
     setShownEntry(entry);

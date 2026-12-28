@@ -4,7 +4,7 @@ What Wisp is for, what it promises and what its screens show. How it looks and b
 
 ## Who it is for
 
-People with bank accounts, in any country Enable Banking covers, who want to know where their money goes. They open Wisp on a phone for quick answers, on a computer for longer work. Each person owns their data. Sign-up is meant to be open.
+People with bank accounts, in any country Enable Banking covers, who want to know where their money goes. They use a phone for quick answers, a computer for longer work. Each person owns their data. Sign-up is meant to be open.
 
 The question they come with: am I spending more than usual, and why?
 
@@ -59,7 +59,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Removing an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. Only the API can undo a join, for an hour, if nothing changed since.
 
-**Quick search.** Not over adding data, which can hold unfinished input. Its text is never stored.
+**Quick search.** Not over adding data (unfinished input). Its text is never stored.
 
 **Settings.** Includes read-only, revocable access for AI tools, which expires unless people choose otherwise. It has no clean-up controls.
 

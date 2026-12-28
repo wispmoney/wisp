@@ -5,7 +5,7 @@ import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {expectAccessible, recordAnnouncements} from '../../utils/accessibility';
-import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -85,7 +85,7 @@ test.describe('quick search', () => {
     await transactions.getByRole('link').first().click();
     await expect(page).toHaveURL(/\/transactions\?transactionId=/);
     await expect(layer).toHaveCount(0);
-    await expect(page.getByRole('complementary', {name: 'Transaction'})).toBeVisible();
+    await expect(page.getByRole('complementary', {name: 'Transaction', exact: true})).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/upcoming$/);
     await expect(layer).toHaveCount(0);
@@ -164,7 +164,7 @@ test.describe('quick search', () => {
       release();
     }
 
-    await errorReply(page, LIST, {when: searches('accounts')});
+    await rateLimited(page, LIST, {when: searches('accounts')});
     await page.goto('/');
     await expectLoaded(page);
     await openWithSlash(page);
@@ -185,13 +185,10 @@ test.describe('quick search', () => {
     await expect(layer).toHaveCount(0);
     await expect(button).toBeFocused();
     expect(page.url()).not.toContain('bookshop');
-    await page.reload();
-    await expectLoaded(page);
-    const stored = await page.evaluate(() =>
-      JSON.stringify([{...localStorage}, {...sessionStorage}]),
-    );
-    expect(stored).toContain('recent-transactions');
-    expect(stored).not.toContain('"bookshop"');
+    const stored = () =>
+      page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}]));
+    await expect.poll(stored).toContain('quick-search');
+    expect(await stored()).not.toContain('bookshop');
   });
 
   test('/ stays a character in a field, and does nothing over an open sheet or in Add data', async ({
@@ -224,7 +221,7 @@ test.describe('quick search', () => {
     await page.goto('/');
     await expectLoaded(page);
     let failing = true;
-    await errorReply(page, LIST, {when: (request) => failing && searches('bookshop')(request)});
+    await rateLimited(page, LIST, {when: (request) => failing && searches('bookshop')(request)});
     const {merchants, transactions} = await openWithSlash(page);
     await page.keyboard.type('bookshop');
     await expect(merchants.getByRole('link')).toBeVisible();
