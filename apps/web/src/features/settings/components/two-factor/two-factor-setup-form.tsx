@@ -70,7 +70,6 @@ export function TwoFactorSetupForm() {
           isPending={enable.isPending}
           failure={failure}
           onSubmit={submit}
-          onCancel={close}
         />
       );
     return (
@@ -149,14 +148,12 @@ function AuthenticatorStep({
   isPending,
   failure,
   onSubmit,
-  onCancel,
 }: {
   setupData: TwoFactorSetup;
   form: UseFormReturn<EnableDto>;
   isPending: boolean;
   failure: FormFailure;
   onSubmit: (values: EnableDto) => Promise<void>;
-  onCancel: () => void;
 }) {
   const wide = useWide();
   const [qrShown, setQrShown] = useState(false);
@@ -259,8 +256,6 @@ function AuthenticatorStep({
         busy={isPending}
         busyLabel='Turning on…'
         submit='Turn on'
-        leaveLocked={isPending}
-        onLeave={onCancel}
       />
     </form>
   );

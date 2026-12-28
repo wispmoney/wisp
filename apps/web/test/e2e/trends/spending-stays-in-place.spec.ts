@@ -27,7 +27,7 @@ import {
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-const every = (page: Page) => page.getByRole('link', {name: /^Every transaction /});
+const views = (page: Page) => page.getByRole('main').getByRole('tablist').first();
 
 for (const {width, by, count} of [
   {width: 1440, by: 'category', count: 5},
@@ -37,7 +37,7 @@ for (const {width, by, count} of [
   {width: 1440, by: 'tag', count: 2},
   {width: 390, by: 'tag', count: 2},
 ])
-  test(`at ${width}px the next visit by ${by} shows the headings and the link to every transaction at once, and nothing readable moves when its answers come`, async ({
+  test(`at ${width}px the next visit by ${by} shows the headings at once, and nothing readable moves when its answers come`, async ({
     page,
     bankData,
   }) => {
@@ -46,15 +46,15 @@ for (const {width, by, count} of [
     const list = grouped.getByRole('listitem');
     await openTrends(page, bankData, periodListsBankData(), `/trends?period=2026-03-01&by=${by}`);
     await expect(list).toHaveCount(count);
-    await expect(every(page)).toBeVisible();
+    await expect(views(page)).toBeVisible();
     await expectLoaded(page);
     const places = async () => {
-      const [list, heading, link] = await Promise.all([
+      const [list, heading, tabs] = await Promise.all([
         boxOf(grouped),
         boxOf(grouped.getByRole('heading')),
-        boxOf(every(page)),
+        boxOf(views(page)),
       ]);
-      return {height: list.height, tops: [heading.y, link.y]};
+      return {height: list.height, tops: [heading.y, tabs.y]};
     };
     const loaded = await places();
     await recordPlaces(page);
@@ -172,9 +172,10 @@ test('on a phone, going back by keyboard keeps each control clear of the pinned 
   await page.setViewportSize({width: 320, height: 640});
   await setTextSize(page, '150%');
   await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01&by=merchant');
-  await expect(byMerchant(page).getByRole('listitem')).toHaveCount(7);
+  const merchants = byMerchant(page).getByRole('listitem');
+  await expect(merchants).toHaveCount(7);
   await expectLoaded(page);
-  await byMerchant(page).getByRole('listitem').last().getByRole('link').focus();
+  await merchants.last().getByRole('link').focus();
   const chart = page.getByRole('slider', {name: 'Spending up to and including the day'});
   const covered: number[] = [];
   while (!(await chart.evaluate((slider) => slider === document.activeElement))) {
@@ -188,7 +189,7 @@ test('on a phone, going back by keyboard keeps each control clear of the pinned 
       }),
     );
   }
-  expect(covered.length).toBeGreaterThan(10);
+  expect(covered).toHaveLength(9);
   expect(covered.filter((by) => by > 0)).toEqual([]);
 });
 
@@ -203,7 +204,7 @@ async function openUnevenPeriods(page: Page, bankData: BankData) {
     ])
   ).release();
   return async () => {
-    await expect(every(page)).toBeVisible();
+    await expect(views(page)).toBeVisible();
     await expectLoaded(page);
     return movedPlaces(page);
   };

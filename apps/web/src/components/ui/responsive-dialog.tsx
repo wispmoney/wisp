@@ -243,7 +243,10 @@ const ResponsiveDialogFooter = ({className, children, ...props}: ResponsiveDialo
   const ResponsiveDialogFooter = isDesktop ? DialogFooter : DrawerFooter;
 
   return (
-    <ResponsiveDialogFooter className={className} {...props}>
+    <ResponsiveDialogFooter
+      className={cn('md:grid md:auto-cols-fr md:grid-flow-col', className)}
+      {...props}
+    >
       {children}
     </ResponsiveDialogFooter>
   );

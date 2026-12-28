@@ -108,6 +108,7 @@ export function RowsPage({
         <div className={BELOW_STEP_TOP}>
           <div
             ref={pinned}
+            data-put-away={hidesSearch ? '' : undefined}
             className={cn(PINNED_SEARCH, 'pb-search-gap', hidesSearch && 'invisible')}
           >
             <SearchField

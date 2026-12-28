@@ -7,7 +7,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {ListEnd} from '@/components/core/list-end';
 import {PreviewRowBones} from '@/components/core/preview-row';
 import {StateBlock} from '@/components/core/state-block';
-import {describeFailure} from '@/components/shared/load-failure';
+import {loadFailureText} from '@/components/shared/load-failure';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -103,7 +103,11 @@ export function ImportedRowsStep({
           loaded={rows.length}
           noun='transactions'
           bones={<PreviewRowBones count={2} />}
-          failure={pages.isFetchNextPageError ? describeFailure(pages.error).description : null}
+          failure={
+            pages.isFetchNextPageError
+              ? loadFailureText("Couldn't load more transactions", pages.error)
+              : null
+          }
         />
       }
       foot={<Button onClick={onClose}>{doneWords}</Button>}

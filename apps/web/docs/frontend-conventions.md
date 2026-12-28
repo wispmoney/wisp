@@ -59,7 +59,7 @@ Code imports only from its own folder and from lower layers.
 
 ## Hidden amounts
 
-Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide an amount, `src/utils/account-numbers.ts` an account number. A sentence that changes asks `areAmountsHidden`. `src/utils/redraw-pages.ts` redraws pages in place: state and `useMemo` keep real values. A masked name is never sent: its field masks only while unedited.
+Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide an amount, `src/utils/account-numbers.ts` account numbers. A sentence that changes asks `areAmountsHidden`. `src/utils/redraw-pages.ts` redraws pages: state and `useMemo` keep real values. Never send a masked name: its field masks only while unedited.
 
 ## Merchant logos
 
@@ -71,7 +71,7 @@ Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide an amount, `sr
 
 - `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins once it draws nothing in Inter, or its text would change font.
 - Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is its own family: letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
-- Start-up with a session waits up to 300 ms for Geist (`src/main.tsx`): Safari draws a preloaded font late, moving buttons. The login page never waits; Help, the Privacy notice and Terms wait for both typefaces, Help also for its banner.
+- Start-up with a session waits at most 300 ms for Geist, then 100 for a saved Newsreader (if later: `src/components/core/use-title-font.ts`): Safari draws preloaded fonts late. The login page never waits; Help, the Privacy notice and Terms wait for both, Help for its banner too.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
 - After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence (SIL Open Font License, no reserved name) allows it and ships with the build (`config/font-licences.ts`).
 

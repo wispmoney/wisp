@@ -1,11 +1,14 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import type {Account} from '@wisp/contracts';
-import {useState} from 'react';
+import {type Account, tooManyRequestsMessage} from '@wisp/contracts';
+import {useEffect, useRef, useState} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
 
 import {Button} from '@/components/core/button';
+import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
+import {HoldRoom} from '@/components/core/hold-room';
 import {StepMovement} from '@/components/core/step-movement';
+import type {Failure} from '@/hooks/use-held-failure';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-email-request';
@@ -19,17 +22,23 @@ import {useSettingsForm, useStepBack} from '../use-settings-form';
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
+const CHECK_FAILED = "Couldn't check if an email change is already waiting";
+const LONGEST_CHECK_FAILED = `${CHECK_FAILED}. ${tooManyRequestsMessage(60)}`;
+
 const EMPTY = {newEmail: '', currentPassword: '', twoFactorCode: ''};
 
 export function EmailChangeForm({
   currentEmail,
   waitingEmail = '',
+  checkFailure,
 }: {
   currentEmail: Account['email'];
   waitingEmail?: string;
+  checkFailure?: Failure;
 }) {
   const {close, hold} = useSettingsForm();
-  const [startsFilled, setStartsFilled] = useState(waitingEmail !== '');
+  const [asksForAnother, setAsksForAnother] = useState(false);
+  const isFilledIn = waitingEmail !== '' && !asksForAnother;
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
 
@@ -38,6 +47,10 @@ export function EmailChangeForm({
     mode: 'onSubmit',
     defaultValues: {...EMPTY, newEmail: waitingEmail},
   });
+  const hasTyped = useRef(false);
+  useEffect(() => {
+    if (!asksForAnother && !hasTyped.current) form.setValue('newEmail', waitingEmail);
+  }, [form, asksForAnother, waitingEmail]);
   const {asksForCode, showFailure} = useReauth(form, {passwordField: 'currentPassword'});
   const failure = useFormFailure(EMAIL_CHANGE_FAILED, useWatch({control: form.control}));
 
@@ -65,7 +78,7 @@ export function EmailChangeForm({
 
   const askAnotherEmail = () => {
     setSentTo(null);
-    setStartsFilled(false);
+    setAsksForAnother(true);
     form.reset(EMPTY);
   };
   useStepBack(sentTo ? askAnotherEmail : undefined);
@@ -90,18 +103,26 @@ export function EmailChangeForm({
     );
 
   const {errors} = form.formState;
+  const whatHappens = (
+    <>
+      Wisp sends a verification link to your new address. Your current email,{' '}
+      <span className='wrap-anywhere text-ink'>{currentEmail}</span>, stays active until you
+      confirm.
+    </>
+  );
   return (
     <StepMovement step='form' place={0}>
       <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <TextField
           {...form.register('newEmail')}
+          onInput={() => (hasTyped.current = true)}
           label='New email'
           type='email'
           autoCapitalize='none'
           autoComplete='email'
           autoCorrect='off'
           spellCheck={false}
-          autoFocus={!startsFilled}
+          autoFocus={!isFilledIn}
           busy={isPending}
           failure={{text: errors.newEmail?.message}}
         />
@@ -109,7 +130,7 @@ export function EmailChangeForm({
           control={form.control}
           name='currentPassword'
           busy={isPending}
-          autoFocus={startsFilled}
+          autoFocus={isFilledIn}
         />
         {asksForCode && (
           <LoginCodeField control={form.control} name='twoFactorCode' busy={isPending} />
@@ -117,18 +138,20 @@ export function EmailChangeForm({
         <FormButtons
           failure={failure.inPlace}
           line={
-            <>
-              Wisp sends a verification link to your new address. Your current email,{' '}
-              <span className='wrap-anywhere text-ink'>{currentEmail}</span>, stays active until you
-              confirm.
-            </>
+            <HoldRoom
+              room={[whatHappens, <FailedLineRoom key='failed' title={LONGEST_CHECK_FAILED} />]}
+            >
+              {checkFailure && failure.inPlace.text === undefined ? (
+                <FailedLoad size='line' isInForm title={CHECK_FAILED} failure={checkFailure} />
+              ) : (
+                whatHappens
+              )}
+            </HoldRoom>
           }
           busy={isPending}
           busyLabel='Sending…'
           submit='Send verification link'
           action='send'
-          leaveLocked={isPending}
-          onLeave={close}
         />
       </form>
     </StepMovement>

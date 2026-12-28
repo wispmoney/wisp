@@ -5,7 +5,7 @@ import {FigureRoom} from '@/components/core/figure';
 import {ListEnd} from '@/components/core/list-end';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
-import {describeFailure} from '@/components/shared/load-failure';
+import {loadFailureText} from '@/components/shared/load-failure';
 import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {drawTransaction} from '@/features/banking/components/transaction-drawing';
@@ -92,7 +92,11 @@ export function HistoryStep({
           pages={pages}
           loaded={rows.length}
           noun='transactions'
-          failure={pages.isFetchNextPageError ? describeFailure(pages.error).description : null}
+          failure={
+            pages.isFetchNextPageError
+              ? loadFailureText("Couldn't load more transactions", pages.error)
+              : null
+          }
         />
       )}
     </div>

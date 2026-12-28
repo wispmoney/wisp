@@ -11,6 +11,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import {Notices} from '@/components/core/notices';
+import {ignoreDoublePresses} from '@/utils/double-press';
+import {startFont} from '@/utils/start-font';
 
 import '../assets/fonts/fonts.css';
 import '../index.css';
@@ -19,6 +21,7 @@ import {forceStates} from './force-states';
 import {OfflineFailedLoads} from './shared-rows';
 
 forceStates();
+ignoreDoublePresses();
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme');
 document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -30,11 +33,13 @@ const router = createRouter({
   history: createMemoryHistory(),
 });
 
-ReactDOM.createRoot(document.getElementById('catalogue')!).render(
-  <React.StrictMode>
-    <Notices aboveDock={!params.has('logged-out')} />
-    <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  </React.StrictMode>,
+void startFont('Newsreader Variable').then(() =>
+  ReactDOM.createRoot(document.getElementById('catalogue')!).render(
+    <React.StrictMode>
+      <Notices aboveDock={!params.has('logged-out')} />
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </React.StrictMode>,
+  ),
 );

@@ -103,7 +103,7 @@ for (const {device, viewport} of [
       await expect(delta).toHaveText('No data for 19 October');
 
       for (let day = 19; day > 12; day--) await page.keyboard.press('ArrowLeft');
-      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+      await expect(onlyDay).toHaveText('On 12 Oct: -€15.00');
       await onlyDay.click();
       await expect(page).toHaveURL(/\/transactions\?/);
       expect(JSON.parse(opened(page).get('date')!)).toEqual({
@@ -113,13 +113,13 @@ for (const {device, viewport} of [
       await expect(spentSummary(page)).toContainText('-€15.00');
 
       await page.goBack();
-      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+      await expect(onlyDay).toHaveText('On 12 Oct: -€15.00');
       await home(page)
         .spending.getByRole('link', {name: /^Income/})
         .click();
       await expect(page).toHaveURL(/\/transactions\?/);
       await page.goBack();
-      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+      await expect(onlyDay).toHaveText('On 12 Oct: -€15.00');
     });
 
     test('Back from another month returns to the picked day', async ({page}) => {

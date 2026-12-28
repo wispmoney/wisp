@@ -379,6 +379,7 @@ test.describe('a saved layout question, against a mocked API', () => {
 
     const question = dialog.getByRole('group', {name: 'Example Bank · EUR'});
     const chosenFiles = dialog.getByRole('button', {name: 'Chosen files 2'});
+    await expect(question).toBeVisible();
     await expect(chosenFiles).toBeVisible();
     expect(await gapBetween(question, chosenFiles)).toBeGreaterThan(12);
     await chosenFiles.click();
@@ -399,15 +400,7 @@ test.describe('a saved layout question, against a mocked API', () => {
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 844});
       await animationsSettled(dialog);
-      await expect
-        .poll(async () => {
-          const [box, tile] = await Promise.all([
-            rows.last().boundingBox(),
-            rows.last().locator('[aria-hidden="true"]').first().boundingBox(),
-          ]);
-          return box && tile ? [box.height, tile.width, tile.height] : null;
-        })
-        .toEqual([56, 33, 33]);
+      await expect.poll(async () => (await rows.last().boundingBox())?.height).toBe(56);
       await expectNoHorizontalOverflow(page);
     }
     await question.getByText('A new account').click();

@@ -3,8 +3,10 @@ import {type Session} from '@wisp/contracts';
 
 import {expect, profileSettings, securitySettings, settingsDialog, test} from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
-import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
+import {pauseInstalledClock} from '../../utils/clock';
+import {animationsSettled, boxOf, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.use({
   viewport: {width: 320, height: 850},
@@ -83,6 +85,8 @@ test('a pending name save keeps running when its form is left, and the form open
   const saving = profile.nameForm.getByRole('button', {name: 'Saving…'});
   try {
     await profile.saveName.tap();
+    await expect(saving).toBeDisabled();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await settingsDialog(page).closeForm.tap();
     await expect(profile.nameForm).toBeHidden();
     await profile.changeName.tap();
@@ -97,6 +101,32 @@ test('a pending name save keeps running when its form is left, and the form open
   await expect(profile.name).toContainText('Another Example');
   await expect(profile.changeName).toBeFocused();
 });
+
+for (const title of ['Change name', 'Month start'])
+  test(`a double tap on a row opens ${title} and leaves it open, though the second tap lands beside it`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.clock.install();
+    await page.goto('/settings/profile');
+    const row = settingsDialog(page).root.getByRole('button', {
+      name: title === 'Month start' ? /^Month start / : /^Name /,
+    });
+    await row.click({trial: true});
+    const {x, y, width, height} = await boxOf(row);
+    const [atX, atY] = [x + width / 2, y + height / 2];
+    await pauseInstalledClock(page);
+    await page.touchscreen.tap(atX, atY);
+    await page.clock.runFor(150);
+    await page.touchscreen.tap(atX, atY);
+    const sheet = page.getByRole('dialog', {name: title, exact: true});
+    await animationsSettled(sheet);
+    expect((await boxOf(sheet)).y).toBeGreaterThan(atY);
+    await page.clock.runFor(1_000);
+    await page.touchscreen.tap(atX, atY);
+    await page.clock.resume();
+    await expect(sheet).toBeHidden();
+  });
 
 test('a successful name save returns keyboard focus to Change name', async ({
   page,

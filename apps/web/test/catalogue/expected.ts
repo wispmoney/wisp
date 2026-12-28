@@ -550,6 +550,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'primary-press', ...PRESS},
     {sample: 'primary-disabled', both: {opacity: '0.5'}},
     {sample: 'primary-locked', both: {opacity: '0.5'}},
+    {
+      sample: 'quiet',
+      both: {height: 48, borderRadius: '999px', fontSize: 15.36},
+      wide: {height: 40, borderRadius: '8px', fontSize: 14.5},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
+    },
+    {
+      sample: 'quiet-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
     {sample: 'soft-locked', both: {opacity: '0.5'}},
     {
       sample: 'primary-focus',
@@ -595,6 +608,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
         dark: {backgroundColor: SURFACE.dark},
         lightWide: {backgroundColor: PAPER.lightWide, borderTopColor: '#ebe6e8'},
         darkWide: {backgroundColor: PAPER.darkWide, borderTopColor: '#302e31'},
+      }),
+    },
+    {
+      sample: 'period',
+      both: {height: 44, paddingLeft: 6},
+      wide: {height: 36, paddingLeft: 13},
+      ...paints(paint('color', INK), {
+        light: {backgroundColor: TRANSPARENT.light},
+        dark: {backgroundColor: TRANSPARENT.dark},
+        lightWide: {backgroundColor: PAPER.lightWide},
+        darkWide: {backgroundColor: PAPER.darkWide},
       }),
     },
     {
@@ -799,6 +823,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36},
     },
     {sample: 'icon-soft', both: {width: 36, height: 36}, ...paint('backgroundColor', SURFACE)},
+    {
+      sample: 'icon-step',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      light: {color: INK_QUIET.light},
+      dark: {color: INK_QUIET.dark},
+      lightWide: {color: INK.lightWide},
+      darkWide: {color: INK.darkWide},
+    },
+    {
+      sample: 'icon-chosen',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      light: {color: ACTION.light, backgroundColor: TINT.light},
+      dark: {color: ACTION.dark, backgroundColor: TINT.dark},
+      lightWide: {color: INK.lightWide, backgroundColor: TRANSPARENT.lightWide},
+      darkWide: {color: INK.darkWide, backgroundColor: TRANSPARENT.darkWide},
+    },
     {
       sample: 'icon-inverse',
       both: {width: 44, height: 44},
@@ -1182,6 +1224,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'h2',
       both: {height: 44, fontSize: 31.04, paddingTop: 3.72},
       wide: {height: 43.19, fontSize: 32, paddingTop: 3.84},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'page-title-long',
+      part: 'h1',
+      both: {width: 224, height: 44, fontSize: 31.04},
+      wide: {width: 224, height: 38.7, fontSize: 32},
       ...paint('color', INK),
     },
     {
@@ -1977,13 +2026,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'field-hint',
       part: 'div > div + span + span',
-      both: {fontSize: 12.8},
+      both: {fontSize: 12.8, textWrapStyle: 'balance'},
       ...paint('color', INK_QUIET),
     },
     {
       sample: 'field-hint-error',
       part: '[role=alert]',
-      both: {fontSize: 12.8},
+      both: {fontSize: 12.8, textWrapStyle: 'balance'},
       ...paint('color', COLOURS.negative),
     },
     {
@@ -2267,6 +2316,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 50.88, fontSize: 14.4},
     },
     {sample: 'choice-rows-plain', part: '[role=radio]', both: {height: 51}, wide: {height: 44}},
+    {sample: 'choice-rows-hint', part: '[role=radio]', both: {height: 51}, wide: {height: 44}},
+    {
+      sample: 'choice-rows-hint',
+      part: '[id$=-label]',
+      both: {fontSize: 22.8},
+      wide: {fontSize: 24.8},
+      ...paint('color', INK),
+    },
     {
       sample: 'choice-rows-mark',
       part: '[role=radio] > :first-child',
@@ -3258,11 +3315,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > span',
       both: {fontSize: 12.8},
     },
+    {sample: 'failed-line-in-form', part: 'div', both: {paddingTop: 0, fontSize: 12.8}},
     {sample: 'failed-line-in-row', part: 'div', both: {height: 22, paddingTop: 0, fontSize: 12.8}},
   ],
   'Preview row': [
     {sample: 'preview-row-bones', part: '.grid', both: {height: 56, columnGap: 10}},
     {sample: 'preview-row-bones', part: '.grid > span > span', both: {width: 33, height: 33}},
+    {sample: 'preview-row-bones-unmarked', part: '.grid', both: {height: 56, columnGap: 10}},
     {sample: 'preview-row', part: '.grid', both: {height: 56, columnGap: 10}},
     {sample: 'preview-row', part: '[aria-hidden]', both: {width: 33, height: 33}},
     {
@@ -3676,6 +3735,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'header',
       both: {borderBottomWidth: 1},
       ...paint('borderBottomColor', RULE),
+    },
+    {sample: 'title-line-w-72', both: {height: 44}, wide: {height: 43.19}},
+    {sample: 'title-line-w-52', both: {height: 88}, wide: {height: 79.19}},
+    {
+      sample: 'scroll-edge',
+      part: '[data-scroll-edge=under]',
+      both: {position: 'absolute'},
+    },
+    {
+      sample: 'scroll-edge-pushed',
+      part: '[data-scroll-edge=over]',
+      both: {position: 'absolute'},
     },
     {
       sample: 'page-phone-row',

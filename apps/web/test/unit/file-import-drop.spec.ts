@@ -32,7 +32,6 @@ test('two drops before the page renders read one of them, the first', () => {
       useProposeLayout: () => ({proposeLayout: () => new Promise(() => undefined)}),
       useConfirmLayout: () => ({confirmLayout: () => new Promise(() => undefined)}),
       useCorrectLayout: () => ({correctLayout: () => new Promise(() => undefined)}),
-      useRejectLayout: () => ({rejectLayout: () => new Promise(() => undefined)}),
     },
   });
   const controller = renderHook<Controller>(

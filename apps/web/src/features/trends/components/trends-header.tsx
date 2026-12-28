@@ -3,6 +3,7 @@ import type {Ref} from 'react';
 
 import {PageSwitch} from '@/components/core/page-switch';
 import {PageTitle} from '@/components/core/page-title';
+import {TitleLine} from '@/components/core/title-line';
 import {OutlineControls} from '@/components/shared/outline';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
 import type {ShownPeriod} from '@/features/banking/utils/shown-period';
@@ -54,12 +55,20 @@ export function TrendsHeader({
       data-opener-part='header'
       className='pinned-paper top-0 z-20 pb-2 short:top-auto'
     >
-      <header className='flex flex-wrap items-center justify-between gap-x-2 max-md:pb-px wide:pb-2'>
-        <TrendsTitle />
-        <OutlineControls isOff={!hasFigures} className='-mr-1.5 ml-auto flex items-center'>
-          <PeriodStepper {...{period, today, startDay, firstDate, onPeriod, onAboutToOpen}} />
-          <AccountsButton chosen={accounts} onChoose={onAccounts} />
-        </OutlineControls>
+      <header className='flex max-md:pb-px wide:pb-2'>
+        <TitleLine
+          tools={
+            <OutlineControls
+              isOff={!hasFigures}
+              className='-mr-1.5 flex grow items-center justify-between'
+            >
+              <PeriodStepper {...{period, today, startDay, firstDate, onPeriod, onAboutToOpen}} />
+              <AccountsButton chosen={accounts} onChoose={onAccounts} />
+            </OutlineControls>
+          }
+        >
+          <TrendsTitle />
+        </TitleLine>
       </header>
       <PageSwitch
         label='Show'

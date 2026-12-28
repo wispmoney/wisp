@@ -82,14 +82,9 @@ export function PaymentPreview({
   currency: string;
 }) {
   const amount = Number(text);
-  const unknown = {
-    merchantLogoUrl: null,
-    category: null,
-    cashFlowTreatment: amount < 0 ? 'EXPENSE' : 'INCOME',
-  } as const;
   return (
     <PreviewRow
-      leading={<PaymentMark transaction={payment ?? unknown} size='preview' />}
+      leading={payment && <PaymentMark transaction={payment} size='preview' />}
       title={title}
       detail={detail}
       value={
