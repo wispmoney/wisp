@@ -48,7 +48,7 @@ function TabRow({
             value={tab}
             aria-label={alert ? `${name}, ${alert}` : spokenLabel}
             {...data}
-            className='hit-area min-h-segment press rounded-segment px-segment-side text-segment whitespace-nowrap text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
+            className='hit-area min-h-segment min-w-touch press rounded-segment px-segment-side text-segment whitespace-nowrap text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
           >
             <span className='relative'>
               {alert && (

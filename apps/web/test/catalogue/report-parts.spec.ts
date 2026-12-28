@@ -779,7 +779,7 @@ for (const width of [320, 390, 1280])
                 }),
               );
             expect(rows.length).toBeGreaterThan(2);
-            const usual = width === 1280 ? 12.8 : 15.36;
+            const usual = {320: 13.872, 390: 15.36, 1280: 12.8}[width]!;
             expect(rows[0].size).toBeCloseTo(at === atUsualText ? usual : 1.5 * usual, 1);
             const isBeside = width === 1280 && at === atUsualText ? true : rows[0].isBeside;
             const whole = {
