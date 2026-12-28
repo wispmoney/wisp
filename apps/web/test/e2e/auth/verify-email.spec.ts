@@ -265,6 +265,28 @@ test.describe('Email Verification', () => {
       await expect(verifyEmailForm(linkTab).confirmedElsewhere).toBeVisible();
     });
 
+    test('a sign-up tab that could not learn it was confirmed elsewhere asks for the password on Back', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      await page.getByRole('link', {name: 'Help', exact: true}).click();
+      await expect(page).toHaveURL(/\/help$/);
+      await errorReply(page, `${API_URL}/accounts/me`);
+
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email, code}));
+      const triedToLearn = page.waitForResponse(`${API_URL}/accounts/me`);
+      await verifyEmailForm(linkTab).enterPassword(PASSWORD);
+      await addDataPage(linkTab).setupArrived();
+      await triedToLearn;
+
+      await page.goBack();
+      await expect(verifyEmailForm(page).password).toBeVisible();
+      await verifyEmailForm(page).code.fill(code);
+      await expect(verifyEmailForm(page).verify).toBeDisabled();
+    });
+
     test('a link opened just as the sign-up tab went on says the email is confirmed', async ({
       page,
       context,
