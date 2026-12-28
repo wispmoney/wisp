@@ -58,13 +58,14 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
             {offersImport ? (
               <Button
                 width='content'
+                data-return-fallback
                 icon={<FileUp aria-hidden />}
                 onClick={(event) => (bankId ? openBankFile(bankId, event) : openImport(event))}
               >
                 {bankId ? addYourFile(bankId) : 'Add a statement'}
               </Button>
             ) : (
-              <Button width='content' onClick={openMenu}>
+              <Button width='content' data-return-fallback onClick={openMenu}>
                 Add data
               </Button>
             )}

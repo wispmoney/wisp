@@ -21,14 +21,7 @@ for (const width of [320, 390, 1000, 1440])
     const main = page.getByRole('main');
     const tops: Record<string, number> = {};
     for (const [path, name, title] of PAGES) {
-      const release = await holdRequests(page, `${API_URL}/bank-connections`);
-      try {
-        await page.goto(path);
-        await expect(main).toBeVisible();
-        await expect(page.getByRole('button', {name: 'Add data'})).toHaveCount(0);
-      } finally {
-        release();
-      }
+      await page.goto(path);
       await expect(main.getByRole('heading', {level: 1, name, exact: true})).toBeVisible();
       const message = main.getByRole('region', {name: title});
       await expect(message.getByRole('button', {name: 'Add a statement'})).toBeVisible();
@@ -46,4 +39,28 @@ for (const width of [320, 390, 1000, 1440])
     expect(Math.max(...places) - Math.min(...places), JSON.stringify(tops)).toBeLessThanOrEqual(1);
     await main.getByRole('button', {name: 'Connect a bank'}).click();
     await expect(addDataPage(page).heading('Find your bank')).toBeVisible();
+  });
+
+for (const {width, path, title} of [
+  {width: 390, path: '/', title: 'No data yet'},
+  {width: 1440, path: '/accounts', title: 'No accounts yet'},
+])
+  test(`at ${width}px, ${path} offers somebody without data only the message's own buttons, also while it loads`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const addData = page.getByRole('button', {name: 'Add data'});
+    const release = await holdRequests(page, `${API_URL}/bank-connections`);
+    try {
+      await page.goto(path);
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+      await expect(addData).toHaveCount(0);
+    } finally {
+      release();
+    }
+    const message = page.getByRole('main').getByRole('region', {name: title});
+    await expect(message.getByRole('button', {name: 'Add a statement'})).toBeVisible();
+    await expect(addData).toHaveCount(0);
   });

@@ -43,6 +43,7 @@ import {
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -266,6 +267,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     },
   ])
     test(name, async ({page, bankData}) => {
+      expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
       const accounts = await show(page, bankData, accountsShown);
       await expect(accounts.total.getByRole('paragraph').filter({hasText: reason})).toBeVisible();
       await expect(accounts.totalFigure).toHaveCount(0);

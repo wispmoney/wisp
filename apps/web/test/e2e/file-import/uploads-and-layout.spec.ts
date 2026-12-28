@@ -150,7 +150,7 @@ test.describe('statement file uploads on Accounts', () => {
       await files.confirm();
       await expect(files.importing).toBeVisible();
       await files.leave();
-      await expect(page.getByRole('button', {name: 'Add a statement'})).toBeFocused();
+      await expect(page.getByRole('button', {name: 'Add your file'})).toBeFocused();
     } finally {
       release();
     }

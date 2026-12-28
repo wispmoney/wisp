@@ -26,6 +26,7 @@ import {
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {readSavedData} from '../../utils/saved-data';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -288,12 +289,12 @@ async function expectTotalWhole(page: Page, width: number) {
 }
 
 async function expectPanelWhole(page: Page, width: number, what: string) {
-  const {panel} = accountsPage(page);
+  const {panel, accounts} = accountsPage(page);
   await animationsSettled(panel);
   const panelBox = await boxOf(panel);
   expect(panelBox.x + panelBox.width, what).toBeLessThanOrEqual(width);
   if (width >= 1024) {
-    const list = await boxOf(accountsPage(page).total);
+    const list = await boxOf(accounts.first());
     const title = await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1}));
     expect(panelBox.x, what).toBeGreaterThan(list.x + list.width);
     expect(panelBox.y, what).toBeCloseTo(title.y, 0);
@@ -659,6 +660,7 @@ for (const {width, text} of [
     page,
     bankData,
   }) => {
+    expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
     await bankData({
       bankName: 'Example Bank',
       accounts: [

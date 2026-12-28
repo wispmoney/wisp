@@ -178,13 +178,13 @@ test.describe('Add data', () => {
     ).toBeVisible();
   });
 
-  test('after a reload asks for the chosen file again and says why, then Back and Close lead through the steps to Accounts', async ({
+  test('after a reload asks for the chosen file again and says why, then Back and Accounts lead out through the steps', async ({
     page,
     freshAccount: _account,
   }) => {
     await openWithImportOn(page, '/accounts');
     const files = statementImport(page);
-    const {root, heading, back, close} = addDataPage(page);
+    const {root, heading, back} = addDataPage(page);
     await files.open();
     await files.fileInput.setInputFiles([statementFile('statement.xml', STATEMENT)]);
     await expect(heading('Check before you import')).toBeFocused();
@@ -203,7 +203,7 @@ test.describe('Add data', () => {
     await expect(heading(PICKER)).toBeFocused();
     await page.reload();
     await expect(heading(PICKER)).toBeFocused();
-    await close.click();
+    await addDataPage(page).leave();
     await expect(page).toHaveURL(/\/accounts$/);
   });
 
