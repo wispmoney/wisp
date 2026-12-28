@@ -47,11 +47,9 @@ export function EmailChangeForm({
     mode: 'onSubmit',
     defaultValues: {...EMPTY, newEmail: waitingEmail},
   });
-  const filledIn = useRef(waitingEmail);
+  const hasTyped = useRef(false);
   useEffect(() => {
-    if (asksForAnother || form.getValues('newEmail') !== filledIn.current) return;
-    form.setValue('newEmail', waitingEmail);
-    filledIn.current = waitingEmail;
+    if (!asksForAnother && !hasTyped.current) form.setValue('newEmail', waitingEmail);
   }, [form, asksForAnother, waitingEmail]);
   const {asksForCode, showFailure} = useReauth(form, {passwordField: 'currentPassword'});
   const failure = useFormFailure(EMAIL_CHANGE_FAILED, useWatch({control: form.control}));
@@ -117,6 +115,7 @@ export function EmailChangeForm({
       <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <TextField
           {...form.register('newEmail')}
+          onInput={() => (hasTyped.current = true)}
           label='New email'
           type='email'
           autoCapitalize='none'

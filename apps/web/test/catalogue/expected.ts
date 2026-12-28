@@ -1997,13 +1997,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'field-hint',
       part: 'div > div + span + span',
-      both: {fontSize: 12.8},
+      both: {fontSize: 12.8, textWrapStyle: 'balance'},
       ...paint('color', INK_QUIET),
     },
     {
       sample: 'field-hint-error',
       part: '[role=alert]',
-      both: {fontSize: 12.8},
+      both: {fontSize: 12.8, textWrapStyle: 'balance'},
       ...paint('color', COLOURS.negative),
     },
     {

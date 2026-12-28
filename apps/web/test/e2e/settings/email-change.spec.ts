@@ -20,9 +20,9 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const emailForm = (page: Page) => page.getByRole('dialog', {name: 'Change email', exact: true});
 
-const mockWaiting = (page: Page, email: string) =>
+const mockWaiting = (page: Page, email: string | null) =>
   mockApi<PendingEmailChange>(page, '**/auth/change-email', {
-    pending: {email, expiresAt: new Date(Date.now() + 3_600_000).toISOString()},
+    pending: email ? {email, expiresAt: new Date(Date.now() + 3_600_000).toISOString()} : null,
   });
 
 test.describe('Account Settings: Email change', () => {
@@ -315,10 +315,18 @@ test.describe('Account Settings: Email change', () => {
     await readAgain();
     await expect(newEmail).toHaveValue('second@example.com');
 
+    await mockWaiting(page, null);
+    await readAgain();
+    await expect(newEmail).toHaveValue('');
     await newEmail.fill('typed@example.com');
     await mockWaiting(page, 'third@example.com');
     await readAgain();
     await expect(newEmail).toHaveValue('typed@example.com');
+
+    await newEmail.fill('');
+    await mockWaiting(page, 'fourth@example.com');
+    await readAgain();
+    await expect(newEmail).toHaveValue('');
   });
 
   for (const {how, goBack} of [
