@@ -44,7 +44,7 @@ export function newAccountsOf(pace: ScopedSpendingPace, against: SpendingCompari
   return scope.newAccounts.filter(({coveredFrom}) => coveredFrom >= compareFrom);
 }
 
-const SMALLEST_ROOM_CENTS = 999_999_999;
+export const ROOM_CENTS = 999_999_999;
 
 export const comparedCents = (paces: ScopedSpendingPace[]) =>
   paces.flatMap((pace) => [
@@ -56,7 +56,7 @@ export const comparedCents = (paces: ScopedSpendingPace[]) =>
   ]);
 
 export const ninesOver = (cents: number[]) =>
-  10 ** String(Math.max(SMALLEST_ROOM_CENTS, ...cents.map(Math.abs))).length - 1;
+  10 ** String(Math.max(ROOM_CENTS, ...cents.map(Math.abs))).length - 1;
 
 const NOTABLE_OF_PERIOD = 0.005;
 

@@ -111,9 +111,10 @@ const PAGES: PageScan[] = [
     route: '/accounts/$accountId',
     visit: async (page) => {
       const {bankAccountId} = await signUpWithHistory(page);
+      const accounts = accountsPage(page);
       return {
         url: `/accounts/${bankAccountId}`,
-        ready: [accountsPage(page).panel.getByRole('radiogroup', {name: 'Balance range'})],
+        ready: [accounts.balanceRange(accounts.panel)],
       };
     },
   },

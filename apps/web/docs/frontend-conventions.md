@@ -108,6 +108,19 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - Touch reading begins with a brief hold or sideways drag, so the page scrolls and pinch-zooms. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
 - A link from a figure sets only filters a person would recognise: its dates, flow or category, and accounts only when chosen on that screen. A balance's link always names its accounts: the list also holds hidden ones. It never narrows to rows in the totals, and doesn't change after it is shown.
 
+## Balance readings
+
+`balanceReadings` (`src/features/accounts/utils/balance-readings.ts`) alone works out a balance over time on Accounts. The figure, its label, the sentence, the line and the table all read its result.
+
+- **Accounts:** the total counts shown accounts, an account's line only itself. It is asked for alone, so no other account holds it back, unless it is hidden, out of date or has no covered day: a report leaves those out.
+- **Currency:** the one currency of every balance that isn't zero, at every point; otherwise the main one.
+- **Unknown:** a sum is unknown where one of its accounts is. One whose history starts later (`scope.newAccounts`) counts as nothing until then, with or without an exchange rate. A gap stays, also where the range starts in it.
+- **Day:** at rest the figure is today's; a read point gives its own day and balance.
+- **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it.
+- **Months** are the owner's, for the range and the points.
+- **An import that ends the line early** is named under the range buttons (`HeldBackLine`).
+- **The link's room** is the longest link's, in every range and view (`src/features/banking/utils/line-room.ts`).
+
 ## Settings
 
 - Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections are registered in `src/features/settings/sections.ts`; link with a plain `<Link>`.
@@ -144,7 +157,7 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Spending's reads on Home and Trends poll on `HOME_REFRESH_INTERVAL_MS`: categorization and currency conversion finish without a signal.
 - `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which may be refused; only the offline persister writes directly.
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): old figures would be added to new ones under the new name. A money response naming another currency, or none, reads the settings again; one landing meanwhile is checked after it. The chooser checks the noted and the cached currency: a read can cache the new one before a choice's answer.
-- Figures by the owner's month, a merchant's included, are read with `readScoped` (Accounts and Upcoming keep calendar months): an answer with another start day than the account's waits for an account read. A changed day drops them (`watchMonthStart`).
+- Figures by the owner's month, a merchant's included, are read with `readScoped` (Upcoming keeps calendar months): an answer with another start day than the account's waits for an account read. A changed day drops them (`watchMonthStart`).
 - Categorize reads under its own root, one key per opening: only a changed currency drops them.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep both it and `setQueriesData` before caching another shape there.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
@@ -164,4 +177,4 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
 - A sheet or dialog that opens on a search field focuses its title, not the field (`initialFocus` in `src/components/core/layer.tsx`), so a phone keeps its keyboard closed until the field is tapped.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
-- Recharts draws the charts not yet rebuilt: use `ChartContainer` and `ChartTooltip` for pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.
+- Recharts draws the charts not yet rebuilt: use `ChartContainer` and `ChartTooltip` for pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

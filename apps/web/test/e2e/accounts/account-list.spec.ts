@@ -153,7 +153,7 @@ test('opens an account in the panel without moving its row, and closing the pane
   const accounts = accountsPage(page);
   const row = accounts.bank(BANK).getByRole('button', {name: /^Daily spending/});
 
-  await page.getByRole('radio', {name: '3 months'}).click();
+  await accounts.balanceRange(accounts.total).getByRole('tab', {name: '3 months'}).click();
   await page.setViewportSize({width: 1100, height: 400});
   await expect(row).not.toBeInViewport();
   await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
@@ -236,21 +236,24 @@ test.describe('the Accounts total on a 320px phone', () => {
       await expect(accounts.totalFigure).toHaveText(total);
     });
 
-  for (const {name, accountsShown} of [
+  for (const {name, accountsShown, reason} of [
     {
-      name: 'shows no total for two currencies without a main currency',
+      name: 'names both currencies when neither can be converted into a main one',
       accountsShown: [checking, {...savings, currency: 'USD'}],
+      reason: /^No total, because an exchange rate for EUR and USD is missing$/,
     },
     {
-      name: 'shows no total when no balance is known',
+      name: 'says that no balance is known instead of a total',
       accountsShown: [
         {...checking, balance: undefined},
         {...savings, balance: undefined},
       ],
+      reason: /^No balance known for \d/,
     },
   ])
     test(name, async ({page, bankData}) => {
       const accounts = await show(page, bankData, accountsShown);
+      await expect(accounts.total.getByRole('paragraph').filter({hasText: reason})).toBeVisible();
       await expect(accounts.totalFigure).toHaveCount(0);
     });
 
@@ -333,6 +336,18 @@ test.describe('the Accounts total on a 320px phone', () => {
   }) => {
     const {accounts} = await showDollars(page, bankData, '-0.00', null);
     await expect(accounts.totalFigure).toHaveText('€1,335.00');
+  });
+
+  test('names the currency without an exchange rate instead of a total', async ({
+    page,
+    bankData,
+  }) => {
+    const {accounts} = await showDollars(page, bankData, '50.00', null);
+    await expect(
+      accounts.total.getByText('No total, because an exchange rate for USD is missing'),
+    ).toBeVisible();
+    await expect(accounts.total.getByText(/^No /)).toHaveCount(1);
+    await expect(accounts.totalFigure).toHaveCount(0);
   });
 
   test('takes a negative dollar balance off the euro total by its converted amount', async ({
@@ -697,7 +712,7 @@ for (const {width, text, overflowChecks, label} of [
         return box.x + box.width;
       };
       const placeholderAmountEnd = await amountEnd(placeholder.locator('li').first());
-      const range = accounts.total.getByRole('radio', {name: '1 year'});
+      const range = accounts.total.getByRole('tab', {name: '1 year'});
       await range.focus();
 
       connections.open();
@@ -709,7 +724,7 @@ for (const {width, text, overflowChecks, label} of [
       expect(await boxOf(accounts.total)).toEqual(first);
       expect(await boxOf(group)).toEqual(second);
       expect(await boxOf(firstRow)).toEqual(placeholderRow);
-      await expect(accounts.total.locator('[data-slot="plot-placeholder"]')).toBeVisible();
+      await expect(accounts.total.getByTestId('chart-room')).toBeVisible();
       await expect(accounts.total).toHaveAttribute('aria-busy', 'true');
 
       releaseTrend();

@@ -8,7 +8,7 @@ import {type FigureText, measured} from '@/utils/figure-text';
 
 import type {ChartLink} from './chart-link';
 
-export type ReportCell = {text: string; link?: ChartLink} | null;
+export type ReportCell = {text: string; link?: ChartLink} | {note: string} | null;
 
 export type ReportRow = {
   key: string;
@@ -190,6 +190,7 @@ export function ReportTable({
 
 function Cell({cell, longest}: {cell: ReportCell; longest: FigureText}) {
   if (!cell) return null;
+  if ('note' in cell) return <span className='text-ink-quiet'>{cell.note}</span>;
   const figure = (
     <Figure size='detail' longest={longest}>
       {cell.text}
