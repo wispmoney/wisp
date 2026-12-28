@@ -124,10 +124,44 @@ test("a step's title column stays where it starts to the end of the page when it
     expect((await boxOf(title)).y).toBeCloseTo(top.y - 60, 0);
     await scrollBy(title, 0);
     await title.focus();
-    const controls = await root.locator('button:visible, a:visible').count();
-    for (let pressed = 0; pressed < controls; pressed++) {
+    for (const name of [/^Choose files/, 'Which files can Wisp read?']) {
       await page.keyboard.press('Tab');
-      await expect(page.locator(':focus')).toBeInViewport({ratio: 1});
+      const control = root.getByRole('button', {name});
+      await expect(control).toBeFocused();
+      await expect(control).toBeInViewport({ratio: 1});
     }
+  });
+});
+
+test('the button row under a title stays put with it when both fit the window, else both scroll along from the first pixel', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    bankName: 'Example Bank',
+    syncStatus: 'SUCCEEDED',
+    accounts: Array.from({length: 14}, (_, index) => ({name: `Example account ${index + 1}`})),
+  });
+  await page.setViewportSize({width: 1000, height: 650});
+  await page.goto('/add-data?step=returned&result=connected&country=NL&bank=Example%20Bank');
+  const {root, heading} = addDataPage(page);
+  const title = heading('Example Bank connected');
+  const button = root.getByRole('button', {name: /^(Go|Back) to /});
+  await expect(root.getByRole('list', {name: 'Accounts'}).getByRole('listitem')).toHaveCount(14);
+  const places = async () => [(await boxOf(title)).y, (await boxOf(button)).y].map(Math.round);
+  const start = await places();
+  await scrollBy(title, 9999);
+  expect(await places()).toEqual(start);
+  await scrollBy(title, 0);
+
+  await page.setViewportSize({width: 1000, height: 490});
+  await atLargeText(page, async () => {
+    const top = await places();
+    for (const by of [1, 60]) {
+      expect(await scrollBy(title, by)).toBe(by);
+      expect(await places()).toEqual(top.map((y) => y - by));
+    }
+    await button.focus();
+    await expect(button).toBeInViewport({ratio: 1});
   });
 });
