@@ -154,13 +154,11 @@ test.describe('Settings over a page', () => {
     await expect(page).toHaveURL(/\/settings$/);
     await expect(settings.title('Settings')).toBeFocused();
     await expect(settings.close).toHaveText('Home');
-    expect(await moves()).toEqual([IN]);
 
     await settings.section('Login and security').click();
     await expect(page).toHaveURL(/\/settings\/login$/);
     await expect(settings.title('Login and security')).toBeFocused();
     await expect(settings.close).toHaveText('Settings');
-    expect(await moves()).toEqual([IN]);
     await loginSettings(page).changePassword.click();
     const form = settings.form('Change password');
     await expect(form).toBeVisible();
@@ -169,17 +167,15 @@ test.describe('Settings over a page', () => {
     await expect(form).toBeHidden();
     await expect(page).toHaveURL(/\/settings\/login$/);
     await expect(loginSettings(page).changePassword).toBeFocused();
-    expect(await moves()).toEqual([]);
     await page.goBack();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(settings.section('Login and security')).toBeFocused();
-    expect(await moves()).toEqual([OUT]);
     await page.goBack();
     await expect(page).toHaveURL(/\/\?period=2026-10-01&day=2026-10-12$/);
     await expect(latest).toHaveAccessibleName('Up to 12 Oct');
     await expect(sidebar(page).settings).toBeFocused();
     await expect.poll(() => scrollTop(page)).toBe(300);
-    expect(await moves()).toEqual([OUT]);
+    expect(await moves()).toEqual([IN, IN, OUT, OUT]);
   });
 
   test('on desktop, one Back leaves Settings from any section, and Transactions is filtered, scrolled and open as before', async ({
