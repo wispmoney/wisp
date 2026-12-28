@@ -16,6 +16,7 @@ import {
 } from '../../fixtures';
 import {atLargeText, expectLoaded} from '../../utils/layout';
 import {paymentPath} from '../../utils/payment-details';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {openBankDetails} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -73,6 +74,7 @@ test('an account has one name on Home, its row, the filter, its chip and its det
       account('Example Shop 6', {alias: 'Holidays'}),
     ],
   });
+  expect((await chooseCurrencyElsewhere(page, 'EUR')).status()).toBe(200);
   await page.goto('/');
   await expect(home(page).balance.getByRole('listitem')).toHaveCount(5);
   for (const name of Object.values(NAMES).slice(2))

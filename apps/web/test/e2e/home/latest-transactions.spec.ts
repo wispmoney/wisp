@@ -1,6 +1,7 @@
 import {HOME_NOW, paid} from '../../data/home-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {expectGreyRowsInPlace} from '../../utils/grey-rows';
 import {
   brokenAmounts,
@@ -167,13 +168,14 @@ for (const {screen, address, grey, visit, before} of [
       const line = page.locator(`${grey} [data-bone-row] > div`).first();
       await expect(line).toBeVisible();
       const waiting = await cellStarts(line);
+      const listed = page.waitForResponse('**/bank-transactions?**');
       payments();
-      await expect(row).toBeVisible();
-      const early = await cellStarts(row);
-      expect(layoutShifts(waiting, early)).toEqual([]);
+      await (await listed).finished();
+      await nextFrames(page);
+      await expect(row).toBeHidden();
       currency();
       await expectLoaded(main);
-      expect(layoutShifts(early, await cellStarts(row))).toEqual([]);
+      expect(layoutShifts(waiting, await cellStarts(row))).toEqual([]);
     } finally {
       payments();
       currency();

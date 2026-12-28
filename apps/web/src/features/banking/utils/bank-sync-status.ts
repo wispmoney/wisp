@@ -47,7 +47,7 @@ const SYNC_PROBLEMS: Partial<Record<BankConnection['syncStatus'], string>> = {
 };
 
 // apps/web/PRODUCT.md, "Where data comes from": a sync problem shows once its owner is emailed.
-function isSyncBroken(connection: BankConnection, now = Date.now()) {
+export function isSyncBroken(connection: BankConnection, now = Date.now()) {
   const lastSuccess = connection.lastSuccessfulSyncAt ?? connection.createdAt;
   return now - Date.parse(lastSuccess) >= SYNC_BROKEN_AFTER_MS;
 }

@@ -12,7 +12,7 @@ type PageColumnsProps = {
   minHeight?: number;
   main: ReactNode;
   side?: ReactNode;
-  sideLabel?: string;
+  sideLabel?: string | null;
   sideScrolls?: boolean;
   className?: string;
 };
@@ -93,13 +93,17 @@ export function SideColumn({
   scrolls = false,
   children,
 }: {
-  label?: string;
+  label?: string | null;
   scrolls?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className='hidden wide:block wide:min-w-0 wide:border-l wide:border-rule wide:pl-columns'>
-      <aside aria-label={label} className={cn('flex flex-col', !scrolls && 'sticky top-page-top')}>
+      <aside
+        aria-label={label ?? undefined}
+        aria-hidden={label === null || undefined}
+        className={cn('flex flex-col', !scrolls && 'sticky top-page-top')}
+      >
         {children}
       </aside>
     </div>
