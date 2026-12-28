@@ -44,6 +44,8 @@ type TransactionRowProps = {
 const QUICK_PICK =
   'hit-area focus-inside pointer-events-auto grid size-full place-items-center rounded-full [&_svg]:icon-stroke';
 
+const rowAround = (part: HTMLElement) => part.closest('li')!.querySelector('button')!;
+
 export function TransactionRow({
   transaction,
   account,
@@ -60,7 +62,9 @@ export function TransactionRow({
   const isPicked = picking?.isPicked(transaction.id) ?? false;
   const picked = picking?.active ? isPicked : undefined;
   const date = dated ? shortDate(transaction.date, dated.withYear) : null;
-  const longPress = useLongPress((row) => picking?.toggle(transaction.id, {from: row}));
+  const longPress = useLongPress((held) =>
+    picking?.toggle(transaction.id, {from: rowAround(held)}),
+  );
   const shownCategory = shownCategoryOf(transaction, withoutCategory);
 
   const shownDate = dated && (
@@ -164,8 +168,8 @@ export function TransactionRow({
             tabIndex={picking.active ? -1 : undefined}
             onClick={(event) => {
               if (longPress.endsLongPress()) return;
-              const row = event.currentTarget.closest('li')!.querySelector('button')!;
-              picking.toggle(transaction.id, {range: event.shiftKey, from: row});
+              const from = rowAround(event.currentTarget);
+              picking.toggle(transaction.id, {range: event.shiftKey, from});
             }}
             className={cn(
               QUICK_PICK,
@@ -173,7 +177,7 @@ export function TransactionRow({
               picking.active && (isPicked ? '[&_svg]:p-picked-inset' : '[&_svg]:p-unpicked-inset'),
               picking.active ? '[&_svg]:size-full' : '[&_svg]:size-glyph',
               !picking.active &&
-                'opacity-0 focus-visible:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/item:opacity-100',
+                'opacity-0 focus-visible:opacity-100 pointer-fine:group-hover/item:opacity-100',
             )}
           >
             {isPicked ? <CircleCheck aria-hidden /> : <Circle aria-hidden />}

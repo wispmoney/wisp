@@ -36,7 +36,7 @@ export function useRowSelection(listedIds: readonly string[], key: string, limit
     selectedIds: listedIds.filter(isSelected),
     isSelected,
     toggle,
-    selectNone: () => select(new Set()),
+    startEmpty: () => select(new Set()),
     selectAllMatching: () => setSelection({key, ids: new Set(), anchor: null, allMatching: true}),
     end: () => setSelection(null),
   };

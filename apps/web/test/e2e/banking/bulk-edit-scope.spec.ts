@@ -102,7 +102,7 @@ test('while the list of another filter loads nothing can be selected, and then A
   await expect(bulk.count).toHaveText('7 selected');
 });
 
-test('Back to another filter while a sheet is open closes it with its selection and saves nothing', async ({
+test('Back closes the open sheet, then ends selecting, then returns to the filter before, and saves nothing', async ({
   page,
   bankData,
 }) => {
@@ -123,7 +123,11 @@ test('Back to another filter while a sheet is open closes it with its selection 
   await expect(bulk.save).toHaveAccessibleName('Leave out 7 transactions');
   await page.goBack();
   await expect(bulk.sheet).toHaveCount(0);
+  await expect(bulk.count).toHaveText('7 selected');
+  await page.goBack();
   await expect(bulk.bar).toHaveCount(0);
+  await expect(list.rows).toHaveCount(7);
+  await page.goBack();
   await expect(list.rows).toHaveCount(3);
   await bulk.start();
   await expect(bulk.count).toHaveText('0 selected');

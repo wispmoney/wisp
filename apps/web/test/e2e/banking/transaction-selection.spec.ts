@@ -37,6 +37,9 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 
 const BY_AMOUNT = `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"DESC"}')}`;
 
+const selectingEnded = (page: Page) =>
+  page.getByRole('status').filter({hasText: /^Selection ended$/});
+
 async function openHistory(page: Page, bankData: BankData) {
   await bankData({accounts: [{transactions: history()}]});
   await page.clock.install({time: TODAY});
@@ -105,7 +108,7 @@ test.describe('on a computer', () => {
     }
   });
 
-  test('Shift picks a range, All takes every matching row and Clear drops them all', async ({
+  test('Shift picks a range, All takes every matching row and Clear drops them all and ends selecting', async ({
     page,
     bankData,
   }) => {
@@ -124,12 +127,13 @@ test.describe('on a computer', () => {
     await list.loadRows(100);
     await expect(row(99).select).toBeChecked();
     await bulk.clear.click();
-    await expect(bulk.count).toHaveText('0 selected');
-    await expect(bulk.category).toBeDisabled();
+    await expect(bulk.bar).toHaveCount(0);
+    await expect(selectingEnded(page)).toBeAttached();
+    await expect(row(0).open).toBeFocused();
     await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
   });
 
-  test('by keyboard, Shift+Space picks the focused row, Space and Shift+Space pick more, and Escape ends it on that row', async ({
+  test('by keyboard, Shift+Space picks the focused row, Space and Shift+Space pick more, and Escape or dropping the last one ends it on that row', async ({
     page,
     bankData,
   }) => {
@@ -158,6 +162,13 @@ test.describe('on a computer', () => {
     await page.keyboard.press('Escape');
     await expect(bulk.bar).toHaveCount(0);
     await expect(row(0).open).toBeFocused();
+
+    await page.keyboard.press('Shift+Space');
+    await expect(bulk.count).toHaveText('1 selected');
+    await page.keyboard.press('Space');
+    await expect(bulk.bar).toHaveCount(0);
+    await expect(row(0).open).toBeFocused();
+    await expect(details.root).toHaveCount(0);
   });
 
   for (const width of [320, 390, 1000, 1440])
@@ -283,7 +294,7 @@ test.describe('on a computer', () => {
     {matches: 120, search: ''},
     {matches: 2, search: 'Shop 12'},
   ])
-    test(`with ${matches} matches, the bar keeps its size and place when All and Clear change what is picked`, async ({
+    test(`with ${matches} matches, the bar keeps its size and place when All changes what is picked`, async ({
       page,
       bankData,
     }) => {
@@ -299,9 +310,6 @@ test.describe('on a computer', () => {
       expect([tag.width, totals.width]).toEqual([category.width, category.width]);
       await bulk.all.click();
       await expect(bulk.count).toHaveText(`${matches} selected`);
-      expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
-      await bulk.clear.click();
-      await expect(bulk.count).toHaveText('0 selected');
       expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
     });
 });
@@ -362,6 +370,67 @@ test.describe('on a phone', () => {
     await row(2).open.tap();
     await expect(details.root).toBeVisible();
   });
+
+  for (const {list, path} of [
+    {list: 'by day', path: '/transactions'},
+    {list: 'by amount, with dates', path: BY_AMOUNT},
+  ])
+    test(`in the list ${list}, a tap on a row’s logo picks it, dropping the last one or Back ends selecting in place, and the next Back leaves the page`, async ({
+      page,
+      bankData,
+    }) => {
+      const {bulk, row, details} = await openHistory(page, bankData);
+      await page.goto('/accounts');
+      await page.goto(path);
+      await expect(row(9).tile).toBeVisible();
+      const dock = page.getByRole('navigation', {name: 'Primary'});
+      const scrollTop = () => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
+      await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 300));
+      await expect.poll(scrollTop).toBe(300);
+      const address = page.url();
+      const tapEdgeOfLogo = async (index: number) => {
+        const {x, y, width, height} = await boxOf(row(index).tile);
+        await page.touchscreen.tap(x + width / 2, y + height / 2 + 21);
+      };
+      const place = await boxOf(row(6).root);
+      const expectEndedInPlace = async () => {
+        await expect(bulk.bar).toHaveCount(0);
+        await expect(selectingEnded(page)).toBeAttached();
+        await expect(dock).toBeVisible();
+        await expect(row(6).open).toBeFocused();
+        await nextFrames(page);
+        await expect(details.root).toHaveCount(0);
+        expect(await scrollTop()).toBe(300);
+        expect(layoutShifts(place, await boxOf(row(6).root))).toEqual([]);
+        expect(page.url()).toBe(address);
+      };
+
+      await tapEdgeOfLogo(6);
+      await expect(row(6).select).toBeChecked();
+      await expect(bulk.count).toHaveText('1 selected');
+      await row(6).open.tap();
+      await expectEndedInPlace();
+
+      await tapEdgeOfLogo(6);
+      await row(7).open.tap();
+      await expect(bulk.count).toHaveText('2 selected');
+      await page.goBack();
+      await expectEndedInPlace();
+
+      await tapEdgeOfLogo(6);
+      await expect(bulk.count).toHaveText('1 selected');
+      await bulk.cancel.tap();
+      await expectEndedInPlace();
+
+      const {x, width, y, height} = await boxOf(row(6).tile);
+      await page.touchscreen.tap(x + width + 11, y + height / 2);
+      await expect(details.root).toBeVisible();
+      await expect(bulk.bar).toHaveCount(0);
+      await page.goBack();
+      await expect(details.root).toHaveCount(0);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/accounts$/);
+    });
 
   test('a finger that scrolls, moves away or is joined by another picks nothing', async ({
     page,

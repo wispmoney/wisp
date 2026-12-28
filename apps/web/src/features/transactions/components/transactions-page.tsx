@@ -57,6 +57,7 @@ import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-fi
 import {type PageState, outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
+import {useBackSteps} from '@/hooks/use-back-steps';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
@@ -160,12 +161,23 @@ function Ledger({searchParams: asked}: PageProps) {
   const [bulkSheet, setBulkSheet] = useState<BulkSheetState | null>(null);
   const pickingFrom = useRef<HTMLElement | null>(null);
   const cancelPicking = useRef<HTMLButtonElement>(null);
+  const [hasEndedPicking, setHasEndedPicking] = useState(false);
+  const closeBulkSheet = () => setBulkSheet((sheet) => sheet && {...sheet, open: false});
   const endPicking = () => {
-    setBulkSheet((sheet) => sheet && {...sheet, open: false});
+    closeBulkSheet();
     selection.end();
+    setHasEndedPicking(true);
   };
-  const bulk = useBulkEdit({isSheetOpen: bulkSheet?.open ?? false, onSaved: endPicking});
+  const isSheetOpen = bulkSheet?.open ?? false;
+  const bulk = useBulkEdit({
+    isSheetOpen,
+    onSaved: () => {
+      closeBulkSheet();
+      selection.end();
+    },
+  });
   const isLocked = bulk.sent !== null;
+  const isSaving = isLocked && bulk.phase !== 'unreachable';
   const isListCurrent = !pages.isPlaceholderData;
   const picking = selection.isActive || isLocked;
   if (bulkSheet?.open && !picking) setBulkSheet({...bulkSheet, open: false});
@@ -183,7 +195,8 @@ function Ledger({searchParams: asked}: PageProps) {
   }, [picking]);
   const pickNone = (from: HTMLElement | null) => {
     pickingFrom.current = from;
-    flushSync(selection.selectNone);
+    setHasEndedPicking(false);
+    flushSync(selection.startEmpty);
     const cancel = cancelPicking.current!;
     cancel.focus();
     if (transactionId) closeTransaction(false, cancel);
@@ -196,15 +209,31 @@ function Ledger({searchParams: asked}: PageProps) {
     if (isLocked || !isListCurrent) return;
     if (!picking) {
       pickingFrom.current = from ?? null;
+      setHasEndedPicking(false);
       if (transactionId) closeTransaction(false, from);
     }
-    if (selection.toggle(id, {range}) > BANK_TRANSACTION_BULK_MAX_IDS) sayTooMany();
+    const picked = selection.toggle(id, {range});
+    if (picked === 0) endPicking();
+    else if (picked > BANK_TRANSACTION_BULK_MAX_IDS) sayTooMany();
   };
   useEscape((event) => {
     if (!picking || isLocked || bulkSheet?.open || transactionId) return;
     if (event.target instanceof Element && event.target.closest('[data-layer]')) return;
     showsReturn.current = true;
     endPicking();
+  });
+  useBackSteps({
+    open: Number(picking) + Number(picking && isSheetOpen),
+    isWaiting: transactionId !== undefined,
+    closeTo: (open) => {
+      if (open > 0) closeBulkSheet();
+      else if (isSaving) return 'stays';
+      else {
+        bulk.giveUp();
+        endPicking();
+      }
+      return 'closed';
+    },
   });
   const picks: BulkPicks = {
     selection: selection.allMatching
@@ -582,7 +611,7 @@ function Ledger({searchParams: asked}: PageProps) {
       sheet={bulkSheet}
       onSheet={setBulkSheet}
       onAll={selection.selectAllMatching}
-      onNone={selection.selectNone}
+      onNone={endPicking}
       onEnd={endPicking}
       onTooMany={sayTooMany}
       cancelRef={cancelPicking}
@@ -722,6 +751,9 @@ function Ledger({searchParams: asked}: PageProps) {
     <>
       <p role='status' className='sr-only'>
         <span key={announced.view}>{announced.text}</span>
+      </p>
+      <p role='status' className='sr-only'>
+        {hasEndedPicking && !picking && 'Selection ended'}
       </p>
       <PageFrame className='mb-6'>
         <PageColumns main={main()} side={side || undefined} sideLabel={sideLabel()} />
