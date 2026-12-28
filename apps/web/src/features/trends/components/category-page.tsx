@@ -4,7 +4,7 @@ import {ArrowLeft, FileQuestion} from 'lucide-react';
 import {ButtonLink} from '@/components/core/button';
 import {IconLink} from '@/components/core/icon-button';
 import {PageFrame, TitleRow, UnderTitleRow} from '@/components/core/page-columns';
-import {PageTitle} from '@/components/core/page-title';
+import {LongPageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {TitleLine} from '@/components/core/title-line';
 import {useWide} from '@/components/core/use-wide';
@@ -51,7 +51,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
         )
       }
     >
-      <PageTitle>{isCategory ? categoryLabel(category) : 'Category not found'}</PageTitle>
+      <LongPageTitle>{isCategory ? categoryLabel(category) : 'Category not found'}</LongPageTitle>
     </TitleLine>
   );
   return (

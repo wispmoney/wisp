@@ -2,6 +2,7 @@ import {type RefObject, useEffect, useState} from 'react';
 
 import {hasFont, startFont} from '@/utils/start-font';
 
+import {lineFit} from './use-line-fit';
 import {heightOf} from './use-measured';
 
 const TITLE_FONT = 'Newsreader Variable';
@@ -16,11 +17,16 @@ function isThereForThisPage() {
   return drawn.isThere;
 }
 
-function keepsHeightInFont(title: HTMLElement) {
+function lookOf(title: HTMLElement) {
   const line = title.closest('[data-title-line]') ?? title;
-  const before = heightOf(line);
+  const fitted = title.querySelector('[data-line-fit]');
+  return `${heightOf(line)} ${fitted ? lineFit(fitted).scale : 1}`;
+}
+
+function keepsLookInFont(title: HTMLElement) {
+  const before = lookOf(title);
   title.classList.replace(STAND_IN, FONT);
-  const after = heightOf(line);
+  const after = lookOf(title);
   title.classList.replace(FONT, STAND_IN);
   return after === before;
 }
@@ -32,7 +38,7 @@ export function useTitleFont(title: RefObject<HTMLElement | null>) {
     let isGone = false;
     void startFont(TITLE_FONT).then(() => {
       if (isGone || !title.current || !hasFont(TITLE_FONT)) return;
-      if (keepsHeightInFont(title.current)) setIsThere(true);
+      if (keepsLookInFont(title.current)) setIsThere(true);
     });
     return () => {
       isGone = true;

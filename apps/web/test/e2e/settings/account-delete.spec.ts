@@ -6,15 +6,14 @@ import {toasts} from '../../utils/toasts';
 test.describe('Account Settings: Delete account', () => {
   test.use({viewport: {width: 393, height: 852}});
 
-  test('asks for the password before deleting, and Cancel clears what was typed', async ({
+  test('asks for the password before deleting, and Close clears what was typed', async ({
     page,
     freshAccount: _account,
   }) => {
     await page.goto('/settings/data');
 
     await accountDeletion(page).open.click();
-    const deleteCancelButton = page.getByRole('button', {name: 'Cancel'});
-    await expect(deleteCancelButton).toBeVisible();
+    await expect(accountDeletion(page).dialog).toBeVisible();
 
     let deleteRequests = 0;
     page.on('request', (request) => {
@@ -26,7 +25,7 @@ test.describe('Account Settings: Delete account', () => {
     expect(deleteRequests).toBe(0);
 
     await accountDeletion(page).password.fill('typed-then-cancelled');
-    await deleteCancelButton.click();
+    await accountDeletion(page).dialog.getByRole('button', {name: 'Close'}).click();
     await accountDeletion(page).open.click();
     await expect(accountDeletion(page).password).toHaveValue('');
     await expect(page.getByText('Please enter your password.')).toBeHidden();

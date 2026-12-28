@@ -6,7 +6,7 @@ import {
 } from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
-import {datedRangeLabel, daysAfter} from '@/utils/day-labels';
+import {datedRangeLabel, dayLabel, daysAfter} from '@/utils/day-labels';
 
 import type {PeriodSearch} from '../types/report-search';
 import {type DayRange, neighbour, periodAround, rangeProblem} from './report-period';
@@ -124,10 +124,13 @@ export function comparedPeriod(
 export function comparedName(period: ShownPeriod, value: SpendingComparison, calendar: Calendar) {
   if (value === 'usual') return 'usual';
   const earlier = comparedPeriod(period, value, calendar);
-  return value === 'previous' && isCalendarMonth(earlier)
-    ? format(parseISO(earlier.start), 'MMMM')
-    : earlier.name;
+  return value === 'previous' && isCalendarMonth(earlier) ? nameWithoutYear(earlier) : earlier.name;
 }
+
+export const nameWithoutYear = (month: ShownPeriod) =>
+  isCalendarMonth(month)
+    ? format(parseISO(month.start), 'MMMM')
+    : `${dayLabel(month.start)} – ${dayLabel(month.end)}`;
 
 export const monthNames = (
   {start}: ShownPeriod,
@@ -149,9 +152,4 @@ export function longestNames(
 ) {
   if (isCalendarMonth(period)) return monthNames(period, nameOf, today);
   return isCalendarYear(period) ? ['2000'] : [`${LONGEST_RANGE_IN_A_YEAR} 2026`];
-}
-
-export function nameInSentence(period: ShownPeriod) {
-  if (isCalendarMonth(period)) return ` in ${format(parseISO(period.start), 'MMMM')}`;
-  return isCalendarYear(period) ? ` in ${period.name}` : `, ${period.name}`;
 }

@@ -18,6 +18,7 @@ import {
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
   negative: 'justify-items-center',
+  quiet: 'justify-items-center',
   soft: 'justify-items-start',
   period: 'justify-items-start',
   note: 'justify-items-start',
@@ -42,6 +43,7 @@ const SOFT = cn(
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
   negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-readable)]'),
+  quiet: cn(FILLED, 'bg-surface text-ink [--press-opacity:var(--press-opacity-readable)]'),
   soft: SOFT,
   period: cn(
     SOFT,

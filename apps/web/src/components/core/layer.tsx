@@ -15,6 +15,7 @@ import {
 import {createPortal} from 'react-dom';
 
 import {cn} from '@/utils/cn';
+import {guardsOpened} from '@/utils/double-press';
 import {isHeldKey} from '@/utils/is-held-key';
 import {canTakeFocusBack, hasFocusMovedOn} from '@/utils/is-shown';
 
@@ -342,7 +343,7 @@ export function Layer({
   const content = (
     <PopupContent
       whole={presentation === 'popover' && whole}
-      onParts={onParts}
+      onParts={attached ? onParts : undefined}
       className={BLEED[presentation].whole}
     >
       {header}
@@ -520,6 +521,7 @@ function Panel({
   useEffect(() => {
     const self = aside.current;
     if (!open || !self) return;
+    guardsOpened(self);
     openPanels.push(self);
     const escape = (event: globalThis.KeyboardEvent) => {
       const layer = (event.target as Element).closest?.('[data-layer]');

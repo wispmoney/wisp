@@ -55,7 +55,7 @@ import {
   TitleRow,
   UnderTitleRow,
 } from '@/components/core/page-columns';
-import {PageTitle} from '@/components/core/page-title';
+import {LongPageTitle, PageTitle} from '@/components/core/page-title';
 import {PreviewRow, PreviewRowBones} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
 import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
@@ -624,6 +624,9 @@ export function Catalogue() {
             <div data-sample='page-title-second'>
               <PageTitle as='h2'>Security</PageTitle>
             </div>
+            <div data-sample='page-title-long' className='flex w-56'>
+              <LongPageTitle>Housing and utilities</LongPageTitle>
+            </div>
           </Specimen>
           <Specimen state='Section heading'>
             <div data-sample='section-heading'>
@@ -819,6 +822,20 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
 
+        <h3 className='pt-8 pb-3 font-text text-row'>Quiet, the other answer of a question</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='quiet' variant='quiet'>
+              Cancel
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='quiet-focus' data-force='focus' variant='quiet'>
+              Cancel
+            </Button>
+          </Specimen>
+        </Specimens>
+
         <h3 className='pt-8 pb-3 font-text text-row'>Soft</h3>
         <Specimens>
           <Specimen state='Locked, keeps the focus'>
@@ -940,7 +957,7 @@ export function Catalogue() {
             <div className='w-28'>
               <TextLink data-sample='link-text-wrapped' to='/'>
                 <span>
-                  Only 18 June, <LinkEnd icon={<ArrowRight aria-hidden />}>€1,109.09</LinkEnd>
+                  On 18 June: <LinkEnd icon={<ArrowRight aria-hidden />}>€1,109.09</LinkEnd>
                 </span>
               </TextLink>
             </div>
@@ -1656,6 +1673,9 @@ export function Catalogue() {
             />
             <div data-sample='preview-row-bones'>
               <PreviewRowBones count={2} />
+            </div>
+            <div data-sample='preview-row-bones-unmarked'>
+              <PreviewRowBones count={2} marked={false} />
             </div>
           </Specimen>
           <Specimen state='Dated row'>

@@ -456,6 +456,9 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
     const titleRow = page.getByTestId('page-title-row').filter({visible: true});
     const main = await boxOf(spending);
     const title = await boxOf(titleRow);
+    const back = await boxOf(titleRow.getByRole('link', {name: 'Back to Trends'}));
+    const heading = await boxOf(titleRow.getByRole('heading'));
+    expect.soft(heading.x - back.x - back.width).toBeCloseTo(12, 0);
     expect
       .soft(title.x + title.width)
       .toBeLessThanOrEqual(width < 1000 ? width : main.x + main.width);

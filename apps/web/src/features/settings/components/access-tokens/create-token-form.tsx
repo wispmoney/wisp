@@ -116,8 +116,6 @@ export function CreateTokenForm({
           busy={busy}
           busyLabel='Creating…'
           submit='Create token'
-          leaveLocked={busy}
-          onLeave={close}
         />
       </form>
     </StepMovement>

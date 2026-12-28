@@ -4,6 +4,7 @@ import {expect, test} from 'vitest';
 import {
   comparedName,
   comparisonOf,
+  nameWithoutYear,
   phoneName,
   shownPeriod,
 } from '../../src/features/banking/utils/shown-period';
@@ -41,6 +42,13 @@ test('months follow the day the owner’s month starts on', () => {
     end: '2026-11-24',
     name: '25 Oct – 24 Nov',
   });
+});
+
+test('a month beside its year is named without one, also with own month days across two years', () => {
+  expect(nameWithoutYear(open('?period=2025-12-01'))).toBe('December');
+  const own = open('?period=2025-12-25', {...TODAY, startDay: 25});
+  expect(own.name).toBe('25 Dec 2025 – 24 Jan 2026');
+  expect(nameWithoutYear(own)).toBe('25 Dec – 24 Jan');
 });
 
 test.each([

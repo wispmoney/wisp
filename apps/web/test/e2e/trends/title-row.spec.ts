@@ -102,6 +102,35 @@ for (const {width, place} of [
     expect(starts).toEqual([starts[0], starts[0], starts[0]]);
   });
 
+for (const [width, lines] of [
+  [320, 2],
+  [375, 1],
+] as const)
+  test(`at ${width}px a long category title stands beside Back and the accounts button, over ${lines === 1 ? 'one line' : 'two lines'}`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await bankData(cashFlowBankData());
+    await openInTitleFont(page, '/trends/categories/HOUSING_AND_UTILITIES');
+    await expect(categoryPeriods(page)).toBeVisible();
+    const row = page.getByTestId('page-title-row').filter({visible: true});
+    const heading = row.getByRole('heading', {name: 'Housing and utilities'});
+    await expect(heading).toHaveCSS('font-family', IN_TITLE_FONT);
+    const back = await boxOf(row.getByRole('link', {name: 'Back to Trends'}));
+    const accounts = await boxOf(row.getByRole('button'));
+    const title = await boxOf(heading);
+    expect(title.x - back.x - back.width).toBeCloseTo(12, 0);
+    expect(title.x + title.width).toBeLessThanOrEqual(accounts.x);
+    expect(accounts.y + accounts.height / 2).toBeCloseTo(back.y + back.height / 2, 0);
+    const words = heading.locator('span:not([aria-hidden], [aria-hidden] *)');
+    expect(
+      await words.evaluate((text) =>
+        Math.round(text.clientHeight / parseFloat(getComputedStyle(text).lineHeight)),
+      ),
+    ).toBe(lines);
+  });
+
 test("a long title whose font comes late keeps its lines and moves nothing below it, and the next page's title has the font", async ({
   page,
   bankData,

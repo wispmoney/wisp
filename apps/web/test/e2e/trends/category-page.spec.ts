@@ -203,14 +203,15 @@ test('more than two years of months are drawn as years, and a year opens on the 
   await expect(amount).toHaveText('€6,000.00');
 });
 
-test('pressing or dragging a bar reads its month, and only the link beside it opens Trends, also in a new tab', async ({
+test('pressing or dragging a bar reads its month, and only the link beside it opens the category in that month, with the comparison kept, also in a new tab', async ({
   page,
   context,
   bankData,
 }) => {
   await page.setViewportSize({width: 1024, height: 1200});
-  await openTrends(page, bankData, cashFlowBankData(), GROCERIES);
-  const {bars, region} = categorySpent(page);
+  const address = `${GROCERIES}?compare=previous`;
+  await openTrends(page, bankData, cashFlowBankData(), address);
+  const {amount, bars, region} = categorySpent(page);
   await expect(bars).toBeVisible();
   await expectLoaded(page);
   const box = await boxOf(bars);
@@ -220,20 +221,21 @@ test('pressing or dragging a bar reads its month, and only the link beside it op
   await page.mouse.move(july.x - 6, july.y + 20, {steps: 8});
   await page.mouse.up();
   await expect(bars).toHaveAttribute('aria-valuetext', /^July 2026, Spent €500\.00/);
-  await expect(page).toHaveURL(GROCERIES);
+  await expect(page).toHaveURL(address);
 
-  const open = region.getByRole('link', {name: /^Open in Trends/});
+  const open = region.getByRole('link', {name: 'Open July', exact: true});
   const popup = context.waitForEvent('page');
   await open.click({button: 'middle'});
-  await expect(await popup).toHaveURL('/trends?period=2026-07-01');
-  await expect(page).toHaveURL(GROCERIES);
+  await expect(await popup).toHaveURL(`${GROCERIES}?period=2026-07-01&compare=previous`);
+  await expect(page).toHaveURL(address);
   await region.getByRole('button', {name: 'Month by month'}).click();
   await page
     .getByRole('dialog', {name: 'Month by month'})
     .getByRole('row', {name: /^June 2026/})
     .getByRole('link')
     .click();
-  await expect(shownPeriod(page, 'June 2026')).toBeVisible();
+  await expect(page).toHaveURL(`${GROCERIES}?period=2026-06-01&compare=previous`);
+  await expect(amount).toHaveText('€500.00');
 });
 
 test('scrolling loads every transaction once, a failed page keeps the rows, and Back from one returns to its place', async ({

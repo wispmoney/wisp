@@ -172,7 +172,7 @@ test('the period chooser opens a week, a quarter and own days, each with the com
   await expect(rows(page).filter({hasText: 'Groceries'})).toHaveText(
     'Groceries22%€500.00€500.00 more than 17 Feb – 4 Mar',
   );
-  const range = page.getByRole('link', {name: 'Every transaction, 5 – 20 Mar'});
+  const range = spent(page).amount;
   expect(await listedDates(page, () => range.click())).toEqual(['2026-03-05', '2026-03-20']);
   await page.goBack();
   await expect(range).toBeFocused();
@@ -285,7 +285,7 @@ test('Back from every link on the page returns to the picked day, and a day put 
     currency: 'CHF',
   });
   await openTrends(page, bankData, data, '/trends?period=2026-03-01');
-  const {chart, label} = spent(page);
+  const {amount, chart, label} = spent(page);
   const pick = async (key: 'Home' | 'ArrowRight') => {
     await chart.focus();
     await page.keyboard.press(key);
@@ -296,7 +296,6 @@ test('Back from every link on the page returns to the picked day, and a day put 
   for (const link of [
     rows(page).filter({hasText: 'Groceries'}).getByRole('link'),
     page.getByRole('link', {name: "1 transaction isn't included in EUR totals"}),
-    page.getByRole('link', {name: 'Every transaction in March'}),
   ]) {
     await link.click();
     await expect(shownPeriod(page, 'March 2026')).toHaveCount(0);
@@ -308,13 +307,13 @@ test('Back from every link on the page returns to the picked day, and a day put 
   await pick('ArrowRight');
   await expect(label).toHaveText('Spent, to 2 Mar');
   await expect(page).toHaveURL('/trends?period=2026-03-01&day=2026-03-02');
-  await page.getByRole('link', {name: 'Every transaction in March'}).click();
+  await amount.click();
   await page.goBack();
   await expect(label).toHaveText('Spent, to 2 Mar');
   await page.getByRole('button', {name: 'Reset'}).click();
   await expect(label).toHaveText('Spent');
   await expect(page).toHaveURL('/trends?period=2026-03-01');
-  await page.getByRole('link', {name: 'Every transaction in March'}).click();
+  await amount.click();
   await page.goBack();
   await expect(shownPeriod(page, 'March 2026')).toBeVisible();
   await expect(label).toHaveText('Spent');
@@ -505,8 +504,8 @@ test('months follow the day the owner’s month starts on, in every figure and l
   await startMonthOn(page, 10);
   await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2026-03-10');
   await expect(shownPeriod(page, '10 Mar – 9 Apr')).toBeVisible();
-  const every = page.getByRole('link', {name: 'Every transaction, 10 Mar – 9 Apr'});
-  expect(await listedDates(page, () => every.click())).toEqual(['2026-03-10', '2026-04-09']);
+  const {amount} = spent(page);
+  expect(await listedDates(page, () => amount.click())).toEqual(['2026-03-10', '2026-04-09']);
   await page.goBack();
   await page.getByRole('button', {name: 'Previous month'}).click();
   await expect(shownPeriod(page, '10 Feb – 9 Mar')).toBeVisible();
@@ -533,9 +532,11 @@ test('when the owner’s month starts on another day, a category counts, draws a
   await bars.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(bars).toHaveAttribute('aria-valuetext', /^25 Sep – 24 Oct, Spent €500\.00/);
-  await page.getByRole('link', {name: /^Open in Trends/}).click();
-  await expect(shownPeriod(page, '25 Sep – 24 Oct')).toBeVisible();
-  await expect(groceries).toContainText('€500.00');
+  await page.getByRole('link', {name: 'Open 25 Sep – 24 Oct', exact: true}).click();
+  await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText(
+    '25 Sep – 24 Oct',
+  );
+  await expect(categorySpent(page).amount).toHaveText('€500.00');
 });
 
 test('a period before the data says when the data starts', async ({page, bankData}) => {
@@ -647,7 +648,7 @@ for (const width of [390, 1440])
     );
     await openTrends(page, bankData, data, '/trends?period=2026-03-01');
     await expect(figure(page).getByRole('alert')).toContainText("Couldn't load your spending");
-    const below = page.getByRole('link', {name: 'Every transaction in March'});
+    const below = page.getByRole('tablist', {name: 'Group by'});
     await expect(below).toBeVisible();
     await expectLoaded(page);
     const {y} = await boxOf(below);

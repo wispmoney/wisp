@@ -116,7 +116,6 @@ export type ImportApi = {
   proposals: Request[];
   corrections: Request[];
   confirms: ConfirmBankImportLayoutProposalRequest[];
-  rejects: string[];
   layouts: BankImportLayout[];
   removed: string[];
 };
@@ -237,7 +236,6 @@ export async function mockFileImport(
     proposals: [],
     corrections: [],
     confirms: [],
-    rejects: [],
     layouts: [...layouts],
     removed: [],
   };
@@ -353,11 +351,6 @@ export async function mockFileImport(
     const layout = {id: LAYOUT_ID, bankName: request.bankName, createdAt: TODAY.toISOString()};
     api.layouts = [layout, ...api.layouts];
     return fulfillJson<BankImportLayout>(route, layout, 201);
-  });
-  await page.route(`${API_URL}/bank-imports/layout-proposals/*/reject`, (route) => {
-    const segments = new URL(route.request().url()).pathname.split('/');
-    api.rejects.push(segments[segments.length - 2]);
-    return route.fulfill({status: 204});
   });
   await page.route(`${API_URL}/bank-imports/layouts`, (route) =>
     fulfillJson<BankImportLayout[]>(route, api.layouts),
