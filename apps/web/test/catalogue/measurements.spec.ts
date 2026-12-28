@@ -130,7 +130,8 @@ async function closeSample(page: Page, expected: Expectation) {
   const close = page
     .locator(located(expected.sample))
     .getByRole('button', {name: expected.closedBy ?? 'Close', disabled: false});
-  if (await close.count()) await close.click();
+  if (expected.opensOnHover) await page.mouse.move(0, 0);
+  else if (await close.count()) await close.click();
   else await page.keyboard.press('Escape');
   await expect(page.locator(located(expected.sample))).toHaveCount(0);
   if (!expected.opensOnHover)
