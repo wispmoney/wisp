@@ -328,11 +328,19 @@ test.describe('an open setup', () => {
       );
       await expect(linkButton(page)).toHaveAttribute('data-variant', 'text');
 
+      await setTextSize(page, '150%');
+      const roomForLink = async () => {
+        const above = await boxOf(root.getByRole('button', {name: 'On a computer instead'}));
+        const below = await boxOf(root.getByRole('button', {name: 'Change bank'}));
+        return below.y - above.y;
+      };
+      const heldRoom = await roomForLink();
       await rateLimited(page, COMPUTER_LINK, {times: 1});
       await linkButton(page).click();
       await root.getByRole('button', {name: 'Try again'}).click();
       await expect(root.getByText(`Link sent to ${freshAccount.email}`)).toBeVisible();
       await expect(linkButton(page)).toHaveCount(0);
+      expect(await roomForLink()).toBeCloseTo(heldRoom, 0);
 
       const address = await EmailUtils.getComputerLink(freshAccount.email);
       await onComputer(browser, async (computer) => {

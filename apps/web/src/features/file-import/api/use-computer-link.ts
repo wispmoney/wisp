@@ -22,11 +22,13 @@ export function useComputerLink(bankId: string) {
       report(error);
     }
   };
+  const sentLine = COMPUTER_LINK.sentTo(currentAccount?.email ?? '');
   return {
     send,
     isPending,
     failed: failure.failed,
     failure: failure.inPlace,
-    sentTo: isSuccess ? COMPUTER_LINK.sentTo(currentAccount?.email ?? '') : undefined,
+    sentLine,
+    sentTo: isSuccess ? sentLine : undefined,
   };
 }
