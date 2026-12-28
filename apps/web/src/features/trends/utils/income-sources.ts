@@ -10,7 +10,7 @@ import {toCents} from '@/utils/money';
 export const sourcesInterval = ({interval}: ShownPeriod): CashFlowInterval =>
   interval === 'custom' ? 'year' : interval;
 
-export type IncomeSource = {source: BankTransactionBreakdownPart; cents: number};
+type IncomeSource = {source: BankTransactionBreakdownPart; cents: number};
 
 export function incomeSources({periods}: ScopedBankTransactionBreakdown): IncomeSource[] | null {
   if (periods.every(({total}) => total === null)) return null;
