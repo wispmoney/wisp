@@ -272,7 +272,11 @@ test.describe('Email Verification', () => {
       await verifyEmailForm(page).enterCode(code);
       await home(page).arrived();
 
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+        .not.toBeNull();
       const linkTab = await context.newPage();
+      await linkTab.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
       await errorReply(linkTab, `${API_URL}/accounts/me`, {status: 401});
       await linkTab.goto(verifyEmailUrl({email, code}));
 
@@ -336,6 +340,7 @@ test.describe('Email Verification', () => {
       const {email, code} = await signUpIn(page);
       await page.goto('/login');
       await loginForm(page).logIn(email, PASSWORD);
+      await expect(verifyEmailForm(page).signUpAgain).toBeVisible();
       await page.getByRole('link', {name: 'Help', exact: true}).click();
       await expect(page).toHaveURL(/\/help$/);
       const confirmations = countConfirmations(context);
