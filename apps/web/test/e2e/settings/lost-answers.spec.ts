@@ -68,7 +68,7 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await button(form, 'Continue').click();
   await expect(reason(form)).toHaveText(isOn);
   await button(form, 'Close').click();
-  await expect(loginSettings(page).twoFactor).toHaveAccessibleName('Two-factor On');
+  await expect(loginSettings(page).twoFactor).toHaveAccessibleName('Two-factor authentication On');
 });
 
 test('a month start whose answer got lost is kept, and the old day can be saved again', async ({
