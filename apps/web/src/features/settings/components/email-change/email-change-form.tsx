@@ -1,19 +1,20 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {AUTH_ERROR_MESSAGES, type Account, INVALID_PASSWORD_CODE} from '@wisp/contracts';
+import type {Account} from '@wisp/contracts';
 import {useState} from 'react';
-import {Controller, useForm, useWatch} from 'react-hook-form';
+import {useForm, useWatch} from 'react-hook-form';
 
 import {Button} from '@/components/core/button';
-import {CodeField, PasswordField, TextField} from '@/components/core/field';
+import {TextField} from '@/components/core/field';
 import {StepMovement} from '@/components/core/step-movement';
-import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {REFUSED, showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
 import {FormButtons} from '../form-buttons';
+import {CurrentPasswordField, LoginCodeField} from '../reauth-fields';
 import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
+import {useReauth} from '../use-reauth';
 import {useSettingsForm, useStepBack} from '../use-settings-form';
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
@@ -31,13 +32,13 @@ export function EmailChangeForm({
   const [startsFilled, setStartsFilled] = useState(waitingEmail !== '');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
-  const twoFactorEnabled = useTwoFactorEnabled();
 
   const form = useForm<EmailChangeDto>({
     resolver: zodResolver(emailChangeDtoSchema),
     mode: 'onSubmit',
     defaultValues: {...EMPTY, newEmail: waitingEmail},
   });
+  const {asksForCode, showFailure} = useReauth(form, {passwordField: 'currentPassword'});
   const failure = useFormFailure(EMAIL_CHANGE_FAILED, useWatch({control: form.control}));
 
   const onSubmit = async ({newEmail, currentPassword, twoFactorCode}: EmailChangeDto) => {
@@ -56,7 +57,7 @@ export function EmailChangeForm({
       });
       setSentTo(email);
     } catch (error) {
-      if (!showReauthFailure(form, error, {passwordField: 'currentPassword'})) reportFailure(error);
+      if (!showFailure(error)) reportFailure(error);
     } finally {
       hold(false);
     }
@@ -104,38 +105,14 @@ export function EmailChangeForm({
           busy={isPending}
           failure={{text: errors.newEmail?.message}}
         />
-        <PasswordField
-          {...form.register('currentPassword')}
-          label='Current password'
-          autoComplete='current-password'
-          autoFocus={startsFilled}
+        <CurrentPasswordField
+          control={form.control}
+          name='currentPassword'
           busy={isPending}
-          failure={{
-            text: errors.currentPassword?.message,
-            room: [AUTH_ERROR_MESSAGES[INVALID_PASSWORD_CODE]],
-          }}
-          refused={errors.currentPassword?.type === REFUSED}
+          autoFocus={startsFilled}
         />
-        {twoFactorEnabled && (
-          <Controller
-            control={form.control}
-            name='twoFactorCode'
-            render={({field: {value = '', onChange, ...field}}) => (
-              <CodeField
-                {...field}
-                value={value}
-                onValueChange={onChange}
-                label='Code from your authenticator app'
-                offersBackupCode
-                busy={isPending}
-                failure={{
-                  text: errors.twoFactorCode?.message,
-                  room: [AUTH_ERROR_MESSAGES.two_factor_invalid],
-                }}
-                refused={errors.twoFactorCode?.type === REFUSED}
-              />
-            )}
-          />
+        {asksForCode && (
+          <LoginCodeField control={form.control} name='twoFactorCode' busy={isPending} />
         )}
         <FormButtons
           failure={failure.inPlace}

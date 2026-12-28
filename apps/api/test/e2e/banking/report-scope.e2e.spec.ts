@@ -78,7 +78,7 @@ async function createHousehold(): Promise<{agent: TestAgent; ids: Record<Account
 							bankRow('2026-10-02', '-30.00', {...at('Example Market'), ...TRIP}),
 							bankRow('2026-10-15', '-20.00', at('Example Cafe')),
 							bankRow('2026-01-01', '-1.00'),
-							bankRow('2026-10-01', '2000.00', {category: 'INCOME'}),
+							bankRow('2026-10-01', '2000.00', {...at('Example Employer'), category: 'INCOME'}),
 							bankRow('2026-10-03', '-7.00', {currency: 'CHF'}),
 							bankRow('2026-10-04', '300.00', {currency: 'CHF', category: 'INCOME'}),
 						],
@@ -321,10 +321,12 @@ describe('Report scope', () => {
 		const all = await merchants(month, ...RANKED);
 		expect(all).toEqual({
 			baseCurrency: 'EUR',
-			total: 2,
+			total: 3,
+			totalWithSpending: 2,
 			merchants: [
 				expect.objectContaining({name: 'Example Market', spent: '42.00', count: 2, lastDate: '2026-10-10'}),
 				expect.objectContaining({name: 'Example Shop', spent: '40.00', count: 1}),
+				expect.objectContaining({name: 'Example Employer', spent: '0.00', count: 1}),
 			],
 			scope: list.scope,
 		});
@@ -337,6 +339,7 @@ describe('Report scope', () => {
 		expect((await merchants({...month, search: 'market'}, 'late')).merchants).toEqual(late);
 		expect(await merchants({from: '2026-10-15'}, ...RANKED)).toMatchObject({
 			total: 0,
+			totalWithSpending: 0,
 			merchants: [],
 			scope: {from: '2026-10-15', through: null, heldBackBy: summary.scope.heldBackBy},
 		});

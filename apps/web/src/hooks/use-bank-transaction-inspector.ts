@@ -2,6 +2,7 @@ import {hashKey} from '@tanstack/react-query';
 import {type HistoryState, useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
 import {useEffect, useRef} from 'react';
 
+import {canTakeFocusBack} from '@/utils/is-shown';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 declare module '@tanstack/react-router' {
@@ -78,7 +79,7 @@ export function useBankTransactionInspector() {
 
   const detailsOpener = () => {
     const trigger = transactionTriggerRef.current;
-    if (trigger?.isConnected) return trigger;
+    if (canTakeFocusBack(trigger)) return trigger;
     const row = shownId ? rowButton(`bank-transaction-row-${shownId}`) : null;
     if (row) return row;
     const {opened, order} = listedRef.current;
@@ -120,7 +121,7 @@ export function useBankTransactionInspector() {
       const unsubscribe = router.subscribe('onResolved', () => {
         unsubscribe();
         pendingCloseRef.current = null;
-        if (trigger?.isConnected) trigger.focus();
+        if (canTakeFocusBack(trigger)) trigger.focus();
       });
       pendingCloseRef.current = unsubscribe;
       holdPageScroll();
@@ -133,7 +134,7 @@ export function useBankTransactionInspector() {
       resetScroll: false,
       search: (prev) => ({...prev, transactionId: undefined}),
     }).then(() => {
-      if (trigger?.isConnected) trigger.focus({preventScroll: true});
+      if (canTakeFocusBack(trigger)) trigger.focus({preventScroll: true});
     });
   };
 

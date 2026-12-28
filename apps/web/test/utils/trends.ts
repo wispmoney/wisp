@@ -3,11 +3,13 @@ import type {
   AccountUpdateRequest,
   MerchantGroupsQuery,
   MerchantGroupsResponse,
+  ScopedBankTransactionBreakdown,
   TestBankDataRequest,
 } from '@wisp/contracts';
 
 import {type CashFlowOptions, HOME_NOW, cashFlowBankData} from '../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
+import {bankSync, fulfillJson} from './api-mocks';
 import {animationsSettled, boxOf, expectLoaded} from './layout';
 
 export type BankData = (data: TestBankDataRequest) => Promise<unknown>;
@@ -21,6 +23,20 @@ export async function openTrends(
   await bankData(data);
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto(address);
+}
+
+export async function countedThrough(page: Page, first: string) {
+  const counted = {through: first};
+  await bankSync(page, '**/bank-transactions/breakdown?**', async (route) => {
+    const response = await route.fetch();
+    const answer = (await response.json()) as ScopedBankTransactionBreakdown;
+    await fulfillJson<ScopedBankTransactionBreakdown>(
+      route,
+      {...answer, scope: {...answer.scope, through: counted.through}},
+      response,
+    );
+  });
+  return counted;
 }
 
 export const spentFigure = (page: Page, period?: string) =>

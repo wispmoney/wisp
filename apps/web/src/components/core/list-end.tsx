@@ -1,3 +1,4 @@
+import type {FetchStatus} from '@tanstack/react-query';
 import {type ReactNode, useEffect, useEffectEvent, useRef} from 'react';
 
 import {overflowingScrollerOf} from '@/utils/scroller-of';
@@ -8,6 +9,7 @@ import {RowBones} from './row-bones';
 
 export type NextPages = {
   hasNextPage: boolean;
+  fetchStatus: FetchStatus;
   isFetchingNextPage: boolean;
   isFetchNextPageError: boolean;
   fetchNextPage: () => Promise<unknown>;
@@ -76,8 +78,8 @@ export function ListEnd({
   bones = <RowBones count={2} />,
   failure,
 }: ListEndProps) {
-  const {hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = pages;
-  const waiting = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  const {hasNextPage, fetchStatus, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = pages;
+  const waiting = hasNextPage && fetchStatus === 'idle' && !isFetchNextPageError;
   return (
     <div data-list-end className='font-text text-detail text-ink-quiet'>
       {hasNextPage && (

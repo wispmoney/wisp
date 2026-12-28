@@ -5,13 +5,11 @@ export function securitySettings(page: Page) {
   const devices = settings.getByRole('region', {name: 'Logged-in devices'}).getByRole('listitem');
   const thisDevice = devices.filter({hasText: 'This device'});
   const passwordForm = page.getByRole('dialog', {name: 'Change password', exact: true});
-  const changePassword = settings.getByRole('button', {name: 'Change password'}).first();
+  const changePassword = settings.getByRole('button', {name: /^Password/});
+  const twoFactor = settings.getByRole('button', {name: /^Two-factor/});
   const confirmPassword = passwordForm.getByRole('button', {name: 'Change password'});
   const confirm = (name: string) =>
-    page
-      .getByRole('dialog', {name: /^Log out /})
-      .or(page.getByRole('alertdialog', {name: /^Log out /}))
-      .getByRole('button', {name, exact: true});
+    page.getByRole('alertdialog', {name: /^Log out /}).getByRole('button', {name, exact: true});
   return {
     devices,
     thisDevice,
@@ -20,6 +18,7 @@ export function securitySettings(page: Page) {
     confirmLogOutOthers: confirm('Log out others'),
     passwordForm,
     changePassword,
+    twoFactor,
     currentPassword: passwordForm.getByRole('textbox', {name: 'Current password'}),
     newPassword: passwordForm.getByRole('textbox', {name: 'New password'}),
     confirmPassword,

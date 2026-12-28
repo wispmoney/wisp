@@ -515,10 +515,10 @@ test.describe('against worst-case replies', () => {
         expect.soft(await overflowing(devices, 'li > span, li > span > span')).toEqual([]);
         expect.soft(await smallTargetsOnPhone(devices, width)).toEqual([]);
         expect
-          .soft(await smallTargetsOnPhone(page.locator('#setting-password'), width))
+          .soft(await smallTargetsOnPhone(settings.locator('[data-setting=password]'), width))
           .toEqual([]);
 
-        await settings.getByRole('button', {name: 'Change password', exact: true}).click();
+        await settings.getByRole('button', {name: /^Password/}).click();
         const form = page.getByRole('dialog', {name: 'Change password', exact: true});
         await expect(form).toBeVisible();
         await animationsSettled(form);
@@ -529,7 +529,7 @@ test.describe('against worst-case replies', () => {
         await expect(form).toBeHidden();
 
         await devices.getByRole('button', {name: `Log out ${worstSessions[1].name}`}).click();
-        const over = page.getByRole('dialog', {name: /^Log out /});
+        const over = page.getByRole('alertdialog', {name: /^Log out /});
         await expect(over).toContainText(worstSessions[1].ip);
         await animationsSettled(over);
         await capture(page, `device-confirmation-${theme}-${width}`);
@@ -710,7 +710,7 @@ test.describe('against worst-case replies', () => {
       await page.goto('/settings/data');
       await expectTheme(page, theme);
       await expect(settings.getByRole('button', {name: /98,765/})).toHaveCount(7);
-      await expect(settings.getByText('Your file is ready')).toBeVisible();
+      await expect(settingsDialog(page).exportState).toHaveText('Your file is ready');
       await page.evaluate(() => document.fonts.ready);
       await atLargeText(page, async () => {
         await animationsSettled(settings);
@@ -773,7 +773,7 @@ test.describe('against worst-case replies', () => {
     });
     const settings = settingsDialog(page).root;
     await page.goto('/settings/data');
-    const line = settings.getByText(/^Available until/);
+    const line = settingsDialog(page).exportWords(/^Available until/);
     await expect(line).toBeVisible();
     const before = (await boxOf(line)).height;
     await settings.getByRole('button', {name: 'Download', exact: true}).click();
