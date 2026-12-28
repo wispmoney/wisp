@@ -8,8 +8,10 @@ import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
+import {TEXT_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
+import {cn} from '@/utils/cn';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -140,9 +142,9 @@ export function ReadingLine({
           <div className='min-w-0 grow'>
             <HoldRoom
               room={(words.longest ?? LONGEST_DAY).map((longest, i) => (
-                <TextLink key={i} to='.'>
+                <span key={i} className={cn('inline-flex items-center', TEXT_LOOK, TEXT_ROOM)}>
                   <OnlyDay day={longest} currency={currency ?? fallbackCurrency} words={words} />
-                </TextLink>
+                </span>
               ))}
             >
               <div className='flex h-full items-center'>
