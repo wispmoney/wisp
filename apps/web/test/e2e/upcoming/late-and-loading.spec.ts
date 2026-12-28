@@ -85,7 +85,7 @@ test.beforeEach(async ({page}) => {
   });
 });
 
-test('while a late day is chosen, each late payment stands once: under the day, or under Late for the others', async ({
+test('from the second visit on, a wide calendar has the week of a late bill, and while its day is chosen, each late payment stands once: under the day, or under Late for the others', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1280, height: 844});
@@ -93,6 +93,8 @@ test('while a late day is chosen, each late payment stands once: under the day, 
   await page.goto('/upcoming');
   const late = section(page, 'Late');
   await expect(late).toContainText('€75.50');
+  await expect(calendarDay(page, '2026-09-24')).toHaveCount(0);
+  await page.reload();
   await calendarDay(page, '2026-09-24').click();
   const chosen = section(page, 'Thursday 24 September');
   await expect(chosen).toContainText('€30.00');

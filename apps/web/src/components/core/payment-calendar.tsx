@@ -6,8 +6,8 @@ import {cn} from '@/utils/cn';
 import {daysAfter, daysBetween} from '@/utils/day-labels';
 import {parseCalendarDate} from '@/utils/month';
 
-import {type AmountLength, type DayAmount, useAmountLength} from './day-amount';
 import {FittingText, type FittingTexts} from './fitting-text';
+import {type AmountLength, type DayAmount, useAmountLength} from './use-amount-length';
 import {useWide} from './use-wide';
 
 type LitBy = 'pointer' | 'focus';
@@ -22,7 +22,7 @@ export type PaymentDay = {
   spoken: string;
   isLate?: boolean;
 };
-export type CalendarRows = {late: readonly string[]; due?: readonly string[]};
+export type CalendarRows = {late: readonly string[]; high?: readonly string[]};
 
 type PaymentCalendarProps = {
   label: string;
@@ -162,10 +162,6 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
   const whole = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string>();
-  const amounts = [...payments.values()].flatMap(({kinds}) =>
-    kinds.flatMap(({amount}) => amount ?? []),
-  );
-  const {ruler, hasRoom, length} = useAmountLength(whole, look, amounts);
 
   const thisWeek = mondayOf(today);
   const mondays = daysBetween(thisWeek, to).filter((day) => weekday(day) === 0);
@@ -176,19 +172,24 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     day < today && (waits ? rows.late.includes(day) : payments.has(day));
   const isShown = (day: string) => (day >= today && day <= to) || isLate(day);
   const lowWeeks = [weeks[0], weeks[weeks.length - 1]].filter(
-    (week) => rows.due && !week.some((day) => rows.due!.includes(day)),
+    (week) => rows.high && !week.some((day) => rows.high!.includes(day)),
   );
   const lowEndOf = (week: string[]) => {
     if (!lowWeeks.includes(week)) return undefined;
     return week === weeks[0] ? 'first' : 'last';
   };
+  const days = weeks.flat();
+  const pressable = days.filter((day) => payments.has(day) && isShown(day));
+  const inLowWeek = (day: string) => lowWeeks.some((week) => week.includes(day));
+  const amounts = pressable
+    .filter((day) => !inLowWeek(day))
+    .flatMap((day) => payments.get(day)!.kinds.flatMap(({amount}) => amount ?? []));
+  const {ruler, hasRoom, length} = useAmountLength(whole, look, amounts);
   const heightOf = (week: string[]) => {
     if (lowWeeks.includes(week)) return 'var(--spacing-day-low)';
     return hasRoom ? 'var(--spacing-day-full)' : 'var(--spacing-day)';
   };
 
-  const days = weeks.flat();
-  const pressable = days.filter((day) => payments.has(day) && isShown(day));
   const tabStop =
     [focused, chosen].find((day) => day && pressable.includes(day)) ??
     pressable.find((day) => day >= today) ??

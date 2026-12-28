@@ -2,12 +2,13 @@ import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
 
 import type {FittingTexts} from '@/components/core/fitting-text';
+import {formatEstimate, signed} from '@/features/banking/utils/recurring-format';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {formatMoney, formatWholeMoney} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
-import {KINDS, sumCents} from './schedule';
+import {byKind, sumCents} from './schedule';
 
 export const OFFLINE = 'Offline\u00a0· Connect to change this';
 
@@ -59,13 +60,6 @@ export function signedTotal(
 export const hasEstimate = (items: readonly MonthItem[]) =>
   items.some(({kind, series}) => kind !== 'paid' && series.amountKind === 'VARIABLE');
 
-export const signOf = (direction: RecurringSeriesDirection) => (direction === 'INCOME' ? '+' : '');
-export const aboutAmount = (
-  value: number,
-  direction: RecurringSeriesDirection,
-  currency: string | null,
-) => `about ${signOf(direction)}${formatWholeMoney(value, currency)}`;
-
 export function exactAmount(
   items: readonly MonthItem[],
   direction: RecurringSeriesDirection,
@@ -75,7 +69,7 @@ export function exactAmount(
   const counted = items.filter(({cents}) => cents !== null);
   if (counted.length === 0) return undefined;
   return hasEstimate(counted)
-    ? aboutAmount(sumCents(counted) / 100, direction, currency)
+    ? signed({direction}, formatEstimate(sumCents(counted) / 100, currency))
     : signedCents(sumCents(counted), direction, currency);
 }
 
@@ -99,8 +93,7 @@ function spokenKind(
 }
 
 export const spokenPayments = (items: readonly MonthItem[], currency: string | null) =>
-  KINDS.map((kind) => ({kind, own: items.filter(({series}) => series.direction === kind)}))
-    .filter(({own}) => own.length > 0)
+  byKind(items)
     .map(({kind, own}) => spokenKind(own, kind, currency))
     .join(', ');
 

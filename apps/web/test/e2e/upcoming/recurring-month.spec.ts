@@ -381,7 +381,7 @@ for (const viewport of [
   });
 }
 
-test('pointing at a day or focusing it marks all its payments, and a payment marks only itself and its day', async ({
+test('a day marks all its payments and a payment only itself and its day, by pointing or by keyboard focus, whichever came last', async ({
   page,
   bankData,
 }) => {
@@ -413,6 +413,18 @@ test('pointing at a day or focusing it marks all its payments, and a payment mar
   await day.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowLeft');
+  await expect(day).toBeFocused();
+  await expect(marked).toHaveCount(2);
+  await gym.hover();
+  await expect(marked).toHaveCount(1);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await expect(marked).toHaveCount(2);
+  await page.keyboard.press('Enter');
+  await expect(day).toHaveAttribute('aria-pressed', 'true');
+  await expect(day).toHaveAttribute('data-lit', 'true');
+  await group.getByRole('button', {name: 'All dates'}).press('Enter');
+  await expect(day).toHaveAttribute('aria-pressed', 'false');
   await expect(day).toBeFocused();
   await expect(marked).toHaveCount(2);
   await gym.getByRole('button').focus();

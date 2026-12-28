@@ -334,7 +334,7 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
   {fg: 'ink-soft', on: GROUNDS, min: TEXT, job: 'secondary text'},
   {
     fg: 'ink-quiet',
-    on: GROUNDS.filter((ground) => ground !== 'row-selected-press'),
+    on: [...GROUNDS.filter((ground) => ground !== 'row-selected-press'), 'day-lit'],
     min: TEXT,
     job: 'second lines, captions and a disabled text button',
   },
