@@ -13,13 +13,7 @@ import {
   test,
 } from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
-import {
-  animationsSettled,
-  boxOf,
-  expectOnPaper,
-  expectTheme,
-  storeTheme,
-} from '../../utils/layout';
+import {animationsSettled, boxOf, expectOnPaper, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
