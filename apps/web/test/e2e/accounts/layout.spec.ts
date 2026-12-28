@@ -555,7 +555,8 @@ test('keeps the row in place when its panel opens and closes on a short window a
   await expect(accounts.panel).toBeVisible();
   await animationsSettled(last);
   expect((await boxOf(last)).y).toBeCloseTo(lastTop, 0);
-  await wheelPage(last, -50);
+  await wheelPage(last, -10);
+  await expect(last).toBeInViewport({ratio: 1});
   const closeTop = (await boxOf(last)).y;
   await accounts.closePanel.click();
   await expect(accounts.panel).toBeHidden();
