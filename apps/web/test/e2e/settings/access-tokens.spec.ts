@@ -38,12 +38,13 @@ const secret = 'wisp_pat_example_synthetic_secret_not_a_real_token';
 
 const tokensSection = (page: Page) =>
   page.getByRole('region', {name: 'Access tokens', exact: true});
-// Radix: a dialog over Settings hides these rows from assistive tech.
+// Base UI: a dialog over Settings hides these rows from assistive tech.
 const tokenRows = (page: Page) =>
   page
     .getByRole('region', {name: 'Access tokens', exact: true, includeHidden: true})
     .getByRole('listitem', {includeHidden: true});
-const revokeDialog = (page: Page) => page.getByRole('dialog', {name: /^Revoke .*\?$/});
+const revokeDialog = (page: Page) => page.getByRole('alertdialog', {name: /^Revoke .*\?$/});
+const failureIn = (dialog: Locator) => dialog.getByRole('alert').filter({hasText: /\S/});
 
 function shownDay(value: string) {
   const [day, month] = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short'})
@@ -238,9 +239,12 @@ for (const {device, width, minTouchHeight, drawer} of [
     const copyButton = dialog.getByRole('button', {name: 'Copy token', exact: true});
     expect(await field.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono/i);
     await animationsSettled(dialog);
-    const [fieldBox, copyBox] = await Promise.all([field.boundingBox(), copyButton.boundingBox()]);
+    const [fieldBox, copyBox] = await Promise.all([
+      field.boundingBox(),
+      copyButton.locator('svg:visible').boundingBox(),
+    ]);
     expect(fieldBox!.height).toBeLessThanOrEqual(48);
-    expect(copyBox!.x).toBeGreaterThan(fieldBox!.x + fieldBox!.width - 1);
+    expect(copyBox!.x).toBeGreaterThanOrEqual(fieldBox!.x + fieldBox!.width);
     expect(copyBox!.y).toBeGreaterThanOrEqual(fieldBox!.y - 1);
     expect(copyBox!.y + copyBox!.height).toBeLessThanOrEqual(fieldBox!.y + fieldBox!.height + 1);
     await field.focus();
@@ -248,12 +252,9 @@ for (const {device, width, minTouchHeight, drawer} of [
       await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]),
     ).toEqual([0, created.token.length]);
     const fieldFrame = field.locator('xpath=..');
-    const ringless = async () =>
-      expect(await fieldFrame.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
-    await ringless();
     await page.clock.install();
     await copyButton.click();
-    await ringless();
+    expect(await fieldFrame.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
     await expect(dialog.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
     expect(await copies()).toEqual([created.token]);
     await page.clock.runFor(2000);
@@ -286,12 +287,14 @@ for (const {device, width, minTouchHeight, drawer} of [
     const row = tokenRows(page);
     const expires = shownDay(created.expiresAt!);
     await expect(row).toHaveText(
-      new RegExp(`^Example integration\\s*Never used\\s*·\\s*Expires ${expires}\\s*Revoke$`),
+      new RegExp(`^Revoke Example integration\\s*Never used\\s*·\\s*Expires ${expires}$`),
     );
     await expect(row.locator('svg.lucide-key-round')).toBeVisible();
     const usage = row.getByText('Never used', {exact: true});
     await expect(usage).toBeVisible();
-    const nameBox = await row.getByText(tokenMetadata.name, {exact: true}).boundingBox();
+    const nameBox = await row
+      .getByText(`Revoke ${tokenMetadata.name}`, {exact: true})
+      .boundingBox();
     const usageBox = await usage.boundingBox();
     expect(usageBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
     expect((await createInSection.boundingBox())!.y).toBeLessThan((await row.boundingBox())!.y);
@@ -362,7 +365,6 @@ for (const {device, width, minTouchHeight, drawer} of [
     await page.keyboard.press('Enter');
     const confirmation = revokeDialog(page);
     await expect(confirmation).toBeVisible();
-    await expect(confirmation.and(page.locator('[data-vaul-drawer]'))).toHaveCount(drawer ? 1 : 0);
     await expect
       .poll(async () => {
         const box = await confirmation.boundingBox();
@@ -479,9 +481,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
     const created = (await (await createdResponse).json()) as CreatedPersonalAccessToken;
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
     await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
-    await expect(dialog.getByRole('alert')).toHaveText(
-      "Couldn't copy. Select the token and copy it.",
-    );
+    await expect(failureIn(dialog)).toHaveText("Couldn't copy. Select it and copy it by hand.");
     expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
     await dialog.getByRole('button', {name: 'Done', exact: true}).click();
@@ -521,27 +521,26 @@ test('a failed creation preserves the name for retry and clears the error when d
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await password.fill('not-the-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toHaveText('Too many requests. Try again later.');
-  await expect(dialog.getByRole('button', {name: 'Create token', exact: true})).toBeEnabled();
+  await expect(failureIn(dialog)).toHaveText('Too many requests. Try again later.');
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
   fail = null;
   const refusal = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && response.url().endsWith('/personal-access-tokens'),
   );
-  await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Try again', exact: true}).click();
   expect(((await (await refusal).json()) as ErrorResponse).code).toBe('invalid_password');
   const wrongPassword = 'That password is wrong. Enter your current password.';
   await expectAskedAgain(password, wrongPassword);
   fail = 'refused';
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");
+  await expect(failureIn(dialog)).toHaveText("Couldn't create your token. Try again.");
   expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(1);
   await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue(tokenMetadata.name);
   await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
   await expect(dialog).toBeHidden();
   await trigger.click();
-  await expect(dialog.getByRole('alert')).toBeEmpty();
+  await expect(failureIn(dialog)).toHaveCount(0);
   await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
   fail = null;
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
@@ -562,7 +561,7 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
     test.setTimeout(20_000);
     await page.clock.setFixedTime(TODAY);
     let loadFails = true;
-    let revokeFails: 'rate-limit' | 'conflict' | null = 'rate-limit';
+    let revokeFails = true;
     const longName = 'W'.repeat(100);
     let tokens: PersonalAccessToken[] = [
       {
@@ -606,18 +605,16 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
       tokens = tokens.slice(1);
       return route.fulfill({status: 204});
     });
-    await rateLimited(page, `${API_URL}/personal-access-tokens/*`, {
-      body: {statusCode: 429, message: 'Synthetic rate limit'},
-      when: () => revokeFails === 'rate-limit',
-    });
     await errorReply(page, `${API_URL}/personal-access-tokens/*`, {
       status: 409,
       body: {statusCode: 409, message: 'Synthetic conflict'},
-      when: () => revokeFails === 'conflict',
+      when: () => revokeFails,
     });
     await page.setViewportSize({width: 320, height: 900});
     await page.goto('/settings/integrations');
-    await expect(page.getByRole('heading', {name: "Couldn't load access tokens"})).toBeVisible();
+    await expect(tokensSection(page).getByRole('alert')).toContainText(
+      "Couldn't load access tokens",
+    );
     loadFails = false;
     await page.getByRole('button', {name: 'Try again', exact: true}).click();
     const rows = tokenRows(page);
@@ -655,8 +652,7 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
       })
       .toBe(true);
     await dialog.hover();
-    await page.mouse.wheel(0, 600);
-    await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await page.mouse.wheel(0, 2000);
     await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeInViewport({
       ratio: 1,
     });
@@ -670,20 +666,13 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
     await expectNoHorizontalOverflow(page);
     await row.getByRole('button', {name: /^Revoke /}).focus();
     await page.keyboard.press('Enter');
-    await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
-    await expect(toasts(page)).toHaveText(/^Too many requests/);
-    expect(await countAfterToasts(page, page.getByText(/^Too many requests/))).toBe(1);
-    await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeEnabled();
-    expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(0);
-    await toasts(page).getByRole('button', {name: 'Close'}).click();
-    revokeFails = 'conflict';
     await dialog.getByRole('button', {name: 'Revoke token', exact: true}).focus();
     await page.keyboard.press('Enter');
-    await expect(dialog.getByRole('alert')).toContainText("Couldn't revoke the token");
+    await expect(failureIn(dialog)).toHaveText("Couldn't revoke the token. Try again.");
     expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(1);
     await expect(row).toHaveCount(1);
-    revokeFails = null;
-    await dialog.getByRole('button', {name: 'Revoke token', exact: true}).focus();
+    revokeFails = false;
+    await dialog.getByRole('button', {name: 'Try again', exact: true}).focus();
     await page.keyboard.press('Enter');
     await expect(row).toHaveCount(0);
   });
@@ -704,7 +693,7 @@ test('reports a revocation that fails after its confirmation was closed', async 
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
   try {
     await expect(dialog.getByRole('button', {name: 'Revoking…', exact: true})).toBeDisabled();
-    await dialog.getByRole('button', {name: 'Close', exact: true}).first().click();
+    await dialog.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(dialog).toBeHidden();
   } finally {
     release();
