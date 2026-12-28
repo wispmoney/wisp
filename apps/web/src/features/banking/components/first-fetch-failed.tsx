@@ -6,12 +6,19 @@ import {TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {StateBlock} from '@/components/core/state-block';
 import {PageStatus, usePageQuestion} from '@/components/shared/page-status';
+import {useBankSync} from '@/hooks/use-current-account';
 
 import {firstFetchAdvice, firstFetchFailure} from '../utils/first-fetch';
 
 type FailedProps = {connections: readonly BankConnection[]};
 
 const openAccounts = <TextLink to='/accounts'>Open Accounts</TextLink>;
+
+const NO_BANK_SYNC = "Bank sync isn't available yet.";
+
+function useAdvice(connections: FailedProps['connections'], place: string) {
+  return useBankSync() ? firstFetchAdvice(connections, place) : NO_BANK_SYNC;
+}
 
 export function FirstFetchFailed({connections}: FailedProps) {
   return (
@@ -20,7 +27,7 @@ export function FirstFetchFailed({connections}: FailedProps) {
       icon={<CircleAlert />}
       title={firstFetchFailure(connections)}
       detail={
-        firstFetchAdvice(connections, 'in Accounts') ??
+        useAdvice(connections, 'in Accounts') ??
         'Wisp tries again on its own. Accounts shows how each bank is doing.'
       }
       action={openAccounts}
@@ -35,6 +42,7 @@ export function FirstFetchFailedCard({
   const title = firstFetchFailure(connections);
   usePageQuestion(title);
   const {waitingHeading} = use(PageStatus)!;
+  const advice = useAdvice(connections, isInAccounts ? 'below' : 'in Accounts');
   return (
     <Card
       aria-label={title}
@@ -43,8 +51,7 @@ export function FirstFetchFailedCard({
       titleRef={waitingHeading}
       detail={
         <>
-          {firstFetchAdvice(connections, isInAccounts ? 'below' : 'in Accounts') ??
-            "Wisp tries again on its own. You don't need to do anything."}
+          {advice ?? "Wisp tries again on its own. You don't need to do anything."}
           {!isInAccounts && <span className='mt-1 block'>{openAccounts}</span>}
         </>
       }

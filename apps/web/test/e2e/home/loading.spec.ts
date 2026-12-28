@@ -546,29 +546,34 @@ for (const {width, text, heldFor} of [
     expect(await movedPlaces(page)).toEqual([]);
   });
 
-test('at 320px and 150% text, a late heading typeface moves nothing below Stands out on a repeat visit', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 320, height: 900});
-  await setTextSize(page, '150%');
-  await page.goto('/');
-  await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
-  await expectLoaded(page.getByRole('main'));
-  await recordPlaces(page);
-  const typeface = await holdRequests(page, /newsreader.*woff2/i);
-  try {
-    await page.reload({waitUntil: 'commit'});
+for (const {visit, forgets} of [
+  {visit: 'with saved figures', forgets: 'nothing'},
+  {visit: 'whose figures are read again', forgets: 'wisp-offline-cache'},
+])
+  test(`at 320px and 150% text, a late heading typeface moves nothing below Stands out on a repeat visit ${visit}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 320, height: 900});
+    await setTextSize(page, '150%');
+    await page.goto('/');
     await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
-    expect(typeface.held.length).toBeGreaterThan(0);
-  } finally {
-    typeface();
-  }
-  await expect
-    .poll(() => page.evaluate(() => document.fonts.check('1em "Newsreader Variable"')))
-    .toBe(true);
-  const isBelow = (what: string) => /^(Coming up|Latest transactions): h2/.test(what);
-  expect((await movedPlaces(page)).filter(isBelow)).toEqual([]);
-});
+    await expectLoaded(page.getByRole('main'));
+    await page.evaluate((key) => localStorage.removeItem(key), forgets);
+    await recordPlaces(page);
+    const typeface = await holdRequests(page, /newsreader.*woff2/i);
+    try {
+      await page.reload({waitUntil: 'commit'});
+      await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
+      expect(typeface.held.length).toBeGreaterThan(0);
+    } finally {
+      typeface();
+    }
+    await expect
+      .poll(() => page.evaluate(() => document.fonts.check('1em "Newsreader Variable"')))
+      .toBe(true);
+    const isBelow = (what: string) => /^(Coming up|Latest transactions): h2/.test(what);
+    expect((await movedPlaces(page)).filter(isBelow)).toEqual([]);
+  });
 
 const isMonthOfAll = (query: URLSearchParams) =>
   query.has('scope[period]') && asksForAllAccounts(query);

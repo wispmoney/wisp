@@ -1,5 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import type {BankConnection, ReportingCurrency} from '@wisp/contracts';
+import type {Account, BankConnection, ReportingCurrency} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid, standingOutHome} from '../../data/home-bank-data.data';
 import {API_URL, accountsPage, expect, home, test, transactionList} from '../../fixtures';
@@ -184,9 +184,10 @@ test.describe('What a page says before it has data', () => {
   }) => {
     for (const bankName of ['Example Bank', 'Example Second Bank'])
       await bankData({bankName, accounts: [{}]});
+    let ended = ['Example Bank'];
     await transformBankConnections(page, (all) =>
       all.map((one) =>
-        one.aspspName === 'Example Bank'
+        ended.includes(one.aspspName)
           ? {...notSynced('EXPIRED')(one), status: 'EXPIRED'}
           : notSynced('FAILED')(one),
       ),
@@ -204,6 +205,38 @@ test.describe('What a page says before it has data', () => {
         ),
       ).toBeVisible();
     }
+    ended = ['Example Bank', 'Example Second Bank'];
+    await page.reload();
+    await expect(main.getByText('Access expired. Reconnect the banks below.')).toBeVisible();
+    await expect(main.getByRole('button', {name: 'Reconnect'})).toHaveCount(2);
+    await expect(main.getByText('Reconnect your banks to sync them again.')).toHaveCount(0);
+
+    await stackSetting(page, '**/accounts/me', async (route) => {
+      const response = await route.fetch();
+      const account = (await response.json()) as Account;
+      await fulfillJson<Account>(route, {...account, bankSyncEnabled: false}, response);
+    });
+    await page.reload();
+    await expect(main.getByText("Bank sync isn't available yet.")).toBeVisible();
+    await expect(main.getByText(/Reconnect|tries/)).toHaveCount(0);
+  });
+
+  test('Accounts names a bank whose first fetch failed above the accounts of another bank', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: 'Example Second Bank', accounts: [{name: 'Example Account'}]});
+    await bankData({bankName: 'Example Bank', accounts: [{}]});
+    await transformBankConnections(page, (all) =>
+      all.map((one) => (one.aspspName === 'Example Bank' ? notSynced('FAILED')(one) : one)),
+    );
+    await page.goto('/accounts');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('region', {name: FAILED})).toBeVisible();
+    await expect(main.getByRole('region', {name: FAILED})).toContainText(
+      'Wisp tries again on its own.',
+    );
+    await expect(accountsPage(page).accounts).toHaveCount(2);
   });
 
   test('Transactions says that Wisp is out of reach while the device is online', async ({
