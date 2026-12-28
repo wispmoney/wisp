@@ -32,7 +32,6 @@ import {noTotal} from '../utils/missing-rates';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
 import {BalanceReading} from './balance-reading';
-import {EveryTransaction} from './every-transaction';
 import {FlowReading} from './flow-reading';
 import {InAndOut, LeftOverRoom} from './in-and-out';
 import {IncomeSources} from './income-sources';
@@ -205,13 +204,6 @@ export function PeriodReport({
           {(pickedDay) => readingOf({...figures, pickedDay})}
         </PickedDayKeeper>
       </section>
-      {!isTogether && (
-        <EveryTransaction
-          period={period}
-          today={today}
-          accounts={accounts && ((pace ?? spending)?.scope.bankAccountIds ?? accounts)}
-        />
-      )}
       {breakdown?.({figures, columns}) ?? (
         <SpendingBreakdown
           {...{figures, columns, room, search, isVisitInTime, spending, categoriesFailure}}

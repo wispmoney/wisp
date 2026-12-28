@@ -69,11 +69,6 @@ for (const width of [390, 1440])
     await expect(page.getByText('Example Travel Shop')).toBeVisible();
     await page.goBack();
     await expect(missing).toBeFocused();
-    const every = page.getByRole('link', {name: /^Every transaction in October/});
-    expect(await listedDates(page, () => every.click())).toEqual(['2026-10-01', '2026-10-31']);
-    expect(chosenIn(page)).toEqual([current]);
-    await page.goBack();
-    await expect(every).toBeFocused();
 
     await page.goBack();
     await expect(leaveOut).toBeFocused();
@@ -136,7 +131,6 @@ for (const {width, by, text, last, late, after} of [
     const visit = async () => {
       await page.goto(url);
       await expect(spent(page).delta).toContainText('counts from');
-      await expect(page.getByRole('link', {name: 'Every transaction in March'})).toBeVisible();
       await expectLoaded(page);
       const [tabs, total] = await Promise.all([
         boxOf(page.getByRole('main').getByRole('tablist').first()),

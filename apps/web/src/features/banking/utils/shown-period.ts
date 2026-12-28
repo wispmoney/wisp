@@ -140,8 +140,3 @@ export function longestNames(
   if (isCalendarMonth(period)) return monthNames(period, nameOf, today);
   return isCalendarYear(period) ? ['2000'] : [`${LONGEST_RANGE_IN_A_YEAR} 2026`];
 }
-
-export function nameInSentence(period: ShownPeriod) {
-  if (isCalendarMonth(period)) return ` in ${format(parseISO(period.start), 'MMMM')}`;
-  return isCalendarYear(period) ? ` in ${period.name}` : `, ${period.name}`;
-}
