@@ -1,12 +1,11 @@
 import {
   Bell,
   Database,
+  Layers,
   type LucideIcon,
   Plug,
-  Shapes,
   ShieldCheck,
   SunMoon,
-  Tag,
   UserRound,
 } from 'lucide-react';
 
@@ -16,8 +15,7 @@ export type SettingsSectionKey =
   | 'data'
   | 'appearance'
   | 'notifications'
-  | 'categories'
-  | 'tags'
+  | 'categorization'
   | 'integrations';
 
 export type SettingsSection = {
@@ -51,13 +49,12 @@ const notifications: SettingsSection = {
   label: 'Notifications',
   icon: Bell,
 };
-const categories: SettingsSection = {
-  key: 'categories',
-  to: '/settings/categories',
-  label: 'Categories',
-  icon: Shapes,
+const categorization: SettingsSection = {
+  key: 'categorization',
+  to: '/settings/categorization',
+  label: 'Categorization',
+  icon: Layers,
 };
-const tags: SettingsSection = {key: 'tags', to: '/settings/tags', label: 'Tags', icon: Tag};
 const integrations: SettingsSection = {
   key: 'integrations',
   to: '/settings/integrations',
@@ -73,7 +70,7 @@ const data: SettingsSection = {
 
 export const SETTINGS_GROUPS: readonly {label: string; sections: readonly SettingsSection[]}[] = [
   {label: 'Account', sections: [security, data]},
-  {label: 'App', sections: [appearance, notifications, categories, tags, integrations]},
+  {label: 'App', sections: [appearance, notifications, categorization, integrations]},
 ];
 
 const SECTIONS = [PROFILE_SECTION, ...SETTINGS_GROUPS.flatMap(({sections}) => sections)];

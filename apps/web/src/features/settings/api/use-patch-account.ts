@@ -1,9 +1,7 @@
 import {useIsMutating} from '@tanstack/react-query';
 import type {AccountUpdateRequest} from '@wisp/contracts';
 
-import {notice} from '@/components/core/notice';
 import {useSaveAccount} from '@/hooks/use-save-account';
-import {wasToasted} from '@/utils/api';
 import {toastRequest} from '@/utils/toast-request';
 
 const NAME_KEY = ['account', 'name'];
@@ -12,6 +10,7 @@ const MONTH_START_KEY = ['account', 'month-start'];
 
 export const NAME_SAVE_FAILED = "Couldn't save your name. Try again.";
 export const MONTH_START_SAVE_FAILED = "Couldn't save when your months start. Try again.";
+export const SETTING_SAVE_FAILED = "Couldn't save the setting. Try again.";
 export const TIME_ZONE_SAVE_FAILED = "Couldn't save your time zone. Try again.";
 
 export const usePatchAccount = () => {
@@ -47,14 +46,10 @@ export const useUpdateMonthStart = () => {
 };
 
 export const useUpdateAiCategorization = () => {
-  const {mutate, isPending} = useSaveAccount({
-    onError: (error) => {
-      if (!wasToasted(error)) notice.failure("Couldn't save the setting. Try again.");
-    },
-  });
+  const {mutateAsync, isPending} = useSaveAccount({failsInPlace: true});
 
   const updateAiCategorization = (aiCategorizationEnabled: boolean) =>
-    mutate({aiCategorizationEnabled});
+    mutateAsync({aiCategorizationEnabled});
 
   return {updateAiCategorization, isPending};
 };

@@ -11,7 +11,7 @@ import {usePageState} from '@/features/add-data/use-page-state';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
-import {FirstFetchFailedCard} from '@/features/banking/components/first-fetch-failed';
+import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {awaitsTransactions, isArriving} from '@/features/banking/utils/first-fetch';
@@ -161,7 +161,8 @@ function HomeBody({start, firstHome}: {start: Start; firstHome: FirstHome | null
     return <HomeOutline now={now} chosen={chosen} look={outlineLookOf(state)} message={whole} />;
   const recalculating = state.is === 'recalculating';
   const messageOf = () => {
-    if (state.is === 'bankFailed') return <FirstFetchFailedCard connections={state.connections} />;
+    if (state.is === 'bankFailed')
+      return <FirstFetchFailedMessage connections={state.connections} />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
     if (state.is === 'unread' || !settings) return undefined;
     return asksForCurrency(settings) ? (

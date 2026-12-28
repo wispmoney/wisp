@@ -89,11 +89,6 @@ const SECTIONS: DocumentSection[] = [
             the token itself as a one-way hash, and the address your browser gives for alerts.
           </li>
           <li>
-            Your first setup: when you finished or skipped it, the bank you chose for a file, and
-            the date of the reminder if you asked for one. Also whether you closed Home&apos;s
-            question about import reminders.
-          </li>
-          <li>
             Your import reminders: for each imported account you turn one on for, its day of the
             month, when it last emailed you, and the code in its email&apos;s link that turns it
             off.
@@ -173,9 +168,9 @@ const SECTIONS: DocumentSection[] = [
         <p>
           The AI only labels your transactions. Wisp makes no decision about you with it, and you
           can change any category. You can turn AI categorization off in{' '}
-          <InlineLink to='/settings/categories'>Categories</InlineLink>. It stops for the files you
-          import afterwards, and the categories you already have stay. Finding merchants and reading
-          unknown columns keep using the AI.
+          <InlineLink to='/settings/categorization'>Categorization</InlineLink>. It stops for the
+          files you import afterwards, and the categories you already have stay. Finding merchants
+          and reading unknown columns keep using the AI.
         </p>
       </>
     ),

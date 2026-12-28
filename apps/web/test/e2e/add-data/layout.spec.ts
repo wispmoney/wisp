@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {
   BANK_LIST,
   type BankAccount,
@@ -26,6 +26,7 @@ import {
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {keepConnectingBank} from '../../utils/bank-connections';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   CHECKING,
   created,
@@ -43,6 +44,7 @@ import {
   atUsualText,
   boxOf,
   brokenAmounts,
+  brokenWords,
   expectNoHorizontalOverflow,
   expectTextInside,
   expectTheme,
@@ -407,6 +409,10 @@ test.describe('Add data', () => {
       await expectTheme(page, theme);
       await expect(review.matches).toHaveCount(2);
       await expectTextWhole();
+      await atLargeText(page, async () => {
+        for (const answer of [review.same, review.separate])
+          expect(await brokenWords(answer)).toEqual([]);
+      });
       await review.matches.first().click();
       await review.same.click();
       await expect(review.answers).toHaveText([/Already in Wisp$/]);
@@ -572,6 +578,20 @@ test.describe('Add data', () => {
     const search = root.getByRole('combobox', {name: 'Search all banks'});
     await search.fill('Example');
     const opener = root.getByRole('button', {name: 'What happens with your data'});
+    const leave = root.getByRole('button', {name: 'Home', exact: true});
+    const middleOf = async (part: Locator) => {
+      const {y, height} = await boxOf(part);
+      return y + height / 2;
+    };
+    await page.setViewportSize({width: 390, height: 844});
+    await nextFrames(page);
+    expect(await middleOf(opener)).toBeGreaterThan(await middleOf(search));
+    for (const width of [1000, 1480]) {
+      await page.setViewportSize({width, height: 900});
+      await nextFrames(page);
+      expect(await middleOf(opener)).toBeCloseTo(await middleOf(leave), 0);
+      expect((await boxOf(opener)).x).toBeGreaterThan(width / 2);
+    }
     await opener.click();
     const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
     await expect(sheet).toContainText('Questions? Write to support@wispmoney.com.');

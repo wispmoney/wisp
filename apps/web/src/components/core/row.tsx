@@ -82,14 +82,33 @@ export function RowLine({
   title,
   detail,
   value,
+  over,
 }: {
-  look?: 'list' | 'wrapped';
+  look?: 'list' | 'wrapped' | 'ruled';
   leading?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
-  value: ReactNode;
+  value?: ReactNode;
+  over?: ReactNode;
 }) {
-  if (look === 'wrapped') return <div {...drawFree({look, leading, title, detail, value})} />;
+  if (look !== 'list') {
+    const icon = look === 'ruled' && <ChevronRight className='invisible' />;
+    const line = drawFree({look, leading, title, detail, value, icon});
+    if (!over) return <div {...line} />;
+    return (
+      <div
+        className={cn(
+          'grid grid-cols-1 items-center font-text text-ink *:col-start-1 *:row-start-1',
+          FREE_LOOKS[look],
+        )}
+      >
+        <span aria-hidden className={cn('invisible flex items-center', FREE_GAPS[look])}>
+          {line.children}
+        </span>
+        {over}
+      </div>
+    );
+  }
   return (
     <div className={cn(LINE, ONE_LINE)}>
       <span className='flex min-w-0 items-center gap-row-gap'>
@@ -312,7 +331,9 @@ function drawFree({
     </>
   );
   const amount = value !== undefined && (
-    <span className={cn(VALUE, incoming ? 'text-positive' : 'text-ink')}>{value}</span>
+    <span data-value className={cn(VALUE, incoming ? 'text-positive' : 'text-ink')}>
+      {value}
+    </span>
   );
   return {
     className: cn(FREE, FREE_LOOKS[look], gap),
