@@ -15,6 +15,7 @@ import {
 import {createPortal} from 'react-dom';
 
 import {cn} from '@/utils/cn';
+import {guardsOpened} from '@/utils/double-press';
 import {isHeldKey} from '@/utils/is-held-key';
 import {canTakeFocusBack} from '@/utils/is-shown';
 
@@ -509,6 +510,7 @@ function Panel({
   useEffect(() => {
     const self = aside.current;
     if (!open || !self) return;
+    guardsOpened(self);
     openPanels.push(self);
     const escape = (event: globalThis.KeyboardEvent) => {
       const layer = (event.target as Element).closest?.('[data-layer]');

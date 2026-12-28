@@ -22,10 +22,8 @@ type ChoiceRowsProps<Value extends string> = {
   onValueChange: (value: Value) => void;
   busy?: boolean;
   disabled?: boolean;
-  failure?: FailureInPlace;
-  hint?: ReactNode;
   ref?: Ref<HTMLElement>;
-};
+} & ({failure: FailureInPlace; hint?: ReactNode} | {failure?: undefined; hint?: undefined});
 
 export function ChoiceRows<Value extends string>({
   rows,

@@ -260,6 +260,31 @@ test.describe('Account Settings: Email change', () => {
     await expect(timeZone).toBeVisible();
   });
 
+  test('New email fills in the waiting address once a check that failed succeeds', async ({
+    page,
+    freshAccount,
+  }) => {
+    const {changeEmail, emailForm: form, newEmail, waitingEmail} = profileSettings(page);
+    const address = `next-${freshAccount.email}`;
+    await page.goto('/settings/profile');
+    await changeEmail.click();
+    await newEmail.fill(address);
+    await profileSettings(page).currentPassword.fill(freshAccount.password);
+    await profileSettings(page).sendLink.click();
+    await form.getByRole('button', {name: 'Done'}).click();
+    await expect(waitingEmail).toContainText(address);
+    await errorReply(page, '**/auth/change-email', {status: 500});
+    await page.goto('/settings/profile?form=change-email');
+    await expect(
+      form.getByText("Couldn't check if an email change is already waiting."),
+    ).toBeVisible();
+    await expect(newEmail).toBeEmpty();
+
+    await page.unroute('**/auth/change-email');
+    await form.getByRole('button', {name: 'Try again'}).click();
+    await expect(newEmail).toHaveValue(address);
+  });
+
   for (const {how, goBack} of [
     {
       how: '"Use a different email"',

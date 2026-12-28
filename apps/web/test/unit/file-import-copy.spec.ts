@@ -78,7 +78,7 @@ test('a lost connection says what is still chosen, and whether the import may ha
   const lost = {kind: 'failed', error: new NetworkError(), toasted: false} as const;
   expect(problemWords(lost, ['a.csv'], 'files')).toMatchObject({
     title: "Couldn't import this file",
-    text: 'The connection was lost. Nothing was imported. Your file is still chosen. Try again in a moment.',
+    text: 'The connection was lost. Your file is still chosen. Try again in a moment.',
   });
   expect(problemWords(lost, ['a.csv', 'b.csv'], 'names')).toMatchObject({
     title: "Couldn't import these files",
@@ -94,7 +94,7 @@ test('a lost connection says what is still chosen, and whether the import may ha
     toasted: false,
   } as const;
   expect(problemWords(broken, ['a.csv'], 'files').text).toBe(
-    'Nothing was imported. Your file is still chosen. Try again in a moment.',
+    'Your file is still chosen. Try again in a moment.',
   );
 });
 

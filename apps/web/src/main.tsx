@@ -20,9 +20,9 @@ import './index.css';
 import {queryClient, signOutHere} from './query-client';
 import {router} from './router';
 import {HttpError, finishLogoutOnRestoredPage, leavePage} from './utils/api';
+import {ignoreDoublePresses} from './utils/double-press';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
-import {keepDoublePressFromLayers} from './utils/keep-double-press-from-layers';
 import {clearSavedCopies, createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
 import {startFont, withinPageWait} from './utils/start-font';
@@ -58,7 +58,7 @@ window.addEventListener('pageshow', (event) => {
   location.reload();
 });
 
-keepDoublePressFromLayers();
+ignoreDoublePresses();
 drawUnderAndroidGestureBar();
 
 const PAGES_WITHOUT_INTER = [

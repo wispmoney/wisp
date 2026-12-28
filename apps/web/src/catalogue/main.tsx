@@ -11,6 +11,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import {Notices} from '@/components/core/notices';
+import {ignoreDoublePresses} from '@/utils/double-press';
 
 import '../assets/fonts/fonts.css';
 import '../index.css';
@@ -19,6 +20,7 @@ import {forceStates} from './force-states';
 import {OfflineFailedLoads} from './shared-rows';
 
 forceStates();
+ignoreDoublePresses();
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme');
 document.documentElement.classList.toggle('dark', theme === 'dark');

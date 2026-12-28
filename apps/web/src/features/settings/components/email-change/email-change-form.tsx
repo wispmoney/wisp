@@ -1,6 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {Account} from '@wisp/contracts';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
 
 import {Button} from '@/components/core/button';
@@ -33,7 +33,8 @@ export function EmailChangeForm({
   checkFailure?: Failure;
 }) {
   const {close, hold} = useSettingsForm();
-  const [startsFilled, setStartsFilled] = useState(waitingEmail !== '');
+  const [asksForAnother, setAsksForAnother] = useState(false);
+  const isFilledIn = waitingEmail !== '' && !asksForAnother;
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
 
@@ -42,6 +43,9 @@ export function EmailChangeForm({
     mode: 'onSubmit',
     defaultValues: {...EMPTY, newEmail: waitingEmail},
   });
+  useEffect(() => {
+    if (isFilledIn && form.getValues('newEmail') === '') form.setValue('newEmail', waitingEmail);
+  }, [form, isFilledIn, waitingEmail]);
   const {asksForCode, showFailure} = useReauth(form, {passwordField: 'currentPassword'});
   const failure = useFormFailure(EMAIL_CHANGE_FAILED, useWatch({control: form.control}));
 
@@ -69,7 +73,7 @@ export function EmailChangeForm({
 
   const askAnotherEmail = () => {
     setSentTo(null);
-    setStartsFilled(false);
+    setAsksForAnother(true);
     form.reset(EMPTY);
   };
   useStepBack(sentTo ? askAnotherEmail : undefined);
@@ -105,7 +109,7 @@ export function EmailChangeForm({
           autoComplete='email'
           autoCorrect='off'
           spellCheck={false}
-          autoFocus={!startsFilled}
+          autoFocus={!isFilledIn}
           busy={isPending}
           failure={{text: errors.newEmail?.message}}
         />
@@ -113,7 +117,7 @@ export function EmailChangeForm({
           control={form.control}
           name='currentPassword'
           busy={isPending}
-          autoFocus={startsFilled}
+          autoFocus={isFilledIn}
         />
         {asksForCode && (
           <LoginCodeField control={form.control} name='twoFactorCode' busy={isPending} />
@@ -121,7 +125,7 @@ export function EmailChangeForm({
         {checkFailure && (
           <FailedLoad
             size='line'
-            className='-my-3.5'
+            isInForm
             title="Couldn't check if an email change is already waiting"
             failure={checkFailure}
           />

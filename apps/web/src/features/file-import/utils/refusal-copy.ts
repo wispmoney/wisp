@@ -218,8 +218,10 @@ function outcomeOf(failure: ShownFailure, count: number, kept: 'files' | 'names'
   }
   const isKept = failure.kind === 'failed' || failure.retry;
   if (kept === 'names') return failure.kind === 'refused' ? BANK_IMPORT_NOTHING_IMPORTED : '';
-  if (kept === null || !isKept) return BANK_IMPORT_NOTHING_IMPORTED;
-  return `${BANK_IMPORT_NOTHING_IMPORTED} ${count === 1 ? 'Your file is' : 'Your files are'} still chosen.`;
+  const titleSaysIt = failure.kind === 'failed' && !describeFailure(failure.error).offline;
+  const imported = titleSaysIt ? '' : BANK_IMPORT_NOTHING_IMPORTED;
+  if (kept === null || !isKept) return imported;
+  return `${imported} ${count === 1 ? 'Your file is' : 'Your files are'} still chosen.`.trimStart();
 }
 
 export function problemWords(

@@ -19,6 +19,7 @@ import {createHookHarness} from '../../utils/hook-harness';
 import {
   animationsSettled,
   atTextSize,
+  boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
 } from '../../utils/layout';
@@ -434,6 +435,43 @@ for (const {device, width, minTouchHeight, drawer} of [
     await expectNoHorizontalOverflow(page);
   });
 }
+
+test('a double press on Revoke, where the question opens over it, revokes nothing', async ({
+  page,
+  freshAccount,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await createToken(page, tokenMetadata.name, freshAccount.password);
+  const requests = tokenRequests(page);
+  await page.goto('/settings/integrations');
+  const revoke = tokenRows(page).getByRole('button', {name: `Revoke ${tokenMetadata.name}`});
+  const confirmation = revokeDialog(page);
+  const confirm = confirmation.getByRole('button', {name: 'Revoke token', exact: true});
+  await revoke.click();
+  await animationsSettled(confirmation);
+  const middleOf = async (button: Locator) => {
+    const {x, y, width, height} = await boxOf(button);
+    return {x: x + width / 2, y: y + height / 2};
+  };
+  const above = (await middleOf(confirm)).y - 844;
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toBeHidden();
+  const {y} = await middleOf(revoke);
+  await page.setViewportSize({width: 390, height: Math.round(y - above)});
+  const spot = await middleOf(revoke);
+
+  await page.mouse.click(spot.x, spot.y);
+  await expect(confirmation).toBeVisible();
+  await page.mouse.click(spot.x, spot.y, {clickCount: 2});
+  await animationsSettled(confirmation);
+
+  const opened = await boxOf(confirm);
+  expect(Math.abs(opened.y + opened.height / 2 - spot.y)).toBeLessThan(opened.height / 2);
+  await expect(confirmation).toBeVisible();
+  expect(requests).not.toContain('DELETE');
+  await confirm.click();
+  await expect(tokenRows(page)).toHaveCount(0);
+});
 
 test('validates names, keeps creation open while pending, and offers manual copy when the clipboard is unavailable', async ({
   page,

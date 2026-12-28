@@ -73,7 +73,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
 - A popover keeps its side of the button; a second press closes it. A list with a search field that lacks room there slides over the button, up to its full height, and stays put while someone types. The second press of a double press on what opens a layer does nothing in that layer.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
-- A form in a layer with an X has one button, over its full width: the X closes it, also while it saves, unless its answer must be seen first. A question without an X has Cancel in the quiet fill beside its answer, both one size.
+- A form in a layer with an X has one button, over its full width: the X closes it, also while it saves, unless its answer must be seen first. It has no Cancel; a light action such as Reset may stand beside the button. A question without an X has Cancel in the quiet fill beside its answer, both one size.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls

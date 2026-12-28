@@ -4,7 +4,7 @@ import {expect, test} from 'vitest';
 import {flowDays} from '../../src/features/trends/utils/flow-days';
 import {april} from '../data/spending-pace.data';
 
-type Money = Record<number, [income: number, spending: number]>;
+type Money = Record<number, [income: number | null, spending: number | null]>;
 
 function withFlows(pace: ScopedSpendingPace, money: Money): ScopedSpendingPace {
   const days = Object.entries(money).map(([day, [income, spending]]) => ({
@@ -19,7 +19,18 @@ function withFlows(pace: ScopedSpendingPace, money: Money): ScopedSpendingPace {
       cumulative,
       spending: `${days.find((one) => one.day === day)?.spending ?? 0}`,
     })),
-    incomeDays: days.map(({day, income}) => ({day, income: `${income}`})),
+    incomeDays: days
+      .filter(({income}) => income !== null)
+      .map(({day, income}) => ({day, income: `${income}`})),
+    categories: [
+      {
+        category: 'SHOPPING',
+        spending: '0',
+        days: days
+          .filter(({spending}) => spending !== null)
+          .map(({day, spending}) => ({day, spending: `${spending}`})),
+      },
+    ],
   };
 }
 
@@ -52,17 +63,21 @@ test('income and left over add up day by day, through days without transactions'
   expect(left[29].through).toBe(175_000);
 });
 
-test('a day has nothing when no money moved for the flow, and not when income and spending cancel out', () => {
-  const nothingOn = (flow: 'income' | 'left-over') =>
-    flowDays(withFlows(april(30), {3: [40, 40], 5: [0, 20]}), {
-      flow,
-      against: 'previous',
-      today: '2026-05-01',
-    }).days.map(({hasNothing}) => hasNothing);
+test('a day has nothing when no money moved for the flow, and not when it cancels out or a payment without an amount may be on it', () => {
+  const nothingOn = (flow: 'income' | 'left-over', missingBaseAmount = 0) =>
+    flowDays(
+      {
+        ...withFlows(april(30), {3: [40, 40], 5: [null, 20], 7: [0, null], 8: [null, 0]}),
+        excluded: {missingBaseAmount},
+      },
+      {flow, against: 'previous', today: '2026-05-01'},
+    ).days.map(({hasNothing}) => hasNothing);
   const income = nothingOn('income');
-  expect([income[2], income[4], income[5]]).toEqual([false, true, true]);
+  expect([2, 4, 5, 6, 7].map((day) => income[day])).toEqual([false, true, true, false, true]);
   const left = nothingOn('left-over');
-  expect([left[2], left[4], left[5]]).toEqual([false, false, true]);
+  expect([2, 4, 5, 6, 7].map((day) => left[day])).toEqual([false, false, true, false, false]);
+  for (const flow of ['income', 'left-over'] as const)
+    expect(nothingOn(flow, 1)).not.toContain(true);
 });
 
 test('a finished period ends on the whole period before, and its earlier days and a running one on the same day', () => {

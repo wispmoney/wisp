@@ -189,7 +189,7 @@ test('on a phone, going back by keyboard keeps each control clear of the pinned 
       }),
     );
   }
-  expect(covered.length).toBeGreaterThan(await merchants.count());
+  expect(covered).toHaveLength(9);
   expect(covered.filter((by) => by > 0)).toEqual([]);
 });
 
