@@ -1,13 +1,14 @@
 import type {Page} from '@playwright/test';
-import type {TestBankDataRequest} from '@wisp/contracts';
+import type {BankConnection, TestBankDataRequest, UpdateBankAccountRequest} from '@wisp/contracts';
 
 import {HOME_NOW, OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
-import {expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
+import {runClock} from '../../utils/clock';
 import {expectLoaded, setTextSize} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
-import {SAVED_DATA_KEY} from '../../utils/saved-data';
+import {SAVED_DATA_KEY, flushPersistence} from '../../utils/saved-data';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -15,7 +16,7 @@ import {
   importStatements,
   statementFile,
 } from '../../utils/statement-files';
-import {categorySpent, chosenAddress, openReport, viewed} from '../../utils/trends';
+import {categorySpent, chosenAddress, openReport, spent, viewed} from '../../utils/trends';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
@@ -281,51 +282,158 @@ test('with one account chosen, the total of every account that comes 2 seconds a
   expect(await movedPlaces(page)).toEqual([]);
 });
 
-test('in Balance, an earlier day that comes late and misses two accounts counts them and moves nothing', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  await page.setViewportSize({width: 390, height: 1000});
-  const entry = (day: string, amount: string) => ({day, amount, info: 'Example Market'});
-  await importStatements(
-    page.request,
-    [EXAMPLE_IBAN, OTHER_IBAN].flatMap((iban, account) => [
-      statementFile(
-        `before-${account}.xml`,
-        camt053({
-          iban,
-          opening: '4000.00',
-          closing: '3960.00',
-          entries: [entry('2026-09-01', '1.00'), entry('2026-10-04', '-41.00')],
-        }),
-      ),
-      statementFile(
-        `after-${account}.xml`,
-        camt053({
-          iban,
-          opening: '936.00',
-          closing: '906.50',
-          entries: [entry('2026-10-07', '0.50'), entry('2026-10-14', '-30.00')],
-        }),
-      ),
-    ]),
-  );
-  await recordPlaces(page, {outsideRegions: true});
-  await page.clock.setFixedTime(HOME_NOW);
-  const release = await holdRequests(page, EARLIER_DAY);
-  const {amount, delta} = viewed(page, 'balance');
-  try {
-    await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
-    await expect(amount).toBeVisible();
-    await expect.poll(() => release.held.length).toBeGreaterThan(0);
-    await arriveAfter(page, EARLIER_DAY, release);
-  } finally {
-    release();
-  }
-  await expect(delta).toHaveText('Not compared with 6 Oct. 2 accounts have no data for 6 Oct');
+async function visitAMinuteAgo(page: Page, address: string) {
+  await page.goto(address);
+  await expect(spent(page).amount).toBeVisible();
   await expectLoaded(page.getByRole('main'));
-  expect(await movedPlaces(page)).toEqual([]);
+  await flushPersistence(page);
+  await page.goto('about:blank');
+  await runClock(page, 60_000);
+}
+
+for (const {name, address, late} of [
+  {name: 'account names and currencies', address: () => TRENDS.address, late: NAMES},
+  {
+    name: 'the total of every account, with one chosen,',
+    address: (id: string) => `${TRENDS.address}&${chosenAddress([id])}`,
+    late: EVERY_ACCOUNT,
+  },
+])
+  test(`on a later visit, ${name} that come after the new total move nothing`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 320, height: 1000});
+    await setTextSize(page, '150%');
+    await page.clock.install({time: OCTOBER_NOW});
+    const [current, savings] = lateSavingsHome();
+    const {bankAccounts} = await bankData(current);
+    const opened = address(bankAccounts[0].id);
+    await visitAMinuteAgo(page, opened);
+    savings.accounts[0].alias = LONG_NAME;
+    savings.accounts[0].transactions = [
+      paid('2026-10-02', '-1515151.15', 'Example Fees', 'SERVICES'),
+    ];
+    await bankData(savings);
+    await bankData({
+      bankName: 'Example Second Bank',
+      accounts: ['AUD', 'CAD', 'CHF', 'GBP', 'SEK'].map((currency) => ({
+        name: `Example ${currency} Account`,
+        currency,
+      })),
+    });
+    await recordPlaces(page, {outsideRegions: true});
+    const release = await holdRequests(page, late);
+    const total = page.waitForResponse(TOTAL);
+    try {
+      await page.goto(opened);
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await (await total).finished();
+      await page.clock.runFor(5_000);
+      await expect(spent(page).amount).toBeVisible();
+      await expectLoaded(page.getByRole('main'));
+      await page.evaluate(() => window.__placed.clear());
+      await arriveAfter(page, late, release);
+      await page.clock.runFor(1_000);
+    } finally {
+      release();
+    }
+    expect(await movedPlaces(page)).toEqual([]);
+  });
+
+test('on a later visit, the note on an account added since then names it', async ({
+  page,
+  bankData,
+}) => {
+  await page.clock.install({time: OCTOBER_NOW});
+  const [current, savings] = lateSavingsHome();
+  await bankData(current);
+  await visitAMinuteAgo(page, TRENDS.address);
+  await bankData(savings);
+  await page.goto(TRENDS.address);
+  await expect(
+    page.getByRole('paragraph').filter({hasText: /^Savings has no data after 2 Oct/}),
+  ).toBeVisible();
 });
+
+const WIDE_NAME =
+  'Mammoth Community Household Maintenance Membership Women Warehouse Commemoration Management Workshop';
+
+for (const {name, ibans, width, text, words} of [
+  {
+    name: 'misses two accounts counts them',
+    ibans: [EXAMPLE_IBAN, OTHER_IBAN],
+    width: 390,
+    text: '100%',
+    words: '2 accounts have',
+  },
+  ...[
+    {width: 320, text: '150%'},
+    {width: 390, text: '100%'},
+    {width: 1440, text: '100%'},
+  ].map((at) => ({
+    name: `misses one account with the longest name names it at ${at.width}px`,
+    ibans: [EXAMPLE_IBAN],
+    ...at,
+    words: `${WIDE_NAME} has`,
+  })),
+])
+  test(`in Balance, an earlier day that comes late and ${name} and moves nothing`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 1000});
+    await setTextSize(page, text);
+    const entry = (day: string, amount: string) => ({day, amount, info: 'Example Market'});
+    await importStatements(
+      page.request,
+      ibans.flatMap((iban, account) => [
+        statementFile(
+          `before-${account}.xml`,
+          camt053({
+            iban,
+            opening: '4000.00',
+            closing: '3960.00',
+            entries: [entry('2026-09-01', '1.00'), entry('2026-10-04', '-41.00')],
+          }),
+        ),
+        statementFile(
+          `after-${account}.xml`,
+          camt053({
+            iban,
+            opening: '936.00',
+            closing: '906.50',
+            entries: [entry('2026-10-07', '0.50'), entry('2026-10-14', '-30.00')],
+          }),
+        ),
+      ]),
+    );
+    const connections = await page.request.get(`${API_URL}/bank-connections`);
+    const banks = (await connections.json()) as BankConnection[];
+    for (const {id, bankAccounts} of banks)
+      for (const account of bankAccounts)
+        await expect(
+          await page.request.patch(`${API_URL}/bank-connections/${id}/accounts/${account.id}`, {
+            data: {alias: WIDE_NAME} satisfies UpdateBankAccountRequest,
+            headers: APP_ORIGIN_HEADERS,
+          }),
+        ).toBeOK();
+    await recordPlaces(page, {outsideRegions: true});
+    await page.clock.setFixedTime(HOME_NOW);
+    const release = await holdRequests(page, EARLIER_DAY);
+    const {amount, delta} = viewed(page, 'balance');
+    try {
+      await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
+      await expect(amount).toBeVisible();
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await arriveAfter(page, EARLIER_DAY, release);
+    } finally {
+      release();
+    }
+    await expect(delta).toHaveText(`Not compared with 6 Oct. ${words} no data for 6 Oct`);
+    await expectLoaded(page.getByRole('main'));
+    expect(await movedPlaces(page)).toEqual([]);
+  });
 
 test('when the dates of the data fail once, Trends shows the total as soon as it is in', async ({
   page,

@@ -29,6 +29,7 @@ import {NoteBesideLabel} from './uncounted-note';
 export const PART = 'report';
 
 const LONGEST_DAY = '28 Sep 2025';
+const LONGEST_RUN = {from: '2025-09-28', to: '2026-09-28'};
 const LONGEST_LABEL = 'Left over so far, to 28 Sep';
 
 export type ReportFigures = {
@@ -65,7 +66,7 @@ export function PickedDayKeeper({
 }
 
 export function ReportDelta({figures, children}: {figures: ReportFigures; children: ReactNode}) {
-  const {today, period, notes, fallbackCurrency, pace} = figures;
+  const {today, period, choice, notes, fallbackCurrency, currencies, pace} = figures;
   const {names, unscoped, startedAccounts} = notes;
   const room = unscoped ? [...notes.room, unscoped] : notes.room;
   const currency = pace?.baseCurrency ?? fallbackCurrency;
@@ -76,6 +77,9 @@ export function ReportDelta({figures, children}: {figures: ReportFigures; childr
   const uncomparedRooms: Uncompared[] = [
     ...missingRateRooms(figures).map((missingRate) => ({missingRate})),
     ...(missingDays ? [{missingDays}] : []),
+    ...(choice.accounts ?? [...currencies.keys()]).map((bankAccountId) => ({
+      missingDays: missingDaysNotes([{bankAccountId, ...LONGEST_RUN}], names),
+    })),
   ];
   return (
     <HoldRoom

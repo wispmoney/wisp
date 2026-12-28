@@ -154,24 +154,24 @@ export function PeriodReport({
   usePageContent(pace !== undefined && spending !== undefined);
 
   const failure = pace ? undefined : totalFailure;
-  const {isTogether, basis} = useWaitsForNotes({
+  const {isTogether, reachable, currencies, fallbackCurrency, ...fixed} = useWaitsForNotes({
     round,
     isRoomKnown,
+    hasRoom: answered.hasRoom,
     hasTotal: reading.pace !== undefined,
     hasFigures: pace !== undefined,
     hasFailed: failure !== undefined,
     areAnswersIn,
+    total: pace,
+    accountNames: answered.accountNames,
     basis: {
-      names: answered.names,
       reachable: answered.reachable,
       startedAccounts: answered.startedAccounts,
       unscoped: answered.unscoped,
       currencies: currenciesOf(connections.bankConnections),
       fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
     },
-    basisReads: [all, coverage, connections, reporting],
   });
-  const {reachable, currencies, fallbackCurrency, ...fixed} = basis;
   const notes = {room: answered.room, ...fixed};
   const notCovered = spending
     ? noData(spending, period, {words, isAwaited})

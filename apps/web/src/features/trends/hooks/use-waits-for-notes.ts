@@ -1,43 +1,71 @@
-import type {FetchStatus} from '@tanstack/react-query';
+import type {ScopedSpendingPace} from '@wisp/contracts';
 import {use, useState} from 'react';
 
+import {type AccountNames, namesFrom} from '@/features/banking/api/use-spending-notes';
 import {WaitsForNothing, useIsInTime} from '@/hooks/use-is-in-time';
 
 import {useSettledOnce} from './use-settled-once';
 
-type BasisRead = {isPending: boolean; isError: boolean; fetchStatus: FetchStatus};
-
-const isAnsweredNow = ({isPending, isError, fetchStatus}: BasisRead) =>
-  !isPending && !isError && fetchStatus === 'idle';
+type Drawn<Basis> = {
+  round?: string;
+  hasFailed?: boolean;
+  basis?: Basis;
+  total?: ScopedSpendingPace;
+  accountNames?: AccountNames;
+};
 
 export function useWaitsForNotes<Basis extends object>({
   round,
   isRoomKnown,
+  hasRoom,
   hasTotal,
   hasFigures,
   hasFailed,
   areAnswersIn,
+  total,
+  accountNames,
   basis,
-  basisReads,
 }: {
   round: string;
   isRoomKnown: boolean;
+  hasRoom: boolean;
   hasTotal: boolean;
   hasFigures: boolean;
   hasFailed: boolean;
   areAnswersIn: boolean;
+  total: ScopedSpendingPace | undefined;
+  accountNames: AccountNames;
   basis: Basis;
-  basisReads: BasisRead[];
 }) {
   const waitsForNothing = use(WaitsForNothing);
   const [waits] = useState(!isRoomKnown && !waitsForNothing);
   const isTotalNew = useIsInTime(waits && hasTotal ? 'total' : null);
   const isAnswered = hasFigures && (areAnswersIn || !isTotalNew);
   const isTogether = !useSettledOnce(!waits || hasFailed || isAnswered);
-  const isShown = waits && !isTogether && (hasFigures || hasFailed);
-  const shows = isShown ? JSON.stringify([round, hasFigures]) : undefined;
-  const [shown, setShown] = useState<{shows?: string; basis?: Basis}>({});
-  if (shown.shows !== shows)
-    setShown({shows, basis: isShown && !basisReads.every(isAnsweredNow) ? basis : undefined});
-  return {isTogether, basis: (shown.shows === shows && shown.basis) || basis};
+
+  const isDrawn = !isTogether && (hasRoom || hasFailed);
+  const [drawn, setDrawn] = useState<Drawn<Basis>>({});
+  const next = (): Drawn<Basis> => {
+    if (!isDrawn) return drawn;
+    if (drawn.round !== round || (drawn.hasFailed && hasFigures))
+      return {round, hasFailed, basis, total, accountNames};
+    const isNewTotal = total !== undefined && total !== drawn.total;
+    if (!isNewTotal && (drawn.hasFailed || !hasFailed)) return drawn;
+    return {
+      ...drawn,
+      hasFailed,
+      ...(isNewTotal && {
+        total,
+        accountNames: new Map([...accountNames, ...drawn.accountNames!]),
+      }),
+    };
+  };
+  const now = next();
+  if (now !== drawn) setDrawn(now);
+  const isFixed = now.round === round;
+  return {
+    isTogether,
+    names: namesFrom((isFixed && now.accountNames) || accountNames),
+    ...((isFixed && now.basis) || basis),
+  };
 }
