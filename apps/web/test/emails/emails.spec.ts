@@ -165,6 +165,7 @@ test('no title cuts a word or leaves one alone on a line where two fit', async (
   page,
   openEmail,
 }) => {
+  const bad: string[] = [];
   for (const template of templates)
     for (const sample of SAMPLES)
       for (const width of TITLE_WIDTHS) {
@@ -172,34 +173,40 @@ test('no title cuts a word or leaves one alone on a line where two fit', async (
         await openEmail(template, sample);
         const badly = await page.getByRole('heading', {level: 1}).evaluate((title, wider) => {
           const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
-          const words: {text: string; top: number; width: number; isCut: boolean}[] = [];
+          const words: {text: string; lines: number[]; width: number}[] = [];
           while (walker.nextNode())
             for (const word of walker.currentNode.textContent!.matchAll(/[^\s\u00a0]+/g)) {
               const range = document.createRange();
               range.setStart(walker.currentNode, word.index);
               range.setEnd(walker.currentNode, word.index + word[0].length);
-              const lines = new Set([...range.getClientRects()].map(({top}) => Math.round(top)));
-              const {top, width} = range.getBoundingClientRect();
-              words.push({text: word[0], top: Math.round(top), width, isCut: lines.size > 1});
+              const pieces = [...range.getClientRects()];
+              words.push({
+                text: word[0],
+                lines: [...new Set(pieces.map(({top}) => Math.round(top)))],
+                width: pieces.reduce((sum, {width}) => sum + width, 0),
+              });
             }
           const room = title.clientWidth;
-          const fits = (...pair: ((typeof words)[number] | undefined)[]) =>
-            pair.every((word) => word !== undefined) &&
-            pair.reduce((sum, word) => sum + word.width, 0) * wider < room;
+          const wordsBeside = (word?: (typeof words)[number]) =>
+            words.filter(({lines}) => lines.includes(word?.lines[0] ?? NaN)).length;
+          const fits = (one?: (typeof words)[number], next?: (typeof words)[number]) =>
+            one !== undefined && next !== undefined && (one.width + next.width) * wider < room;
           return words
             .filter((word, index) => {
-              if (word.isCut) return word.width < room;
-              const wordsAt = (top?: number) => words.filter((other) => other.top === top).length;
-              const before = words[index - 1];
+              if (word.lines.length > 1) return word.width < room;
+              const canSpareOne = (other?: (typeof words)[number]) => wordsBeside(other) !== 2;
+              const [before, after] = [words[index - 1], words[index + 1]];
               return (
-                wordsAt(word.top) === 1 &&
-                (fits(word, words[index + 1]) || (wordsAt(before?.top) !== 2 && fits(before, word)))
+                wordsBeside(word) === 1 &&
+                ((after === undefined && canSpareOne(before) && fits(before, word)) ||
+                  (canSpareOne(after) && fits(word, after)))
               );
             })
             .map(({text}) => text);
         }, WIDER_SERIF);
-        expect(badly, `${template}, ${sample}, ${width}px`).toEqual([]);
+        bad.push(...badly.map((word) => `${template}, ${sample}, ${width}px: ${word}`));
       }
+  expect(bad).toEqual([]);
 });
 
 test('the sign-up code copies as six digits without a space', async ({page, openEmail}) => {
