@@ -1,20 +1,13 @@
-import type {BankConnection, DataCoverageAccount} from '@wisp/contracts';
+import type {BankConnection} from '@wisp/contracts';
 import type {Ref} from 'react';
 
 import {HoldRoom} from '@/components/core/hold-room';
 import {Total, TotalBone} from '@/components/core/total';
 import {useIsOutline} from '@/components/shared/use-outline';
-import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {FigureBesideReset, Reason} from '@/features/banking/components/figure-beside-reset';
 import {type Money, accountBalance} from '@/features/banking/utils/account-groups';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import {longestFigure} from '@/features/banking/utils/reading-days';
-import {
-  type ScopeNotes,
-  heldBackNote,
-  reachableNotes,
-  shownNotes,
-} from '@/features/banking/utils/scope-notes';
 import {useLocalDate} from '@/hooks/use-local-date';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {longestOf, smallCents} from '@/utils/figure-text';
@@ -24,8 +17,6 @@ import {shownAccounts, whyNoTotal} from '../utils/missing-total';
 import {useBalanceOverTime} from './use-balance-over-time';
 
 const PART = 'total-balance';
-const HELD_BACK =
-  'min-h-control content-center font-text text-control wrap-anywhere text-ink-quiet';
 
 type TotalSectionProps = {
   connections: BankConnection[] | undefined;
@@ -34,7 +25,6 @@ type TotalSectionProps = {
   onRange: (range: BalanceRange) => void;
   pickedDay: PickedDay;
   figureRef?: Ref<HTMLDivElement>;
-  covered?: DataCoverageAccount[];
 };
 
 export function TotalSection({
@@ -44,15 +34,12 @@ export function TotalSection({
   onRange,
   pickedDay,
   figureRef,
-  covered = [],
 }: TotalSectionProps) {
   const today = useLocalDate();
   const isLoading = total === undefined;
   const isOutline = useIsOutline();
   const shown = shownAccounts(connections);
-  const names = useAccountNames();
   const {
-    scope,
     day,
     days,
     reading,
@@ -99,10 +86,6 @@ export function TotalSection({
       />
     );
   };
-  const heldBack = (notes: ScopeNotes | undefined) =>
-    notes && heldBackNote(notes, (id) => names.get(id) ?? 'An account', today);
-  const expected = heldBack(reachableNotes(covered, undefined, today)[0]);
-  const note = heldBack(scope && shownNotes(scope, null, undefined));
   return (
     <section
       aria-label='Total balance'
@@ -123,17 +106,6 @@ export function TotalSection({
       </div>
       {delta}
       {line}
-      <HoldRoom
-        room={[
-          expected && (
-            <p key='expected' className={HELD_BACK}>
-              {expected}
-            </p>
-          ),
-        ]}
-      >
-        {note && <p className={HELD_BACK}>{note}</p>}
-      </HoldRoom>
     </section>
   );
 }

@@ -118,7 +118,8 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - **Day:** at rest the figure is today's; a read point gives its own day and balance.
 - **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it; otherwise there is no sentence.
 - **Months** are the owner's, for the range and the points.
-- **An import that ends the total's line early** is named under the range buttons, in Trends' words (`heldBackNote`).
+- **An import that ends the total's line early** is named under the range buttons, in Trends' words (`HeldBackLine`), also in the details of an account that uses the shared answer.
+- **The link's room:** the link under a line keeps the room of the longest one in every range and view (`line-room.ts`). A month that doesn't start on the 1st can span two years.
 
 ## Settings
 

@@ -1,9 +1,4 @@
-import {
-  type BankAccountJoinCandidate,
-  type BankConnection,
-  type DataCoverageAccount,
-  UNKNOWN_BANK,
-} from '@wisp/contracts';
+import {type BankAccountJoinCandidate, type BankConnection, UNKNOWN_BANK} from '@wisp/contracts';
 import {CircleAlert, Clock, EyeOff, FileUp, RefreshCw} from 'lucide-react';
 import {
   type ComponentProps,
@@ -129,7 +124,6 @@ export function AccountsList({
   candidates,
   onReview,
   awaitsCoverage,
-  covered,
   line,
   totalRef,
 }: {
@@ -150,7 +144,6 @@ export function AccountsList({
   candidates: BankAccountJoinCandidate[];
   onReview: (connectionId: string) => void;
   awaitsCoverage: boolean;
-  covered?: DataCoverageAccount[];
   line: LineOfTotal;
   totalRef?: Ref<HTMLDivElement>;
 }) {
@@ -195,7 +188,6 @@ export function AccountsList({
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,
-    covered,
     ...line,
   };
   if (awaitsCoverage)

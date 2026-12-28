@@ -225,7 +225,6 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
                 connections={connections}
                 isPending={waits}
                 awaitsCoverage={awaitsCoverage}
-                covered={coverage?.accounts}
                 isError={isError}
                 error={query.error}
                 onRetry={() => query.refetch()}

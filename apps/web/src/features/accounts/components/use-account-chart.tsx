@@ -49,7 +49,10 @@ export function useAccountChart({
     account: {
       id: account.id,
       coveredThrough,
-      isAskedAlone: !account.isHidden && !(coveredThrough && isOutOfDate(coveredThrough, today)),
+      isAskedAlone:
+        !account.isHidden &&
+        coveredThrough !== null &&
+        !(coveredThrough && isOutOfDate(coveredThrough, today)),
     },
   });
   const figureOf = (cents: number | null) =>
