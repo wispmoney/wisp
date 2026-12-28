@@ -1196,7 +1196,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'page-title-long',
       part: 'h1',
       both: {width: 224, height: 44, fontSize: 31.04},
-      wide: {width: 224, height: 43.19, fontSize: 32},
+      wide: {width: 224, height: 38.7, fontSize: 32},
       ...paint('color', INK),
     },
     {

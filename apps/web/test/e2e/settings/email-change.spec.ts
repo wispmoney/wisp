@@ -13,7 +13,7 @@ import {
 import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {animationsSettled, boxOf} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -278,18 +278,19 @@ test.describe('Account Settings: Email change', () => {
       then: (route) => fulfillError(route, 500),
     });
     const unknown = form.getByText("Couldn't check if an email change is already waiting.");
-    let before: Awaited<ReturnType<typeof boxOf>>;
+    const places = async () => [await boxOf(newEmail), await boxOf(sendLink)];
+    let before: Awaited<ReturnType<typeof places>>;
     try {
       await page.goto('/settings/profile?form=change-email');
       await expect(newEmail).toBeVisible();
       await animationsSettled(form);
-      before = await boxOf(sendLink);
+      before = await places();
       await expect(unknown).toBeHidden();
     } finally {
       releaseCheck();
     }
     await expect(unknown).toBeVisible();
-    expect(layoutShifts(before, await boxOf(sendLink))).toEqual([]);
+    expect(await places()).toEqual(before);
     await expect(newEmail).toBeEmpty();
 
     await page.unroute('**/auth/change-email');

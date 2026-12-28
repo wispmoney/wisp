@@ -17,7 +17,7 @@ export function PageTitle({
 export function LongPageTitle({children}: {children: string}) {
   const {scale, copy} = useLineFit(children);
   return (
-    <h1 className={cn(TITLE, 'relative min-w-0 flex-1 wrap-anywhere')}>
+    <h1 className={`${TITLE} relative min-w-0 flex-1 wrap-anywhere`}>
       {copy}
       <span
         className={cn('tracking-(--text-title--letter-spacing)', scale < 1 && 'whitespace-nowrap')}
