@@ -1,5 +1,5 @@
 import {type BankAccountJoinCandidate, type BankConnection, UNKNOWN_BANK} from '@wisp/contracts';
-import {CircleAlert, Clock, EyeOff, FileUp, Landmark, RefreshCw} from 'lucide-react';
+import {CircleAlert, Clock, EyeOff, FileUp, RefreshCw} from 'lucide-react';
 import {
   type ComponentProps,
   type MouseEvent,
@@ -12,7 +12,7 @@ import {
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
 import {Bone, TextBone} from '@/components/shared/loading';
-import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
@@ -39,6 +39,7 @@ import {
   isFileConnection,
   isReauthorizationRequired,
 } from '@/features/banking/utils/bank-sync-status';
+import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -46,6 +47,8 @@ import {accountDetail} from '../utils/account-labels';
 import {TotalSection} from './account-charts';
 import {JoinReviewLine} from './account-join-dialog';
 import {BankLine, BankLineButton} from './bank-line';
+
+type LineOfTotal = Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange' | 'pickedDay'>;
 
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 const ATTENTION_ID = 'accounts-attention';
@@ -106,6 +109,9 @@ export function AccountsHeader({
 export function AccountsList({
   connections,
   isPending,
+  waitsForMessage,
+  recalculating,
+  isFailureNamed,
   isError,
   error,
   onRetry,
@@ -117,12 +123,14 @@ export function AccountsList({
   onImport,
   candidates,
   onReview,
-  empty,
   line,
   totalRef,
 }: {
   connections: BankConnection[];
   isPending: boolean;
+  waitsForMessage: boolean;
+  recalculating: boolean;
+  isFailureNamed: boolean;
   isError: boolean;
   error: unknown;
   onRetry: () => unknown;
@@ -134,8 +142,7 @@ export function AccountsList({
   onImport?: (event: MouseEvent<HTMLElement>) => void;
   candidates: BankAccountJoinCandidate[];
   onReview: (connectionId: string) => void;
-  empty: ReactNode;
-  line: Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange' | 'pickedDay'>;
+  line: LineOfTotal;
   totalRef?: Ref<HTMLDivElement>;
 }) {
   const [showHidden, setShowHidden] = useState(false);
@@ -149,19 +156,23 @@ export function AccountsList({
 
   if (isPending)
     return (
-      <div className='@container grid grid-cols-1'>
-        <TotalSection connections={undefined} total={undefined} {...line} />
+      <AccountsFrame
+        waitsForMessage={waitsForMessage}
+        connections={undefined}
+        total={undefined}
+        {...line}
+      >
         <AccountsSkeleton />
-      </div>
+      </AccountsFrame>
     );
   if (isError)
     return <LoadErrorState title="Couldn't load accounts" error={error} onRetry={onRetry} />;
 
   const {groups, total, hidden} = groupAccounts(connections, now, bankSync, {showHidden});
-  if (groups.length === 0 && hidden.length === 0) return empty;
   const synced = connections.filter((connection) => !isFileConnection(connection));
-  const allEnded =
+  const asksToReconnect =
     bankSync &&
+    !(isFailureNamed && synced.every(failedFirstFetch)) &&
     synced.length > 0 &&
     synced.every(
       (connection) => isReauthorizationRequired(connection) || !isConnectedBank(connection),
@@ -171,9 +182,14 @@ export function AccountsList({
   );
 
   return (
-    <div className='@container grid grid-cols-1' data-testid='accounts-overview'>
-      <TotalSection connections={connections} total={total} figureRef={totalRef} {...line} />
-      {allEnded && (
+    <AccountsFrame
+      sweeps={recalculating}
+      connections={connections}
+      total={recalculating ? (total ?? undefined) : total}
+      figureRef={totalRef}
+      {...line}
+    >
+      {asksToReconnect && (
         <Alert className='mt-6' data-testid='accounts-reconnect-all'>
           <Clock aria-hidden='true' />
           <AlertTitle>
@@ -220,7 +236,7 @@ export function AccountsList({
           </TextAction>
         )}
       </div>
-    </div>
+    </AccountsFrame>
   );
 }
 
@@ -446,6 +462,35 @@ function Balance({entry: {account, connection}}: {entry: AccountEntry}) {
   );
 }
 
+function AccountsFrame({
+  sweeps = false,
+  waitsForMessage = false,
+  children,
+  ...total
+}: ComponentProps<typeof TotalSection> & {
+  sweeps?: boolean;
+  waitsForMessage?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-sweeps={sweeps || undefined}
+      className={cn('@container grid grid-cols-1', waitsForMessage && 'only-bones')}
+    >
+      <TotalSection {...total} />
+      {children}
+    </div>
+  );
+}
+
+export function AccountsBones(line: LineOfTotal) {
+  return (
+    <AccountsFrame connections={undefined} total={undefined} {...line}>
+      <AccountsSkeleton />
+    </AccountsFrame>
+  );
+}
+
 function AccountsSkeleton() {
   return (
     <div
@@ -485,30 +530,5 @@ function AccountsSkeleton() {
         </ul>
       </div>
     </div>
-  );
-}
-
-export function AccountsEmpty({
-  importOn,
-  connectButton,
-  onImport,
-}: {
-  importOn: boolean;
-  connectButton: ReactNode;
-  onImport: (event: MouseEvent<HTMLElement>) => void;
-}) {
-  const description = importOn
-    ? 'Connect a bank to keep its accounts up to date, or import statement files.'
-    : 'Connect a bank to bring its accounts in.';
-  return (
-    <StateMessage icon={Landmark} title='No accounts yet' description={description}>
-      {connectButton}
-      {importOn && (
-        <Button variant='outline' onClick={onImport}>
-          <FileUp aria-hidden='true' />
-          Import a file
-        </Button>
-      )}
-    </StateMessage>
   );
 }

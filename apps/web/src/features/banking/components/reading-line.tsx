@@ -33,6 +33,7 @@ type ReadingLineProps = {
   read: ReadDay;
   pickedDay: PickedDay;
   isLoading: boolean;
+  loadingDates?: string[];
   roomFor?: ReadingDay[];
   currency: string | null;
   fallbackCurrency: string;
@@ -55,6 +56,7 @@ export function ReadingLine({
   read: {days, day, at, pointed, setPointed, isPicked, dayToPick},
   pickedDay,
   isLoading,
+  loadingDates,
   roomFor = NO_ROOM,
   currency,
   fallbackCurrency,
@@ -120,7 +122,14 @@ export function ReadingLine({
           }}
         />
       ) : (
-        <ChartRoom {...(isLoading ? {loadingIn: fallbackCurrency} : {children: words.noChart})} />
+        <ChartRoom
+          {...(isLoading
+            ? {
+                loadingIn: fallbackCurrency,
+                dates: loadingDates?.map((date) => ({key: date, label: nameOf(date)})),
+              }
+            : {children: words.noChart})}
+        />
       )}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>

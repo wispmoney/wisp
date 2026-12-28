@@ -26,6 +26,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Period and account choosers': ['report-scope'],
   'Report notes': ['report-scope'],
   Loading: ['loading'],
+  'Page before its data': ['outlines'],
   'Empty state': ['empty'],
   'Sheet and popover': ['layers'],
   'Layer that is already open': ['layers'],

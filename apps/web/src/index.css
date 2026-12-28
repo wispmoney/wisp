@@ -318,6 +318,7 @@
   --color-label-ground: color-mix(in srgb, var(--color-ink) 7%, var(--color-paper));
   --color-day-lit: color-mix(in srgb, var(--color-ink) 6%, var(--color-surface));
   --color-bone: color-mix(in srgb, var(--color-ink-quiet) 14%, var(--color-paper));
+  --color-outline: color-mix(in srgb, var(--color-ink-quiet) 28%, var(--color-paper));
   --color-spending: #c13360;
   --color-ribbon-hem: #54152f;
   --color-ribbon-back: #832149;
@@ -718,6 +719,7 @@
   --spacing-ring-gap: calc(var(--focus-width) + 3px);
   --spacing-touch: 44px;
   --spacing-hairline: 1px;
+  --spacing-outline: 1.5px;
   --spacing-sheet-header: 53px;
   --spacing-popover-header: 44px;
   --spacing-panel-header: 36px;
@@ -969,6 +971,7 @@
   --transition-duration-fade-out: 120ms;
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-breathe: breathe 1.6s ease-in-out infinite;
+  --animate-sweep: sweep 3.6s linear infinite;
   --animate-arrive: arrive var(--transition-duration-enter) var(--ease-settle) backwards;
 
   --icon-stroke: 1.85;
@@ -985,6 +988,15 @@
     from {
       opacity: 0;
       translate: 0 5px;
+    }
+  }
+
+  @keyframes sweep {
+    from {
+      background-position-x: 175vw;
+    }
+    to {
+      background-position-x: -75vw;
     }
   }
 
@@ -1549,6 +1561,120 @@
       linear-gradient(var(--color-bone) 0 0) center / calc(100% - var(--line)) var(--line);
     background-repeat: no-repeat;
     box-decoration-break: clone;
+  }
+  [data-outline='still'] & {
+    animation: none;
+    &::after {
+      background: linear-gradient(var(--color-outline) 0 0) left calc(100% - 0.28em) / 100%
+        var(--spacing-outline) no-repeat;
+    }
+  }
+  [data-sweeps] & {
+    animation: none;
+    &::after {
+      @apply sweeps;
+      mask:
+        radial-gradient(circle closest-side, #000 96%, transparent) left / var(--line) var(--line)
+          no-repeat,
+        radial-gradient(circle closest-side, #000 96%, transparent) right / var(--line) var(--line)
+          no-repeat,
+        linear-gradient(#000 0 0) center / calc(100% - var(--line)) var(--line) no-repeat;
+    }
+  }
+}
+
+@utility outline-page {
+  --color-ink: var(--color-ink-quiet);
+  --color-ink-soft: var(--color-ink-quiet);
+  --color-action: var(--color-ink-quiet);
+  --color-positive: var(--color-ink-quiet);
+  &
+    :is(
+      a,
+      button,
+      input,
+      [data-field],
+      [role='tablist'],
+      [role='group']:has(> [data-day]),
+      [role='radiogroup']
+    ):not(
+      li *,
+      [data-field] *,
+      [role='tablist'] *,
+      [role='group']:has(> [data-day]) *,
+      [role='radiogroup'] *
+    ) {
+    opacity: 0.5;
+  }
+}
+
+@utility outline-shape {
+  [data-outline='still'] & {
+    animation: none;
+    background: transparent;
+    box-shadow: inset 0 0 0 var(--spacing-outline) var(--color-outline);
+  }
+  [data-sweeps] & {
+    @apply sweeps;
+  }
+}
+
+@utility outline-word {
+  [data-outline='still'] & {
+    animation: none;
+    border-radius: 0;
+    background: linear-gradient(var(--color-outline) 0 0) bottom / 100% var(--spacing-outline)
+      no-repeat;
+  }
+  [data-sweeps] & {
+    @apply sweeps;
+  }
+}
+
+@keyframes fold-away {
+  from {
+    height: var(--folds-from);
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@utility folds-away {
+  overflow: hidden;
+  height: 0;
+  animation: fold-away var(--transition-duration-change) var(--ease-settle);
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+@utility only-bones {
+  visibility: hidden;
+  & :is(.outline-shape, .outline-word, .word-bone, [data-bone-row], [data-day]) {
+    visibility: visible;
+  }
+}
+
+@utility outline-axis {
+  [data-outline='still'] & {
+    --color-outline: transparent;
+  }
+}
+
+@utility sweeps {
+  animation: none;
+  background: var(--color-bone)
+    linear-gradient(
+      100deg,
+      transparent 35%,
+      color-mix(in srgb, var(--color-paper) 72%, transparent) 50%,
+      transparent 65%
+    )
+    175vw 0 / 250vw 100vh no-repeat fixed;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: var(--animate-sweep);
   }
 }
 

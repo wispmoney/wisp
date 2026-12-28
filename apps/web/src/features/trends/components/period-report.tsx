@@ -12,6 +12,7 @@ import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
 import {noTotal} from '@/features/banking/utils/missing-rates';
+import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
 import {type DataWords, noData, noPaceData} from '@/features/banking/utils/no-data';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
@@ -117,6 +118,7 @@ export function PeriodReport({
   const reporting = useReportingCurrency();
   const accepted = useFiguresAccepted();
   const connections = useGetAllBankConnections();
+  const isAwaited = awaitsTransactions(connections.bankConnections);
   const isVisitInTime = useIsInTime('visit');
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});
@@ -152,8 +154,8 @@ export function PeriodReport({
   const [waitsForTotal] = useState(!isRoomKnown);
   const isTogether = waitsForTotal && isVisitInTime && !(pace ?? totalFailure);
   const missing = spending
-    ? noData(spending, period, words)
-    : pace && noPaceData(pace, period, words);
+    ? noData(spending, period, {words, isAwaited})
+    : pace && noPaceData(pace, period, {words, isAwaited});
   const notesAbove = (
     <SpendingNotes
       part={PART}
@@ -233,6 +235,7 @@ function PeriodSpending(figures: ReadingProps) {
   return (
     <SpendingReading
       part={PART}
+      period={period}
       today={today}
       pace={pace}
       unscoped={notes.unscoped}

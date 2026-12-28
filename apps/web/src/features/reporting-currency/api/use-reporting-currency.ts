@@ -1,6 +1,6 @@
 import {queryOptions, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {ReportingCurrency} from '@wisp/contracts';
-import {useEffect} from 'react';
+import {useEffect, useState} from 'react';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
@@ -32,11 +32,23 @@ export function resetMoneyFigures(queryClient: ReturnType<typeof useQueryClient>
   return Promise.all(MONEY_QUERY_ROOTS.map((queryKey) => queryClient.resetQueries({queryKey})));
 }
 
-export function reportingCurrencyKnown({
-  isPending,
-  fetchStatus,
-}: Pick<ReturnType<typeof useReportingCurrency>, 'isPending' | 'fetchStatus'>) {
-  return !isPending || fetchStatus === 'paused';
+type CurrencyRead = Pick<
+  ReturnType<typeof useReportingCurrency>,
+  'isPending' | 'isFetched' | 'failureCount' | 'fetchStatus'
+>;
+
+const isSettled = ({isPending, isFetched, fetchStatus}: CurrencyRead) =>
+  !isPending || isFetched || fetchStatus === 'paused';
+
+export const reportingCurrencyKnown = (read: CurrencyRead) =>
+  isSettled(read) || read.failureCount > 0;
+
+export function useCurrencyAnswer() {
+  const query = useReportingCurrency();
+  const [wasKnown, setWasKnown] = useState(false);
+  const isCurrencyKnown = wasKnown || reportingCurrencyKnown(query);
+  if (isCurrencyKnown && !wasKnown) setWasKnown(true);
+  return {settings: query.data, isCurrencyKnown};
 }
 
 export function moneyFiguresReady(query: ReturnType<typeof useReportingCurrency>) {
@@ -79,9 +91,15 @@ export function useReportingCurrency() {
   return query;
 }
 
+export const asksForCurrency = ({
+  setupRequired,
+  currency,
+  currencyUnavailable,
+}: ReportingCurrency) => setupRequired && (currency === null || currencyUnavailable);
+
 export function useKnownCurrency() {
   const settings = useReportingCurrency();
-  return reportingCurrencyKnown(settings) ? settings.data : 'loading';
+  return isSettled(settings) ? settings.data : 'loading';
 }
 
 export function figuresCurrencyAccepted(

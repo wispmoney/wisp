@@ -37,6 +37,8 @@ const FIRST = {
 };
 export type SectionCounts = typeof FIRST;
 
+export const USUAL_COUNTS: SectionCounts = {...FIRST, accounts: 2};
+
 export type RoomKey = Extract<keyof SectionCounts, `${string}Room`>;
 
 const NO_ROOMS = Object.fromEntries(

@@ -1,3 +1,4 @@
+import {usePrefetchQuery} from '@tanstack/react-query';
 import {
   HeadContent,
   Outlet,
@@ -14,6 +15,7 @@ import {SettingsReturnFocus} from '@/components/shell/settings-return-focus';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
+import {reportingCurrencyQueryOptions} from '@/features/reporting-currency/api/use-reporting-currency';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
@@ -26,6 +28,11 @@ export const Route = createRootRouteWithContext<{
   head: appHead,
   beforeLoad: ({location}) => ({entry: location.state}),
 });
+
+function EarlyReads() {
+  usePrefetchQuery({...reportingCurrencyQueryOptions, meta: {background: true}});
+  return null;
+}
 
 function Root() {
   const {isAuthenticated, isEmailVerified} = Route.useRouteContext();
@@ -46,6 +53,7 @@ function Root() {
   return (
     <TooltipProvider delayDuration={0}>
       <HeadContent />
+      <EarlyReads />
       <AddDataProvider>
         {isAddingData ? (
           <AddDataDrop />

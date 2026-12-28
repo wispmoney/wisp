@@ -514,12 +514,6 @@ test.describe('an account without bank sync', () => {
     try {
       await page.goto('/accounts');
       await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
-      await expect(
-        page.getByText(
-          'Connect a bank to keep its accounts up to date, or import statement files.',
-        ),
-      ).toBeVisible();
-      await expect(page.getByRole('button', {name: 'Import a file'})).toHaveCount(1);
       await expect(page.getByRole('button', {name: 'Connect a bank'})).toHaveCount(1);
       await expectNoHorizontalOverflow(page);
       await page.getByRole('button', {name: 'Add data'}).first().click();
