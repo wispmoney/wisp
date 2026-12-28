@@ -2,7 +2,9 @@ import {Link} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
 import {type ReactNode, useMemo} from 'react';
 
+import {EmptyChart} from '@/components/charts/empty-chart';
 import type {ZeroLine} from '@/components/charts/value-scale';
+import type {EmptyWords} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
@@ -50,6 +52,7 @@ type PeriodReadingProps = {
   hasNoChart?: boolean;
   inFigurePlace?: (day: ReadingDay) => ReactNode;
   delta: (day: ReadingDay | undefined) => ReactNode;
+  nothing?: EmptyWords;
   children?: (day: ReadingDay | undefined) => ReactNode;
 };
 
@@ -84,6 +87,7 @@ export function PeriodReading({
   hasNoChart = false,
   inFigurePlace,
   delta,
+  nothing,
   children,
 }: PeriodReadingProps) {
   const linkFrom = useOpenerLinks(part);
@@ -100,7 +104,7 @@ export function PeriodReading({
     [currency, days, roomFor],
   );
 
-  const read = (
+  const head = (
     <>
       {above &&
         (isRoomKnown ? (
@@ -131,6 +135,22 @@ export function PeriodReading({
         onReset={pickedDay.reset}
       />
       {delta(day)}
+    </>
+  );
+  if (nothing)
+    return (
+      <EmptyChart
+        {...nothing}
+        room={head}
+        dates={daysBetween(period.start, period.end).map((date) => ({
+          key: date,
+          label: nameOf(date),
+        }))}
+      />
+    );
+  const read = (
+    <>
+      {head}
       <ReadingLine
         name={`${view}-chart`}
         part={part}

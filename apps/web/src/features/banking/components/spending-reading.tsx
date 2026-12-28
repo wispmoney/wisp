@@ -1,6 +1,7 @@
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
+import type {EmptyWords} from '@/components/core/empty-text';
 import type {PickedDay} from '@/hooks/use-picked-day';
 
 import type {Against} from '../utils/against';
@@ -33,6 +34,7 @@ type SpendingReadingProps = {
   figureRoom?: ReactNode;
   reasonRoom?: string[];
   lineRoom?: LineRoom;
+  nothing?: EmptyWords;
   children?: (day: ReadingDay | undefined) => ReactNode;
 };
 

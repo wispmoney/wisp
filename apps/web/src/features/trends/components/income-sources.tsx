@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {LoadingRows} from '@/components/shared/list-section';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
@@ -46,7 +47,7 @@ export function IncomeSources({
         <LoadingRows label='Loading who paid you' count={Math.min(remembered, ROWS_AT_ONCE)} />
       );
     if (!sources) return <BreakdownText>No data for {period.name} yet.</BreakdownText>;
-    if (count === 0) return <BreakdownText>No income in this period.</BreakdownText>;
+    if (count === 0) return <EmptyText title='No income in this period' />;
     const total = sharedTotal(sources.map(({cents}) => cents));
     const through = data.scope.through ?? period.end;
     return (

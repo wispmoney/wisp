@@ -5,7 +5,7 @@ import {awaitsTransactions} from '../../src/features/banking/utils/first-fetch';
 import {
   type PageFacts,
   type PageState,
-  outlineLookOf,
+  isMessageAlone,
   pageStateOf,
   withoutCurrency,
 } from '../../src/features/banking/utils/page-state';
@@ -193,12 +193,14 @@ describe('what a page shows, from what is read so far', () => {
     },
   );
 
-  test('an outline sweeps only while something is on its way', () => {
-    const lookIn = (facts: Partial<PageFacts>) => outlineLookOf(pageStateOf({...READ, ...facts}));
-    expect(lookIn({banks: [queued], hasData: false})).toBe('sweep');
-    expect(lookIn(RECALCULATING)).toBe('sweep');
-    expect(lookIn({banks: [silent], hasData: false})).toBe('still');
-    expect(lookIn({banks: [], hasData: false})).toBe('still');
-    expect(lookIn(ASKING)).toBe('still');
+  test('the message stands alone unless data is on its way or there is some', () => {
+    const isAlone = (facts: Partial<PageFacts>) => isMessageAlone(pageStateOf({...READ, ...facts}));
+    expect(isAlone({banks: [], hasData: false})).toBe(true);
+    expect(isAlone(ASKING)).toBe(true);
+    expect(isAlone({banks: [silent], hasData: false})).toBe(true);
+    expect(isAlone({banks: [queued], hasData: false})).toBe(false);
+    expect(isAlone({banks: [failed], hasData: false})).toBe(false);
+    expect(isAlone(RECALCULATING)).toBe(false);
+    expect(isAlone({})).toBe(false);
   });
 });

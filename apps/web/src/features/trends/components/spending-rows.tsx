@@ -6,6 +6,8 @@ import {
 } from '@wisp/contracts';
 import {type ReactNode, useEffect} from 'react';
 
+import {TextLink} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FittingText} from '@/components/core/fitting-text';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {SpendingCategoryMark} from '@/features/banking/components/spending-row';
@@ -34,7 +36,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-const NothingSpent = () => <BreakdownText>No spending in this period.</BreakdownText>;
+const NothingSpent = () => <EmptyText title='No spending in this period' />;
 
 const money = (cents: number, currency: string | null) => formatMoney(cents / 100, currency);
 
@@ -164,7 +166,23 @@ export function TagRows({
   }, [count]);
   if (tagged === null) return <BreakdownText>No data for {period.name} yet.</BreakdownText>;
   if (count === 0 && toCents(tagged) === 0)
-    return <BreakdownText>No tagged spending in this period.</BreakdownText>;
+    return (
+      <EmptyText
+        title='No tagged spending in this period'
+        detail='Open a transaction to tag it, or select several at once.'
+        step={
+          <TextLink
+            to='/transactions'
+            search={{
+              ...flowDrill('SPENDING', start, through ?? end),
+              ...chosenAccounts(byTag, accounts),
+            }}
+          >
+            Show transactions
+          </TextLink>
+        }
+      />
+    );
   const total = sharedTotal((spending?.categories ?? []).map((row) => toCents(row.spending)));
   const share = shareText(toCents(tagged) / total);
   return (

@@ -164,9 +164,9 @@ test.describe('What a page says before it has data', () => {
         await Promise.all(others);
         await page.clock.runFor(3_000);
         await nextFrames(page);
-        await expect(
-          main.getByText(/transactions arrive|No data for|no transactions yet/),
-        ).toHaveCount(0);
+        await expect(main.getByText(/transactions arrive|No data|No transactions yet/)).toHaveCount(
+          0,
+        );
         await expect(failure).toHaveCount(0);
       } finally {
         currency();
@@ -722,15 +722,4 @@ test('a long bank name and long account names stay inside a narrow page, also at
   await page.reload();
   await expect(main.getByRole('heading', {name: `from ${bankName}`})).toBeVisible();
   await expectNoHorizontalOverflow(page);
-});
-
-test('an empty Transactions shows its totals column to the eye alone', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await expect(page.getByRole('main').getByRole('heading', {name: NOTHING})).toBeVisible();
-  await expect(page.getByRole('complementary', {name: 'In this view'})).toHaveCount(0);
-  await expect(home(page).outline.first()).toBeVisible();
 });

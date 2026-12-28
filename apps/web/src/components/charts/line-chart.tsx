@@ -70,6 +70,10 @@ export function LineChart({
       .slice(run.from, run.to + 1)
       .map((point, offset) => ({index: run.from + offset, cents: value(point)}));
   const step = count === 0 ? 2 * PLOT_WIDTH : PLOT_WIDTH / Math.max(1, count - 1);
+  const edgeOf = (outside: number, last: number) => {
+    if (!points[outside]) return x(last) + (outside < last ? -step / 2 : step / 2);
+    return isKnown(points[outside]) ? x(outside) : (x(outside) + x(last)) / 2;
+  };
   const top = y(ticks[ticks.length - 1]);
   const bottom = y(ticks[0]);
   const carried = runsOf(points, ({carriedFrom}) => carriedFrom !== undefined);
@@ -119,8 +123,8 @@ export function LineChart({
           <rect
             key={from}
             data-chart-missing=''
-            x={Math.max(0, x(from) - step / 2)}
-            width={Math.min(PLOT_WIDTH, x(to) + step / 2) - Math.max(0, x(from) - step / 2)}
+            x={Math.max(0, edgeOf(from - 1, from))}
+            width={Math.min(PLOT_WIDTH, edgeOf(to + 1, to)) - Math.max(0, edgeOf(from - 1, from))}
             y={top}
             height={bottom - top}
             fill={`url(#${ids}-hatch)`}
@@ -150,6 +154,16 @@ export function LineChart({
                   fill={`url(#${ids}-bloom)`}
                   mask={`url(#${ids}-veil)`}
                 />
+                {isAlone && count > 1 && (
+                  <path
+                    d={`${line} h0.01`}
+                    fill='none'
+                    stroke='var(--color-paper)'
+                    strokeWidth='14'
+                    strokeLinecap='round'
+                    vectorEffect='non-scaling-stroke'
+                  />
+                )}
                 <path
                   d={isAlone ? `${line} h0.01` : line}
                   fill='none'

@@ -50,12 +50,8 @@ export function FirstFetchFailedMessage({
       aria-label={title}
       title={title}
       titleRef={waitingHeading}
-      detail={
-        <>
-          {advice}
-          {!isInAccounts && <span className='mt-1 block'>{openAccounts}</span>}
-        </>
-      }
+      detail={advice}
+      action={!isInAccounts && openAccounts}
     />
   );
 }

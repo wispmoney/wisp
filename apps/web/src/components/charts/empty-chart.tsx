@@ -1,0 +1,52 @@
+import type {ComponentProps, ReactNode} from 'react';
+
+import {EmptyText} from '@/components/core/empty-text';
+import {HoldRoom} from '@/components/core/hold-room';
+
+import {GridLines} from './plot-frame';
+import {type LabelledPoint, PointLabels} from './point-labels';
+import {PLOT_HEIGHT, PLOT_WIDTH, valueScale} from './value-scale';
+
+const FRAME = valueScale([0, 300_000], {zero: 'always'});
+
+function EmptyFrame({dates}: {dates?: LabelledPoint[]}) {
+  return (
+    <div aria-hidden data-testid='chart-room' className='mb-chart-after h-chart font-text'>
+      <div className='relative size-full'>
+        <svg
+          viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`}
+          preserveAspectRatio='none'
+          className='absolute inset-0 size-full overflow-visible'
+        >
+          <GridLines ticks={FRAME.ticks} y={FRAME.y} />
+        </svg>
+        {dates && <PointLabels points={dates} />}
+      </div>
+    </div>
+  );
+}
+
+type EmptyChartProps = Omit<ComponentProps<typeof EmptyText>, 'size'> & {
+  size?: ComponentProps<typeof EmptyText>['size'];
+  room?: ReactNode;
+  dates?: LabelledPoint[];
+};
+
+export function EmptyChart({room, dates, size = 'page', ...words}: EmptyChartProps) {
+  return (
+    <div>
+      <HoldRoom
+        room={[
+          room && (
+            <div inert key='room'>
+              {room}
+            </div>
+          ),
+        ]}
+      >
+        <EmptyText size={size} {...words} />
+      </HoldRoom>
+      <EmptyFrame dates={dates} />
+    </div>
+  );
+}

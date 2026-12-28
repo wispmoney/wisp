@@ -176,6 +176,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
       pickedDay={pickedDay}
       isRoomKnown={isRoomKnown}
       pageStep={7}
+      nothing={figures.nothing}
       linksOf={({date}) => flowLinks(view.flows, pace!, date, accounts)}
       words={{
         ...view.words,

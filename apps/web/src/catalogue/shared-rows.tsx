@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 'react';
 
+import {EmptyChart} from '@/components/charts/empty-chart';
 import {Button, ButtonLink, InlineAnchor, InlineLink, TextLink} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
@@ -1077,6 +1079,32 @@ function PageStates() {
           <BandMessage title='Your data is on its way'>
             {LONG_NAME} is sending your transactions. Home updates as soon as they arrive.
           </BandMessage>
+        </div>
+      </Specimen>
+      <Specimen state='A period without data'>
+        <div data-sample='empty-period'>
+          <EmptyChart
+            title='No data yet'
+            detail='Your data ends on 19 December 2026.'
+            step={<Button variant='text'>Show 14 – 20 Dec</Button>}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Words of an empty page and of an empty section'>
+        <div data-sample='empty-page'>
+          <EmptyText
+            size='page'
+            title='No data this far back'
+            detail='Your data starts on 11 December 2025.'
+          />
+        </div>
+        <div data-sample='empty-section'>
+          <EmptyText
+            size='section'
+            title='No tagged spending in this period'
+            detail='Open a transaction to tag it, or select several at once.'
+            step={<Button variant='text'>Show transactions</Button>}
+          />
         </div>
       </Specimen>
       <Specimen state='No matches'>

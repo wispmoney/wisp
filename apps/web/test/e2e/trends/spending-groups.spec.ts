@@ -706,7 +706,7 @@ for (const {by, read, section, shows} of [
     by: 'tag',
     read: '**/tags/spending?**',
     section: byTag,
-    shows: 'No tagged spending in this period.',
+    shows: 'No tagged spending in this period',
   },
 ])
   test(`spending by ${by} that fails to load says so and loads again on request`, async ({

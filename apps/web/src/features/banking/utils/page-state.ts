@@ -1,6 +1,5 @@
 import type {BankConnection, ReportingCurrency} from '@wisp/contracts';
 
-import type {OutlineLook} from '@/components/shared/use-outline';
 import type {Failure} from '@/hooks/use-held-failure';
 
 import {failedFirstFetch, hasNoData, isArriving, isOnFirstFetch} from './first-fetch';
@@ -60,9 +59,5 @@ export function pageStateOf(facts: PageFacts): PageState {
 export const withoutCurrency = (state: PageState) =>
   'otherwise' in state ? state.otherwise : state;
 
-export const outlineLookOf = (state: PageState): OutlineLook =>
-  state.is === 'unread' ||
-  state.is === 'recalculating' ||
-  (state.is === 'firstFetch' && !state.isLate)
-    ? 'sweep'
-    : 'still';
+export const isMessageAlone = (state: PageState) =>
+  state.is === 'nothing' || state.is === 'asking' || (state.is === 'firstFetch' && state.isLate);

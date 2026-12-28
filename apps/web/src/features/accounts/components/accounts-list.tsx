@@ -110,6 +110,7 @@ export function AccountsList({
   connections,
   isPending,
   waitsForMessage,
+  isAsking,
   recalculating,
   failure,
   isError,
@@ -130,6 +131,7 @@ export function AccountsList({
   connections: BankConnection[];
   isPending: boolean;
   waitsForMessage: boolean;
+  isAsking: boolean;
   recalculating: boolean;
   failure: ReactNode;
   isError: boolean;
@@ -185,6 +187,7 @@ export function AccountsList({
 
   const frame = {
     sweeps: recalculating,
+    hasTotal: !isAsking || total !== null,
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,
@@ -476,11 +479,13 @@ function Balance({entry: {account, connection}}: {entry: AccountEntry}) {
 function AccountsFrame({
   sweeps = false,
   waitsForMessage = false,
+  hasTotal = true,
   children,
   ...total
 }: ComponentProps<typeof TotalSection> & {
   sweeps?: boolean;
   waitsForMessage?: boolean;
+  hasTotal?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -488,7 +493,7 @@ function AccountsFrame({
       data-sweeps={sweeps || undefined}
       className={cn('@container grid grid-cols-1', waitsForMessage && 'only-bones')}
     >
-      <TotalSection {...total} />
+      {hasTotal && <TotalSection {...total} />}
       {children}
     </div>
   );

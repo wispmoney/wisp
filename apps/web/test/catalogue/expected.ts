@@ -1006,7 +1006,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Message in a page': [
     {
       sample: 'page-message',
-      both: {paddingLeft: 0, paddingTop: 8, columnGap: 10},
+      both: {paddingLeft: 0, paddingTop: 16, columnGap: 10, borderTopWidth: 0},
       ...paint('backgroundColor', TRANSPARENT),
     },
     {
@@ -1024,6 +1024,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {sample: 'page-message-action', part: 'button', ...paint('color', ACTION)},
+    {
+      sample: 'page-message-action',
+      both: {paddingLeft: 14, paddingTop: 14, paddingBottom: 14, borderRadius: '16px'},
+      wide: {borderRadius: '12px'},
+      ...paint('backgroundColor', TRANSPARENT),
+    },
+    {
+      sample: 'page-message-closable',
+      both: {paddingLeft: 14, paddingTop: 14, paddingRight: 52},
+      wide: {paddingRight: 44},
+    },
+    {
+      sample: 'message-line',
+      both: {paddingLeft: 14, paddingTop: 14, fontSize: 13.44},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'message-warning', both: {paddingLeft: 14}, ...paint('borderTopColor', RULE)},
+    {sample: 'message-failure', both: {paddingLeft: 14}, ...paint('borderTopColor', RULE)},
     {sample: 'page-message-failure', part: 'h3', ...paint('color', COLOURS.negative)},
     {sample: 'page-message-failure', part: 'svg', ...paint('color', COLOURS.negative)},
     {sample: 'page-message-warning', part: 'h3', ...paint('color', ATTENTION)},
@@ -1484,14 +1502,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Page before its data': [
-    {sample: 'outline-still', part: '[data-outline] h3', ...paint('color', INK_QUIET)},
-    {
-      sample: 'outline-still',
-      part: '[data-bone-row] .size-mark',
-      both: {width: 39, height: 39},
-      wide: {width: 32, height: 32},
-      ...paint('backgroundColor', TRANSPARENT),
-    },
+    {sample: 'message-alone', part: 'section', ...paint('color', INK)},
     {
       sample: 'outline-sweep',
       part: '[data-bone-row] .size-mark',
@@ -1599,6 +1610,26 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'page-message',
       part: 'p',
       both: {fontFamily: GEIST, fontSize: 14.4},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'empty-page',
+      part: 'p:first-child',
+      both: {fontFamily: NEWSREADER, fontSize: 22.8},
+      wide: {fontSize: 24.8},
+      ...paint('color', INK),
+    },
+    {sample: 'empty-page', part: 'p + p', both: {fontSize: 14.4}, ...paint('color', INK_QUIET)},
+    {
+      sample: 'empty-section',
+      part: 'p:first-child',
+      both: {fontFamily: GEIST, fontSize: 14.4},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'empty-section',
+      part: 'p + p',
+      both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},

@@ -2,6 +2,7 @@ import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
 import {type ReactNode, useState} from 'react';
 import {createPortal} from 'react-dom';
 
+import type {EmptyWords} from '@/components/core/empty-text';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {SideColumn} from '@/components/core/page-columns';
@@ -49,6 +50,7 @@ export type ReportFigures = {
   isTogether: boolean;
   isPeriodKnown: boolean;
   failure: Failure | undefined;
+  nothing: EmptyWords | undefined;
   compare: TrendsSearch['compare'];
   onCompare: (value: SpendingComparison) => void;
 };

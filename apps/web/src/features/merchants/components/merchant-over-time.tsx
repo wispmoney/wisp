@@ -3,12 +3,15 @@ import {useRef} from 'react';
 
 import {LoadingBars} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
+import {EmptyChart} from '@/components/charts/empty-chart';
 import {BarsTable, PeriodBars} from '@/components/charts/period-bars';
+import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Tabs, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 
 import type {MerchantPeriodsRead} from '../hooks/use-merchant-periods';
@@ -48,14 +51,27 @@ export function MerchantOverTime({
   const chart = useRef<HTMLDivElement>(null);
   const release = () => pick(null);
   usePinRelease(isPicked, chart, release);
+  const {lastCountedDate} = merchant;
   const instead = () => {
     if (failure)
       return <FailedLoad titleAs='h3' title="Couldn't load spending over time" failure={failure} />;
     if (!isEmpty) return undefined;
     return (
-      <p className='py-3 text-detail text-ink-quiet'>
-        Nothing in the last {count} {interval}s.
-      </p>
+      <EmptyChart
+        size='section'
+        title={`No payments in the last ${count} ${interval}s`}
+        detail={
+          lastCountedDate &&
+          `The last one was on ${formatBankTransactionCompactDate(lastCountedDate)}.`
+        }
+        step={
+          interval !== 'year' && (
+            <Button variant='text' onClick={() => change('year')}>
+              Show by year
+            </Button>
+          )
+        }
+      />
     );
   };
   return (

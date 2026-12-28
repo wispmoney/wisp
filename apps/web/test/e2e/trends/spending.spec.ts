@@ -426,8 +426,8 @@ test('a category’s page shows no total while the days its period counts are un
 
   failing = false;
   await main.getByRole('button', {name: 'Try again'}).click();
-  await expect(page.getByRole('region', {name: 'No data for October 2026 yet'})).toContainText(
-    'Your data ends on 20 September 2026.',
+  await expect(page.getByRole('region', {name: 'Spending'})).toContainText(
+    'No data yetYour data ends on 20 September 2026.',
   );
   await expect(categorySpent(page).amount).toHaveCount(0);
   await categoryPeriods(page).getByRole('tab', {name: '12 months'}).click();
@@ -541,8 +541,8 @@ test('when the owner’s month starts on another day, a category counts, draws a
 
 test('a period before the data says when the data starts', async ({page, bankData}) => {
   await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2024-11-01');
-  await expect(page.getByRole('region', {name: 'No data for November 2024'})).toContainText(
-    'Your data starts on 1 December 2024.',
+  await expect(page.getByRole('region', {name: 'Spent in November 2024'})).toContainText(
+    'No data this far backYour data starts on 1 December 2024.Show December 2024',
   );
   await expect(page.getByRole('button', {name: 'Previous month'})).toBeDisabled();
   await expect(byCategory(page)).toHaveCount(0);
@@ -624,7 +624,7 @@ test('spending that fails to load leaves the controls, merchants and tags, and T
   await groupBy(page, 'Merchant').click();
   await expect(byMerchant(page)).toContainText('Example Landlord');
   await groupBy(page, 'Tag').click();
-  await expect(byTag(page)).toContainText('No tagged spending in this period.');
+  await expect(byTag(page)).toContainText('No tagged spending in this period');
   await groupBy(page, 'Category').click();
   failing = false;
   await page.getByRole('button', {name: 'Try again'}).click();

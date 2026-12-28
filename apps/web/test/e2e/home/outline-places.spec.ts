@@ -1,7 +1,9 @@
 import type {Page} from '@playwright/test';
 
 import {HOME_NOW, standingOutHome} from '../../data/home-bank-data.data';
+import {worstConnections} from '../../data/home-worst-case.data';
 import {expect, test} from '../../fixtures';
+import {transformBankConnections} from '../../utils/api-mocks';
 import {expectLoaded, layoutShifts} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
@@ -72,19 +74,37 @@ const strengthsOf = (page: Page, parts: string) =>
 
 for (const [path, marks] of Object.entries(PAGES))
   for (const width of [390, 1440])
-    test(`at ${width}px, the outline of ${path} dims only its controls and has its parts where the loaded page has them`, async ({
+    test(`at ${width}px, the outline of ${path} while a new bank sends its transactions dims only its controls and has its parts where the loaded page has them`, async ({
       page,
       bankData,
     }) => {
       await page.setViewportSize({width, height: 900});
       await page.clock.setFixedTime(HOME_NOW);
+      let isArriving = true;
+      await transformBankConnections(page, (all) =>
+        isArriving
+          ? worstConnections()
+              .slice(-1)
+              .map((one) => ({
+                ...one,
+                lastSyncedAt: null,
+                lastSuccessfulSyncAt: null,
+                syncStatus: 'RUNNING',
+                bankAccounts: one.bankAccounts.map((account) => ({
+                  ...account,
+                  currentBalanceAmount: null,
+                })),
+              }))
+          : all,
+      );
       await page.goto(path);
-      await expect(page.locator('[data-outline=still]').first()).toBeVisible();
+      await expect(page.locator('[data-outline]').first()).toBeVisible();
       const outlined = await placesOf(page, marks);
       expect(Object.values(outlined)).not.toContain(null);
       expect(await strengthsOf(page, ':is(a, button, input):not(li *)')).toEqual([0.5]);
       expect(await strengthsOf(page, '.outline-shape, .word-bone')).not.toContain(0.5);
       await bankData(standingOutHome());
+      isArriving = false;
       await page.reload();
       await expect(page.locator('[data-outline]')).toHaveCount(0);
       await expectLoaded(page.getByRole('main'));

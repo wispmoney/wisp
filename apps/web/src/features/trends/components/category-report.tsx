@@ -2,12 +2,13 @@ import {useRouter} from '@tanstack/react-router';
 import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
 import {type ReactNode, useEffect, useState} from 'react';
 
+import {EmptyChart} from '@/components/charts/empty-chart';
+import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns, UnderTitleRow} from '@/components/core/page-columns';
 import {SidePlace} from '@/components/core/side-place';
 import {TabStrip, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
-import {BandMessage} from '@/components/shared/band-message';
 import {LoadingTogether} from '@/components/shared/list-section';
 import {usePageContent} from '@/components/shared/page-status';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
@@ -16,9 +17,9 @@ import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {categoryDrill} from '@/features/banking/utils/drill-links';
+import {emptyPeriod, wordsOf} from '@/features/banking/utils/empty-period';
 import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
-import {noData, noPaceData} from '@/features/banking/utils/no-data';
-import {type Calendar, shownPeriod} from '@/features/banking/utils/shown-period';
+import {type Calendar, periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {
@@ -146,12 +147,16 @@ export function CategoryReport({
   });
   usePageContent(months !== undefined);
 
-  const missingIn = (): ReturnType<typeof noData> => {
-    if (!pace || !months) return null;
-    if (period.opened) return noPaceData(pace, period.opened, {isAwaited});
-    return noData({...pace, through: months.scope.through}, period, {isAwaited});
-  };
-  const missing = missingIn();
+  const isPeriodKnown = period.opened ? pace?.spending !== null : months?.scope.through !== null;
+  const empty =
+    pace && months
+      ? emptyPeriod(
+          {...pace, isKnown: isPeriodKnown},
+          {...period, interval: period.opened?.interval ?? 'month'},
+          calendar,
+          {isAwaited},
+        )
+      : null;
   const {isTogether, names, reachable} = useWaitsForNotes({
     round,
     isRoomKnown,
@@ -191,7 +196,7 @@ export function CategoryReport({
   const strip = (
     <div className='pb-2'>
       <p className='min-h-link content-center font-text text-delta text-ink-quiet tabular-nums'>
-        {figures && through && !missing && datesShown(figures.from, through, period, today)}
+        {figures && through && !empty && datesShown(figures.from, through, period, today)}
       </p>
       {choices ? (
         <TabStrip
@@ -252,7 +257,21 @@ export function CategoryReport({
   const content = () => {
     if (isTogether)
       return <LoadingCategorySpending {...{period, calendar, currency}} isRoomKnown={false} />;
-    if (missing) return <BandMessage title={missing.title}>{missing.detail}</BandMessage>;
+    if (empty)
+      return (
+        <EmptyChart
+          {...wordsOf(empty, ({name, query}) => (
+            <TextLink
+              to='/trends/categories/$category'
+              params={{category}}
+              resetScroll={false}
+              search={{accounts, compare: search.compare, ...periodSearch(query)}}
+            >
+              Show {name}
+            </TextLink>
+          ))}
+        />
+      );
     if (failed) return <FailedLoad title="Couldn't load this category" failure={failed} />;
     if (!figures || !drill) return <LoadingCategorySpending {...{period, calendar, currency}} />;
     return (
@@ -266,7 +285,7 @@ export function CategoryReport({
     );
   };
 
-  const hasSide = !missing && !failed;
+  const hasSide = !empty && !failed;
   const isOpen = merchant !== undefined;
   return (
     <>

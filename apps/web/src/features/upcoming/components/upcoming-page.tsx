@@ -4,6 +4,7 @@ import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {StateBlock} from '@/components/core/state-block';
+import {LoneMessage} from '@/components/shared/lone-message';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
@@ -14,7 +15,7 @@ import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-se
 import {FirstFetchFailed} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {allSeries} from '@/features/banking/utils/hidden-series';
-import {outlineLookOf} from '@/features/banking/utils/page-state';
+import {isMessageAlone} from '@/features/banking/utils/page-state';
 import {
   moneyFiguresReady,
   useCurrencyAnswer,
@@ -53,22 +54,11 @@ export function UpcomingPage({search}: {search: RecurringSearch}) {
   );
 }
 
-const NOTHING_TO_SHOW = {onShow: () => undefined, awaited: () => []};
-
-function EmptySchedule({message}: {message: ReactNode}) {
+function MessageAlone({children}: {children: ReactNode}) {
   return (
-    <SchedulePage
-      {...NOTHING_TO_SHOW}
-      outline='still'
-      message={message}
-      schedule={undefined}
-      currency={null}
-      today={useLocalDate()}
-      search={{}}
-      title={{onAll: () => undefined, waits: true}}
-      rows={{openKey: null, onOpen: () => undefined}}
-      side={{ref: null, isOpen: false}}
-    />
+    <UpcomingFrame>
+      <LoneMessage>{children}</LoneMessage>
+    </UpcomingFrame>
   );
 }
 
@@ -76,8 +66,18 @@ function Gate(props: PageProps) {
   const reporting = useReportingCurrency();
   const currency = useCurrencyAnswer();
   const state = usePageState({...currency, hasData: undefined});
-  if (state.is === 'nothing') return <EmptySchedule message={<AddFirstData page='upcoming' />} />;
-  if (state.is === 'asking') return <EmptySchedule message={<ReportingCurrencySetup />} />;
+  if (state.is === 'nothing')
+    return (
+      <MessageAlone>
+        <AddFirstData page='upcoming' />
+      </MessageAlone>
+    );
+  if (state.is === 'asking')
+    return (
+      <MessageAlone>
+        <ReportingCurrencySetup />
+      </MessageAlone>
+    );
   const recalculating = state.is === 'recalculating';
   return (
     <Recurring
@@ -166,6 +166,12 @@ function Recurring({
         <FirstFetchFailed connections={state.connections} />
       </UpcomingFrame>
     );
+  if (state.is === 'firstFetch' && isMessageAlone(state))
+    return (
+      <MessageAlone>
+        <FirstFetchMessage connections={state.connections} />
+      </MessageAlone>
+    );
   if (isShown && !isFound && !isAwaited && !recalculating)
     return (
       <UpcomingFrame>
@@ -228,7 +234,7 @@ function Recurring({
     );
   return (
     <SchedulePage
-      outline={isAwaited ? outlineLookOf(state) : undefined}
+      isOutline={isAwaited}
       waitsForMessage={!currency.isCurrencyKnown}
       message={message()}
       recalculating={recalculating}

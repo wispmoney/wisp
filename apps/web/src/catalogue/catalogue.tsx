@@ -47,6 +47,7 @@ import {LayerHeader} from '@/components/core/layer';
 import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
+import {MessageFrame} from '@/components/core/message-frame';
 import {OpenMessage} from '@/components/core/open-message';
 import {
   PageColumns,
@@ -1443,12 +1444,48 @@ export function Catalogue() {
               action={<Button variant='text'>Install</Button>}
             />
           </Specimen>
+          <Specimen state='Can be closed'>
+            <OpenMessage
+              data-sample='page-message-closable'
+              icon={<Clock3 aria-hidden />}
+              title='12 transactions wait for a category'
+              detail='Until then they count as uncategorized.'
+              action={<Button variant='soft'>Show</Button>}
+              onClose={() => undefined}
+            />
+          </Specimen>
+          <Specimen state='Frames'>
+            <div className='flex flex-col gap-3'>
+              <MessageFrame
+                kind='info'
+                look='line'
+                data-sample='message-line'
+                aria-label='Main currency'
+                onClose={() => undefined}
+              >
+                <p>Totals are in EUR.</p>
+              </MessageFrame>
+              <MessageFrame
+                kind='warning'
+                look='row'
+                data-sample='message-warning'
+                aria-label='A warning'
+              >
+                <p>A warning about your money</p>
+              </MessageFrame>
+              <MessageFrame kind='failure' data-sample='message-failure' aria-label='A failure'>
+                <p>A failure at your bank</p>
+              </MessageFrame>
+            </div>
+          </Specimen>
           <Specimen state='Long text'>
             <OpenMessage
               kind='failure'
+              data-sample='page-message-long'
               title={LONG_NAME}
               detail={UNBROKEN}
               action={<Button variant='text'>Reconnect</Button>}
+              onClose={() => undefined}
             />
           </Specimen>
         </Specimens>

@@ -1,9 +1,9 @@
 import {type ReactNode, type Ref, useEffect, useState} from 'react';
 
+import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SidePlace} from '@/components/core/side-place';
 import {useWide} from '@/components/core/use-wide';
-import {BandMessage} from '@/components/shared/band-message';
 import {usePageContent} from '@/components/shared/page-status';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -11,12 +11,12 @@ import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
+import {emptyPeriod, wordsOf} from '@/features/banking/utils/empty-period';
 import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
 import {reportLineRoom} from '@/features/banking/utils/line-room';
 import {noTotal} from '@/features/banking/utils/missing-rates';
-import {type DataWords, noData, noPaceData} from '@/features/banking/utils/no-data';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
+import {type Calendar, type ShownPeriod, periodSearch} from '@/features/banking/utils/shown-period';
 import {
   reportingCurrencyKnown,
   useReportingCurrency,
@@ -56,7 +56,7 @@ const VIEWS: Record<
   NonNullable<TrendsSearch['view']> | 'spending',
   {
     region: string;
-    words?: DataWords;
+    appears?: string;
     reading: (figures: ReadingProps) => ReactNode;
     breakdown?: (props: BreakdownProps) => ReactNode;
   }
@@ -67,19 +67,19 @@ const VIEWS: Record<
   },
   income: {
     region: 'Income',
-    words: {noun: 'income', appears: 'Your income appears'},
+    appears: 'Your income appears',
     reading: (figures) => <FlowReading key='income' flow='income' {...figures} />,
     breakdown: (props) => <IncomeSources {...props} />,
   },
   'left-over': {
     region: 'Left over',
-    words: {noun: 'data', appears: 'What is left over appears'},
+    appears: 'What is left over appears',
     reading: (figures) => <FlowReading key='left-over' flow='left-over' {...figures} />,
     breakdown: (props) => <InAndOut {...props} />,
   },
   balance: {
     region: 'Balance',
-    words: {noun: 'balance', appears: 'Your balance appears'},
+    appears: 'Your balance appears',
     reading: (figures) => <BalanceReading {...figures} />,
     breakdown: (props) => <AccountBalances {...props} />,
   },
@@ -112,7 +112,7 @@ export function PeriodReport({
   const wide = useWide();
   const isMerchantOpen = !search.view && search.merchant !== undefined;
   const {accounts} = choice;
-  const {region, words, reading: readingOf, breakdown} = VIEWS[search.view ?? 'spending'];
+  const {region, appears, reading: readingOf, breakdown} = VIEWS[search.view ?? 'spending'];
   const round = JSON.stringify([choice, today]);
   const [remembered] = useState(trendsRows);
 
@@ -172,33 +172,34 @@ export function PeriodReport({
     },
   });
   const notes = {room: answered.room, ...fixed};
-  const notCovered = spending
-    ? noData(spending, period, {words, isAwaited})
-    : pace && noPaceData(pace, period, {words, isAwaited});
+  const read = spending ?? pace;
+  const isKnown = spending ? spending.through !== null : pace?.spending !== null;
+  const notCovered = read
+    ? emptyPeriod({...read, isKnown}, period, calendar, {isAwaited, appears})
+    : null;
   const isPeriodKnown = !isTogether || notCovered === null;
-  const missing = isTogether ? null : notCovered;
+  const empty = isTogether ? null : notCovered;
+  const nothing =
+    empty &&
+    wordsOf(empty, ({name, query}) => (
+      <TextLink
+        to='/trends'
+        resetScroll={false}
+        search={{...search, ...periodSearch(query), day: undefined}}
+      >
+        Show {name}
+      </TextLink>
+    ));
+  const mayHaveNotes = !failure && (!nothing || nothing.step !== undefined);
   const notesAbove = !isTogether && (
     <SpendingNotes
       part={PART}
-      counted={failure ? undefined : shown}
-      reachable={failure ? [] : reachable}
+      counted={mayHaveNotes ? shown : undefined}
+      reachable={mayHaveNotes ? reachable : []}
       chosen={accounts}
       names={notes.names}
     />
   );
-  if (missing)
-    return (
-      <>
-        {notesAbove}
-        <BandMessage title={missing.title}>{missing.detail}</BandMessage>
-        {wide && isMerchantOpen && (
-          <BreakdownPlace columns={columns} isTogether={false} count={0}>
-            <SidePlace list={undefined} panel={{ref: merchantRef, isOpen: true}} />
-          </BreakdownPlace>
-        )}
-      </>
-    );
-
   const figures: ReportFigures = {
     today,
     calendar,
@@ -213,9 +214,24 @@ export function PeriodReport({
     isTogether,
     isPeriodKnown,
     failure,
+    nothing: nothing ?? undefined,
     compare: search.compare,
     onCompare: (next) => onChange({compare: next === 'usual' ? undefined : next}),
   };
+  const merchantAlone = wide && isMerchantOpen && (
+    <BreakdownPlace columns={columns} isTogether={false} count={0}>
+      <SidePlace list={undefined} panel={{ref: merchantRef, isOpen: true}} />
+    </BreakdownPlace>
+  );
+  const rest = () =>
+    breakdown?.({figures, columns}) ?? (
+      <SpendingBreakdown
+        {...{figures, columns, room, search, isVisitInTime, categoriesFailure}}
+        spending={isPeriodKnown ? spending : undefined}
+        onGroup={(by) => onChange({by})}
+        merchantPanel={{ref: merchantRef, isOpen: isMerchantOpen}}
+      />
+    );
   return (
     <div className='flex flex-col gap-8'>
       <section
@@ -228,14 +244,7 @@ export function PeriodReport({
           {(pickedDay) => readingOf({...figures, pickedDay})}
         </PickedDayKeeper>
       </section>
-      {breakdown?.({figures, columns}) ?? (
-        <SpendingBreakdown
-          {...{figures, columns, room, search, isVisitInTime, categoriesFailure}}
-          spending={isPeriodKnown ? spending : undefined}
-          onGroup={(by) => onChange({by})}
-          merchantPanel={{ref: merchantRef, isOpen: isMerchantOpen}}
-        />
-      )}
+      {nothing ? merchantAlone : rest()}
     </div>
   );
 }
@@ -264,6 +273,7 @@ function PeriodSpending(figures: ReadingProps) {
       pickedDay={pickedDay}
       isRoomKnown={figures.isRoomKnown}
       noData={`No data for ${period.name} yet`}
+      nothing={figures.nothing}
       lineRoom={reportLineRoom(figures.calendar)}
       against={flowAgainst(figures)}
       figureRoom={<LeftOverRoom {...figures} />}

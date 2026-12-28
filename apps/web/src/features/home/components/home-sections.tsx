@@ -1,6 +1,7 @@
 import type {BankConnection} from '@wisp/contracts';
 import {type ComponentProps, type ReactNode, useEffect, useState} from 'react';
 
+import {TextLink} from '@/components/core/button';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {usePageContent} from '@/components/shared/page-status';
@@ -9,9 +10,9 @@ import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-se
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {periodDrill} from '@/features/banking/utils/drill-links';
+import {wordsOf} from '@/features/banking/utils/empty-period';
 import {hiddenKeys} from '@/features/banking/utils/hidden-series';
-import {noPaceData} from '@/features/banking/utils/no-data';
-import {shownPeriod} from '@/features/banking/utils/shown-period';
+import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {
   useFiguresCurrencyAccepted,
@@ -28,6 +29,7 @@ import type {FirstHome} from '@/utils/first-home';
 
 import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
+import {useEmptyHomePeriod} from '../hooks/use-empty-home-period';
 import {useFirstQuestion} from '../hooks/use-first-question';
 import {useFirstVisit} from '../hooks/use-first-visit';
 import type {HomePeriod} from '../hooks/use-home-period';
@@ -159,7 +161,17 @@ export function HomeSections({
   });
   const spendingFailure = recalculating ? undefined : heldFailure;
 
-  const missing = (pace && noPaceData(pace, period, {isAwaited})) ?? undefined;
+  const empty = useEmptyHomePeriod(
+    {pace, period, isAsked, accounts, isAwaited, isOff: recalculating},
+    calendar,
+  );
+  const nothing =
+    empty &&
+    wordsOf(empty, ({name, query}) => (
+      <TextLink to='/' resetScroll={false} search={{accounts, ...periodSearch(query)}}>
+        Show {name}
+      </TextLink>
+    ));
   const pickedDay = usePickedDay(search.day, keptWith(period));
   const inPeriod = pace && periodDays(pace, today);
   const counted = (inPeriod && countedDays(inPeriod, pickedDay.day)) ?? undefined;
@@ -299,7 +311,7 @@ export function HomeSections({
   const content: Record<HomeSectionKey, ReactNode> = {
     categories: pace && (
       <>
-        {inPeriod && counted && !missing ? (
+        {inPeriod && counted && !empty ? (
           <ByCategory
             pace={pace}
             period={period}
@@ -313,7 +325,7 @@ export function HomeSections({
         ) : (
           <HomeSection part='categories' note={rangeRoom}>
             <RememberedRoom as={`${view.categories}Room`} isRemembered={hasData} height={usualRoom}>
-              <SectionNote>{missing?.detail ?? 'No spending in this period.'}</SectionNote>
+              <SectionNote>{'No spending in this period.'}</SectionNote>
             </RememberedRoom>
           </HomeSection>
         )}
@@ -335,7 +347,7 @@ export function HomeSections({
         roomFor={periodRows ?? 0}
         remembersAs={view.latest}
         isRemembered={hasData}
-        nothing={missing?.detail ?? 'No transactions in this period.'}
+        nothing={'No transactions in this period.'}
       />
     ),
   };
@@ -401,6 +413,8 @@ export function HomeSections({
     loaded[key] === undefined
       ? Boolean(failures[key])
       : key === 'needs' && remindersFailure !== undefined;
+  const isGone = (key: HomeSectionKey) =>
+    empty !== null && (key === 'categories' || (key === 'latest' && !listed?.transactions.length));
   const columnOf = (keys: HomeSectionKey[]) => {
     const isShown = (key: HomeSectionKey) => firstVisit.isOpen(key) || firstVisit.isPlaced(key);
     const grey = keys.filter((key) => !isShown(key) && rowsLoading[key] > 0);
@@ -412,6 +426,7 @@ export function HomeSections({
             isLoading={loaded[key] === undefined && !saysFailed(key)}
             remembersAs={key === 'standsOut' ? 'standsOutSectionRoom' : undefined}
             isRemembered={hasData}
+            isGone={isGone(key)}
             isKept={FOLLOWS_PERIOD.includes(key) || loaded[key] === undefined || saysFailed(key)}
           >
             {sectionOf(key)}
@@ -447,7 +462,7 @@ export function HomeSections({
               search={search}
               pace={pace}
               firstDate={reading.data?.firstDate ?? undefined}
-              missing={missing}
+              nothing={nothing ?? undefined}
               remembersAs={view}
               rooms={isRoomKnown ? {} : {notes: counts[view.notes], delta: counts[view.delta]}}
               periodDays={inPeriod}

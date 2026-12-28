@@ -2,9 +2,12 @@ import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useRouter} from '@tanstack/react-router';
 import {useEffect, useMemo, useRef, useState} from 'react';
 
+import {PageFrame} from '@/components/core/page-columns';
+import {PageTitle} from '@/components/core/page-title';
 import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadingBar} from '@/components/shared/loading-bar';
+import {LoneMessage} from '@/components/shared/lone-message';
 import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
 import {usePageContent} from '@/components/shared/page-status';
@@ -24,7 +27,7 @@ import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import {isConnectedBank, isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {failedFirstFetch, isArriving} from '@/features/banking/utils/first-fetch';
-import {outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
+import {isMessageAlone, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {
   asksForCurrency,
@@ -149,15 +152,17 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
   const failed = connections.filter((one) => isConnectedBank(one) && failedFirstFetch(one));
   const isFailureNamed =
     failed.length > 0 && ['data', 'bankFailed'].includes(withoutCurrency(state).is);
-  const isOutline = isFirstFetch || (isBlank && !waits);
-  usePageContent(isRead && !waits && !isOutline && !recalculating);
+  const isAlone = !waits && (isFirstFetch ? isMessageAlone(state) : isBlank);
+  const isOutline = isFirstFetch && !isAlone;
+  const isAsking = Boolean(currency.settings && asksForCurrency(currency.settings));
+  usePageContent(isRead && !waits && !isAlone && !isOutline && !recalculating);
   const failure = isFailureNamed && <FirstFetchFailedMessage connections={failed} isInAccounts />;
   const message = () => {
     if (waits) return undefined;
     if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
     if (isBlank) return isFailureNamed ? failure : <AddFirstData page='accounts' />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
-    if (currency.settings && asksForCurrency(currency.settings)) return <ReportingCurrencySetup />;
+    if (isAsking) return <ReportingCurrencySetup />;
     return currencyNote && <CurrencyNote {...currencyNote} />;
   };
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
@@ -201,6 +206,14 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
     onClose: closeAccount,
   };
 
+  if (isAlone)
+    return (
+      <PageFrame className='mb-6'>
+        <PageTitle>Accounts</PageTitle>
+        <LoneMessage>{message()}</LoneMessage>
+      </PageFrame>
+    );
+
   return (
     <>
       <LoadingBar isPending={isPending} />
@@ -214,12 +227,13 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
           <div className='mt-4 grid grid-cols-1'>
             <MessagePlace className='pb-8'>{message()}</MessagePlace>
             {isOutline ? (
-              <Outline look={outlineLookOf(state)}>
+              <Outline>
                 <AccountsBones {...line} />
               </Outline>
             ) : (
               <AccountsList
                 waitsForMessage={!currency.isCurrencyKnown}
+                isAsking={isAsking}
                 recalculating={recalculating}
                 failure={failure}
                 connections={connections}

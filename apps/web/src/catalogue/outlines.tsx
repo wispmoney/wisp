@@ -1,9 +1,11 @@
 import {ChartRoom} from '@/components/charts/plot-frame';
 import {Button} from '@/components/core/button';
 import {MarkBone} from '@/components/core/mark';
+import {PageTitle} from '@/components/core/page-title';
 import {TotalBone} from '@/components/core/total';
 import {BandMessage} from '@/components/shared/band-message';
 import {GroupBones} from '@/components/shared/group-bones';
+import {LoneMessage} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
 import {WaitingMessage, WaitingPage} from '@/components/shared/waiting-message';
 import {ReportNotes} from '@/features/banking/components/report-notes';
@@ -35,17 +37,19 @@ export function Outlines() {
     <Chapter id='outlines' title='A page before its data'>
       <Specimens>
         <Specimen state='Nothing yet'>
-          <div data-sample='outline-still' className='flex flex-col gap-8'>
-            <BandMessage
-              title='No data yet'
-              after={<Button width='content'>Add a statement</Button>}
-            >
-              Add a statement file from your bank.
-            </BandMessage>
-            <Outline look='still'>
-              <ExamplePage />
-            </Outline>
-          </div>
+          <WaitingPage name='Example'>
+            <div data-sample='message-alone'>
+              <PageTitle as='h2'>Example</PageTitle>
+              <LoneMessage>
+                <BandMessage
+                  title='No data yet'
+                  after={<Button width='content'>Add a statement</Button>}
+                >
+                  Add a statement file from your bank.
+                </BandMessage>
+              </LoneMessage>
+            </div>
+          </WaitingPage>
         </Specimen>
         <Specimen state='On its way'>
           <WaitingPage name='Example'>
@@ -53,7 +57,7 @@ export function Outlines() {
               <WaitingMessage title='Example Bank is sending your transactions'>
                 This page updates as soon as they arrive, usually within a few minutes.
               </WaitingMessage>
-              <Outline look='sweep'>
+              <Outline>
                 <ExamplePage />
               </Outline>
             </div>
