@@ -416,6 +416,17 @@ describe('What a removed bank leaves on an account that is kept', () => {
 			expected: {'2020-06-15': '850.00', '2020-09-29': '900.00', '2020-09-30': '920.00'},
 		},
 		{
+			name: 'statement whose last payment is earlier',
+			file: camt053([
+				statementOf({
+					opens: ['2020-09-10', '900.00'],
+					closes: ['2020-09-30', '915.00'],
+					rows: [['2020-09-20', '15.00']],
+				}),
+			]),
+			expected: {'2020-06-15': '850.00', '2020-09-15': '900.00', '2020-09-30': '915.00'},
+		},
+		{
 			name: 'CSV file with its own balance',
 			file: rabobankCsv('2020-09-30', '+20,00', '+910,00'),
 			expected: {'2020-06-15': null, '2020-09-29': '880.00', '2020-09-30': '910.00'},
