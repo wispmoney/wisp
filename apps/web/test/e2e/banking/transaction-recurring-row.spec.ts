@@ -24,7 +24,7 @@ const BILL = 'Example Subscription';
 const ONE_OFF = 'Example Bookshop';
 const RECURRING = '**/bank-transactions/*/recurring?**';
 const RHYTHM = 'Recurring paymentMonthly · Next expected 29 Nov 2026';
-const FAILED = "Couldn't load recurring details.";
+const FAILED = "Couldn't load this recurring payment.";
 
 async function readRecurring(page: Page) {
   const answer = await page.request.get(`${API_URL}/recurring-series?asOf=2026-11-02`);
@@ -62,9 +62,9 @@ const loadingRow = (page: Page) =>
   transactionDetails(page).root.getByRole('status', {name: 'Loading recurring payment'});
 
 async function places(page: Page) {
-  const {root, merchantHistory, bankDetails} = transactionDetails(page);
+  const {root, merchant, bankDetails} = transactionDetails(page);
   await animationsSettled(root);
-  return Promise.all([root, merchantHistory, bankDetails].map(boxOf));
+  return Promise.all([root, merchant, bankDetails].map(boxOf));
 }
 
 for (const {at, viewport, atText} of [
@@ -88,7 +88,7 @@ for (const {at, viewport, atText} of [
           await transactionRow(page, BILL).open.click();
           await expect(loadingRow(page)).toHaveText('Recurring payment');
           await expect(details.series).toHaveCount(0);
-          await expect(details.merchantHistory).toContainText('5 transactions');
+          await expect(details.merchant).toContainText('5 transactions');
           const loading = await places(page);
           const focused = await page.evaluateHandle(() => document.activeElement);
           release();
@@ -114,7 +114,7 @@ for (const {at, viewport, atText} of [
         await rateLimited(page, RECURRING, {times: 1});
         await transactionRow(page, BILL).open.click();
         await expect(details.root.getByRole('alert')).toHaveText(FAILED);
-        await expect(details.merchantHistory).toContainText('5 transactions');
+        await expect(details.merchant).toContainText('5 transactions');
         const failed = await places(page);
         const release = await holdRequests(page, RECURRING);
         try {
@@ -141,7 +141,7 @@ test('a transaction without a recurring payment keeps no room for one, whether t
   const release = await holdRequests(page, RECURRING, {times: 1});
   try {
     await transactionRow(page, ONE_OFF).open.click();
-    await expect(details.merchantHistory).toContainText('1 transaction');
+    await expect(details.merchant).toContainText('1 transaction');
     await expect.poll(() => release.held.length).toBe(1);
     await expect(details.root.getByText('Recurring payment')).toHaveCount(0);
     const awaited = await places(page);
@@ -155,7 +155,7 @@ test('a transaction without a recurring payment keeps no room for one, whether t
   }
   await rateLimited(page, RECURRING);
   await page.reload();
-  await expect(details.merchantHistory).toContainText('1 transaction');
+  await expect(details.merchant).toContainText('1 transaction');
   await expect(details.root.getByText(/recurring/i)).toHaveCount(0);
 });
 
@@ -206,7 +206,7 @@ test('offline, a listed recurring payment names what is missing in its row, and 
   const details = transactionDetails(page);
   await context.setOffline(true);
   await transactionRow(page, BILL).open.click();
-  await expect(details.root.getByRole('alert')).toContainText(FAILED);
+  await expect(details.root.getByRole('alert').filter({hasText: FAILED})).toBeVisible();
   await expect(loadingRow(page)).toHaveCount(0);
   await context.setOffline(false);
   await expect(details.series).toHaveText(RHYTHM);

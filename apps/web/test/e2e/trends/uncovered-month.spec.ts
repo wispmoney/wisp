@@ -3,10 +3,9 @@ import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowRows, startingOn} from '../../data/home-bank-data.data';
 import {payments} from '../../data/recurring-bank-data.data';
-import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
+import {expect, merchantDetails, test, transactionDetails} from '../../fixtures';
 import {staggerHome} from '../../utils/api-mocks';
 import {expectLoaded, setTextSize} from '../../utils/layout';
-import {openedPaymentPath} from '../../utils/payment-details';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 
 const marketPayment = (bookingDate: string, amount: string): TestBankTransactionInput => ({
@@ -60,20 +59,8 @@ test('a month no account covers says its days are missing, and the merchant’s 
     'These days are missingYour bank or files gave Wisp no data for them.',
   );
 
-  await page.goto(
-    await openedPaymentPath(
-      page,
-      bankAccounts[0].transactionIds[0],
-      bankAccounts[1].transactionIds[3],
-      '2026-10-01',
-    ),
-  );
-  const details = paymentDetails(page);
-  await expect(monthCells(details.months, /^July 2026/)).toHaveText([
-    'July 2026',
-    '—',
-    '0 payments',
-  ]);
+  await page.goto(`/transactions?transactionId=${bankAccounts[1].transactionIds[3]}`);
+  const details = transactionDetails(page);
   await details.merchant.click();
   const merchant = merchantDetails(details.root);
   await merchant.chart.press('End');

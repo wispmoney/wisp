@@ -1,6 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
+import type {BankTransactionRecurring} from '@wisp/contracts';
 
-import {expect} from '../fixtures';
+import {API_URL, expect} from '../fixtures';
 import {animationsSettled, isInScroller, placeSettled} from './layout';
 
 export const row = (scope: Page | Locator, name: string) =>
@@ -117,4 +118,17 @@ export async function expectPropertiesOnOneLine(page: Page) {
       {lines: 1, cut: false},
     ]);
   }
+}
+
+export async function openedPaymentPath(
+  page: Page,
+  seriesPaymentId: string,
+  transactionId: string,
+  asOf: string,
+) {
+  const response = await page.request.get(
+    `${API_URL}/bank-transactions/${seriesPaymentId}/recurring?asOf=${asOf}`,
+  );
+  const {key} = (await response.json()) as BankTransactionRecurring;
+  return `/upcoming?series=${key}&payment=${transactionId}`;
 }

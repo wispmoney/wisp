@@ -9,6 +9,7 @@ import {format, parseISO} from 'date-fns';
 import {datedRangeLabel, dayLabel, daysAfter} from '@/utils/day-labels';
 
 import type {PeriodSearch} from '../types/report-search';
+import {monthName} from './owner-months';
 import {type DayRange, neighbour, periodAround, rangeProblem} from './report-period';
 
 export type ShownPeriod = {
@@ -82,9 +83,6 @@ export function phoneName(period: ShownPeriod) {
   return `${format(parseISO(start), from)} – ${format(parseISO(end), to)}`;
 }
 
-export const shortestName = (period: ShownPeriod) =>
-  isCalendarMonth(period) ? shortName(period) : format(parseISO(period.start), 'd MMM yyyy');
-
 function comparisonsOf({interval}: ShownPeriod): readonly SpendingComparison[] {
   if (interval === 'custom') return ['previous'];
   return SPENDING_COMPARISONS.filter(
@@ -152,4 +150,9 @@ export function longestNames(
 ) {
   if (isCalendarMonth(period)) return monthNames(period, nameOf, today);
   return isCalendarYear(period) ? ['2000'] : [`${LONGEST_RANGE_IN_A_YEAR} 2026`];
+}
+
+export function datedInSentence(period: ShownPeriod, today: string) {
+  if (isCalendarMonth(period)) return ` in ${monthName(period.start, today)}`;
+  return isCalendarYear(period) ? ` in ${period.name}` : `, ${period.name}`;
 }

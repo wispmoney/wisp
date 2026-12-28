@@ -117,7 +117,13 @@ function Recurring({
       change(key ? {series: key} : {series: undefined, payment: undefined}),
     [change],
   );
-  const opened = useOpenSeries({all, settled: isSettled, asked: search.series, onMoved});
+  const opened = useOpenSeries({
+    all,
+    settled: isSettled,
+    asked: search.series,
+    holdsPayment: search.payment !== undefined,
+    onMoved,
+  });
 
   const accepted = useFiguresCurrencyAccepted();
   const areListsAccepted =
@@ -166,13 +172,13 @@ function Recurring({
         <FirstFetchFailed connections={state.connections} />
       </UpcomingFrame>
     );
-  if (state.is === 'firstFetch' && isMessageAlone(state))
+  if (!opened && isMessageAlone(state) && state.is === 'firstFetch')
     return (
       <MessageAlone>
         <FirstFetchMessage connections={state.connections} />
       </MessageAlone>
     );
-  if (isShown && !isFound && !isAwaited && !recalculating)
+  if (isShown && !isFound && !isAwaited && !recalculating && !opened)
     return (
       <UpcomingFrame>
         <StateBlock
@@ -218,7 +224,6 @@ function Recurring({
       onBack={address.backToAll}
       seriesOpener={address.seriesOpener}
       allOpener={address.allOpener}
-      returnFocus={address.returnFocus}
       paymentId={(!isSeriesUnread && search.payment) || null}
       onPayment={showPayment}
     />

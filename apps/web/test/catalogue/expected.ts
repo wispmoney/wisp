@@ -1561,6 +1561,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', BONE),
     },
     {
+      sample: 'bones-mark-cell',
+      part: 'span',
+      both: {width: 23, height: 23},
+      ...paint('backgroundColor', BONE),
+    },
+    {
       sample: 'bones-mark',
       part: 'span',
       both: {width: 53, height: 53},
@@ -3015,6 +3021,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontWeight: '535', textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },
+    {
+      sample: 'property-reason',
+      part: ':scope > span:last-child',
+      both: {fontSize: 12.8, textAlign: 'right', textDecorationLine: 'none'},
+      ...paint('color', INK_QUIET),
+    },
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
@@ -3285,7 +3297,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'link-inline-focus', ...FOCUS_INSIDE},
     {sample: 'link-inline-press', ...paint('backgroundColor', TINT)},
     {sample: 'row-link-long', both: {height: 143.03}, wide: {height: 102.36}},
-    {sample: 'row-ruled-loading', both: {height: 67.81}},
     {sample: 'row-ruled-line', both: {height: 67.81}},
     {sample: 'row-ruled-line-failed', both: {height: 67.81}},
     {sample: 'row-list', both: {height: 283.23}, wide: {height: 118.48}},
