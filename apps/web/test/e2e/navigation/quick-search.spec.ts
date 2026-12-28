@@ -17,7 +17,7 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
-import {readSavedData} from '../../utils/saved-data';
+import {flushPersistence} from '../../utils/saved-data';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -337,14 +337,11 @@ test('Escape closes quick search, returns focus and keeps the text nowhere', asy
   await button.click();
   await field.fill('bookshop');
   await expect(transactions.getByRole('link').first()).toBeVisible();
-  const foundAt = await page.evaluate(() => Date.now());
   await field.press('Escape');
   await expect(layer).toHaveCount(0);
   await expect(button).toBeFocused();
   expect(page.url()).not.toContain('bookshop');
-  await expect
-    .poll(async () => (await readSavedData(page))?.timestamp ?? 0)
-    .toBeGreaterThan(foundAt);
+  await flushPersistence(page);
   const stored = await page.evaluate(() =>
     JSON.stringify([{...localStorage}, {...sessionStorage}]),
   );
