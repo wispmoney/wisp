@@ -30,6 +30,11 @@ function firstFailure(findFailure: (history: SmallHistory) => string | undefined
 	return undefined;
 }
 
+function isDecidedByAnother({bank, olderBank, statements}: SmallHistory, last: SmallHistory['bank']): boolean {
+	const hasBooked = statements.length > 0 || Boolean(bank.booked ?? bank.before?.booked ?? olderBank?.booked);
+	return statements.some(({through}) => through >= last.through) || (last.booked === null && hasBooked);
+}
+
 describe('accountStretches, over generated small histories', () => {
 	it('changes no known balance when the bank is removed', () => {
 		const findChange = (history: SmallHistory) => {
@@ -43,7 +48,7 @@ describe('accountStretches, over generated small histories', () => {
 
 	it('moves a removed bank’s days at most once, to its own last balance, whatever comes that is not connected to them', () => {
 		const findMove = (history: SmallHistory) => {
-			const {bank, statements} = history;
+			const {bank} = history;
 			const periods = onceRemoved(history).removed.filter(
 				({shown, settled}) => shown !== null || settled !== null,
 			);
@@ -66,7 +71,7 @@ describe('accountStretches, over generated small histories', () => {
 			);
 			const [{amounts: moved}] = states;
 			const isOwn =
-				statements.some(({through}) => through >= bank.through) ||
+				isDecidedByAnother(history, bank) ||
 				days.every((each, index) => each < bank.from || moved[index] === own[index]);
 			return isOwn
 				? states.find(({amounts}) => moved.some((each, index) => each !== null && each !== amounts[index]))
@@ -100,7 +105,7 @@ describe('accountStretches, over generated small histories', () => {
 				);
 				const isOwn =
 					!fetched ||
-					history.statements.some(({through}) => through >= second.through) ||
+					isDecidedByAnother(history, second) ||
 					kept.every(
 						(each, index) => each < second.from || each > second.through || typed[index] === own[index],
 					);

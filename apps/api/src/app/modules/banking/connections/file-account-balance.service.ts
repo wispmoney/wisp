@@ -20,6 +20,7 @@ import {
 	StatedBalanceRow,
 	findFileAnchor,
 	newerBalanceAnchor,
+	newestFileAnchor,
 } from './file-account-balance';
 
 const FILE_ACCOUNT_BALANCE_TYPE = 'CLBD';
@@ -147,7 +148,7 @@ export class FileAccountBalanceService {
 		return sources;
 	}
 
-	private async findAnchor(
+	async findAnchor(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		account: StatedAccount,
@@ -175,8 +176,7 @@ export class FileAccountBalanceService {
 			ownerId,
 			bankAccountId,
 		);
-		if (!statement) return rowAnchor;
-		return rowAnchor && rowAnchor.date >= statement.date ? rowAnchor : statement;
+		return newestFileAnchor(rowAnchor, statement);
 	}
 
 	private async findRowAnchor(

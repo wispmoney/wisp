@@ -100,18 +100,18 @@ export function variedHistory(seed: number): SmallHistory {
 function broughtBefore({from, through, booked, shown, hasOtherKind}: BankDays): CoveredPeriod[] {
 	const covered = {from, through, firstPayment: from, opening: null};
 	const available = {day: through, amount: formatUnits(shown)};
-	if (booked === null) return [{...covered, stated: hasOtherKind ? null : {...available, byBank: 'restarts'}}];
+	if (booked === null) return [{...covered, stated: hasOtherKind ? null : {...available, use: 'restarts'}}];
 	const restart: CoveredPeriod = {
 		...covered,
-		stated: {day: through, amount: formatUnits(booked), byBank: 'restarts'},
+		stated: {day: through, amount: formatUnits(booked), use: 'restarts'},
 	};
-	return hasOtherKind ? [restart] : [restart, {...covered, stated: {...available, byBank: 'confirms'}}];
+	return hasOtherKind ? [restart] : [restart, {...covered, stated: {...available, use: 'confirms'}}];
 }
 
 const ownPeriod = ({from, through, booked, shown}: BankDays) => ({
 	from,
 	through,
-	settled: formatUnits(booked ?? shown),
+	settled: {amount: formatUnits(booked ?? shown), holdsPending: booked === null},
 });
 
 function storedPeriod(bank: BankDays): RemovedBankPeriod {
@@ -128,7 +128,8 @@ export function whileLinked({bank, olderBank, statements}: SmallHistory): Accoun
 }
 
 function removed(linked: AccountHistory, {before, ...bank}: SyncedBank, payments: readonly Payment[]): AccountHistory {
-	const own = [...(before ? [ownPeriod(before)] : []), ownPeriod(bank)];
+	const periods = [...(before ? [ownPeriod(before)] : []), ownPeriod(bank)];
+	const own = {periods, ofCurrentDay: null};
 	return {
 		current: linked.current && {...linked.current, source: 'removed'},
 		linked: [],
@@ -255,12 +256,13 @@ export function secondLinks(history: SmallHistory): SecondLink[] {
 			current: {day: shownOn, units: second.shown, source: 'bank'},
 			linked: fetched ? [linkedDays(second.from)] : [],
 		};
-		const own = fetched ? ownPeriod(second) : {...ownPeriod(second), from: null, through: shownOn};
+		const periods = fetched ? [ownPeriod(second)] : [];
+		const own = {periods, ofCurrentDay: ownPeriod(second).settled};
 		const account: AccountHistory = {
 			...linked,
 			current: {...linked.current!, source: 'removed'},
 			linked: [],
-			removed: periodsOnceRemoved(linked, [own], instant(8), bookedBetween(payments)),
+			removed: periodsOnceRemoved(linked, own, instant(8), bookedBetween(payments)),
 		};
 		const typed = {day: day(40), units: toUnits('700'), source: 'stated' as const};
 		const linkedLater: AccountHistory = {
@@ -352,7 +354,7 @@ export function amountsOf(
 ): Array<string | null> {
 	const between = bookedBetween(payments);
 	return days.map((each) => {
-		const units = balanceOn(account, each, between);
-		return units === null ? null : String(Number(formatUnits(units)));
+		const balance = balanceOn(account, each, between);
+		return balance && String(Number(formatUnits(balance.units)));
 	});
 }

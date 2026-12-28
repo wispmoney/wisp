@@ -3,6 +3,7 @@ import {addDays} from '@core/time/days';
 import {formatUnits, toUnits} from '../connections/file-account-balance';
 import {
 	type RemovedBankPeriod,
+	type StoredBalance,
 	periodWithCurrent,
 	periodsWithPayments,
 	settledPeriods,
@@ -12,6 +13,7 @@ import {
 	type BalanceStretch,
 	type BookedBetween,
 	type CurrentBalance,
+	type DayBalance,
 	NO_LAST_DAY,
 	countBackOverCoveredDays,
 	followsFromPayments,
@@ -27,19 +29,21 @@ export type AccountHistory = {
 	statements: readonly CoveredPeriod[];
 };
 
-export type OwnPeriod = Pick<RemovedBankPeriod, 'from' | 'through' | 'settled'>;
+export type OwnPeriod = {from: string; through: string; settled: StoredBalance | null};
 
 type WithCurrent = AccountHistory & {current: CurrentBalance};
 
-type Balance = {day: string; amount: string; arrived: string; isShown?: boolean};
+type Balance = StoredBalance & {day: string; arrived: string; isShown?: boolean};
 
-type Part = {days: CoveredPeriod; by: 'linked bank' | 'removed bank' | 'statement'; balance: Balance | null};
+type Part = {
+	days: CoveredPeriod;
+	by: 'linked bank' | 'removed bank' | 'statement';
+	balance: Balance | 'current' | null;
+};
 
 type Stretch = {from: string; through: string; parts: Part[]};
 
 const NOW = '9999';
-
-const OPEN: Balance = {day: NO_LAST_DAY, amount: '0', arrived: NOW};
 
 // apps/api/docs/totals-and-reports.md, "What a removed bank leaves": one balance per connected stretch counts back, then balances of one day are laid over it.
 export function accountStretches(history: AccountHistory, bookedBetween: BookedBetween): BalanceStretch[] {
@@ -57,39 +61,54 @@ export function accountStretches(history: AccountHistory, bookedBetween: BookedB
 	);
 	const blocks = joinCoveredDays([...stretches.flatMap(daysToCount), ...alone, ...unproven]);
 	return laidOver.reduce(
-		(counted, {day, amount}) => withDayBalance(counted, {day, units: toUnits(amount)}, current, bookedBetween),
+		(counted, {amount, ...balance}) =>
+			withDayBalance(counted, {...balance, units: toUnits(amount)}, current, bookedBetween),
 		countBackOverCoveredDays(current, blocks, bookedBetween),
 	);
 }
 
-export function balanceOn(history: AccountHistory, day: string, bookedBetween: BookedBetween): bigint | null {
+export function balanceOn(
+	history: AccountHistory,
+	day: string,
+	bookedBetween: BookedBetween,
+): Omit<DayBalance, 'day'> | null {
 	const [stretch] = accountStretches(history, bookedBetween)
 		.filter(({through}) => through >= day)
 		.sort((one, other) => one.through.localeCompare(other.through));
-	const counted = stretch ?? (history.current && {through: history.current.day, units: history.current.units});
+	const {current} = history;
+	const counted = stretch ?? (current && {through: current.day, units: current.units, holdsPending: true});
 	if (!counted || counted.units === null) return null;
-	return counted.units - bookedBetween(day, counted.through);
+	const {holdsPending} = counted;
+	return {units: counted.units - bookedBetween(day, counted.through, holdsPending), holdsPending};
 }
 
 export function periodsOnceRemoved(
 	history: AccountHistory,
-	own: readonly OwnPeriod[],
+	own: {periods: readonly OwnPeriod[]; ofCurrentDay: StoredBalance | null},
 	removedAt: string,
 	bookedBetween: BookedBetween,
 ): RemovedBankPeriod[] {
 	const {current, removed} = history;
-	const added = own.map(({from, through, settled}, index) => {
-		const period = {from, through, removedAt, holdsCurrent: current !== null && index === own.length - 1};
-		const units = from === null ? current && current.units : current && balanceOn(history, through, bookedBetween);
-		if (units === null) {
-			const movesDaysBefore = from && balanceOn(history, addDays(from, -1), bookedBetween) !== null;
+	const isAlone = current !== null && current.day > (own.periods.at(-1)?.through ?? '');
+	const periods = own.periods.map(({from, through, settled}, index): RemovedBankPeriod => {
+		const holdsCurrent = current !== null && !isAlone && index === own.periods.length - 1;
+		const period = {from, through, removedAt, holdsCurrent};
+		const found = current && balanceOn(history, through, bookedBetween);
+		if (!found) {
+			const movesDaysBefore = balanceOn(history, addDays(from, -1), bookedBetween) !== null;
 			return {...period, shown: null, settled: movesDaysBefore ? null : settled};
 		}
-		const shown = formatUnits(units);
-		const isFromPeriod = current!.day >= (from ?? through);
-		return {...period, shown, settled: settled ?? (isFromPeriod ? shown : null)};
+		const shown = toStored(found);
+		return {...period, shown, settled: settled ?? (current.day >= from ? shown : null)};
 	});
-	return [...settledPeriods(removed), ...added];
+	if (!isAlone) return [...settledPeriods(removed), ...periods];
+	const shown = toStored({units: current.units, holdsPending: true});
+	const alone = {from: null, through: current.day, shown, settled: own.ofCurrentDay ?? shown};
+	return [...settledPeriods(removed), ...periods, {...alone, removedAt, holdsCurrent: true}];
+}
+
+function toStored({units, holdsPending}: Omit<DayBalance, 'day'>): StoredBalance {
+	return {amount: formatUnits(units), holdsPending};
 }
 
 function newestStoredBalance(history: AccountHistory): CurrentBalance | null {
@@ -102,12 +121,12 @@ function connectedStretches(history: WithCurrent): Stretch[] {
 	const kept = periodsWithPayments(removed).map((period): Part => {
 		const isOpen = period.holdsCurrent && isShown(period, history);
 		const days = {...linkedDays(period.from), ...(!isOpen && {through: period.through})};
-		return {days, by: 'removed bank', balance: isOpen ? OPEN : storedBalance(period, history)};
+		return {days, by: 'removed bank', balance: isOpen ? 'current' : storedBalance(period, history)};
 	});
-	const byBank = new Map([...linked.map(partOf('linked bank')), ...kept].map((part) => [part.days, part]));
+	const bankParts = new Map([...linked.map(partOf('linked bank')), ...kept].map((part) => [part.days, part]));
 	const stretches: Stretch[] = [];
-	for (const {from, through, parts: covered} of joinCoveredDays([...byBank.keys(), ...statements])) {
-		const own = covered.map((days) => byBank.get(days) ?? partOf('statement')(days));
+	for (const {from, through, parts: covered} of joinCoveredDays([...bankParts.keys(), ...statements])) {
+		const own = covered.map((days) => bankParts.get(days) ?? partOf('statement')(days));
 		const last = stretches.at(-1);
 		const isConnected = last && from <= addDays(last.through, 1) && newestOf(last.parts)?.by !== 'statement';
 		if (isConnected) Object.assign(last, {through, parts: [...last.parts, ...own]});
@@ -119,14 +138,29 @@ function connectedStretches(history: WithCurrent): Stretch[] {
 function partOf(by: Part['by']) {
 	return (days: CoveredPeriod): Part => {
 		const {through, stated, importedAt = ''} = days;
-		if (through === NO_LAST_DAY) return {days, by, balance: OPEN};
-		return {days, by, balance: stated && {day: through, amount: stated.amount, arrived: importedAt}};
+		if (through === NO_LAST_DAY) return {days, by, balance: 'current'};
+		const {amount, holdsPending = false} = stated ?? {};
+		return {days, by, balance: amount ? {day: through, amount, holdsPending, arrived: importedAt} : null};
 	};
 }
 
-function anchorOf({parts}: Stretch): Part | null {
-	const shownSince = parts.find(({balance}) => balance?.isShown)?.balance?.arrived ?? '';
-	return newestOf(parts.filter(({by, balance}) => by !== 'statement' || (balance?.arrived ?? '') >= shownSince));
+function eligibleParts({parts}: Stretch): Part[] {
+	const shown = parts.find(({balance}) => detailsOf(balance)?.isShown);
+	const shownSince = detailsOf(shown?.balance ?? null)?.arrived ?? '';
+	return parts.filter(({by, balance}) => by !== 'statement' || (detailsOf(balance)?.arrived ?? '') >= shownSince);
+}
+
+function decidingBalance(stretch: Stretch): Balance | null {
+	const eligible = eligibleParts(stretch);
+	const exact = eligible.filter(({balance}) => {
+		const details = detailsOf(balance);
+		return !details || details.isShown || !details.holdsPending;
+	});
+	return detailsOf((newestOf(exact) ?? newestOf(eligible))?.balance ?? null);
+}
+
+function detailsOf(balance: Part['balance']): Balance | null {
+	return balance === 'current' ? null : balance;
 }
 
 function newestOf(parts: readonly Part[]): Part | null {
@@ -143,19 +177,23 @@ function isShown({removedAt}: RemovedBankPeriod, {current, removed}: AccountHist
 function storedBalance(period: RemovedBankPeriod, history: AccountHistory): Balance | null {
 	const {through, shown, settled, removedAt} = period;
 	const showsIt = isShown(period, history);
-	const amount = showsIt ? (shown ?? settled) : settled;
-	return amount === null ? null : {day: through, amount, arrived: removedAt, isShown: showsIt};
+	const balance = showsIt ? (shown ?? settled) : settled;
+	return balance && {...balance, day: through, arrived: removedAt, isShown: showsIt};
 }
 
 function daysToCount(stretch: Stretch): CoveredPeriod[] {
 	const {from, through, parts} = stretch;
 	if (!holdsRemovedBank(stretch)) return parts.map(({days}) => days);
-	const {day, amount} = anchorOf(stretch)?.balance ?? OPEN;
-	const stated = day === NO_LAST_DAY ? null : {day, amount, byBank: 'keeps' as const};
+	const deciding = decidingBalance(stretch);
+	const stated = deciding && decidesAlone(deciding);
 	return [
 		...parts.map(({days}) => ({...days, stated: null})),
 		{from, through, firstPayment: null, opening: null, stated},
 	];
+}
+
+function decidesAlone({day, amount, holdsPending}: Balance): NonNullable<CoveredPeriod['stated']> {
+	return {day, amount, holdsPending, use: 'decides alone'};
 }
 
 function holdsRemovedBank({parts}: Stretch): boolean {
@@ -165,7 +203,7 @@ function holdsRemovedBank({parts}: Stretch): boolean {
 function balancesOfOneDay(history: WithCurrent, stretches: readonly Stretch[]) {
 	const {current, linked, removed} = history;
 	const {day: today, units, source} = current;
-	const newest = {day: today, amount: formatUnits(units), arrived: NOW};
+	const newest = {...toStored({units, holdsPending: source !== 'file'}), day: today, arrived: NOW};
 	const stretchOf = (day: string) => stretches.find(({from, through}) => from <= day && day <= through);
 	const isLinked = linked.some(({through}) => through === NO_LAST_DAY);
 	const isObserved = source === 'file' ? stretchOf(today) : source === 'bank' && !isLinked;
@@ -175,15 +213,15 @@ function balancesOfOneDay(history: WithCurrent, stretches: readonly Stretch[]) {
 		.filter(({day}, index, all) => all.findIndex((other) => other.day === day) === index);
 	const alone = balances
 		.filter(({day}) => !stretchOf(day))
-		.map(({day, amount}): CoveredPeriod => {
-			const stated = {day, amount, byBank: 'keeps' as const};
-			return {from: day, through: day, firstPayment: null, opening: null, stated};
+		.map((balance): CoveredPeriod => {
+			const {day} = balance;
+			return {from: day, through: day, firstPayment: null, opening: null, stated: decidesAlone(balance)};
 		});
 	const laidOver = balances.filter((balance) => {
 		const stretch = stretchOf(balance.day);
-		const anchor = stretch && anchorOf(stretch)?.balance;
+		const newestInside = stretch && newestOf(eligibleParts(stretch))?.balance;
 		const isTyped = source === 'stated' && balance.day >= today;
-		return stretch && !isTyped && (!anchor || newestFirst(balance, anchor) < 0);
+		return stretch && !isTyped && (!newestInside || newestFirst(balance, newestInside) < 0);
 	});
 	return {alone, laidOver};
 }
@@ -198,6 +236,7 @@ function separatedFrom(stretch: Stretch, part: CoveredPeriod): CoveredPeriod[] {
 	return [upToStretch, {...part, from: nextDay, firstPayment: nextDay, opening: null}];
 }
 
-function newestFirst(one: Balance, other: Balance): number {
+function newestFirst(one: Balance | 'current', other: Balance | 'current'): number {
+	if (one === 'current' || other === 'current') return Number(other === 'current') - Number(one === 'current');
 	return other.day.localeCompare(one.day) || other.arrived.localeCompare(one.arrived);
 }

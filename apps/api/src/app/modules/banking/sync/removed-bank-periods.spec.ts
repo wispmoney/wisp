@@ -3,8 +3,8 @@ import {readRemovedBankPeriods, settledPeriods, withoutPeriods} from './removed-
 const JUNE = {
 	from: '2025-06-01',
 	through: '2025-06-30',
-	shown: '880.00',
-	settled: '900.00',
+	shown: {amount: '880.00', holdsPending: true},
+	settled: {amount: '900.00', holdsPending: false},
 	removedAt: '2025-07-02T10:00:00.000Z',
 	holdsCurrent: true,
 };
@@ -28,7 +28,7 @@ describe('readRemovedBankPeriods', () => {
 		{name: 'a period without a balance', stored: [WITHOUT_BALANCE], read: [WITHOUT_BALANCE]},
 		{
 			name: 'balances that are no number',
-			stored: [{...JUNE, shown: 'many', settled: 900}],
+			stored: [{...JUNE, shown: {amount: 'many', holdsPending: true}, settled: 900}],
 			read: [WITHOUT_BALANCE],
 		},
 		{
@@ -51,7 +51,7 @@ describe('withoutPeriods', () => {
 	});
 
 	it('leaves periods of the same days with another shown balance or another removal', () => {
-		const others = [{...JUNE, shown: '870.00'}, LATER_REMOVAL];
+		const others = [{...JUNE, shown: {amount: '870.00', holdsPending: true}}, LATER_REMOVAL];
 
 		expect(withoutPeriods(others, [JUNE])).toEqual(others);
 	});

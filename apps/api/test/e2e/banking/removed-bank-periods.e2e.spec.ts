@@ -3,6 +3,7 @@ import type TestAgent from 'supertest/lib/agent';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {addDays} from '@core/time/days';
+import type {StoredBalance} from '@modules/banking/sync/removed-bank-periods';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053, statementOf} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
@@ -40,6 +41,7 @@ describe('What a removed bank leaves on an account that is kept', () => {
 	};
 
 	const MARCH_JUST_REMOVED = {...MARCH_PERIOD, holdsCurrent: true};
+	const inStore = (amount: string): StoredBalance => ({amount, holdsPending: false});
 
 	async function balancesOn(agent: TestAgent, days: string[], asOf = '2026-10-18') {
 		const found: Record<string, string | null> = {};
@@ -63,7 +65,7 @@ describe('What a removed bank leaves on an account that is kept', () => {
 
 	async function periodsOf(bankAccountId: string) {
 		const {removedBankPeriods} = await bankingRepositories().accountRows.findOneByOrFail({id: bankAccountId});
-		const inCents = (amount: string | null) => amount && Number(amount).toFixed(2);
+		const inCents = (balance: StoredBalance | null) => balance && Number(balance.amount).toFixed(2);
 		return removedBankPeriods?.map(({from, through, shown, settled, holdsCurrent}) => ({
 			from,
 			through,
@@ -703,12 +705,12 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		{name: 'the same period', own: {}, onLastDay: '500.00'},
 		{
 			name: 'one of an earlier removal',
-			own: {shown: '470.00', settled: '490.00', removedAt: '2020-01-01T00:00:00.000Z'},
+			own: {shown: inStore('470.00'), settled: inStore('490.00'), removedAt: '2020-01-01T00:00:00.000Z'},
 			onLastDay: '500.00',
 		},
 		{
 			name: 'one of a later removal',
-			own: {shown: '470.00', settled: '490.00', removedAt: '2100-01-01T00:00:00.000Z'},
+			own: {shown: inStore('470.00'), settled: inStore('490.00'), removedAt: '2100-01-01T00:00:00.000Z'},
 			onLastDay: '490.00',
 		},
 	])('gives the periods back when the join to an account that had $name is undone', async ({own, onLastDay}) => {

@@ -1,14 +1,16 @@
 import {addDays} from '@core/time/days';
 
-export type Payment = {day: string; amount: number};
+export type Payment = {day: string; amount: number; isPending?: boolean};
+
+export type Value = {amount: number; holdsPending: boolean};
 
 export type Fact = {
 	from: string | null;
 	day: string;
 	by: 'linked bank' | 'linked bank, earlier' | 'removed bank' | 'statement';
 	at: number;
-	shown?: number;
-	booked?: number;
+	shown?: Value;
+	own?: Value;
 };
 
 type Facts = {
@@ -18,32 +20,42 @@ type Facts = {
 	payments: readonly Payment[];
 };
 
-type Days = {from: string; day: string; facts: Fact[]};
+type Run = {from: string; day: string; facts: Fact[]};
 
-type Point = {from: string; day: string; opening: number; closing: number};
+type Point = {from: string; day: string; opening: number; closing: Value};
 
-export const paidBetween = (payments: readonly Payment[], after: string, through: string) =>
-	payments.reduce((sum, {day, amount}) => (day > after && day <= through ? sum + amount : sum), 0);
+export function paidBetween(payments: readonly Payment[], after: string, through: string, withPending = false) {
+	const counted = payments.filter(({day, isPending}) => day > after && day <= through && (withPending || !isPending));
+	return counted.reduce((sum, {amount}) => sum + amount, 0);
+}
 
-export function balanceWorkedOut({facts, typed, newestRemoval, payments}: Facts, asked: string): number | null {
-	if (typed && asked >= typed.day) return typed.amount;
+export function balanceWorkedOut({facts, typed, newestRemoval, payments}: Facts, asked: string): Value | null {
+	const counted = ({amount, holdsPending}: Value, from: string, to: string): Value => ({
+		amount: amount + paidBetween(payments, from, to, holdsPending) - paidBetween(payments, to, from, holdsPending),
+		holdsPending,
+	});
+	const byHand = typed && {amount: typed.amount, holdsPending: true};
+	if (typed && asked >= typed.day) return counted(byHand!, typed.day, asked);
 
 	const stillShown = (fact: Fact, near: readonly Fact[]) =>
 		fact.by === 'removed bank' &&
 		fact.at === newestRemoval &&
 		!near.some((other) => other.by === 'statement' && other.at > fact.at && other.day >= fact.day);
-	const amountOf = (fact: Fact, near: readonly Fact[]) => {
-		const isShown = fact.by.startsWith('linked') || stillShown(fact, near);
-		return (isShown ? (fact.shown ?? fact.booked) : (fact.booked ?? fact.shown))!;
-	};
+	const isShown = (fact: Fact, near: readonly Fact[]) => fact.by.startsWith('linked') || stillShown(fact, near);
+	const valueOf = (fact: Fact, near: readonly Fact[]) =>
+		(isShown(fact, near) ? (fact.shown ?? fact.own) : (fact.own ?? fact.shown))!;
 	const order = (fact: Fact) => (fact.by === 'linked bank' ? Infinity : fact.at);
 	const latest = (among: readonly Fact[]) =>
 		among.reduce((best, fact) =>
 			fact.day > best.day || (fact.day === best.day && order(fact) > order(best)) ? fact : best,
 		);
+	const deciding = (among: readonly Fact[]) => {
+		const sure = among.filter((fact) => isShown(fact, among) || !valueOf(fact, among).holdsPending);
+		return latest(sure.length > 0 ? sure : among);
+	};
 
 	const covered = facts.filter((fact): fact is Fact & {from: string} => fact.from !== null);
-	const runs: Days[] = [];
+	const runs: Run[] = [];
 	for (const fact of covered.toSorted((one, other) => one.from.localeCompare(other.from) || one.at - other.at)) {
 		const run = runs.at(-1);
 		const goesOn = run && fact.from === addDays(run.day, 1) && latest(run.facts).by !== 'statement';
@@ -52,9 +64,9 @@ export function balanceWorkedOut({facts, typed, newestRemoval, payments}: Facts,
 			run.day = [run.day, fact.day].sort()[1];
 		} else runs.push({from: fact.from, day: fact.day, facts: [fact]});
 	}
-	const onDay = (run: Days, day: string) => {
-		const fact = latest(run.facts);
-		return amountOf(fact, run.facts) - paidBetween(payments, day, fact.day);
+	const onDay = (run: Run, day: string) => {
+		const fact = deciding(run.facts);
+		return counted(valueOf(fact, run.facts), fact.day, day);
 	};
 
 	const observed = facts.filter((fact) => {
@@ -62,31 +74,30 @@ export function balanceWorkedOut({facts, typed, newestRemoval, payments}: Facts,
 		return fact.from === null && (!run || latest([...run.facts, fact]) === fact);
 	});
 	const observedThen = observed.filter(({day}) => day === asked);
-	if (observedThen.length > 0) return amountOf(latest(observedThen), observedThen);
+	if (observedThen.length > 0) return valueOf(latest(observedThen), observedThen);
 	const run = runs.find(({from, day}) => from <= asked && asked <= day);
 	if (run) return onDay(run, asked);
 
-	const before = ({day}: Pick<Fact, 'day'>) => addDays(day, -1);
 	const points: Point[] = [
 		...runs.map((each) => ({
 			from: each.from,
 			day: each.day,
-			opening: onDay(each, addDays(each.from, -1)),
+			opening: onDay(each, addDays(each.from, -1)).amount,
 			closing: onDay(each, each.day),
 		})),
-		...observed.map((fact) => {
-			const closing = amountOf(latest(observed.filter(({day}) => day === fact.day)), [fact]);
-			return {
-				from: fact.day,
-				day: fact.day,
-				opening: closing - paidBetween(payments, before(fact), fact.day),
-				closing,
-			};
+		...observed.map(({day}) => {
+			const closing = valueOf(latest(observed.filter((other) => other.day === day)), []);
+			return {from: day, day, opening: counted(closing, day, addDays(day, -1)).amount, closing};
 		}),
 	].sort((one, other) => one.day.localeCompare(other.day));
 	const earlier = points.findLast(({day}) => day < asked);
 	const later = points.find(({from}) => from > asked);
-	if (!later) return typed ? typed.amount - paidBetween(payments, asked, typed.day) : (earlier?.closing ?? null);
-	const countedBack = (day: string) => later.opening - paidBetween(payments, day, before({day: later.from}));
-	return !earlier || countedBack(earlier.day) === earlier.closing ? countedBack(asked) : null;
+	if (!later) {
+		if (typed) return counted(byHand!, typed.day, asked);
+		return earlier ? counted(earlier.closing, earlier.day, asked) : null;
+	}
+	const countedBack = (day: string) =>
+		counted({amount: later.opening, holdsPending: false}, addDays(later.from, -1), day);
+	const agrees = !earlier || countedBack(earlier.day).amount === earlier.closing.amount;
+	return agrees ? countedBack(asked) : null;
 }

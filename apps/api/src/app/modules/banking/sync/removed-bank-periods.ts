@@ -1,10 +1,12 @@
 import {calendarDate} from '@wisp/contracts';
 
+export type StoredBalance = {amount: string; holdsPending: boolean};
+
 export type RemovedBankPeriod = {
 	from: string | null;
 	through: string;
-	shown: string | null;
-	settled: string | null;
+	shown: StoredBalance | null;
+	settled: StoredBalance | null;
 	removedAt: string;
 	holdsCurrent: boolean;
 };
@@ -21,8 +23,8 @@ export function readRemovedBankPeriods(stored: unknown): RemovedBankPeriod[] {
 	return stored.map(asRecord).flatMap(({from, through, shown, settled, removedAt, holdsCurrent}) => {
 		if (!isDay(through) || !isInstant(removedAt)) return [];
 		if (from !== null && (!isDay(from) || from > through)) return [];
-		const amounts = {shown: isAmount(shown) ? shown : null, settled: isAmount(settled) ? settled : null};
-		return {from, through, ...amounts, removedAt, holdsCurrent: holdsCurrent === true};
+		const balances = {shown: readBalance(shown), settled: readBalance(settled)};
+		return {from, through, ...balances, removedAt, holdsCurrent: holdsCurrent === true};
 	});
 }
 
@@ -52,6 +54,11 @@ export function withoutPeriods(
 
 function periodKey({from, through, shown, settled, removedAt}: RemovedBankPeriod): string {
 	return JSON.stringify([from, through, shown, settled, removedAt]);
+}
+
+function readBalance(stored: unknown): StoredBalance | null {
+	const {amount, holdsPending} = asRecord(stored);
+	return isAmount(amount) ? {amount, holdsPending: holdsPending === true} : null;
 }
 
 function isAmount(value: unknown): value is string {

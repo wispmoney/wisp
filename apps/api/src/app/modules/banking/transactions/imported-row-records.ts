@@ -29,7 +29,7 @@ export type AccountImportCoverage = {
 	olderFrom: string | null;
 };
 
-export type BankBalanceUse = 'restarts' | 'confirms' | 'keeps';
+export type BalanceUse = 'restarts' | 'confirms' | 'decides alone';
 
 export type CoveredPeriod = {
 	from: string;
@@ -37,7 +37,7 @@ export type CoveredPeriod = {
 	firstPayment: string | null;
 	opening: string | null;
 	importedAt?: string;
-	stated: {day: string; amount: string; byBank?: BankBalanceUse} | null;
+	stated: {day: string; amount: string; use?: BalanceUse; holdsPending?: boolean} | null;
 };
 
 export type StatementCoverage = CoveredPeriod & {bankAccountId: BankAccount['id']};

@@ -53,6 +53,12 @@ export function formatUnits(units: bigint): string {
 	return `${negative ? '-' : ''}${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`;
 }
 
+// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": of one day, the balance a removed bank sent with a payment gives way to a statement's.
+export function newestFileAnchor(row: FileAnchor | null, statement: FileAnchor | null): FileAnchor | null {
+	if (!row || !statement) return row ?? statement;
+	return row.date > statement.date || (row.date === statement.date && row.importedAt) ? row : statement;
+}
+
 export type BalanceAnchor = {date: string; amount: string; source: 'file' | 'stated'};
 
 // apps/api/docs/totals-and-reports.md, "What a removed bank leaves": of two balances of one day, a file imported after the removal decides, and an amount entered by hand stays.

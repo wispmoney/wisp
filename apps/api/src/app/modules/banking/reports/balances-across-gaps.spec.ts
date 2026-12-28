@@ -133,7 +133,7 @@ describe('countBackOverCoveredDays', () => {
 		const march = {from: '2026-03-01', through: '2026-03-31', opening: '390.00', closing: '395.00'};
 		const bank = covered({from: '2026-01-01', through: '2026-02-28', closing: '390.00'});
 		const blocks = joinCoveredDays([
-			{...bank, stated: {...bank.stated!, byBank: 'restarts'}},
+			{...bank, stated: {...bank.stated!, use: 'restarts'}},
 			covered(march),
 			covered(APRIL),
 		]);
@@ -143,7 +143,7 @@ describe('countBackOverCoveredDays', () => {
 
 		expect(
 			countBackOverCoveredDays({day: NEWEST.day, units: toUnits(NEWEST.amount), source: 'file'}, blocks, booked),
-		).toEqual([{through: '2026-03-31', units: toUnits('395.00')}]);
+		).toEqual([{through: '2026-03-31', units: toUnits('395.00'), holdsPending: false}]);
 	});
 
 	it('leaves the days before a balance entered on a statement’s last day to that statement', () => {
