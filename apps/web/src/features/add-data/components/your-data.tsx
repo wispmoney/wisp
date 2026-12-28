@@ -23,14 +23,16 @@ const POINTS = [
   ],
 ] as const;
 
-export function YourData() {
+export function useYourData() {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
-  return (
-    <>
+  return {
+    button: (
       <Button ref={opener} variant='text' tone='quiet' onClick={() => setOpen(true)}>
         {TITLE}
       </Button>
+    ),
+    layer: (
       <Layer open={open} title={TITLE} opener={() => opener.current} onClose={() => setOpen(false)}>
         <dl className='divide-y divide-rule font-text text-copy text-balance text-ink-soft [&_dd]:mt-1 [&_dt]:text-nav-title [&_dt]:text-ink [&>div]:py-3.25'>
           {POINTS.map(([title, text]) => (
@@ -59,6 +61,6 @@ export function YourData() {
           <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>.
         </p>
       </Layer>
-    </>
-  );
+    ),
+  };
 }

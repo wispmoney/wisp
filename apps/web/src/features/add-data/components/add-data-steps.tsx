@@ -37,7 +37,7 @@ import {ConfirmConnect, NoBankSync, NotConnected} from './connect-steps';
 import {FindBank} from './find-bank';
 import {ImportHistory} from './import-history';
 import {StartPage} from './start-page';
-import {YourData} from './your-data';
+import {useYourData} from './your-data';
 
 export type StepsHandle = {answer: (ask: AddDataAsk) => void};
 
@@ -78,6 +78,7 @@ export function AddDataSteps({
   const accountId = useCurrentAccountId();
   const imports = useBankImports();
   const isTellingBank = useIsTellingBank();
+  const yourData = useYourData();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const [lastCountry, setLastCountry] = useState<string>();
   const {search, position, before, from, go, close, startedAsFirstRun, moves} =
@@ -283,10 +284,11 @@ export function AddDataSteps({
         leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
         onClose={back ? close : undefined}
         locked={isStarting || isTellingBank}
-        quiet={search.step !== 'rows' && <YourData />}
+        quiet={search.step !== 'rows' && yourData.button}
       >
         {shownStep()}
       </StepFrame>
+      {yourData.layer}
     </>
   );
 }

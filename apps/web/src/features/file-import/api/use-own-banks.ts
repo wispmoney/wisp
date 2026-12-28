@@ -2,6 +2,8 @@ import {useQuery} from '@tanstack/react-query';
 import type {BankImportList} from '@wisp/contracts';
 import {useState} from 'react';
 
+import {useKnownSize} from '@/hooks/use-known-size';
+
 import {type OwnBank, ownBanks} from '../utils/own-banks';
 import {bankImportsQueryOptions} from './use-bank-imports';
 
@@ -15,10 +17,10 @@ export function useOwnBanksOnArrival(): readonly OwnBank[] {
   return known;
 }
 
-export function useOwnBanks(): readonly OwnBank[] | null {
-  const {data, fetchStatus, failureCount} = useQuery(KNOWN);
-  const [held, setHeld] = useState<readonly OwnBank[] | null>(null);
-  const isWaiting = !data && fetchStatus === 'fetching' && failureCount === 0;
-  if (held === null && !isWaiting) setHeld(data ?? []);
-  return held;
+export function useOwnBanks() {
+  const {data, isError, fetchStatus} = useQuery(KNOWN);
+  const isUnreadable = fetchStatus === 'paused' || (isError && fetchStatus !== 'fetching');
+  const count = useKnownSize('own-banks', data?.length) ?? 0;
+  const [room] = useState(!data && isUnreadable ? 0 : count);
+  return {own: data?.slice(0, room) ?? (isUnreadable ? [] : undefined), room};
 }

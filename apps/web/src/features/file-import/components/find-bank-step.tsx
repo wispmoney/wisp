@@ -8,7 +8,7 @@ import {BankFinder} from '@/features/banking/components/bank-finder';
 import {type BankSearch, searchesEverywhere} from '@/features/banking/utils/bank-search';
 import {countryOptions} from '@/features/banking/utils/country-options';
 import {bankShortName} from '@/features/banking/utils/listed-banks';
-import {useKnownSize} from '@/hooks/use-known-size';
+import {cn} from '@/utils/cn';
 import {countryName} from '@/utils/countries';
 
 import {useOwnBanks} from '../api/use-own-banks';
@@ -28,36 +28,48 @@ type FindBankStepProps = {
 };
 
 export function FindBankStep(props: FindBankStepProps) {
-  const own = useOwnBanks();
-  const ownCount = useKnownSize('own-banks', own?.length) ?? 0;
   return (
     <ImportFrame
       title='Find your bank'
       body={
         <>
-          {ownCount > 0 && (
-            <section aria-label='Your banks' className='pb-3.5'>
-              <h2 className='font-text text-detail text-ink-quiet'>Your banks</h2>
-              <div>
-                {own
-                  ? own.map(({bank, importedAt}) => (
-                      <Row
-                        key={bank.id}
-                        look='way'
-                        leading={<ImportBankMark large bank={bank} />}
-                        title={bankShortName(bank)}
-                        detail={`Last imported ${format(parseISO(importedAt), 'd MMM yyyy')}`}
-                        onClick={() => props.onPick(bank.id)}
-                      />
-                    ))
-                  : Array.from({length: ownCount}, (_, index) => <WayBone key={index} />)}
-              </div>
-            </section>
-          )}
+          <YourBanks onPick={props.onPick} />
           <AllBanks {...props} />
         </>
       }
     />
+  );
+}
+
+function YourBanks({onPick}: Pick<FindBankStepProps, 'onPick'>) {
+  const {own, room} = useOwnBanks();
+  if (room === 0) return null;
+  const rest = room - (own?.length ?? 0);
+  return (
+    <section
+      aria-label='Your banks'
+      aria-busy={own === undefined || undefined}
+      className={cn('pb-3.5', own?.length === 0 && 'invisible')}
+    >
+      <h2 className='font-text text-detail text-ink-quiet'>Your banks</h2>
+      <div>
+        {own?.map(({bank, importedAt}) => (
+          <Row
+            key={bank.id}
+            look='way'
+            leading={<ImportBankMark large bank={bank} />}
+            title={bankShortName(bank)}
+            detail={`Last imported ${format(parseISO(importedAt), 'd MMM yyyy')}`}
+            onClick={() => onPick(bank.id)}
+          />
+        ))}
+        <div className={cn(own && 'invisible')}>
+          {Array.from({length: rest}, (_, index) => (
+            <WayBone key={index} />
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 

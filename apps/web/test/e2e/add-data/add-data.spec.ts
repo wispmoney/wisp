@@ -317,6 +317,27 @@ test.describe('Add data', () => {
     }
   });
 
+  test('"What happens with your data" stays open when the window becomes narrower and wider than 1000 px', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1100, height: 800});
+    await page.goto('/add-data');
+    const name = 'What happens with your data';
+    const {root} = addDataPage(page);
+    await root.getByRole('button', {name}).click();
+    const words = page.getByRole('dialog', {name});
+    await expect(words).toBeVisible();
+    for (const width of [800, 1100]) {
+      await page.setViewportSize({width, height: 800});
+      await nextFrames(page);
+      await expect(words).toBeVisible();
+    }
+    await page.keyboard.press('Escape');
+    await expect(words).toBeHidden();
+    await expect(root.getByRole('button', {name})).toBeFocused();
+  });
+
   test('a file dropped on another page stays open when an import still being removed is gone', async ({
     page,
     freshAccount: _account,

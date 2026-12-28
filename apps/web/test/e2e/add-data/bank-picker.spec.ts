@@ -15,7 +15,8 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
+import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {CHECKING, importSummary, mockFileImport, refused, sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {
@@ -198,7 +199,14 @@ test.describe('the bank picker in Add data', () => {
         }),
       ],
     });
-    const sheet = await openPicker(page);
+    const imports = page.waitForResponse(`${API_URL}/bank-imports`);
+    await page.goto('/add-data');
+    await imports;
+    await expect(page.getByRole('button', {name: 'Import history'})).toBeVisible();
+    await addDataPage(page)
+      .root.getByRole('button', {name: /^Import statements/})
+      .click();
+    const sheet = addDataPage(page).root;
     const own = sheet.getByRole('region', {name: 'Your banks'}).getByRole('button');
     await expect(own).toHaveText([
       /ING\s*Last imported 28 Nov 2026$/,
@@ -215,6 +223,118 @@ test.describe('the bank picker in Add data', () => {
       'href',
       ING.exportSteps.address!,
     );
+  });
+
+  const ownBanks = (count: number) =>
+    BANK_LIST.slice(0, count).map((bank, index) =>
+      importSummary({
+        id: `00000000-0000-4000-8000-00000000060${index}`,
+        bankId: bank.id,
+        createdAt: `2026-10-0${index + 1}T09:00:00.000Z`,
+      }),
+    );
+
+  async function openAfter(page: Page, known: number | null, arriving: number, fails = false) {
+    await mockFileImport(page, {imports: ownBanks(arriving)});
+    await page.goto('/accounts');
+    await page.evaluate(
+      (sizes) => localStorage.setItem('wisp-known-sizes', JSON.stringify(sizes)),
+      known === null ? {} : {'own-banks': known},
+    );
+    if (fails) await rateLimited(page, `${API_URL}/bank-imports`);
+    const release = await holdRequests(page, `${API_URL}/bank-imports`);
+    await page.goto('/add-data?step=bank');
+    const {root, bankSearch, heading} = addDataPage(page);
+    await expect(bankSearch).toBeVisible();
+    const section = root.getByRole('region', {name: 'Your banks'});
+    const places = async () => {
+      await animationsSettled(root);
+      const [title, ...parts] = await Promise.all(
+        [
+          heading(PICKER),
+          bankSearch,
+          root.getByRole('button', {name: /^Country/}),
+          root.getByRole('listbox', {name: 'Search all banks'}),
+        ].map(boxOf),
+      );
+      return parts.map(({y}) => y - title.y);
+    };
+    return {root, section, own: section.getByRole('button'), places, release};
+  }
+
+  for (const {visit, known, arriving} of [
+    {visit: 'a first visit', known: null, arriving: 6},
+    {visit: 'a visit after one with as many banks', known: 2, arriving: 2},
+    {visit: 'a visit after one with fewer banks', known: 1, arriving: 3},
+    {visit: 'a visit after one with more banks', known: 3, arriving: 1},
+    {visit: 'a visit after one with banks, now without any', known: 2, arriving: 0},
+  ])
+    for (const [width, height] of [
+      [390, 844],
+      [1000, 600],
+    ])
+      test(`on ${visit} at ${width}px, your banks arriving late move neither the search, the country nor the list, and Back shows them all`, async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await page.setViewportSize({width, height});
+        const {root, own, places, release} = await openAfter(page, known, arriving);
+        const answered = page.waitForResponse(`${API_URL}/bank-imports`);
+        let before: number[];
+        try {
+          before = await places();
+          await expect(own).toHaveCount(0);
+        } finally {
+          release();
+        }
+        await (await answered).finished();
+        await expect(own).toHaveCount(Math.min(known ?? 0, arriving));
+        await nextFrames(page);
+        expect(layoutShifts(before, await places())).toEqual([]);
+
+        await root.getByRole('option', {name: 'Another bank'}).click();
+        await addDataPage(page).back.click();
+        await expect(own).toHaveCount(arriving);
+      });
+
+  test('your banks keep their room when the list of imports fails, and the next visit has it too', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const {section, own, places, release} = await openAfter(page, 2, 2, true);
+    let before: number[];
+    try {
+      before = await places();
+      await expect(section).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(section).toBeHidden();
+    expect(layoutShifts(before, await places())).toEqual([]);
+    await mockFileImport(page, {imports: ownBanks(2)});
+    await page.goto('/add-data?step=bank');
+    await expect(own).toHaveCount(2);
+  });
+
+  test('from 1000px the page scrolls in place of the list as soon as what stands above leaves less than five rows', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1000, height: 900});
+    const {root, section, own, release} = await openAfter(page, 1, 1);
+    try {
+      await expect(section).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(own).toHaveCount(1);
+    const pageMoves = () => root.evaluate((box) => box.scrollHeight > box.clientHeight);
+    const list = root.getByRole('group', {name: 'Search all banks'});
+    expect(await pageMoves()).toBe(false);
+    await section.evaluate((above) => (above.style.minHeight = '500px'));
+    await expect.poll(pageMoves).toBe(true);
+    expect(await list.evaluate((box) => getComputedStyle(box).overflowY)).toBe('visible');
   });
 
   test('shows the steps for a computer or for the app first, by the width of the window, without waiting for earlier imports', async ({

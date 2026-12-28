@@ -1,4 +1,4 @@
-import {useRef} from 'react';
+import {type ReactNode, useRef} from 'react';
 
 import {ChoiceBones} from '@/components/core/choice';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
@@ -10,6 +10,7 @@ const BONES = 9;
 
 type BankFinderProps = {
   isLoading?: boolean;
+  failed?: ReactNode;
   banks: SearchItem[];
   countries: SearchItem[];
   country: string | undefined;
@@ -22,6 +23,7 @@ type BankFinderProps = {
 
 export function BankFinder({
   isLoading = false,
+  failed,
   banks,
   countries,
   country,
@@ -33,6 +35,14 @@ export function BankFinder({
 }: BankFinderProps) {
   const placeRef = useRef(search.listTop ?? 0);
   const everywhere = searchesEverywhere(search);
+  const words = () =>
+    isLoading ? (
+      <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
+    ) : (
+      <p role='status' className='font-text text-copy text-balance wrap-anywhere text-ink-quiet'>
+        {noMatch && <span className='block py-3'>{noMatch}</span>}
+      </p>
+    );
   return (
     <SearchList
       leadsOn
@@ -68,16 +78,7 @@ export function BankFinder({
       ownScroll={{
         startsOverWith: country,
         placeRef,
-        note: isLoading ? (
-          <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
-        ) : (
-          <p
-            role='status'
-            className='font-text text-copy text-balance wrap-anywhere text-ink-quiet'
-          >
-            {noMatch && <span className='block py-3'>{noMatch}</span>}
-          </p>
-        ),
+        note: failed ? <div className='py-3'>{failed}</div> : words(),
       }}
       value={null}
       onValueChange={(value) => {

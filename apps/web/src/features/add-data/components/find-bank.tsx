@@ -43,12 +43,13 @@ export function FindBank({
   const failure = useHeldFailure({...read, data: supportedBanks});
   const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
   const countries = useMemo(
-    () => (supportedBanks ? countryOptions(bankCounts(supportedBanks)) : COVERED),
-    [supportedBanks],
+    () => (supportedBanks ? countryOptions(bankCounts(supportedBanks, chosen)) : COVERED),
+    [chosen, supportedBanks],
   );
   const guess = likelyCountry(countries, connections?.map(({aspspCountry}) => aspspCountry) ?? []);
   const [likely, setLikely] = useState<string>();
-  if (likely === undefined && (supportedBanks || connections)) setLikely(guess);
+  if (likely === undefined && guess !== undefined && (supportedBanks || connections))
+    setLikely(guess);
   const countryOf = (code: string | undefined) => countries.find(({value}) => value === code);
   const country = countryOf(chosen) ?? countryOf(likely) ?? countryOf(guess);
   const query = search.query.trim();
@@ -64,39 +65,15 @@ export function FindBank({
         .sort((left, right) => left.name.localeCompare(right.name)),
     [country?.value, everywhere, query, supportedBanks],
   );
+  const place = everywhere || !country || !supportedBanks?.length ? '' : ` in ${country.label}`;
   const noMatch = [
-    query && `No bank called "${query}"${everywhere || !country ? '' : ` in ${country.label}`}.`,
-    !query && 'No banks are available to connect right now.',
+    query
+      ? `No bank called "${query}"${place}.`
+      : `No banks${place} are available to connect right now.`,
     onImportInstead && 'You can import a statement instead.',
   ]
     .filter(Boolean)
     .join(' ');
-  const list = () => {
-    if (failure) return <FailedLoad title="Couldn't load banks" failure={failure} />;
-    return (
-      <BankFinder
-        isLoading={!supportedBanks}
-        banks={banks.map((bank) => ({
-          value: bankKey(bank),
-          label: bank.name,
-          mark: (
-            <BankMark round name={bank.name} artwork={{logo: bank.logo, logoUrl: bank.logoUrl}} />
-          ),
-          note: everywhere ? countryName(bank.country) : undefined,
-        }))}
-        countries={countries}
-        country={country?.value}
-        onCountry={onCountry}
-        search={search}
-        onSearch={onSearch}
-        noMatch={banks.length === 0 ? noMatch : null}
-        onPick={(key) => {
-          const bank = banks.find((option) => bankKey(option) === key);
-          if (bank) onPick(bank);
-        }}
-      />
-    );
-  };
   return (
     <StepPage
       kicker='Bank sync'
@@ -113,15 +90,38 @@ export function FindBank({
         )
       }
     >
-      <div className={BELOW_STEP_TOP}>{list()}</div>
+      <div className={BELOW_STEP_TOP}>
+        <BankFinder
+          isLoading={!supportedBanks}
+          failed={failure && <FailedLoad title="Couldn't load banks" failure={failure} />}
+          banks={banks.map((bank) => ({
+            value: bankKey(bank),
+            label: bank.name,
+            mark: (
+              <BankMark round name={bank.name} artwork={{logo: bank.logo, logoUrl: bank.logoUrl}} />
+            ),
+            note: everywhere ? countryName(bank.country) : undefined,
+          }))}
+          countries={countries}
+          country={country?.value}
+          onCountry={onCountry}
+          search={search}
+          onSearch={onSearch}
+          noMatch={banks.length === 0 ? noMatch : null}
+          onPick={(key) => {
+            const bank = banks.find((option) => bankKey(option) === key);
+            if (bank) onPick(bank);
+          }}
+        />
+      </div>
     </StepPage>
   );
 }
 
 type CountryOption = ReturnType<typeof countryOptions>[number];
 
-function bankCounts(banks: readonly BankConnectionAspsp[]) {
-  const counts = new Map<string, number>();
+function bankCounts(banks: readonly BankConnectionAspsp[], chosen: string | undefined) {
+  const counts = new Map(chosen ? [[chosen, 0]] : []);
   for (const bank of banks) counts.set(bank.country, (counts.get(bank.country) ?? 0) + 1);
   return counts;
 }

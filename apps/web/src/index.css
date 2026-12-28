@@ -1256,6 +1256,11 @@
   flex: 1;
   flex-direction: column;
   padding-top: 24px;
+  @media (width < 1000px) {
+    &:has(.list-room) {
+      min-height: calc(100dvh - env(safe-area-inset-top) - var(--spacing-step-top));
+    }
+  }
   @media (width >= 1000px) {
     display: grid;
     grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
