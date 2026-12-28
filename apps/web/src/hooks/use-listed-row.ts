@@ -28,13 +28,16 @@ export function useListedRow(rows: string, opened: string | undefined) {
   useEffect(() => {
     const main = document.querySelector('main');
     if (!opened || !main) return;
-    const rememberOnce = () => {
-      if (listed.current.opened === opened && listed.current.order.includes(opened)) return;
+    const rememberListed = () => {
       const order = listedIds(rows);
       if (order.includes(opened)) listed.current = {opened, order, fold: foldOf(buttonOf(opened))};
     };
-    rememberOnce();
-    const observer = new MutationObserver(rememberOnce);
+    rememberListed();
+    const observer = new MutationObserver(() => {
+      const isRemembered =
+        listed.current.opened === opened && listed.current.order.includes(opened);
+      if (!isRemembered) rememberListed();
+    });
     observer.observe(main, {childList: true, subtree: true});
     return () => observer.disconnect();
   }, [opened, rows]);
