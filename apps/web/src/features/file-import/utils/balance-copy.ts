@@ -1,6 +1,5 @@
 import {
   BANK_CONNECTION_ERROR_COPY,
-  type BankAccount,
   type BankImportSummary,
   type ErrorCopy,
   INVALID_REQUEST_CODE,
@@ -27,12 +26,6 @@ export function balanceToAsk({accounts, accountsWithoutBalance}: BankImportSumma
 
 export type AskedBalance = NonNullable<ReturnType<typeof balanceToAsk>>;
 
-export type BalanceAction = 'add' | 'edit' | null;
-
-export function balanceActionOf(account: Pick<BankAccount, 'currentBalanceAmount'>): BalanceAction {
-  return account.currentBalanceAmount === null ? 'add' : 'edit';
-}
-
 export const INVALID_BALANCE: ErrorCopy = {
   title: 'Enter an amount',
   description: 'Use digits with at most two decimals, such as 1250.00 or -40.50.',
@@ -52,7 +45,7 @@ export const BALANCE_SAVE_FAILED = "Couldn't save the balance. Try again.";
 
 export type BalanceFailure = {kind: 'wrong' | 'refused' | 'failed'; said: string; away?: ErrorCopy};
 
-export function describeBalanceFailure(error: unknown) {
+function describeBalanceFailure(error: unknown) {
   if (errorCode(error, [INVALID_REQUEST_CODE]))
     return {kind: 'wrong', copy: INVALID_BALANCE} as const;
   const refusal =

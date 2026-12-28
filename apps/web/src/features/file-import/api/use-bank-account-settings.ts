@@ -14,7 +14,7 @@ import {invalidateAfterImportChange} from './use-bank-imports';
 
 type AccountRef = {connectionId: BankConnection['id']; accountId: BankAccount['id']};
 
-export function useUpdateBankAccount({savesChange = true} = {}) {
+export function useUpdateBankAccount({savesChange = true, failsInPlace = false} = {}) {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending, variables} = useMutation<
     BankAccount,
@@ -26,6 +26,7 @@ export function useUpdateBankAccount({savesChange = true} = {}) {
       api.patch<BankAccount>(
         `/bank-connections/${connectionId}/accounts/${accountId}`,
         body satisfies UpdateBankAccountRequest,
+        {failsInPlace},
       ),
     onSuccess: async (account) => {
       queryClient.setQueryData<BankConnection[]>(bankQueryKeys.connections, (connections) =>

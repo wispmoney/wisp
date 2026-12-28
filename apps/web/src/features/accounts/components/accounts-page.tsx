@@ -9,7 +9,6 @@ import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
-import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {type ConnectResult, useAddData} from '@/features/add-data/use-add-data';
 import {usePageState} from '@/features/add-data/use-page-state';
@@ -36,8 +35,6 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
-import {useEscape} from '@/hooks/use-escape';
-import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -52,9 +49,9 @@ import {useOpenedAccount} from '../hooks/use-opened-account';
 import {ownerBanks} from '../utils/account-labels';
 import type {BalanceRange} from '../utils/balance-range';
 import {JoinDialog} from './account-join-dialog';
-import {AccountPanel, type AccountPanelProps} from './account-panel';
 import {AccountsBones, AccountsList} from './accounts-list';
 import {AccountsTitle} from './accounts-title';
+import {AccountDetails} from './details/account-details';
 
 type AccountsPageProps = {
   search: {
@@ -176,8 +173,8 @@ function Accounts({search}: AccountsPageProps) {
   const panelOpen = !!accountId && !isPending && !isError;
   const [totalFigure, pastTotal] = useScrolledAbove(48);
   const {openAccount, closeAccount, returnFocus} = useOpenedAccount(search);
-  useEscape(() => wide && panelOpen && closeAccount());
-  const [sheetRef, closeTopmost] = useEscapeToTopmost(closeAccount);
+  const [detailsHost, setDetailsHost] = useState<HTMLDivElement | null>(null);
+  const [alreadyOpen] = useState(!router.state.resolvedLocation);
   const coveredThrough = (id: string) => coveredThroughOf(coverage, id);
   const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
@@ -191,20 +188,6 @@ function Accounts({search}: AccountsPageProps) {
   const line = {range, onRange, pickedDay};
 
   const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
-  const panelProps: Omit<AccountPanelProps, 'pinClose' | 'renderTitle'> = {
-    entry,
-    banks: ownerBanks(connections),
-    coveredThrough: entry ? coveredThrough(entry.account.id) : undefined,
-    besideSync: !!entry && importedBesideSync(entry.account, connections),
-    imports: imports.data,
-    importOn,
-    bankSync,
-    now,
-    onImport: addData.openImport,
-    onOpenImport: (summary, event) => addData.showImport({kind: 'summary', summary}, event),
-    onClose: closeAccount,
-  };
-
   const title = (
     <AccountsTitle
       attention={attentionCount(connections, now, bankSync)}
@@ -254,42 +237,32 @@ function Accounts({search}: AccountsPageProps) {
           side={
             wide &&
             panelOpen && (
-              <div className='flex max-h-side-height min-h-0 flex-col'>
-                <AccountPanel {...panelProps} pinClose />
-              </div>
+              <div ref={setDetailsHost} className='flex max-h-side-height min-h-0 flex-1 flex-col has-data-fills:h-side-height has-data-fills:flex-none' />
             )
           }
           sideLabel='Account details'
         />
       </PageFrame>
-      {!wide && (
-        <Drawer open={panelOpen} onOpenChange={(open) => !open && closeAccount()}>
-          <DrawerContent
-            ref={sheetRef}
-            onEscapeKeyDown={closeTopmost}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              returnFocus();
-            }}
-            data-testid='account-sheet'
-            className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
-          >
-            <DrawerDescription className='sr-only'>
-              The account&apos;s balance, details, transactions and imports
-            </DrawerDescription>
-            {panelOpen && (
-              <AccountPanel
-                {...panelProps}
-                pinClose={false}
-                renderTitle={(title) =>
-                  entry ? <DrawerTitle asChild>{title}</DrawerTitle> : title
-                }
-              />
-            )}
-            {panelOpen && !entry && <DrawerTitle className='sr-only'>Account</DrawerTitle>}
-          </DrawerContent>
-        </Drawer>
-      )}
+      <AccountDetails
+        accountId={panelOpen ? accountId : undefined}
+        entry={entry}
+        panel={detailsHost}
+        alreadyOpen={alreadyOpen}
+        returnTo={() => {
+          returnFocus();
+          return false;
+        }}
+        onClose={closeAccount}
+        banks={ownerBanks(connections)}
+        coveredThrough={entry && coveredThrough(entry.account.id)}
+        besideSync={!!entry && importedBesideSync(entry.account, connections)}
+        imports={imports.data}
+        importOn={importOn}
+        bankSync={bankSync}
+        now={now}
+        onImport={addData.openImport}
+        onOpenImport={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
+      />
       <JoinDialog
         open={
           !!joinConnection &&

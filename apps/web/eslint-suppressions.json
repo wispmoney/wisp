@@ -99,29 +99,9 @@
       "count": 3
     }
   },
-  "src/features/accounts/components/account-bank-picker.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
   "src/features/accounts/components/account-join-dialog.tsx": {
     "design/values": {
       "count": 15
-    }
-  },
-  "src/features/accounts/components/account-panel.tsx": {
-    "design/values": {
-      "count": 15
-    }
-  },
-  "src/features/accounts/components/remove-account-dialog.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
-  "src/features/accounts/components/remove-connection-dialog.tsx": {
-    "design/values": {
-      "count": 10
     }
   },
   "src/features/banking/api/use-bank-logos.ts": {
@@ -239,11 +219,6 @@
   "src/features/banking/utils/bank-transaction-category-meta.ts": {
     "design/values": {
       "count": 71
-    }
-  },
-  "src/features/file-import/components/account-balance.tsx": {
-    "design/values": {
-      "count": 6
     }
   },
   "src/features/transactions/api/use-bulk-category-preview.ts": {

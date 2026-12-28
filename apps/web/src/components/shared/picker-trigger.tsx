@@ -1,7 +1,6 @@
 import {ChevronDown} from 'lucide-react';
 import type {ComponentProps, MouseEvent} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
 import {fieldVariants} from '@/components/ui/field';
 import {cn} from '@/utils/cn';
 
@@ -43,14 +42,6 @@ export function PickerTrigger({
         className='size-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'
       />
     </button>
-  );
-}
-
-export function PickerSaving() {
-  return (
-    <span data-saving='' className='flex min-w-0 items-center text-muted-foreground'>
-      <PendingLabel>Saving…</PendingLabel>
-    </span>
   );
 }
 
