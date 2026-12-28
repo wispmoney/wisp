@@ -168,7 +168,7 @@ function ReminderGroup({
             key={bankAccountId}
             reminder={reminder}
             name={accountName(account)}
-            mark={<BankMark round name={account.bankName} artwork={artwork(account.bankName)} />}
+            mark={<BankMark name={account.bankName} artwork={artwork(account.bankName)} />}
             saving={isOwn}
             locked={!online || (asked !== undefined && !isOwn)}
             onChange={(checked, report) =>

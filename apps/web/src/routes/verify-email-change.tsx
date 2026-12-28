@@ -1,4 +1,5 @@
 import {createFileRoute, redirect} from '@tanstack/react-router';
+import {AUTH_ERROR_COPY} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
 import {VerifyEmailChangePage} from '@/features/auth/components/verify-email/verify-email-change-page';
@@ -10,7 +11,11 @@ export const Route = createFileRoute('/verify-email-change')({
   beforeLoad: ({context, search, location}) => {
     const hasValidParams = !!(search.token && search.email);
     if (!hasValidParams) {
-      notice.failure('This verification link is invalid.', {id: 'invalid-verification-link'});
+      const {title, description} = AUTH_ERROR_COPY.email_change_link_invalid;
+      notice.failure(title, {
+        description,
+        id: 'invalid-verification-link',
+      });
       throw redirect({to: '/'});
     }
 

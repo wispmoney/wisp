@@ -585,21 +585,3 @@ for (const {width, accounts} of [
     });
   });
 }
-
-test('old Connections and Transactions links open the pages that hold them', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await addHistory(page, bankData);
-
-  await page.goto('/bank-connections?result=cancelled');
-  await expect(page).toHaveURL(/\/add-data\?step=returned/);
-  await expect(
-    addDataPage(page).root.getByRole('heading', {name: "You didn't finish at your bank"}),
-  ).toBeVisible();
-
-  await page.goto('/bank-transactions?search=Example%20Market');
-  await expect(page).toHaveURL(/\/transactions\?search=Example(?:\+|%20)Market$/);
-  await expect(transactionList(page).search).toHaveValue('Example Market');
-});

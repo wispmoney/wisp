@@ -79,7 +79,7 @@ export function StartPage({
         {leftBank && (
           <Row
             look='way'
-            leading={<BankMark round large name={leftBank} />}
+            leading={<BankMark large name={leftBank} />}
             title={`Resume ${leftBank}`}
             detail='Finish connecting'
             onClick={onResume}

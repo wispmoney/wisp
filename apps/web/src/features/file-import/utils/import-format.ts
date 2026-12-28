@@ -132,7 +132,7 @@ export function removeDescription(
 }
 
 function removedRows(added: number) {
-  if (added === 0) return 'It added no transactions, so none are removed.';
-  if (added === 1) return 'This removes the transaction it added, and any changes you made to it.';
-  return `This removes the ${countLabel(added, 'transaction')} it added, and any changes you made to them.`;
+  if (added === 0) return 'It added no transactions, so none are deleted.';
+  if (added === 1) return 'This deletes the transaction it added, and any changes you made to it.';
+  return `This deletes the ${countLabel(added, 'transaction')} it added, and any changes you made to them.`;
 }
