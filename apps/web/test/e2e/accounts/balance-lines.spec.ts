@@ -8,8 +8,8 @@ import type {
 import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
-import {errorReply, mockBankRefresh} from '../../utils/api-mocks';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
+import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
@@ -135,6 +135,29 @@ for (const width of [390, 1280])
     expect(replies).toHaveLength(requests);
     await expect(accounts.transactionsOf(total)).toHaveText(/ so far/);
   });
+
+test('at 390px with 150% text, the range buttons stay where they are while the line loads and as months are read', async ({
+  page,
+  bankData,
+}) => {
+  const {label, chart, range} = await totalBalanceLine(page, bankData, 390);
+  const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
+  await page.goto('/accounts');
+  await expect(label).toBeVisible();
+  await atLargeText(page, async () => {
+    const loading = await boxOf(range);
+    release();
+    await expect(chart).toBeVisible();
+    const places = [await boxOf(range)];
+    await chart.focus();
+    for (const key of ['Home', 'ArrowRight', 'End']) {
+      await page.keyboard.press(key);
+      await expect(label).toHaveText(/ on /);
+      places.push(await boxOf(range));
+    }
+    for (const place of places) expect(layoutShifts(loading, place)).toEqual([]);
+  });
+});
 
 test('a read month opens its transactions from the line and from the table, and Back returns to the same month and place', async ({
   page,
@@ -309,7 +332,48 @@ test.describe('in a fixed time zone', () => {
     await expect(note).toHaveCount(0);
   });
 
-  test("an account's panel draws and reads out its balance line in the account's own currency, over a range of its own", async ({
+  test("while an import holds the total's line back, the figure and its change are today's, and the line's last point gives its own day and balance", async ({
+    page,
+    bankData,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-13T10:00:00Z'));
+    await bankData({
+      bankName: BANK,
+      accounts: [
+        {
+          name: 'Example Checking',
+          balance: '5200.00',
+          transactionsFetchedThrough: '2026-12-13',
+          transactions: [
+            {amount: '5000.00', bookingDate: '2026-01-15'},
+            {amount: '200.00', bookingDate: '2026-12-12'},
+          ],
+        },
+      ],
+    });
+    await bankData({
+      statementFiles: true,
+      accounts: [
+        {
+          name: 'Example Card',
+          balance: '100.00',
+          transactionsFetchedThrough: '2026-12-05',
+          transactions: [{amount: '100.00', bookingDate: '2026-01-10'}],
+        },
+      ],
+    });
+    await page.goto('/accounts');
+    const {balanceLine, balanceNote, readLabel, total, totalFigure} = accountsPage(page);
+    await expect(totalFigure).toHaveText('€5,300.00');
+    await expect(balanceNote(total)).toContainText('€200.00 more than on 31 Jan');
+    await balanceLine(total).focus();
+    await page.keyboard.press('End');
+    await expect(readLabel(total)).toHaveText('Total balance on 5 Dec');
+    await expect(totalFigure).toHaveText('€5,100.00');
+    await expect(balanceNote(total)).toContainText('Same as on 31 Jan');
+  });
+
+  test("an account's panel draws and reads out its balance line in the account's own currency, over a range of its own and through its own last day", async ({
     page,
     bankData,
   }) => {
@@ -324,6 +388,17 @@ test.describe('in a fixed time zone', () => {
           balance: '2550.00',
           transactionsFetchedThrough: iso(new Date()),
           transactions: monthStarts(12, '50.00'),
+        },
+      ],
+    });
+    await bankData({
+      statementFiles: true,
+      accounts: [
+        {
+          name: 'Example Card',
+          balance: '10.00',
+          transactionsFetchedThrough: iso(subDays(new Date(), 10)),
+          transactions: [{amount: '10.00', bookingDate: iso(subDays(new Date(), 40))}],
         },
       ],
     });
@@ -344,7 +419,7 @@ test.describe('in a fixed time zone', () => {
     await expect(note).toContainText(/£550\.00 more than on /);
     await expect(chart).toHaveAttribute(
       'aria-valuetext',
-      /, balance £2,550\.00, on .* £2,000\.00$/,
+      new RegExp(`^${format(new Date(), 'd MMMM')}, balance £2,550\\.00, on .* £2,000\\.00$`),
     );
     await expect(panel.getByText('£2,000', {exact: true})).toBeVisible();
 

@@ -3,11 +3,12 @@ import type {BankAccount} from '@wisp/contracts';
 import {HoldRoom} from '@/components/core/hold-room';
 import {ResetButton} from '@/features/banking/components/figure-beside-reset';
 import {accountBalance} from '@/features/banking/utils/account-groups';
+import {useLocalDate} from '@/hooks/use-local-date';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
 import {formatCurrency} from '@/utils/format-currency';
 
-import type {BalanceRange} from '../utils/balance-range';
+import {type BalanceRange, isOutOfDate} from '../utils/balance-range';
 import {useBalanceOverTime} from './use-balance-over-time';
 
 declare module '@tanstack/react-router' {
@@ -25,6 +26,7 @@ export function useAccountChart({
   account: BankAccount;
   coveredThrough?: string | null;
 }) {
+  const today = useLocalDate();
   const keep = useKeepInEntry();
   const {accountLine} = useShownEntry();
   const saved = accountLine?.accountId === account.id ? accountLine : undefined;
@@ -41,13 +43,17 @@ export function useAccountChart({
     onRange: (next) => void keep(keptWith(next)),
     pickedDay,
     now: {cents: balance && Math.round(balance.amount * 100), currency: account.currency},
-    account: {id: account.id, coveredThrough},
+    account: {
+      id: account.id,
+      coveredThrough,
+      isAskedAlone: !account.isHidden && !(coveredThrough && isOutOfDate(coveredThrough, today)),
+    },
   });
   const figureOf = (cents: number | null) =>
     cents === null ? '—' : formatCurrency(cents / 100, account.currency);
   const chart = (
     <section aria-label='Balance' data-opener-part={PART} className='@container'>
-      <div className='flex items-center justify-between gap-x-4 font-text text-delta text-ink-quiet'>
+      <div className='flex items-baseline justify-between gap-x-4 font-text text-delta text-ink-quiet'>
         <p>
           <HoldRoom as='text' room={['Balance on 28 Sep 2025']}>
             {label}
