@@ -2,6 +2,7 @@ import type {AnyRouter, ParsedLocation, RouterHistory} from '@tanstack/react-rou
 
 import {heightOf} from '@/components/core/use-measured';
 
+import {isShown} from './is-shown';
 import {onReaderInput} from './on-reader-input';
 
 export const PAGE_SCROLLER = '[data-page-scroller]';
@@ -19,9 +20,11 @@ export function roomToStay(area: HTMLElement | null) {
 }
 
 const sideScroller = () =>
-  document.querySelector<HTMLElement>(
-    '[data-side-scroller]:is([role=group], [data-radix-scroll-area-viewport]), [data-side-scroller] > [role=group]',
-  );
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-side-scroller]:is([role=group], [data-radix-scroll-area-viewport]), [data-side-scroller] > [role=group]',
+    ),
+  ].find(isShown) ?? null;
 
 let stopKeeping: (() => void) | null = null;
 

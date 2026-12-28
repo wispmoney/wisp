@@ -35,6 +35,7 @@ function MixSection({bar, children}: {bar: ReactNode; children: ReactNode}) {
       {wide ? (
         <ScrollArea
           isBesidePage
+          data-side-scroller=''
           label={NAME}
           className='-mx-3 min-h-0 flex-1'
           viewportClassName='px-3 pb-3'
@@ -61,8 +62,8 @@ export function MoneyMix({
 }) {
   const nameOf = useAccountName();
   const tones = mixTones(counted.length);
-  const figures = counted.map(({cents, tenths}) =>
-    hasShares ? shareText(tenths, cents) : centsMoney(cents, currency),
+  const figures = counted.map(({cents, tenths, share}) =>
+    hasShares ? shareText(tenths, share) : centsMoney(cents, currency),
   );
   const row = (
     {account}: AccountEntry,
@@ -97,10 +98,10 @@ export function MoneyMix({
   );
 }
 
-export function MoneyMixBones({count}: {count: number}) {
+export function MoneyMixBones({count, hasShares}: {count: number; hasShares: boolean}) {
   return (
-    <MixSection bar={<LineBone className='h-share-bar' />}>
-      <RowBones count={count} look='wrapped' dotted rows={ROW_WORDS} />
+    <MixSection bar={hasShares && <LineBone className='h-share-bar' />}>
+      <RowBones count={count} look='wrapped' marked={hasShares} dotted rows={ROW_WORDS} />
     </MixSection>
   );
 }

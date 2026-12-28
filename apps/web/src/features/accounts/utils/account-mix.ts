@@ -35,12 +35,18 @@ export function accountMix(entries: AccountEntry[]) {
   const known = read
     .flatMap(({entry, cents}) => (cents === null ? [] : {entry, cents}))
     .sort((a, b) => b.cents - a.cents);
+  if (known.length === 0) return null;
   const hasShares = known.every(({cents}) => cents >= 0) && known.some(({cents}) => cents > 0);
+  const sum = known.reduce((all, {cents}) => all + cents, 0);
   const tenths = hasShares ? tenthsOf(known.map(({cents}) => cents)) : [];
   return {
     currency: total.currency,
     hasShares,
-    counted: known.map((one, index) => ({...one, tenths: tenths[index] ?? 0})),
+    counted: known.map((one, index) => ({
+      ...one,
+      tenths: tenths[index] ?? 0,
+      share: hasShares ? one.cents / sum : 0,
+    })),
     left: read
       .filter(({cents}) => cents === null)
       .map(({entry}) => ({
@@ -54,13 +60,13 @@ export function accountMix(entries: AccountEntry[]) {
 
 export type AccountMix = NonNullable<ReturnType<typeof accountMix>>;
 
-export function shareText(tenths: number, cents: number) {
+export function shareText(tenths: number, share: number) {
   const percent = getFormatter('share', {
     style: 'percent',
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  return tenths === 0 && cents > 0
+  return share > 0 && share < 1 / WHOLE
     ? `<${percent.format(1 / WHOLE)}`
     : percent.format(tenths / WHOLE);
 }

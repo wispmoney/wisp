@@ -198,8 +198,10 @@ function Accounts({search}: AccountsPageProps) {
   const mix = isMixRead ? accountMix(shownAccounts(connections)) : null;
   const mixRows = mix ? mix.counted.length + mix.left.length : 0;
   const mixSize = useKnownSize('accountMix', isMixRead ? mixRows : undefined);
+  const sharesSize = useKnownSize('accountShares', mix ? Number(mix.hasShares) : undefined);
   const moneyMix = () => {
-    if (waits) return mixSize !== 0 && <MoneyMixBones count={mixSize ?? 2} />;
+    if (waits)
+      return mixSize !== 0 && <MoneyMixBones count={mixSize ?? 2} hasShares={sharesSize !== 0} />;
     return mix && <MoneyMix mix={mix} onOpen={(id) => openAccount(id, 'mix')} />;
   };
 

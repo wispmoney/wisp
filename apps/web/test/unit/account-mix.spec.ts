@@ -101,7 +101,24 @@ test('an account without a balance or an exchange rate is left out of the shares
   });
 });
 
-test('there is no mix of one account, of unknown balances, or of currencies without a main one', () => {
+test('balances that are all in one other currency stay in it, as their total does', () => {
+  const inDollars = {currency: 'USD', currentBalanceInBaseCurrency: '10.00'};
+  expect(
+    mixOf([
+      {...inDollars, id: 'card', currentBalanceAmount: '-20.00'},
+      {...inDollars, id: 'current', currentBalanceAmount: '100.00'},
+    ]),
+  ).toMatchObject({
+    currency: 'USD',
+    hasShares: false,
+    counted: [
+      ['current', 10_000, 0],
+      ['card', -2000, 0],
+    ],
+  });
+});
+
+test('there is no mix of one account, of unknown balances, of currencies without a main one, or without any exchange rate', () => {
   expect(mixOf([{id: 'a', currentBalanceAmount: '5.00'}])).toBeNull();
   expect(
     mixOf([
@@ -118,11 +135,19 @@ test('there is no mix of one account, of unknown balances, or of currencies with
       {baseCurrency: null},
     ),
   ).toBeNull();
+  expect(
+    mixOf([
+      {id: 'francs', currency: 'CHF', currentBalanceAmount: '5.00'},
+      {id: 'dollars', currency: 'USD', currentBalanceAmount: '5.00'},
+    ]),
+  ).toBeNull();
 });
 
 test('a share has one decimal, and one too small for it says so', () => {
-  expect(shareText(500, 30_001)).toBe('50.0%');
-  expect(shareText(0, 1)).toBe('<0.1%');
+  expect(shareText(500, 0.5)).toBe('50.0%');
+  expect(shareText(0, 0.0001)).toBe('<0.1%');
+  expect(shareText(1, 0.0008)).toBe('<0.1%');
+  expect(shareText(1, 0.001)).toBe('0.1%');
   expect(shareText(0, 0)).toBe('0.0%');
 });
 

@@ -9,7 +9,12 @@ import type {
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {holdRequests, mockBankRefresh, transformBankConnections} from '../../utils/api-mocks';
+import {
+  errorReply,
+  holdRequests,
+  mockBankRefresh,
+  transformBankConnections,
+} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -22,6 +27,8 @@ import {
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
+import {reconnect} from '../../utils/requests';
+import {daysAgo} from '../../utils/statement-files';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -79,7 +86,7 @@ test('beside the list, each account has its share of the total, and opening one 
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
   await withDollarsWorth(page, '100.00');
-  const {mix, mixRows, totalFigure, panel, closePanel, accounts} = await openAccounts(
+  const {mix, mixRows, mixParts, totalFigure, panel, closePanel, accounts} = await openAccounts(
     page,
     bankData,
     [current, savings, dollars],
@@ -91,6 +98,7 @@ test('beside the list, each account has its share of the total, and opening one 
     /^Example Current30\.0%$/,
     /^Example Dollars5\.0%$/,
   ]);
+  await expect(mixParts).toHaveCount(3);
   await expectAccessible(page);
 
   await animationsSettled(mix);
@@ -108,12 +116,12 @@ test('beside the list, each account has its share of the total, and opening one 
   expect(await Promise.all((await accounts.all()).map(boxOf))).toEqual(listed);
 });
 
-test('with a balance below zero, each account has its amount in the main currency instead of a share', async ({
+test('with a balance below zero there is no bar, and each account has its amount instead of a share', async ({
   page,
   bankData,
 }) => {
   await withDollarsWorth(page, '100.00');
-  const {mixRows} = await openAccounts(page, bankData, [
+  const {mixRows, mixParts} = await openAccounts(page, bankData, [
     {...current, balance: '-40.00'},
     savings,
     dollars,
@@ -123,7 +131,65 @@ test('with a balance below zero, each account has its amount in the main currenc
     /^Example Dollars€100\.00$/,
     /^Example Current-€40\.00$/,
   ]);
+  await expect(mixParts).toHaveCount(0);
 });
+
+test('Back from the transactions of an account opened from the shares leads to its row there once it closes', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const {mixRows, panel, closePanel, transactionsOf} = await openAccounts(page, bankData, [
+    {
+      ...current,
+      transactionsFetchedThrough: daysAgo(0),
+      transactions: [
+        {amount: '-5.00', bookingDate: daysAgo(2), description: 'Example Shop'},
+        {amount: '-7.00', bookingDate: daysAgo(40), description: 'Example Kiosk'},
+      ],
+    },
+    savings,
+  ]);
+  const row = mixRows.filter({hasText: 'Example Current'});
+  await row.click();
+  await transactionsOf(panel).click();
+  await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
+  await page.goBack();
+  await expect(panel.getByRole('heading', {name: 'Example Current'})).toBeVisible();
+  await closePanel.click();
+  await expect(panel).toBeHidden();
+  await expect(row).toBeFocused();
+});
+
+for (const {when, breaks} of [
+  {when: 'offline', breaks: (page: Page) => page.context().setOffline(true)},
+  {
+    when: 'after a failed refresh',
+    breaks: async (page: Page) => {
+      await errorReply(page, `${API_URL}/bank-connections`);
+      const failed = page.waitForResponse(
+        (response) => response.url() === `${API_URL}/bank-connections` && response.status() === 500,
+      );
+      await reconnect(page);
+      await failed;
+    },
+  },
+])
+  test(`${when}, the shares stay and open their account`, async ({page, bankData}) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    const {mix, mixRows, panel, closePanel} = await openAccounts(page, bankData, [
+      current,
+      savings,
+    ]);
+    const shares = [/^Example Savings68\.4%$/, /^Example Current31\.6%$/];
+    await expect(mixRows).toHaveText(shares);
+    await breaks(page);
+    await mixRows.first().click();
+    await expect(panel.getByRole('heading', {name: 'Example Savings'})).toBeVisible();
+    await closePanel.click();
+    await expect(mix).toBeVisible();
+    await expect(mixRows).toHaveText(shares);
+  });
 
 test('accounts without a balance or an exchange rate stand last with the reason', async ({
   page,
@@ -195,6 +261,49 @@ test('while the accounts load, grey rows stand where the shares will', async ({p
   } finally {
     release();
   }
+});
+
+test('after a visit with a balance below zero, the grey rows stand without a bar where the amounts will', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const {loading, mix, mixRows} = await openAccounts(page, bankData, [
+    {...current, balance: '-40.00'},
+    savings,
+  ]);
+  await expect(mixRows).toHaveCount(2);
+  await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
+  const release = await holdRequests(page, `${API_URL}/bank-connections`);
+  try {
+    await page.reload();
+    await expect(loading).toBeVisible();
+    const bones = mix.locator('[data-bone-row]');
+    await expect(bones).toHaveCount(2);
+    const waiting = await Promise.all((await bones.all()).map(boxOf));
+    release();
+    await expect(mixRows).toHaveCount(2);
+    expect(await Promise.all((await mixRows.all()).map(boxOf))).toEqual(waiting);
+  } finally {
+    release();
+  }
+});
+
+test('an account opened from the shares and closed in a narrower window has its row in view', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 600});
+  const {mixRows, panel} = await openAccounts(page, bankData, [current, savings]);
+  const row = mixRows.last();
+  await row.click();
+  await expect(panel).toBeVisible();
+  await page.setViewportSize({width: 390, height: 600});
+  await animationsSettled(panel);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
 });
 
 const LONG = 'Gezamenlijke huishoudrekening voor vaste lasten, boodschappen en vakanties';

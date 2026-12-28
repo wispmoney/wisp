@@ -1,5 +1,8 @@
-import {accountsPage, addDataPage, duplicates, expect, test} from '../../fixtures';
-import {mockBankRefresh} from '../../utils/api-mocks';
+import type {Page} from '@playwright/test';
+
+import {API_URL, accountsPage, addDataPage, duplicates, expect, test} from '../../fixtures';
+import {holdRequests, mockBankRefresh, mockFileImportOff} from '../../utils/api-mocks';
+import {boxOf, scrollPlace, wheelIntoView} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
@@ -84,4 +87,90 @@ test('Import history on Accounts opens the imported files, and its number of dup
   await page.goBack();
   await expect(importHistory).toHaveText('Import history1 to review');
   await expect(importHistory).toBeFocused();
+});
+
+test('Back from the import history finds the shares scrolled where they were', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 700});
+  await mockBankRefresh(page);
+  await bankData({
+    accounts: Array.from({length: 20}, (_, index) => ({
+      name: 'Example Holder',
+      alias: `Example ${index}`,
+      balance: `${1000 - index}.00`,
+    })),
+  });
+  await importStatements(page.request, [
+    statementFile(
+      'statement.xml',
+      camt053({entries: [{amount: '-23.40', day: '2026-10-01', info: 'Example Grocer'}]}),
+    ),
+  ]);
+  await page.goto('/accounts');
+  const {importHistory, mix, mixRows} = accountsPage(page);
+  await expect(mixRows).toHaveCount(21);
+  const place = () => scrollPlace(mixRows.last());
+  const {x, y, width, height} = await boxOf(mix);
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.wheel(0, 5000);
+  await expect.poll(async () => (await place()).inView).toBe(true);
+  const {scrolled} = await place();
+  expect(scrolled).toBeGreaterThan(0);
+  await wheelIntoView(page, importHistory);
+  await importHistory.click();
+  await expect(addDataPage(page).heading('Import history')).toBeFocused();
+  await page.goBack();
+  await expect(importHistory).toBeFocused();
+  await expect.poll(async () => (await place()).scrolled).toBe(scrolled);
+});
+
+for (const {when, prepare} of [
+  {when: 'nothing is imported', prepare: async () => {}},
+  {when: 'this server takes no files', prepare: (page: Page) => mockFileImportOff(page, API_URL)},
+])
+  test(`Accounts has no import history while ${when}`, async ({page, bankData}) => {
+    await mockBankRefresh(page);
+    await bankData({accounts: [{name: 'Example Holder', balance: '100.00'}]});
+    await prepare(page);
+    const answered = page.waitForResponse(`${API_URL}/bank-imports`);
+    await page.goto('/accounts');
+    const {accounts, importHistory} = accountsPage(page);
+    await answered;
+    await expect(accounts).toHaveCount(1);
+    await expect(importHistory).toHaveCount(0);
+  });
+
+test('on a phone, an import history that is known late comes under the shares and moves nothing', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await mockBankRefresh(page);
+  await bankData({
+    accounts: [
+      {name: 'Example Current', balance: '600.00'},
+      {name: 'Example Savings', balance: '1300.00'},
+    ],
+  });
+  await importStatements(page.request, [
+    statementFile(
+      'statement.xml',
+      camt053({entries: [{amount: '-23.40', day: '2026-10-01', info: 'Example Grocer'}]}),
+    ),
+  ]);
+  const release = await holdRequests(page, `${API_URL}/bank-imports`);
+  try {
+    await page.goto('/accounts');
+    const {importHistory, mix} = accountsPage(page);
+    await expect(mix).toBeVisible();
+    const before = await boxOf(mix);
+    release();
+    await expect(importHistory).toBeVisible();
+    expect(await boxOf(mix)).toEqual(before);
+    expect((await boxOf(importHistory)).y).toBeGreaterThanOrEqual(before.y + before.height);
+  } finally {
+    release();
+  }
 });
