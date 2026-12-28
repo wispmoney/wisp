@@ -32,7 +32,6 @@ export function categoryReason({
   if (categoryWaitingUntil)
     return `Waiting until ${formatBankTransactionCompactDate(categoryWaitingUntil)}`;
   if (categoryStatus === 'FAILED') return formatBankTransactionCategoryStatus(categoryStatus);
-  if (categoryStatus === 'NOT_APPLICABLE') return 'Not applicable';
   return categorySource && CATEGORY_SOURCES[categorySource];
 }
 
