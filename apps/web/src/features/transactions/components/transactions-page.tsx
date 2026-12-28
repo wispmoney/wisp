@@ -466,7 +466,7 @@ function Ledger({searchParams}: PageProps) {
               filters={filters}
               isEmpty={rows.length === 0}
               canSelect={isListCurrent}
-              disabled={picking || isEmpty}
+              disabled={picking}
               onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
               sort={sort}
               onSort={applySort}
