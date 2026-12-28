@@ -16,6 +16,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   animationsSettled,
   boxOf,
@@ -423,6 +424,77 @@ test('rows past the AI allowance say Waiting under a note with their count, the 
   await expect(row('Example Shop 4').line).toHaveText('Waiting');
   await expect(row('Example Shop 7').line).toHaveText('Categorizing…');
   await expect(transactionsUncategorized(page, 3)).toBeVisible();
+});
+
+const REVIEW_COUNTS = '**/bank-transactions/review-counts';
+const loadingHeading = (page: Page) =>
+  page.getByRole('main').locator('[aria-busy="true"] [data-group-heading]').first();
+
+async function openWithLateCounts(page: Page, width: number) {
+  await page.setViewportSize({width, height: 844});
+  await page.clock.setFixedTime(TODAY);
+  const release = await holdRequests(page, REVIEW_COUNTS);
+  const listed = page.waitForResponse(/\/bank-transactions\?/);
+  await page.goto('/transactions');
+  await (await listed).finished();
+  return release;
+}
+
+for (const width of [320, 390, 1440]) {
+  test(`at ${width}px the rows wait for a waiting note that comes a little late, and both show together`, async ({
+    page,
+    bankData,
+  }) => {
+    const {list, note} = await waitingHistory(page, bankData);
+    const release = await openWithLateCounts(page, width);
+    try {
+      await nextFrames(page);
+      await expect(loadingHeading(page)).toBeVisible();
+      await expect(list.rows).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(list.rows).toHaveCount(50);
+    await expect(note.getByRole('heading')).toBeVisible();
+  });
+
+  test(`at ${width}px a waiting note that comes after the rows leaves them in place, and shows on the next visit`, async ({
+    page,
+    bankData,
+  }) => {
+    const {list, note} = await waitingHistory(page, bankData);
+    const release = await openWithLateCounts(page, width);
+    let place;
+    try {
+      await expect(list.rows).toHaveCount(50);
+      place = await boxOf(list.dayHeadings.first());
+    } finally {
+      release();
+    }
+    await expect(transactionsUncategorized(page, 3)).toBeVisible();
+    await nextFrames(page);
+    expect(layoutShifts(place, await boxOf(list.dayHeadings.first()))).toEqual([]);
+    await page.reload();
+    await expect(note.getByRole('heading')).toBeVisible();
+  });
+}
+
+test('with nothing over the AI limit, late counts bring the rows in where the grey ones stood', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  const list = transactionList(page);
+  const release = await openWithLateCounts(page, 390);
+  let grey;
+  try {
+    grey = await boxOf(loadingHeading(page));
+  } finally {
+    release();
+  }
+  await expect(list.rows).toHaveCount(50);
+  const {x, y} = await boxOf(list.dayHeadings.first().locator('xpath=..'));
+  expect(layoutShifts({x: grey.x, y: grey.y}, {x, y})).toEqual([]);
 });
 
 test('the waiting note’s Show lists the waiting rows under a Waiting chip and keeps the note', async ({

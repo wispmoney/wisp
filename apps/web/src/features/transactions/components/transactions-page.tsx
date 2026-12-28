@@ -78,6 +78,7 @@ import {savedDataStatus} from '@/utils/query-status';
 import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
 import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
+import {useNoteWithList} from '../hooks/use-note-with-list';
 import {organizingIn, useOrganize} from '../hooks/use-organize';
 import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {useWithoutGoneTags} from '../hooks/use-without-gone-tags';
@@ -292,7 +293,20 @@ function Ledger({searchParams: asked}: PageProps) {
   const currency = useCurrencyAnswer();
   const page = usePageState({...currency, hasData: !isListEmpty});
   const state = isListEmpty ? withoutCurrency(page) : page;
-  const isPending = isListPending || state.is === 'unread';
+  const isUnread = isListPending || state.is === 'unread';
+  const isListIn = !isUnread && !isError && !isListEmpty && (rows.length > 0 || isListCurrent);
+  const areCountsAnswered =
+    reviewCounts !== undefined ||
+    countsRead.failureCount > 0 ||
+    countsRead.fetchStatus === 'paused';
+  const {isTogether, showsNote} = useNoteWithList({
+    round: JSON.stringify({filters, sort}),
+    isListIn,
+    isListCurrent,
+    isAnswered: areCountsAnswered || Boolean(filters.uncategorized),
+    hasNote: Boolean(reviewCounts?.waitingUntil) && !waitingClosed,
+  });
+  const isPending = isUnread || isTogether;
   const isEmpty = isListEmpty && state.is !== 'unread';
   const recalculating = state.is === 'recalculating';
   const totalsFailure = recalculating ? undefined : heldTotalsFailure;
@@ -637,7 +651,7 @@ function Ledger({searchParams: asked}: PageProps) {
             >
               {metaStart()}
             </ListMeta>
-            {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
+            {!filters.uncategorized && showsNote && reviewCounts?.waitingUntil && (
               <OpenMessage
                 data-testid='waiting-note'
                 icon={<Clock3 aria-hidden />}

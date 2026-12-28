@@ -432,7 +432,7 @@ test('Merge offers every other tag, counts a payment with both once, and the lis
   await expect(transactionList(page).rows).toHaveCount(3);
 });
 
-test('a merge whose result can’t be counted can be counted again or done anyway, and one left behind finishes and says so', async ({
+test('a merge whose result can’t be counted can be counted again or done anyway', async ({
   page,
   bankData,
 }) => {
@@ -448,7 +448,12 @@ test('a merge whose result can’t be counted can be counted again or done anywa
   await page.unroute(BOTH);
   await sheet.root.getByRole('button', {name: 'Try again'}).click();
   await expect(sheet.merged).toContainText('3 transactions');
+});
 
+test('a merge left behind finishes and says so', async ({page, bankData}) => {
+  await bankData(travels());
+  await page.goto('/transactions');
+  const sheet = await openMerge(page, 'Rome trip', 'Italy');
   const release = await holdRequests(page, MERGE);
   try {
     await sheet.commit.click();

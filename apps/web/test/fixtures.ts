@@ -87,7 +87,16 @@ export async function mockDefaultApi(page: Page) {
   await mockApi<LatestDataExportResponse>(page, `${API_URL}/data-exports/latest`, {export: null});
 }
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Fixtures, {warmBrowser: void}>({
+  warmBrowser: [
+    async ({browser}, provide) => {
+      const page = await browser.newPage();
+      await page.goto(`${env.VITE_APP_URL}/login`);
+      await page.close();
+      await provide();
+    },
+    {scope: 'worker', auto: true, timeout: 30_000},
+  ],
   context: async ({context, browserName}, provide) => {
     // Playwright: its Firefox 159 (build 1572) crashes the page once both the page and Playwright's own script read an
     // element's `ariaLabelledByElements`, as axe and named locators do on any aria-labelledby; fixed from Firefox build
