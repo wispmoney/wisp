@@ -158,7 +158,7 @@ test('a picked day is compared by its own missing days, not by those of the last
   });
   const before = asked(trendOf(BEFORE, {a: '1', b: null}));
   expect(balanceComparison(now, before, '2026-11-04')).toEqual(KNOWN);
-  expect(balanceComparison(now, before)).toEqual({...not, missingDays: [missing]});
+  expect(balanceComparison(now, before)).toEqual({...not, missing: {days: [missing], on: NOW}});
 });
 
 test('two answered balances of different accounts are not compared, and wait for nothing', () => {
@@ -193,11 +193,11 @@ test('days without data and a missing exchange rate say why the balances are not
   const gapBefore = trendOf(BEFORE, {...BOTH, two: null}, {total: null, gaps: ['one', 'two']});
   expect(balanceComparison(asked(gapNow), asked(undefined, RUNNING))).toEqual({
     ...not,
-    missingDays: gapNow.scope.missingDays,
+    missing: {days: gapNow.scope.missingDays, on: NOW},
   });
   expect(balanceComparison(now, asked(gapBefore))).toEqual({
     ...not,
-    missingDays: gapBefore.scope.missingDays.slice(1),
+    missing: {days: gapBefore.scope.missingDays.slice(1), on: BEFORE},
   });
   expect(balanceComparison(now, asked(trendOf(BEFORE, BOTH, {total: null})))).toMatchObject({
     ...not,

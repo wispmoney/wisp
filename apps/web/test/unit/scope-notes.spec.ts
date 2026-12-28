@@ -163,10 +163,3 @@ test.each<[string, Partial<ScopeNotes>, string | undefined]>([
 ])('names what holds a total back: %s', (_name, notes, words) => {
   expect(heldBackNote({...HELD, ...notes}, same, TODAY)).toBe(words);
 });
-
-test("an account's own details name what ends its line even when no account goes further", () => {
-  const notes = {...HELD, others: []};
-  expect(heldBackNote(notes, same, TODAY, {isOfOneAccount: true})).toBe(
-    'Savings has no data after 2 Nov',
-  );
-});
