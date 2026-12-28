@@ -799,8 +799,7 @@
   --spacing-chip: 40px;
   --spacing-chip-text: max(var(--spacing-chip), 1lh + var(--spacing) + 8px);
   --spacing-chip-glyph: 15px;
-  --spacing-line-fade: 28px;
-  --spacing-chip-in-line: calc(100cqw - 2 * var(--spacing-line-fade));
+  --spacing-chip-in-line: calc(100cqw - 2 * var(--spacing-fade-room));
   --spacing-group-head: 46px;
   --spacing-meta: 47px;
   --spacing-summary: calc(var(--text-meta) * var(--text-meta--line-height));
@@ -2207,14 +2206,7 @@
 
 @utility chip-line {
   container-type: inline-size;
-  scroll-padding-inline: var(--spacing-line-fade);
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black min(var(--spacing-line-fade), var(--scroll-area-overflow-x-start, 0px)),
-    black calc(100% - min(var(--spacing-line-fade), var(--scroll-area-overflow-x-end, 0px))),
-    transparent
-  );
+  scroll-padding-inline: var(--spacing-fade-room);
 }
 
 @utility focus-inside {
