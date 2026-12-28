@@ -2539,7 +2539,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'tabs-alert',
       part: '[role="tab"] svg',
-      both: {width: 12, height: 12},
+      both: {width: 16, height: 16},
       ...paint('color', COLOURS.attention),
     },
     {

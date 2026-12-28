@@ -46,3 +46,21 @@ for (const width of [320, 1000])
       );
     await context.close();
   });
+
+for (const width of [320, 1000])
+  test(`at ${width}px, the sign of something late stands between the chosen tab and its own tab's name`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page, {sections: ['tabs']});
+    const tabs = page.locator('[data-sample="tabs-alert"]').getByRole('tab');
+    const chosen = await boxOf(tabs.and(page.locator('[aria-selected="true"]')));
+    const sign = await boxOf(tabs.locator('svg'));
+    const name = await tabs.filter({has: page.locator('svg')}).evaluate((tab) => {
+      const words = document.createRange();
+      words.selectNodeContents(tab.querySelector('span')!.lastChild!);
+      return words.getBoundingClientRect().x;
+    });
+    expect(sign.x).toBeGreaterThanOrEqual(chosen.x + chosen.width);
+    expect(sign.x + sign.width).toBeLessThanOrEqual(name + 0.5);
+  });
