@@ -5,9 +5,8 @@ import {type ReactNode, useRef} from 'react';
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {IconButton} from '@/components/core/icon-button';
-import {LineBone, WordBone} from '@/components/core/line-bone';
-import {RowShape} from '@/components/core/row';
-import {BoneGrid} from '@/components/core/row-bones';
+import {LineBone} from '@/components/core/line-bone';
+import {RowBones} from '@/components/core/row-bones';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {TagMark} from '@/features/banking/components/tag-mark';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -22,6 +21,7 @@ import {useReturnToRow} from './use-return-to-row';
 
 const PURPOSE = 'Group transactions that belong together, such as a trip or a renovation.';
 const USUAL_TAGS = 4;
+const BONES = [{title: 'Example trip', value: '12'}];
 
 export function TagList() {
   const {tags, ...read} = useGetTags();
@@ -39,25 +39,17 @@ export function TagList() {
           <span role='status' className='sr-only'>
             Loading tags
           </span>
-          <BoneGrid count={Math.max(size, 1)}>
-            {() => (
-              <TagRowLook
-                row={
-                  <RowShape
-                    look='wrapped'
-                    leading={<LineBone className='size-mark' />}
-                    title={<WordBone words='Example trip' />}
-                    value={<WordBone className='w-8' />}
-                  />
-                }
-                action={
-                  <span className='grid size-control place-items-center'>
-                    <LineBone className='size-glyph' />
-                  </span>
-                }
-              />
-            )}
-          </BoneGrid>
+          {Array.from({length: Math.max(size, 1)}, (_, index) => (
+            <TagRowLook
+              key={index}
+              row={<RowBones look='wrapped' count={1} rows={BONES} />}
+              action={
+                <span aria-hidden className='grid size-control place-items-center'>
+                  <LineBone className='size-glyph' />
+                </span>
+              }
+            />
+          ))}
         </>
       );
     if (tags.length === 0)

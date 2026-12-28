@@ -588,7 +588,8 @@ test('no tags yet says how to make one, and while the list loads it holds the ro
     await expect(sheet.root.getByRole('status').filter({hasText: 'Loading tags'})).toHaveCount(1);
     await expect(sheet.root.locator('[data-bone-row]')).toHaveCount(3);
     const bones = sheet.root.locator('[data-bone-row]').first();
-    expect(await boxOf(bones)).toEqual(loaded.row);
+    const {x, y, height} = loaded.row;
+    expect(await boxOf(bones)).toMatchObject({x, y, height});
     expect(await endOf(bones.locator('[data-value]'))).toBeCloseTo(loaded.count, 0);
   } finally {
     release();

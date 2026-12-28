@@ -90,8 +90,8 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 A round mark starts a row and only decorates. One shared part draws each kind.
 
 - **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize.
-- **A category by itself** (`CategoryMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle.
-- **A tag** is a small neutral label, its name after a dot in its colour, the same everywhere (`TagLabel`). Without room for a name, a tag icon in the first tag's colour stands for it, with their number from two on. The list of tags shows it like a category: that icon on a pale circle (`TagMark`).
+- **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
+- **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). Without room for names, an icon in the first tag's colour stands for them, with their number from two on. The list of tags has that icon on a pale circle (`TagMark`).
 - **An account** has its bank's logo, or the bank's initials.
 
 ## Transactions
