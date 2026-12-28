@@ -203,9 +203,6 @@ export function DetailsStep({
               <OtherSide transaction={transaction} onOpen={onOpenTransaction} />
             </>
           )}
-          {transaction.categoryStatus === 'NOT_APPLICABLE' && (
-            <PropertyRow label='Category' value='Not applicable' />
-          )}
           {canSetCategory(transaction) && (
             <PropertyRow
               label={flash ?? 'Category'}

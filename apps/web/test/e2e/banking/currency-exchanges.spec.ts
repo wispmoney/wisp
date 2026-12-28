@@ -57,7 +57,6 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(details.field('Type')).toContainText('Currency exchange');
   await expect(details.note).toBeVisible();
   await expect(details.tags).toBeVisible();
-  await expect(details.field('Category')).toHaveText('CategoryNot applicable');
   await expect(details.category).toHaveCount(0);
   await expect(details.root.getByText('In totals', {exact: true})).toHaveCount(0);
   await expect(details.inTotals).toHaveCount(0);
