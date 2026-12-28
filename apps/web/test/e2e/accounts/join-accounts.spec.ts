@@ -379,7 +379,9 @@ for (const width of [1440, 390])
       body: {statusCode: 500, message: 'Internal server error'},
     });
     await undo.click();
-    await expect(accounts.panel.getByRole('alert').filter({hasText: /./})).toHaveText("Couldn't undo. Try again.");
+    await expect(accounts.panel.getByRole('alert').filter({hasText: /./})).toHaveText(
+      "Couldn't undo. Try again.",
+    );
     await accounts.panel.getByRole('button', {name: 'Try again'}).click();
     await expect(offer).toHaveCount(0);
     await expect(page.getByText('The accounts are separate again', {exact: true})).toHaveCount(1);
