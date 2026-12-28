@@ -48,8 +48,11 @@ async function importWithMissingDays(page: Page) {
       ),
     ]),
   );
-  await nameNewAccounts(page.request, ['Daily', 'Shared']);
+  return nameNewAccounts(page.request, ['Daily', 'Shared']);
 }
+
+const listOf = (page: Page) => page.getByRole('dialog', {name: WORDS}).getByRole('listitem');
+const MISSING = ['Daily10 – 11 Oct', 'Shared10 – 11 Oct'];
 
 for (const {width, text, hasTouch} of [
   {width: 320, text: '150%', hasTouch: true},
@@ -59,11 +62,10 @@ for (const {width, text, hasTouch} of [
   test.describe(`at ${width}px and ${text} text`, () => {
     test.use({viewport: {width, height: 1000}, hasTouch});
 
-    test('leaving out the late account counts the accounts with missing days in one line, moves nothing, and the line opens the same list on every report', async ({
+    test('leaving out the late account counts the accounts with missing days in one line that opens their list, and moves nothing', async ({
       page,
       freshAccount: _account,
     }) => {
-      test.setTimeout(30_000);
       await importWithMissingDays(page);
       await page.clock.setFixedTime(OCTOBER_NOW);
       await page.goto('/');
@@ -78,26 +80,32 @@ for (const {width, text, hasTouch} of [
       await expect(delta).toHaveText(`Not compared with usual. ${WORDS}`);
       expect(await toChart()).toBeCloseTo(before, 0);
 
-      const accounts = new URL(page.url()).searchParams.get('accounts')!;
-      const chosen = `period=2026-10-01&accounts=${encodeURIComponent(accounts)}`;
-      for (const path of [
-        `/?accounts=${encodeURIComponent(accounts)}`,
-        `/trends?${chosen}`,
-        `/trends?view=income&${chosen}`,
-        `/trends?view=left-over&${chosen}`,
-        `/trends/categories/UNCATEGORIZED?${chosen}`,
-      ]) {
-        await page.goto(path);
-        await setTextSize(page, text);
-        const line = page.getByRole('main').getByRole('button', {name: WORDS});
-        await line.click();
-        const list = page.getByRole('dialog', {name: WORDS});
-        await expect(list.getByRole('listitem'), path).toHaveText([
-          'Daily10 – 11 Oct',
-          'Shared10 – 11 Oct',
-        ]);
-        await page.keyboard.press('Escape');
-        await expect(line).toBeFocused();
-      }
+      const line = delta.getByRole('button', {name: WORDS});
+      await line.click();
+      await expect(listOf(page)).toHaveText(MISSING);
+      await page.keyboard.press('Escape');
+      await expect(line).toBeFocused();
     });
+  });
+
+for (const {report, path} of [
+  {report: 'Spending', path: '/trends?'},
+  {report: 'Income', path: '/trends?view=income&'},
+  {report: 'Left over', path: '/trends?view=left-over&'},
+  {report: 'a category', path: '/trends/categories/UNCATEGORIZED?'},
+])
+  test(`${report} opens the same list of accounts with missing days`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const accounts = await importWithMissingDays(page);
+    await page.clock.setFixedTime(OCTOBER_NOW);
+    await page.goto(
+      `${path}period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(accounts))}`,
+    );
+    const line = page.getByRole('main').getByRole('button', {name: WORDS});
+    await line.click();
+    await expect(listOf(page)).toHaveText(MISSING);
+    await page.keyboard.press('Escape');
+    await expect(line).toBeFocused();
   });

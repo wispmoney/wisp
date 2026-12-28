@@ -237,4 +237,5 @@ export async function nameNewAccounts(request: APIRequestContext, names: string[
         headers: APP_ORIGIN_HEADERS,
       }),
     ).toBeOK();
+  return unnamed.map(({account}) => account.id);
 }
