@@ -59,7 +59,7 @@ Code imports only from its own folder and from lower layers.
 
 ## Hidden amounts
 
-Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide an amount. Names and bank text go through `withoutIbans`, or unseen through `realText` (`src/utils/account-numbers.ts`). Changing sentences ask `areAmountsHidden`. `src/utils/redraw-pages.ts` redraws pages: state and `useMemo` keep real values. Name fields mask only while unedited.
+Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide an amount. Names and bank text go through `withoutIbans`, or unseen through `realText` (`src/utils/account-numbers.ts`). Changing sentences ask `areAmountsHidden`. `src/utils/redraw-pages.ts` redraws pages: state and `useMemo` keep real values. Name fields mask until edited.
 
 ## Merchant logos
 
