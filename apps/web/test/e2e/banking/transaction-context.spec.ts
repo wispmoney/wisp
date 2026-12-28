@@ -16,7 +16,14 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts, setTextSize} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectTextInside,
+  layoutShifts,
+  setTextSize,
+  wheelIntoView,
+} from '../../utils/layout';
 import {chooseCategory} from '../../utils/transaction-details';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -337,7 +344,7 @@ test('a correction that takes a payment out of its recurring payment shows the m
   await expect(details.around).not.toContainText('than before');
 });
 
-test('on a phone, ticking the one similar transaction of another category moves nothing in the review', async ({
+test('on a phone, ticking the one similar transaction of another category shows under it what its month becomes, and moves nothing', async ({
   page,
   bankData,
 }) => {
@@ -347,23 +354,80 @@ test('on a phone, ticking the one similar transaction of another category moves 
     fetchedThrough(TODAY, [
       ...payments(name, 'SERVICES', [['2026-11-02', '-10.00']]),
       ...payments(name, 'GROCERIES', [['2026-11-01', '-1200.00']]),
+      ...payments('Example Shop', 'GROCERIES', [['2026-11-01', '-50.00']]),
     ]),
   );
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
   const details = transactionDetails(page);
   await chooseCategory(page, 'Eating out');
   const other = details.similar.getByRole('checkbox', {name: /€1,200\.00/});
+  const total = details.similar.getByText('€1,250.00');
   await expect(details.effect).toContainText('Services€10.00 becomes €0.00');
   await expect(details.effect).toContainText('Eating out€0.00 becomes €10.00');
   await animationsSettled(details.root);
-  const places = () => Promise.all([other, details.update, details.effect].map(boxOf));
+  await expect(other).toHaveAccessibleName(/€1,250\.00 in November$/);
+  const places = async () => {
+    const {x, y} = await boxOf(total);
+    return [{x, y}, ...(await Promise.all([other, details.update, details.effect].map(boxOf)))];
+  };
   const before = await places();
   await other.click();
-  await expect(details.effect).toContainText('Groceries€1,200.00 becomes €0.00');
+  await expect(other).toHaveAccessibleName(/€1,250\.00 becomes €50\.00 in November$/);
   await expect(details.effect).toContainText('Eating out€0.00 becomes €1,210.00');
   expect(layoutShifts(before, await places())).toEqual([]);
   await other.click();
   await expect(details.effect).toContainText('Eating out€0.00 becomes €10.00');
+  expect(layoutShifts(before, await places())).toEqual([]);
+});
+
+test('at 320px and 150% text, a review of seven categories shows every large amount whole, and a tick moves nothing', async ({
+  page,
+  bankData,
+}) => {
+  const name = 'Example Market';
+  await page.setViewportSize({width: 320, height: 844});
+  await setTextSize(page, '150%');
+  const others = [
+    'GROCERIES',
+    'SHOPPING',
+    'ENTERTAINMENT',
+    'TRAVEL',
+    'HOUSING_AND_UTILITIES',
+    'TRANSPORTATION',
+  ] as const;
+  const {bankAccounts} = await bankData(
+    fetchedThrough(TODAY, [
+      ...payments(name, 'SERVICES', [['2026-10-28', '-1234567.89']]),
+      ...others.flatMap((category, index) =>
+        payments(name, category, [
+          [`2026-10-2${index}`, '-1234567.89'],
+          [`2026-10-1${index}`, '-12.00'],
+        ]),
+      ),
+      ...payments('Example Shop', 'GROCERIES', [['2026-10-09', '-50.00']]),
+    ]),
+  );
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await chooseCategory(page, 'Eating out');
+  await expect(details.effect).toContainText('Services€1,234,567.89 becomes €0.00');
+  await expect(details.effect).toContainText('Eating out€0.00 becomes €1,234,567.89');
+  await animationsSettled(details.root);
+  await expectTextInside(details.effect);
+  await expect(details.effect).not.toContainText('Groceries');
+  const all = details.similar.getByRole('checkbox', {name: 'All 2 in Groceries'});
+  await wheelIntoView(page, all);
+  await expect(all).toHaveAccessibleName(/€1,234,629\.89 in October$/);
+  await expectTextInside(details.similar);
+  const places = () => Promise.all([all, details.update, details.effect].map(boxOf));
+  const before = await places();
+  await all.click();
+  await expect(all).toHaveAccessibleName(/€1,234,629\.89 becomes €50\.00 in October$/);
+  await expectTextInside(details.effect);
+  await expectTextInside(details.similar);
+  expect(layoutShifts(before, await places())).toEqual([]);
+  await all.click();
+  await expect(all).toHaveAccessibleName(/€1,234,629\.89 in October$/);
   expect(layoutShifts(before, await places())).toEqual([]);
 });
 
@@ -401,7 +465,7 @@ test('similar transactions are ticked by their present category in one press, an
   const place = await boxOf(all);
   await all.click();
   await expect(details.update).toHaveAccessibleName('Update 4 transactions');
-  await expect(details.effect).toContainText('Groceries');
+  await expect(all).toHaveAccessibleName(/€36\.00 becomes €0\.00 in October$/);
   expect(layoutShifts(place, await boxOf(all))).toEqual([]);
   await boxes.nth(1).click();
   await expect(all).not.toBeChecked();

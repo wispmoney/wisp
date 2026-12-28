@@ -68,7 +68,7 @@ export function useCategoryEffect({
   similar: SimilarRow[];
   ticked: string[];
 }) {
-  const {breakdown, failed, refetch, name, from, covers} = useMonthSpending(transaction);
+  const {breakdown, failed, refetch, name, inPeriod, from, covers} = useMonthSpending(transaction);
   const own = transaction.cashFlowTreatment === 'INTERNAL' ? [] : [transaction];
   const movesOf = (rows: (BankTransaction | SimilarRow)[]) =>
     rows
@@ -102,6 +102,7 @@ export function useCategoryEffect({
   );
   return {
     name,
+    inPeriod,
     failed,
     refetch,
     currency: breakdown?.baseCurrency,

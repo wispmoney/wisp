@@ -854,10 +854,16 @@ export async function setBottomInset(page: Page, bottom: number) {
 
 export async function expectTextInside(part: Locator) {
   const past = await part.evaluate((element) => {
-    const text = document.createRange();
-    text.selectNodeContents(element);
     const {right} = element.getBoundingClientRect();
-    return Math.max(0, ...[...text.getClientRects()].map((box) => box.right - right));
+    const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const past = [0];
+    while (words.nextNode()) {
+      if (words.currentNode.parentElement?.closest('.sr-only')) continue;
+      const text = document.createRange();
+      text.selectNodeContents(words.currentNode);
+      past.push(...[...text.getClientRects()].map((box) => box.right - right));
+    }
+    return Math.max(...past);
   });
   expect(past).toBeLessThanOrEqual(0.5);
 }

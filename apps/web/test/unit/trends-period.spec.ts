@@ -4,6 +4,7 @@ import {expect, test} from 'vitest';
 import {
   comparedName,
   comparisonOf,
+  datedInSentence,
   shownPeriod,
 } from '../../src/features/banking/utils/shown-period';
 import {trendsSearchSchema} from '../../src/features/trends/types/trends-search';
@@ -52,3 +53,16 @@ test('a comparison a period doesn’t have becomes the first it has', () => {
   expect(comparedName(quarter, 'lastYear', TODAY)).toBe('1 Jul – 30 Sep 2025');
   expect(comparedName(open(''), 'previous', TODAY)).toBe('October');
 });
+
+test.each([
+  ['2026-11-12', 1, ' in November'],
+  ['2025-11-12', 1, ' in November 2025'],
+  ['2026-11-12', 25, ', 25 Oct – 24 Nov'],
+  ['2025-11-12', 25, ', 25 Oct – 24 Nov 2025'],
+])(
+  'an amount from the month of %s, with months that start on day %i, is said to be%s',
+  (period, startDay, words) => {
+    const today = '2026-11-20';
+    expect(datedInSentence(shownPeriod({period}, {today, startDay}), today)).toBe(words);
+  },
+);

@@ -15,12 +15,22 @@ import {type CategoryEffect, type EffectLine, UNCATEGORIZED} from './use-categor
 const Words = ({text, asRoom}: {text: string; asRoom: boolean}) =>
   asRoom ? <span data-words={text} className='after:content-[attr(data-words)]' /> : text;
 
-function Pair({was, will, asRoom = false}: {was: string; will: string; asRoom?: boolean}) {
+function Pair({
+  was,
+  will,
+  inPeriod,
+  asRoom = false,
+}: {
+  was: string;
+  will: string;
+  inPeriod?: string;
+  asRoom?: boolean;
+}) {
   return (
     <span
       aria-hidden={asRoom || undefined}
       className={cn(
-        'flex flex-wrap items-center gap-x-1.5 group-data-[side=end]/amounts:justify-end',
+        'flex flex-wrap content-start items-center gap-x-1.5 group-data-[side=end]/amounts:justify-end',
         asRoom && 'invisible',
       )}
     >
@@ -33,6 +43,7 @@ function Pair({was, will, asRoom = false}: {was: string; will: string; asRoom?: 
       </span>
       <span className='text-effect-after text-ink'>
         <Words text={will} asRoom={asRoom} />
+        {inPeriod && <span className='sr-only'>{inPeriod}</span>}
       </span>
     </span>
   );
@@ -42,10 +53,12 @@ function Amounts({
   line: {was, will, moves, room},
   currency,
   side,
+  inPeriod,
 }: {
   line: EffectLine;
   currency: string;
   side: 'start' | 'end';
+  inPeriod?: string;
 }) {
   const money = (amount: number) => formatCurrency(amount, currency);
   return (
@@ -53,11 +66,16 @@ function Amounts({
       data-side={side}
       className='group/amounts grid max-w-full min-w-0 whitespace-nowrap tabular-nums *:col-start-1 *:row-start-1'
     >
-      {moves ? (
-        <Pair was={money(was)} will={money(will)} />
-      ) : (
-        <span className={cn('text-effect-before text-ink-quiet', side === 'end' && 'text-right')}>
-          {money(was)}
+      {moves && <Pair was={money(was)} will={money(will)} inPeriod={inPeriod} />}
+      {(!moves || inPeriod) && (
+        <span
+          aria-hidden={moves || undefined}
+          className={cn(
+            'text-effect-before whitespace-normal text-ink-quiet group-data-[side=end]/amounts:text-right',
+            moves && 'invisible',
+          )}
+        >
+          <Words text={money(was) + (inPeriod ?? '')} asRoom={moves} />
         </span>
       )}
       {room.map((most, index) => (
@@ -67,12 +85,18 @@ function Amounts({
   );
 }
 
-export function EffectUnderTick({effect, category}: {effect: CategoryEffect; category: string}) {
-  const line = effect.underTick(category);
+export function EffectUnderTick({
+  effect: {currency, inPeriod, underTick},
+  category,
+}: {
+  effect: CategoryEffect;
+  category: string;
+}) {
+  const line = underTick(category);
   if (!line) return null;
   return (
     <span className='mt-0.5 block min-h-lh text-effect-before'>
-      {effect.currency && <Amounts line={line} currency={effect.currency} side='start' />}
+      {currency && <Amounts line={line} currency={currency} side='start' inPeriod={inPeriod} />}
     </span>
   );
 }

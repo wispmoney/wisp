@@ -9,6 +9,7 @@ import {format, parseISO} from 'date-fns';
 import {datedRangeLabel} from '@/utils/day-labels';
 
 import type {PeriodSearch} from '../types/report-search';
+import {monthName} from './owner-months';
 import {type DayRange, neighbour, periodAround, rangeProblem} from './report-period';
 
 export type ShownPeriod = {
@@ -142,3 +143,6 @@ export function nameInSentence(period: ShownPeriod) {
   if (isCalendarMonth(period)) return ` in ${format(parseISO(period.start), 'MMMM')}`;
   return isCalendarYear(period) ? ` in ${period.name}` : `, ${period.name}`;
 }
+
+export const datedInSentence = (period: ShownPeriod, today: string) =>
+  isCalendarMonth(period) ? ` in ${monthName(period.start, today)}` : nameInSentence(period);
