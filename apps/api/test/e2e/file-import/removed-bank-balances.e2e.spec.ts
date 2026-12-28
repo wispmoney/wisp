@@ -105,7 +105,7 @@ describe('Balances of an account whose bank was removed', () => {
 			name: 'a removed bank whose last sync brought only a balance, and a statement after a gap',
 			sources: [keptBank('900.00', {laterBalance: {on: '2025-10-03', amount: '880.00'}}), NOVEMBER],
 			today: '2500.00',
-			expected: {...BOOKED_DAYS, '2025-10-03': null, '2025-10-15': null, '2025-11-05': '2400.00'},
+			expected: {...BOOKED_DAYS, '2025-10-03': '880.00', '2025-10-15': null, '2025-11-05': '2400.00'},
 		},
 		{
 			name: 'a bank removed after a break in its syncs, and a statement after another gap',

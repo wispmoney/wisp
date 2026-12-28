@@ -20,6 +20,8 @@ export type Sync = {
 	on: string;
 	at?: string;
 	payments?: Array<[day: string, amount: string, madeOn?: string, name?: string]>;
+	pending?: Array<[day: string, amount: string]>;
+	balanceAfterLast?: string;
 	available?: string | Balance;
 	booked?: string | Balance;
 	brings?: 'only balances' | 'an unreadable payment too' | 'all but another account' | 'only another account';
@@ -44,6 +46,16 @@ const toBalance = (balance: string | Balance, balanceType: string) => {
 		referenceDate: refersTo,
 	};
 };
+
+const toPayment = (bookingDate: string, amount: string, status: 'BOOK' | 'PDNG', name?: string) => ({
+	amount: amount.replace('-', ''),
+	currency: 'EUR',
+	creditDebitIndicator: amount.startsWith('-') ? ('DBIT' as const) : ('CRDT' as const),
+	status,
+	bookingDate,
+	description: name ?? 'Example Shop',
+	counterpartyName: name,
+});
 
 const failedPayments = (bankAccountId: string, code = 'provider_failed'): BankSyncFailure[] => [
 	{kind: 'transactions', bankAccountId, code, httpStatus: null, retryAfter: false},
@@ -74,7 +86,9 @@ export async function linkBankTo({id: ownerId, agent}: {id: string; agent: TestA
 	};
 
 	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route stores one sync per connection, so these go through the writer a sync uses.
-	async function sync({on, at = `${on}T12:00:00Z`, payments = [], available, booked, brings}: Sync) {
+	async function sync(options: Sync) {
+		const {on, at = `${on}T12:00:00Z`, payments = [], pending = [], balanceAfterLast} = options;
+		const {available, booked, brings} = options;
 		const bankAccount = await storedBankAccount(bankAccountId);
 		const {bankConnection: connection} = bankAccount;
 		const observedAt = new Date(at);
@@ -97,16 +111,18 @@ export async function linkBankTo({id: ownerId, agent}: {id: string; agent: TestA
 				await writer.recordBankFetch(write, {
 					bankAccount,
 					connection,
-					transactions: payments.map(([bookingDate, amount, madeOn, name]) => ({
-						amount: amount.replace('-', ''),
-						currency: 'EUR',
-						creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
-						status: 'BOOK',
-						bookingDate,
-						transactionDate: madeOn,
-						description: name ?? 'Example Shop',
-						counterpartyName: name,
-					})),
+					transactions: [
+						...payments.map(([bookingDate, amount, madeOn, name], index) => ({
+							...toPayment(bookingDate, amount, 'BOOK', name),
+							transactionDate: madeOn,
+							...(index === payments.length - 1 &&
+								balanceAfterLast && {
+									balanceAfterAmount: balanceAfterLast,
+									balanceAfterCurrency: 'EUR',
+								}),
+						})),
+						...pending.map(([day, amount]) => toPayment(day, amount, 'PDNG')),
+					],
 					fetchOptions: fetchOptions(bankAccount.transactionsFetchedThrough, on),
 					succeeded: true,
 					complete: brings !== 'an unreadable payment too',
