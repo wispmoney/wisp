@@ -7,7 +7,7 @@ import {useRemoveBankImport} from '../api/use-remove-bank-import';
 import {removeDescription} from '../utils/import-format';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
-export const REMOVE_FAILED = "Couldn't remove the import. Try again.";
+export const REMOVE_FAILED = "Couldn't delete the import. Try again.";
 
 export function useRemoveImport() {
   const {removeBankImport, isPending} = useRemoveBankImport();
@@ -27,7 +27,7 @@ export function useRemoveImport() {
     const id = `bank-import-removed-${summary.id}`;
     try {
       await removeBankImport(summary.id);
-      return () => notice('Import removed', {id});
+      return () => notice('Import deleted', {id});
     } catch (error) {
       const refusal = errorCode(error, ['import_not_found']);
       if (!refusal) throw error;

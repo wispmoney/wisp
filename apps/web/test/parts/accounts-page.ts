@@ -15,15 +15,17 @@ export function accountsPage(page: Page) {
         .getByRole('dialog')
         .filter({has: page.getByText("The account's balance, details, transactions and imports")}),
     );
-  const total = main.getByRole('region', {name: 'Total balance'});
-  const removal = page.getByRole('dialog', {name: /^Remove .+\?$/});
+  const total = main.getByRole('region', {name: 'Total balance', includeHidden: true});
+  const removal = page.getByRole('dialog', {name: /^(Remove|Delete) .+\?$/});
   return {
     main,
     bank: (name: string) => main.getByRole('region', {name, exact: true}),
     account: (name: string) => main.getByRole('button', {name: startingWith(name)}),
     accounts: main.getByRole('region').getByRole('listitem').getByRole('button'),
     attention: page.getByRole('button', {name: /^\d+ banks? needs? attention$/}),
-    showHidden: main.getByRole('button', {name: /^Show \d+ hidden$/}),
+    loading: main.getByRole('status', {name: 'Loading accounts'}),
+    hiddenAccounts: main.getByRole('button', {name: /^Hidden accounts · \d+$/}),
+    hiddenList: main.getByRole('list', {name: 'Hidden accounts'}),
     total,
     totalFigure: total.getByRole('paragraph').filter({hasText: MONEY_ALONE}),
     readLabel: (scope: Locator) => scope.getByText(/^(Total balance|Balance)( on \d.*)?$/),
@@ -49,7 +51,7 @@ export function accountsPage(page: Page) {
     removalChoice: (choice: 'Keep accounts and history' | 'Delete everything') =>
       removal.getByRole('radio', {name: new RegExp(`^${choice}`)}),
     confirmRemoval: removal.getByRole('button', {
-      name: /^(Remove connection|Delete permanently|Removing…)$/,
+      name: /^(Remove connection|Delete everything|Removing…|Deleting…)$/,
     }),
   };
 }

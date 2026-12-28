@@ -525,7 +525,7 @@ test.describe('Connect a bank from Add data', () => {
       refused();
     }
     await expect(page).toHaveURL('/login');
-    await expect(page.getByText('Your session has expired')).toBeVisible();
+    await expect(page.getByText('You were logged out')).toBeVisible();
   });
 
   for (const width of [390, 1440])

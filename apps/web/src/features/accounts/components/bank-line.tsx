@@ -1,7 +1,6 @@
-import type {ComponentProps, ReactNode} from 'react';
+import type {ReactNode} from 'react';
 
-import {Button} from '@/components/ui/button';
-import {cn} from '@/utils/cn';
+import {MarkColumn} from './mark-column';
 
 export function BankLine({
   icon,
@@ -16,18 +15,16 @@ export function BankLine({
 }) {
   return (
     <div
-      className='flex min-h-11 items-center gap-2 border-b border-border/60 px-[var(--page-inset,--spacing(4))] py-1.5 text-body-small'
+      className='flex min-h-row flex-wrap items-center gap-x-row-gap py-1.5 font-text text-detail text-ink-quiet'
       data-testid={testId}
     >
-      {icon}
-      <span className='min-w-0 flex-1'>{children}</span>
-      {action}
+      <span className='flex min-w-0 flex-[1_1_calc(var(--spacing-title-room)+var(--spacing-mark))] items-center gap-row-gap'>
+        <MarkColumn aria-hidden className='[&_svg]:size-4.5 [&_svg]:icon-stroke'>
+          {icon}
+        </MarkColumn>
+        <span className='min-w-0 flex-1 text-balance wrap-anywhere'>{children}</span>
+      </span>
+      {action && <span className='ml-auto flex'>{action}</span>}
     </div>
-  );
-}
-
-export function BankLineButton({className, ...props}: ComponentProps<typeof Button>) {
-  return (
-    <Button variant='tonal' size='sm' className={cn('-my-1 shrink-0', className)} {...props} />
   );
 }

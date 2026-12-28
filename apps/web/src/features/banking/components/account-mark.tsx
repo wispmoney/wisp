@@ -6,5 +6,5 @@ export function AccountMark({
 }: {
   account: {bankName: string | null; artwork?: BankArtwork};
 }) {
-  return <BankMark round name={bankName} artwork={artwork} />;
+  return <BankMark name={bankName} artwork={artwork} />;
 }

@@ -3,7 +3,7 @@ import {z} from 'zod';
 import {passwordSchema} from '@/types/validation';
 
 export const passwordResetVerifyDtoSchema = z.object({
-  newPassword: passwordSchema('Please enter your new password.'),
+  newPassword: passwordSchema('Enter your new password.'),
   token: z.string().uuid(),
 });
 
