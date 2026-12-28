@@ -407,7 +407,8 @@ test.describe('on a phone', () => {
       await expect(heading(title)).toBeVisible();
       await animationsSettled(page.locator('[data-step]').first());
       await back.dblclick();
-      await expect(heading('Filters')).toBeFocused();
+      await expect(facet(title)).toBeFocused();
+      await expect(heading('Filters')).toBeVisible();
     }
   });
 
