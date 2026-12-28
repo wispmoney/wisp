@@ -74,7 +74,7 @@ test('a row under a fade can be pressed, and a row reached with Tab is clear of 
   await openAt(page, 1440);
   const area = areaOf(page, 'fades');
   await scrollTo(page, 'fades', MIDDLE);
-  await area.scrollIntoViewIfNeeded();
+  await area.getByRole('button').first().hover();
   const {x, y, height} = (await area.boundingBox())!;
   const pressed = await page.evaluate(
     ([left, top]) => document.elementFromPoint(left, top)?.closest('button')?.textContent,
