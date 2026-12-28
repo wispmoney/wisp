@@ -15,14 +15,15 @@ import {
   type BarsLook,
   type BesideBars,
   type FiguresOfBar,
+  MISSING_DAYS,
   PERIODS,
   type PeriodBar,
-  barLook,
-  edgeOf,
+  barShade,
   figuresOf,
+  hasMissingDays,
   isKnown,
   longestFigures,
-  nameOf,
+  nameBesideFigures,
   namesByWidth,
 } from './period-bar';
 import {ChartRoom} from './plot-frame';
@@ -39,7 +40,6 @@ type BarsFrameProps = BarsLook & {
   at?: number;
   isLoading?: boolean;
   isGrey?: boolean;
-  soFar?: boolean;
   linkRef?: RefObject<HTMLAnchorElement | null>;
   onTable?: MouseEventHandler<HTMLButtonElement>;
   children: ReactNode;
@@ -47,7 +47,6 @@ type BarsFrameProps = BarsLook & {
 
 export function BarsFrame({
   series,
-  usual,
   beside = [],
   currency,
   linkLabel,
@@ -56,7 +55,6 @@ export function BarsFrame({
   at = 0,
   isLoading = false,
   isGrey = false,
-  soFar = false,
   linkRef,
   onTable,
   children,
@@ -64,7 +62,7 @@ export function BarsFrame({
   const line = {series, currency, linkLabel};
   const values = bars.filter(isKnown).flatMap((bar) => bar.values);
   const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
-  const hasLegend = usual !== undefined || series.length + steps.length > 1;
+  const hasLegend = series.length + steps.length > 1;
   const roomFor = (known: readonly number[]) => {
     const room = currency === null ? LARGEST_ROOM.counts : LARGEST_ROOM.cents;
     return Math.sign(room) * Math.max(Math.abs(room), ...known.map(Math.abs));
@@ -109,13 +107,11 @@ export function BarsFrame({
       </HoldRoom>
       {children}
       <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 wide:pointer-coarse:pb-1.25'>
-        <HoldRoom
-          room={[<Legend key='full' series={series} steps={steps} usual={usual?.label} soFar />]}
-        >
+        <HoldRoom room={[<Legend key='full' series={series} steps={steps} />]}>
           {isGrey && hasLegend ? (
             <LineBone className='h-3 w-24' />
           ) : (
-            <Legend series={series} steps={steps} usual={usual?.label} soFar={soFar} />
+            <Legend series={series} steps={steps} />
           )}
         </HoldRoom>
         {isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}
@@ -153,7 +149,7 @@ function BarReading({
     <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
       <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
         <WidestLabel labels={namesByWidth(bars)} holdsHeight className='items-start'>
-          {bar && nameOf(bar)}
+          {bar && nameBesideFigures(bar)}
         </WidestLabel>{' '}
         {longestFigures(known, shown).map(({label, longest}, i, {length}) => (
           <span key={label} className='grid *:col-start-1 *:row-start-1'>
@@ -181,6 +177,11 @@ function BarReading({
             {!figures[i] && i === 0 && <span>No data</span>}
           </span>
         ))}
+        {bars.some(hasMissingDays) && (
+          <WidestLabel labels={[MISSING_DAYS]} holdsHeight>
+            {bar && hasMissingDays(bar) && MISSING_DAYS}
+          </WidestLabel>
+        )}
       </p>
       {link && (
         <TextLink ref={linkRef} {...link}>
@@ -201,56 +202,31 @@ function BarReading({
   );
 }
 
-function BarMark({state, tone}: {state: 'complete' | 'so-far'; tone: BarSeries['tone']}) {
+function BarMark({series}: {series: BarSeries}) {
   const {width, height} = MARK;
   return (
-    <svg aria-hidden data-bar-mark={state} width={width} height={height} className='shrink-0'>
-      <path
-        {...barLook(state, tone, '')}
-        d={barPath({left: 0, width}, height - edgeOf(state) / 2, 0, edgeOf(state))}
-      />
+    <svg aria-hidden data-bar-mark='' width={width} height={height} className='shrink-0'>
+      <path d={barPath({left: 0, width}, height, 0, 0)} style={{fill: barShade(series, 'tip')}} />
     </svg>
   );
 }
 
-function Legend({
-  series,
-  steps,
-  usual,
-  soFar,
-}: {
-  series: readonly BarSeries[];
-  steps: readonly BesideBars[];
-  usual: string | undefined;
-  soFar: boolean;
-}) {
+function Legend({series, steps}: {series: readonly BarSeries[]; steps: readonly BesideBars[]}) {
+  if (series.length + steps.length < 2) return null;
   return (
     <ul className='flex flex-wrap gap-x-4 text-detail text-ink-quiet *:flex *:items-center *:gap-1.5'>
-      {series.length + steps.length > 1 &&
-        series.map(({label, tone}) => (
-          <li key={label}>
-            <BarMark state='complete' tone={tone} />
-            {label}
-          </li>
-        ))}
+      {series.map((one) => (
+        <li key={one.label}>
+          <BarMark series={one} />
+          {one.label}
+        </li>
+      ))}
       {steps.map(({label}) => (
         <li key={label}>
           <i aria-hidden className='w-4.25 border-t-2 border-ink' />
           {label}
         </li>
       ))}
-      {usual && (
-        <li>
-          <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />
-          {usual}
-        </li>
-      )}
-      {soFar && (
-        <li>
-          <BarMark state='so-far' tone={series[0].tone} />
-          So far
-        </li>
-      )}
     </ul>
   );
 }

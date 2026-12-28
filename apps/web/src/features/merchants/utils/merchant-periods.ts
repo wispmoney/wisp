@@ -2,6 +2,7 @@ import type {CashFlowInterval, MerchantGroup, ScopedMerchantGroupPeriod} from '@
 import {format, parseISO} from 'date-fns';
 
 import type {BarSeries, BarState, PeriodBar} from '@/components/charts/period-bar';
+import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {monthsAfter} from '@/features/banking/utils/owner-months';
 import {MONTHS_IN, periodAround} from '@/features/banking/utils/report-period';
@@ -35,7 +36,8 @@ const RECEIVED = {label: 'Received', tone: 'in'} as const satisfies BarSeries;
 
 export function periodSeries(merchant: MerchantGroup): [BarSeries] | [BarSeries, BarSeries] {
   if (receivesOnly(merchant)) return [RECEIVED];
-  return toCents(merchant.received) > 0 ? [SPENT, RECEIVED] : [SPENT];
+  if (toCents(merchant.received) > 0) return [SPENT, RECEIVED];
+  return [{...SPENT, colour: categoryColour(merchant.mainCategory)}];
 }
 
 export function periodBars(

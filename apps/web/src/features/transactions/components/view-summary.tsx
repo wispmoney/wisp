@@ -1,8 +1,10 @@
 import type {BankTransactionTotals} from '@wisp/contracts';
 
 import {Figure} from '@/components/core/figure';
+import {WordBone} from '@/components/core/line-bone';
 import {Row, RowLine} from '@/components/core/row';
 import {SectionHeading} from '@/components/core/section-heading';
+import {useIsOutline} from '@/components/shared/use-outline';
 import {MissingAmounts} from '@/features/banking/components/missing-amounts';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {longestOf} from '@/utils/figure-text';
@@ -19,18 +21,26 @@ type Totals = Pick<
 export function MetaSummary({
   totals,
   cashFlows,
+  recalculating,
 }: {
+  recalculating: boolean;
   totals: Totals;
   cashFlows: BankTransactionFilterParams['cashFlows'];
 }) {
   const currency = totals.baseCurrency;
-  const money = currency && summaryFigure(totals, currency, cashFlows);
+  const money = !recalculating && currency && summaryFigure(totals, currency, cashFlows);
   return (
     <span
       data-testid='bank-transactions-summary-strip'
       className='flex min-w-0 flex-wrap py-2 whitespace-pre @min-summary:flex-nowrap'
     >
       <span className='h-summary @max-summary:basis-full'>{countLabel(totals.count)}</span>
+      {recalculating && (
+        <span data-sweeps>
+          <span className='@max-summary:hidden'>{' · '}</span>
+          <WordBone words='Spending €1,000.00' />
+        </span>
+      )}
       {money && (
         <>
           <span className='@max-summary:hidden'>{' · '}</span>
@@ -58,15 +68,18 @@ export function ViewTotals({
   settling,
   filters,
   onFlow,
+  recalculating = false,
   inactive = false,
 }: {
+  recalculating?: boolean;
   totals: Totals | undefined;
   settling: boolean;
   filters: BankTransactionFilterParams;
   onFlow: (cashFlow: 'SPENDING' | 'INCOME') => void;
   inactive?: boolean;
 }) {
-  const currency = totals?.baseCurrency ?? null;
+  const waits = useIsOutline() || recalculating;
+  const currency = waits ? null : (totals?.baseCurrency ?? null);
   const money = (value: string) => (currency ? formatMoney(value, currency) : '—');
   const figures = totals && {
     SPENDING: money(totals.spending),
@@ -76,13 +89,14 @@ export function ViewTotals({
   const longest = longestOf(Object.values(figures ?? {}).map((text) => ({text})));
   const figure = (key: 'SPENDING' | 'INCOME' | 'net') => (
     <Figure size='amount' longest={longest}>
-      {figures?.[key]}
+      {waits ? <WordBone words='€1,000.00' /> : figures?.[key]}
     </Figure>
   );
   return (
     <section
       aria-labelledby='view-totals-heading'
       inert={inactive || undefined}
+      data-sweeps={recalculating || undefined}
       className='flex flex-col'
     >
       <SectionHeading id='view-totals-heading' title='In this view' />
@@ -93,7 +107,12 @@ export function ViewTotals({
               onClick={() => onFlow(cashFlow)}
               title={label}
               value={figure(cashFlow)}
-              incoming={cashFlow === 'INCOME' && totals !== undefined && toCents(totals.income) > 0}
+              incoming={
+                !waits &&
+                cashFlow === 'INCOME' &&
+                totals !== undefined &&
+                toCents(totals.income) > 0
+              }
             />
           </li>
         ))}

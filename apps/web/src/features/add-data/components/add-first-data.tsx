@@ -7,32 +7,59 @@ import {useCanDropFiles} from '@/features/file-import/components/drop-files';
 
 import {useAddData} from '../use-add-data';
 
-export function AddFirstData() {
+const WORDS = {
+  home: {
+    leadsHome: true,
+    title: 'No data yet',
+    rest: 'from your bank to see your spending, bills and balance here.',
+  },
+  transactions: {
+    leadsHome: false,
+    title: 'No transactions yet',
+    rest: 'from your bank to see every payment here, day by day.',
+  },
+  trends: {
+    leadsHome: true,
+    title: 'No data yet',
+    rest: 'from your bank to see where your money goes, for any period.',
+  },
+  upcoming: {
+    leadsHome: true,
+    title: 'No bills found yet',
+    rest: 'of a few months or more. Bills that repeat then show here before they are due.',
+  },
+  accounts: {
+    leadsHome: false,
+    title: 'No accounts yet',
+    rest: 'from your bank to see its accounts and balances here.',
+  },
+} as const;
+
+export function AddFirstData({page}: {page: keyof typeof WORDS}) {
   const {importOn, openImport, openMenu, openConnect, setFirstRun} = useAddData();
   const [offersImport] = useState(importOn);
   const canDrop = useCanDropFiles();
+  const {title, rest, leadsHome} = WORDS[page];
   useEffect(() => {
-    setFirstRun(true);
+    setFirstRun(leadsHome);
     return () => setFirstRun(false);
-  }, [setFirstRun]);
+  }, [leadsHome, setFirstRun]);
   return (
     <BandMessage
-      title='See where your money goes, from one bank statement'
+      title={title}
       after={
         <>
           <div className='mt-5 flex flex-col gap-x-6 gap-y-1.5 wide:flex-row wide:items-center'>
-            {offersImport ? (
-              <Button width='content' icon={<FileUp aria-hidden />} onClick={openImport}>
-                Choose your bank
-              </Button>
-            ) : (
-              <Button width='content' onClick={openMenu}>
-                Add data
-              </Button>
-            )}
+            <Button
+              width='content'
+              icon={offersImport && <FileUp aria-hidden />}
+              onClick={offersImport ? openImport : openMenu}
+            >
+              {offersImport ? 'Add a statement' : 'Add data'}
+            </Button>
             <span className='flex justify-center'>
               <Button variant='text' icon={<Landmark aria-hidden />} onClick={openConnect}>
-                {offersImport ? 'Connect a bank instead' : 'Connect a bank'}
+                Connect a bank
               </Button>
             </span>
           </div>
@@ -44,8 +71,7 @@ export function AddFirstData() {
         </>
       }
     >
-      Download a statement file from your bank&apos;s website and add it here. You&apos;ll see the
-      steps for your bank.
+      {`Add ${offersImport ? 'a statement file' : 'data'} ${rest}`}
     </BandMessage>
   );
 }
