@@ -11,7 +11,7 @@ import {useTagOptions} from '@/features/banking/api/use-tag-options';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {useFormFailure} from '@/hooks/use-form-failure';
 
-import {countLabel} from '../../utils/lines';
+import {transactionCount} from '../../utils/lines';
 import {useOrganizeForm} from './organize-form';
 import {StepFoot} from './step-foot';
 import {NOT_FOUND, failureTextOf, useTagWrite, useWhenGone} from './use-tag-write';
@@ -21,7 +21,7 @@ const textOf = failureTextOf(MERGE_FAILED);
 const BOTH_FAILED = "Couldn't count the transactions that have both tags. You can still merge";
 
 const WholeCount = ({count}: {count: number}) => (
-  <span className='whitespace-nowrap'>{countLabel(count)}</span>
+  <span className='whitespace-nowrap'>{transactionCount(count)}</span>
 );
 
 function Result({
@@ -35,9 +35,9 @@ function Result({
 }) {
   return (
     <span className='whitespace-nowrap'>
-      <HoldRoom as='text' room={[countLabel(most)]}>
-        {isCounting && <WordBone words={countLabel(most)} />}
-        {!isCounting && (count === undefined ? 'Not counted' : countLabel(count))}
+      <HoldRoom as='text' room={[transactionCount(most)]}>
+        {isCounting && <WordBone words={transactionCount(most)} />}
+        {!isCounting && (count === undefined ? 'Not counted' : transactionCount(count))}
       </HoldRoom>
     </span>
   );
@@ -75,7 +75,7 @@ function Shared({
   if (count === 0) return null;
   return (
     <p className='font-text text-detail text-ink-soft'>
-      {countLabel(count)} {count === 1 ? 'has' : 'have'} both tags.
+      {transactionCount(count)} {count === 1 ? 'has' : 'have'} both tags.
     </p>
   );
 }

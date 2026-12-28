@@ -73,16 +73,16 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
         <Button
           type='submit'
           busy={isPending}
-          busyLabel='Verifying…'
+          busyLabel='Confirming…'
           disabled={!VERIFICATION_CODE.test(code) || (asksPassword && !password)}
           data-testid='verify-button'
         >
-          Verify email
+          Confirm email
         </Button>
       }
     >
       <CodeField
-        label='6-digit verification code'
+        label='6-digit code'
         value={code}
         onValueChange={(value) => {
           setCode(value);

@@ -3,7 +3,8 @@ import type {Locator, Page} from '@playwright/test';
 const startingWith = (name: string) =>
   new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
-const BALANCE_NOTE = /( (more|less) than on |^Same as on |^No data after |^No balance known for )/;
+const BALANCE_NOTE =
+  /( (more|less) than on |^(More|Less) than on |^Same as on |^No data after |^No balance known for )/;
 const MONEY_ALONE = /^\P{L}*\p{Sc}[\d,.]+$/u;
 
 const STEP = /^(Account|Name|Bank|Balance today)$/;

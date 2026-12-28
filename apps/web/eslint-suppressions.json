@@ -1,9 +1,4 @@
 {
-  "src/components/charts/panel-bar-chart.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
   "src/components/charts/use-label-width.tsx": {
     "design/values": {
       "count": 2
@@ -22,11 +17,6 @@
   "src/components/shared/field-save-state.tsx": {
     "design/values": {
       "count": 2
-    }
-  },
-  "src/components/shared/fold-button.tsx": {
-    "design/values": {
-      "count": 5
     }
   },
   "src/components/shared/layout/page-header.tsx": {
@@ -62,11 +52,6 @@
   "src/components/shared/property-list.tsx": {
     "design/values": {
       "count": 16
-    }
-  },
-  "src/components/shared/search-input.tsx": {
-    "design/values": {
-      "count": 5
     }
   },
   "src/components/shared/section-heading.ts": {
@@ -124,11 +109,6 @@
       "count": 1
     }
   },
-  "src/features/banking/api/use-get-nearby-transactions.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
   "src/features/banking/api/use-get-recurring-series.ts": {
     "queries/shared-options": {
       "count": 1
@@ -152,48 +132,9 @@
       "count": 1
     }
   },
-  "src/features/banking/components/bank-transaction-category-choices.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
   "src/features/banking/components/bank-transaction-category-icon.tsx": {
     "design/values": {
       "count": 2
-    }
-  },
-  "src/features/banking/components/bank-transaction-category-select.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/banking/components/bank-transaction-details-panel.tsx": {
-    "design/values": {
-      "count": 1
-    },
-    "layers/imports": {
-      "count": 2
-    }
-  },
-  "src/features/banking/components/bank-transaction-details.tsx": {
-    "design/values": {
-      "count": 28
-    }
-  },
-  "src/features/banking/components/bank-transaction-history.tsx": {
-    "design/values": {
-      "count": 18
-    },
-    "layers/imports": {
-      "count": 4
-    },
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/banking/components/bank-transaction-note-and-tags.tsx": {
-    "design/values": {
-      "count": 5
     }
   },
   "src/features/banking/components/bank-wordmark.tsx": {
@@ -203,17 +144,12 @@
   },
   "src/features/banking/utils/bank-transaction-category-meta.ts": {
     "design/values": {
-      "count": 71
+      "count": 69
     }
   },
   "src/features/transactions/api/use-bulk-category-preview.ts": {
     "queries/shared-options": {
       "count": 1
-    }
-  },
-  "src/features/transactions/components/bank-transaction-category-impact.tsx": {
-    "design/values": {
-      "count": 29
     }
   },
   "src/query-client.ts": {

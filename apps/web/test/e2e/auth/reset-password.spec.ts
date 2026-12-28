@@ -88,14 +88,12 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword(OTHER_PASSWORD);
-      await expect(page.getByRole('heading', {name: 'Password reset successful'})).toBeFocused();
+      await expect(page.getByRole('heading', {name: 'Your password was changed'})).toBeFocused();
       await expect(
-        page.getByText(
-          'Every device was logged out, and your access tokens no longer work. Log in with your new password.',
-        ),
+        page.getByText('Every device was logged out, and your access tokens stopped working.'),
       ).toBeVisible();
 
-      await page.getByRole('link', {name: 'Go to log in'}).click();
+      await page.getByRole('link', {name: 'Log in'}).click();
       await expect(page).toHaveURL('/login');
       await expect(loginForm(page).email).toBeVisible();
       await loginForm(page).logIn(account.email, OTHER_PASSWORD);
@@ -219,10 +217,12 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword('');
-      await expect(page.getByText('Required')).toBeVisible();
+      await expect(page.getByText('Enter your new password.')).toBeVisible();
 
       await resetPassword(page).setNewPassword('123');
-      await expect(page.getByText('Too short. Must be at least 8 characters.')).toBeVisible();
+      await expect(
+        page.getByRole('alert').filter({hasText: 'Use at least 8 characters.'}),
+      ).toBeVisible();
     });
   });
 

@@ -586,9 +586,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await loseConnection(page, `${API_URL}/accounts/me`);
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
-    await expect(page.locator('body')).toContainText(
-      "It isn't answering right now. Try again in a moment.",
-    );
+    await expect(page.locator('body')).toContainText('Try again in a moment.');
     await expect(page.locator('body')).not.toContainText(/session/i);
   });
 
@@ -634,9 +632,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await loseConnection(page, '**/accounts/me', {times: 1});
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
-    await expect(
-      page.getByText("It isn't answering right now. Try again in a moment."),
-    ).toBeVisible();
+    await expect(page.getByText('Try again in a moment.')).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
     expect(connectionRequests).toBe(1);

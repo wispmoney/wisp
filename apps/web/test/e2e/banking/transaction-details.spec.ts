@@ -7,6 +7,7 @@ import type {
 } from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 
+import {shopRow} from '../../data/test-bank-data.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -20,6 +21,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {recordLayerFromLoad, settledLayerFrames} from '../../utils/layer-frames';
 import {
   animationsSettled,
@@ -460,6 +462,32 @@ for (const {viewport, dialogs, close} of [
   });
 }
 
+test('the list keeps a scroll made while the details are closing', async ({page, bankData}) => {
+  await page.addInitScript(() => {
+    const go = history.go.bind(history);
+    history.go = (by) => void setTimeout(go, 700, by);
+  });
+  const transactions = Array.from({length: 40}, (_, index) => shopRow(index, '2026-11-08'));
+  await bankData({accounts: [{transactions}]});
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const main = page.getByRole('main');
+  const {rows} = transactionList(page);
+  await expect(rows).toHaveCount(40);
+  await wheelPage(main, 300);
+  await rows.nth(12).getByRole('button').click();
+  const details = transactionDetails(page);
+  await animationsSettled(details.root);
+  const {y} = await boxOf(rows.nth(12));
+  await details.close.click();
+  await wheelPage(main, 100);
+  await expect(page).toHaveURL(/transactionId=/);
+  await expect(page).not.toHaveURL(/transactionId=/);
+  await expect(details.root).toBeHidden();
+  await nextFrames(page);
+  expect((await boxOf(rows.nth(12))).y).toBeCloseTo(y - 100, 0);
+});
+
 for (const viewport of [
   {width: 390, height: 844},
   {width: 1440, height: 900},
@@ -481,12 +509,12 @@ for (const viewport of [
         [
           details.root,
           loading.locator('span > span').first(),
-          loading.locator('> :last-child'),
+          loading.locator('> :nth-last-child(2)'),
         ].map(boxOf),
       );
       release();
       await expect(details.amount).toHaveText('-€4.50');
-      await expect(details.merchantHistory).toBeVisible();
+      await expect(details.merchant).toBeVisible();
       await expect(loading).toHaveCount(0);
       const mark = details.title.locator('xpath=preceding-sibling::*[1]/*[1]');
       const arrived = await Promise.all([details.root, mark, details.bankDetails].map(boxOf));

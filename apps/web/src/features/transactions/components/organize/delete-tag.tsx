@@ -3,7 +3,7 @@ import type {TagWithCount} from '@wisp/contracts';
 import {useDeleteTag} from '@/features/banking/api/use-notes-and-tags';
 import {useFormFailure} from '@/hooks/use-form-failure';
 
-import {countLabel} from '../../utils/lines';
+import {transactionCount} from '../../utils/lines';
 import {useOrganizeForm} from './organize-form';
 import {StepFoot} from './step-foot';
 import {failureTextOf, useTagWrite} from './use-tag-write';
@@ -29,8 +29,8 @@ export function DeleteTag({tag}: {tag: TagWithCount}) {
       <p className='pt-1 pb-3 font-text text-copy text-balance wrap-anywhere text-ink'>
         {tag.transactionCount > 0 ? (
           <>
-            {name} will be removed from {countLabel(tag.transactionCount)}, also in hidden accounts.
-            The transactions stay.
+            {name} will be removed from {transactionCount(tag.transactionCount)}, also in hidden
+            accounts. The transactions stay.
           </>
         ) : (
           <>No transactions have {name}.</>

@@ -1,13 +1,14 @@
 import type {BankAccount, BankConnection} from '@wisp/contracts';
 import {useState} from 'react';
 
-import {accountName} from '@/features/banking/utils/bank-account-name';
+import {useNameField} from '@/features/banking/hooks/use-name-field';
+import {realAccountName} from '@/features/banking/utils/bank-account-name';
 import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-settings';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 
 const RENAME_FAILED = "Couldn't rename the account. Try again.";
 
-export const nameFromBank = (account: BankAccount) => accountName({...account, alias: null});
+export const nameFromBank = (account: BankAccount) => realAccountName({...account, alias: null});
 
 function aliasOf(typed: string, account: BankAccount) {
   const name = typed.trim();
@@ -15,7 +16,8 @@ function aliasOf(typed: string, account: BankAccount) {
 }
 
 export function useNameEdit(account: BankAccount, connection: BankConnection, onDone: () => void) {
-  const [draft, setDraft] = useState(accountName(account));
+  const [draft, setDraft] = useState(realAccountName(account));
+  const field = useNameField(draft);
   const failure = useFailureInPlace(RENAME_FAILED);
   const {updateBankAccount, isPending} = useUpdateBankAccount({failsInPlace: true});
   const alias = aliasOf(draft, account);
@@ -35,5 +37,5 @@ export function useNameEdit(account: BankAccount, connection: BankConnection, on
     setDraft(next);
     failure.giveWay();
   };
-  return {draft, edit, save, isChanged, isPending, failure};
+  return {field, edit, save, isChanged, isPending, failure};
 }
