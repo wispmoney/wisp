@@ -66,6 +66,9 @@ test.describe('Connect a bank from Add data', () => {
 
     await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
     const addData = await chooseBank(page);
+    await expect(addData.root).toContainText(
+      'Your bank sets the date. Wisp reminds you before then, and you can reconnect, even after it has ended. You can remove the bank at any time in Accounts.',
+    );
     const markSizes = async () => {
       const bank = addData.root.getByTestId('account-bank-logo').first();
       const wisp = bank.locator('xpath=following-sibling::span[2]');

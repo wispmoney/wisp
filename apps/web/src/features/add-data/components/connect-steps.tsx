@@ -78,8 +78,8 @@ export function ConfirmConnect({
         They become your spending, income and upcoming payments.
       </StepPoint>
       <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
-        Your bank sets the date, and Wisp asks you before then. You can remove the bank at any time
-        in Accounts.
+        Your bank sets the date. Wisp reminds you before then, and you can reconnect, even after it
+        has ended. You can remove the bank at any time in Accounts.
       </StepPoint>
       <StepPoint icon={<LogIn />} title='You approve it with your bank'>
         Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for your
