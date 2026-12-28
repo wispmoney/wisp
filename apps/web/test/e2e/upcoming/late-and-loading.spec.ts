@@ -437,6 +437,8 @@ test('the line beside the calendar runs down the whole calendar, whatever the li
   await page.setViewportSize({width: 1280, height: 900});
   await mockRecurringPage(page, recurringLists([ENERGY, PHONE]));
   await page.goto('/upcoming');
+  await expect(section(page, 'Late')).toBeVisible();
+  await page.reload();
   const side = page.getByRole('complementary', {name: 'Coming up'}).locator('..');
   for (const day of ['2026-10-20', '2026-09-24']) {
     await calendarDay(page, day).click();

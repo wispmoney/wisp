@@ -78,7 +78,7 @@ const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide
 const CARD = {light: '#ffffff', dark: '#1a1a1d', lightWide: '#ffffff', darkWide: '#1a1a1d'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
 const RULE = {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'};
-const DAY_LIT = {light: '#e7e3e5', dark: '#2e2c2e', lightWide: '#e7e4e5', darkWide: '#312f32'};
+const DAY_LIT = {light: '#e9e5e7', dark: '#2c2a2c', lightWide: '#e9e6e7', darkWide: '#2f2d30'};
 const ROW_HOVER = {light: '#f6f4f3', dark: '#161516', lightWide: '#f6f5f5', darkWide: '#1b1a1c'};
 const ROW_SELECTED = {light: '#f6e8ed', dark: '#241b20', lightWide: '#f7ecf0', darkWide: '#281e24'};
 

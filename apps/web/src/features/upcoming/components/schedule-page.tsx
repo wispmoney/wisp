@@ -16,6 +16,7 @@ import {longestOf, smallCents} from '@/utils/figure-text';
 import {roomToStay} from '@/utils/page-scroller';
 
 import {useCalendarRows} from '../hooks/use-calendar-rows';
+import {useLights} from '../hooks/use-lights';
 import type {RecurringSearch} from '../types/recurring-search';
 import {type KindSchedule, type Schedule, itemsOn} from '../utils/schedule';
 import {windowOf} from '../utils/window';
@@ -53,13 +54,6 @@ export type SchedulePageProps = {
   side: PanelPlace;
   panel?: ReactNode;
 };
-
-type Lit = {date: string; id?: string};
-type LitBy = 'pointer' | 'focus';
-type Lights = {last: LitBy} & Partial<Record<LitBy, Lit>>;
-
-const litBy = ({last, pointer, focus}: Lights) =>
-  last === 'pointer' ? (pointer ?? focus) : (focus ?? pointer);
 
 const alertOf = ({late, paidSince}: KindSchedule) =>
   [
@@ -108,17 +102,14 @@ export function SchedulePage({
   const {to} = windowOf(today);
   const day =
     schedule && search.day && itemsOn(schedule, search.day).length > 0 ? search.day : undefined;
-  const [lights, setLights] = useState<Lights>({last: 'pointer'});
-  const lit = litBy(lights);
-  const light = (by: LitBy, next: Lit | undefined) =>
-    setLights(({last, ...others}) => ({...others, last: next ? by : last, [by]: next}));
+  const {lit, light, keepOnlyFocusedDay} = useLights();
   const calendarRows = useCalendarRows(schedule, today);
 
   const list = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const show = (next: Pick<RecurringSearch, 'kind' | 'day'>) => {
     setRoom(roomToStay(list.current));
-    setLights(({focus}) => ({last: 'focus', focus: focus?.id ? undefined : focus}));
+    keepOnlyFocusedDay();
     onShow(next);
   };
   const calendar = useRef<HTMLDivElement>(null);
