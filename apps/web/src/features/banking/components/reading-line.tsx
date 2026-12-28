@@ -50,6 +50,7 @@ type ReadingLineProps = {
   words: LineWords;
   linksOf: (day: ReadingDay) => DayLinks;
   isDated?: boolean;
+  periodStart?: (date: string) => string;
   isRunning?: boolean;
   drawsCompared?: boolean;
   nameOf?: (date: string) => string;
@@ -74,6 +75,7 @@ export function ReadingLine({
   words,
   linksOf,
   isDated = false,
+  periodStart = String,
   isRunning = false,
   drawsCompared = false,
   nameOf = dayLabel,
@@ -86,7 +88,7 @@ export function ReadingLine({
   const linkFrom = useOpenerLinks(part);
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const linked = day && lastCoveredPeriod(days, day);
+  const linked = day && lastCoveredPeriod(days, day, periodStart);
   const links = linked && linksOf(linked);
 
   const [points, roomPoints] = useMemo(
