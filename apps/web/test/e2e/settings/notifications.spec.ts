@@ -18,6 +18,7 @@ import {
   rateLimited,
   stackSetting,
 } from '../../utils/api-mocks';
+import {installPrompts, offerInstall} from '../../utils/install-offer';
 import {
   ENDPOINT,
   KEYS,
@@ -58,23 +59,6 @@ const deviceSwitch = (page: Page) =>
   deviceGroup(page).getByRole('switch', {name: 'Bank connections'});
 
 test.beforeEach(async ({freshAccount: _account}) => {});
-
-// Chrome: fires its install event shortly after the page loads.
-const offerInstall = (page: Page) =>
-  page.addInitScript(() => {
-    const prompts: string[] = [];
-    (window as unknown as {installPrompts: string[]}).installPrompts = prompts;
-    window.addEventListener('load', () => {
-      const event = Object.assign(new Event('beforeinstallprompt', {cancelable: true}), {
-        prompt: () => {
-          prompts.push('prompt');
-          return Promise.resolve();
-        },
-        userChoice: Promise.resolve({outcome: 'accepted'}),
-      });
-      window.dispatchEvent(event);
-    });
-  });
 
 test.describe('Notification settings', () => {
   test('allows notifications only from the button, registers this device and turns it off again', async ({
@@ -392,11 +376,7 @@ test.describe('Notification settings', () => {
     await page.goto('/settings/appearance');
     const install = settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'});
     await install.click();
-    await expect
-      .poll(() =>
-        page.evaluate(() => (window as unknown as {installPrompts: string[]}).installPrompts),
-      )
-      .toEqual(['prompt']);
+    await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     // Chrome: its install prompt opens once per event.
     await expect(install).toHaveCount(0);
   });

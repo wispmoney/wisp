@@ -5,6 +5,7 @@ import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {expect, home, settingsDialog, sidebar, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
+import {installPrompts, offerInstall} from '../../utils/install-offer';
 import {
   animationsSettled,
   atLargeText,
@@ -18,6 +19,9 @@ const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36';
+
+const SAMSUNG_INTERNET =
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36';
 
 const STEPS = 'Add Wisp to your Home Screen';
 
@@ -233,32 +237,33 @@ test.describe('Installing Wisp on Android', () => {
   });
 
   test("Add opens Chrome's own install prompt, once the browser offers one", async ({page}) => {
-    // Chrome: fires its install event shortly after the page loads.
-    await page.addInitScript(() => {
-      const prompts: string[] = [];
-      (window as unknown as {installPrompts: string[]}).installPrompts = prompts;
-      window.addEventListener('load', () => {
-        const event = Object.assign(new Event('beforeinstallprompt', {cancelable: true}), {
-          prompt: () => {
-            prompts.push('prompt');
-            return Promise.resolve();
-          },
-          userChoice: Promise.resolve({outcome: 'accepted'}),
-        });
-        window.dispatchEvent(event);
-      });
-    });
+    await offerInstall(page);
     await page.goto('/');
 
     const card = needRows(page).nth(1);
     await expect(card).toContainText('Add Wisp to your Home Screen');
     await card.getByRole('button', {name: 'Add'}).click();
-    await expect
-      .poll(() =>
-        page.evaluate(() => (window as unknown as {installPrompts: string[]}).installPrompts),
-      )
-      .toEqual(['prompt']);
+    await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     // Chrome: its prompt opens once per event.
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+  });
+});
+
+test.describe('Installing Wisp from Samsung Internet', () => {
+  test.use({
+    timezoneId: 'Europe/Amsterdam',
+    userAgent: SAMSUNG_INTERNET,
+    viewport: {width: 390, height: 844},
+  });
+
+  test('Add points to Chrome, also when the browser offers to install', async ({page}) => {
+    await offerInstall(page);
+    await page.goto('/');
+
+    await needRows(page).nth(1).getByRole('button', {name: 'Add'}).click();
+    await expect(page.getByRole('dialog', {name: STEPS})).toContainText(
+      'Open Wisp in Chrome instead, log in there and install it.',
+    );
+    expect(await installPrompts(page)).toEqual([]);
   });
 });
