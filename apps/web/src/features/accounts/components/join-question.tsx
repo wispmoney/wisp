@@ -149,7 +149,7 @@ function Question({
       }
       {...layer}
     >
-      <p className='pb-4 text-copy text-balance text-ink-soft'>
+      <p className='pb-4 text-copy text-balance wrap-anywhere text-ink-soft'>
         {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days that are in both, the transactions from ${connection.aspspName} are kept, with your categories, notes and tags.`}
       </p>
       <ul className='divide-y divide-rule border-t border-rule'>
