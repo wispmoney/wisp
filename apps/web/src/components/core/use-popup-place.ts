@@ -7,8 +7,8 @@ import {type PopupParts, type PopupView, type Side, popupGeometry} from './popup
 
 export const KEEPS_SIDE = {side: 'none', align: 'shift', fallbackAxisSide: 'none'} as const;
 
-const UNMEASURED: PopupParts = {header: 0, footer: 0, row: 0, frame: 0};
-const PARTS = ['header', 'footer', 'row', 'frame'] as const;
+const UNMEASURED: PopupParts = {header: 0, footer: 0, row: 0, frame: 0, list: 0};
+const PARTS = ['header', 'footer', 'row', 'frame', 'list'] as const;
 
 // Safari: measures elements from the visible part of a panned page, other browsers from the page's own window.
 const measuresFromVisible = () => CSS.supports('-webkit-backdrop-filter', 'none');
@@ -38,7 +38,10 @@ export function usePopupPlace(open: boolean, opener: Element | null, preferred: 
   const target = open && opener?.isConnected ? opener : null;
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [parts, setParts] = useState(UNMEASURED);
-  if (target && target !== placed?.target) setPlaced(placeAt(target, preferred));
+  if (target && target !== placed?.target) {
+    setPlaced(placeAt(target, preferred));
+    setParts(UNMEASURED);
+  }
   if (!open && placed?.target) setPlaced({...placed, target: null});
 
   useEffect(() => {
@@ -57,8 +60,12 @@ export function usePopupPlace(open: boolean, opener: Element | null, preferred: 
   }, [target, preferred]);
 
   const onParts = useCallback(
-    (next: PopupParts) =>
-      setParts((current) => (PARTS.every((part) => current[part] === next[part]) ? current : next)),
+    (measured: PopupParts) =>
+      setParts((current) => {
+        const opensOnList = current === UNMEASURED || current.list > 0;
+        const next = {...measured, list: opensOnList ? Math.max(measured.list, current.list) : 0};
+        return PARTS.every((part) => current[part] === next[part]) ? current : next;
+      }),
     [],
   );
   const geometry = placed && popupGeometry(placed.view, parts, {kept: placed.side});

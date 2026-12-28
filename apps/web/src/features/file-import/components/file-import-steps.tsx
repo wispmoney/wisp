@@ -2,6 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import {useEffect, useRef} from 'react';
 
 import {StepHint} from '@/components/core/step-page';
+import {dropFromFirstHome} from '@/utils/first-home';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {doneWords} from '../utils/import-format';
@@ -104,7 +105,7 @@ export function FileImportSteps({
         onTyped={(typed) => controller.keepTyped({...answered, typed})}
         onChangeColumns={() => controller.changeColumns(answered)}
         onConfirm={(request) => controller.confirmProposal(answered, request)}
-        onReject={() => controller.rejectProposal(answered)}
+        onDateOrder={(dateFormat) => controller.readDatesAs(answered, dateFormat)}
       />
     );
   if (step.kind === 'change')
@@ -218,7 +219,10 @@ export function FileImportSteps({
     <RemoveStep
       summary={shown!}
       onCancel={() => setStep({kind: 'summary', summary: shown!})}
-      onRemoved={() => close()}
+      onRemoved={() => {
+        dropFromFirstHome(shown!.id);
+        close();
+      }}
     />
   );
 }

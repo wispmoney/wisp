@@ -93,7 +93,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const held = new Promise<void>((resolve) => (answer = resolve));
     const {api, dialog} = await dropUnknownLayout(page, {held});
 
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(alert.getByText("This file's layout isn't known yet")).toBeVisible();
     await expect(alert).toContainText('export-example.csv');
     await expect(alert).toContainText(
@@ -129,6 +129,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(rows.first()).toContainText('money out');
     await expect(rows.nth(2)).toContainText('€2,500.00');
     await expect(rows.nth(2)).toContainText('money in');
+    await expect(rows.locator('svg, img')).toHaveCount(0);
     await expect(check.leftOut).toHaveText('2 more');
     await expect(check.totals).toHaveText(
       /^Money in\+€2,545.00Money out-€944.69AccountDE89370400440532013000$/,
@@ -245,7 +246,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
           layoutProposal({
             bankName: null,
             currencyNeeded: true,
-            dateExample: dateExample('03/04/2026', {'DD/MM/YYYY': '2026-04-03'}),
+            dateExample: dateExample('03/04/2026', {
+              'DD/MM/YYYY': '2026-04-03',
+              'MM/DD/YYYY': '2026-03-04',
+            }),
             dateCheck: {written: '03/04/2026', date: '2026-04-03'},
             endCheck: 'lastLine',
             mapping: {
@@ -273,7 +277,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('transactions.csv')]);
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(
       alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
     ).toBeVisible();
@@ -284,10 +288,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     const check = columnCheck(page);
     const {bankName, confirm, currency} = check;
-    await expect(check.dateCheck).toHaveText(
-      "This date can be read two ways. Check it matches your bank's statement before you continue.",
+    await expect(check.dateQuestion.group).toHaveAccessibleName(
+      'Is 03/04/2026 3 April or 4 March?',
     );
-    await expect(check.dates.getByRole('row').last()).toHaveText('03/04/20263 April 2026');
+    await expect(check.dateQuestion.april).toBeChecked();
     await expect(check.endCheck).toHaveText(
       "The last line of this file isn't read as a transaction. If it should be one, download the file again.",
     );
@@ -351,12 +355,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     test(`Looks right when ${reason} says so with the files, and imports nothing`, async ({
       page,
     }) => {
-      const {api, dialog, check} = await workOutColumns(page, {
+      const {api, check} = await workOutColumns(page, {
         confirmRefusals: [refused({code, file: null})],
       });
       await check.confirm.click();
 
-      const alert = dialog.getByRole('alert');
+      const {alert} = addDataPage(page);
       await expect(alert.getByText(title)).toBeVisible();
       await expect(alert).toContainText('export-example.csv');
       expect(api.confirms).toHaveLength(1);
@@ -407,7 +411,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     expect(api.confirms).toEqual([{bankName: 'ING', version: 'proposed'}]);
   });
 
-  test('Not right discards the proposal and imports nothing; Cancel stops the work and keeps the files, and leaving lets it run on', async ({
+  test('Cancel stops the work and keeps the files, and leaving lets it run on; Back from the columns keeps them to continue and imports nothing', async ({
     page,
   }) => {
     let answer = () => {};
@@ -429,9 +433,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Cancel'}).click();
 
     await expect(
-      dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
+      addDataPage(page).alert.getByText("This file's layout isn't known yet"),
     ).toBeVisible();
-    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
+    await expect(addDataPage(page).alert).toContainText('transactions.csv');
     try {
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
       await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
@@ -447,16 +451,11 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       .filter({hasText: 'Check the columns'})
       .getByRole('button', {name: 'Check'})
       .click();
-    await dialog.getByRole('button', {name: 'Not right'}).click();
-
-    const alert = dialog.getByRole('alert');
-    await expect(alert.getByText('Nothing was imported')).toBeVisible();
-    await expect(alert).toContainText("This file's layout isn't supported yet.");
-    await expect(alert.getByRole('button')).toHaveText([
-      /^Choose another file/,
-      'Tell us your bank',
-    ]);
-    expect(api.rejects).toEqual([layoutProposal().id]);
+    await expect(columnCheck(page).heading).toBeFocused();
+    await addDataPage(page).back.click();
+    await expect(addDataPage(page).goesOn).toHaveText(
+      'Continue: transactions.csvCheck the columns',
+    );
     expect(api.confirms).toEqual([]);
     expect(api.previews).toHaveLength(1);
     expect(api.uploads).toHaveLength(0);
@@ -511,12 +510,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await input.setInputFiles([statement('transactions.csv')]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(alert.getByText("Can't work out columns right now")).toBeVisible();
     await expect(alert).toContainText(
       'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
-    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
+    await expect(addDataPage(page).alert).toContainText('transactions.csv');
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
     await expect(alert.getByText("Couldn't work out this file's columns")).toBeVisible();
@@ -652,10 +651,15 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const proposal = layoutProposal({
       bankName: 'Example Bank With A Long Name For Statements Exported 2026'.slice(0, 60),
       currencyNeeded: true,
+      dateExample: dateExample('03/04/2026', {
+        'DD/MM/YYYY': '2026-04-03',
+        'MM/DD/YYYY': '2026-03-04',
+      }),
       dateCheck: {written: '03/04/2026', date: '2026-04-03'},
       endCheck: 'lastAmount',
       mapping: {
         ...layoutProposal().mapping,
+        dateFormat: 'DD/MM/YYYY',
         columns: layoutProposal().mapping.columns.map((column) => ({...column, header: long})),
       },
       preview: {
@@ -679,7 +683,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(`${long}.csv`)]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     const check = columnCheck(page);
-    await expect(check.dateCheck).toBeVisible();
+    await expect(check.dateQuestion.group).toBeVisible();
     await expect(check.endCheck).toHaveText(
       'This file may stop partway through its last amount. Check that amount below, or download the file again.',
     );
@@ -713,7 +717,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(picker).toBeHidden();
     await expect(check.currency).toHaveText('AED · United Arab Emirates Dirham');
     await expectNoHorizontalOverflow(page);
-    await dialog.getByRole('button', {name: 'Not right'}).click();
+    await addDataPage(page).back.click();
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
     await expect(dialog.getByRole('list', {name: 'Your layouts'})).toBeVisible();
     const remove = dialog.getByRole('button', {name: `Remove ${proposal.bankName}`});

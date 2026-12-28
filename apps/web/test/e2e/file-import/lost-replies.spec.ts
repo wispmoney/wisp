@@ -66,7 +66,7 @@ test.describe('imports whose reply is lost', () => {
     await files.confirm();
 
     const failure =
-      'The connection was lost. The import may have gone through. The account names are still here. Try again to find out.';
+      'The connection was lost. The import may have gone through. Try again to find out.';
     await expect(files.alert).toHaveText(failure);
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     const again = files.sheet.getByRole('button', {name: 'Try again'});
@@ -129,7 +129,7 @@ test.describe('imports whose reply is lost', () => {
       await files.confirm();
 
       await expect(files.alert).toHaveText(
-        'The connection was lost. The import may have gone through. The account names are still here. Try again to find out.',
+        'The connection was lost. The import may have gone through. Try again to find out.',
       );
       await expect(files.checkHeading).toBeVisible();
       await expect(name).toHaveValue('Example household account');

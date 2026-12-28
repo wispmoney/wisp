@@ -68,6 +68,7 @@ export function SpendingReading({
         figure: (day) => `Spending up to and including ${day}`,
         spoken: (amount) => `${amount} spent`,
         compared: against.name,
+        nothing: (day) => `Nothing spent on ${day}`,
         ...lineRoom,
         table: {
           title: 'Day by day',

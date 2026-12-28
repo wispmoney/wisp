@@ -18,6 +18,7 @@ import {
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
+import {pauseInstalledClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {openHistory, openLayer} from '../../utils/transaction-filters';
@@ -436,6 +437,39 @@ test.describe('on a phone', () => {
     await filters.facet('Category').tap();
     await tapWhileSliding(filters.option('Eating out'));
     await expect(filters.option('Eating out')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('a second tap 150 ms after the one that opened a step chooses nothing there, and a tap on another option right after it counts', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: history()}]});
+    await openHistory(page, {width: 390, height: 844});
+    const filters = filterPanel(page);
+    await filters.trigger.tap();
+    await animationsSettled(filters.root);
+    const middleOf = async (control: Locator) => {
+      const {x, y, width, height} = await boxOf(control);
+      return {x: x + width / 2, y: y + height / 2};
+    };
+    const spot = await middleOf(filters.facet('Category'));
+
+    await pauseInstalledClock(page);
+    await page.touchscreen.tap(spot.x, spot.y);
+    await expect(filters.option('Eating out')).toBeVisible();
+    const underFinger = await page.evaluate(
+      ({x, y}) => document.elementFromPoint(x, y)?.closest('[role="option"]')?.textContent,
+      spot,
+    );
+    expect(underFinger).toBeTruthy();
+    expect(underFinger).not.toContain('Eating out');
+    await page.clock.runFor(150);
+    await page.touchscreen.tap(spot.x, spot.y);
+    const other = await middleOf(filters.option('Eating out'));
+    await page.touchscreen.tap(other.x, other.y);
+    await page.clock.resume();
+
+    await expect(filters.root.getByRole('option', {selected: true})).toHaveText(/^Eating out/);
   });
 
   test('Sort by is a step of the three-dots menu: Back, Escape and a press outside return to its row, and an order closes the sheet', async ({

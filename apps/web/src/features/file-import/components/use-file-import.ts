@@ -3,6 +3,7 @@ import type {
   BankConnection,
   BankImportAccountQuestion,
   BankImportCorrectedLayoutProposal,
+  BankImportDateFormat,
   BankImportErrorCode,
   BankImportLayoutProposal,
   BankImportPreview,
@@ -32,16 +33,12 @@ import {
   isReportedElsewhere,
   wasToasted,
 } from '@/utils/api';
+import {firstHomeOf, keepFirstHome} from '@/utils/first-home';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {LostImportError, useImportFiles} from '../api/use-import-files';
-import {
-  useConfirmLayout,
-  useCorrectLayout,
-  useProposeLayout,
-  useRejectLayout,
-} from '../api/use-layout-proposals';
+import {useConfirmLayout, useCorrectLayout, useProposeLayout} from '../api/use-layout-proposals';
 import {usePreviewFiles} from '../api/use-preview-files';
 import {type ColumnsDraft, correctionOf, draftOf} from '../utils/columns-draft';
 import type {DuplicateAnswers} from '../utils/duplicate-answers';
@@ -224,7 +221,7 @@ const checkOf = ({
   proposal,
   accountLine,
   typed,
-}: ChangeColumnsStep): ColumnsStep => ({
+}: ChangeColumnsStep | ColumnsStep): ColumnsStep => ({
   kind: 'preview',
   files,
   file,
@@ -328,6 +325,7 @@ export function useFileImport(place: ImportPlace) {
   const [bankId, setBankIdState] = useState<PickedBankId>(null);
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const {currentAccount} = useCurrentAccount({skipFetch: true});
+  const ownerId = currentAccount?.id;
   const [chosenCountry, setPickerCountry] = useState<string | null>(null);
   const pickerCountry = chosenCountry ?? likelyPickerCountry(currentAccount?.timeZone);
   const setBankId = useCallback((next: PickedBankId) => {
@@ -341,7 +339,6 @@ export function useFileImport(place: ImportPlace) {
   const {proposeLayout} = useProposeLayout();
   const {correctLayout} = useCorrectLayout();
   const {confirmLayout} = useConfirmLayout();
-  const {rejectLayout} = useRejectLayout();
   const {data: mapper = false} = useQuery({
     ...bankImportsQueryOptions,
     enabled: false,
@@ -536,6 +533,9 @@ export function useFileImport(place: ImportPlace) {
           importId,
           mayHaveArrived: found.failure?.kind === 'failed' && found.failure.mayHaveArrived,
         });
+        const isFirst = importing.fillsHome || firstHomeOf(ownerId) !== null;
+        if (isFirst && ownerId && summary.rowsAdded + summary.rowsDoubtful > 0)
+          keepFirstHome(ownerId, summary.id);
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
         if (buildingHome(importing, firstRunRef.current))
@@ -569,6 +569,7 @@ export function useFileImport(place: ImportPlace) {
       currentAccount,
       mapper,
       nameAccounts,
+      ownerId,
       putCurrent,
       queryClient,
       reopen,
@@ -654,7 +655,10 @@ export function useFileImport(place: ImportPlace) {
   }, [advance]);
 
   const correctColumns = useCallback(
-    async (step: ChangeColumnsStep, mapping: CorrectBankImportLayoutProposalRequest) => {
+    async (
+      step: ChangeColumnsStep | ColumnsStep,
+      mapping: CorrectBankImportLayoutProposalRequest,
+    ) => {
       const {files, file, proposal} = step;
       const answer = startAnswer();
       try {
@@ -665,6 +669,7 @@ export function useFileImport(place: ImportPlace) {
         });
         if (!answer.counts()) return;
         const read = checkOf({...step, proposal: {...proposal, ...corrected}});
+        if (step.kind === 'preview') return keepTyped(read);
         keepTyped({...read, kind: 'change'});
         advance(read);
       } catch (error) {
@@ -675,6 +680,14 @@ export function useFileImport(place: ImportPlace) {
       }
     },
     [advance, correctLayout, startAnswer, keepTyped, mapper, showFailure],
+  );
+
+  const readDatesAs = useCallback(
+    (step: ColumnsStep, dateFormat: BankImportDateFormat) => {
+      const draft = {...draftOf(step.proposal.mapping), dateFormat};
+      return correctColumns(step, correctionOf(draft, step.accountLine));
+    },
+    [correctColumns],
   );
 
   const confirmProposal = useCallback(
@@ -711,19 +724,6 @@ export function useFileImport(place: ImportPlace) {
       if (answer.counts()) await run(files, {answered: step});
     },
     [advance, confirmLayout, correctLayout, startAnswer, mapper, run, showFailure],
-  );
-
-  const rejectProposal = useCallback(
-    (step: Extract<ImportStep, {kind: 'preview'}>) => {
-      // apps/web/docs/file-import.md, "File import screens": a failed discard is ignored.
-      void rejectLayout(step.proposal.id).catch(() => undefined);
-      setStep({
-        kind: 'choose',
-        files: [],
-        failure: refuseHere('layout_discarded'),
-      });
-    },
-    [rejectLayout, setStep],
   );
 
   const refuseFolder = useCallback(() => {
@@ -901,7 +901,7 @@ export function useFileImport(place: ImportPlace) {
     checkColumns,
     correctColumns,
     confirmProposal,
-    rejectProposal,
+    readDatesAs,
     refuseFolder,
   };
 }

@@ -4,7 +4,7 @@ import {type ReactNode, useState} from 'react';
 import {Row} from '@/components/core/row';
 import {Switch} from '@/components/core/switch';
 import {InstallButton} from '@/features/install/components/install-button';
-import {useInstallWay} from '@/features/install/use-install';
+import {offersInstall, useInstallWay} from '@/features/install/use-install';
 import {installGuide} from '@/features/install/utils/install-guide';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
@@ -60,8 +60,7 @@ export function BankAlerts({settings}: {settings?: NotificationSettings}) {
   if (support !== 'supported') {
     const noNotifications = support === 'needs-install' && installGuide()?.noNotifications;
     if (noNotifications) return <DeviceNote>{noNotifications}</DeviceNote>;
-    const canInstall =
-      support === 'needs-install' && (installWay === 'steps' || installWay === 'prompt');
+    const canInstall = support === 'needs-install' && offersInstall(installWay);
     if (!canInstall) return <DeviceNote>{UNSUPPORTED[support]}</DeviceNote>;
     return (
       <InstallButton

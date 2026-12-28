@@ -1,14 +1,7 @@
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import {type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+import {guardsOpenedStep} from '@/utils/double-press';
 import {scrollerOf} from '@/utils/scroller-of';
 
 type StepMovementProps = {
@@ -19,7 +12,6 @@ type StepMovementProps = {
   children: ReactNode;
 };
 
-const SAME_SPOT = 20;
 const TAKES_FOCUS = 'h2, h3, h4, input, button, a[href]';
 
 function takeLostFocus(step: HTMLElement) {
@@ -76,30 +68,14 @@ export function StepMovement({
     if (way === 'back' || !placesItself) endRunningScroll(scroller);
     scroller.scrollTop = tops.current.get(step) ?? 0;
   }, [step, way, placesItself]);
+  useLayoutEffect(() => {
+    if (way) guardsOpenedStep();
+  }, [step, way]);
   useEffect(() => {
     if (!way) return;
     const frame = requestAnimationFrame(() => box.current && takeLostFocus(box.current));
     return () => cancelAnimationFrame(frame);
   }, [step, way]);
-  const lastPress = useRef<{step: string; x: number; y: number} | null>(null);
-  const ignoreSecondOfDouble = useEffectEvent((event: MouseEvent) => {
-    const {type, detail, clientX: x, clientY: y} = event;
-    const last = lastPress.current;
-    const openedStep = last !== null && last.step !== step;
-    if (detail >= 2 && openedStep && Math.hypot(x - last.x, y - last.y) < SAME_SPOT) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    } else if (type === 'click') lastPress.current = {step, x, y};
-  });
-  useEffect(() => {
-    const press = (event: MouseEvent) => ignoreSecondOfDouble(event);
-    window.addEventListener('mousedown', press, true);
-    window.addEventListener('click', press, true);
-    return () => {
-      window.removeEventListener('mousedown', press, true);
-      window.removeEventListener('click', press, true);
-    };
-  }, []);
   return (
     <div
       key={step}

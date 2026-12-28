@@ -76,6 +76,7 @@ export function useNeeds({
     needs,
     failure,
     remindersFailure,
+    isSorting: countsRead.fetchStatus !== 'idle' || (reviewCounts?.categorizing ?? 0) > 0,
   };
 }
 

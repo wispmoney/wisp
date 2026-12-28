@@ -14,7 +14,7 @@ export function PreviewRow({
   detail,
   value,
 }: {
-  leading: ReactNode;
+  leading?: ReactNode;
   title: ReactNode;
   detail: ReactNode;
   value: ReactNode;
@@ -26,10 +26,16 @@ export function PreviewRow({
           'relative grid min-h-preview-row items-center gap-x-row-gap py-1 font-text text-preview text-ink',
           COLUMNS.plain,
           NARROW.row,
-          NARROW.besideMark,
+          leading && NARROW.besideMark,
         )}
       >
-        <span className={cn('flex min-w-0 items-center gap-row-gap', NARROW.text, NARROW.mark)}>
+        <span
+          className={cn(
+            'flex min-w-0 items-center gap-row-gap',
+            NARROW.text,
+            leading && NARROW.mark,
+          )}
+        >
           {leading}
           <span className={cn('min-w-0 flex-1', NARROW.text)}>
             <span className={cn('block min-w-0 truncate clip-room', NARROW.title)}>{title}</span>
@@ -58,13 +64,13 @@ export function PreviewRow({
   );
 }
 
-export function PreviewRowBones({count}: {count: number}) {
+export function PreviewRowBones({count, marked = true}: {count: number; marked?: boolean}) {
   return (
     <div aria-hidden data-preview-bones>
       {Array.from({length: count}, (_, index) => (
         <PreviewRow
           key={index}
-          leading={<LineBone className='size-preview-mark' />}
+          leading={marked && <LineBone className='size-preview-mark' />}
           title={<WordBone className='w-40' />}
           detail={<WordBone className='w-28' />}
           value={<WordBone className='w-14' />}

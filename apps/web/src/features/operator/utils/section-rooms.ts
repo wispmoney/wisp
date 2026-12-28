@@ -7,7 +7,7 @@ const nameOf = (part: SectionPart) => `stats.${part}`;
 
 export function knownRoom(part: SectionPart) {
   const size = readKnownSizes()[nameOf(part)];
-  return size > 0 ? `${size}rem` : undefined;
+  return size && size > 0 ? `${size}rem` : undefined;
 }
 
 export const rememberRoom = (part: SectionPart, height: number) =>

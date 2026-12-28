@@ -7,7 +7,7 @@ import {ListEnd} from '@/components/core/list-end';
 import {PropertyGroup} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
-import {describeFailure} from '@/components/shared/load-failure';
+import {loadFailureText} from '@/components/shared/load-failure';
 import type {PageLink} from '@/hooks/use-opener';
 
 import {useListedAmounts} from '../api/use-listed-amounts';
@@ -93,7 +93,11 @@ export function PanelPayments({
             pages={more}
             loaded={listed.length}
             noun={noun}
-            failure={more.isFetchNextPageError ? describeFailure(more.error).description : null}
+            failure={
+              more.isFetchNextPageError
+                ? loadFailureText(`Couldn't load more ${noun}`, more.error)
+                : null
+            }
           />
         </>
       )}
