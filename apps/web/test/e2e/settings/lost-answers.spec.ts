@@ -195,7 +195,7 @@ test('a new password whose answer got lost leaves no ended token in a list first
     releaseRead();
   }
   await expect(page.getByText('No access tokens yet.', {exact: true})).toBeVisible();
-  await expect(button(page, 'Revoke Example tool')).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /^Revoke Example tool/})).toHaveCount(0);
 });
 
 test('a tag whose answer got lost shows its new name, and the old one can be saved again', async ({
