@@ -43,27 +43,30 @@ const months = (first: string, count: number) =>
       .slice(0, 7),
   );
 
-for (const {today, paidThrough, days, to} of [
+for (const {today, paidThrough, days, late, to} of [
   {
     today: '2026-10-05',
     paidThrough: '2026-09',
     days: [2, 12, 28],
+    late: ['2026-10-02'],
     to: '2026-11-03',
   },
   {
     today: '2026-10-31',
     paidThrough: '2026-09',
     days: [8, 20, 31],
+    late: [],
     to: '2026-11-29',
   },
   {
     today: '2026-03-01',
     paidThrough: '2026-02',
     days: [1, 15, 28],
+    late: [],
     to: '2026-03-30',
   },
 ])
-  test(`on ${today}, the days listed add up to the total, nothing before today counts in it, and the calendar shows just the 30 days`, async ({
+  test(`on ${today}, the days listed add up to the total, nothing before today counts in it, and the calendar shows just the 30 days and a late one before them`, async ({
     page,
     bankData,
   }) => {
@@ -97,10 +100,12 @@ for (const {today, paidThrough, days, to} of [
     expect(inWindow).toBeGreaterThan(0);
     const total = await figureOf(page).locator('.figure').first().textContent();
     expect(centsIn(total!)).toBe(inWindow);
-    const shown = calendar(page).getByRole('button');
-    await expect(shown).toHaveCount(30);
-    await expect(shown.first()).toHaveAttribute('data-day', today);
-    await expect(shown.last()).toHaveAttribute('data-day', to);
+    const shown = await calendar(page)
+      .getByRole('button')
+      .evaluateAll((all) => all.map((day) => day.dataset.day!));
+    expect(shown.filter((day) => day < today)).toEqual(late);
+    const next = shown.filter((day) => day >= today);
+    expect([next.length, next[0], next[next.length - 1]]).toEqual([30, today, to]);
   });
 
 const PHONE = 'Example Phone';
