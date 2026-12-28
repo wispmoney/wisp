@@ -398,6 +398,26 @@ test('a window made narrower and wide again keeps the open three-dots menu, its 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
+  test('a category reached with Tab is in sight when the key is let go, also when its list was scrolled meanwhile', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: history()}]});
+    await openHistory(page, {width: 390, height: 500});
+    const {root, facet} = await openLayer(page);
+    await facet('Category').click();
+    await animationsSettled(root);
+    const options = root.getByRole('option');
+    await options.nth(12).focus();
+    await page.keyboard.down('Tab');
+    await expect(options.nth(13)).toBeFocused();
+    await options.nth(12).hover();
+    await page.mouse.wheel(0, -2000);
+    await expect(options.nth(13)).not.toBeInViewport();
+    await page.keyboard.up('Tab');
+    await expect(options.nth(13)).toBeInViewport({ratio: 1});
+  });
+
   test('two quick taps on Back go one step back', async ({page, bankData}) => {
     await bankData({accounts: [{transactions: history()}]});
     await openHistory(page, {width: 390, height: 844});
