@@ -6,7 +6,8 @@ import {
   balanceReadings,
 } from '../../src/features/accounts/utils/balance-readings';
 import {accountsTotal} from '../../src/features/banking/utils/account-groups';
-import {changesOf} from '../../src/features/banking/utils/reading-days';
+import {ownerMonthStart} from '../../src/features/banking/utils/owner-months';
+import {changesOf, lastCoveredPeriod} from '../../src/features/banking/utils/reading-days';
 
 type Account = Partial<BankBalanceTrendPeriod['accounts'][number]>;
 
@@ -190,16 +191,50 @@ test("an account's line is in its own currency, starts with its history, keeps l
     [{bankAccountId: 'mine', coveredFrom: '2026-08-10'}],
   );
   const mine = {counted: [holds('mine', 'GBP', -40.05)]};
-  const {days, since, currency} = balanceReadings(months, {...mine, coveredThrough: '2026-10-31'});
+  const {days, since, currency, on} = balanceReadings(months, {
+    ...mine,
+    coveredThrough: '2026-10-31',
+  });
   expect(currency).toBe('GBP');
-  expect(days.map(({date, through, carriedOn}) => [date, through, carriedOn])).toEqual([
-    ['2026-08-31', 120050, false],
-    ['2026-09-30', null, false],
-    ['2026-10-31', -4005, false],
-    ['2026-11-26', -4005, true],
+  expect(days.map(({date, through, carriedFrom}) => [date, through, carriedFrom])).toEqual([
+    ['2026-08-31', 120050, undefined],
+    ['2026-09-30', null, undefined],
+    ['2026-10-31', -4005, undefined],
+    ['2026-11-26', -4005, '2026-10-31'],
   ]);
   expect(since).toBe('2026-08-31');
-  expect(balanceReadings(months, mine).days.some(({carriedOn}) => carriedOn)).toBe(false);
+  expect(days.slice(-2).map((day) => on(day))).toMatchObject([
+    {date: '2026-10-31', cents: -4005, noDataAfter: undefined},
+    {date: '2026-10-31', cents: -4005, noDataAfter: '2026-10-31', change: undefined},
+  ]);
+  const linkedFrom = (coveredThrough: string) => {
+    const covered = balanceReadings(months, {...mine, coveredThrough}).days;
+    return covered.slice(-2).map((day) => {
+      const {from, date, isRunning} = lastCoveredPeriod(covered, day, (date) =>
+        ownerMonthStart(date, 25),
+      );
+      return [from, date, isRunning];
+    });
+  };
+  expect(linkedFrom('2026-10-18')).toEqual([
+    ['2026-10-01', '2026-10-18', false],
+    ['2026-10-01', '2026-10-18', false],
+  ]);
+  expect(linkedFrom('2026-11-20')).toEqual([
+    ['2026-10-01', '2026-10-31', false],
+    ['2026-11-01', '2026-11-20', true],
+  ]);
+  expect(linkedFrom('2026-07-05')).toEqual([
+    ['2026-06-25', '2026-07-05', false],
+    ['2026-06-25', '2026-07-05', false],
+  ]);
+  expect(balanceReadings(months, mine).days.some(({carriedFrom}) => carriedFrom)).toBe(false);
+  const afterwards = balanceReadings(
+    trend(period('2026-10-31', null, own('-40.05')), period('2026-11-26', null, own('-40.05'))),
+    {...mine, now: {cents: -4005, currency: 'GBP'}, coveredThrough: '2026-09-12'},
+  );
+  expect(afterwards.since).toBeUndefined();
+  expect(afterwards.atRest).toEqual({cents: -4005, currency: 'GBP', noDataAfter: '2026-09-12'});
   expect(balanceReadings(months, {counted: [holds('missing', 'GBP')]}).days).toEqual([]);
 });
 

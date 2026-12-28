@@ -9,6 +9,7 @@ import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spendi
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
+import {ownerMonthStart} from '@/features/banking/utils/owner-months';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {ROOM_CENTS} from '@/features/banking/utils/spending-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -40,7 +41,7 @@ type BalanceOverTime = {
   pickedDay: PickedDay;
   now: BalanceNow | undefined;
   counted: CountedAccount[];
-  account?: {id: string; coveredThrough?: string | null; isAskedAlone: boolean};
+  onlyAccount?: string;
   isWaiting?: boolean;
 };
 
@@ -52,31 +53,22 @@ export function useBalanceOverTime({
   pickedDay,
   now,
   counted,
-  account,
+  onlyAccount,
   isWaiting = false,
 }: BalanceOverTime) {
   useFocusOpener();
   const today = useLocalDate();
   const startDay = useMonthStartDay();
   const {interval, from} = trendWindow(range, today, startDay);
-  const asksAlone = account?.isAskedAlone ?? false;
-  const alone = useGetBankBalanceTrend(interval, from, today, today, {
-    enabled: !isWaiting && asksAlone,
-    onlyAccount: account?.id,
+  const read = useGetBankBalanceTrend(interval, from, today, today, {
+    enabled: !isWaiting,
+    onlyAccount,
   });
-  const isAnsweredAlone = asksAlone && alone.data?.scope.through !== null;
-  const together = useGetBankBalanceTrend(interval, from, today, today, {
-    enabled: !isWaiting && !isAnsweredAlone,
-  });
-  const read = isAnsweredAlone ? alone : together;
   const accepted = useFiguresCurrencyAccepted();
-  const trend = account || accepted(read.data?.baseCurrency) ? read.data : undefined;
+  const trend = onlyAccount || accepted(read.data?.baseCurrency) ? read.data : undefined;
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
-  const readings = balanceReadings(trend, {
-    counted,
-    now,
-    coveredThrough: account?.coveredThrough,
-  });
+  const lastCovered = onlyAccount && trend?.scope.outOfDate[0]?.coveredThrough;
+  const readings = balanceReadings(trend, {counted, now, coveredThrough: lastCovered});
   const {currency, days, since} = readings;
   const readDay = useReadDay(days, null, pickedDay, {picksRest: true});
   const day = readDay.isRead ? days.find(({date}) => date === readDay.day?.date) : undefined;
@@ -98,11 +90,9 @@ export function useBalanceOverTime({
       against={{value: 'previous', name: since, title: since}}
     />
   );
-  const noDataAfter = (day: ReadingDay) =>
-    day.carriedOn ? `No data after ${dateLabel(account!.coveredThrough!)}` : undefined;
   const deltaWords = () => {
     if (!trend) return failure ? null : <DeltaBone />;
-    if (day?.carriedOn) return noDataAfter(day);
+    if (reading.noDataAfter) return `No data after ${dateLabel(reading.noDataAfter)}`;
     if (day?.lacksRate) return null;
     if (day && !day.known) return `No balance known for ${dateLabel(day.date)}`;
     const {cents, change} = reading;
@@ -129,13 +119,12 @@ export function useBalanceOverTime({
     only: transactionsIn(today),
     ...balancesLineRoom({today, startDay}),
     row: (day) => dateLabel(day.date) + soFar(day),
-    noChart: account && 'No balance known yet',
+    noChart: onlyAccount && 'No balance known yet',
     table: {
       title: POINT_TABLES[interval],
       caption: `${subject} at the end of each ${interval}`,
       columns: {through: 'Balance', change: 'Change'},
       noData: 'Not known',
-      whyNoChange: noDataAfter,
     },
   };
   const chart = (isLoading: boolean): ReactNode => (
@@ -156,6 +145,7 @@ export function useBalanceOverTime({
         return {only: rows, through: rows};
       }}
       isDated={interval !== 'day'}
+      periodStart={interval === 'day' ? undefined : (date) => ownerMonthStart(date, startDay)}
       isRunning={days[days.length - 1]?.isRunning}
       nameOf={dateLabel}
       zero='when-near'
@@ -192,12 +182,7 @@ export function useBalanceOverTime({
           }}
           items={RANGES}
         />
-        {(!account || !isAnsweredAlone) && (
-          <HeldBackLine
-            scope={isKnownAtAll ? trend?.scope : undefined}
-            isOfOneAccount={account !== undefined}
-          />
-        )}
+        {!onlyAccount && <HeldBackLine scope={isKnownAtAll ? trend?.scope : undefined} />}
       </>
     ),
   };

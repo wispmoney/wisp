@@ -18,7 +18,6 @@ export type DayNames = {
   caption: string;
   columns: {only?: string; through: string; change?: string; compared?: string};
   noData?: string;
-  whyNoChange?: (day: ReadingDay) => string | undefined;
 };
 
 type TableProps = Omit<DayNames, 'title'> & {
@@ -49,7 +48,6 @@ function DayTable({
   caption,
   columns,
   noData,
-  whyNoChange,
   days,
   currency,
   nameOf,
@@ -99,18 +97,18 @@ function DayTable({
         .map((day) => {
           const {date, through, only, compared} = day;
           const links = linksOf(day);
-          const why = whyNoChange?.(day);
           return {
             key: date,
             name: nameOf(day),
             spokenName: isDated || day.isRunning ? undefined : longDayLabel(date),
+            noData: day.carriedFrom && 'No data',
             cells:
-              through === null
+              through === null || day.carriedFrom
                 ? 'no-data'
                 : [
                     ...(columns.only ? [cellOf(date, only, links.only)] : []),
                     cellOf(date, through, links.through),
-                    ...(columns.change ? [why ? {note: why} : changeCell(changes.get(date))] : []),
+                    ...(columns.change ? [changeCell(changes.get(date))] : []),
                     ...(isCompared ? [cellOf(date, compared)] : []),
                   ],
           };

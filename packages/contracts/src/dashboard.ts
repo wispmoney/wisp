@@ -40,6 +40,12 @@ export type BankTransactionCashFlowQuery = {
 /** `GET /bank-transactions/balance-trend` query: the cash-flow query, plus day ends over a short range. */
 export type BankBalanceTrendQuery = Omit<BankTransactionCashFlowQuery, 'interval'> & {
 	interval: BalanceTrendInterval;
+	/**
+	 * Only with a scope that names exactly one account (400 otherwise). When that account is too far behind
+	 * (`scope.outOfDate`), its periods go on through `to` with the balance of its last covered day. Without it they end
+	 * on that day.
+	 */
+	outOfDate?: 'carryOn';
 };
 
 export type SpendingPaceDay = {day: number; spending: string; cumulative: string};
@@ -440,7 +446,7 @@ export type ReportScopeQuery = {
 	/**
 	 * The accounts to count; left out, every shown one. An empty selection is refused (400), so a client with nothing
 	 * selected sends it empty (`scope[bankAccountIds]=`) rather than leaving it out. A hidden account is refused (400),
-	 * and one that is not the owner's answers 404.
+	 * except by the balance trend when it is the only one named. One that is not the owner's answers 404.
 	 */
 	bankAccountIds?: string[];
 } & Partial<ReportPeriodQuery>;
@@ -468,7 +474,7 @@ export type ReportScope = {
 	from: string | null;
 	/**
 	 * The last day counted: the period's own last, or the last day the accounts all cover when that is earlier. Null when
-	 * the period starts after that day. A total is null then, and also for a period with neither a covered day nor a
+	 * the period starts after that day. With `outOfDate=carryOn` an out-of-date account goes on through the last day asked for. A total is null then, and also for a period with neither a covered day nor a
 	 * transaction of any kind in the accounts counted: unknown, not zero. Such a period is in no usual figure either.
 	 */
 	through: string | null;
@@ -476,7 +482,7 @@ export type ReportScope = {
 	heldBackBy: Array<{bankAccountId: string; coveredThrough: string}>;
 	/**
 	 * The accounts too far behind to hold the count back; their transactions count. When every account is, the newest of
-	 * their covered days ends the count. `coveredThrough` is null for an account without data.
+	 * their covered days ends the count, unless a balance trend carries one on (`outOfDate=carryOn`). `coveredThrough` is null for an account without data.
 	 */
 	outOfDate: Array<{bankAccountId: string; coveredThrough: string | null}>;
 	/** The accounts whose first covered day is in the period, or between it and the start of the oldest one compared with. */
@@ -614,7 +620,8 @@ export type ScopedPeriodSpending = Omit<PeriodSpending, 'total'> & {
 
 /**
  * `GET /bank-transactions/balance-trend`: the balances of the accounts counted, each period ending at its last counted
- * day. No period starts after that day.
+ * day. No period starts after that day. An account named alone has its own balances; a hidden one's are only in `accounts`, never in `total`; one whose
+ * transactions were never fetched completely covers through its newest transaction or, when later, its balance's day.
  */
 export type ScopedBankBalanceTrend = BankBalanceTrend & {scope: ReportScope};
 
@@ -744,14 +751,21 @@ export const scopableCashFlowQuerySchema = periodScopable<BankTransactionCashFlo
 	RANGE_KEYS,
 ) satisfies z.ZodType<PeriodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>>;
 
+const CARRY_ON_ONE_ACCOUNT = 'Only one account can be carried on. Name exactly one.';
+
 export const bankBalanceTrendQuerySchema = z.object({
 	interval: z.enum(BALANCE_TREND_INTERVALS),
 	...periodRangeFields,
+	outOfDate: z.literal('carryOn').optional(),
 }) satisfies z.ZodType<BankBalanceTrendQuery>;
 export const scopableBalanceTrendQuerySchema = periodScopable<BankBalanceTrendQuery, 'from' | 'to'>(
 	bankBalanceTrendQuerySchema,
 	RANGE_KEYS,
-) satisfies z.ZodType<PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>>;
+).superRefine(({outOfDate, scope}, context) => {
+	const named = new Set(scope?.bankAccountIds?.map((id) => id.toLowerCase()));
+	if (outOfDate && named.size !== 1)
+		context.addIssue({code: 'custom', path: ['outOfDate'], message: CARRY_ON_ONE_ACCOUNT});
+}) satisfies z.ZodType<PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>>;
 
 export const bankTransactionBreakdownQuerySchema = z.object({
 	interval: z.enum(BREAKDOWN_INTERVALS),
