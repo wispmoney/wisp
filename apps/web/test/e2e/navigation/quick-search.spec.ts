@@ -154,6 +154,18 @@ test.describe('quick search', () => {
     await expect(page.getByRole('complementary', {name: 'Merchant'})).toBeVisible();
 
     await openQuickSearch(page);
+    for (const [typed, name] of [
+      ['categories', 'Categorization'],
+      ['ai', 'Categorization'],
+      ['currency', 'Profile'],
+      ['two-factor', 'Security'],
+      ['delete', 'Your data'],
+      ['dark', 'Appearance'],
+    ]) {
+      await field.fill(typed);
+      await expect(pages.getByRole('link', {name: new RegExp(`^${name}`)}), typed).toBeVisible();
+    }
+    await field.fill('');
     await page.keyboard.type('secur');
     await expect(pages.getByRole('link')).toHaveText(/Security/);
     await page.keyboard.press('ArrowDown');
