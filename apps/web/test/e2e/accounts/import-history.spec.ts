@@ -142,11 +142,19 @@ for (const {when, prepare} of [
     await expect(importHistory).toHaveCount(0);
   });
 
-for (const {before, isRemembered} of [
-  {before: 'on a first visit', isRemembered: false},
-  {before: 'after a visit without imports', isRemembered: true},
+async function visitWithoutImports(page: Page) {
+  await page.goto('/accounts');
+  await expect(accountsPage(page).mixRows).toHaveCount(2);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+    .toContain('"bank-imports"');
+}
+
+for (const {when, prepare} of [
+  {when: 'on a first visit', prepare: async () => {}},
+  {when: 'after a visit without imports', prepare: visitWithoutImports},
 ])
-  test(`on a phone, an import history that is known late ${before} comes under the shares and moves nothing`, async ({
+  test(`on a phone, an import history that is known late ${when} comes under the shares and moves nothing`, async ({
     page,
     bankData,
   }) => {
@@ -159,13 +167,7 @@ for (const {before, isRemembered} of [
       ],
     });
     const {importHistory, mix, mixRows} = accountsPage(page);
-    if (isRemembered) {
-      await page.goto('/accounts');
-      await expect(mixRows).toHaveCount(2);
-      await expect
-        .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
-        .toContain('"bank-imports"');
-    }
+    await prepare(page);
     await importStatements(page.request, [
       statementFile(
         'statement.xml',
