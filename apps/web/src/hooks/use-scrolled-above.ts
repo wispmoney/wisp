@@ -8,7 +8,8 @@ export function useScrolledAbove(inset = 0) {
     (element: HTMLElement | null) => {
       if (!element) return;
       const observer = new IntersectionObserver(
-        ([entry]) => setAbove(entry.boundingClientRect.bottom < (entry.rootBounds?.top ?? 0)),
+        ([entry]) =>
+          entry && setAbove(entry.boundingClientRect.bottom < (entry.rootBounds?.top ?? 0)),
         {root: pageScroller(), rootMargin: `-${inset}px 0px 0px 0px`},
       );
       observer.observe(element);

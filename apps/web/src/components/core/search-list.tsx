@@ -117,7 +117,7 @@ export function SearchList(props: SearchListProps) {
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
     if (reason !== 'keyboard') return;
     const option = list.current!.querySelectorAll('[role="option"]')[index];
-    (option ?? list.current!.querySelector('input')).scrollIntoView({block: 'nearest'});
+    (option ?? list.current!.querySelector('input')!).scrollIntoView({block: 'nearest'});
   };
   const change = (next: SearchItem | SearchItem[] | null) => {
     if (saves || off) return;

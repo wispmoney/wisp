@@ -96,7 +96,7 @@ if (!('locks' in navigator)) {
   watchMonthStart(queryClient);
   const persistOptions = createOfflinePersistence(queryClient, signOutHere);
   keepInstallPrompt();
-  void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring());
+  void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring(router));
 
   const appRoot = (
     <ThemeProvider storageKey='vite-ui-theme'>
