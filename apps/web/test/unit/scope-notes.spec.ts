@@ -4,7 +4,9 @@ import {
   type NoteLine,
   type ScopeNotes,
   listedAccounts,
+  listedNewAccounts,
   missingDataWords,
+  newAccountsWords,
   noteLines,
 } from '../../src/features/banking/utils/scope-notes';
 
@@ -72,10 +74,7 @@ describe('the notes above a report', () => {
     [
       'three kinds share two lines',
       {behind: ['Savings'], outOfDate: [old('Card'), empty('Shared')]},
-      [
-        'Savings has no data after 2 Nov | Leave out Savings',
-        `2 accounts have no recent data | ${COUNTS}`,
-      ],
+      ['Savings has no data after 2 Nov | Leave out Savings', '2 accounts have no recent data'],
     ],
     [
       'chosen accounts leave one line for what is missing',
@@ -84,7 +83,22 @@ describe('the notes above a report', () => {
         behind: ['Savings', 'Bills'],
         outOfDate: [old('Card')],
       },
-      ['Current, Savings, Bills, Card', '3 accounts have no recent data | Leave out 2 of them'],
+      [
+        'Current, Savings, Bills, Card',
+        '3 accounts have no recent data | Leave out Savings and Bills',
+      ],
+    ],
+    [
+      'three of four accounts to leave out are counted',
+      {
+        chosen: ['Current', 'Savings', 'Bills', 'Joint', 'Card'],
+        behind: ['Savings', 'Bills', 'Joint'],
+        outOfDate: [old('Card')],
+      },
+      [
+        'Current, Savings, Bills, Joint, Card',
+        '4 accounts have no recent data | Leave out 3 of them',
+      ],
     ],
   ])('%s', (_name, notes, lines) => {
     expect(linesOf(notes)).toEqual(lines);
@@ -98,8 +112,41 @@ describe('the notes above a report', () => {
       outOfDate: [old('Card', '2025-08-31'), empty('Bills')],
     }).slice(1);
     expect(line.kind === 'mixed' && listedAccounts(line, same, TODAY)).toEqual([
-      {id: 'Bills', name: 'Bills', last: 'No data yet'},
-      {id: 'Card', name: 'Card', last: 'No data after 31 Aug 2025'},
+      {id: 'Card', name: 'Card', detail: 'No data after 31 Aug 2025'},
+      {id: 'Bills', name: 'Bills', detail: 'No data yet'},
+    ]);
+  });
+
+  test('the list says which accounts can be left out when the button only counts them', () => {
+    const [, line] = noteLines({
+      ...NONE,
+      chosen: ['Current', 'Savings', 'Bills', 'Joint', 'Card'],
+      behind: ['Savings', 'Bills', 'Joint'],
+      outOfDate: [old('Card')],
+    });
+    expect(
+      line.kind === 'mixed' && listedAccounts(line, same, TODAY).map(({detail}) => detail),
+    ).toEqual([
+      'No data after 2 Nov, can be left out',
+      'No data after 2 Nov, can be left out',
+      'No data after 2 Nov, can be left out',
+      'No data after 31 Aug',
+    ]);
+  });
+});
+
+describe('the note on accounts that joined later', () => {
+  const savings = {bankAccountId: 'Savings', coveredFrom: '2026-10-06'};
+  const card = {bankAccountId: 'Card', coveredFrom: '2025-12-10'};
+
+  test('names one account, and counts several, which its list names with their first day', () => {
+    expect(newAccountsWords([savings], same, TODAY)).toBe('Savings counts from 6 Oct');
+    expect(newAccountsWords([savings, card], same, TODAY)).toBe(
+      '2 accounts count from a later date',
+    );
+    expect(listedNewAccounts([savings, card], same, TODAY)).toEqual([
+      {id: 'Savings', name: 'Savings', detail: 'Counts from 6 Oct'},
+      {id: 'Card', name: 'Card', detail: 'Counts from 10 Dec 2025'},
     ]);
   });
 });

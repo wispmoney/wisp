@@ -1,10 +1,9 @@
 import type {LinkComponentProps} from '@tanstack/react-router';
 import {Clock3} from 'lucide-react';
-import {type ReactNode, useRef, useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
-import {Layer} from '@/components/core/layer';
+import {useWide} from '@/components/core/use-wide';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -16,6 +15,7 @@ import {
   missingDataWords,
   noteLines,
 } from '../utils/scope-notes';
+import {AccountsButton} from './accounts-button';
 
 const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
 const LINE_IDS = {
@@ -57,7 +57,15 @@ function ChosenLine({
       data-testid={live ? 'scope-band' : undefined}
       className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}
     >
-      <span className='min-w-0 wrap-anywhere'>{accounts.map(names).join(', ')}</span>{' '}
+      {accounts.length > 1 ? (
+        <AccountsButton
+          title={`${accounts.length} accounts chosen`}
+          accounts={accounts.map((id) => ({id, name: names(id)}))}
+          live={live}
+        />
+      ) : (
+        <span className='min-w-0 wrap-anywhere'>{accounts.map(names)}</span>
+      )}{' '}
       <TextLink
         {...showAll}
         data-report-opener={live ? 'show-all' : undefined}
@@ -82,8 +90,13 @@ function MissingLine({
 }: Pick<NotesProps, 'names' | 'onLeaveOut'> &
   LiveProps & {note: MissingDataLine; others: string[]}) {
   const today = useLocalDate();
+  const wide = useWide();
   const {title, effect, leaveOut} = missingDataWords(note, names, today);
-  const words = effect === undefined ? title : `${title}.`;
+  const isInList = note.accounts.length > 1 && !wide;
+  const words = effect === undefined || isInList ? title : `${title}.`;
+  const opener = live ? 'leave-out' : undefined;
+  const leave =
+    leaveOut === undefined ? undefined : {label: leaveOut, onPress: () => onLeaveOut(others)};
   return (
     <p
       data-testid={live ? LINE_IDS[note.kind] : undefined}
@@ -97,18 +110,22 @@ function MissingLine({
         {leaveOut && <Clock3 aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
         <span className='flex min-w-0 flex-wrap items-center gap-x-1'>
           {note.accounts.length > 1 ? (
-            <AccountsButton title={title} words={words} live={live}>
-              {listedAccounts(note, names, today).map(({id, name, last}) => (
-                <li key={id} className='wrap-anywhere'>
-                  {name}
-                  {last && <span className='block text-detail text-ink-quiet'>{last}</span>}
-                </li>
-              ))}
+            <AccountsButton
+              title={title}
+              accounts={listedAccounts(note, names, today)}
+              live={live}
+              {...(isInList && {
+                note: effect,
+                action: leave,
+                'data-report-opener': leave && opener,
+              })}
+            >
+              {words}
             </AccountsButton>
           ) : (
             <span className='min-w-0'>{words}</span>
           )}
-          {effect && (
+          {effect && !isInList && (
             <>
               {' '}
               <span className='min-w-0'>{effect}</span>
@@ -116,46 +133,15 @@ function MissingLine({
           )}
         </span>
       </span>
-      {leaveOut && (
+      {leave && !isInList && (
         <>
           {' '}
-          <Button
-            variant='text'
-            data-report-opener={live ? 'leave-out' : undefined}
-            onClick={() => onLeaveOut(others)}
-          >
-            {leaveOut}
+          <Button variant='text' data-report-opener={opener} onClick={leave.onPress}>
+            {leave.label}
           </Button>
         </>
       )}
     </p>
-  );
-}
-
-function AccountsButton({
-  title,
-  words,
-  live,
-  children,
-}: LiveProps & {title: string; words: string; children: ReactNode}) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <Button ref={button} variant='text' aria-haspopup='dialog' onClick={() => setOpen(true)}>
-        {words}
-      </Button>
-      {live && (
-        <Layer
-          open={open}
-          title={title}
-          onClose={() => setOpen(false)}
-          opener={() => button.current}
-        >
-          <ul className='flex flex-col gap-3 text-copy text-ink-soft'>{children}</ul>
-        </Layer>
-      )}
-    </>
   );
 }
 

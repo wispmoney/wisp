@@ -29,6 +29,7 @@ export type MissingDataLine = {kind: MissingData; accounts: NotedAccount[]; behi
 export type NoteLine = {kind: 'chosen'; accounts: string[]} | MissingDataLine;
 
 const MOST_LINES = 2;
+const MOST_NAMED = 2;
 
 export function noteLines(notes: ScopeNotes): NoteLine[] {
   const {chosen, through, outOfDate} = notes;
@@ -140,12 +141,26 @@ export const missingDaysNote = (
 export const missingDaysNotes = (missingDays: ReportScope['missingDays'], names: Names) =>
   missingDays.map((run) => missingDaysNote(run, names)).join('. ');
 
-export const newAccountNote = (
-  {bankAccountId, coveredFrom}: ReportScope['newAccounts'][number],
+type NewAccount = ReportScope['newAccounts'][number];
+
+const firstDayOf = ({coveredFrom}: NewAccount, today?: string) =>
+  today ? datedRangeLabel(coveredFrom, coveredFrom, today) : dayLabel(coveredFrom);
+
+export const newAccountsWords = (accounts: NewAccount[], names: Names, today?: string) =>
+  accounts.length === 1
+    ? `${names(accounts[0].bankAccountId)} counts from ${firstDayOf(accounts[0], today)}`
+    : `${accounts.length} accounts count from a later date`;
+
+export const listedNewAccounts = (
+  accounts: NewAccount[],
   names: Names,
   today?: string,
-) =>
-  `${names(bankAccountId)} counts from ${today ? datedRangeLabel(coveredFrom, coveredFrom, today) : dayLabel(coveredFrom)}`;
+): ListedAccount[] =>
+  accounts.map((account) => ({
+    id: account.bankAccountId,
+    name: names(account.bankAccountId),
+    detail: `Counts from ${firstDayOf(account, today)}`,
+  }));
 
 export function joinedAccounts({bankAccountIds, newAccounts, outOfDate}: ReportScope) {
   const starts = newAccounts.map(({coveredFrom}) => coveredFrom).sort();
@@ -154,6 +169,8 @@ export function joinedAccounts({bankAccountIds, newAccounts, outOfDate}: ReportS
   const dataStart = isEveryStartNew ? starts[0] : '';
   return newAccounts.filter(({coveredFrom}) => coveredFrom > dataStart);
 }
+
+export type ListedAccount = {id: string; name: string; detail?: string};
 
 const lastDayOf = ({coveredThrough}: NotedAccount, today: string) =>
   coveredThrough && datedRangeLabel(coveredThrough, coveredThrough, today);
@@ -171,12 +188,13 @@ export function missingDataWords(
     'no-data': 'no data yet',
     mixed: 'no recent data',
   }[kind];
-  const effect = kind === 'no-data' ? '' : `${isOne ? 'Its' : 'Their'} transactions still count.`;
+  const isAnyEmpty = accounts.some(({coveredThrough}) => coveredThrough === null);
+  const effect = isAnyEmpty ? '' : `${isOne ? 'Its' : 'Their'} transactions still count.`;
   const leaveOut = () => {
-    if (behind.length === 1) return `Leave out ${names(behind[0])}`;
-    return behind.length === accounts.length
-      ? 'Leave them out'
-      : `Leave out ${behind.length} of them`;
+    if (behind.length > 1 && behind.length === accounts.length) return 'Leave them out';
+    return behind.length > MOST_NAMED
+      ? `Leave out ${behind.length} of them`
+      : `Leave out ${behind.map(names).join(' and ')}`;
   };
   return {
     title: isOne
@@ -187,15 +205,23 @@ export function missingDataWords(
   };
 }
 
-export const listedAccounts = ({kind, accounts}: MissingDataLine, names: Names, today: string) =>
-  accounts
-    .map((account) => {
-      const lastDay = lastDayOf(account, today);
-      const last = lastDay ? `No data after ${lastDay}` : 'No data yet';
-      return {
-        id: account.bankAccountId,
-        name: names(account.bankAccountId),
-        last: kind === 'no-data' ? undefined : last,
-      };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
+export const listedAccounts = (
+  {kind, accounts, behind}: MissingDataLine,
+  names: Names,
+  today: string,
+): ListedAccount[] =>
+  accounts.map((account) => {
+    const lastDay = lastDayOf(account, today);
+    const isOneOfThem = behind.length < accounts.length && behind.includes(account.bankAccountId);
+    const last = [
+      lastDay ? `No data after ${lastDay}` : 'No data yet',
+      isOneOfThem && 'can be left out',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return {
+      id: account.bankAccountId,
+      name: names(account.bankAccountId),
+      detail: kind === 'no-data' ? undefined : last,
+    };
+  });
