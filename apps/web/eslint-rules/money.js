@@ -38,6 +38,7 @@ const PERSONAL_TEXT = new Set([
   'description',
   'details',
   'displayDescription',
+  'example',
   'label',
   'name',
   'previousName',

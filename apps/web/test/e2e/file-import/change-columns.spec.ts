@@ -8,6 +8,7 @@ import type {
 import {bankImportLayoutErrorMessage} from '@wisp/contracts';
 
 import {dateExample, dayCount, layoutProposal} from '../../data/bank-import-layout-proposal.data';
+import {withIban} from '../../data/home-bank-data.data';
 import {API_URL, addDataPage, expect, test} from '../../fixtures';
 import {columnCheck} from '../../parts/column-check';
 import {fulfillJson, holdRequests, loseReplies} from '../../utils/api-mocks';
@@ -24,6 +25,7 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
+import {setAmountsHidden} from '../../utils/hidden-amounts';
 import {
   animationsSettled,
   atLargeText,
@@ -176,6 +178,40 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await page.keyboard.press('Enter');
     await importFound(dialog);
     expect(api.confirms).toEqual([{bankName: 'Example Bank', version: 'corrected'}]);
+  });
+
+  test("while amounts are hidden, the file's rows show theirs under a line that says so, and the totals stay hidden", async ({
+    page,
+  }) => {
+    await setAmountsHidden(page);
+    const {preview, fileColumns} = layoutProposal();
+    const {check, changes} = await openColumns(page, {
+      fileColumns: fileColumns.map((column) =>
+        column.header === 'Verwendungszweck'
+          ? {...column, example: withIban('Card payment')}
+          : column,
+      ),
+      preview: {
+        ...preview,
+        firstRows: preview.firstRows.map((row) => ({...row, balanceAfter: '1250.00'})),
+      },
+    });
+    const line = addDataPage(page).root.getByText(
+      'Amounts are visible here so you can check them.',
+      {exact: true},
+    );
+    await expect(changes.row('Soll')).toContainText('12,50');
+    await expect(changes.row('Verwendungszweck')).toContainText('Card payment ••4300');
+    await expect(line).toBeVisible();
+    await page.goBack();
+    await expect(check.heading).toBeVisible();
+    await expect(line).toBeVisible();
+    await expect(check.rows.first()).toContainText('-€12.50');
+    await expect(check.rows.first()).toContainText('Balance €1,250.00');
+    await expect(check.rows.nth(2)).toContainText('+€2,500.00');
+    await expect(check.totals).toContainText('+€••••');
+    const [said, firstRow] = [await boxOf(line), await boxOf(check.rows.first())];
+    expect(said.y + said.height).toBeLessThanOrEqual(firstRow.y);
   });
 
   test('two amount columns take the place of one, and Show transactions waits for both', async ({

@@ -15,6 +15,7 @@ import {Select, type ShortOption} from '@/components/core/select';
 import {StepAction} from '@/components/core/step-form';
 import {StepHint} from '@/components/core/step-page';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {realText, withoutIbans} from '@/utils/account-numbers';
 import {NetworkError} from '@/utils/api';
 
 import {
@@ -35,6 +36,7 @@ import {readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
 import {type DateCell, countsDays, readDate} from '../utils/written-dates';
+import {AmountsVisible} from './amounts-visible';
 import {DateReadings} from './date-readings';
 import {FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
@@ -58,8 +60,8 @@ const BALANCE_SIDES = [
 function dateCell({proposal}: ChangeColumnsStepState, draft: ColumnsDraft): DateCell | null {
   const column = columnOf(draft, 'date');
   if (column === null) return null;
-  const {example, ...cell} = proposal.fileColumns[column - 1];
-  return example === null ? null : {...cell, written: example};
+  const cell = proposal.fileColumns[column - 1];
+  return cell.example === null ? null : {...cell, written: realText(cell.example)};
 }
 
 export function ChangeColumnsStep({
@@ -136,6 +138,7 @@ export function ChangeColumnsStep({
           <StepHint>
             Compare the examples with your bank&apos;s statement. Change what is wrong.
           </StepHint>
+          <AmountsVisible />
           <ul className='@container/rows divide-y divide-rule'>
             {proposal.fileColumns.map((column) => (
               <ColumnRow
@@ -226,7 +229,7 @@ function messageOf(failure: string | undefined, warning: string | null): FormMes
 }
 
 function ColumnRow({
-  column: {column, header, example, ...cell},
+  column: cell,
   draft,
   proposed,
   busy,
@@ -238,6 +241,8 @@ function ColumnRow({
   busy: boolean;
   onChange: (draft: ColumnsDraft) => void;
 }) {
+  const {column, header} = cell;
+  const example = cell.example === null ? null : withoutIbans(cell.example);
   const isDate = cell.isDayCount || holdsDate(draft, column);
   const {written, read} =
     example !== null && isDate

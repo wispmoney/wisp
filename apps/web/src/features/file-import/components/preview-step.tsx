@@ -30,6 +30,7 @@ import {
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
 import {countsDays, readDate} from '../utils/written-dates';
+import {AmountsVisible} from './amounts-visible';
 import {DateQuestion} from './date-question';
 import {DateReadings} from './date-readings';
 import {ChosenFiles, FileWords} from './file-words';
@@ -164,7 +165,9 @@ export function PreviewStep({
       body={
         <>
           <StepHint id={listId}>{PREVIEW_COPY}</StepHint>
+          <AmountsVisible />
           <PreviewList
+            asInFile
             preview={preview}
             currency={currencyNeeded ? currency : null}
             labelledBy={listId}
