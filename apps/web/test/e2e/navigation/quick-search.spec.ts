@@ -17,6 +17,7 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
+import {readSavedData} from '../../utils/saved-data';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -336,14 +337,19 @@ test('Escape closes quick search, returns focus and keeps the text nowhere', asy
   await button.click();
   await field.fill('bookshop');
   await expect(transactions.getByRole('link').first()).toBeVisible();
+  const foundAt = await page.evaluate(() => Date.now());
   await field.press('Escape');
   await expect(layer).toHaveCount(0);
   await expect(button).toBeFocused();
   expect(page.url()).not.toContain('bookshop');
-  const stored = () =>
-    page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}]));
-  await expect.poll(stored).toContain('quick-search');
-  expect(await stored()).not.toContain('bookshop');
+  await expect
+    .poll(async () => (await readSavedData(page))?.timestamp ?? 0)
+    .toBeGreaterThan(foundAt);
+  const stored = await page.evaluate(() =>
+    JSON.stringify([{...localStorage}, {...sessionStorage}]),
+  );
+  expect(stored).toContain('quick-search');
+  expect(stored).not.toContain('bookshop');
 });
 
 test('without any transaction, quick search leads to Add data', async ({
