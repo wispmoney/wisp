@@ -95,7 +95,7 @@ function MissingLine({
     >
       <span className='inline-flex min-w-0 items-center gap-1.5 wrap-anywhere'>
         {leaveOut && <Clock3 aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
-        <span className='min-w-0'>
+        <span className='flex min-w-0 flex-wrap items-center gap-x-1'>
           {note.accounts.length > 1 ? (
             <AccountsButton title={title} words={words} live={live}>
               {listedAccounts(note, names, today).map(({id, name, last}) => (
@@ -106,9 +106,14 @@ function MissingLine({
               ))}
             </AccountsButton>
           ) : (
-            words
+            <span className='min-w-0'>{words}</span>
           )}
-          {effect && ` ${effect}`}
+          {effect && (
+            <>
+              {' '}
+              <span className='min-w-0'>{effect}</span>
+            </>
+          )}
         </span>
       </span>
       {leaveOut && (
