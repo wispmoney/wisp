@@ -425,6 +425,11 @@ for (const [name, viewport, standsAt] of [
       await sample(page, 'revoke-open').click();
       const revoke = page.getByRole('alertdialog', {name: 'Revoke Example token?'});
       await animationsSettled(revoke);
+      const sizeOf = async (name: string) => {
+        const {y, width, height} = await boxOf(revoke.getByRole('button', {name}));
+        return {y, width, height};
+      };
+      expect(await sizeOf('Cancel')).toEqual(await sizeOf('Revoke token'));
       const before = await places(revoke);
       await revoke.getByRole('button', {name: 'Revoke token'}).click();
       await expect(revoke.getByRole('button', {name: 'Close'})).toBeVisible();

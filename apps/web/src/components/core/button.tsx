@@ -18,7 +18,9 @@ import {
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
   negative: 'justify-items-center',
+  quiet: 'justify-items-center',
   soft: 'justify-items-start',
+  period: 'justify-items-start',
   note: 'justify-items-start',
   text: 'justify-items-start',
   inline: 'justify-items-start',
@@ -32,13 +34,20 @@ const FILLED = cn(
   'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-4.5',
 );
 
+const SOFT = cn(
+  'focus-inside min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
+  'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
+  'disabled:opacity-50 aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-soft-glyph',
+);
+
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
   negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-readable)]'),
-  soft: cn(
-    'focus-inside min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
-    'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
-    'disabled:opacity-50 aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-soft-glyph',
+  quiet: cn(FILLED, 'bg-surface text-ink [--press-opacity:var(--press-opacity-readable)]'),
+  soft: SOFT,
+  period: cn(
+    SOFT,
+    'max-wide:min-w-control max-wide:justify-center max-wide:bg-transparent max-wide:px-1.5 max-wide:py-1 max-wide:[&_svg]:hidden',
   ),
   field: cn(
     'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',

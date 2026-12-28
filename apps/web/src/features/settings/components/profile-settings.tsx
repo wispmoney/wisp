@@ -1,11 +1,9 @@
 import {useQuery} from '@tanstack/react-query';
 import {useRef, useState} from 'react';
 
-import {FailedLoad} from '@/components/core/failed-load';
 import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/property-row';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
-import {useHeldFailure} from '@/hooks/use-held-failure';
 import {formatTimeZone} from '@/utils/time-zones';
 
 import {pendingEmailQuery} from '../api/use-pending-email-change';
@@ -18,14 +16,13 @@ export function ProfileSettings() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const openForm = useOpenSettingsForm();
   const pendingEmail = useQuery(pendingEmailQuery);
-  const failure = useHeldFailure(pendingEmail);
   const rows = useRef<HTMLDivElement>(null);
   const [cancelled, setCancelled] = useState(false);
 
   if (!currentAccount) return null;
 
   const waiting = pendingEmail.data?.email === currentAccount.email ? null : pendingEmail.data;
-  const isUnknown = pendingEmail.data === undefined && !failure;
+  const isFirstCheck = !pendingEmail.isFetched && pendingEmail.isFetching;
   return (
     <div ref={rows}>
       <PropertyGroup>
@@ -47,14 +44,7 @@ export function ProfileSettings() {
             }}
           />
         )}
-        {failure && (
-          <FailedLoad
-            size='line'
-            title="Couldn't check for an email change that waits"
-            failure={failure}
-          />
-        )}
-        {isUnknown ? (
+        {isFirstCheck ? (
           <>
             <SteadyPropertyRow
               loading

@@ -41,7 +41,7 @@ test('an access token whose answer got lost is in the list', async ({page, fresh
   await form.getByLabel('Name', {exact: true}).fill('Example tool');
   await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await sendAndLose(page, form, 'Create token', `${API_URL}/personal-access-tokens`, 'POST');
-  await button(form, 'Cancel').click();
+  await button(form, 'Close').click();
   await expect(page.getByRole('button', {name: /^Revoke Example tool/})).toBeVisible();
 });
 
@@ -61,13 +61,13 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   const isOn = `${AUTH_ERROR_MESSAGES.two_factor_already_on} Without backup codes, turn it off, then on again.`;
   await button(form, 'Try again').click();
   await expect(reason(form)).toHaveText(isOn);
-  await button(form, 'Cancel').click();
+  await button(form, 'Close').click();
   await expect(form).toBeHidden();
   await page.goForward();
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
   await expect(reason(form)).toHaveText(isOn);
-  await button(form, 'Cancel').click();
+  await button(form, 'Close').click();
   await expect(securitySettings(page).twoFactor).toHaveAccessibleName('Two-factor On');
 });
 
@@ -114,7 +114,7 @@ test('a month start read after a lost answer, and slower than the next save, lea
 
   await row.click();
   await expect(day('25th')).toBeChecked();
-  await button(sheet, 'Cancel').click();
+  await button(sheet, 'Close').click();
   await expect(row).toContainText('25th');
 });
 
@@ -132,7 +132,7 @@ test('a new password whose answer got lost takes the other devices off the list'
   await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await form.getByLabel('New password', {exact: true}).fill('another-example-password');
   await sendAndLose(page, form, 'Change password', `${API_URL}/auth/change-password`, 'POST');
-  await button(form, 'Cancel').click();
+  await button(form, 'Close').click();
   await expect(form).toBeHidden();
   await expect(otherDevice).toHaveCount(0);
 });

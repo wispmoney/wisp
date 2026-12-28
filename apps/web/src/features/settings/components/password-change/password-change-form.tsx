@@ -15,7 +15,7 @@ import {useClosesOnceDone, useSettingsForm} from '../use-settings-form';
 const PASSWORD_CHANGE_FAILED = "Couldn't change your password. Try again.";
 
 export function PasswordChangeForm() {
-  const {close, isLive} = useSettingsForm();
+  const {isLive} = useSettingsForm();
   useClosesOnceDone(CHANGE_PASSWORD_KEY);
   const form = useForm<PasswordChangeDto>({
     resolver: zodResolver(passwordChangeDtoSchema),
@@ -62,8 +62,6 @@ export function PasswordChangeForm() {
         busy={isPending}
         busyLabel='Changing password…'
         submit='Change password'
-        leave={isPending ? 'Close' : 'Cancel'}
-        onLeave={close}
       />
     </form>
   );

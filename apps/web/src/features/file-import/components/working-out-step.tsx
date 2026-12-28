@@ -31,7 +31,7 @@ export function WorkingOutStep({
           <StepHint working keepsRoomFor={PREVIEW_COPY}>
             Working out the columns…
           </StepHint>
-          <PreviewRowBones count={SHOWN_ROWS} />
+          <PreviewRowBones count={SHOWN_ROWS} marked={false} />
         </>
       }
       foot={

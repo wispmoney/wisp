@@ -3,6 +3,7 @@ import type {Page} from '@playwright/test';
 import {lateSavingsHome} from '../../data/home-bank-data.data';
 import {expect, home, monthStart, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {runClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
@@ -112,6 +113,45 @@ for (const width of [320, 1440])
     await expect(sheet).toBeHidden();
     await expect(row).toContainText('1st');
   });
+
+test('on a short phone an arrow key brings a day clear of the fade, and a key that leaves the focus where it is scrolls nothing', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.setViewportSize({width: 390, height: 420});
+  await page.goto('/settings/profile');
+  const {row, sheet, day} = monthStart(page);
+  await row.click();
+  await day('8th').click();
+  await animationsSettled(sheet);
+  const first = day('1st');
+  const fade = sheet.locator('[data-scroll-edge="under"][data-on]');
+  const roomUnderFade = async () => {
+    const [top, edge] = await Promise.all([boxOf(first), boxOf(fade)]);
+    return top.y - edge.y - edge.height;
+  };
+  const bringUnderFade = () =>
+    first.evaluate((element) => {
+      let scroller = element.parentElement!;
+      while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
+        scroller = scroller.parentElement!;
+      scroller.scrollBy(
+        0,
+        element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16,
+      );
+    });
+  await bringUnderFade();
+  await expect.poll(roomUnderFade).toBeCloseTo(-8, 0);
+  await page.keyboard.press('ArrowUp');
+  await expect(first).toBeFocused();
+  await expect.poll(roomUnderFade).toBeGreaterThanOrEqual(4);
+
+  await bringUnderFade();
+  await expect.poll(roomUnderFade).toBeCloseTo(-8, 0);
+  await page.keyboard.press('Space');
+  await nextFrames(page);
+  expect(await roomUnderFade()).toBeCloseTo(-8, 0);
+});
 
 test('a day chosen on another device reaches the open Home with its figures, and the old name never stands over them', async ({
   page,

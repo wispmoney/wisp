@@ -105,7 +105,7 @@ export function FileImportSteps({
         onTyped={(typed) => controller.keepTyped({...answered, typed})}
         onChangeColumns={() => controller.changeColumns(answered)}
         onConfirm={(request) => controller.confirmProposal(answered, request)}
-        onReject={() => controller.rejectProposal(answered)}
+        onDateOrder={(dateFormat) => controller.readDatesAs(answered, dateFormat)}
       />
     );
   if (step.kind === 'change')

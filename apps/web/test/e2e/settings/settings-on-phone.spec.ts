@@ -2,7 +2,8 @@ import {type Session} from '@wisp/contracts';
 
 import {expect, securitySettings, settingsDialog, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
-import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
+import {pauseInstalledClock} from '../../utils/clock';
+import {animationsSettled, boxOf, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 
 test.use({
@@ -60,6 +61,31 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   await expect(dialog).toBeHidden();
   await expect(settingsDialog(page).root).toBeVisible();
   await expect(logOut).toBeFocused();
+});
+
+test('a double tap on a row opens its sheet and leaves it open, though the second tap lands beside it', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.clock.install();
+  await page.goto('/settings/profile');
+  const row = settingsDialog(page).root.getByRole('button', {
+    name: /^Month start /,
+  });
+  await row.click({trial: true});
+  const {x, y, width, height} = await boxOf(row);
+  const [atX, atY] = [x + width / 2, y + height / 2];
+  await pauseInstalledClock(page);
+  await page.touchscreen.tap(atX, atY);
+  await page.clock.runFor(150);
+  await page.touchscreen.tap(atX, atY);
+  const sheet = page.getByRole('dialog', {name: 'Month start', exact: true});
+  await animationsSettled(sheet);
+  expect((await boxOf(sheet)).y).toBeGreaterThan(atY);
+  await page.clock.runFor(1_000);
+  await page.touchscreen.tap(atX, atY);
+  await page.clock.resume();
+  await expect(sheet).toBeHidden();
 });
 
 for (const theme of ['light', 'dark'] as const) {

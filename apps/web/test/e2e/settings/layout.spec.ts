@@ -484,7 +484,7 @@ test.describe('against worst-case replies', () => {
         await capture(page, `password-form-${theme}-${width}`);
         await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);
-        await form.getByRole('button', {name: 'Cancel', exact: true}).click();
+        await form.getByRole('button', {name: 'Close', exact: true}).click();
         await expect(form).toBeHidden();
 
         await devices.getByRole('button', {name: `Log out ${worstSessions[1].name}`}).click();
@@ -601,7 +601,7 @@ test.describe('against worst-case replies', () => {
         await capture(page, `new-token-form-${theme}-${width}`);
         await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);
-        await form.getByRole('button', {name: 'Cancel', exact: true}).click();
+        await form.getByRole('button', {name: 'Close', exact: true}).click();
         await expect(form).toBeHidden();
 
         await tokens.getByRole('button', {name: `Revoke ${worstToken.name}`}).click();

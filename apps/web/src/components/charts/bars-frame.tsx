@@ -15,6 +15,7 @@ import {
   type BarsLook,
   type BesideBars,
   type FiguresOfBar,
+  type LinkLabel,
   MISSING_DAYS,
   PERIODS,
   type PeriodBar,
@@ -137,13 +138,13 @@ function BarReading({
   ...shown
 }: FiguresOfBar & {
   bars: readonly PeriodBar[];
-  linkLabel?: string;
+  linkLabel?: LinkLabel;
   linkRef?: RefObject<HTMLAnchorElement | null>;
 }) {
   const bar = bars[shown.at];
   const known = bars.filter(isKnown);
   const figures = figuresOf(bar, shown);
-  const link = bar && isKnown(bar) ? bar.link : undefined;
+  const chosen = bar && isKnown(bar) ? bar : undefined;
   const chevron = <ChevronRight aria-hidden />;
   return (
     <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
@@ -183,19 +184,24 @@ function BarReading({
           </WidestLabel>
         )}
       </p>
-      {link && (
-        <TextLink ref={linkRef} {...link}>
-          {linkLabel}
-          {chevron}
-        </TextLink>
-      )}
-      {!link && known.some((one) => one.link) && (
-        <span
-          aria-hidden
-          className={cn(TEXT_LOOK, TEXT_ROOM, 'invisible inline-flex items-center font-text')}
-        >
-          <span data-label={linkLabel} className='after:content-[attr(data-label)]' />
-          {chevron}
+      {linkLabel && known.some((one) => one.link) && (
+        <span className='ml-auto grid justify-items-end *:col-start-1 *:row-start-1'>
+          {(typeof linkLabel === 'string' ? [linkLabel] : linkLabel.room).map((words) => (
+            <span
+              key={words}
+              aria-hidden
+              className={cn(TEXT_LOOK, TEXT_ROOM, 'invisible inline-flex items-center font-text')}
+            >
+              <span data-label={words} className='after:content-[attr(data-label)]' />
+              {chevron}
+            </span>
+          ))}
+          {chosen?.link && (
+            <TextLink ref={linkRef} {...chosen.link}>
+              {typeof linkLabel === 'string' ? linkLabel : linkLabel.of(chosen)}
+              {chevron}
+            </TextLink>
+          )}
         </span>
       )}
     </div>
