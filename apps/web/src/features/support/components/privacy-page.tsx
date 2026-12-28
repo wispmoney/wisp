@@ -89,8 +89,8 @@ const SECTIONS: DocumentSection[] = [
             the token itself as a one-way hash, and the address your browser gives for alerts.
           </li>
           <li>
-            Your first setup: when you finished or skipped it, the bank you chose for a file, and the
-            date of the reminder if you asked for one.
+            Your first setup: when you finished or skipped it, the bank you chose for a file, and
+            the date of the reminder if you asked for one.
           </li>
           <li>
             Your import reminders: for each imported account you turn one on for, its day of the
