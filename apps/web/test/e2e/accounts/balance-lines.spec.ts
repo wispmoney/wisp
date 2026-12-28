@@ -141,7 +141,7 @@ for (const {startDay, width} of [
   {startDay: 1, width: 390},
   {startDay: 25, width: 430},
 ])
-  test(`at ${width}px with 150% text and months from day ${startDay}, the range buttons stay where they are while the line loads and as months are read`, async ({
+  test(`at ${width}px with 150% text and months from day ${startDay}, the range buttons stay where they are while the line loads and as months are read, over a year and over all time`, async ({
     page,
     bankData,
   }) => {
@@ -155,19 +155,23 @@ for (const {startDay, width} of [
       release();
       await expect(chart).toBeVisible();
       const places = [await boxOf(range)];
-      await chart.focus();
-      for (const key of ['Home', ...Array.from({length: 11}, () => 'ArrowRight')]) {
-        await page.keyboard.press(key);
-        await expect(label).toHaveText(/ on /);
-        places.push(await boxOf(range));
-      }
-      for (const name of ['3 months', 'All time', '1 year']) {
+      const readMonths = async (count: number) => {
+        await chart.focus();
+        for (const key of ['Home', ...Array.from({length: count - 1}, () => 'ArrowRight')]) {
+          await page.keyboard.press(key);
+          await expect(label).toHaveText(/ on /);
+          places.push(await boxOf(range));
+        }
+      };
+      await readMonths(12);
+      for (const name of ['3 months', '1 year', 'All time']) {
         const tab = range.getByRole('tab', {name});
         await tab.click();
         await expect(tab).toHaveAttribute('aria-selected', 'true');
         await expect(chart).toBeVisible();
         places.push(await boxOf(range));
       }
+      await readMonths(20);
       for (const place of places) expect(layoutShifts(loading, place)).toEqual([]);
     });
   });
