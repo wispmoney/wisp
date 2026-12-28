@@ -384,6 +384,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     ]);
     await expect(accounts.totalFigure).toHaveCount(0);
 
+    await page.setViewportSize({width: 1280, height: 800});
     await page.goto('/');
     const {balance} = home(page);
     await expect(balance).toContainText('—');
