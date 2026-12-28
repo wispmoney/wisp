@@ -33,7 +33,7 @@ No copy calls import a fallback or assumes a bank is connected.
   the bank's own help doesn't say. The app's steps come first below 1000 px, the website's from there on, and
   the other way is folded. A bank imported before has its steps folded too.
 - **Drop area.** Touch screens below 1000 px and phone-width windows (`useIsMobile`) get **Choose file** instead. On touch, a bank
-  whose app isn't known to export says that its website usually can. Any extension is accepted, since banks name exports oddly. Files dragged
+  whose app isn't known to export says that its website usually can. There **Email me a link for my computer** sends the owner that bank's file step: the main button when the bank gives the file only on its website, a quiet one otherwise. The link keeps its step through login (`src/routes/add-data.tsx`), since the computer has no page to go back to. Any extension is accepted, since banks name exports oddly. Files dragged
   over any signed-in page show a full-column overlay while Add data is closed and no import runs.
 - **Check before you import.** Every drop is read first (`POST /bank-imports/preview`) and imported
   only from this step, one block per account it goes to. A name changed there is saved as the
@@ -50,7 +50,7 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Waiting steps.** Check before you import, the account question and the columns survive leaving, with what was typed
   and chosen. **Continue** and **Import a file** on Accounts reopen them; **Import statements** starts over.
 - **First run.** From the empty Home and in the first setup, the summary shows once the account list has the new accounts, with the filled Home
-  behind it. The notice comes only after leaving.
+  behind it. The notice comes only after leaving. The first Home after it (`src/utils/first-home.ts`) says what was imported, and adds that it is sorted into categories once that is true. It shows one thing under Needs you, never the reminder, which the summary has asked about. Leaving Home or a reload ends it.
 - **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns, and so does a failure, whose button shows the wait. A drop is all or nothing, so whatever stops it
   shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one
   refused and says the others can go without it.

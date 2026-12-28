@@ -24,6 +24,7 @@ import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useNow} from '@/hooks/use-now';
 import {useFocusOpener} from '@/hooks/use-opener';
 import {usePickedDay} from '@/hooks/use-picked-day';
+import type {FirstHome} from '@/utils/first-home';
 
 import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
@@ -32,6 +33,7 @@ import type {HomePeriod} from '../hooks/use-home-period';
 import {countedDays, periodDays} from '../utils/counted-days';
 import {dueRows, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
+import {firstHomeNeeds} from '../utils/needs';
 import {
   STANDS_OUT_ROWS,
   categoryRowCount,
@@ -46,6 +48,7 @@ import {BalanceColumn} from './balance-summary';
 import {ByCategory} from './by-category';
 import {ComingUp, UpcomingLink} from './coming-up';
 import {CountedRange} from './counted-range';
+import {FirstImportLine} from './first-import-line';
 import {ActionBone, HomeBones} from './home-bones';
 import {FailedSection, HomeSection, LoadingSection, SectionNote} from './home-section';
 import {HomeStack} from './home-stack';
@@ -69,6 +72,7 @@ export function HomeSections({
   search,
   chosen,
   mayBeEmpty,
+  firstHome,
 }: {
   connections: BankConnection[] | undefined;
   connectionsRead: Read;
@@ -78,6 +82,7 @@ export function HomeSections({
   search: HomeSearch;
   chosen: HomePeriod;
   mayBeEmpty: boolean;
+  firstHome: FirstHome | null;
 }) {
   const {calendar, asked, isAsked, scope, keptWith} = chosen;
   const {today, startDay} = calendar;
@@ -107,7 +112,7 @@ export function HomeSections({
   const isEmptyKnown = !mayBeEmpty || hasData;
   const isBelieved = (hasAny: boolean) => hasAny || isEmptyKnown;
   const {
-    needs,
+    needs: allNeeds,
     failure: needsFailure,
     remindersFailure,
   } = useNeeds({
@@ -116,6 +121,8 @@ export function HomeSections({
     connectionsFailed: failure !== undefined && !connections,
     now,
   });
+
+  const needs = firstHome && allNeeds ? firstHomeNeeds(allNeeds) : allNeeds;
 
   useFocusOpener();
   const comingFailure = useHeldFailure(recurring);
@@ -417,6 +424,7 @@ export function HomeSections({
       sideScrolls
       main={
         <HomeStack startsWithText={hasBand}>
+          {firstHome?.imported && <FirstImportLine imported={firstHome.imported} />}
           {band ?? (
             <SpendingPanel
               today={today}

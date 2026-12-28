@@ -57,3 +57,6 @@ export function needsOf({
   if (install) needs.push({kind: 'install'});
   return needs;
 }
+
+export const firstHomeNeeds = (needs: Need[]) =>
+  needs.filter(({kind}) => kind !== 'reminder').slice(0, 1);

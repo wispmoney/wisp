@@ -32,6 +32,7 @@ import {
   isReportedElsewhere,
   wasToasted,
 } from '@/utils/api';
+import {keepFirstHome} from '@/utils/first-home';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -46,7 +47,7 @@ import {usePreviewFiles} from '../api/use-preview-files';
 import {type ColumnsDraft, correctionOf, draftOf} from '../utils/columns-draft';
 import type {DuplicateAnswers} from '../utils/duplicate-answers';
 import {importedAccountIds, typedAlias} from '../utils/found-accounts';
-import {summaryTitle} from '../utils/import-format';
+import {summaryLine, summaryTitle} from '../utils/import-format';
 import {type PickedBankId, isPickable, likelyPickerCountry} from '../utils/picked-bank';
 import {
   type ImportFailure,
@@ -329,6 +330,7 @@ export function useFileImport(place: ImportPlace) {
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const isInSetup = currentAccount?.setupDoneAt === null;
+  const ownerId = currentAccount?.id;
   const [chosenCountry, setPickerCountry] = useState<string | null>(null);
   const pickerCountry = chosenCountry ?? likelyPickerCountry(currentAccount?.timeZone);
   const setBankId = useCallback((next: PickedBankId) => {
@@ -537,6 +539,11 @@ export function useFileImport(place: ImportPlace) {
           importId,
           mayHaveArrived: found.failure?.kind === 'failed' && found.failure.mayHaveArrived,
         });
+        if (importing.fillsHome && ownerId && summary.rowsAdded > 0)
+          keepFirstHome({
+            accountId: ownerId,
+            imported: {words: summaryLine(summary), rows: summary.rowsAdded, at: Date.now()},
+          });
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
         if (buildingHome(importing, firstRunRef.current))
@@ -570,6 +577,7 @@ export function useFileImport(place: ImportPlace) {
       isInSetup,
       mapper,
       nameAccounts,
+      ownerId,
       putCurrent,
       queryClient,
       reopen,

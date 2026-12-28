@@ -1,11 +1,13 @@
 import type {Locator, Page} from '@playwright/test';
-import type {Account, ErrorResponse} from '@wisp/contracts';
+import type {Account, BankTransactionReviewCounts, ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {API_URL, addDataPage, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
+  EMPTY_REVIEW_COUNTS,
   FILE_IMPORT_OFF,
+  aiReply,
   errorReply,
   fulfillJson,
   holdRequests,
@@ -128,7 +130,22 @@ async function expectImportedRows(page: Page) {
   await expect(latest).toContainText('Example Cafe');
 }
 
-async function expectResultThenFilledHome(page: Page) {
+const needRows = (page: Page) =>
+  page
+    .getByRole('main')
+    .getByRole('region', {name: 'Needs you', exact: true})
+    .getByRole('listitem');
+
+const importedLine = (page: Page) =>
+  page
+    .getByRole('main')
+    .getByRole('paragraph')
+    .filter({hasText: /^3 transactions/});
+
+async function expectResultThenFilledHome(
+  page: Page,
+  {line, uncategorized}: {line: string; uncategorized: RegExp},
+) {
   const {root, heading} = addDataPage(page);
   await expect(heading('Statement imported')).toBeFocused();
   await expect(root.getByText('3 transactions', {exact: true})).toBeVisible();
@@ -140,10 +157,8 @@ async function expectResultThenFilledHome(page: Page) {
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
   await root.getByRole('button', {name: 'Go to Home'}).click();
   await expect(root).toBeHidden();
-  const main = page.getByRole('main');
-  const needs = main.getByRole('region', {name: 'Needs you', exact: true});
-  await expect(needs.getByRole('listitem').nth(0)).toContainText(/^3 uncategorized transactions/);
-  await expect(needs.getByRole('listitem').nth(1)).toContainText(/^Set an import reminder/);
+  await expect(importedLine(page)).toHaveText(line);
+  await expect(needRows(page)).toHaveText([uncategorized]);
   await expectImportedRows(page);
 }
 
@@ -385,7 +400,10 @@ test.describe('First run', () => {
       release();
     }
 
-    await expectResultThenFilledHome(page);
+    await expectResultThenFilledHome(page, {
+      line: '3 transactions',
+      uncategorized: /^3 uncategorized transactions/,
+    });
     await expectAccessible(page);
     expect(release.held).toHaveLength(1);
     expect(sentForm(release.held[0])).toMatchObject({
@@ -395,6 +413,11 @@ test.describe('First run', () => {
 
     await page.reload();
     await expectImportedRows(page);
+    await expect(needRows(page)).toHaveText([
+      /^3 uncategorized transactions/,
+      /^Set an import reminder/,
+    ]);
+    await expect(importedLine(page)).toHaveCount(0);
   });
 
   test('at 1440px, a first import of twelve accounts that fails shows the reason and Try again on the check', async ({
@@ -474,6 +497,9 @@ test.describe('First run on an iPhone', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
+    await aiReply(page, '**/bank-transactions/review-counts', (route) =>
+      fulfillJson<BankTransactionReviewCounts>(route, {...EMPTY_REVIEW_COUNTS, uncategorized: 1}),
+    );
     const sent = await holdRequests(page, IMPORTS, {method: 'POST'});
     await openHome(page);
     await expect(home(page).emptyStateTitle).toBeVisible();
@@ -509,15 +535,21 @@ test.describe('First run on an iPhone', () => {
     } finally {
       sent();
     }
-    await expectResultThenFilledHome(page);
+    await expectResultThenFilledHome(page, {
+      line: '3 transactions, sorted into categories',
+      uncategorized: /^1 uncategorized transaction/,
+    });
     expect(sentForm(sent.held[0]).fields).toMatchObject({bankId: 'abn-amro'});
-    await expect(
-      page
-        .getByRole('main')
-        .getByRole('region', {name: 'Needs you', exact: true})
-        .getByRole('listitem')
-        .last(),
-    ).toContainText('Add Wisp to your Home Screen');
+
+    await page.getByRole('link', {name: 'Transactions', exact: true}).click();
+    await expect(page).toHaveURL(/\/transactions/);
+    await page.getByRole('link', {name: 'Home', exact: true}).click();
+    await expect(needRows(page)).toHaveText([
+      /^1 uncategorized transaction/,
+      /^Set an import reminder/,
+      /^Add Wisp to your Home Screen/,
+    ]);
+    await expect(importedLine(page)).toHaveCount(0);
   });
 });
 

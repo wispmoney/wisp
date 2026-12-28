@@ -15,7 +15,7 @@ const isReviewPage = (pathname: string) =>
 
 export const useGetBankTransactionReviewCounts = () => {
   const onReviewPage = useLocation({select: (location) => isReviewPage(location.pathname)});
-  const {data, isPlaceholderData, isPending, isError, error, fetchStatus, refetch} =
+  const {data, isPlaceholderData, isPending, isError, error, fetchStatus, refetch, dataUpdatedAt} =
     useQuery<BankTransactionReviewCounts>({
       queryKey: dashboardQueryKeys.reviewCounts,
       queryFn: () => api.get<BankTransactionReviewCounts>('/bank-transactions/review-counts'),
@@ -24,7 +24,16 @@ export const useGetBankTransactionReviewCounts = () => {
       refetchOnReconnect: 'always',
     });
 
-  return {reviewCounts: data, isPlaceholderData, isPending, isError, error, fetchStatus, refetch};
+  return {
+    reviewCounts: data,
+    dataUpdatedAt,
+    isPlaceholderData,
+    isPending,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  };
 };
 
 export const useHasMissingBaseAmounts = () =>

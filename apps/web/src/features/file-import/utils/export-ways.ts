@@ -18,4 +18,9 @@ export function exportWays(
   return {first, other};
 }
 
+export function isOnlyOnWebsite(bank: Bank | null) {
+  const {first, other} = exportWays(bank, true);
+  return bank !== null && first.place === 'website' && !other;
+}
+
 export const mayBeCsv = (file: string | undefined) => file === undefined || /\bCSV\b/.test(file);

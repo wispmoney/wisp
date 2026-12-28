@@ -1,6 +1,5 @@
 import type {Page} from '@playwright/test';
 import type {
-  Account,
   BankConnectionAspsp,
   ImportReminderList,
   ImportReminderUnsubscribe,
@@ -13,15 +12,7 @@ import {toCategorize} from '../../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, addDataPage, expect, home, test} from '../../fixtures';
 import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {expectAccessible} from '../../utils/accessibility';
-import {
-  errorReply,
-  fulfillError,
-  fulfillJson,
-  holdRequests,
-  mockApi,
-  rateLimited,
-  stackSetting,
-} from '../../utils/api-mocks';
+import {errorReply, fulfillError, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {
   boxOf,
   expectLoaded,
@@ -294,22 +285,34 @@ test('a new day that saves for only some accounts is reported once, and the day 
   expect(await storedDays(page)).toEqual([5, 12, null]);
 });
 
-test('an account made before the reminder step lists out-of-date accounts but is not asked to set one', async ({
+test('the question to set a reminder can be closed for good, and a close that fails brings it back', async ({
   page,
   bankData,
 }) => {
   await statementFiles(bankData);
-  await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
-    const response = await route.fetch();
-    const account = (await response.json()) as Account;
-    await fulfillJson<Account>(route, {...account, importReminderStep: false}, response);
-  });
   await page.goto('/');
-
-  await expect(needs(page)).toHaveText([
+  const outOfDate = [
     /^Import your Example Card statement/,
     /^Import your Example Savings statement/,
-  ]);
+  ];
+  const reminder = needs(page).filter({hasText: 'Set an import reminder'});
+  const close = reminder.getByRole('button', {name: 'Close', exact: true});
+
+  await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
+  await close.click();
+  const failure = page.getByText("Couldn't close the reminder. Try again.");
+  await expect(failure).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
+  await expect(reminder).toBeVisible();
+
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.ok(),
+  );
+  await close.click();
+  await expect(needs(page)).toHaveText(outOfDate);
+  await saved;
+  await page.reload();
+  await expect(needs(page)).toHaveText(outOfDate);
 });
 
 test('the link in a reminder email asks first, turns the reminder off on a press without logging in, and says so when it could not or the link no longer works', async ({

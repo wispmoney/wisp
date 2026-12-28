@@ -25,8 +25,10 @@ import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import type {FirstHome} from '@/utils/first-home';
 import {writeStorage} from '@/utils/storage';
 
+import {useFirstHome} from '../hooks/use-first-home';
 import {useHomePeriod} from '../hooks/use-home-period';
 import {latestRows} from '../utils/section-counts';
 import {BalanceButton} from './balance-summary';
@@ -43,6 +45,7 @@ export function HomePage() {
   const profile = useOpenerLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
   const start = useHomeStart();
+  const firstHome = useFirstHome();
   useForgetSectionLayout();
   return (
     <PageFrame
@@ -66,7 +69,7 @@ export function HomePage() {
     >
       <h1 className='sr-only'>Home</h1>
       <WaitingPage name='Home'>
-        <HomeBody start={start} />
+        <HomeBody start={start} firstHome={firstHome} />
       </WaitingPage>
     </PageFrame>
   );
@@ -101,8 +104,10 @@ function useHomeStart() {
   };
 }
 
-function HomeBody({start}: {start: ReturnType<typeof useHomeStart>}) {
-  return start.isEmpty ? <NoDataHome /> : <HomeWithData {...start} />;
+type HomeStart = ReturnType<typeof useHomeStart>;
+
+function HomeBody({start, firstHome}: {start: HomeStart; firstHome: FirstHome | null}) {
+  return start.isEmpty ? <NoDataHome /> : <HomeWithData {...start} firstHome={firstHome} />;
 }
 
 function HomeWithData({
@@ -112,7 +117,8 @@ function HomeWithData({
   connections,
   known,
   failure,
-}: ReturnType<typeof useHomeStart>) {
+  firstHome,
+}: HomeStart & {firstHome: FirstHome | null}) {
   const wide = useWide();
   const search = route.useSearch();
   const chosen = useHomePeriod(search);
@@ -146,6 +152,7 @@ function HomeWithData({
         search={search}
         chosen={chosen}
         mayBeEmpty={mayBeEmpty}
+        firstHome={firstHome}
       />
     </HomeStack>
   );

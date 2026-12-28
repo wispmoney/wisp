@@ -17,6 +17,7 @@ import {
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
+import {useCloseReminderStep} from '@/hooks/use-close-reminder-step';
 import type {Failure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
 
@@ -105,16 +106,7 @@ function NeedRow({need}: {need: Need}) {
     case 'waiting':
       return <WaitingRow need={need} />;
     case 'reminder':
-      return (
-        <TaskRow
-          icon={<Bell />}
-          title='Set an import reminder'
-          detail='Get an email when a new statement is due'
-          action={
-            <TextLink {...linkFrom('reminder', {to: '/settings/notifications'})}>Set</TextLink>
-          }
-        />
-      );
+      return <ReminderRow />;
     case 'install':
       return <InstallRow />;
   }
@@ -134,6 +126,20 @@ function WaitingRow({need}: {need: Extract<Need, {kind: 'waiting'}>}) {
         </TextLink>
       }
       onClose={closing(() => dismiss(need.last))}
+    />
+  );
+}
+
+function ReminderRow() {
+  const linkFrom = useOpenerLinks('needs');
+  const close = useCloseReminderStep();
+  return (
+    <TaskRow
+      icon={<Bell />}
+      title='Set an import reminder'
+      detail='Get an email when a new statement is due'
+      action={<TextLink {...linkFrom('reminder', {to: '/settings/notifications'})}>Set</TextLink>}
+      onClose={closing(close)}
     />
   );
 }
