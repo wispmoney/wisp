@@ -256,27 +256,36 @@ test('a correction that ends a recurring payment keeps its payment open with Und
   await expect(page).toHaveURL(/\/upcoming$/);
 });
 
-test('an opened payment says it is loading in the shape its details take', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  const {ids, details} = await openByLink(page, bankData);
-  const release = await holdRequests(page, `**/bank-transactions/${ids[0]}`);
-  const loading = details.root.getByRole('status', {name: 'Loading transaction'});
-  try {
-    await page.reload();
-    await expect(loading).toBeVisible();
-    await animationsSettled(details.root);
-    const before = await Promise.all([details.root, details.back, details.close].map(boxOf));
-    release();
-    await expect(details.amount).toHaveText('-€12.99');
-    const after = await Promise.all([details.root, details.back, details.close].map(boxOf));
-    expect(layoutShifts(before, after)).toEqual([]);
-  } finally {
-    release();
-  }
-});
+for (const width of [320, 390])
+  test(`at ${width}px an opened payment says it is loading in the shape its details take`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 1200});
+    const {ids, details} = await openByLink(page, bankData);
+    const release = await holdRequests(
+      page,
+      (url) => url.pathname.endsWith('/bank-transactions') || url.pathname.endsWith(ids[0]),
+    );
+    const loading = details.root.getByRole('status', {name: 'Loading transaction'});
+    try {
+      await page.reload();
+      await expect(loading).toBeVisible();
+      await animationsSettled(details.root);
+      const before = await Promise.all(
+        [details.root, details.back, details.close, details.around].map(boxOf),
+      );
+      release();
+      await expect(details.amount).toHaveText('-€12.99');
+      await expect(details.aroundRows).toHaveCount(3);
+      const after = await Promise.all(
+        [details.root, details.back, details.close, details.around].map(boxOf),
+      );
+      expect(layoutShifts(before, after)).toEqual([]);
+    } finally {
+      release();
+    }
+  });
 
 test('a payment that no longer exists says so, and Back leads to its recurring payment', async ({
   page,

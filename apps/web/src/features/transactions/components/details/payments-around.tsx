@@ -38,7 +38,7 @@ export function PaymentsAround({transaction, read, onOpen}: PaymentsAroundProps)
   if (isScopeAwaited)
     return (
       <div role='status' aria-label='Loading payments'>
-        <PaymentsAroundBones />
+        <PaymentsAroundBones isRecurring />
       </div>
     );
   if (!scope) return null;
@@ -72,8 +72,8 @@ function AllLink({
   );
 }
 
-export const PaymentsAroundBones = () => (
-  <PropertyGroup title={TITLE} action={<AllLink noun='transaction' />}>
+export const PaymentsAroundBones = ({isRecurring}: {isRecurring: boolean}) => (
+  <PropertyGroup title={TITLE} action={<AllLink noun={isRecurring ? 'payment' : 'transaction'} />}>
     <RowBones count={SHOWN} />
   </PropertyGroup>
 );

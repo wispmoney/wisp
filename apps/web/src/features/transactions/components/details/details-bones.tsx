@@ -3,10 +3,11 @@ import {IdentityBones} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 
+import {RECURRING_ROOM} from '../../utils/details';
 import {PaymentsAroundBones} from './payments-around';
 import {UnreadRow} from './unread-row';
 
-export function DetailsBones() {
+export function DetailsBones({isRecurring = false}: {isRecurring?: boolean}) {
   return (
     <div role='status' aria-label='Loading transaction'>
       <IdentityBones />
@@ -15,9 +16,10 @@ export function DetailsBones() {
           <PropertyRow key={width} loading label={<WordBone className={width} />} />
         ))}
       </PropertyGroup>
+      {isRecurring && <UnreadRow {...RECURRING_ROOM} />}
       <UnreadRow title='Merchant' words='Example Department Store · 12 transactions' />
       <FoldBones />
-      <PaymentsAroundBones />
+      <PaymentsAroundBones isRecurring={isRecurring} />
     </div>
   );
 }

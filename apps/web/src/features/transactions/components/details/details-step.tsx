@@ -42,6 +42,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 import {usePaymentsAround} from '../../hooks/use-payments-around';
 import {
   type DetailsMessage,
+  RECURRING_ROOM,
   canSetCategory,
   categoryReason,
   correctionAnnouncement,
@@ -324,12 +325,6 @@ function OtherSide({
 
 export type SeriesInView = {key: string; onBack: () => void};
 
-const RECURRING_TITLE = 'Recurring payment';
-const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
-  formatBankTransactionDate(`2026-${String(month + 1).padStart(2, '0')}-28`),
-);
-const LONGEST_RHYTHMS = EVERY_MONTH.map((date) => `Every 4 weeks · Next expected ${date}`);
-
 function RecurringRow({
   transaction,
   inView,
@@ -353,9 +348,9 @@ function RecurringRow({
           inView.onBack();
         }}
         data-testid='recurring-series'
-        title={RECURRING_TITLE}
+        title={RECURRING_ROOM.title}
         detail={
-          <HeldDetail room={LONGEST_RHYTHMS}>
+          <HeldDetail room={RECURRING_ROOM.room}>
             {[
               RECURRING_CADENCE_LABELS[series.cadence],
               series.status === 'ENDED'
@@ -369,9 +364,7 @@ function RecurringRow({
   if (series === null || !transaction.recurring) return null;
   return (
     <UnreadRow
-      title={RECURRING_TITLE}
-      words='Monthly · Next expected 28 Sep 2026'
-      room={LONGEST_RHYTHMS}
+      {...RECURRING_ROOM}
       loading='Loading recurring payment'
       failure={failure}
       failed="Couldn't load this recurring payment"
@@ -459,7 +452,13 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
   );
 }
 
-export function DetailsUnavailable({failure}: {failure: Failure | undefined}) {
+export function DetailsUnavailable({
+  failure,
+  isRecurring,
+}: {
+  failure: Failure | undefined;
+  isRecurring: boolean;
+}) {
   const refusal = errorCode(failure?.error, ['transaction_not_found']);
   if (refusal)
     return (
@@ -479,5 +478,5 @@ export function DetailsUnavailable({failure}: {failure: Failure | undefined}) {
         failure={failure}
       />
     );
-  return <DetailsBones />;
+  return <DetailsBones isRecurring={isRecurring} />;
 }

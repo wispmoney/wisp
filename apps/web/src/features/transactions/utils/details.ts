@@ -9,6 +9,7 @@ import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
 import {
   formatBankTransactionCategorySource,
   formatBankTransactionCompactDate,
+  formatBankTransactionDate,
   formatOwnTransferEvidence,
   isUncategorized,
 } from '@/features/banking/utils/formatters';
@@ -183,3 +184,13 @@ export function detailsMessage({
 
 export const messageText = ({text, refreshFailure}: DetailsMessage) =>
   [text, refreshFailure].filter(Boolean).join(' ');
+
+const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
+  formatBankTransactionDate(`2026-${String(month + 1).padStart(2, '0')}-28`),
+);
+
+export const RECURRING_ROOM = {
+  title: 'Recurring payment',
+  words: 'Monthly · Next expected 28 Sep 2026',
+  room: EVERY_MONTH.map((date) => `Every 4 weeks · Next expected ${date}`),
+};

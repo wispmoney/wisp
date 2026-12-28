@@ -268,7 +268,8 @@ export function TransactionSteps({
   })();
 
   const body = () => {
-    if (!transaction) return <DetailsUnavailable failure={unavailable} />;
+    if (!transaction)
+      return <DetailsUnavailable failure={unavailable} isRecurring={seriesInView !== undefined} />;
     switch (step) {
       case 'details':
         return (

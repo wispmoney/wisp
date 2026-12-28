@@ -69,7 +69,7 @@ export function OpenedPayment({
         failure={failure}
       />
     ) : (
-      <DetailsBones />
+      <DetailsBones isRecurring />
     ),
     slot,
   );
