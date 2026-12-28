@@ -4,11 +4,6 @@
       "count": 3
     }
   },
-  "src/components/charts/data-tip.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/components/charts/use-label-width.tsx": {
     "design/values": {
       "count": 2
