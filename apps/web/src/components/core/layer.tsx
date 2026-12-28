@@ -52,6 +52,7 @@ export type LayerProps = {
   progress?: number;
   onClosed?: () => void;
   action?: ReactNode;
+  search?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 };
@@ -139,6 +140,8 @@ type HeaderProps = {
   onClose: () => void;
   locked?: boolean;
   action?: ReactNode;
+  search?: ReactNode;
+  headerRef?: RefObject<HTMLElement | null>;
 };
 
 export function LayerHeader({
@@ -152,6 +155,8 @@ export function LayerHeader({
   onClose,
   locked = false,
   action,
+  search,
+  headerRef,
 }: HeaderProps) {
   const centred = presentation !== 'panel';
   const close = (
@@ -161,9 +166,23 @@ export function LayerHeader({
       icon={<X />}
       locked={locked}
       tabIndex={decorative ? -1 : undefined}
-      className={cn(centred && 'absolute right-0')}
+      className={cn(centred && !search && 'absolute right-0')}
     />
   );
+  if (search)
+    return (
+      <header
+        ref={headerRef}
+        className={cn(
+          'flex shrink-0 items-center gap-2.5 [--lid-past:var(--spacing-past-pinned)]',
+          GROUND[ground],
+          HEADER.dialog,
+        )}
+      >
+        <span className='min-w-0 flex-1'>{search}</span>
+        <IconButton {...close.props} onClick={onClose} />
+      </header>
+    );
   return (
     <header
       aria-hidden={decorative || undefined}
@@ -267,11 +286,13 @@ export function Layer({
   progress,
   onClosed,
   action,
+  search,
   footer,
   children,
 }: LayerProps) {
   const wide = useWide();
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const [bodyNode] = useState(() => {
     const body = document.createElement('div');
     return body;
@@ -285,7 +306,7 @@ export function Layer({
   useStepFocus(open, title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
-  if (wide && (centred || (tall && panel === undefined))) presentation = 'dialog';
+  if (search || (wide && (centred || (tall && panel === undefined)))) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
     if (hasFocusMovedOn(bodyNode)) return false;
@@ -338,6 +359,8 @@ export function Layer({
       onClose={onClose}
       locked={locked}
       action={action}
+      search={search}
+      headerRef={headerRef}
     />
   );
   const content = (
@@ -398,15 +421,16 @@ export function Layer({
           <Dialog.Portal>
             <Dialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
             <Dialog.Popup
-              initialFocus={titleRef}
+              initialFocus={search ? () => headerRef.current!.querySelector('input') : titleRef}
               finalFocus={returnFocus}
               aria-label={title}
               ref={marksLayerOpen}
               data-layer='dialog'
               className={cn(
-                'fixed top-1/2 left-1/2 z-40 flex w-tall-dialog -translate-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
+                'fixed left-1/2 z-40 flex w-tall-dialog -translate-x-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
                 'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
-                tall ? 'h-tall-dialog-height' : 'max-h-tall-dialog-height',
+                search ? 'top-search-top h-search-height' : 'top-1/2 -translate-y-1/2',
+                !search && (tall ? 'h-tall-dialog-height' : 'max-h-tall-dialog-height'),
               )}
             >
               {content}

@@ -3,8 +3,8 @@ import {type ComponentProps, useEffect, useRef} from 'react';
 
 import {StepPanel} from '@/components/core/step-panel';
 import {describeFailure} from '@/components/shared/load-failure';
+import {countLabel} from '@/utils/count-label';
 
-import {plural} from '../utils/import-format';
 import {type ShownFailure, problemWords} from '../utils/refusal-copy';
 import {FileName} from './file-choice';
 import {FileWords} from './file-words';
@@ -39,7 +39,7 @@ export function ImportProblem({
   );
   const named = () => {
     if (files.length > 0 && (files.length === 1 || !file)) return <FileWords files={files} />;
-    return file ? <FileName name={file} /> : count > 1 && plural(count, 'file');
+    return file ? <FileName name={file} /> : count > 1 && countLabel(count, 'file');
   };
   return (
     <StepPanel

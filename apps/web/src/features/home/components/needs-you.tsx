@@ -17,9 +17,9 @@ import {
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
 import {installGuide} from '@/features/install/utils/install-guide';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
 import type {Failure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import {countLabel} from '@/utils/count-label';
 
 import {useCloseReminderStep} from '../api/use-close-reminder-step';
 import {useRememberedRoom} from '../hooks/use-remembered-room';

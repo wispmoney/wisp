@@ -8,16 +8,13 @@ import {
   parseISO,
 } from 'date-fns';
 
+import {countLabel} from '@/utils/count-label';
 import {formatCurrency} from '@/utils/format-currency';
 
 const countFormat = new Intl.NumberFormat();
 
 export function formatCount(value: number) {
   return countFormat.format(value);
-}
-
-export function plural(count: number, one: string, many = `${one}s`) {
-  return `${formatCount(count)} ${count === 1 ? one : many}`;
 }
 
 export function formatFileSize(bytes: number) {
@@ -103,23 +100,23 @@ export function summaryLine(
   const {rowsAdded, rowsAlreadyPresent, rowsDoubtful, dateFrom, dateTo} = summary;
   if (rowsAdded > 0) {
     const months = dateFrom && dateTo ? monthsIn(dateFrom, dateTo) : 1;
-    const added = plural(rowsAdded, 'transaction');
+    const added = countLabel(rowsAdded, 'transaction');
     return months > 1 ? `${added} from ${formatCount(months)} months` : added;
   }
   if (rowsDoubtful > 0) return 'Nothing new until you answer';
   return rowsAlreadyPresent > 0
-    ? `Nothing new, ${plural(rowsAlreadyPresent, 'transaction')} already in Wisp`
+    ? `Nothing new, ${countLabel(rowsAlreadyPresent, 'transaction')} already in Wisp`
     : 'Nothing new';
 }
 
 export function importHeadline(summary: Pick<BankImportSummary, 'filesCount' | 'rowsAdded'>) {
-  const files = plural(summary.filesCount, 'file');
+  const files = countLabel(summary.filesCount, 'file');
   const added = summary.rowsAdded === 0 ? 'nothing new' : `${formatCount(summary.rowsAdded)} new`;
   return `${files} · ${added}`;
 }
 
 export function possibleDuplicates(count: number) {
-  return plural(count, 'possible duplicate');
+  return countLabel(count, 'possible duplicate');
 }
 
 export function removeDescription(
@@ -137,5 +134,5 @@ export function removeDescription(
 function removedRows(added: number) {
   if (added === 0) return 'It added no transactions, so none are deleted.';
   if (added === 1) return 'This deletes the transaction it added, and any changes you made to it.';
-  return `This deletes the ${plural(added, 'transaction')} it added, and any changes you made to them.`;
+  return `This deletes the ${countLabel(added, 'transaction')} it added, and any changes you made to them.`;
 }
