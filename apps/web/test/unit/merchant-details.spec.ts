@@ -57,6 +57,12 @@ test('a merchant with payments, refunds, income and uncounted transactions lists
   ]);
 });
 
+test('how often shows from three payments on', () => {
+  const days = {firstCountedDate: '2026-10-13', lastCountedDate: '2026-10-14'};
+  expect(labels(merchant({paymentCount: 2, ...days}))).not.toContain('How often');
+  expect(labels(merchant({paymentCount: 3, ...days}))).toContain('How often');
+});
+
 test('one payment has one date and no rhythm, refunds alone have no dates', () => {
   const none = {missingBaseAmount: 0, leftOutOrHidden: 0};
   const one = {firstCountedDate: '2026-10-05', lastCountedDate: '2026-10-05', excluded: none};
