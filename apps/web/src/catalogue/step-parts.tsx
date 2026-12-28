@@ -12,6 +12,7 @@ import {type ReactNode, useState} from 'react';
 
 import {Button, InlineLink, TextLink} from '@/components/core/button';
 import {ChoiceBones} from '@/components/core/choice';
+import {CodeBlock} from '@/components/core/code-block';
 import {CountStrip} from '@/components/core/count-strip';
 import {DropArea} from '@/components/core/drop-area';
 import {TextField} from '@/components/core/field';
@@ -715,6 +716,25 @@ function FileParts() {
       <Specimen state='A single step'>
         <div data-sample='numbered-steps-single'>
           <NumberedSteps label='Sample step' steps={STEPS.slice(0, 1)} />
+        </div>
+      </Specimen>
+      <Specimen state='Steps with something to do in them'>
+        <div data-sample='numbered-steps-bodies'>
+          <NumberedSteps
+            label='Sample steps with bodies'
+            steps={[
+              {
+                id: 'create',
+                title: 'Create an access token',
+                body: <Button variant='text'>Create token</Button>,
+              },
+              {
+                id: 'add',
+                title: LONG_NAME,
+                body: <CodeBlock label='Server URL' code={`https://example.com/${UNBROKEN}`} />,
+              },
+            ]}
+          />
         </div>
       </Specimen>
     </Specimens>

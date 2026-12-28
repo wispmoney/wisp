@@ -64,7 +64,7 @@ export function MonthlyReminder({
   if (!isSettled && !isUnread) setSettled(true);
   const known = isSettled ? reminders.data : undefined;
   const loadFailure = useHeldFailure({...reminders, data: known});
-  const update = useUpdateImportReminders({failsInPlace: true});
+  const update = useUpdateImportReminders();
   const failure = useFailureInPlace(SAVE_FAILED);
   const [asked, setAsked] = useState<Asked>();
   const [failedDay, setFailedDay] = useState<AskedDay>();

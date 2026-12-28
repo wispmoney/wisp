@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {
+  BankConnection,
   BankConnectionAspsp,
   ImportReminderList,
   ImportReminderUnsubscribe,
@@ -12,8 +13,18 @@ import {toCategorize} from '../../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, addDataPage, expect, home, test} from '../../fixtures';
 import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {expectAccessible} from '../../utils/accessibility';
-import {errorReply, fulfillError, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {
+  errorReply,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  rateLimited,
+  stackSetting,
+} from '../../utils/api-mocks';
+import {mockReminders, reminder} from '../../utils/import-reminders';
+import {
+  animationsSettled,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -21,7 +32,7 @@ import {
   watchPlaces,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
@@ -49,10 +60,23 @@ function recordSaves(page: Page) {
   return saves;
 }
 
-const storedDays = async (page: Page) =>
-  (
-    (await (await page.request.get(`${API_URL}/import-reminders`)).json()) as ImportReminderList
-  ).reminders.map(({day}) => day);
+const storedReminders = async (page: Page) =>
+  ((await (await page.request.get(`${API_URL}/import-reminders`)).json()) as ImportReminderList)
+    .reminders;
+
+async function expectNextEmail(page: Page, name: string, id: string, day: number, status: string) {
+  await expect(reminderSwitch(page, name)).toHaveAccessibleDescription(/^Next email on /);
+  const {nextEmailDate} = (await storedReminders(page)).find((one) => one.bankAccountId === id)!;
+  expect(nextEmailDate).toMatch(new RegExp(`-${String(day).padStart(2, '0')}$`));
+  const date = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(nextEmailDate!));
+  await expect(reminderSwitch(page, name)).toHaveAccessibleDescription(
+    `Next email on ${date} · ${status}`,
+  );
+}
 
 const needs = (page: Page) =>
   page
@@ -62,6 +86,13 @@ const needs = (page: Page) =>
 
 const reminderSwitch = (page: Page, name: string) =>
   page.getByRole('region', {name: 'Emails'}).getByRole('switch', {name});
+const sendOn = (page: Page) => page.getByRole('region', {name: 'Emails'}).getByRole('button');
+
+async function pickDay(page: Page, name: string) {
+  await sendOn(page).click();
+  const days = page.getByRole('dialog', {name: 'Day of the month'});
+  await days.getByRole('radio', {name, exact: true}).click();
+}
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -135,23 +166,9 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   expect(layoutShifts(whileFailed, await between())).toEqual([]);
 });
 
-for (const {name, viewport, pickTwelfth} of [
-  {
-    name: 'phone',
-    viewport: {width: 393, height: 852},
-    pickTwelfth: async (page: Page) => {
-      const days = page.getByRole('dialog', {name: 'Day of the month'});
-      await days.getByRole('radio').first().hover();
-      await page.mouse.wheel(0, 3000);
-      await expect(days.getByRole('radio').last()).toBeInViewport({ratio: 1});
-      await days.getByRole('radio', {name: '12th', exact: true}).click();
-    },
-  },
-  {
-    name: 'desktop',
-    viewport: {width: 1440, height: 900},
-    pickTwelfth: (page: Page) => page.getByRole('option', {name: '12th', exact: true}).click(),
-  },
+for (const {name, viewport} of [
+  {name: 'phone', viewport: {width: 393, height: 852}},
+  {name: 'desktop', viewport: {width: 1440, height: 900}},
 ])
   test.describe(`on a ${name}`, () => {
     // Playwright: page.route misses requests a service worker answers.
@@ -200,23 +217,30 @@ for (const {name, viewport, pickTwelfth} of [
       await expect(reminderSwitch(page, 'Example Savings')).toHaveAccessibleDescription(
         'Last imported 36 days ago',
       );
-      const day = page.getByRole('combobox', {name: 'Send on'});
-      await expect(day).toHaveText('Send on the 1st');
+      const day = sendOn(page);
+      await expect(day).toHaveAccessibleName('Send on the 1st');
       await expect(day).toBeDisabled();
 
+      const lastRow = reminderSwitch(page, 'Example Joint Account');
+      const before = await boxOf(lastRow);
       await reminderSwitch(page, 'Example Savings').click();
       await expect(day).toBeEnabled();
+      await expectNextEmail(page, 'Example Savings', ids[1], 1, 'Last imported 36 days ago');
+      expect(await boxOf(lastRow)).toEqual(before);
       const release = await holdRequests(page, REMINDER, {method: 'PUT'});
       try {
-        await day.click();
-        await pickTwelfth(page);
-        await expect(day).toHaveText('Saving…');
+        await pickDay(page, '12th');
+        await expect(day).toHaveAccessibleName('Saving…');
+        await expect(reminderSwitch(page, 'Example Savings')).toHaveAccessibleDescription(
+          'Last imported 36 days ago',
+        );
       } finally {
         release();
       }
-      await expect(day).toHaveText('Send on the 12th');
+      await expect(day).toHaveAccessibleName('Send on the 12th');
+      await expectNextEmail(page, 'Example Savings', ids[1], 12, 'Last imported 36 days ago');
       await reminderSwitch(page, 'Example Card').click();
-      await expect(reminderSwitch(page, 'Example Card')).toBeEnabled();
+      await expectNextEmail(page, 'Example Card', ids[0], 12, 'Last imported 40 days ago');
       expect(saves).toEqual([
         {id: ids[1], day: 1},
         {id: ids[1], day: 12},
@@ -226,7 +250,11 @@ for (const {name, viewport, pickTwelfth} of [
       await expectAccessible(page);
 
       await page.reload();
-      await expect(day).toHaveText('Send on the 12th');
+      await expect(day).toHaveAccessibleName('Send on the 12th');
+      await reminderSwitch(page, 'Example Card').click();
+      await expect(reminderSwitch(page, 'Example Card')).toHaveAccessibleDescription(
+        'Last imported 40 days ago',
+      );
     });
 
     test('once reminders are on, Home lists the accounts to import and asks for no reminder', async ({
@@ -249,21 +277,34 @@ for (const {name, viewport, pickTwelfth} of [
     });
   });
 
-test('a new day that saves for only some accounts is reported once, and the day field says the days differ', async ({
-  page,
-  bankData,
-}) => {
-  const ids = await statementFiles(bankData);
-  for (const id of ids.slice(0, 2)) {
+const SAVE_FAILED = "Couldn't save. Try again.";
+const emails = (page: Page) => page.getByRole('region', {name: 'Emails'});
+const emailsFailure = (page: Page) => emails(page).getByRole('alert').filter({hasText: /\S/});
+
+async function remindOnThe5th(page: Page, ids: string[]) {
+  for (const id of ids) {
     const saved = await page.request.put(`${API_URL}/import-reminders/${id}`, {
       data: {day: 5} satisfies ImportReminderUpdate,
       headers: APP_ORIGIN_HEADERS,
     });
     expect(saved.status()).toBe(200);
   }
+}
+
+test('a new day that saves for only some accounts is reported once, the days differ, and only a date that is known is shown', async ({
+  page,
+  bankData,
+}) => {
+  const ids = await statementFiles(bankData);
+  await remindOnThe5th(page, ids.slice(0, 2));
+  let listFails = false;
+  await rateLimited(page, `${API_URL}/import-reminders`, {
+    body: {statusCode: 429, message: 'Too Many Requests'},
+    when: () => listFails,
+  });
   await page.goto('/settings/notifications');
-  const day = page.getByRole('combobox', {name: 'Send on'});
-  await expect(day).toHaveText('Send on the 5th');
+  const day = sendOn(page).first();
+  await expect(day).toHaveAccessibleName('Send on the 5th');
 
   const release = await holdRequests(page, REMINDER, {method: 'PUT'});
   await errorReply(page, `${API_URL}/import-reminders/${ids[0]}`, {
@@ -271,18 +312,207 @@ test('a new day that saves for only some accounts is reported once, and the day 
   });
   const failed = page.waitForResponse(`${API_URL}/import-reminders/${ids[0]}`);
   try {
-    await day.click();
-    await page.getByRole('option', {name: '12th', exact: true}).click();
+    await pickDay(page, '12th');
     await (await failed).finished();
-    await expect(day).toHaveText('Saving…');
+    await expect(day).toHaveAccessibleName('Saving…');
+    listFails = true;
   } finally {
     release();
   }
-  const failure = page.getByText("Couldn't save the import reminder. Try again.");
-  await expect(failure).toBeVisible();
-  expect(await countAfterToasts(page, failure)).toBe(1);
-  await expect(day).toHaveText('Send on different days');
-  expect(await storedDays(page)).toEqual([5, 12, null]);
+  await expect(emailsFailure(page).first()).toHaveText(SAVE_FAILED);
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  await expect(day).toHaveAccessibleName('Send on different days');
+  expect((await storedReminders(page)).map(({day}) => day)).toEqual([5, 12, null]);
+  await expectNextEmail(page, 'Example Savings', ids[1], 12, 'Last imported 36 days ago');
+  await expect(reminderSwitch(page, 'Example Card')).toHaveAccessibleDescription(
+    'Last imported 40 days ago',
+  );
+  const unread = emailsFailure(page).filter({hasText: "Couldn't refresh import reminders"});
+  await expect(unread).toBeVisible();
+
+  const readAgain = page.waitForResponse(`${API_URL}/import-reminders`);
+  await reminderSwitch(page, 'Example Joint Account').click();
+  expect((await readAgain).status()).toBe(429);
+  await expect(reminderSwitch(page, 'Example Joint Account')).toBeChecked();
+  await expect(unread).toBeVisible();
+
+  listFails = false;
+  await emails(page).getByRole('button', {name: 'Try again', exact: true}).click();
+  await expectNextEmail(page, 'Example Card', ids[0], 5, 'Last imported 40 days ago');
+  await expect(emailsFailure(page)).toHaveText([SAVE_FAILED]);
+
+  await page.unroute(`${API_URL}/import-reminders/${ids[0]}`);
+  await pickDay(page, '20th');
+  await expect(day).toHaveAccessibleName('Send on the 20th');
+  await expect(emailsFailure(page)).toHaveCount(0);
+});
+
+test('a day still being saved shows no email date and stays locked after leaving Notifications and coming back', async ({
+  page,
+  bankData,
+}) => {
+  const ids = await statementFiles(bankData);
+  await remindOnThe5th(page, ids.slice(1, 2));
+  await page.goto('/settings/notifications');
+  const release = await holdRequests(page, REMINDER, {method: 'PUT'});
+  try {
+    await pickDay(page, '12th');
+    await expect(sendOn(page)).toHaveAccessibleName('Saving…');
+    await page.getByRole('link', {name: 'Integrations', exact: true}).click();
+    await expect(emails(page)).toBeHidden();
+    const read = page.waitForResponse(`${API_URL}/import-reminders`);
+    await page.getByRole('link', {name: 'Notifications', exact: true}).click();
+    await (await read).finished();
+    await expect(sendOn(page)).toHaveAccessibleName('Saving…');
+    await expect(reminderSwitch(page, 'Example Savings')).toHaveAccessibleDescription(
+      'Last imported 36 days ago',
+    );
+    await expect(reminderSwitch(page, 'Example Card')).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(sendOn(page)).toHaveAccessibleName('Send on the 12th');
+  await expectNextEmail(page, 'Example Savings', ids[1], 12, 'Last imported 36 days ago');
+});
+
+test('when the list of banks fails, the reminders say so, and Try again shows them', async ({
+  page,
+  bankData,
+}) => {
+  await statementFiles(bankData);
+  let failing = true;
+  await errorReply(page, `${API_URL}/bank-connections`, {
+    body: {statusCode: 500, message: 'Example failure'},
+    when: () => failing,
+  });
+  await page.goto('/settings/notifications');
+  await expect(emailsFailure(page)).toContainText("Couldn't load import reminders");
+  failing = false;
+  await emails(page).getByRole('button', {name: 'Try again', exact: true}).click();
+  await expect(emails(page).getByRole('switch')).toHaveCount(3);
+});
+
+test('a reminder whose account is not in the list of banks yet is said to be missing when that list fails, and the shared day waits for it', async ({
+  page,
+  bankData,
+}) => {
+  const ids = await statementFiles(bankData);
+  await remindOnThe5th(page, ids);
+  let isKnown = false;
+  let failing = false;
+  await stackSetting(page, `${API_URL}/bank-connections`, async (route) => {
+    const response = await route.fetch();
+    const banks = (await response.json()) as BankConnection[];
+    const listed = banks.map((bank) => ({
+      ...bank,
+      bankAccounts: bank.bankAccounts.filter(({id}) => isKnown || id !== ids[0]),
+    }));
+    await fulfillJson<BankConnection[]>(route, listed, response);
+  });
+  await rateLimited(page, `${API_URL}/bank-connections`, {
+    body: {statusCode: 429, message: 'Too Many Requests'},
+    when: () => failing,
+  });
+  await page.goto('/settings/notifications');
+  const day = sendOn(page).first();
+  await expect(emails(page).getByRole('switch')).toHaveCount(2);
+  await expect(day).toBeEnabled();
+
+  failing = true;
+  await refocus(page);
+  await expect(emailsFailure(page)).toContainText("Couldn't refresh import reminders");
+  await expect(day).toBeDisabled();
+
+  failing = false;
+  isKnown = true;
+  await emails(page).getByRole('button', {name: 'Try again', exact: true}).click();
+  await expect(emails(page).getByRole('switch')).toHaveCount(3);
+  await expect(emailsFailure(page)).toHaveCount(0);
+  await expect(day).toBeEnabled();
+});
+
+test('a stopped reminder says so without a date', async ({page, bankData}) => {
+  const ids = await statementFiles(bankData);
+  await mockReminders(page, [
+    reminder(ids[0], {day: 5, paused: true}),
+    reminder(ids[1], {lastImportedAt: null}),
+  ]);
+  await page.goto('/settings/notifications');
+  await expect(reminderSwitch(page, 'Example Card')).toHaveAccessibleDescription(
+    'Stopped until your next import',
+  );
+  await expect(reminderSwitch(page, 'Example Savings')).toHaveAccessibleDescription(
+    'No statement imported yet',
+  );
+});
+
+test('a reminder that fails to turn on is off again and says why, and a second press turns it on', async ({
+  page,
+  bankData,
+}) => {
+  const ids = await statementFiles(bankData);
+  await errorReply(page, REMINDER, {body: {statusCode: 500, message: 'Example failure'}, times: 1});
+  await page.goto('/settings/notifications');
+  const savings = reminderSwitch(page, 'Example Savings');
+  await savings.click();
+  await expect(savings).toHaveAccessibleDescription(`Last imported 36 days ago ${SAVE_FAILED}`);
+  await expect(savings).not.toBeChecked();
+  await savings.click();
+  await expect(savings).toBeChecked();
+  await expectNextEmail(page, 'Example Savings', ids[1], 1, 'Last imported 36 days ago');
+});
+
+test('offline, the reminders keep their dates, one line says why nothing can be changed, and an open day grid takes no press', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const ids = await statementFiles(bankData);
+  await remindOnThe5th(page, ids.slice(1, 2));
+  const saves = recordSaves(page);
+  await page.goto('/settings/notifications');
+  await expectNextEmail(page, 'Example Savings', ids[1], 5, 'Last imported 36 days ago');
+  await sendOn(page).click();
+  const days = page.getByRole('dialog', {name: 'Day of the month'});
+  await animationsSettled(days);
+  const before = await boxOf(days);
+
+  await context.setOffline(true);
+  await expect(days.getByRole('status')).toHaveText('Offline\u00a0· Connect to save');
+  expect(await boxOf(days)).toEqual(before);
+  const twelfth = days.getByRole('radio', {name: '12th', exact: true});
+  await expect(twelfth).toBeDisabled();
+  await twelfth.press('Enter');
+  await expect(days).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await expect(emails(page).getByText('Offline\u00a0· Connect to save')).toHaveCount(1);
+  const savings = reminderSwitch(page, 'Example Savings');
+  await expect(savings).toBeDisabled();
+  await expect(savings).toHaveAccessibleDescription(
+    /^Next email on 5 .*\s· Last imported 36 days ago$/,
+  );
+  await expect(sendOn(page)).toBeDisabled();
+  expect(saves).toEqual([]);
+});
+
+test('on a phone, the reminders load in rows as high as the real ones', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await statementFiles(bankData);
+  await page.goto('/settings/notifications');
+  await expect(emails(page).getByRole('switch')).toHaveCount(3);
+  const loaded = await boxOf(emails(page));
+  const release = await holdRequests(page, `${API_URL}/import-reminders`);
+  try {
+    await page.reload();
+    await expect(emails(page)).toContainText('Loading import reminders');
+    expect(await boxOf(emails(page))).toEqual(loaded);
+  } finally {
+    release();
+  }
 });
 
 test('the question to set a reminder can be closed for good, and a close that fails brings it back', async ({

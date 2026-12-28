@@ -6,11 +6,11 @@ import {ordinal} from '@/utils/ordinal';
 const WEEK = 7;
 
 const DAY =
-  'press focus-ring min-h-11 min-w-0 wide:pointer-fine:min-h-9 rounded-row text-center font-text text-choice tabular-nums transition-[background-color,color,scale] duration-press';
+  'press focus-ring min-h-11 min-w-0 wide:pointer-fine:min-h-9 rounded-row text-center font-text text-choice tabular-nums transition-[background-color,color,scale,opacity] duration-press';
 const FILLS = {
   chosen:
     'focus-outside bg-action text-on-action forced-colors:border forced-colors:border-forced-edge',
-  open: 'focus-inside text-ink not-aria-disabled:hover:bg-row-hover not-aria-disabled:active:bg-row-selected',
+  open: 'focus-inside text-ink aria-disabled:opacity-50 not-aria-disabled:hover:bg-row-hover not-aria-disabled:active:bg-row-selected',
 } as const;
 
 type DayGridProps = {
@@ -19,9 +19,17 @@ type DayGridProps = {
   value: number | null;
   onValueChange: (day: number) => void;
   busy?: boolean;
+  arrowsOnlyMove?: boolean;
 };
 
-export function DayGrid({label, last, value, onValueChange, busy = false}: DayGridProps) {
+export function DayGrid({
+  label,
+  last,
+  value,
+  onValueChange,
+  busy = false,
+  arrowsOnlyMove = false,
+}: DayGridProps) {
   const grid = useRef<HTMLDivElement>(null);
   const days = Array.from({length: last}, (_, index) => index + 1);
 
@@ -41,7 +49,7 @@ export function DayGrid({label, last, value, onValueChange, busy = false}: DayGr
     event.preventDefault();
     if (busy || next < 1 || next > last) return;
     grid.current!.querySelector<HTMLElement>(`[data-day="${next}"]`)!.focus();
-    choose(next);
+    if (!arrowsOnlyMove) choose(next);
   };
 
   return (
