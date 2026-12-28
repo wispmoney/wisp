@@ -332,3 +332,14 @@ test('offline, no category can be pressed and the reason stands in words, while 
   await walk.close.click();
   await expect(walk.root).toHaveCount(0);
 });
+
+test('Categorize opens from the uncategorized payments also when their count can’t be loaded', async ({
+  page,
+}) => {
+  await rateLimited(page, /\/bank-transactions\/review-counts$/);
+  await page.goto('/transactions?uncategorized=true');
+  const {rows, categorize} = transactionList(page);
+  await expect(rows).toHaveCount(3);
+  await categorize.click();
+  await expect(categorizeWalk(page).merchant('Example Market')).toBeVisible();
+});

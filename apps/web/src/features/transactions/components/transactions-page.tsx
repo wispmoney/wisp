@@ -328,7 +328,8 @@ function Ledger({searchParams: asked}: PageProps) {
 
   const categorizeButton = useRef<HTMLButtonElement>(null);
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
-  const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
+  const counted = filters.waiting ? reviewCounts?.waiting : reviewCounts?.uncategorized;
+  const toCategorize = counted ?? (countsFailure ? rows.length : 0);
   useLayoutEffect(() => {
     if (toCategorize === 0 && categorizeButton.current?.matches(':focus'))
       heading.current!.focus({preventScroll: true});
@@ -682,6 +683,7 @@ function Ledger({searchParams: asked}: PageProps) {
       inactive={picking}
       recalculating={recalculating}
       totals={totalsFailure || isEmpty ? undefined : totals}
+      loading={!totals && !totalsFailure && !isEmpty}
       settling={totalsPlaceholder}
       filters={filters}
       onFlow={showFlow}
