@@ -411,7 +411,7 @@ test('renames an account in its panel after a failed save, with Saving… and Sa
   ] satisfies UpdateBankAccountRequest[]);
 });
 
-test('hides an account from its panel with the total dropping, and lists it under Hidden accounts, where closing it returns to its row or to the folded list, and shows it again', async ({
+test('hides an account from its panel with the total dropping, lists it under Hidden accounts, and shows it again', async ({
   page,
   bankData,
 }) => {
@@ -431,19 +431,34 @@ test('hides an account from its panel with the total dropping, and lists it unde
   await expect(accounts.hideSwitch).toBeChecked();
   expect(updates).toEqual([{isHidden: true}] satisfies UpdateBankAccountRequest[]);
   await expect(accounts.totalFigure).toHaveText('€1,234.56');
-  const hiddenRow = accounts.hiddenList.getByRole('button', {name: /^Holiday savings/});
-  await expect(hiddenRow).toBeVisible();
+  await expect(accounts.hiddenList.getByRole('button', {name: /^Holiday savings/})).toBeVisible();
   await expect(accounts.account('Holiday savings')).toHaveCount(1);
 
-  await page.reload();
-  await expect(panel.getByRole('heading', {name: 'Holiday savings'})).toBeVisible();
+  await accounts.hideSwitch.click();
+  await expect(accounts.hideSwitch).not.toBeChecked();
+  await expect(accounts.hiddenAccounts).toHaveCount(0);
+  await expect(accounts.totalFigure).toHaveText('€1,335.00');
+  expect(updates[updates.length - 1]).toEqual({isHidden: false});
+});
+
+test('a hidden account opens under Hidden accounts, and closing it focuses its row, or the list it is in once that is folded', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({
+    bankName: BANK,
+    accounts: [checking, {...savings, hidden: true}],
+  });
+  await page.goto(`/accounts?accountId=${bankAccounts[1].id}`);
+  const accounts = accountsPage(page);
+  const {panel} = accounts;
+  const hiddenRow = accounts.hiddenList.getByRole('button', {name: /^Example Savings/});
+  await expect(panel.getByRole('heading', {name: 'Example Savings'})).toBeVisible();
   await expect(hiddenRow).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(hiddenRow).toBeFocused();
-  await accounts.hiddenAccounts.click();
-  await expect(hiddenRow).toHaveCount(0);
-  await accounts.hiddenAccounts.click();
+
   await hiddenRow.click();
   await expect(page).toHaveURL(/\/accounts\?accountId=/);
   await accounts.hiddenAccounts.click();
@@ -451,13 +466,6 @@ test('hides an account from its panel with the total dropping, and lists it unde
   await accounts.closePanel.click();
   await expect(panel).toHaveCount(0);
   await expect(accounts.hiddenAccounts).toBeFocused();
-  await accounts.hiddenAccounts.click();
-  await hiddenRow.click();
-  await accounts.hideSwitch.click();
-  await expect(accounts.hideSwitch).not.toBeChecked();
-  await expect(accounts.hiddenAccounts).toHaveCount(0);
-  await expect(accounts.totalFigure).toHaveText('€1,335.00');
-  expect(updates[updates.length - 1]).toEqual({isHidden: false});
 });
 
 test('closing an account that was hidden from its details focuses the row now in its old place, and the page stays where it is', async ({
