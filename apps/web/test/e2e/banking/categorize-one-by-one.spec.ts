@@ -744,20 +744,20 @@ const worstCaseData = (): TestBankDataRequest => ({
   ],
 });
 
-for (const {viewport, theme} of [
-  {viewport: {width: 320, height: 568}, theme: 'light'},
-  {viewport: PHONE, theme: 'dark'},
-  {viewport: {width: 1000, height: 700}, theme: 'light'},
-  {viewport: DESKTOP, theme: 'dark'},
+for (const [width, height, theme] of [
+  [320, 568, 'light'],
+  [390, 844, 'dark'],
+  [1000, 700, 'light'],
+  [1440, 900, 'dark'],
 ] as const)
-  test(`at ${viewport.width}px in the ${theme} theme, Categorize holds the longest names and amounts at one header height, at 150% text too`, async ({
+  test(`at ${width}px in the ${theme} theme, Categorize holds the longest names and amounts at one header height, at 150% text too`, async ({
     page,
     bankData,
   }) => {
     test.slow();
     await bankData(worstCaseData());
     await page.clock.setFixedTime(TODAY);
-    await page.setViewportSize(viewport);
+    await page.setViewportSize({width, height});
     await storeTheme(page, theme);
     await page.goto(LINK);
     const walk = categorizeWalk(page);
@@ -765,8 +765,8 @@ for (const {viewport, theme} of [
     await expectTheme(page, theme);
     await animationsSettled(walk.root);
     await expectOnPaper(walk.root);
-    const runsPast = (scope: Locator) =>
-      scope.evaluate((root) => {
+    const runsPast = () =>
+      walk.root.evaluate((root) => {
         const bounds = root.getBoundingClientRect();
         return [...root.querySelectorAll<HTMLElement>('*')]
           .filter((element) => element.offsetParent && !element.closest('.sr-only'))
@@ -778,7 +778,7 @@ for (const {viewport, theme} of [
       });
     const fits = async () => {
       await animationsSettled(walk.root);
-      expect(await runsPast(walk.root)).toEqual([]);
+      expect(await runsPast()).toEqual([]);
       expect(await brokenAmounts(walk.root)).toEqual([]);
       await expectCountBesideTitle(walk);
       for (const action of [walk.previous, walk.skip.or(walk.next)])
@@ -788,16 +788,12 @@ for (const {viewport, theme} of [
     };
     const heights = async () => {
       const seen = [await fits()];
-      for (let step = 0; step < 2; step++) {
-        await pressUntil(walk.skip.or(walk.next), walk.merchant(STEPS[step + 1]));
+      for (const step of [1, 2]) {
+        await pressUntil(walk.skip.or(walk.next), walk.merchant(STEPS[step]));
         seen.push(await fits());
       }
-      for (let step = 0; step < 2; step++)
-        await pressUntil(walk.previous, walk.merchant(STEPS[1 - step]));
-      expect(
-        new Set(seen).size,
-        `header height, place and height of the amount: ${seen.join(', ')}`,
-      ).toBe(1);
+      for (const step of [1, 0]) await pressUntil(walk.previous, walk.merchant(STEPS[step]));
+      expect([...new Set(seen)], 'header height, amount place and height').toHaveLength(1);
     };
     await heights();
     await atLargeText(page, heights);
