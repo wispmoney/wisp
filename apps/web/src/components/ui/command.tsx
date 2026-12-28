@@ -19,7 +19,7 @@ const Command = React.forwardRef<
       ref={ref}
       data-arrowed={arrowed || undefined}
       className={cn(
-        'group/command flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground',
+        'group/command flex h-full w-full flex-col overflow-hidden rounded-md ground-popover text-popover-foreground',
         className,
       )}
       onKeyDown={(event) => {

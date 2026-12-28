@@ -144,7 +144,11 @@ export function Menu({title, trigger, children, ...props}: MenuProps) {
             data-layer='menu'
             className={POPOVER_FRAME}
           >
-            <PopupContent whole={whole} onParts={onParts} className='whole:-mx-4.5 whole:px-4.5'>
+            <PopupContent
+              whole={whole}
+              onParts={onParts}
+              className='[--popup-bleed:--spacing(4.5)]'
+            >
               <LayerHeader
                 presentation='popover'
                 title={title}

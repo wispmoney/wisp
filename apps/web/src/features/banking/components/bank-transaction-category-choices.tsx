@@ -4,7 +4,7 @@ import {useEffect, useState} from 'react';
 
 import {SearchInput} from '@/components/shared/search-input';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
-import {ScrollArea} from '@/components/ui/scroll-area';
+import {NativeScroller, ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 
 import {
@@ -148,7 +148,7 @@ export function BankTransactionCategoryChoices({
           {list}
         </ScrollArea>
       ) : (
-        <div className={cn('overflow-y-auto overscroll-contain', className)}>{list}</div>
+        <NativeScroller className={className}>{list}</NativeScroller>
       )}
     </>
   );

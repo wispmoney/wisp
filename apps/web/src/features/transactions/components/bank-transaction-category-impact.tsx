@@ -10,7 +10,7 @@ import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
-import {ScrollArea} from '@/components/ui/scroll-area';
+import {NativeScroller, ScrollArea} from '@/components/ui/scroll-area';
 import {useUpdateBankTransactionCategory} from '@/features/banking/api/use-update-bank-transaction-category';
 import type {CategoryDraft} from '@/features/banking/components/bank-transaction-category-draft';
 import {BankTransactionCategoryIcon} from '@/features/banking/components/bank-transaction-category-icon';
@@ -246,12 +246,9 @@ function StepScroller({children}: {children: ReactNode}) {
   const native = useNativeScroll();
   if (native)
     return (
-      <div
-        data-testid='category-impact-step'
-        className='flex min-h-0 flex-col overflow-y-auto overscroll-contain'
-      >
-        {children}
-      </div>
+      <NativeScroller data-testid='category-impact-step'>
+        <div className='flex h-full flex-col'>{children}</div>
+      </NativeScroller>
     );
   return (
     <ScrollArea
@@ -269,12 +266,9 @@ function ListScroller({children}: {children: ReactNode}) {
   const native = useNativeScroll();
   if (native)
     return (
-      <div
-        data-testid='category-impact-body'
-        className='min-h-28 overflow-y-auto overscroll-contain'
-      >
+      <NativeScroller data-testid='category-impact-body' className='min-h-28'>
         {children}
-      </div>
+      </NativeScroller>
     );
   return (
     <ScrollArea

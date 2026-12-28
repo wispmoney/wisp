@@ -16,7 +16,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {ScrollArea} from '@/components/ui/scroll-area';
+import {NativeScroller, ScrollArea} from '@/components/ui/scroll-area';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
 import {ImportedFilesTile} from '@/features/banking/components/account-tiles';
@@ -93,12 +93,9 @@ function PairsScroll({children}: {children: ReactNode}) {
   // Vaul: tells a scroll from a swipe to close only on a native scroller.
   if (isMobile)
     return (
-      <div
-        data-testid='join-pairs-scroll'
-        className='min-h-0 flex-1 overflow-y-auto overscroll-contain'
-      >
+      <NativeScroller data-testid='join-pairs-scroll' className='flex-1'>
         {children}
-      </div>
+      </NativeScroller>
     );
   return (
     <ScrollArea

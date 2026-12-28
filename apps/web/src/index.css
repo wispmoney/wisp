@@ -1843,6 +1843,11 @@
   }
 }
 
+@utility ground-* {
+  --surface: --value(--color-*);
+  background-color: var(--surface);
+}
+
 @utility edge-fade {
   --fade-near: color-mix(in srgb, var(--surface) 74%, transparent);
   --fade-far: color-mix(in srgb, var(--surface) 30%, transparent);

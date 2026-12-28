@@ -16,7 +16,7 @@
   },
   "src/components/shared/details-rail.tsx": {
     "design/values": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/shared/field-save-state.tsx": {

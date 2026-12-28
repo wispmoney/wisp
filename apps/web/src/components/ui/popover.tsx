@@ -7,7 +7,7 @@ const Popover = PopoverPrimitive.Root;
 
 const PopoverTrigger = PopoverPrimitive.Trigger;
 
-const SURFACE = 'rounded-md border bg-popover text-popover-foreground shadow-md';
+const SURFACE = 'rounded-md border ground-popover text-popover-foreground shadow-md';
 
 const PopoverSurface = React.forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<'div'>>(
   ({className, ...props}, ref) => <div ref={ref} className={cn(SURFACE, className)} {...props} />,

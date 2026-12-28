@@ -74,10 +74,10 @@ const HEADER: Record<Presentation, string> = {
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
-  sheet: {area: '-mx-edge', content: 'px-edge', whole: 'whole:-mx-edge whole:px-edge'},
-  popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'whole:-mx-4.5 whole:px-4.5'},
-  panel: {area: '-mx-3', content: 'px-3', whole: 'whole:-mx-3 whole:px-3'},
-  dialog: {area: '-mx-6', content: 'px-6', whole: 'whole:-mx-6 whole:px-6'},
+  sheet: {area: '-mx-edge', content: 'px-edge', whole: '[--popup-bleed:var(--spacing-edge)]'},
+  popover: {area: '-mx-4.5', content: 'px-4.5', whole: '[--popup-bleed:--spacing(4.5)]'},
+  panel: {area: '-mx-3', content: 'px-3', whole: '[--popup-bleed:--spacing(3)]'},
+  dialog: {area: '-mx-6', content: 'px-6', whole: '[--popup-bleed:--spacing(6)]'},
 };
 
 function Body({

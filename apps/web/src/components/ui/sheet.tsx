@@ -31,7 +31,7 @@ const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  'overlay-motion fixed z-50 flex flex-col gap-4 bg-card p-6 text-card-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out',
+  'overlay-motion fixed z-50 flex flex-col gap-4 ground-card p-6 text-card-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out',
   {
     variants: {
       side: {
