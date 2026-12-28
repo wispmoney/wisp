@@ -26,7 +26,7 @@ export function balanceToAsk({accounts, accountsWithoutBalance}: BankImportSumma
 
 export type AskedBalance = NonNullable<ReturnType<typeof balanceToAsk>>;
 
-export const INVALID_BALANCE: ErrorCopy = {
+const INVALID_BALANCE: ErrorCopy = {
   title: 'Enter an amount',
   description: 'Use digits with at most two decimals, such as 1250.00 or -40.50.',
 };
