@@ -101,23 +101,23 @@ export const BANK_CONNECTION_ERROR_COPY = {
 
 export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, string> = {
 	...errorMessages(BANK_CONNECTION_ERROR_COPY),
-	file_connection_not_syncable: 'Imported files are not synced with a bank.',
-	bank_sync_not_enabled: "This account doesn't have bank sync. Import a statement file instead.",
+	file_connection_not_syncable: "Imported accounts don't sync with a bank.",
+	bank_sync_not_enabled: "This account doesn't have bank sync. Add a statement instead.",
 	connection_not_found: "Couldn't find this bank connection.",
 	join_not_found: "Couldn't find this join.",
-	connection_not_removable: "This bank connection can't be removed in its current state.",
+	connection_not_removable: "Can't remove this bank yet. Try again in a moment.",
 	removal_unconfirmed: 'Type DELETE to remove this bank connection.',
 	bank_from_connection: "A synced account's bank comes from its connection.",
 	synced_account_removal: 'To remove a synced account, remove its bank connection.',
 	join_unavailable: 'These accounts can no longer be joined. Reload and try again.',
-	bank_sync_unavailable: "Bank sync isn't available. Import a statement file instead.",
-	bank_unavailable: 'The selected bank is not available.',
+	bank_sync_unavailable: "Bank sync isn't available. Add a statement instead.",
+	bank_unavailable: "Can't connect to this bank right now. Add a statement instead.",
 	browser_details_needed:
 		'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.',
 	connection_not_authorized: "This bank connection isn't active. Reconnect the bank.",
 	bank_access_missing: 'Wisp has no access to this bank. Reconnect the bank.',
 	bank_access_ended: "Wisp's access to this bank has ended. Reconnect the bank.",
-	sync_running: 'A bank sync is already running.',
+	sync_running: 'This bank is syncing right now.',
 	connection_changed: 'The bank connection changed during the sync. Try again.',
 	sync_failed: "Couldn't sync this bank.",
 	wisp_busy: 'Wisp is busy right now. Try again in a moment.',
@@ -437,7 +437,7 @@ export const bankAccountJoinRequestSchema = z.object({
 	keepApart: bankAccountJoinPairs,
 }) satisfies z.ZodType<BankAccountJoinRequest>;
 
-export const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this account for good.';
+export const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to delete this account.';
 
 export const bankAccountRemoveRequestSchema = z.object({
 	confirmation: z.literal('DELETE', {error: BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED}),

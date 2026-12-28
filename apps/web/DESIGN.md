@@ -35,7 +35,7 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Space and shape
 
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
-- A pinned part covers all that passes under it, also past its sides (`pinned-paper`). Two pinned parts overlap: touching ones show a gap at fractional sizes. The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
+- A pinned part covers all that passes under it, also past its sides (`pinned-paper`). Pinned parts overlap by a pixel, also with the lid (`pinned-first`): touching ones show gaps at fractional sizes. The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
 - Phone content fades under pinned parts and the dock, without blur.
 - A phone title's controls share its line or drop together.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
@@ -46,7 +46,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and reads; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
 - A row's second action joins it without a gap (`JoinedRow`), tinted by itself.
-- Colour circles reach both edges of their room, evenly apart.
+- Colour circles reach both edges, evenly apart.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
 
 ## Finding your way
@@ -83,20 +83,20 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot it has the same room below as beside it.
-- Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them, but never over the next word. An unusable one keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
-- A control has one place on a screen; its choice may show as a chip that opens it.
+- Light actions (Clear) are coloured text in line with the text around them: the press area reaches past them, never over the next word. An unusable one keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
+- A control has one place; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Tags and a note have none. Facts are plain ink.
 
 ## Marks
 
-A round mark starts a row and only decorates.
+A round mark only decorates.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter. Payments outside Wisp have none.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, ringed so a white one has an edge. Otherwise the circle is solid in the category's colour, light in the dark theme, to weigh as much as a logo. A payment has its category's icon on it, a merchant the first letter or digit of its name, in its main category's colour. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
 - **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
 - **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). Without room for names, an icon in the first tag's colour stands for them, with their number from two on.
-- **An account** has its bank's logo, or the bank's initials.
+- **An account** has its bank's logo, or its initials; under its bank's heading, its type's icon.
 
 ## Transactions
 

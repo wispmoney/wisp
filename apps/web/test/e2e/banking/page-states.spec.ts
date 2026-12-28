@@ -127,6 +127,22 @@ test.describe('What a page says before it has data', () => {
       await expect(main.getByText(/transactions arrive/)).toHaveCount(0);
     });
 
+  test('on a phone, the arrow on Accounts goes back to the Home whose message opened it', async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 800});
+    await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Account'}]});
+    await transformBankConnections(page, (all) => all.map(notSynced('FAILED')));
+    const main = page.getByRole('main');
+    await page.goto('/');
+    await main.getByRole('link', {name: 'Open Accounts'}).click();
+    await page.getByRole('link', {name: 'Back to Home'}).click();
+    await expect(main.getByRole('link', {name: 'Open Accounts'})).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
+
   for (const {path, name, figures, beside} of [
     {
       path: '/',

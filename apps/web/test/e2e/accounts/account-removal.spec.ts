@@ -18,6 +18,7 @@ import {
   expectTheme,
   layoutShifts,
   storeTheme,
+  wheelIntoView,
 } from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
@@ -32,7 +33,7 @@ import {countAfterToasts, swipeToastAway, toasts} from '../../utils/toasts';
 const BANK = 'Example Bank';
 const SYNC_IN_PROGRESS_REMOVAL =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
-const REMOVAL_FAILED = "Couldn't remove the bank connection. Try again in a moment.";
+const REMOVAL_FAILED = "Couldn't delete the bank connection. Try again in a moment.";
 
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
@@ -150,14 +151,14 @@ test.describe('removing a bank connection', () => {
     await chooseDeleteEverything(page);
     await expect(
       accounts.removal.getByText(
-        "Permanently deletes the 2 accounts and their transactions. This can't be undone.",
+        "Deletes the 2 accounts and their transactions. This can't be undone.",
       ),
     ).toBeVisible();
-    await expect(accounts.confirmRemoval).toHaveText('Delete permanently');
+    await expect(accounts.confirmRemoval).toHaveText('Delete everything');
     await expect(accounts.confirmRemoval).toBeEnabled();
     await accounts.confirmRemoval.click();
 
-    await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+    await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
     expect(removals).toEqual([{confirmation: 'DELETE'}]);
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(accounts.panel).toHaveCount(0);
@@ -189,7 +190,7 @@ test.describe('removing a bank connection', () => {
     expect(removals).toEqual([{keepAccounts: true}]);
     await expect(page).toHaveURL(/\/accounts\?accountId=/);
     await expect(accounts.property('Status')).toContainText('Imported');
-    await expect(accounts.panel.getByRole('button', {name: 'Remove account'})).toBeVisible();
+    await expect(accounts.panel.getByRole('button', {name: 'Delete account'})).toBeVisible();
     await expect(
       accounts.bank(BANK).getByRole('button', {name: /^Example Checking/}),
     ).toBeVisible();
@@ -223,7 +224,7 @@ test.describe('removing a bank connection', () => {
       await chooseDeleteEverything(page);
     };
     await chooseDeleteEverything(page);
-    const confirm = accounts.removal.getByRole('button', {name: 'Delete permanently'});
+    const confirm = accounts.removal.getByRole('button', {name: 'Delete everything'});
     const failed = page.getByText(REMOVAL_FAILED);
     await confirm.click();
     await expect(accounts.removal.getByRole('alert')).toHaveText(REMOVAL_FAILED);
@@ -245,9 +246,9 @@ test.describe('removing a bank connection', () => {
     } finally {
       releaseThird();
     }
-    const failedToast = toasts(page).filter({hasText: "Couldn't remove the bank connection"});
+    const failedToast = toasts(page).filter({hasText: "Couldn't delete the bank connection"});
     await expect(failedToast).toHaveText(
-      "Couldn't remove the bank connectionTry again in a moment.",
+      "Couldn't delete the bank connectionTry again in a moment.",
     );
     expect(await countAfterToasts(page, failedToast)).toBe(1);
 
@@ -271,7 +272,7 @@ test.describe('removing a bank connection', () => {
     await reopen();
     await expect(accounts.removal.getByRole('alert')).toHaveCount(0);
     await confirm.click();
-    await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+    await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
     await expect(accounts.removal).toBeHidden();
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(accounts.accounts).toHaveCount(0);
@@ -327,7 +328,7 @@ test.describe('removing a bank connection', () => {
         method: 'PATCH',
         times: 1,
       });
-      await page.goto(`/accounts/${bankAccounts[0].id}`);
+      await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
       const {panel, hideSwitch} = accountsPage(page);
       await animationsSettled(panel);
       await hideSwitch.tap();
@@ -345,7 +346,7 @@ test.describe('removing a bank connection', () => {
     }) => {
       const {bankAccounts} = await bankData({bankName: BANK, accounts: [checking]});
       await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {method: 'PATCH'});
-      await page.goto(`/accounts/${bankAccounts[0].id}`);
+      await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
       const {panel, hideSwitch} = accountsPage(page);
       await animationsSettled(panel);
       await hideSwitch.tap();
@@ -365,7 +366,7 @@ test.describe('removing a bank connection', () => {
       });
       const accountId = bankAccounts[0].id;
       await storeTheme(page, 'light');
-      await page.goto(`/accounts/${accountId}`);
+      await page.goto(`/accounts?accountId=${accountId}`);
       await expectTheme(page, 'light');
       await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${accountId}$`));
       const accounts = accountsPage(page);
@@ -424,7 +425,7 @@ test('renames an account in its panel after a failed save, with Saving… and Sa
 
   await accounts.account('Example Savings').click();
   const {panel} = accounts;
-  await expect(panel.getByRole('button', {name: 'Remove account'})).toHaveCount(0);
+  await expect(panel.getByRole('button', {name: 'Delete account'})).toHaveCount(0);
   const field = panel.getByRole('textbox', {name: 'Name'});
   await expect(field).toHaveValue('Example Savings');
   const nameRow = accounts.property('Name');
@@ -435,8 +436,8 @@ test('renames an account in its panel after a failed save, with Saving… and Sa
   await expect(page.getByText("Couldn't rename the account. Try again.")).toBeVisible();
   await expect(field).toHaveValue('  Holiday savings ');
   await animationsSettled(panel);
-  const before = await nameRow.boundingBox();
   await field.focus();
+  const before = await nameRow.boundingBox();
   const releaseSave = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
     method: 'PATCH',
   });
@@ -459,7 +460,7 @@ test('renames an account in its panel after a failed save, with Saving… and Sa
   ] satisfies UpdateBankAccountRequest[]);
 });
 
-test('hides an account from its panel with the total dropping, and shows it again from Show hidden', async ({
+test('hides an account from its panel with the total dropping, lists it under Hidden accounts, and shows it again', async ({
   page,
   bankData,
 }) => {
@@ -479,21 +480,75 @@ test('hides an account from its panel with the total dropping, and shows it agai
   await expect(accounts.hideSwitch).toBeChecked();
   expect(updates).toEqual([{isHidden: true}] satisfies UpdateBankAccountRequest[]);
   await expect(accounts.totalFigure).toHaveText('€1,234.56');
-  await expect(accounts.account('Holiday savings')).toHaveCount(0);
+  await expect(accounts.hiddenList.getByRole('button', {name: /^Holiday savings/})).toBeVisible();
+  await expect(accounts.account('Holiday savings')).toHaveCount(1);
 
-  await page.keyboard.press('Escape');
-  await expect(panel).toHaveCount(0);
-  await accounts.showHidden.click();
-  const hiddenRow = accounts.account('Holiday savings');
-  await expect(hiddenRow).toContainText('Holiday savingsHidden');
-  await hiddenRow.click();
-  await expect(page).toHaveURL(/\/accounts\?accountId=/);
   await accounts.hideSwitch.click();
   await expect(accounts.hideSwitch).not.toBeChecked();
-  await expect(hiddenRow).not.toContainText('Hidden');
-  await expect(accounts.showHidden).toHaveCount(0);
+  await expect(accounts.hiddenAccounts).toHaveCount(0);
   await expect(accounts.totalFigure).toHaveText('€1,335.00');
   expect(updates[updates.length - 1]).toEqual({isHidden: false});
+});
+
+test('a hidden account opens under Hidden accounts, and closing it focuses its row, or the list it is in once that is folded', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({
+    bankName: BANK,
+    accounts: [checking, {...savings, hidden: true}],
+  });
+  await page.goto(`/accounts?accountId=${bankAccounts[1].id}`);
+  const accounts = accountsPage(page);
+  const {panel} = accounts;
+  const hiddenRow = accounts.hiddenList.getByRole('button', {name: /^Example Savings/});
+  await expect(panel.getByRole('heading', {name: 'Example Savings'})).toBeVisible();
+  await expect(hiddenRow).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(hiddenRow).toBeFocused();
+
+  await hiddenRow.click();
+  await expect(page).toHaveURL(/\/accounts\?accountId=/);
+  await accounts.hiddenAccounts.click();
+  await expect(hiddenRow).toHaveCount(0);
+  await accounts.closePanel.click();
+  await expect(panel).toHaveCount(0);
+  await expect(accounts.hiddenAccounts).toBeFocused();
+});
+
+test('closing an account that was hidden from its details focuses the row now in its old place without moving the page, and after Forward the folded list it is in', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 600});
+  const names = Array.from(
+    {length: 12},
+    (_, index) => `Example ${String.fromCharCode(65 + index)}`,
+  );
+  await bankData({bankName: BANK, accounts: names.map((name) => ({...checking, name}))});
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  await wheelIntoView(page, accounts.account(names[0]));
+  await accounts.account(names[0]).click();
+  await accounts.hideSwitch.click();
+  await expect(accounts.hiddenList.getByRole('listitem')).toHaveCount(1);
+  const next = accounts.account(names[1]);
+  await animationsSettled(accounts.main);
+  const {y} = await boxOf(next);
+  await accounts.closePanel.click();
+  await expect(accounts.panel).toHaveCount(0);
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport({ratio: 1});
+  expect(Math.abs((await boxOf(next)).y - y)).toBeLessThan(1);
+
+  await page.goForward();
+  await expect(accounts.panel.getByRole('heading', {name: names[0]})).toBeVisible();
+  await expect(accounts.hiddenList).toBeVisible();
+  await accounts.hiddenAccounts.click();
+  await expect(accounts.hiddenList).toHaveCount(0);
+  await accounts.closePanel.click();
+  await expect(accounts.hiddenAccounts).toBeFocused();
 });
 
 test('removes an imported-files account after a plain confirmation of what goes, or hides it instead', async ({
@@ -538,8 +593,8 @@ test('removes an imported-files account after a plain confirmation of what goes,
   const accounts = accountsPage(page);
   await expect(accounts.accounts).toHaveCount(2);
   await accounts.account('Example Card').click();
-  await accounts.panel.getByRole('button', {name: 'Remove account'}).click();
-  const dialog = page.getByRole('dialog', {name: 'Remove Example Card?'});
+  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
+  const dialog = page.getByRole('dialog', {name: 'Delete Example Card?'});
   await expect(dialog.getByRole('term')).toHaveText(['The account', 'Transactions', 'Imports']);
   await expect(dialog.getByRole('definition')).toHaveText(['Example Card', '3', '1']);
   await expect(dialog).toContainText("This can't be undone.");
@@ -549,14 +604,14 @@ test('removes an imported-files account after a plain confirmation of what goes,
   expect(updates).toEqual([{isHidden: true}]);
   expect(removals).toEqual([]);
 
-  await accounts.panel.getByRole('button', {name: 'Remove account'}).click();
+  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
   await expect(dialog.getByRole('button', {name: 'Hide it instead'})).toBeDisabled();
-  await dialog.getByRole('button', {name: 'Remove account'}).click();
-  await expect(dialog.getByRole('alert')).toContainText("Couldn't remove Example Card");
+  await dialog.getByRole('button', {name: 'Delete account'}).click();
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't delete Example Card");
   await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${cardId}$`));
-  await dialog.getByRole('button', {name: 'Remove account'}).click();
+  await dialog.getByRole('button', {name: 'Delete account'}).click();
 
-  await expect(page.getByText('Example Card removed with its 3 transactions')).toBeVisible();
+  await expect(page.getByText('Example Card deleted with its 3 transactions')).toBeVisible();
   expect(removals).toEqual([{confirmation: 'DELETE'}, {confirmation: 'DELETE'}]);
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(accounts.panel).toHaveCount(0);

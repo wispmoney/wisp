@@ -496,10 +496,8 @@ test('names the rows a total leaves out without an amount in the reporting curre
   const allDates = 'In this view Spending €370.00 Income €0.00 Left over -€370.00 40 transactions';
   await expect
     .poll(() => visibleText(list.totals))
-    .toBe(`${allDates} · 3 transactions aren't included in EUR totals`);
-  await expect(list.missingAmounts).toHaveAccessibleName(
-    "3 transactions aren't included in EUR totals",
-  );
+    .toBe(`${allDates} · 3 transactions aren't in EUR totals`);
+  await expect(list.missingAmounts).toHaveAccessibleName("3 transactions aren't in EUR totals");
 
   const release = await holdRequests(page, TOTALS);
   try {
@@ -519,7 +517,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => visibleText(list.totals))
     .toBe(
-      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't included in EUR totals",
+      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't in EUR totals",
     );
   expect(requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-01');
   expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-10');
@@ -558,9 +556,7 @@ test('the note on the rows a total leaves out lists them under the other filters
   await expect(list.missingAmounts).toHaveCount(0);
   await filterChip(page, 'Not in EUR totals').click();
   await expect(page).not.toHaveURL(/baseAmount/);
-  await expect(list.totalsCount).toHaveText(
-    "2 transactions · 1 transaction isn't included in EUR totals",
-  );
+  await expect(list.totalsCount).toHaveText("2 transactions · 1 transaction isn't in EUR totals");
 });
 
 test('a later page that fails keeps the loaded rows and offers Try again at the end, which loads that page with no row twice or missed', async ({

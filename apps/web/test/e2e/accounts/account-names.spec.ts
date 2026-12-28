@@ -137,7 +137,7 @@ test('an account keeps that name on Accounts, its panel, the question before rem
   await expect(accounts.account(names.synced)).toHaveText(/^Example Bank · A\. Example ?Card/);
   await row.click();
   await expect(accounts.panel.getByText(names.savings, {exact: true})).toBeVisible();
-  await accounts.panel.getByRole('button', {name: 'Remove account'}).click();
+  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
   await expect(accounts.removal).toContainText(names.savings);
 
   await page.goto('/settings/notifications');

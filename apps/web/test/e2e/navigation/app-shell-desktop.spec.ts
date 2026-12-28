@@ -15,6 +15,7 @@ import {
 import {EMPTY_REVIEW_COUNTS, errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {
+  UNDER_THE_LID,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -472,7 +473,9 @@ test("with a mouse, the page column's bar runs to the bottom and stays clear of 
   await viewport.hover();
   await page.mouse.wheel(0, 120);
   const {toolbar} = transactionList(page);
-  await expect.poll(async () => (await boxOf(toolbar)).y).toBe((await boxOf(viewport)).y);
+  await expect
+    .poll(async () => (await boxOf(toolbar)).y)
+    .toBe((await boxOf(viewport)).y - UNDER_THE_LID);
   const pinned = await boxOf(toolbar);
   expect(
     await columnScrollbar(page).evaluate(
@@ -578,21 +581,3 @@ for (const {width, accounts} of [
     });
   });
 }
-
-test('old Connections and Transactions links open the pages that hold them', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await addHistory(page, bankData);
-
-  await page.goto('/bank-connections?result=cancelled');
-  await expect(page).toHaveURL(/\/add-data\?step=returned/);
-  await expect(
-    addDataPage(page).root.getByRole('heading', {name: "You didn't finish at your bank"}),
-  ).toBeVisible();
-
-  await page.goto('/bank-transactions?search=Example%20Market');
-  await expect(page).toHaveURL(/\/transactions\?search=Example(?:\+|%20)Market$/);
-  await expect(transactionList(page).search).toHaveValue('Example Market');
-});

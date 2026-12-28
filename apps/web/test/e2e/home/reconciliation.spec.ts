@@ -175,7 +175,7 @@ test('a category’s total in a month matches its transactions in Transactions',
   const list = transactionList(page);
   await expect(list.rows).toHaveCount(3);
   await expect(list.summary).toContainText('3 transactions · Spent €50.00');
-  await expect(list.missingAmounts).toHaveText("1 transaction isn't included in EUR totals");
+  await expect(list.missingAmounts).toHaveText("1 transaction isn't in EUR totals");
 });
 
 test('an income source in a month matches its transactions in Transactions', async ({page}) => {

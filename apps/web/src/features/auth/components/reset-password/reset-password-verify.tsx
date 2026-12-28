@@ -53,11 +53,11 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
   if (isSuccess)
     return (
       <AccessPage
-        title='Password reset successful'
-        intro='Every device was logged out, and your access tokens no longer work. Log in with your new password.'
+        title='Your password was changed'
+        intro='Every device was logged out, and your access tokens stopped working.'
       >
         <ButtonLink to='/login' data-testid='return-to-login-link'>
-          Go to log in
+          Log in
         </ButtonLink>
       </AccessPage>
     );
@@ -115,7 +115,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
       </StepForm>
       <StepLinks>
         <TextLink to='/login' data-testid='return-to-login-link'>
-          Return to log in
+          Log in
         </TextLink>
       </StepLinks>
     </AccessPage>

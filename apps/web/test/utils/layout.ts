@@ -331,6 +331,8 @@ export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }
 
+export const UNDER_THE_LID = 1;
+
 export const contentBox = (page: Page) =>
   pageScroller(page).evaluate((card) => {
     const top = card.getBoundingClientRect().top + card.clientTop;

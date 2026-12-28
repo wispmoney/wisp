@@ -315,7 +315,11 @@ function drawFree({
       {leading}
       <span className='min-w-0 flex-1'>
         <span
-          className={cn('line-clamp-3 text-pretty wrap-anywhere', attention && 'text-attention')}
+          className={cn(
+            look === 'place' ? 'block' : 'line-clamp-3',
+            'text-pretty wrap-anywhere',
+            attention && 'text-attention',
+          )}
         >
           {title}
         </span>

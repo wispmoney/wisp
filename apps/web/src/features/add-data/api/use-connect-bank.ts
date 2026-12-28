@@ -35,9 +35,9 @@ export function useConnectBank() {
       );
     } catch (error) {
       if (wasToasted(error) || reportedAsOfflineOrRateLimit(error)) return;
-      notice.failure(CONNECT_START_FAILED_TOAST.title, {
-        description: CONNECT_START_FAILED_TOAST.description,
-        id: 'bank-connection-start-failed',
+      notice.failure("Couldn't reconnect the bank", {
+        description: 'Try again in a moment.',
+        id: 'bank-reconnection-start-failed',
       });
     }
   };

@@ -5,7 +5,7 @@ export function SecureConnectionRequired() {
     <main>
       <FullPageMessage
         title='Wisp needs a secure connection'
-        detail="On this connection, this browser can't log out all your Wisp tabs at once. Open Wisp over HTTPS."
+        detail="This address isn't secure. Open Wisp with an address that starts with https://."
       />
     </main>
   );

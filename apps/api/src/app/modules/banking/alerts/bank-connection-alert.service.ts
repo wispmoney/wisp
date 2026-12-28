@@ -212,5 +212,5 @@ function describeSyncProblem(connection: BankConnection): {reason: string; nextS
 	if (connection.syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED) {
 		return {reason: `${connection.aspspName} is limiting how often Wisp can fetch data.`, nextStep};
 	}
-	return {reason: 'Recent syncs failed.', nextStep};
+	return {reason: "Recent syncs didn't work.", nextStep};
 }
