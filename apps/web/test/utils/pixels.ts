@@ -32,6 +32,7 @@ export async function underlineOf(link: Locator) {
   await link.hover();
   const lines = await link.evaluate((element) => {
     element.style.webkitTextFillColor = 'transparent';
+    element.style.textDecorationColor = getComputedStyle(element).color;
     element.style.textDecorationSkipInk = 'none';
     for (const icon of element.querySelectorAll('svg')) icon.style.opacity = '0';
     const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);

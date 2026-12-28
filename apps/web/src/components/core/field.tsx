@@ -462,25 +462,48 @@ type SearchFieldProps = InputProps & {
   input?: ReactElement<ComponentProps<'input'>>;
   onClear?: () => void;
   fromRow?: boolean;
+  shortHint?: string;
 };
 
 export function SearchField({
   label,
+  shortHint,
   input = <input />,
   onClear,
   fromRow = false,
   ...props
 }: SearchFieldProps) {
+  const wholeHint = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(true);
+  useMeasured(
+    wholeHint,
+    shortHint === undefined ? null : label,
+    (hint) => [hint.parentElement!],
+    (hint, [room]) => setFits(widthOf(hint) <= widthOf(room)),
+  );
+  const field = cloneElement(input, {
+    type: 'search',
+    'aria-label': label,
+    placeholder: fits ? label : shortHint,
+    className: cn(FIELD_INPUT, onClear && '[&::-webkit-search-cancel-button]:appearance-none'),
+    ...props,
+  });
   return (
     <label data-field className={cn(FIELD_BOX, fromRow && 'from-row')}>
       <Search aria-hidden />
-      {cloneElement(input, {
-        type: 'search',
-        'aria-label': label,
-        placeholder: label,
-        className: cn(FIELD_INPUT, onClear && '[&::-webkit-search-cancel-button]:appearance-none'),
-        ...props,
-      })}
+      {shortHint === undefined ? (
+        field
+      ) : (
+        <span className='relative flex min-w-0 flex-1'>
+          {field}
+          <span
+            ref={wholeHint}
+            aria-hidden
+            data-label={label}
+            className='invisible absolute text-field whitespace-nowrap after:content-[attr(data-label)]'
+          />
+        </span>
+      )}
       {onClear && (
         <span className='-mr-2 flex shrink-0'>
           <IconButton variant='field' label='Clear search' icon={<X />} onClick={onClear} />

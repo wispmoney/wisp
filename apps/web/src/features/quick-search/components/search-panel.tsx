@@ -125,7 +125,7 @@ export function SearchPanel({
           <SearchField
             ref={field}
             label={FIELD}
-            placeholder={FIELD}
+            shortHint='Search'
             value={text}
             maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
             autoComplete='off'

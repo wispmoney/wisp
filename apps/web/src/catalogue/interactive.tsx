@@ -1578,6 +1578,11 @@ function FieldStates() {
           <SearchField label='Search transactions' placeholder='Search transactions' />
         </div>
       </Specimen>
+      <Specimen state='Search, its words too long for the field'>
+        <div data-sample='search-short-hint' className='w-48'>
+          <SearchField label='Search pages, merchants and transactions' shortHint='Search' />
+        </div>
+      </Specimen>
       <Specimen state='Search, focus'>
         <div data-sample='search-focus'>
           <SearchField label='Search transactions' data-force='focus' />

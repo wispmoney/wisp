@@ -3544,6 +3544,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 14.4, paddingTop: 16},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'search-short-hint', part: 'input', both: {width: 140}},
     {
       sample: 'search-focus',
       part: 'label',
