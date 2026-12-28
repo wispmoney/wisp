@@ -97,11 +97,21 @@ export function DeltaRoom({
   ];
   return (
     <HoldRoom
-      room={widest.map((one, i) => (
-        <div key={i} className={DELTA}>
-          <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
-        </div>
-      ))}
+      room={[
+        ...widest.map((one, i) => (
+          <div key={i} className={DELTA}>
+            <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
+          </div>
+        )),
+        ...distinctRuns([
+          ...missingRooms.flat(),
+          ...room.flatMap((of) => of.scope.missingDays),
+        ]).map(([key, run]) => (
+          <div key={key} className={DELTA}>
+            <MissingDays days={[run]} names={names} />
+          </div>
+        )),
+      ]}
     >
       <p {...data} className={DELTA}>
         {children}
@@ -147,6 +157,10 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
     </DeltaRoom>
   );
 }
+
+const distinctRuns = (runs: MissingRuns) => [
+  ...new Map(runs.map((run) => [Object.values(run).join(' '), run])),
+];
 
 const distinct = (accounts: AccountStarts) => [
   ...new Map(accounts.map((account) => [account.bankAccountId, account])).values(),
