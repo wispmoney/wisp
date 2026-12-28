@@ -344,7 +344,14 @@ function drawFree({
     </>
   );
   const amount = value !== undefined && (
-    <span data-value className={cn(VALUE, incoming ? 'text-positive' : 'text-ink')}>
+    <span
+      data-value
+      className={cn(
+        VALUE,
+        'wrap-anywhere whitespace-normal',
+        incoming ? 'text-positive' : 'text-ink',
+      )}
+    >
       {value}
     </span>
   );
