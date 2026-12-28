@@ -3,7 +3,7 @@ import {OTHER_BANK_ID} from '@wisp/contracts';
 import {addDataReminderEmail} from '../src/app/modules/add-data-reminder/add-data-reminder-email';
 import {computerLinkEmail} from '../src/app/modules/computer-link/computer-link-email';
 
-type EmailSample = {typical: object; long: object};
+type EmailSample = {typical: object; long: object; bare?: object};
 
 const APP = 'https://app.example.test';
 const RESET_TOKEN = '3f2b8c1e-7a54-4d0b-9c66-1e8f0a5d2b47';
@@ -101,8 +101,13 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 	'add-data-reminder': {
 		typical: addDataReminderEmail('rabobank', APP),
 		long: addDataReminderEmail('volksbanken-raiffeisenbanken', APP),
+		bare: addDataReminderEmail(null, APP),
 	},
-	'computer-link': {typical: computerLinkEmail('rabobank', APP), long: computerLinkEmail(OTHER_BANK_ID, APP)},
+	'computer-link': {
+		typical: computerLinkEmail('rabobank', APP),
+		long: computerLinkEmail('volksbanken-raiffeisenbanken', APP),
+		bare: computerLinkEmail(OTHER_BANK_ID, APP),
+	},
 	'import-reminder': {
 		typical: importReminder('Example Savings', 18),
 		long: importReminder(

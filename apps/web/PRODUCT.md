@@ -55,7 +55,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Trends.** Spending, Income, Left over and Balance share one period, accounts, comparison and day. Spending splits by category, merchant or tag. A category's page adds its months, merchants and transactions. A tag's share is of all spending, because a transaction can carry several.
 
-**Upcoming.** Expected bills and income, one kind at a time. The total covers the next 30 days, so it means the same on any day of the month; late payments and ones the bank has no data for yet stand in the list with their amounts but don't count in it. It is the page's only total of what is to come; what was paid this month closes the list. Something late in the other kind shows as an icon on its tab. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank. A bill the person says they cancelled ends at once instead: it is no longer expected or late, and what was paid stays counted. A payment after that is a warning at the top of the list, and the person says whether the bill goes on.
+**Upcoming.** Expected bills and income. The calendar shows both kinds, the total one. The total covers the next 30 days, so it means the same on any day of the month; late payments and ones the bank has no data for yet stand in the list with their amounts but don't count in it. It is the page's only total of what is to come; what was paid this month closes the list. Something late in the other kind shows as an icon on its tab. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank. A bill the person says they cancelled ends at once instead: it is no longer expected or late, and what was paid stays counted. A payment after that is a warning at the top of the list, and the person says whether the bill goes on.
 
 **Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Removing an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. Only the API can undo a join, for an hour, if nothing changed since.
 
@@ -84,7 +84,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 ## Messages Wisp sends
 
-Only for something the person must act on. Email and push cover reconnecting a bank and a sync that stopped. Email also covers import reminders and one link or reminder to add data, on request. No spending, balance, budget or digest alerts.
+Only for something the person must act on. Email and push cover reconnecting a bank and a sync that stopped. Email also covers import reminders and, on request, links to add data. No spending, balance, budget or digest alerts.
 
 ## Brand and claims
 

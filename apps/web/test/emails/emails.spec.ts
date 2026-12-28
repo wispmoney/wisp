@@ -3,9 +3,8 @@ import {caniemail} from 'caniemail';
 import {HtmlValidate} from 'html-validate';
 
 import {expectAccessible} from '../utils/accessibility';
-import {type Sample, templates, test} from './rendered-emails';
+import {templates, test} from './rendered-emails';
 
-const SAMPLES: Sample[] = ['typical', 'long'];
 const WIDTHS = {phone: 320, desktop: 1280};
 const THEMES = ['light', 'dark', 'outlook dark'] as const;
 const MIN_BUTTON_HEIGHT = 44;
@@ -75,9 +74,13 @@ const brightness = (element: Locator, property: 'color' | 'backgroundColor') =>
   }, property);
 
 for (const template of templates) {
-  test(`${template} is readable and fits at every width and theme`, async ({page, openEmail}) => {
+  test(`${template} is readable and fits at every width and theme`, async ({
+    page,
+    emails,
+    openEmail,
+  }) => {
     const logo = page.getByRole('img', {name: 'Wisp', exact: true});
-    for (const sample of SAMPLES) {
+    for (const sample of emails.samples(template)) {
       await openEmail(template, sample);
       await expect(logo).toBeVisible();
       await expect(page.getByRole('heading', {level: 1})).toBeVisible();
@@ -106,7 +109,7 @@ for (const template of templates) {
   });
 
   test(`${template} is valid HTML that mail apps show in full`, async ({emails}) => {
-    for (const sample of SAMPLES) {
+    for (const sample of emails.samples(template)) {
       const html = emails.html(template, sample);
 
       const report = await htmlValidate.validateString(html);
@@ -163,11 +166,12 @@ const WIDER_SERIF = 1.2;
 
 test('no title cuts a word or leaves one alone on a line where two fit', async ({
   page,
+  emails,
   openEmail,
 }) => {
   const bad: string[] = [];
   for (const template of templates)
-    for (const sample of SAMPLES)
+    for (const sample of emails.samples(template))
       for (const width of TITLE_WIDTHS) {
         await page.setViewportSize({width, height: 900});
         await openEmail(template, sample);

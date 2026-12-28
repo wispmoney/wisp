@@ -10,8 +10,8 @@ import {useWritesTo} from '@/utils/unconfirmed-write';
 type SetupChange = Pick<AccountUpdateRequest, 'setupDone' | 'statementBankId'>;
 
 const NOT_SAVED = {
-  skip: "Couldn't save this. You can skip again in Add data.",
-  bank: "Couldn't save your bank. You can choose it again in Add data.",
+  skip: "Couldn't save this. You may see that page again.",
+  bank: "Couldn't save your bank. Go back to choose it again.",
 };
 
 export function useSaveSetup() {

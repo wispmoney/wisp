@@ -101,14 +101,23 @@ test.describe('an open setup', () => {
     freshAccount,
   }) => {
     await page.goto('/add-data');
-    const {importStatements, close, root} = addDataPage(page);
+    const {importStatements, close, back, root} = addDataPage(page);
     await importStatements.click();
-    await root.getByRole('combobox', {name: 'Search all banks'}).fill('rabobank');
+    const search = root.getByRole('combobox', {name: 'Search all banks'});
+    const rabobank = root.getByRole('option', {name: 'Rabobank'});
+    await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
+    await search.fill('rabobank');
+    await rabobank.click();
+    await expect(
+      page.getByText("Couldn't save your bank. Go back to choose it again."),
+    ).toBeVisible();
+    await back.click();
+    await search.fill('rabobank');
     const saved = page.waitForResponse(
       (response) =>
         response.url().endsWith('/accounts/me') && response.request().method() === 'PATCH',
     );
-    await root.getByRole('option', {name: 'Rabobank'}).click();
+    await rabobank.click();
     expect((await saved).status()).toBe(200);
     await close.click();
     await home(page).arrived();
@@ -139,6 +148,22 @@ test.describe('an open setup', () => {
         imports();
       }
       await expect(there.importStatements).toBeVisible();
+
+      const list = `${API_URL}/bank-imports`;
+      const lost = await loseConnection(phone, list);
+      await phone.goto('/add-data');
+      const {y: connectStands} = await boxOf(there.connect);
+      const listFailed = there.root
+        .getByRole('alert')
+        .filter({hasText: "Couldn't load your imports"});
+      await expect(async () => {
+        await phone.clock.fastForward(5000);
+        await expect(listFailed).toBeVisible({timeout: 200});
+      }).toPass();
+      await expect(goesOn).toBeDisabled();
+      expect((await boxOf(there.connect)).y).toBeCloseTo(connectStands, 0);
+      await lost.dispose();
+      await there.root.getByRole('button', {name: 'Try again'}).click();
       await goesOn.click();
       await expect(there.heading('Get your file from Rabobank')).toBeVisible();
       await there.close.click();
@@ -158,7 +183,7 @@ test.describe('an open setup', () => {
     const reminder = page.getByRole('button', {name: 'Remind me in 3 days'});
     const undo = page.getByRole('button', {name: 'Undo', exact: true});
     const {skip, setup, start} = addDataPage(page);
-    const failed = page.getByText("Couldn't save this. You can skip again in Add data.");
+    const failed = page.getByText("Couldn't save this. You may see that page again.");
     await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
     await skip.click();
     await home(page).arrived();

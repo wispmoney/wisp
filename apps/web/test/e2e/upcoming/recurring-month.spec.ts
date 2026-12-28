@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {expect, settingsDialog, test} from '../../fixtures';
@@ -99,7 +99,7 @@ for (const viewport of [
       await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
       await expect(doneThisMonth(page)).toHaveText('Paid in October€29.99');
       await expect(calendarDay(page, '2026-10-12')).toHaveAccessibleName(
-        'Monday 12 October, 1 payment, €77.00, late',
+        'Monday 12 October, 1 bill, about €77, late',
       );
       await expect(calendarDay(page, '2026-10-15')).toHaveAccessibleName(
         'Today, Thursday 15 October, no payments',
@@ -107,10 +107,10 @@ for (const viewport of [
       await expect(calendarDay(page, '2026-10-15')).toBeDisabled();
       await expect(calendar(page).getByRole('button').last()).toHaveAttribute(
         'data-day',
-        '2026-11-15',
+        '2026-11-13',
       );
       for (const day of ['2026-10-14', '2026-11-14'])
-        await expect(calendarDay(page, day)).toHaveAccessibleName(/, not in the next 30 days$/);
+        await expect(calendarDay(page, day)).toHaveCount(0);
     });
 
     test('lists late payments first, then day by day, and folds the later and the paid ones', async ({
@@ -205,6 +205,8 @@ for (const viewport of [
       await page.goto('/upcoming');
       await expect(calendarDay(page, '2026-10-20')).toBeEnabled();
       await calendarDay(page, '2026-10-20').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(calendarDay(page, '2026-10-25')).toBeFocused();
       await page.keyboard.press('ArrowRight');
       await expect(calendarDay(page, '2026-11-03')).toBeFocused();
       await page.keyboard.press('ArrowUp');
@@ -379,21 +381,89 @@ for (const viewport of [
   });
 }
 
-test('pointing at a day marks its payments, and pointing at a payment marks its day', async ({
+const lights = (group: Locator) =>
+  group.evaluate((element) => {
+    const probe = document.createElement('i');
+    probe.style.background = 'var(--color-day-lit)';
+    document.body.append(probe);
+    const lit = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const days = [...document.querySelectorAll<HTMLElement>('[data-day]')];
+    const rows = [...element.querySelectorAll('li > button')];
+    return {
+      days: days
+        .filter((day) => getComputedStyle(day).backgroundColor === lit)
+        .map((day) => day.dataset.day),
+      rows: rows.filter(
+        (row) => getComputedStyle(row, '::before').backgroundColor !== 'rgba(0, 0, 0, 0)',
+      ).length,
+    };
+  });
+
+test('a day tints itself and all its payments, and a payment only itself and its day, by the mouse or by keyboard focus, whichever moved last', async ({
   page,
+  bankData,
 }) => {
+  await bankData({
+    accounts: [
+      {
+        transactions: MONTHS.map((month) =>
+          payment(`${month}-03`, '-12.50', 'Example Pool', 'HEALTH'),
+        ),
+      },
+    ],
+  });
   await page.setViewportSize({width: 1280, height: 800});
   await page.goto('/upcoming');
-  const day = calendarDay(page, '2026-11-03');
-  const payment = row(section(page, 'Tuesday 3 November'), GYM);
-  await expect(payment).toBeVisible();
+  const DAY = '2026-11-03';
+  const day = calendarDay(page, DAY);
+  const group = section(page, 'Tuesday 3 November');
+  const gym = row(group, GYM);
+  const expectLit = (days: string[], rows: number) =>
+    expect.poll(() => lights(group)).toEqual({days, rows});
+  await expect(gym).toBeVisible();
   await day.hover();
-  await expect(payment.locator('[data-highlighted]')).toHaveCount(1);
-  await payment.hover();
-  await expect(day).toHaveAttribute('data-lit', 'true');
-  await expect(calendar(page).locator('[data-lit]')).toHaveCount(1);
+  await expectLit([DAY], 2);
+  await gym.hover();
+  await expectLit([DAY], 1);
   await page.getByRole('heading', {level: 1}).hover();
-  await expect(calendar(page).locator('[data-lit]')).toHaveCount(0);
+  await expectLit([], 0);
+
+  await day.hover();
+  await day.focus();
+  await page.keyboard.press('ArrowRight');
+  const other = page.locator('[data-day]:focus');
+  const next = (await other.getAttribute('data-day'))!;
+  expect(next).not.toBe(DAY);
+  await expectLit([next], 0);
+  await other.press('Enter');
+  await expect(calendarDay(page, next)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  await expectLit([next], 0);
+  const box = await boxOf(day);
+  await page.mouse.move(box.x + 6, box.y + 6);
+  await expectLit([DAY], 2);
+  await gym.hover();
+  await page.keyboard.press('ArrowLeft');
+  await expect(day).toBeFocused();
+  await expectLit([DAY], 2);
+  await page.keyboard.press('ArrowRight');
+  await expectLit([next], 0);
+
+  await day.click();
+  await expect(day).toHaveAttribute('aria-pressed', 'true');
+  await day.click();
+  await expect(day).toHaveAttribute('aria-pressed', 'false');
+  await expectLit([DAY], 2);
+
+  await page.keyboard.press('Enter');
+  await expect(day).toHaveAttribute('aria-pressed', 'true');
+  await group.getByRole('button', {name: 'All dates'}).press('Enter');
+  await expect(day).toHaveAttribute('aria-pressed', 'false');
+  await expect(day).toBeFocused();
+  await expectLit([DAY], 2);
+  await gym.getByRole('button').focus();
+  await expectLit([DAY], 1);
 });
 
 test('the calendar stands still while a payment opens beside it on a wide screen', async ({
