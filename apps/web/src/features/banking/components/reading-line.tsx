@@ -17,8 +17,8 @@ import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {ReadDay} from '../hooks/use-read-day';
-import {type ReadingDay, sampleDay} from '../utils/reading-days';
-import {ROOM_CENTS} from '../utils/spending-days';
+import {LONGEST_DAY} from '../utils/line-room';
+import type {ReadingDay} from '../utils/reading-days';
 import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
 
 export type LongestLink = {day: ReadingDay; only?: (day: ReadingDay) => string};
@@ -60,7 +60,6 @@ type ReadingLineProps = {
 
 const NO_ROOM: ReadingDay[] = [];
 const NO_TITLES: string[] = [];
-export const LONGEST_DAY: LongestLink[] = [{day: sampleDay('2025-09-28', {only: ROOM_CENTS})}];
 
 export function ReadingLine({
   name,

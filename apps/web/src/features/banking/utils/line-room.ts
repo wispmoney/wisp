@@ -1,8 +1,9 @@
 import {datedRangeLabel, dayLabel} from '@/utils/day-labels';
 
-import {LONGEST_DAY, type LineRoom} from '../components/reading-line';
+import type {LineRoom, LongestLink} from '../components/reading-line';
 import {type ReadingDay, sampleDay} from './reading-days';
 import type {Calendar} from './shown-period';
+import {ROOM_CENTS} from './spending-days';
 
 export const POINT_TABLES = {
   day: 'Day by day',
@@ -10,6 +11,7 @@ export const POINT_TABLES = {
   month: 'Month by month',
 } as const;
 
+export const LONGEST_DAY: LongestLink[] = [{day: sampleDay('2025-09-28', {only: ROOM_CENTS})}];
 const LONGEST_WEEK = sampleDay('2025-01-03', {from: '2024-12-28'});
 const LONGEST_MONTH_OVER_TWO = sampleDay('2025-01-27', {from: '2024-12-28', isRunning: true});
 const longestMonths = ({today, startDay}: Calendar) => {
