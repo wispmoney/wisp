@@ -1212,7 +1212,7 @@
 
 @utility pinned-height {
   max-height: calc(
-    var(--pinned-window, var(--spacing-below-chrome)) - var(--pinned-start, 0px) -
+    var(--pinned-window, var(--spacing-below-chrome)) - var(--pinned-above, 0px) -
       var(--pinned-end, var(--spacing-page-top))
   );
 }

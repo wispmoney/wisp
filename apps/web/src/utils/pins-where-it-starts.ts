@@ -9,14 +9,17 @@ export function pinsWhereItStarts(column: HTMLElement | null) {
     const contentTop = scroller
       ? scroller.getBoundingClientRect().top - scroller.scrollTop
       : -window.scrollY;
-    const fromTop = start.getBoundingClientRect().top - contentTop;
-    column.style.setProperty('--pinned-start', `${fromTop}px`);
+    const startsAt = `${start.getBoundingClientRect().top - contentTop}px`;
+    column.style.setProperty('--pinned-start', startsAt);
+    return startsAt;
   };
-  pin();
+  const fitsBelow = (startsAt: string) => column.style.setProperty('--pinned-above', startsAt);
+  fitsBelow(pin());
   let nextFrame = 0;
   const sizes = new ResizeObserver(() => {
+    const startsAt = pin();
     cancelAnimationFrame(nextFrame);
-    nextFrame = requestAnimationFrame(pin);
+    nextFrame = requestAnimationFrame(() => fitsBelow(startsAt));
   });
   sizes.observe(around);
   sizes.observe(around.parentElement!);
