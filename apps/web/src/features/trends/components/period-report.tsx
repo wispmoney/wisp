@@ -28,8 +28,9 @@ import {dayLabel} from '@/utils/day-labels';
 
 import type {useCategories} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
-import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
+import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
+import {currenciesOf, missingRateRooms} from '../utils/missing-rate-rooms';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
 import {BalanceReading} from './balance-reading';
@@ -123,19 +124,20 @@ export function PeriodReport({
   const isVisitInTime = useIsInTime('visit');
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});
-  const {coverage, pace, shown, hasNotes, reachable, isRoomKnown, ...notes} = useSpendingNotes({
-    today,
-    scope: choice,
-    periodEnd: period.end,
-    reading,
-    all,
-    isCurrencyKnown: reportingCurrencyKnown(reporting),
-    isAccepted: ({lastCoveredDay, baseCurrency}) =>
-      accepted({hasData: lastCoveredDay !== null, currency: baseCurrency}),
-    hadNotes: remembered.hasNotes > 0,
-    areNamesRead: connections.fetchStatus !== 'fetching',
-    isInTime: isVisitInTime,
-  });
+  const {coverage, pace, shown, hasNotes, isRoomKnown, areAnswersIn, ...answered} =
+    useSpendingNotes({
+      today,
+      scope: choice,
+      periodEnd: period.end,
+      reading,
+      all,
+      isCurrencyKnown: reportingCurrencyKnown(reporting),
+      isAccepted: ({lastCoveredDay, baseCurrency}) =>
+        accepted({hasData: lastCoveredDay !== null, currency: baseCurrency}),
+      hadNotes: remembered.hasNotes > 0,
+      areNamesRead: connections.fetchStatus !== 'fetching',
+      isInTime: isVisitInTime,
+    });
   useEffect(() => {
     if (hasNotes !== undefined) rememberTrendsRows({hasNotes: Number(hasNotes)});
   }, [hasNotes]);
@@ -152,14 +154,31 @@ export function PeriodReport({
   usePageContent(pace !== undefined && spending !== undefined);
 
   const failure = pace ? undefined : totalFailure;
-  const [waitsForTotal] = useState(!isRoomKnown);
-  const isTogether = waitsForTotal && isVisitInTime && !(pace ?? totalFailure);
+  const {isTogether, reachable, currencies, fallbackCurrency, ...fixed} = useWaitsForNotes({
+    round,
+    isRoomKnown,
+    hasRoom: answered.hasRoom,
+    hasTotal: reading.pace !== undefined,
+    hasFigures: pace !== undefined,
+    hasFailed: failure !== undefined,
+    areAnswersIn,
+    total: pace,
+    accountNames: answered.accountNames,
+    basis: {
+      reachable: answered.reachable,
+      startedAccounts: answered.startedAccounts,
+      unscoped: answered.unscoped,
+      currencies: currenciesOf(connections.bankConnections),
+      fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
+    },
+  });
+  const notes = {room: answered.room, ...fixed};
   const notCovered = spending
     ? noData(spending, period, {words, isAwaited})
     : pace && noPaceData(pace, period, {words, isAwaited});
   const isPeriodKnown = !isTogether || notCovered === null;
   const missing = isTogether ? null : notCovered;
-  const notesAbove = (
+  const notesAbove = !isTogether && (
     <SpendingNotes
       part={PART}
       counted={failure ? undefined : shown}
@@ -187,10 +206,11 @@ export function PeriodReport({
     period,
     choice,
     round,
-    pace,
+    pace: isTogether ? undefined : pace,
     notes,
-    fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
-    isRoomKnown: isRoomKnown || !isVisitInTime,
+    fallbackCurrency,
+    currencies,
+    isRoomKnown: !isTogether && (isRoomKnown || !isVisitInTime),
     isTogether,
     isPeriodKnown,
     failure,
@@ -255,7 +275,7 @@ function PeriodSpending(figures: ReadingProps) {
       lineRoom={reportLineRoom(figures.calendar)}
       against={flowAgainst(figures)}
       figureRoom={<LeftOverRoom {...figures} />}
-      reasonRoom={useMissingRateRooms(figures).map(noTotal)}
+      reasonRoom={missingRateRooms(figures).map(noTotal)}
       deltaRoom={(delta) => <ReportDelta figures={figures}>{delta}</ReportDelta>}
       failed={failure && <FailedLoad title="Couldn't load your spending" failure={failure} />}
       above={(picked) => (
