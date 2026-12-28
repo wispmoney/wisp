@@ -40,7 +40,7 @@ export function useNotificationSettings({enabled = true, background = false} = {
   });
 }
 
-export function useUpdateNotificationPreferences({savesChange = true} = {}) {
+function useUpdateNotificationPreferences({savesChange = true} = {}) {
   const queryClient = useQueryClient();
   const writes = useWritesTo<NotificationSettings>([{queryKey: SETTINGS_KEY, exact: true}], {
     stores: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
