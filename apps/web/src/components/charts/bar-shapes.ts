@@ -2,8 +2,7 @@ export type BarPlace = {left: number; width: number};
 
 export const SHARE_OF_SLOT = 0.72;
 export const WIDEST = 40;
-const CORNER = 3;
-export const BAR_EDGE = 1.5;
+export const CORNER = 3;
 const SMALLEST = 2;
 
 export function barPlaces(plot: number, count: number, perSlot: number): BarPlace[][] {

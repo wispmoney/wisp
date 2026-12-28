@@ -110,7 +110,7 @@ export function AccountsList({
   isPending,
   waitsForMessage,
   recalculating,
-  isFailureNamed,
+  failure,
   isError,
   error,
   onRetry,
@@ -130,7 +130,7 @@ export function AccountsList({
   isPending: boolean;
   waitsForMessage: boolean;
   recalculating: boolean;
-  isFailureNamed: boolean;
+  failure: ReactNode;
   isError: boolean;
   error: unknown;
   onRetry: () => unknown;
@@ -173,7 +173,7 @@ export function AccountsList({
   const synced = connections.filter((connection) => !isFileConnection(connection));
   const asksToReconnect =
     bankSync &&
-    !(isFailureNamed && synced.every(failedFirstFetch)) &&
+    !(failure && synced.every(failedFirstFetch)) &&
     synced.length > 0 &&
     synced.every(
       (connection) => isReauthorizationRequired(connection) || !isConnectedBank(connection),
@@ -190,6 +190,7 @@ export function AccountsList({
       onRange={onRange}
       figureRef={totalRef}
     >
+      {failure && <div className='mt-6'>{failure}</div>}
       {asksToReconnect && (
         <Alert className='mt-6' data-testid='accounts-reconnect-all'>
           <Clock aria-hidden='true' />

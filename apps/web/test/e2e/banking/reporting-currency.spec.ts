@@ -147,7 +147,7 @@ test.describe('choosing the main currency', () => {
       await expect(save).toHaveAccessibleName('Use GBP');
     });
 
-    test('a currency picked from the list stays picked when a bank sync ends and the currency is read again', async ({
+    test('a currency picked from the list stays picked, and the open list keeps the keyboard, when a bank sync ends and the currency is read again', async ({
       page,
       bankData,
     }) => {
@@ -188,6 +188,8 @@ test.describe('choosing the main currency', () => {
       await expect(save).toHaveAccessibleName('Use EUR');
       await expect(suggested).toBeHidden();
 
+      await picker.click();
+      await search.fill('eur');
       await page.clock.install();
       connections.change = () => ({syncStatus: 'RUNNING'});
       const answered = (path: string) =>
@@ -212,6 +214,11 @@ test.describe('choosing the main currency', () => {
         .toBe(true);
       await reread!.finished();
       await nextFrames(page);
+      await expect(search).toBeFocused();
+      await expect(search).toHaveValue('eur');
+      await search.fill('');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
       await expect(picker).toHaveText('EUR · Euro');
     });
 

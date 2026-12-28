@@ -1,5 +1,7 @@
 import {expect, test} from 'vitest';
 
+import {type BarPart, type BarSeries, barShade} from '@/components/charts/period-bar';
+
 import {
   type Context,
   type Theme,
@@ -443,6 +445,55 @@ for (const context of CONTEXTS) {
     expect(failures).toEqual([]);
   });
 }
+
+for (const context of CONTEXTS)
+  test(`the tip or outline of every bar stands out on the page, a chosen body does too, and stripes stand out in their bar but less than the chosen one: ${contextName(context)}`, () => {
+    const strength = (name: string) =>
+      (context.theme === 'dark' ? designBlocks.dark.get(name) : undefined) ??
+      designBlocks.values.get(name)!;
+    const colourOf = (variable: string) =>
+      variable.startsWith('color-category-')
+        ? utility(variable.replace('color-', ''), context.theme)
+        : designColour(variable.replace('color-', ''), context);
+    const series: BarSeries[] = [
+      ...(['out', 'in', 'count'] as const).map((tone) => ({label: tone, tone})),
+      ...CATEGORIES.map((category) => ({
+        label: category,
+        tone: 'out' as const,
+        colour: `var(--color-category-${category})`,
+      })),
+    ];
+    const shadeOf = (one: BarSeries, part: BarPart, isChosen: boolean) =>
+      mixed(
+        barShade(one, part, isChosen).replace(/var\((--bar-[\w-]+)\)/, (_, name: string) =>
+          strength(name),
+        ),
+        context,
+        colourOf,
+      );
+    const page = designColour('paper', context);
+    const failures = series.flatMap((one) =>
+      [
+        {what: 'tip', ink: shadeOf(one, 'tip', false), on: page},
+        {what: 'chosen tip', ink: shadeOf(one, 'tip', true), on: page},
+        {what: 'chosen body', ink: shadeOf(one, 'head', true), on: page},
+        ...[false, true].map((isChosen) => ({
+          what: isChosen ? 'chosen stripes' : 'stripes',
+          ink: shadeOf(one, 'stripe', isChosen),
+          on: shadeOf(one, 'between', isChosen),
+        })),
+      ].flatMap(({what, ink, on}) => {
+        const ratio = contrast(ink, on);
+        return ratio < GRAPHIC ? [`${one.label}, ${what}: ${ratio.toFixed(2)}:1`] : [];
+      }),
+    );
+    expect(failures).toEqual([]);
+    const competing = series.filter(
+      (one) =>
+        contrast(shadeOf(one, 'stripe', false), page) >= contrast(shadeOf(one, 'head', true), page),
+    );
+    expect(competing.map(({label}) => label)).toEqual([]);
+  });
 
 test('every design colour has a value in the dark theme of its own', () => {
   const colours = [...designBlocks.values.keys()].filter(

@@ -6,7 +6,7 @@ Why Wisp looks and behaves as it does: rules, not numbers.
 - **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
 - **Expected measurements** (`test/catalogue`) compare both with what the browser draws, at phone and desktop width in both themes.
 
-A value or component named here but missing in code comes with the first change that needs it. Screens keep old components until rebuilt.
+Screens keep old components until rebuilt.
 
 ## The idea
 
@@ -35,7 +35,6 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Space and shape
 
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
-- Corners are rounder on phones than on desktop.
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Loading, missing, empty and failed states take its room.
@@ -49,10 +48,9 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
-- **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, nearing the top, changing page or keyboard focus in it restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. Distances: `src/components/shell/use-shrink-while-scrolling.ts`.
+- **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, nearing the top, changing page or keyboard focus in it restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press.
 - **The highlight slides** to the open page's tab, from where it is if pressed midway; from a page without a tab, at once.
 - **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction or merchant opens beside the list, which stays.
-- The profile button opens Settings.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
 ## Sheets, panels and menus
@@ -79,7 +77,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 ## Controls
 
-- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions").
+- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot it has the same room below as beside it.
 - Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them. One that can't be used now keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
@@ -108,19 +106,19 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
-- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip.
+- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line that fades where more follows, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
 - Picking starts in the three-dots menu, on a row's mark or by a long press. Then a press picks, not opens.
 - Details start with merchant, amount and date, then what can change, then the rest.
 - A category change shows its effect before saving. Similar transactions are a separate choice.
 
 ## Charts
 
-- A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
-- Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts too, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
+- A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
+- Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
-- Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end.
+- Bars start at zero, in their category's colour. Beside money received spending keeps its own, because a green category would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
-- Lines and round markers never stretch.
+- Lines and markers never stretch.
 - A chart that needs a sentence to explain it is wrong.
 - A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Rows are equally high, a first or last week without payments low, for the whole visit. Amounts share one notation, or all go. A pressed day narrows only the list.
 
@@ -150,11 +148,10 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 
 ## Logo and icons
 
-- The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together. Icon files: `config/app-icons.ts`.
+- The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together.
 - Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. Beside serif letters they stand level.
 
 ## Enforcement
 
 - Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, components restyled in use and the older colours, type styles and corners. Only `src/components/ui` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
-- Browser tests check measurements, sideways overflow, contrast and accessibility.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out` for a message's place without the dock, `?section=buttons,tabs` for those sections alone). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out` without the dock, `?section=buttons,tabs`). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

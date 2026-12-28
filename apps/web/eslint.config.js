@@ -321,7 +321,7 @@ export default [
   },
   {
     files: ['src/features/support/components/{terms,privacy}-page.tsx'],
-    rules: {'copy/text': ['error', {namesWisp: true}]},
+    rules: {'copy/text': ['error', {namesWisp: true, namesServer: true}]},
   },
   {
     files: ['test/**/*.{ts,tsx}'],

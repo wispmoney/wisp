@@ -26,7 +26,7 @@ export const AMBIGUOUS_NAMES = {
       'target',
     ],
     ...['effect-heading', 'effect-name', 'effect-before', 'effect-after', 'bar', 'bar-count'],
-    ...['bar-more', 'question', 'selection', 'preview', 'preview-amount', 'bank-mark'],
+    ...['bar-more', 'question', 'preview', 'preview-amount', 'bank-mark'],
     ...['tag', 'tag-row', 'tag-choice'],
   ],
   shadow: ['float', 'dock', 'bar', 'lift', 'tab', 'notice', 'pin', 'chart-dot'],

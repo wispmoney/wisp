@@ -326,6 +326,18 @@
   --color-ribbon-rose: #ce4973;
   --color-ribbon-glint: #fa93ac;
   --color-usual: #887782;
+  --bar-tip: 80%;
+  --bar-head: 54%;
+  --bar-foot: 44%;
+  --bar-open: 18%;
+  --bar-stripe: 80%;
+  --bar-between: 0%;
+  --bar-chosen-tip: 100%;
+  --bar-chosen-head: 88%;
+  --bar-chosen-foot: 78%;
+  --bar-chosen-open: 66%;
+  --bar-chosen-stripe: 100%;
+  --bar-chosen-between: 18%;
   --color-grid: #e7dde1;
   --color-bloom-start: #9244b3;
   --color-bloom-end: #ad365f;
@@ -660,10 +672,6 @@
   --text-question--line-height: 1.1;
   --text-question--letter-spacing: -0.04em;
   --text-question--font-weight: 500;
-  --text-selection: 0.9rem;
-  --text-selection--line-height: 1.5;
-  --text-selection--letter-spacing: -0.017em;
-  --text-selection--font-weight: 450;
   --text-bar-count: 0.9rem;
   --text-bar-count--line-height: 1.23;
   --text-bar-count--letter-spacing: -0.028em;
@@ -683,6 +691,7 @@
   --figure-least: max(0.68rem, var(--figure-smallest));
 
   --spacing-edge: clamp(16px, 5.13vw, 26px);
+  --spacing-sheet-foot: min(var(--spacing) * 3, var(--spacing-edge));
   --spacing-focus-room: 0.75rem;
   --spacing-bleed: min(
     0.75rem,
@@ -775,7 +784,10 @@
   );
   --spacing-field-glyph: 18px;
   --spacing-chip: 40px;
+  --spacing-chip-text: max(var(--spacing-chip), 1lh + var(--spacing) + 8px);
   --spacing-chip-glyph: 15px;
+  --spacing-line-fade: 28px;
+  --spacing-chip-in-line: calc(100cqw - 2 * var(--spacing-line-fade));
   --spacing-group-head: 46px;
   --spacing-meta: 47px;
   --spacing-summary: calc(var(--text-meta) * var(--text-meta--line-height));
@@ -868,9 +880,10 @@
     var(--spacing-past-choice)
   );
   --spacing-group-room: max(var(--spacing-group-head), 3.6rem);
-  --spacing-search-room: calc(var(--spacing-field) + --spacing(1.5));
+  --spacing-search-gap: calc(var(--spacing) * 1.5);
+  --spacing-search-room: calc(var(--spacing-field) + var(--spacing-search-gap));
   --spacing-code-gap: 0.24em;
-  --spacing-picker-chrome: 92px;
+  --spacing-picker-chrome: 93px;
   --spacing-day: max(
     48px,
     var(--text-day) * var(--text-day--line-height) + var(--spacing-cell-mark) + 8px
@@ -2026,7 +2039,7 @@
 @utility min-h-picker-list {
   min-height: calc(
     100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) -
-      max(env(safe-area-inset-bottom), var(--spacing) * 3) - var(--spacing-picker-chrome) +
+      max(env(safe-area-inset-bottom), var(--spacing-sheet-foot)) - var(--spacing-picker-chrome) +
       var(--spacing) * 3 - var(--drawer-keyboard-inset, 0px)
   );
   @variant wide {
@@ -2034,6 +2047,18 @@
       var(--spacing-popover-max) - var(--spacing-picker-chrome) + var(--spacing) * 2
     );
   }
+}
+
+@utility chip-line {
+  container-type: inline-size;
+  scroll-padding-inline: var(--spacing-line-fade);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black min(var(--spacing-line-fade), var(--scroll-area-overflow-x-start, 0px)),
+    black calc(100% - min(var(--spacing-line-fade), var(--scroll-area-overflow-x-end, 0px))),
+    transparent
+  );
 }
 
 @utility focus-inside {
@@ -3009,7 +3034,6 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-group-head: 42px;
       --text-group-title: 1.27rem;
       --text-question: 1.12rem;
-      --text-selection: 0.86rem;
       --text-preview: 0.84rem;
       --text-preview--letter-spacing: -0.019em;
       --text-preview-amount: 0.84rem;
@@ -3070,13 +3094,18 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-columns: 23px;
     }
   }
+  @media (width < 390px) {
+    :root {
+      --spacing-bar-pad: 6px;
+    }
+  }
   @media (width <= 365px) {
     :root {
       --text-bar: 0.83rem;
       --text-bar-more: 0.83rem;
       --spacing-bar-glyph: 16px;
       --spacing-bar-gap: 4px;
-      --spacing-bar-pad: 6px;
+      --spacing-bar-pad: 4px;
     }
   }
   @media (height <= 800px) {
@@ -3124,6 +3153,14 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-label-ground: color-mix(in srgb, var(--color-ink) 11%, var(--color-paper));
     --color-spending: #ff93ad;
     --color-usual: #a1919c;
+    --bar-tip: 58%;
+    --bar-head: 41%;
+    --bar-foot: 33%;
+    --bar-open: 13%;
+    --bar-stripe: 58%;
+    --bar-chosen-head: 80%;
+    --bar-chosen-foot: 70%;
+    --bar-chosen-open: 56%;
     --color-grid: #383136;
     --color-bloom-start: #d298f0;
     --color-bloom-end: #ffb7a3;
