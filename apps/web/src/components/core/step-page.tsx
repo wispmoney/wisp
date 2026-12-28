@@ -211,7 +211,7 @@ export function StepPage({
       ref={page}
       className={cn(
         'step-columns',
-        ribbon && (ribbon === 'weave' ? 'step-opens' : 'step-ends'),
+        ribbon && ribbon !== 'weave' && 'step-ends',
         holdsFoot && 'step-holds-foot',
       )}
       {...props}

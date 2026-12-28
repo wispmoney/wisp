@@ -1204,6 +1204,13 @@
   }
 }
 
+@utility pinned-height {
+  max-height: calc(
+    var(--spacing-below-chrome) - var(--pinned-start, 0px) -
+      var(--pinned-end, var(--spacing-page-top))
+  );
+}
+
 @utility step-frame {
   display: flex;
   flex-direction: column;
@@ -1212,6 +1219,9 @@
   min-height: 100dvh;
   max-width: calc(var(--spacing-step-column) + 2 * var(--spacing-edge));
   padding: env(safe-area-inset-top) var(--spacing-edge) 0;
+  &:has(> .step-top) {
+    --step-above: var(--spacing-step-top);
+  }
   &:has([data-fills-page]) {
     height: 100dvh;
     & :is(:has([data-fills-page]), [data-fills-page]) {
@@ -1277,7 +1287,7 @@
   min-width: 0;
   @media (width >= 1000px) and (height >= 480px) {
     position: sticky;
-    top: calc(var(--spacing-chrome) + 84px);
+    top: calc(var(--step-above, 0px) + var(--spacing-step-start));
   }
 }
 
@@ -1421,16 +1431,8 @@
   @media (width >= 1000px) and (height >= 480px) {
     & > .step-foot {
       position: sticky;
-      top: calc(var(--spacing-chrome) + 84px + var(--step-lead-height, 0px));
+      top: calc(var(--step-above, 0px) + var(--spacing-step-start) + var(--step-lead-height, 0px));
       bottom: auto;
-    }
-  }
-}
-
-@utility step-opens {
-  @media (width >= 1000px) {
-    & .step-lead {
-      top: calc(var(--spacing-chrome) + 24px);
     }
   }
 }
