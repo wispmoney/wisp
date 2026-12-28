@@ -72,6 +72,7 @@ const NEWSREADER_FIGURES = 'Newsreader Figures';
 const INK = {light: '#211b1f', dark: '#faf7f6', lightWide: '#221c1f', darkWide: '#faf6f7'};
 const INK_SOFT = {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'};
 const INK_FAINT = {light: '#7a6f75', dark: '#887e85', lightWide: '#7a6f75', darkWide: '#887e85'};
+const TAG_BLUE = {light: '#4e7ee2', dark: '#6295fe', lightWide: '#4e7ee2', darkWide: '#6295fe'};
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
@@ -498,6 +499,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 32, height: 32},
       ...paints(paint('backgroundColor', colour), paint('color', PAPER)),
     })),
+    {
+      sample: 'mark-tag-blue',
+      part: ':scope > *',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('color', TAG_BLUE),
+    },
     {
       sample: 'mark-logo',
       both: {width: 39, height: 39},
@@ -2784,6 +2792,33 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('outlineColor', ACTION),
     },
     {sample: 'picture-choice-press', part: '[data-force]', ...PRESS},
+  ],
+  'Choice by colour': [
+    {
+      sample: 'color-choice',
+      part: '[role="radio"]',
+      both: {height: 44, width: 87.5},
+      wide: {width: 44},
+    },
+    {
+      sample: 'color-choice',
+      part: '[aria-checked="true"] > [data-swatch]',
+      both: {width: 28, height: 28},
+      ...paint('backgroundColor', TAG_BLUE),
+    },
+    {sample: 'color-choice-busy', part: '[role="radiogroup"]', both: {opacity: '0.5'}},
+    {
+      sample: 'color-choice-hover',
+      part: '[data-force] > [data-swatch]',
+      both: {width: 28, height: 28},
+    },
+    {
+      sample: 'color-choice-focus',
+      part: '[data-force]',
+      both: {outlineStyle: 'solid', outlineWidth: 2},
+      ...paint('outlineColor', ACTION),
+    },
+    {sample: 'color-choice-press', part: '[data-force]', ...PRESS},
   ],
   'Facts and settings': [
     {sample: 'mark-room', both: {height: 73}, wide: {height: 62}},

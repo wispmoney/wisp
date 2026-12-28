@@ -100,9 +100,22 @@ const listFilterSchema = bankTransactionLinkFilterSchema.omit({needsAttention: t
 export type BankTransactionFilterParams = z.output<typeof listFilterSchema>;
 export const BANK_TRANSACTION_FILTER_KEYS = listFilterSchema.keyof().options;
 
+export const ORGANIZE_STEPS = [
+  'categories',
+  'tags',
+  'new-tag',
+  'edit-tag',
+  'merge-tag',
+  'delete-tag',
+] as const;
+export type OrganizeStep = (typeof ORGANIZE_STEPS)[number];
+
 export const bankTransactionPageSearchSchema = z.object({
   transactionId: z.string().optional().catch(undefined),
   oneByOne: z.literal(true).optional().catch(undefined),
+  organize: z.enum(ORGANIZE_STEPS).optional().catch(undefined),
+  tag: z.uuid().optional().catch(undefined),
+  into: z.uuid().optional().catch(undefined),
   sort: z
     .object({
       by: z.enum(['date', 'amount'] as const satisfies readonly BankTransactionSortField[]),
