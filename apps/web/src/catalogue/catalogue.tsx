@@ -1370,6 +1370,20 @@ export function Catalogue() {
               detail="Wisp tries again on its own. You don't need to do anything."
             />
           </Specimen>
+          <Specimen state='Warning'>
+            <OpenMessage
+              kind='warning'
+              data-sample='page-message-warning'
+              title='Money was still taken'
+              detail='You cancelled this on 1 Oct. Since then you paid €14.99 on 3 Oct.'
+              action={
+                <>
+                  <Button variant='text'>It was the last one</Button>
+                  <Button variant='text'>It goes on after all</Button>
+                </>
+              }
+            />
+          </Specimen>
           <Specimen state='With an action'>
             <OpenMessage
               data-sample='page-message-action'

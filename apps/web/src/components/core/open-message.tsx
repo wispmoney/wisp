@@ -25,10 +25,7 @@ export function OpenMessage({
 }: OpenMessageProps) {
   const {icon: Icon, tone, titleTone} = MESSAGE_KINDS[kind];
   return (
-    <section
-      className={cn('flex items-center gap-x-2.5 py-2 font-text', className)}
-      {...props}
-    >
+    <section className={cn('flex items-center gap-x-2.5 py-2 font-text', className)} {...props}>
       <span
         className={cn(
           'flex h-lh shrink-0 items-center self-start pt-2 text-row [&_svg]:size-4.5 [&_svg]:icon-stroke',
@@ -38,19 +35,19 @@ export function OpenMessage({
         {icon ?? <Icon aria-hidden />}
       </span>
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5'>
-      <div className='min-w-0 grow-999 basis-3/5 py-2'>
-        <h3
-          ref={titleRef}
-          tabIndex={titleRef ? -1 : undefined}
-          className={cn('font-text text-row text-balance wrap-anywhere outline-none', titleTone)}
-        >
-          {title}
-        </h3>
-        {detail && (
-          <p className='mt-1 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>
-        )}
-      </div>
-      {action && <div className='flex grow items-center justify-between gap-1'>{action}</div>}
+        <div className='min-w-0 grow-999 basis-3/5 py-2'>
+          <h3
+            ref={titleRef}
+            tabIndex={titleRef ? -1 : undefined}
+            className={cn('font-text text-row text-balance wrap-anywhere outline-none', titleTone)}
+          >
+            {title}
+          </h3>
+          {detail && (
+            <p className='mt-1 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>
+          )}
+        </div>
+        {action && <div className='flex grow items-center justify-between gap-1'>{action}</div>}
       </div>
     </section>
   );

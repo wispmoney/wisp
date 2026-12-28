@@ -975,6 +975,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'page-message-action', part: 'button', ...paint('color', ACTION)},
     {sample: 'page-message-failure', part: 'h3', ...paint('color', COLOURS.negative)},
     {sample: 'page-message-failure', part: 'svg', ...paint('color', COLOURS.negative)},
+    {sample: 'page-message-warning', part: 'h3', ...paint('color', ATTENTION)},
+    {sample: 'page-message-warning', part: 'svg', ...paint('color', ATTENTION)},
   ],
   Row: [
     {sample: 'mark-effect', both: {width: 28, height: 28}},
