@@ -165,7 +165,7 @@ export function ChooseStep({
     <ImportFrame
       setupStep={2}
       title={titleOf(bankId)}
-      art={<ImportBankMark large bank={bank} />}
+      art={<ImportBankMark size='way' bank={bank} />}
       side={
         (panel || area) && (
           <div {...dropTarget}>

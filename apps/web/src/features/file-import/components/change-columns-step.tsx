@@ -121,7 +121,7 @@ export function ChangeColumnsStep({
     <ImportFrame
       setupStep={2}
       title={CHANGE_COLUMNS_TITLE}
-      art={<ImportBankMark large bank={pickedBank(bankId)} />}
+      art={<ImportBankMark size='way' bank={pickedBank(bankId)} />}
       description={<FileWords files={[file]} />}
       side={<DateReadings reading={reading} counts={shape !== null && countsDays(shape)} />}
       body={

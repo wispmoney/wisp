@@ -14,16 +14,16 @@ const SIZES = {
   },
 } as const;
 
+export type BankMarkSize = keyof typeof SIZES;
+
 export function BankMark({
   name,
   artwork,
-  large = false,
-  size = large ? 'way' : 'bank',
+  size = 'bank',
 }: {
   name: string | null;
   artwork?: BankArtwork;
-  large?: boolean;
-  size?: keyof typeof SIZES;
+  size?: BankMarkSize;
 }) {
   if (!name?.trim()) return <Mark size={size} icon={<Landmark />} />;
   return (
