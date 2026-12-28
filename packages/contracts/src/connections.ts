@@ -317,6 +317,22 @@ export type BankConnection = {
 	bankAccounts: BankAccount[];
 };
 
+/** The provider of the connection that holds the accounts of imported statement files. */
+export const FILE_CONNECTION_PROVIDER = 'file';
+
+const CONNECTED: readonly BankConnectionStatus[] = ['AUTHORIZED', 'EXPIRED'];
+
+/**
+ * Whether the account has data of its own: a connected bank, or a statement account. Removing the last import leaves
+ * the file connection without accounts, which is no data.
+ */
+export const holdsBankData = ({
+	provider,
+	status,
+	bankAccounts,
+}: Pick<BankConnection, 'provider' | 'status'> & {bankAccounts: readonly unknown[]}) =>
+	CONNECTED.includes(status) && (provider !== FILE_CONNECTION_PROVIDER || bankAccounts.length > 0);
+
 /** `GET /bank-connections/:connectionId/transactions` query. */
 export type BankConnectionTransactionsQuery = {limit?: number};
 

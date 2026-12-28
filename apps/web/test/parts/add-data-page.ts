@@ -11,6 +11,12 @@ export function addDataPage(page: Page) {
     showing: (title: string) =>
       root.filter({has: page.getByRole('heading', {name: title, exact: true, level: 1})}),
     start: heading('Add data'),
+    setup: heading('Your accounts in one place'),
+    skip: root.getByRole('button', {name: 'Skip for now', exact: true}),
+    async setupArrived() {
+      await page.waitForURL('/add-data');
+      await heading('Your accounts in one place').waitFor();
+    },
     noBankSync: heading("Bank sync isn't available yet"),
     connect: root.getByRole('button', {name: /^Connect a bank/}),
     importStatements: root.getByRole('button', {name: /^Import statements/}),

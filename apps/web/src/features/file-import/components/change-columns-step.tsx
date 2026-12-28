@@ -119,6 +119,7 @@ export function ChangeColumnsStep({
 
   return (
     <ImportFrame
+      setupStep={2}
       title={CHANGE_COLUMNS_TITLE}
       art={<ImportBankMark large bank={pickedBank(bankId)} />}
       description={<FileWords files={[file]} />}

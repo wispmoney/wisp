@@ -77,6 +77,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
+      openBankFile: (bankId: string, event?: Opener) => ask({kind: 'import', bankId}, event),
       openConnect: (event?: Opener) => ask({kind: 'connect'}, event),
       showImport: (step: ImportStep, event?: Opener) => ask({kind: 'show', step}, event),
       connectReturned: (result: ConnectResult, entry: string) =>

@@ -1,8 +1,4 @@
-import {BANK_LIST, type Bank, bankNameKey} from '@wisp/contracts';
-
-export function bankShortName(bank: Pick<Bank, 'name'>) {
-  return bank.name.replace(/\s*\(.*\)$/, '');
-}
+import {BANK_LIST, type Bank, bankNameKey, bankShortName} from '@wisp/contracts';
 
 export function listedBankNamed(name: string): Bank | undefined {
   const key = bankNameKey(name);
