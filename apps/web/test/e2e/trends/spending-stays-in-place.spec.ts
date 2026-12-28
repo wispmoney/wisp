@@ -22,6 +22,7 @@ import {
   groupBy,
   openTrends,
   spent,
+  spentFigure,
   watchGrouping,
 } from '../../utils/trends';
 
@@ -163,7 +164,49 @@ for (const {width, height} of [
       expect((await seen()).moved, name).toBeLessThan(1);
     }
   });
+
+  test(`at ${width} x ${height}, stepping to a shorter month and back leaves the tabs where they are on a scrolled page`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    await openScrolledToTabs(page, bankData);
+    for (const [step, month] of [
+      ['Next month', 'November 2026'],
+      ['Previous month', 'October 2026'],
+    ]) {
+      const button = await boxOf(page.getByRole('button', {name: step}));
+      const seen = await watchGrouping(page);
+      // Playwright: click() on a button in the pinned header scrolls the page first.
+      await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+      await expect(spentFigure(page, month)).toBeVisible();
+      await expectLoaded(page);
+      await nextFrames(page);
+      expect((await seen()).moved, month).toBeLessThan(1);
+    }
+  });
 }
+
+test('a grouping that failed turns grey while it is read again, without its old message', async ({
+  page,
+  bankData,
+}) => {
+  await rateLimited(page, '**/merchants/ranking?**', {times: 1});
+  await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01&by=merchant');
+  const failure = page.getByText("Couldn't load your merchants");
+  await expect(failure).toBeVisible();
+  await groupBy(page, 'Category').click();
+  await expect(categoryRows(page)).not.toHaveCount(0);
+  const release = await holdRequests(page, '**/merchants/ranking?**');
+  try {
+    await groupBy(page, 'Merchant').click();
+    await expect(page.getByText('Loading spending by merchant')).toBeAttached();
+    await expect(failure).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(byMerchant(page).getByRole('listitem')).not.toHaveCount(0);
+});
 
 test('on a phone, going back by keyboard keeps each control clear of the pinned header', async ({
   page,
