@@ -53,7 +53,12 @@ export type PanelBanks = {
   isLoading: boolean;
   isReading: boolean;
 };
-export type PressedPayment = {id: string; top: number};
+export type PressedPayment = {
+  id: string;
+  order: string[];
+  top: number;
+  returnedTo?: HTMLElement | null;
+};
 
 export function RecurringSeriesDetail({
   pressedRef,
@@ -84,16 +89,30 @@ export function RecurringSeriesDetail({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const main = useKnownCurrency();
+  const {loaded} = payments;
+  const isReading = payments.query.isFetching;
   useLayoutEffect(() => {
-    if (!pressedRef.current) return;
-    const {id, top} = pressedRef.current;
-    pressedRef.current = null;
-    const scroller = scrollerOf(root.current!);
-    if (scroller) scroller.scrollTop = top;
-    root
-      .current!.querySelector<HTMLElement>(`[data-transaction-id="${id}"] a`)
-      ?.focus({preventScroll: true});
-  }, [pressedRef]);
+    const pressed = pressedRef.current;
+    if (!pressed) return;
+    const {id, order, top} = pressed;
+    const rowOf = (listed: string) =>
+      root.current!.querySelector<HTMLElement>(`[data-transaction-id="${listed}"] a`);
+    const at = order.indexOf(id);
+    const nearest = [...order.slice(at + 1), ...order.slice(0, at).reverse()];
+    const row = rowOf(id) ?? (isReading ? null : nearest.map(rowOf).find(Boolean)) ?? null;
+    if (row !== pressed.returnedTo) {
+      const scroller = scrollerOf(root.current!);
+      if (scroller) scroller.scrollTop = top;
+      row?.focus({preventScroll: true});
+      pressed.returnedTo = row;
+    }
+    const forget = () => (pressedRef.current = null);
+    const moves = ['keydown', 'pointerdown', 'wheel'];
+    for (const move of moves) document.addEventListener(move, forget, true);
+    return () => {
+      for (const move of moves) document.removeEventListener(move, forget, true);
+    };
+  }, [pressedRef, loaded, isReading]);
   const [picked, setPicked] = useState<number | null>(null);
   const charted = pointsShown(series, payments.query.data && points);
   const [pointed, setPointed] = useState<number | null>(null);
@@ -183,7 +202,11 @@ export function RecurringSeriesDetail({
             onPress={(id, event) => {
               if (opensNewTab(event)) return;
               event.preventDefault();
-              pressedRef.current = {id, top: scrollerOf(root.current!)?.scrollTop ?? 0};
+              pressedRef.current = {
+                id,
+                order: payments.listed.map((payment) => payment.id),
+                top: scrollerOf(root.current!)?.scrollTop ?? 0,
+              };
               onOpenPayment(id);
             }}
           />

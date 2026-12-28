@@ -31,6 +31,7 @@ import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {KeyHint} from '@/components/core/key-hint';
 import {Layer} from '@/components/core/layer';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {Mark} from '@/components/core/mark';
 import {
   Menu,
@@ -319,7 +320,37 @@ function CentredDemo() {
         Change a name
       </Button>
       <Layer centred open={open} title='Change name' opener={opener} onClose={() => setOpen(false)}>
-        <p className='text-copy text-ink-soft'>As high as what is in it</p>
+        <LayerIntro>As high as what is in it</LayerIntro>
+      </Layer>
+    </>
+  );
+}
+
+function SearchLayerDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='search-layer-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Search everything
+      </Button>
+      <Layer
+        tall
+        centred
+        open={open}
+        title='Search everything'
+        opener={opener}
+        onClose={() => setOpen(false)}
+        search={<SearchField label='Search everything' />}
+      >
+        <p className='text-copy text-ink-soft'>What was found</p>
       </Layer>
     </>
   );
@@ -1748,6 +1779,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Held open until an answer arrives; what is shown once stays through a press outside'>
             <HeldLayersDemo />
+          </Specimen>
+          <Specimen state='A search field in place of the title, always a dialog'>
+            <SearchLayerDemo />
           </Specimen>
           <Specimen state='Lines that unfold in place'>
             <UnfoldDemo />

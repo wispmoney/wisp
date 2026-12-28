@@ -20,11 +20,10 @@ type UpdateBankTransactionOwnTransferInput = {
 
 export const OTHER_SIDE_MARKED =
   "The other side is still an own transfer. If it isn't one, change it there too.";
-const UNMARKED_ONE_SIDE = 'Unmarked. It counts toward income or spending again.';
 
 export const useUpdateBankTransactionOwnTransfer = ({savesChange = true} = {}) => {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<
+  const {mutateAsync} = useMutation<
     BankTransaction,
     HttpError,
     UpdateBankTransactionOwnTransferInput
@@ -53,26 +52,8 @@ export const useUpdateBankTransactionOwnTransfer = ({savesChange = true} = {}) =
     return Boolean(counterpart.ownTransfer);
   };
 
-  const describeUnmarked = async (counterpartId: BankTransaction['id'] | null | undefined) => {
-    if (!counterpartId) return UNMARKED_ONE_SIDE;
-    try {
-      return (await otherSideIsMarked(counterpartId))
-        ? `Unmarked. ${OTHER_SIDE_MARKED}`
-        : 'Unmarked. Both sides count toward income or spending again.';
-    } catch {
-      return UNMARKED_ONE_SIDE;
-    }
-  };
-
-  const describeOwnTransfer = ({override, counterpartId}: UpdateBankTransactionOwnTransferInput) =>
-    override === 'MARKED'
-      ? 'Marked as own transfer. It no longer counts toward income or spending.'
-      : describeUnmarked(counterpartId);
-
   return {
     updateBankTransactionOwnTransfer: mutateAsync,
     otherSideIsMarked,
-    describeOwnTransfer,
-    isPending,
   };
 };

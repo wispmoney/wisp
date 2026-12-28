@@ -516,21 +516,21 @@ test("a merchant's transactions that fail to load say so in Categorize and in th
   let failing = true;
   await rateLimited(page, /\/bank-transactions\?.*merchantGroup/, {when: () => failing});
   const walk = await openFromList(page);
-  const retry = async (scope: Locator) => {
-    await expect(scope.getByText("Couldn't load this merchant's transactions")).toBeVisible();
+  const retry = async (scope: Locator, title: string) => {
+    await expect(scope.getByText(title)).toBeVisible();
     failing = false;
     await scope.getByRole('button', {name: 'Try again'}).click();
   };
   await walk.payments.click();
-  await retry(walk.root);
+  await retry(walk.root, "Couldn't load this merchant's transactions");
   await expect(walk.alreadyIn('Shopping').getByRole('checkbox')).toHaveCount(1);
 
   failing = true;
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
   const details = transactionDetails(page);
-  await details.merchantHistory.click();
-  await retry(details.root);
-  await expect(details.history).toHaveCount(5);
+  await details.merchant.click();
+  await retry(details.root, "Couldn't load transactions");
+  await expect(details.root.getByText('This payment')).toBeVisible();
 });
 
 test('a merchant paid in two currencies shows its total in the main one, also when that changes during the step', async ({

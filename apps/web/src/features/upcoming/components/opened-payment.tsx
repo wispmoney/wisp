@@ -1,123 +1,95 @@
-import {FailedLoad} from '@/components/core/failed-load';
-import {DetailsRail} from '@/components/shared/details-rail';
-import {Bone, TextBone} from '@/components/shared/loading';
-import {PanelCornerButton} from '@/components/shared/panel-corner-button';
-import {PropertyHeader, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogTitle,
-} from '@/components/ui/responsive-dialog';
-import {TooltipProvider} from '@/components/ui/tooltip';
-import {useHasRail} from '@/hooks/use-has-rail';
+  type ReactNode,
+  type RefObject,
+  useImperativeHandle,
+  useLayoutEffect,
+  useState,
+} from 'react';
+import {createPortal} from 'react-dom';
+
+import {FailedLoad} from '@/components/core/failed-load';
+import {Layer, type LayerProps} from '@/components/core/layer';
+import {DetailsBones} from '@/features/transactions/components/details/details-bones';
+import type {DetailsLayer} from '@/features/transactions/components/details/transaction-details';
 
 import type {usePanelContent} from '../hooks/use-panel-content';
 
-type OpenedPaymentProps = {
-  id: string | null;
-  name: string;
-  loading: ReturnType<typeof usePanelContent>;
-  onClose: () => void;
-  onOpen: (id: string | null) => void;
-  returnFocus: () => void;
-};
+type Header = Omit<DetailsLayer, 'children'>;
+type ShowHeader = (header: Header | undefined) => void;
 
-export function OpenedPayment(props: OpenedPaymentProps) {
-  const {id, name, onClose, returnFocus} = props;
-  const hasRail = useHasRail();
-  const details = id && (
-    // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
-    <TooltipProvider delayDuration={300}>
-      <Details {...props} id={id} pinClose={hasRail} />
-    </TooltipProvider>
-  );
-  if (hasRail)
-    return (
-      details && (
-        <DetailsRail label='Recurring payment' onClose={onClose} focusOnOpen>
-          {details}
-        </DetailsRail>
-      )
-    );
-  return (
-    <ResponsiveDialog
-      open={id !== null}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <ResponsiveDialogContent
-        dismiss='own'
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          returnFocus();
-        }}
-        ownScroll
-        aria-label='Recurring payment'
-        className='flex h-[min(90dvh,--spacing(224))] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[90vh] sm:max-w-xl'
-      >
-        <ResponsiveDialogTitle className='sr-only'>{name}</ResponsiveDialogTitle>
-        {details}
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
-  );
+export function PanelLayer({
+  headerRef,
+  ...layer
+}: LayerProps & {headerRef: RefObject<ShowHeader | null>}) {
+  const [header, setHeader] = useState<Header>();
+  useImperativeHandle(headerRef, () => setHeader, []);
+  return <Layer {...layer} {...header} />;
 }
 
-function Details({
+export function OpenedPayment({
   id,
+  open,
+  slot,
+  seriesKey,
   loading: {content, failure},
-  onClose,
+  headerRef,
+  onBack,
   onOpen,
-  pinClose,
-}: Omit<OpenedPaymentProps, 'id'> & {id: string; pinClose: boolean}) {
+}: {
+  id: string;
+  open: boolean;
+  slot: HTMLElement;
+  seriesKey: string;
+  loading: ReturnType<typeof usePanelContent>;
+  headerRef: RefObject<ShowHeader | null>;
+  onBack: () => void;
+  onOpen: (id: string) => void;
+}) {
   if (content)
     return (
-      <content.BankTransactionDetailsPanel
+      <content.TransactionSteps
         transactionId={id}
-        onClose={onClose}
-        pinClose={pinClose}
-        focusOnOpen
-        back={{label: 'recurring payment', onBack: () => onOpen(null)}}
+        open={open}
+        seriesInView={{key: seriesKey, onBack}}
         onOpenTransaction={onOpen}
-      />
+      >
+        {({children, ...header}) => (
+          <InPanel slot={slot} header={header} headerRef={headerRef}>
+            {children}
+          </InPanel>
+        )}
+      </content.TransactionSteps>
     );
-  return (
-    <div className='relative px-4 pt-6 pb-6'>
-      <PanelCornerButton
-        action='close'
-        place='inset'
-        label='Close transaction details'
-        onClick={onClose}
+  return createPortal(
+    failure ? (
+      <FailedLoad
+        size='page'
+        titleAs='h3'
+        title="Couldn't load this transaction"
+        failure={failure}
       />
-      {failure ? (
-        <FailedLoad title="Couldn't load this transaction" failure={failure} isBesideClose />
-      ) : (
-        <Bones />
-      )}
-    </div>
+    ) : (
+      <DetailsBones isRecurring />
+    ),
+    slot,
   );
 }
 
-function Bones() {
-  return (
-    <div role='status' aria-label='Loading transaction' aria-busy>
-      <div aria-hidden className='@container grid grid-cols-1 gap-6'>
-        <PropertyHeader
-          amount={<TextBone className='w-[5em]' />}
-          tile={<Bone className='size-7 shrink-0 rounded-full' />}
-          title={<TextBone className='w-[9em]' />}
-          caption={<TextBone className='w-[10em]' />}
-        />
-        <PropertyList>
-          {['w-[8em]', 'w-[5em]', 'w-[5em]', 'w-[8em]'].map((width, index) => (
-            <PropertyRow key={index} label={<TextBone className='w-[5em]' />}>
-              <span>
-                <TextBone className={width} />
-              </span>
-            </PropertyRow>
-          ))}
-        </PropertyList>
-      </div>
-    </div>
-  );
+function InPanel({
+  slot,
+  header,
+  headerRef,
+  children,
+}: {
+  slot: HTMLElement;
+  header: Header;
+  headerRef: RefObject<ShowHeader | null>;
+  children: ReactNode;
+}) {
+  useLayoutEffect(() => headerRef.current?.(header));
+  useLayoutEffect(() => {
+    const show = headerRef.current;
+    return () => show?.(undefined);
+  }, [headerRef]);
+  return createPortal(children, slot);
 }

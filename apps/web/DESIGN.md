@@ -3,14 +3,14 @@
 Why Wisp looks and behaves as it does: rules, not numbers.
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
-- **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
-- **Expected measurements** (`test/catalogue`) compare both with what the browser draws, at phone and desktop width in both themes.
+- **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), served only in development.
+- **Expected measurements** (`test/catalogue`) compare both with what the browser draws, at two widths in both themes.
 
 Screens keep old components until rebuilt.
 
 ## The idea
 
-Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon: above login and sign-up, and where adding data opens.
+Wisp is calm, warm and exact. The page is nearly empty paper, so a person's figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon: above login and sign-up, and where adding data opens.
 
 The phone comes first: held in one hand, often for ten seconds.
 
@@ -19,15 +19,15 @@ The phone comes first: held in one hand, often for ten seconds.
 - **Neutrals** are near-white and near-black with a trace of warmth.
 - **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
 - **Both themes are finished designs**.
-- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
+- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour, never the spending colour.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
 
 ## Type
 
-- **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
-- **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are heavier than body text, to read as pressable.
+- **Newsreader** gives titles, section headings and the few large totals weight without colour or boxes.
+- **Geist** is for everything else, with Inter's letters for Greek, which both lack. Controls and rows are heavier than body text, to read as pressable.
 - Amounts in lists use equal-width figures, lined up right. Screen readers get the full amount.
 - A title's last two words stay together where possible. A short one shrinks up to 15% for one line, else breaks evenly.
 - Named values adapt sizes to the window, never a component. `Figure` fits an amount to its room; amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
@@ -65,9 +65,9 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - **A step's buttons** stay in view and end right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so no title or field moves; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title.
-- Short texts are balanced; a link's words stay together.
+- Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A double press's second press does nothing in what the first opened. A sheet never opens another.
-- **A searchable list** marks the row Enter would take only once the keyboard is used.
+- **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
 - **A menu item that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
@@ -137,7 +137,7 @@ Every component and screen handles these states and long content.
 - **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the failed control, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. What doesn't fit beside a label goes below the field.
-- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once: its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there works. For a field: the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button: the empty line above, and it becomes "Try again". The longer text's room is always kept. It is negative with an icon, and gives way on the next try, a change to it, or reopening. If the sheet closed first: a message.
+- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once: its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there works. For a field: the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button: the empty line above, and it becomes "Try again". The longer text's room is kept. It is negative with an icon, and gives way on the next try, a change to it, or reopening. If the sheet closed first: a message.
 - **Unclear** (the connection dropped during a change): a screen that can check whether the change arrived does; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the profile button.
@@ -154,7 +154,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Logo and icons
 
 - The logo files copy the approved masters. Never redraw, recolour or decorate them; keep a quarter of the mark's height clear around it. The full name and symbol never stand together.
-- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have a text equivalent. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
+- Icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have text. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
 
 ## Enforcement
 

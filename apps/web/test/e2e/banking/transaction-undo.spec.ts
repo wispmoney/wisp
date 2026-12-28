@@ -4,6 +4,7 @@ import type {BankTransactionOwnTransferUpdate} from '@wisp/contracts';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {recordAnnouncements} from '../../utils/accessibility';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {tabTo} from '../../utils/keyboard';
 import {
   animationsSettled,
@@ -164,6 +165,11 @@ for (const viewport of [
     await wheelDown(page, await boxOf(details.root));
     await expect.poll(() => isInScroller(details.root.getByRole('definition').last())).toBe(true);
     await expect.poll(() => isInScroller(details.title)).toBe(false);
+    await expect(async () => {
+      const wheeled = await places(details);
+      await nextFrames(page);
+      expect(layoutShifts(wheeled, await places(details))).toEqual([]);
+    }).toPass();
     const place = await places(details);
     await errorReply(page, UNDO_URL, EXPIRED);
     await errorReply(page, UNDO_URL, {...REFUSED, times: 1});
