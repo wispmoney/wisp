@@ -70,7 +70,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one until it is over. A swipe left, right or down dismisses it. Failures, warnings and waiting messages have an icon.
-- A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
+- A dialog is for a decision that must come first, such as deleting.
 - A popover keeps its side of the button; a second press closes it.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
@@ -81,7 +81,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them. One that can't be used now keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
-- The mouse pointer is a hand on everything a click acts on, a text cursor in text fields, an arrow on anything off or busy.
+- The mouse pointer is a hand only on what a click acts on.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Tags and a note have none. Facts are plain ink.
 
@@ -119,7 +119,6 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.
 - A balance's axis holds zero only when near it.
 - Lines and round markers keep their thickness and shape at any size.
-- A chart that needs a sentence to explain it is wrong.
 - A payment calendar shows whole weeks in equal boxes from 38 px wide, below 1000 px without amounts. A pressed day narrows only the list.
 
 ## States
@@ -129,6 +128,7 @@ Every component and screen handles loading, refreshing, empty, no matches, faile
 - **Loading** has the shape, places and sizes of what comes, in one grey. A count or total that comes later has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, for 2 seconds at most, Home's and Trends' lower sections stay grey while notes on missing data may come, as do words beside the total and Trends' tabs. Upcoming's days wait for its payments. A first visit's page waits for the main currency's answer. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data** is the page without answers under one message. Real headings and dates stay; no amount is made up. _Nothing yet_, or no main currency: thin, still lines, open circles. _On its way_: grey shapes with one slow sweep; after a bank's silent day, a clock and still lines. _Recalculating_: only waiting amounts are grey. Only the message is read aloud and in the Tab order; dead choosers are dimmed. When data comes the message folds away. A failed bank is named.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
+- **A message in a page** stands open, never in a box: an icon, its title, what to do. A failure or warning colours both icon and title.
 - **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the control that failed, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the whole form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. Nothing else moves the page. What doesn't fit beside a label goes below the field.
@@ -136,7 +136,7 @@ Every component and screen handles loading, refreshing, empty, no matches, faile
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does so first; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says that figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or in the top bar against the profile button.
-- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone, it starts with the symbol; inside the app with an icon.
+- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle.
 
 ## Motion, vibration and sound
 
@@ -149,7 +149,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Logo and icons
 
 - The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together.
-- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. Beside serif letters they stand level.
+- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. A crossed eye means not shown, a crossed circle shown but not counted. Beside serif letters they stand level.
 
 ## Enforcement
 

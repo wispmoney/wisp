@@ -34,7 +34,6 @@ import {ChartRoom} from '@/components/charts/plot-frame';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Button, InlineAction, LinkEnd, ListAnchor, TextLink} from '@/components/core/button';
-import {Card} from '@/components/core/card';
 import {ChipLine} from '@/components/core/chip-line';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -54,6 +53,7 @@ import {
   TitleRow,
   UnderTitleRow,
 } from '@/components/core/page-columns';
+import {PageMessage} from '@/components/core/page-message';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow, PreviewRowBones} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
@@ -1352,32 +1352,36 @@ export function Catalogue() {
         </Specimens>
       </Chapter>
 
-      <Chapter id='cards' title='Cards'>
+      <Chapter id='page-messages' title='Messages in a page'>
         <Specimens>
-          <Specimen state='With an action'>
-            <Card
-              data-sample='card'
-              title='Example Bank needs you to log in again'
-              detail='Transactions after 12 June are missing until you do.'
-              action={<Button variant='text'>Reconnect</Button>}
-            />
-          </Specimen>
-          <Specimen state='Title only'>
-            <Card
-              title='Install Wisp on this phone'
-              action={<Button variant='text'>Install</Button>}
-            />
-          </Specimen>
-          <Specimen state='With an icon'>
-            <Card
-              data-sample='card-icon'
+          <Specimen state='On its way'>
+            <PageMessage
+              data-sample='page-message'
               icon={<Clock3 aria-hidden />}
               title='No transactions from Example Bank yet'
               detail='Automatic sync is rate-limited. It retries on its own.'
             />
           </Specimen>
+          <Specimen state='Failed'>
+            <PageMessage
+              kind='failure'
+              data-sample='page-message-failure'
+              icon={<CircleAlert aria-hidden />}
+              title="Couldn't get transactions from Example Bank"
+              detail="Wisp tries again on its own. You don't need to do anything."
+            />
+          </Specimen>
+          <Specimen state='With an action'>
+            <PageMessage
+              icon={<Clock3 aria-hidden />}
+              title='Install Wisp on this phone'
+              action={<Button variant='text'>Install</Button>}
+            />
+          </Specimen>
           <Specimen state='Long text'>
-            <Card
+            <PageMessage
+              kind='failure'
+              icon={<CircleAlert aria-hidden />}
               title={LONG_NAME}
               detail={UNBROKEN}
               action={<Button variant='text'>Reconnect</Button>}

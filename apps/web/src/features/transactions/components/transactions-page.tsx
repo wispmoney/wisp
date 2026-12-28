@@ -3,6 +3,7 @@ import {BANK_TRANSACTION_BULK_MAX_IDS, BANK_TRANSACTION_SEARCH_MAX_LENGTH} from 
 import {
   ArrowDownUp,
   CircleCheck,
+  Clock3,
   Download,
   Ellipsis,
   Layers,
@@ -16,7 +17,6 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {Button, InlineLink} from '@/components/core/button';
-import {Card} from '@/components/core/card';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
 import {GroupTop} from '@/components/core/group-top';
@@ -26,6 +26,7 @@ import {ListEnd} from '@/components/core/list-end';
 import {MenuItem, StepMenu} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
+import {PageMessage} from '@/components/core/page-message';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {useLowAndWide, useWide} from '@/components/core/use-wide';
@@ -626,8 +627,9 @@ function Ledger({searchParams}: PageProps) {
               {metaStart()}
             </ListMeta>
             {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-              <Card
+              <PageMessage
                 data-testid='waiting-note'
+                icon={<Clock3 aria-hidden />}
                 className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
                 title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
                 detail={

@@ -3,7 +3,7 @@ import {CircleAlert} from 'lucide-react';
 import {use} from 'react';
 
 import {TextLink} from '@/components/core/button';
-import {Card} from '@/components/core/card';
+import {PageMessage} from '@/components/core/page-message';
 import {StateBlock} from '@/components/core/state-block';
 import {PageStatus, usePageQuestion} from '@/components/shared/page-status';
 import {useBankSync} from '@/hooks/use-current-account';
@@ -44,7 +44,8 @@ export function FirstFetchFailedCard({
   const {waitingHeading} = use(PageStatus)!;
   const advice = useAdvice(connections, isInAccounts ? 'below' : 'in Accounts');
   return (
-    <Card
+    <PageMessage
+      kind='failure'
       aria-label={title}
       icon={<CircleAlert aria-hidden />}
       title={title}

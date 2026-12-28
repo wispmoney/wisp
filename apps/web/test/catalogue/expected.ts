@@ -952,27 +952,28 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
     {sample: 'state-line-strip-narrow', part: '[data-state-line]', both: {height: 32}},
   ],
-  Card: [
+  'Message in a page': [
     {
-      sample: 'card',
-      both: {borderRadius: '14px', paddingLeft: 16, paddingTop: 8},
-      wide: {borderRadius: '8px'},
-      ...paint('backgroundColor', SURFACE),
+      sample: 'page-message',
+      both: {paddingLeft: 0, paddingTop: 8, columnGap: 10},
+      ...paint('backgroundColor', TRANSPARENT),
     },
     {
-      sample: 'card',
+      sample: 'page-message',
       part: 'h3',
       both: {fontSize: 15.36},
       wide: {fontSize: 13.76},
       ...paint('color', INK),
     },
-    {sample: 'card', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
+    {sample: 'page-message', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
     {
-      sample: 'card-icon',
+      sample: 'page-message',
       part: 'svg',
       both: {width: 18, height: 18},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'page-message-failure', part: 'h3', ...paint('color', COLOURS.negative)},
+    {sample: 'page-message-failure', part: 'svg', ...paint('color', COLOURS.negative)},
   ],
   Row: [
     {sample: 'mark-effect', both: {width: 28, height: 28}},

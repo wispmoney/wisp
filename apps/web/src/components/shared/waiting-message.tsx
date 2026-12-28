@@ -1,7 +1,7 @@
 import {Clock3, LoaderCircle} from 'lucide-react';
 import {type ReactNode, use, useEffect} from 'react';
 
-import {Card} from '@/components/core/card';
+import {PageMessage} from '@/components/core/page-message';
 
 import {PageStatus, usePageStatus} from './page-status';
 
@@ -29,7 +29,7 @@ export function WaitingMessage({
   const {waits, waitingHeading} = use(PageStatus)!;
   useEffect(() => waits(title), [waits, title]);
   return (
-    <Card
+    <PageMessage
       aria-label={title}
       icon={
         isLate ? (
