@@ -158,7 +158,7 @@ const NOT_OPENED: Record<string, string> = {
   '/settings': 'the parent of every Settings address',
   '/settings/': LIKE_PROFILE,
   '/settings/appearance/': LIKE_PROFILE,
-  '/settings/categories/': LIKE_PROFILE,
+  '/settings/categorization/': LIKE_PROFILE,
   '/settings/data/': LIKE_PROFILE,
   '/settings/integrations/': LIKE_PROFILE,
   '/settings/notifications/': LIKE_PROFILE,

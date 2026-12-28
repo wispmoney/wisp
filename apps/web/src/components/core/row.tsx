@@ -312,7 +312,9 @@ function drawFree({
     </>
   );
   const amount = value !== undefined && (
-    <span className={cn(VALUE, incoming ? 'text-positive' : 'text-ink')}>{value}</span>
+    <span data-value className={cn(VALUE, incoming ? 'text-positive' : 'text-ink')}>
+      {value}
+    </span>
   );
   return {
     className: cn(FREE, FREE_LOOKS[look], gap),

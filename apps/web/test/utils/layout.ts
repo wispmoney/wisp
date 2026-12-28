@@ -497,6 +497,13 @@ export const stateLines = (stateLine: Locator) =>
     return [...lines.values()];
   });
 
+export const lineCount = (text: Locator) =>
+  text.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return new Set([...range.getClientRects()].map(({top}) => Math.round(top))).size;
+  });
+
 export const visibleText = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
