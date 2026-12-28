@@ -340,8 +340,8 @@ test.describe('the bank picker in Add data', () => {
     const list = root.getByRole('group', {name: 'Search all banks'});
     expect(await pageMoves()).toBe(false);
     await section.evaluate((above) => (above.style.minHeight = '500px'));
-    await expect.poll(pageMoves).toBe(true);
-    expect(await list.evaluate((box) => getComputedStyle(box).overflowY)).toBe('visible');
+    await expect(list).toHaveCSS('overflow-y', 'visible');
+    expect(await pageMoves()).toBe(true);
   });
 
   test('shows the steps for a computer or for the app first, by the width of the window, without waiting for earlier imports', async ({

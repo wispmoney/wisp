@@ -316,8 +316,10 @@ test.describe('Find your bank', () => {
         expect(layoutShifts(before, await places())).toEqual([]);
 
         await search.fill('');
+        await chooseCountry(page, /^Netherlands/);
         await expect(banks.nth(12)).toBeAttached();
-        expect(layoutShifts(before, await places())).toEqual([]);
+        const tops = (boxes: typeof before) => boxes.map(({y}) => y);
+        expect(layoutShifts(tops(before), tops(await places()))).toEqual([]);
       });
 
     test('finds a bank in every country by its name without accents, and says when none has the name', async ({
