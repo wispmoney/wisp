@@ -887,6 +887,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'icon-link-press', ...PRESS},
     {sample: 'icon-link-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'icon-marked', part: 'svg', both: {width: 20}},
     {
       sample: 'icon-mark',
       both: {width: 8, height: 8},
