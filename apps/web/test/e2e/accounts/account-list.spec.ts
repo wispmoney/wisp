@@ -114,7 +114,7 @@ async function dailySpending(page: Page, bankData: BankData) {
   return bankAccounts[0].id;
 }
 
-test('lists accounts by bank with the total, how current each is, and the bank’s framed logo in both themes', async ({
+test('lists accounts by bank with the total, how current each is, and the bank’s logo on its plate in both themes', async ({
   page,
   bankData,
 }) => {
@@ -138,18 +138,19 @@ test('lists accounts by bank with the total, how current each is, and the bank�
     await page.reload();
     await expectTheme(page, theme);
     await expect(bankLogo.locator('img:visible')).toHaveAttribute('src', LOGO_URL);
-    await expect(bankLogo).toHaveCSS('width', '28px');
-    await expect(bankLogo).toHaveCSS('height', '28px');
+    await expect(bankLogo).toHaveCSS('width', '31px');
+    await expect(bankLogo).toHaveCSS('height', '31px');
     await expectLogoPlate(bankLogo);
   }
 });
 
-test('opens an account in the panel without moving its row, and closing the panel keeps the page scroll and focuses the row', async ({
+test('opens an account in the panel without moving its row, and closing it by its button or by Back keeps the page scroll and focuses the row', async ({
   page,
   bankData,
 }) => {
   const accountId = await dailySpending(page, bankData);
-  await page.goto('/accounts');
+  await page.goto('/');
+  await sidebar(page).link('Accounts').click();
   const accounts = accountsPage(page);
   const row = accounts.bank(BANK).getByRole('button', {name: /^Daily spending/});
 
@@ -186,6 +187,16 @@ test('opens an account in the panel without moving its row, and closing the pane
   await expect(row).toBeFocused();
   await animationsSettled(row);
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(closedAt);
+
+  await row.click();
+  await expect(panel).toBeVisible();
+  await accounts.balanceRange(panel).getByRole('tab', {name: '1 year'}).click();
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(/\/accounts\?range=3m$/);
+  await expect(row).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL('/');
 });
 
 test('with 3 months picked, an account’s panel lists all its transactions on Transactions', async ({
@@ -315,7 +326,7 @@ test.describe('the Accounts total on a 320px phone', () => {
   }) => {
     const {accounts, usd} = await showDollars(page, bankData, '50.00', '46.00');
     await expect(usd).toContainText('$50.00');
-    await expect(usd).toContainText('≈ €46.00');
+    await expect(usd).toContainText('€46.00');
     await expect(accounts.totalFigure).toHaveText('€1,381.00');
   });
 
@@ -326,7 +337,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     }) => {
       const {accounts, usd} = await showDollars(page, bankData, amount, '0.00');
       await expect(usd).toContainText('$0.00');
-      await expect(usd.getByText(/≈/)).toHaveCount(0);
+      await expect(usd.getByText(/€/)).toHaveCount(0);
       await expect(accounts.totalFigure).toHaveText('€1,335.00');
     });
 
@@ -354,7 +365,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     bankData,
   }) => {
     const {accounts, usd} = await showDollars(page, bankData, '-50.00', '-46.00');
-    await expect(usd).toContainText('≈ -€46.00');
+    await expect(usd).toContainText('-€46.00');
     await expect(accounts.totalFigure).toHaveText('€1,289.00');
   });
 
@@ -363,7 +374,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     bankData,
   }) => {
     const {accounts, usd} = await showDollars(page, bankData, '0.01', '0.00');
-    await expect(usd).toContainText('≈ €0.00');
+    await expect(usd).toContainText('€0.00');
     const [cardBox, totalBox] = await Promise.all([
       boxOf(accounts.total),
       boxOf(accounts.totalFigure),
@@ -392,9 +403,9 @@ test('keeps the account list usable at phone widths and with enlarged text', asy
     boxOf(group),
     boxOf(row),
   ]);
-  expect(headingBox.height).toBe(26);
-  expect(groupBox.x).toBe(0);
-  expect(groupBox.x + groupBox.width).toBe(393);
+  expect(headingBox.height).toBe(44);
+  expect(groupBox.x).toBeCloseTo(20, 0);
+  expect(groupBox.x + groupBox.width).toBeCloseTo(373, 0);
   expect(rowBox.height).toBeGreaterThanOrEqual(60);
   await expectNoHorizontalOverflow(page);
 
@@ -413,6 +424,15 @@ test('keeps the account list usable at phone widths and with enlarged text', asy
   });
   await expect(row).toBeVisible();
   await expectNoHorizontalOverflow(page);
+
+  await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
+  await expect(page).toHaveURL('/');
+  await page.getByRole('link', {name: /^(Accounts|\d+ accounts?)/}).click();
+  await expect(row).toBeVisible();
+  await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
+  await expect(page).toHaveURL('/');
+  await page.goForward();
+  await expect(row).toBeVisible();
 });
 
 async function importedAccounts(page: Page, bankData: BankData) {
@@ -500,8 +520,9 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await expect(choices.getByRole('option')).toHaveCount(2);
   await expect(choices.getByRole('option', {name: BANK, exact: true})).toBeVisible();
   await expect(choices.getByRole('option', {name: 'ING', exact: true})).toBeVisible();
-  const corners = await ing
-    .getByTestId('account-bank-logo')
+  const corners = await choices
+    .getByTestId('bank-logo')
+    .first()
     .evaluate((logo) => getComputedStyle(logo).borderRadius);
   for (const logo of await choices.getByTestId('bank-logo').all())
     await expect(logo).toHaveCSS('border-radius', corners);
@@ -544,7 +565,8 @@ test('says an account that is not among the owner’s is not found, and closes b
 }) => {
   await mockBankRefresh(page);
   await bankData({bankName: BANK, accounts: [checking, savings]});
-  await page.goto('/accounts/00000000-0000-4000-8000-0000000000ff');
+  await page.goto('/upcoming');
+  await page.goto('/accounts?accountId=00000000-0000-4000-8000-0000000000ff');
   const accounts = accountsPage(page);
   await expect(
     accounts.panel.getByRole('heading', {name: "Couldn't find this account"}),
@@ -553,6 +575,8 @@ test('says an account that is not among the owner’s is not found, and closes b
   await accounts.panel.getByRole('button', {name: 'Close', exact: true}).click();
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(accounts.panel).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/upcoming$/);
 });
 
 test('shows the ways to add data without accounts', async ({page, freshAccount: _account}) => {
@@ -592,16 +616,16 @@ test.describe('when accounts or Wisp cannot load', () => {
     await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
     const alert = page.getByRole('alert');
     await expect(alert.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
-    await expect(alert).toHaveText("Couldn't load accountsThe server had an error.Try again");
+    await expect(alert).toHaveText("Couldn't load accountsThe server had an error.");
     expect(connectionRequests).toBe(1);
     try {
-      await alert.getByRole('button', {name: 'Try again'}).click();
-      await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
+      await page.getByRole('button', {name: 'Try again'}).click();
+      await expect(page.getByRole('button', {name: 'Trying again…'})).toBeVisible();
       await expect.poll(() => connectionRequests).toBe(2);
     } finally {
       answerRetry();
     }
-    await expect(alert.getByRole('button', {name: 'Try again'})).toBeEnabled();
+    await expect(page.getByRole('button', {name: 'Try again'})).toBeEnabled();
     await expect(alert).toContainText('The server had an error.');
   });
 
@@ -638,7 +662,7 @@ test.describe('when accounts or Wisp cannot load', () => {
 });
 
 for (const {width, text, overflowChecks, label} of [
-  {width: 1280, text: 1, overflowChecks: [], label: ''},
+  {width: 1280, text: 1, overflowChecks: ['200%'], label: ''},
   {width: 390, text: 1, overflowChecks: [], label: ''},
   {width: 340, text: 1, overflowChecks: [], label: ''},
   {width: 320, text: 1.5, overflowChecks: ['200%'], label: ' with large text'},
@@ -682,21 +706,24 @@ for (const {width, text, overflowChecks, label} of [
     const releaseTrend = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
     await page.goto('/accounts');
     const accounts = accountsPage(page);
+    const fitsLarger = async () => {
+      for (const size of overflowChecks) {
+        const larger = await page.addStyleTag({content: `html { font-size: ${size}; }`});
+        await expectNoHorizontalOverflow(page);
+        await larger.evaluate((style) => (style as Element).remove());
+      }
+    };
     try {
       await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
       const placeholder = page.getByRole('status', {name: 'Loading accounts'});
       await expect(placeholder).toBeVisible();
       await expect(accounts.total).toHaveAttribute('aria-busy', 'true');
       await expectNoHorizontalOverflow(page);
-      for (const size of overflowChecks) {
-        const larger = await page.addStyleTag({content: `html { font-size: ${size}; }`});
-        await expectNoHorizontalOverflow(page);
-        await larger.evaluate((style) => (style as Element).remove());
-      }
+      await fitsLarger();
       const [first, second, placeholderRow, shown] = await Promise.all([
         boxOf(accounts.total),
         boxOf(placeholder),
-        boxOf(placeholder.locator('li').first()),
+        boxOf(placeholder.locator('[data-bone-row]').first()),
         boxOf(pageScroller(page)),
       ]);
       const inset = first.x - shown.x;
@@ -708,7 +735,7 @@ for (const {width, text, overflowChecks, label} of [
         const box = await boxOf(row.locator('div, button').first().locator(':scope > *').last());
         return box.x + box.width;
       };
-      const placeholderAmountEnd = await amountEnd(placeholder.locator('li').first());
+      const placeholderAmountEnd = await amountEnd(placeholder.locator('[data-bone-row]').first());
       const range = accounts.total.getByRole('tab', {name: '1 year'});
       await range.focus();
 
@@ -732,6 +759,8 @@ for (const {width, text, overflowChecks, label} of [
       expect(await boxOf(accounts.total)).toEqual(first);
       expect(await boxOf(group)).toEqual(second);
       expect(await boxOf(firstRow)).toEqual(placeholderRow);
+      await expect(accounts.totalFigure).toHaveText('€3,880.00');
+      await fitsLarger();
     } finally {
       connections.open();
       releaseTrend();

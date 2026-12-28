@@ -278,7 +278,7 @@ test.describe('removing a bank connection', () => {
         method: 'PATCH',
         times: 1,
       });
-      await page.goto(`/accounts/${bankAccounts[0].id}`);
+      await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
       const {panel, hideSwitch} = accountsPage(page);
       await animationsSettled(panel);
       await hideSwitch.tap();
@@ -296,7 +296,7 @@ test.describe('removing a bank connection', () => {
     }) => {
       const {bankAccounts} = await bankData({bankName: BANK, accounts: [checking]});
       await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {method: 'PATCH'});
-      await page.goto(`/accounts/${bankAccounts[0].id}`);
+      await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
       const {panel, hideSwitch} = accountsPage(page);
       await animationsSettled(panel);
       await hideSwitch.tap();
@@ -316,7 +316,7 @@ test.describe('removing a bank connection', () => {
       });
       const accountId = bankAccounts[0].id;
       await storeTheme(page, 'light');
-      await page.goto(`/accounts/${accountId}`);
+      await page.goto(`/accounts?accountId=${accountId}`);
       await expectTheme(page, 'light');
       await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${accountId}$`));
       const accounts = accountsPage(page);
@@ -386,8 +386,8 @@ test('renames an account in its panel after a failed save, with Saving… and Sa
   await expect(page.getByText("Couldn't rename the account. Try again.")).toBeVisible();
   await expect(field).toHaveValue('  Holiday savings ');
   await animationsSettled(panel);
-  const before = await nameRow.boundingBox();
   await field.focus();
+  const before = await nameRow.boundingBox();
   const releaseSave = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
     method: 'PATCH',
   });
@@ -434,15 +434,14 @@ test('hides an account from its panel with the total dropping, and shows it agai
 
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
-  await accounts.showHidden.click();
+  await accounts.hiddenAccounts.click();
   const hiddenRow = accounts.account('Holiday savings');
-  await expect(hiddenRow).toContainText('Holiday savingsHidden');
+  await expect(hiddenRow).toBeVisible();
   await hiddenRow.click();
   await expect(page).toHaveURL(/\/accounts\?accountId=/);
   await accounts.hideSwitch.click();
   await expect(accounts.hideSwitch).not.toBeChecked();
-  await expect(hiddenRow).not.toContainText('Hidden');
-  await expect(accounts.showHidden).toHaveCount(0);
+  await expect(accounts.hiddenAccounts).toHaveCount(0);
   await expect(accounts.totalFigure).toHaveText('€1,335.00');
   expect(updates[updates.length - 1]).toEqual({isHidden: false});
 });

@@ -446,7 +446,7 @@ test.describe('imports in Settings and on Accounts', () => {
   }) => {
     const savings = await importSavingsWithBalance(page);
     const {saved, balance, source, dialog} = balancePanel(page);
-    await page.goto(`/accounts/${savings.accountId}`);
+    await page.goto(`/accounts?accountId=${savings.accountId}`);
     await expect(balance).toContainText('-€42.10');
     await expect(source).toContainText(/^Entered \d{1,2} [A-Z][a-z]{2}/);
     const editSavings = source.getByRole('button', {name: 'Edit balance of Example Savings'});
@@ -465,7 +465,7 @@ test.describe('imports in Settings and on Accounts', () => {
   }) => {
     const wallet = await importWallet(page);
     const {saved, balance, source, dialog} = balancePanel(page);
-    await page.goto(`/accounts/${wallet.accountId}`);
+    await page.goto(`/accounts?accountId=${wallet.accountId}`);
     await expect(source).toContainText('No balance yet');
     const addWallet = source.getByRole('button', {name: 'Add balance of Example Wallet'});
     await expect(addWallet).toHaveText('Add balance');
@@ -504,7 +504,7 @@ test.describe('imports in Settings and on Accounts', () => {
     const savings = await importSavingsWithBalance(page);
     const {saved, balance, source, dialog} = balancePanel(page);
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto(`/accounts/${savings.accountId}`);
+    await page.goto(`/accounts?accountId=${savings.accountId}`);
     await source.getByRole('button', {name: 'Edit balance of Example Savings'}).click();
     const phoneField = dialog.getByLabel('Balance of Example Savings today');
     await expectInsideViewport(page, dialog.getByRole('button', {name: 'Cancel'}));

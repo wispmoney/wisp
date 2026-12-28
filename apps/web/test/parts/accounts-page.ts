@@ -23,7 +23,7 @@ export function accountsPage(page: Page) {
     account: (name: string) => main.getByRole('button', {name: startingWith(name)}),
     accounts: main.getByRole('region').getByRole('listitem').getByRole('button'),
     attention: page.getByRole('button', {name: /^\d+ banks? needs? attention$/}),
-    showHidden: main.getByRole('button', {name: /^Show \d+ hidden$/}),
+    hiddenAccounts: main.getByRole('button', {name: /^Hidden accounts · \d+$/}),
     total,
     totalFigure: total.getByRole('paragraph').filter({hasText: MONEY_ALONE}),
     readLabel: (scope: Locator) => scope.getByText(/^(Total balance|Balance)( on \d.*)?$/),

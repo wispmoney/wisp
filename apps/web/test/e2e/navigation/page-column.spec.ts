@@ -321,7 +321,7 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
   const [path, name, sections, which] = [
     '/accounts',
     'Accounts',
-    '[data-pinned-list] > section',
+    'section:has(> [data-group-heading])',
     1,
   ] as const;
   await page.goto(path);
@@ -340,7 +340,7 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
   expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);
   const [row, shown] = await Promise.all([boxOf(header), boxOf(scroller)]);
   expect(row.y, path).toBeCloseTo(shown.y, 1);
-  await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, 'border'));
+  await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, 'rule'));
 
   const pinned = await scroller.evaluate(
     async (element, {under, sections, which}) => {
@@ -363,11 +363,11 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
     path,
   ).toEqual([]);
 
-  const bankSection = page.locator('[data-pinned-list] > section').nth(1);
+  const bankSection = page.locator('section:has(> [data-group-heading])').nth(1);
   const bar = await bankSection.evaluate((section) => {
     const heading = section.firstElementChild!;
     const box = heading.getBoundingClientRect();
-    return box.top + box.height / 2 - parseFloat(getComputedStyle(heading).borderBottomWidth) / 2;
+    return box.top + box.height / 2 + parseFloat(getComputedStyle(heading).borderTopWidth) / 2;
   });
   const logo = await boxOf(bankSection.getByTestId('account-bank-logo').first());
   expect(logo.y + logo.height / 2).toBeCloseTo(bar, 1);
@@ -379,7 +379,11 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
     .textContent();
   await expect(total).toHaveCSS('opacity', '1');
   await expect(total).toHaveAttribute('data-total', figure!);
-  const bankTotal = page.locator('[data-pinned-list] > section').nth(1).getByText(/^€/).first();
+  const bankTotal = page
+    .locator('section:has(> [data-group-heading])')
+    .nth(1)
+    .getByText(/^€/)
+    .first();
   const [totalBox, bankTotalBox] = await Promise.all([boxOf(total), boxOf(bankTotal)]);
   expect(totalBox.x + totalBox.width).toBeCloseTo(bankTotalBox.x + bankTotalBox.width, 1);
   await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));

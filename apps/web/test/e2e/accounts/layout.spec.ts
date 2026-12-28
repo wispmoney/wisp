@@ -18,7 +18,6 @@ import {
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
-  expectPanelBesidePage,
   expectTextInside,
   expectTheme,
   fieldTextStart,
@@ -270,8 +269,7 @@ async function expectRowsWhole(page: Page, width: number, minRowHeight: number) 
     const rowBox = await boxOf(row);
     expect(rowBox.height).toBeGreaterThanOrEqual(minRowHeight);
     expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(width);
-    for (const amount of await row.locator('.numeric').all())
-      expect(await amount.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await brokenAmounts(row)).toEqual([]);
   }
 }
 
@@ -290,19 +288,15 @@ async function expectTotalWhole(page: Page, width: number) {
 async function expectPanelWhole(page: Page, width: number, what: string) {
   const {panel} = accountsPage(page);
   await animationsSettled(panel);
-  if (width >= 1024)
-    await expectPanelBesidePage(
-      page,
-      page.getByRole('complementary', {name: 'Account details'}),
-      what,
-    );
   const panelBox = await boxOf(panel);
   expect(panelBox.x + panelBox.width, what).toBeLessThanOrEqual(width);
-  let across = width;
-  if (width >= 1280) across = 416;
-  else if (width >= 1024) across = 320;
-  expect(across - panelBox.width, what).toBeGreaterThanOrEqual(0);
-  expect(across - panelBox.width, what).toBeLessThanOrEqual(2);
+  if (width >= 1024) {
+    const list = await boxOf(accountsPage(page).total);
+    const title = await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1}));
+    expect(panelBox.x, what).toBeGreaterThan(list.x + list.width);
+    expect(panelBox.y, what).toBeCloseTo(title.y, 0);
+    expect(panelBox.y + panelBox.height, what).toBeLessThanOrEqual(900);
+  } else expect(width - panelBox.width, what).toBeLessThanOrEqual(2);
   for (const part of await panel.locator('dl > div, section, .numeric').all()) {
     const box = await boxOf(part);
     const text = `${what}: ${await part.evaluate((el) => el.textContent?.slice(0, 40))}`;

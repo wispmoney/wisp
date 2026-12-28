@@ -275,8 +275,8 @@ test('reconnects an expired bank from its problem line after a failed start, and
   const region = accounts.bank(BANK);
   await expect(region.getByText('Access expired', {exact: true})).toBeVisible();
   await region.getByRole('button', {name: 'Reconnect'}).click();
-  const startFailed = toasts(page).filter({hasText: "Couldn't add the bank connection"});
-  await expect(startFailed).toHaveText("Couldn't add the bank connectionTry again in a moment.");
+  const startFailed = toasts(page).filter({hasText: "Couldn't reconnect the bank"});
+  await expect(startFailed).toHaveText("Couldn't reconnect the bankTry again in a moment.");
   expect(await countAfterToasts(page, startFailed)).toBe(1);
 
   await accounts.account('Example Checking').click();
