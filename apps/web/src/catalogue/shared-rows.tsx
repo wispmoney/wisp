@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 'react';
 
-import {Button, ButtonLink, InlineAnchor, InlineLink, TextLink} from '@/components/core/button';
+import {Button, ButtonLink, InlineAnchor, InlineLink} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
@@ -794,18 +794,24 @@ function LinkRows() {
 function ReconnectDemo() {
   const [busy, setBusy] = useState(false);
   return (
-    <Button
-      variant='soft'
-      data-sample='task-reconnect'
-      busy={busy}
-      busyLabel='Starting…'
-      onClick={() => {
-        setBusy(true);
-        void waits().then(() => setBusy(false));
+    <TaskRow
+      urgent
+      icon={<Link2Off />}
+      title='Example Bank is disconnected'
+      detail='Last updated on 12 Jun.'
+      action={{
+        label: 'Reconnect',
+        press: {
+          'data-sample': 'task-reconnect',
+          busy,
+          busyLabel: 'Starting…',
+          onClick: () => {
+            setBusy(true);
+            void waits().then(() => setBusy(false));
+          },
+        },
       }}
-    >
-      Reconnect
-    </Button>
+    />
   );
 }
 
@@ -814,26 +820,20 @@ function TaskRows() {
     <Specimens>
       <Specimen state='Urgent, and not'>
         <div data-sample='task-urgent'>
-          <TaskRow
-            urgent
-            icon={<Link2Off />}
-            title='Example Bank is disconnected'
-            detail='Last updated on 12 Jun.'
-            action={<ReconnectDemo />}
-          />
+          <ReconnectDemo />
         </div>
         <div data-sample='task-neutral'>
           <TaskRow
             icon={<Shapes />}
             title='12 transactions have no category'
-            action={<TextLink to='/'>Categorize</TextLink>}
+            action={{label: 'Categorize', link: {to: '/'}}}
           />
         </div>
         <div data-sample='task-wrapped' className='w-64 max-w-full'>
           <TaskRow
             icon={<Shapes />}
             title='1,284 uncategorized transactions'
-            action={<Button variant='soft'>Categorize</Button>}
+            action={{label: 'Categorize', press: {}}}
           />
         </div>
         <div data-sample='task-close'>
@@ -841,17 +841,8 @@ function TaskRows() {
             icon={<Bell />}
             title='Get a message when a payment changes'
             detail='You choose which ones.'
-            action={<Button variant='text'>Set</Button>}
+            action={{label: 'Set', press: {}}}
             onClose={nothing}
-          />
-        </div>
-        <div data-sample='task-filled'>
-          <TaskRow
-            urgent
-            icon={<Link2Off />}
-            title='Example Bank is disconnected'
-            detail='Last updated on 12 Jun.'
-            action={<Button width='content'>Reconnect</Button>}
           />
         </div>
       </Specimen>
@@ -862,7 +853,7 @@ function TaskRows() {
             icon={<Landmark />}
             title={LONG_NAME}
             detail={UNBROKEN}
-            action={<Button variant='soft'>Reconnect</Button>}
+            action={{label: 'Reconnect', press: {}}}
             onClose={nothing}
           />
         </div>

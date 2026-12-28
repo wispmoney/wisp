@@ -7,13 +7,15 @@ import {withoutRate} from '@/features/banking/utils/known-accounts';
 import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {missingDayTitle, missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
 
 import {useBalance, useBalanceOn} from '../api/report-reads';
+import {useFirstDrawnWith} from '../hooks/use-first-drawn-with';
 import {useSettledOnce} from '../hooks/use-settled-once';
-import {areOfOneMoment, balanceComparison} from '../utils/balance-comparison';
+import {type MissingOn, areOfOneMoment, balanceComparison} from '../utils/balance-comparison';
 import {balanceDays, balanceInterval} from '../utils/balance-days';
 import type {KnownBalance} from '../utils/known-balances';
 import {missingRateRooms} from '../utils/missing-rate-rooms';
@@ -43,16 +45,34 @@ export function BalanceReading(figures: ReadingProps) {
     {...earlier, data: isOfOneMoment ? asked : undefined},
     {scope: `${round} ${against.day}`, section: {missing: false, reads: [read]}},
   );
-  const comparison = balanceComparison(
-    {answer: known, isRunning: read.fetchStatus === 'fetching', hasFailed: failure !== undefined},
-    {
-      answer: asked,
-      isRunning: earlier.fetchStatus === 'fetching',
-      hasFailed: earlierFailure !== undefined,
-    },
-    pickedDay.day,
+  const comparisonOn = (picked?: string) =>
+    balanceComparison(
+      {answer: known, isRunning: read.fetchStatus === 'fetching', hasFailed: failure !== undefined},
+      {
+        answer: asked,
+        isRunning: earlier.fetchStatus === 'fetching',
+        hasFailed: earlierFailure !== undefined,
+      },
+      picked,
+    );
+  const comparison = comparisonOn(pickedDay.day);
+  const atRest = comparisonOn();
+  const isEarlierInTime = useFirstDrawnWith(
+    `${round} ${against.day}`,
+    known !== undefined,
+    asked !== undefined,
   );
+  const {names} = figures.notes;
+  const listed =
+    isEarlierInTime &&
+    atRest.is === 'not-comparable' &&
+    atRest.missing &&
+    atRest.missing.days.length > 1
+      ? atRest.missing
+      : undefined;
   const isSentenceKnown = useSettledOnce(comparison.is !== 'loading');
+  const wordsOf = ({days, on}: MissingOn) =>
+    days.length > 1 ? missingDayTitle(days, on) : missingDaysNotes(days, names);
   const missingRate = (on: KnownBalance | undefined) =>
     lacksRateFor(
       withoutRate(on?.accounts ?? []).flatMap(({id}) => figures.currencies.get(id) ?? []),
@@ -64,9 +84,12 @@ export function BalanceReading(figures: ReadingProps) {
     const {missing, lacksRate, isUnknown} = comparison;
     if (missing)
       return {
-        missingDays: (
-          <MissingDay missingDays={missing.days} on={missing.on} names={figures.notes.names} />
-        ),
+        missingDays:
+          listed && missing.days.length > 1 ? (
+            <MissingDay {...missing} names={names} />
+          ) : (
+            wordsOf(missing)
+          ),
       };
     if (isUnknown) return 'no-balance';
     return lacksRate && {missingRate: missingRate(lacksRate)};
@@ -105,7 +128,7 @@ export function BalanceReading(figures: ReadingProps) {
         through={day.through}
         newAccounts={[]}
         currency={currency}
-        names={figures.notes.names}
+        names={names}
         against={against}
       />
     );
@@ -151,6 +174,7 @@ export function BalanceReading(figures: ReadingProps) {
         <EarlierDelta
           figures={figures}
           {...(comparison.is === 'failed' && day?.through != null && failures[comparison.request])}
+          listed={listed && {missingDays: <MissingDay {...listed} names={names} live={false} />}}
           data-testid='balance-delta'
         >
           {words(day)}

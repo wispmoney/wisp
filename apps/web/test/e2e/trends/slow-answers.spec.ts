@@ -344,7 +344,11 @@ for (const {name, address, late} of [
 const WIDE_NAME =
   'Mammoth Community Household Maintenance Membership Women Warehouse Commemoration Management Workshop';
 
-async function importWithoutEarlierDay(page: Page, ibans: string[]) {
+async function importWithoutEarlierDay(
+  page: Page,
+  ibans: string[],
+  names = ibans.map(() => WIDE_NAME),
+) {
   const entry = (day: string, amount: string) => ({day, amount, info: 'Example Market'});
   await importStatements(
     page.request,
@@ -371,14 +375,16 @@ async function importWithoutEarlierDay(page: Page, ibans: string[]) {
   );
   const connections = await page.request.get(`${API_URL}/bank-connections`);
   const banks = (await connections.json()) as BankConnection[];
-  for (const {id, bankAccounts} of banks)
-    for (const account of bankAccounts.filter(({alias}) => !alias))
-      await expect(
-        await page.request.patch(`${API_URL}/bank-connections/${id}/accounts/${account.id}`, {
-          data: {alias: WIDE_NAME} satisfies UpdateBankAccountRequest,
-          headers: APP_ORIGIN_HEADERS,
-        }),
-      ).toBeOK();
+  const unnamed = banks.flatMap(({id, bankAccounts}) =>
+    bankAccounts.filter(({alias}) => !alias).map((account) => ({id, account})),
+  );
+  for (const [i, {id, account}] of unnamed.entries())
+    await expect(
+      await page.request.patch(`${API_URL}/bank-connections/${id}/accounts/${account.id}`, {
+        data: {alias: names[i]} satisfies UpdateBankAccountRequest,
+        headers: APP_ORIGIN_HEADERS,
+      }),
+    ).toBeOK();
 }
 
 const EARLIER_WEEK = '/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14';
@@ -455,6 +461,63 @@ for (const {name, ibans, width, text, words} of [
     await expectLoaded(page.getByRole('main'));
     expect(await movedPlaces(page)).toEqual([]);
   });
+
+test.describe('on a touch phone, in Balance, two accounts without the earlier day', () => {
+  test.use({viewport: {width: 390, height: 1000}, hasTouch: true, isMobile: true});
+
+  for (const {when, wait, lists} of [
+    {
+      when: 'come with the balance and open their list',
+      wait: (page: Page) => page.clock.runFor(300),
+      lists: 1,
+    },
+    {
+      when: 'are only counted when they come 2 seconds after it',
+      wait: (page: Page) => page.clock.runFor(5_000),
+      lists: 0,
+    },
+  ])
+    test(`${when}, and move nothing`, async ({page, freshAccount: _account}) => {
+      await importWithoutEarlierDay(page, [EXAMPLE_IBAN, OTHER_IBAN], ['Savings', 'Daily']);
+      await recordPlaces(page, {outsideRegions: true});
+      await page.clock.install({time: HOME_NOW});
+      await page.clock.pauseAt(HOME_NOW.getTime() + 1_000);
+      const release = await holdRequests(page, EARLIER_DAY);
+      const {delta} = viewed(page, 'balance');
+      const words = '2 accounts have no data for 6 Oct';
+      const line = delta.getByRole('button', {name: words});
+      try {
+        await page.goto(EARLIER_WEEK);
+        await expect
+          .poll(async () => {
+            await page.clock.runFor(20);
+            return release.held.length;
+          })
+          .toBeGreaterThan(0);
+        await wait(page);
+        const answered = page.waitForResponse(EARLIER_DAY);
+        release();
+        await (await answered).finished();
+      } finally {
+        release();
+      }
+      await page.clock.resume();
+      await expect(delta).toHaveText(`Not compared with 6 Oct. ${words}`);
+      await expectLoaded(page.getByRole('main'));
+      await expect(line).toHaveCount(lists);
+      expect(await movedPlaces(page)).toEqual([]);
+
+      await flushPersistence(page);
+      await page.reload();
+      await line.click();
+      await expect(page.getByRole('dialog', {name: words}).getByRole('listitem')).toHaveText([
+        'Daily',
+        'Savings',
+      ]);
+      await page.keyboard.press('Escape');
+      await expect(line).toBeFocused();
+    });
+});
 
 test('when the dates of the data fail once, Trends shows the total as soon as it is in', async ({
   page,

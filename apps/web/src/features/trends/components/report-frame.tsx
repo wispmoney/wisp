@@ -65,7 +65,15 @@ export function PickedDayKeeper({
   return children(usePickedDay(openDay));
 }
 
-export function ReportDelta({figures, children}: {figures: ReportFigures; children: ReactNode}) {
+export function ReportDelta({
+  figures,
+  listed,
+  children,
+}: {
+  figures: ReportFigures;
+  listed?: Uncompared;
+  children: ReactNode;
+}) {
   const {today, period, choice, notes, fallbackCurrency, pace} = figures;
   const {accountNames, names, unscoped, startedAccounts} = notes;
   const room = unscoped ? [...notes.room, unscoped] : notes.room;
@@ -77,6 +85,7 @@ export function ReportDelta({figures, children}: {figures: ReportFigures; childr
   const uncomparedRooms: Uncompared[] = [
     ...missingRateRooms(figures).map((missingRate) => ({missingRate})),
     ...(missingDays ? [{missingDays}] : []),
+    ...(listed ? [listed] : []),
     ...(choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => ({
       missingDays: missingDaysNotes([{bankAccountId, ...LONGEST_RUN}], names),
     })),
@@ -120,17 +129,19 @@ export function EarlierDelta({
   figures,
   failure,
   failedTitle = EARLIER_FAILED,
+  listed,
   children,
   ...data
 }: {
   figures: ReportFigures;
   failure?: Failure;
   failedTitle?: string;
+  listed?: Uncompared;
   children: ReactNode;
   'data-testid': string;
 }) {
   return (
-    <ReportDelta figures={figures}>
+    <ReportDelta figures={figures} listed={listed}>
       <div className='flex flex-wrap items-center justify-between gap-x-4 wide:justify-start'>
         <p {...data} className={cn(DELTA, !failure && 'grow')}>
           {children}

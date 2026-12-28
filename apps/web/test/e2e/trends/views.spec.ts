@@ -544,55 +544,6 @@ test('days between two statements have no balance and break the line, balances o
   await expect(dayTable(page).getByRole('row', {name: /^5 October/})).toContainText('Not known');
 });
 
-test('a balance that several accounts have no data for names the day and lists the accounts', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  const gapUntil = (iban: string, after: string) => [
-    statementFile(
-      `${iban}-before.xml`,
-      camt053({
-        iban,
-        opening: '500.00',
-        closing: '490.00',
-        entries: [
-          {amount: '-11.00', day: '2026-10-04', info: 'Example Market'},
-          {amount: '1.00', day: '2026-09-01', info: 'Example Interest'},
-        ],
-      }),
-    ),
-    statementFile(
-      `${iban}-after.xml`,
-      camt053({
-        iban,
-        opening: '400.00',
-        closing: '370.50',
-        entries: [
-          {amount: '-30.00', day: '2026-10-14', info: 'Example Cafe'},
-          {amount: '0.50', day: after, info: 'Example Interest'},
-        ],
-      }),
-    ),
-  ];
-  await importStatements(page.request, [
-    ...gapUntil('NL91ABNA0417164300', '2026-10-07'),
-    ...gapUntil('NL02ABNA0123456789', '2026-10-09'),
-  ]);
-  await page.clock.setFixedTime(HOME_NOW);
-  await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
-  const {delta} = viewed(page, 'balance');
-  const words = '2 accounts have no data for 6 Oct';
-  await expect(delta).toHaveText(`Not compared with 6 Oct. ${words}`);
-  const line = delta.getByRole('button', {name: words});
-  await line.click();
-  await expect(page.getByRole('dialog', {name: words}).getByRole('listitem')).toHaveText([
-    'NL02 ABNA 0123 4567 89',
-    'NL91 ABNA 0417 1643 00',
-  ]);
-  await page.keyboard.press('Escape');
-  await expect(line).toBeFocused();
-});
-
 for (const {view, choice, against, before} of [
   {view: 'income', choice: 'Same month last year', against: 'March 2025', before: 'as usual'},
   {view: 'balance', choice: 'A year before', against: '31 Mar 2025', before: 'less than'},

@@ -2,7 +2,6 @@ import type {BankConnection} from '@wisp/contracts';
 import {Bell, CircleAlert, Clock, FileUp, ListChecks, Smartphone} from 'lucide-react';
 import {type MouseEvent, useEffect} from 'react';
 
-import {Button, TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {RowList} from '@/components/core/row-list';
 import {TaskRow} from '@/components/core/task-row';
@@ -14,7 +13,7 @@ import {
   formatWaitingMeanwhile,
   formatWaitingTransactions,
 } from '@/features/banking/utils/formatters';
-import {InstallButton} from '@/features/install/components/install-button';
+import {useInstallSteps} from '@/features/install/components/use-install-steps';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
 import {installGuide} from '@/features/install/utils/install-guide';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
@@ -62,20 +61,18 @@ const closing = (close: () => void) => (event: MouseEvent<HTMLButtonElement>) =>
 
 function NeedRow({need}: {need: Need}) {
   const linkFrom = useOpenerLinks('needs');
+  const {openImport} = useAddData();
   switch (need.kind) {
     case 'reconnect':
     case 'ending':
       return (
-        <TaskRow
-          icon={<CircleAlert />}
-          urgent
-          title={`Reconnect ${need.connection.aspspName}`}
+        <ReconnectRow
+          connection={need.connection}
           detail={
             need.kind === 'ending'
               ? `Its access ends ${need.ends}`
               : 'Its access ended, so it no longer syncs'
           }
-          action={<Reconnect connection={need.connection} />}
         />
       );
     case 'import':
@@ -85,7 +82,7 @@ function NeedRow({need}: {need: Need}) {
           urgent
           title={`Import your ${need.name} statement`}
           detail={`Last imported ${need.days.toLocaleString()} days ago`}
-          action={<Import />}
+          action={{label: 'Import', press: {onClick: (event) => openImport(event)}}}
         />
       );
     case 'uncategorized':
@@ -94,13 +91,10 @@ function NeedRow({need}: {need: Need}) {
           icon={<ListChecks />}
           title={countLabel(need.count, 'uncategorized transaction')}
           detail='Choose their categories'
-          action={
-            <TextLink
-              {...linkFrom('uncategorized', {to: '/transactions', search: {uncategorized: true}})}
-            >
-              Categorize
-            </TextLink>
-          }
+          action={{
+            label: 'Categorize',
+            link: linkFrom('uncategorized', {to: '/transactions', search: {uncategorized: true}}),
+          }}
         />
       );
     case 'waiting':
@@ -111,9 +105,7 @@ function NeedRow({need}: {need: Need}) {
           icon={<Bell />}
           title='Set an import reminder'
           detail='Get an email when a new statement is due'
-          action={
-            <TextLink {...linkFrom('reminder', {to: '/settings/notifications'})}>Set</TextLink>
-          }
+          action={{label: 'Set', link: linkFrom('reminder', {to: '/settings/notifications'})}}
         />
       );
     case 'install':
@@ -129,54 +121,54 @@ function WaitingRow({need}: {need: Extract<Need, {kind: 'waiting'}>}) {
       icon={<Clock />}
       title={formatWaitingTransactions(need.count, need.until)}
       detail={formatWaitingMeanwhile(need.count)}
-      action={
-        <TextLink {...linkFrom('waiting', {to: '/transactions', search: {waiting: true}})}>
-          Show
-        </TextLink>
-      }
+      action={{
+        label: 'Show',
+        link: linkFrom('waiting', {to: '/transactions', search: {waiting: true}}),
+      }}
       onClose={closing(() => dismiss(need.last))}
     />
   );
 }
 
-function Reconnect({connection}: {connection: BankConnection}) {
+function ReconnectRow({connection, detail}: {connection: BankConnection; detail: string}) {
   const {reconnect, isStarting} = useConnectBank();
   return (
-    <Button
-      variant='soft'
-      busy={isStarting}
-      busyLabel='Starting…'
-      onClick={() => void reconnect(connection)}
-    >
-      Reconnect
-    </Button>
-  );
-}
-
-function Import() {
-  const {openImport} = useAddData();
-  return (
-    <Button variant='soft' onClick={(event) => openImport(event)}>
-      Import
-    </Button>
+    <TaskRow
+      icon={<CircleAlert />}
+      urgent
+      title={`Reconnect ${connection.aspspName}`}
+      detail={detail}
+      action={{
+        label: 'Reconnect',
+        press: {
+          busy: isStarting,
+          busyLabel: 'Starting…',
+          onClick: () => void reconnect(connection),
+        },
+      }}
+    />
   );
 }
 
 function InstallRow() {
   const way = useInstallWay();
   const {dismiss} = useInstallCardDismissed();
+  const {press, steps} = useInstallSteps(way);
   return (
-    <TaskRow
-      icon={<Smartphone />}
-      title='Add Wisp to your Home Screen'
-      detail={
-        installGuide()?.mayBeShortcut
-          ? 'Opens from its own icon'
-          : 'Opens from its own icon, without the address bar'
-      }
-      action={<InstallButton way={way} trigger={<Button variant='text'>Add</Button>} />}
-      onClose={closing(dismiss)}
-    />
+    <>
+      <TaskRow
+        icon={<Smartphone />}
+        title='Add Wisp to your Home Screen'
+        detail={
+          installGuide()?.mayBeShortcut
+            ? 'Opens from its own icon'
+            : 'Opens from its own icon, without the address bar'
+        }
+        action={press && {label: 'Add', press}}
+        onClose={closing(dismiss)}
+      />
+      {steps}
+    </>
   );
 }
 

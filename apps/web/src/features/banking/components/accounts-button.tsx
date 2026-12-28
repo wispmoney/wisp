@@ -34,6 +34,7 @@ export function AccountsButton({title, groups, live = true, ...props}: AccountsB
           title={title}
           onClose={() => setOpen(false)}
           opener={() => button.current}
+          startsAtOpener
         >
           {groups.map((group, i) => (
             <AccountGroup key={i} {...group} onLeave={() => setOpen(false)} />

@@ -3253,13 +3253,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Tasks: [
     {sample: 'task-neutral', part: 'div', both: {height: 64}, wide: {height: 51}},
     {sample: 'task-urgent', part: '[aria-hidden]', ...paint('color', ATTENTION)},
-    {
-      sample: 'task-filled',
-      part: 'button',
-      both: {height: 48, paddingLeft: 24, paddingRight: 24},
-      wide: {height: 40},
-      ...paint('backgroundColor', ACTION),
-    },
+    {sample: 'task-urgent', part: 'button', ...paint('color', ACTION)},
+    {sample: 'task-neutral', part: 'a', ...paint('color', ACTION)},
     {sample: 'task-wrapped', part: '[aria-hidden] + div', both: {rowGap: 6}},
     {sample: 'task-neutral', part: '[aria-hidden]', ...paint('color', INK_SOFT)},
     {sample: 'task-close', both: {height: 75.58}, wide: {height: 53.88}},

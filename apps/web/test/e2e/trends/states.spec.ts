@@ -8,7 +8,7 @@ import {
   stackSetting,
   transformBankConnections,
 } from '../../utils/api-mocks';
-import {expectNoHorizontalOverflow, visibleText} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, visibleText} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
@@ -126,7 +126,10 @@ test('accounts without data and accounts without recent data share one line on H
   const headings = page.getByRole('dialog').getByRole('heading', {level: 3});
   const empty = page.getByRole('button', {name: '3 accounts have no data yet'});
   await page.goto('/trends');
+  const left = (await boxOf(empty)).x;
   await empty.click();
+  const list = page.getByRole('dialog', {name: '3 accounts have no data yet'});
+  await expect.poll(async () => Math.round((await boxOf(list)).x - left)).toBe(0);
   await expect(listed('3 accounts have no data yet')).toHaveText([
     'Example Holiday',
     'Example Savings',

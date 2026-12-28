@@ -1,19 +1,20 @@
 import type {ReportScope} from '@wisp/contracts';
 
-import {missingDayTitle, missingDaysNotes} from '../utils/scope-notes';
+import {missingDayTitle} from '../utils/scope-notes';
 import {AccountsButton} from './accounts-button';
 
 export function MissingDay({
-  missingDays,
+  days,
   on,
   names,
+  live,
 }: {
-  missingDays: ReportScope['missingDays'];
+  days: ReportScope['missingDays'];
   on: string;
   names: (id: string) => string;
+  live?: boolean;
 }) {
-  if (missingDays.length === 1) return missingDaysNotes(missingDays, names);
-  const accounts = missingDays.map(({bankAccountId}) => ({
+  const accounts = days.map(({bankAccountId}) => ({
     id: bankAccountId,
     name: names(bankAccountId),
   }));
@@ -21,8 +22,9 @@ export function MissingDay({
     <span className='inline-flex max-w-full items-center pointer-coarse:min-h-link'>
       <AccountsButton
         height='line'
-        title={missingDayTitle(missingDays, on)}
+        title={missingDayTitle(days, on)}
         groups={[{accounts}]}
+        live={live}
       />
     </span>
   );
