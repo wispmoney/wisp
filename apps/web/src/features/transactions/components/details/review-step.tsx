@@ -38,10 +38,17 @@ type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
 
 const UNCATEGORIZED = 'UNCATEGORIZED';
 
-const groupLabel = (category: string, count: number) =>
-  category === UNCATEGORIZED
-    ? `All ${count.toLocaleString()} uncategorized`
-    : `All ${count.toLocaleString()} in ${formatBankTransactionCategory(category)}`;
+function presentCategory(category: string | null) {
+  const known = toBankTransactionCategory(category);
+  return !known || known === 'NEEDS_REVIEW' ? UNCATEGORIZED : known;
+}
+
+function groupLabel(category: string, count: number, isCut: boolean) {
+  const those = isCut ? `The ${count.toLocaleString()} shown` : `All ${count.toLocaleString()}`;
+  return category === UNCATEGORIZED
+    ? `${those} uncategorized`
+    : `${those} in ${formatBankTransactionCategory(category)}`;
+}
 
 export function ReviewStep({
   transaction,
@@ -63,9 +70,10 @@ export function ReviewStep({
   const failure = useHeldFailure(impact);
   const busy = phase === 'saving' || phase === 'checking';
   const isSent = phase === 'checking' || phase === 'unreachable';
-  const groups = [...groupBy(rows, ({category}) => category ?? UNCATEGORIZED)].sort(
+  const groups = [...groupBy(rows, ({category}) => presentCategory(category))].sort(
     ([, a], [, b]) => b.length - a.length,
   );
+  const isCut = impact.data !== undefined && impact.data.total > impact.data.transactions.length;
   const toggle = (chosen: ImpactRow[], on: boolean) => {
     const ids = new Set(chosen.map(({id}) => id));
     onTick([...ticked.filter((id) => !ids.has(id)), ...(on ? ids : [])]);
@@ -103,7 +111,7 @@ export function ReviewStep({
                   disabled={isSent}
                   onCheckedChange={(on) => toggle(group, on)}
                 >
-                  {groupLabel(from, group.length)}
+                  {groupLabel(from, group.length, isCut)}
                 </Checkbox>
               )}
               {group.map((row) => (
@@ -126,7 +134,7 @@ export function ReviewStep({
               ))}
             </Fragment>
           ))}
-          {impact.data && impact.data.total > impact.data.transactions.length && (
+          {impact.data && isCut && (
             <p className='mt-2 text-detail text-ink-quiet'>
               Showing the newest {impact.data.transactions.length} of {impact.data.total}.
             </p>
@@ -177,8 +185,7 @@ const counted = (
 
 function spendingKey(amount: number, category: string | null) {
   if (amount >= 0 && category !== 'REFUND') return null;
-  const known = toBankTransactionCategory(category);
-  return !known || known === 'NEEDS_REVIEW' ? UNCATEGORIZED : known;
+  return presentCategory(category);
 }
 
 const move = (amount: number, current: string | null, target: BankTransactionCategory): Move => ({

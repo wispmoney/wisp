@@ -121,9 +121,10 @@ for (const {name, viewport} of [
   });
 }
 
-test('from scrolled details, the categories open with the chosen one in sight', async ({
+test('from scrolled details, the categories open with the chosen one in sight, scroll by finger and wheel, and Escape leads back', async ({
   page,
   bankData,
+  browserName,
 }) => {
   await page.setViewportSize({width: 390, height: 500});
   await bankData({
@@ -147,6 +148,22 @@ test('from scrolled details, the categories open with the chosen one in sight', 
   await details.button('Back').click();
   await details.category.press('Enter');
   await expect(chosen).toBeInViewport({ratio: 0.9});
+  const [first, last] = [
+    details.root.getByRole('option').first(),
+    details.root.getByRole('option').last(),
+  ];
+  await animationsSettled(details.root);
+  await expect(async () => {
+    await scrollUnderFinger(page, await boxOf(details.root), browserName);
+    expect(await isInScroller(last)).toBe(true);
+  }).toPass();
+  await expect(async () => {
+    await page.mouse.wheel(0, -300);
+    expect(await isInScroller(first)).toBe(true);
+  }).toPass();
+  await page.keyboard.press('Escape');
+  await expect(details.step).toHaveText('Transaction');
+  await expect(details.category).toBeFocused();
 });
 
 for (const viewport of [
@@ -221,8 +238,9 @@ for (const {width, at, text} of [
   test(`at ${text} text on a ${width}px phone, the review shows the date, the categories and the similar transactions whole`, async ({
     page,
     bankData,
+    browserName,
   }) => {
-    await page.setViewportSize({width, height: 844});
+    await page.setViewportSize({width, height: 600});
     const {details} = await openFirst(page, bankData);
     await chooseCategory(page, 'Groceries');
     await expect(details.similar).toBeVisible();
@@ -251,6 +269,12 @@ for (const {width, at, text} of [
       );
       expect(broken).toHaveLength(0);
       await expectNoHorizontalOverflow(page);
+      const last = details.similar.getByRole('checkbox').last();
+      await expect(async () => {
+        await scrollUnderFinger(page, await boxOf(details.root), browserName);
+        expect(await isInScroller(last)).toBe(true);
+      }).toPass();
+      await expect(details.update).toBeInViewport({ratio: 1});
     });
   });
 
@@ -527,11 +551,22 @@ test("an older copy of the month's spending is held back until it is read again,
   await expect(details.effect).toContainText('€74.80 becomes €62.40');
 });
 
-test('until the similar transactions load, a correction offers Try again and saves nothing', async ({
+test('until the similar transactions load, a correction saves nothing, whether it is closed or they fail, and offers Try again', async ({
   page,
   bankData,
 }) => {
   const {ids, writes, details} = await openFirst(page, bankData);
+  const release = await holdRequests(page, impactUrl(ids[0]), {times: 1});
+  try {
+    await chooseCategory(page, 'Groceries');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(details.update).toHaveCount(0);
+    await details.close.click();
+    await expect(details.root).toBeHidden();
+  } finally {
+    release();
+  }
+  await row(page, '-€12.40').open.click();
   let failing = true;
   await errorReply(page, impactUrl(ids[0]), {
     body: {statusCode: 500, message: 'Internal server error'},
@@ -579,6 +614,9 @@ test('a correction that sends similar transactions back to automatic categorizat
   await chooseCategory(page, 'Eating out');
   await expect(details.similar).toContainText('Tick the ones to categorize again automatically.');
   await expect(details.root.getByText('Showing the newest 2 of 640.')).toBeVisible();
+  await expect(
+    details.similar.getByRole('checkbox', {name: 'The 2 shown in Groceries'}),
+  ).toBeVisible();
 });
 
 test('the Merchant step lists every transaction at the merchant with its signs, loads more under a finger, and opens one', async ({
