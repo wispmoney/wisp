@@ -63,6 +63,7 @@ for (const {width, text, hasTouch} of [
       page,
       freshAccount: _account,
     }) => {
+      test.setTimeout(30_000);
       await importWithMissingDays(page);
       await page.clock.setFixedTime(OCTOBER_NOW);
       await page.goto('/');
