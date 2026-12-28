@@ -5,7 +5,7 @@ import {
   API_URL,
   expect,
   filterPanel,
-  securitySettings,
+  loginSettings,
   sidebar,
   test,
   transactionRow,
@@ -488,8 +488,8 @@ test.describe('saved app', () => {
     page.on('response', (response) => {
       if (response.url().endsWith('/auth/sessions')) sessionsLoadedAt = Date.now();
     });
-    await page.goto('/settings/security');
-    await expect(securitySettings(page).thisDevice).toBeVisible();
+    await page.goto('/settings/login');
+    await expect(loginSettings(page).thisDevice).toBeVisible();
     await expect
       .poll(async () => ((await readSavedData(page))?.timestamp ?? 0) > sessionsLoadedAt)
       .toBe(true);

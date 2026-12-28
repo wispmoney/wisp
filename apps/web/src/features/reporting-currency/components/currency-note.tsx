@@ -13,7 +13,7 @@ export function CurrencyNote({currency, close}: {currency: string; close: () => 
     >
       <p className='min-w-0 flex-1 text-pretty'>
         Totals are in {currency}. You can change this in{' '}
-        <InlineLink to='/settings/profile' state={{landsOn: MAIN_CURRENCY_ROW}}>
+        <InlineLink to='/settings/preferences' state={{landsOn: MAIN_CURRENCY_ROW}}>
           Settings
         </InlineLink>
         .

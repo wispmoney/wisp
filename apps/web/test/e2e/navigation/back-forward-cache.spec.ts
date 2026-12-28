@@ -8,7 +8,7 @@ import {
   expect,
   logIn,
   loginForm,
-  profileSettings,
+  loginSettings,
   settingsDialog,
   sidebar,
   test,
@@ -24,7 +24,7 @@ import {nextFrames} from '../../utils/bank-refresh';
 import {documentRequests} from '../../utils/documents';
 import {readSavedData, serverSessionStatus} from '../../utils/saved-data';
 
-const profilePath = '/settings/profile';
+const loginPath = '/settings/login';
 const elsewhere = 'https://elsewhere.example/';
 const RESTORES_KEY = 'e2e:back-forward-restores';
 
@@ -67,9 +67,9 @@ async function expectRestoredHiddenByChrome(page: Page) {
   );
 }
 
-async function openProfile(page: Page, account: TestAccount) {
-  await page.goto(profilePath);
-  await expect(profileSettings(page).email).toContainText(account.email);
+async function openLogin(page: Page, account: TestAccount) {
+  await page.goto(loginPath);
+  await expect(loginSettings(page).email).toContainText(account.email);
 }
 
 async function leaveWisp(page: Page) {
@@ -89,22 +89,22 @@ test('Back to Wisp loads it again as the account signed in now, leaving its othe
 }) => {
   await recordRestores(context);
   const documents = documentRequests(page);
-  await openProfile(page, firstAccount);
+  await openLogin(page, firstAccount);
   await leaveWisp(page);
 
   const secondAccount = await signInAsAnother(page);
   const otherTab = await context.newPage();
-  await openProfile(otherTab, secondAccount);
+  await openLogin(otherTab, secondAccount);
 
   await page.goBack({waitUntil: 'commit'});
-  await expect(profileSettings(page).email).toContainText(secondAccount.email);
+  await expect(loginSettings(page).email).toContainText(secondAccount.email);
   await expect(page.getByText(firstAccount.email)).toHaveCount(0);
-  expect(documents).toEqual([profilePath, '/', profilePath]);
+  expect(documents).toEqual([loginPath, '/', loginPath]);
   await expectRestoredHiddenByChrome(page);
 
   await otherTab.bringToFront();
-  await expect(otherTab).toHaveURL(profilePath);
-  await expect(profileSettings(otherTab).email).toContainText(secondAccount.email);
+  await expect(otherTab).toHaveURL(loginPath);
+  await expect(loginSettings(otherTab).email).toContainText(secondAccount.email);
 });
 
 test('Back to Wisp as another account never shows the data saved for the account it left', async ({
@@ -153,10 +153,9 @@ test('Back to Wisp as another account never shows the data saved for the account
   await expect(page.getByText(firstBankAccount)).toHaveCount(0);
   expect(afterLeaving[0]).toBe('document /accounts');
   await expectRestoredHiddenByChrome(page);
-  await sidebar(page).settings.click();
-  await expect(page).toHaveURL(/\/settings\/profile$/);
-  await expect(profileSettings(page).email).toContainText(secondAccount.email);
-  await expect(profileSettings(page).email).toContainText(secondAccount.email);
+  await loginSettings(page).open();
+  await expect(loginSettings(page).email).toContainText(secondAccount.email);
+  await expect(loginSettings(page).email).toContainText(secondAccount.email);
 });
 
 test('Back to Wisp after its session ended opens login', async ({
@@ -165,7 +164,7 @@ test('Back to Wisp after its session ended opens login', async ({
   freshAccount: firstAccount,
 }) => {
   await recordRestores(context);
-  await openProfile(page, firstAccount);
+  await openLogin(page, firstAccount);
   await leaveWisp(page);
 
   await endSession(page);
@@ -182,8 +181,8 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
 }) => {
   await recordRestores(context);
   const otherTab = await context.newPage();
-  await openProfile(otherTab, firstAccount);
-  await openProfile(page, firstAccount);
+  await openLogin(otherTab, firstAccount);
+  await openLogin(page, firstAccount);
   const documents = documentRequests(page);
 
   // Browsers: a page frozen in the back-forward cache can be handed storage events it missed when restored.
@@ -198,11 +197,11 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
   });
   expect(keptWhileLeft).toBe(true);
 
-  await expect.poll(() => documents).toEqual([profilePath]);
-  await expect(profileSettings(page).email).toContainText(firstAccount.email);
+  await expect.poll(() => documents).toEqual([loginPath]);
+  await expect(loginSettings(page).email).toContainText(firstAccount.email);
   await otherTab.bringToFront();
-  await expect(otherTab).toHaveURL(profilePath);
-  await expect(profileSettings(otherTab).email).toContainText(firstAccount.email);
+  await expect(otherTab).toHaveURL(loginPath);
+  await expect(loginSettings(otherTab).email).toContainText(firstAccount.email);
   expect(await otherTab.evaluate(() => localStorage.getItem('wisp-offline-cache'))).not.toBeNull();
 });
 
@@ -228,8 +227,8 @@ async function logInOnAnotherTab(context: BrowserContext, page: Page) {
   await expect(loginForm(otherTab).heading).toBeVisible();
   const {email, password} = await createVerifiedAccount(page.request);
   await loginForm(otherTab).submitWith(email, password);
-  await sidebar(otherTab).settings.click();
-  await expect(profileSettings(otherTab).email).toContainText(email);
+  await loginSettings(otherTab).open();
+  await expect(loginSettings(otherTab).email).toContainText(email);
   return {otherTab, email};
 }
 
@@ -269,14 +268,14 @@ for (const {failure, retryWithin, failLogouts} of [
     context.on('request', (request) => {
       if (reachable && request.method() === 'POST' && isLogout(new URL(request.url()))) logouts++;
     });
-    await openProfile(page, firstAccount);
+    await openLogin(page, firstAccount);
     await refuseToSaveLogout(page);
     await settingsDialog(page).logOutButton.click();
     await expect(page).toHaveURL(/\/login$/);
     await leaveWisp(page);
     const secondAccount = await signInAsAnother(page);
     const otherTab = await context.newPage();
-    await openProfile(otherTab, secondAccount);
+    await openLogin(otherTab, secondAccount);
 
     reachable = true;
     await page.goBack({waitUntil: 'commit'});
@@ -302,7 +301,7 @@ test('a restored page signs out at once and sends its unfinished logout again, w
   await recordRestores(context);
   const releaseTry = await holdRequests(context, isLogout);
   try {
-    await openProfile(page, firstAccount);
+    await openLogin(page, firstAccount);
     await refuseToSaveLogout(page);
     await settingsDialog(page).logOutButton.click();
     await expect.poll(() => releaseTry.held.length).toBe(1);
@@ -316,7 +315,7 @@ test('a restored page signs out at once and sends its unfinished logout again, w
     expect(await serverSessionStatus(page)).toBe(200);
 
     const otherTab = await context.newPage();
-    await openProfile(otherTab, firstAccount);
+    await openLogin(otherTab, firstAccount);
     await expect
       .poll(async () => JSON.stringify(await readSavedData(page)))
       .toContain(firstAccount.email);
@@ -349,7 +348,7 @@ test('a logout confirmed while Wisp was left leaves another tab, where someone e
   await recordRestores(context);
   const releaseAnswer = await holdRequests(context, isLogout, {times: 1, serverFirst: true});
   try {
-    await openProfile(page, firstAccount);
+    await openLogin(page, firstAccount);
     await refuseToSaveLogout(page);
     await settingsDialog(page).logOutButton.click();
     await expect.poll(() => releaseAnswer.held.length).toBe(1);
@@ -361,10 +360,10 @@ test('a logout confirmed while Wisp was left leaves another tab, where someone e
   const {otherTab, email} = await logInOnAnotherTab(context, page);
 
   await page.goBack({waitUntil: 'commit'});
-  await expect(page).not.toHaveURL(profilePath);
+  await expect(page).not.toHaveURL(loginPath);
   await nextFrames(otherTab);
-  await expect(otherTab).toHaveURL(profilePath);
-  await expect(profileSettings(otherTab).email).toContainText(email);
+  await expect(otherTab).toHaveURL(loginPath);
+  await expect(loginSettings(otherTab).email).toContainText(email);
   await expect(page).toHaveURL('/');
   expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
     JSON.stringify(['visible']),
@@ -385,7 +384,7 @@ test('a logout sent again on Back takes every tab to login, also one where someo
   let releaseNewTry = () => {};
   let releaseOtherReads = () => {};
   try {
-    await openProfile(page, firstAccount);
+    await openLogin(page, firstAccount);
     await refuseToSaveLogout(page);
     await settingsDialog(page).logOutButton.click();
     await expect.poll(() => releaseAnswer.held.length).toBe(1);
@@ -403,8 +402,8 @@ test('a logout sent again on Back takes every tab to login, also one where someo
       otherTab,
       (url) => url.origin === API_URL && url.pathname !== '/accounts/me',
     );
-    await otherTab.goto(profilePath);
-    await expect(profileSettings(otherTab).email).toContainText(email);
+    await otherTab.goto(loginPath);
+    await expect(loginSettings(otherTab).email).toContainText(email);
     await expect.poll(async () => JSON.stringify(await readSavedData(otherTab))).toContain(email);
     newTry();
     await expect(otherTab).toHaveURL(/\/login$/);
@@ -431,7 +430,7 @@ test('a logout on its way when Wisp is left ends the session without Wisp being 
   );
   const release = await holdRequests(context, isLogout);
   try {
-    await openProfile(page, firstAccount);
+    await openLogin(page, firstAccount);
     await refuseToSaveLogout(page);
     await settingsDialog(page).logOutButton.click();
     await expect.poll(() => release.held.length).toBe(1);

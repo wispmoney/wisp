@@ -11,8 +11,9 @@ import {
   home,
   logIn,
   loginForm,
+  loginSettings,
   monthStart,
-  profileSettings,
+  preferencesSettings,
   settingsDialog,
   sidebar,
   signupForm,
@@ -57,9 +58,8 @@ const logoutLocks = (page: Page) =>
   });
 
 async function expectSignedInAs(page: Page, account: {email: string}) {
-  await sidebar(page).settings.click();
-  await expect(page).toHaveURL(/\/settings\/profile$/);
-  await expect(profileSettings(page).email).toContainText(account.email);
+  await loginSettings(page).open();
+  await expect(loginSettings(page).email).toContainText(account.email);
 }
 
 async function holdAccountSaves(page: Page, answer: (route: Route) => Promise<void>) {
@@ -142,13 +142,13 @@ test('a failed login in another tab leaves a signed-in tab as it is, and another
   await expect(other.getByText('The email or password is wrong.')).toBeVisible();
   await flushPersistence(other);
   expect(await readSavedData(page)).not.toBe(null);
-  await expect(profileSettings(page).email).toContainText(freshAccount.email);
+  await expect(loginSettings(page).email).toContainText(freshAccount.email);
 
   await otherLogin.email.fill(next.email);
   await otherLogin.password.fill(next.password);
   await otherLogin.submit.click();
-  await sidebar(other).settings.click();
-  await expect(profileSettings(other).email).toContainText(next.email);
+  await loginSettings(other).open();
+  await expect(loginSettings(other).email).toContainText(next.email);
   await expect(page).toHaveURL(/\/login$/);
   await expect(sidebar(page).navigation).toBeHidden();
   await expect(page.getByText(freshAccount.email)).toBeHidden();
@@ -341,7 +341,7 @@ test('an account save finishing after logout in another tab does not restore sav
   freshAccount: _account,
 }) => {
   await context.clock.install();
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   await monthStart(page).row.click();
   await expect(monthStart(page).day('1st')).toBeChecked();
   await expect.poll(() => readSavedData(page)).not.toBe(null);
@@ -359,7 +359,7 @@ test('an account save finishing after logout in another tab does not restore sav
     await settingsDialog(other).logOut();
     await expect(other).toHaveURL(/\/login$/);
     await expect.poll(() => readSavedData(page)).toBe(null);
-    await expect(profileSettings(page).email).toBeHidden();
+    await expect(preferencesSettings(page).timeZone).toBeHidden();
     await expect(page.locator('[data-layer]')).toHaveCount(0);
   } finally {
     save.release();
@@ -367,7 +367,7 @@ test('an account save finishing after logout in another tab does not restore sav
   await save.answered();
   await flushPersistence(page);
   expect(await readSavedData(page)).toBe(null);
-  await expect(profileSettings(page).email).toBeHidden();
+  await expect(preferencesSettings(page).timeZone).toBeHidden();
 });
 
 test('a save finishing after logout and a new login does not sign out the new account', async ({
@@ -376,7 +376,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
   freshAccount: _account,
 }) => {
   const next = await createVerifiedAccount(request);
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   await monthStart(page).row.click();
   await expect(monthStart(page).day('1st')).toBeChecked();
   const save = await holdAccountSaves(page, (route) => fulfillError(route, 401, 'Unauthorized'));
@@ -390,9 +390,8 @@ test('a save finishing after logout and a new login does not sign out the new ac
     await loginForm(page).email.fill(next.email);
     await loginForm(page).password.fill(next.password);
     await loginForm(page).submit.click();
-    await sidebar(page).settings.click();
-    await expect(page).toHaveURL(/\/settings\/profile$/);
-    await expect(profileSettings(page).email).toContainText(next.email);
+    await loginSettings(page).open();
+    await expect(loginSettings(page).email).toContainText(next.email);
     await expect.poll(() => readSavedData(page)).not.toBe(null);
   } finally {
     save.release();
@@ -400,7 +399,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
   await expect(toasts(page)).toContainText("Couldn't save when your months start.");
   expect(await readSavedData(page)).not.toBe(null);
   await expect(page).not.toHaveURL(/\/login$/);
-  await expect(profileSettings(page).email).toContainText(next.email);
+  await expect(loginSettings(page).email).toContainText(next.email);
   expect(await serverSessionStatus(page)).toBe(200);
 });
 
@@ -527,8 +526,8 @@ test('does not queue an offline account change for replay after reconnect', asyn
   freshAccount: _account,
 }) => {
   test.setTimeout(20000);
-  await page.goto('/settings/profile');
-  await expect(profileSettings(page).changeEmail).toBeVisible();
+  await page.goto('/settings/preferences');
+  await expect(preferencesSettings(page).timeZone).toBeVisible();
   let writes = 0;
   page.on('request', (request) => {
     if (request.method() === 'PATCH' && request.url().endsWith('/accounts/me')) writes++;
@@ -616,7 +615,7 @@ test('confirms a saved session before routing on an online reload', async ({page
   }
   await expect(figure).toContainText('€1,300');
 
-  await page.goto('/settings/appearance');
+  await page.goto('/settings/preferences');
   await expect(settingsDialog(page).root).toBeVisible();
   await expect.poll(() => readSavedData(page)).not.toBe(null);
   expect((await logOutOnServer(page)).status()).toBe(204);

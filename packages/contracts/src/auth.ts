@@ -192,7 +192,7 @@ export const AUTH_ERROR_COPY = {
 	},
 	email_change_link_invalid: {
 		title: "This link doesn't work or has expired",
-		description: 'Change your email again in Settings › Profile to get a new link.',
+		description: 'Change your email again in Settings › Login and security to get a new link.',
 	},
 	session_not_found: {
 		title: "Couldn't find that device",

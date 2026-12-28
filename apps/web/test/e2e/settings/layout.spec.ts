@@ -27,7 +27,7 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
-  profileSettings,
+  loginSettings,
   settingsDialog,
   test,
 } from '../../fixtures';
@@ -227,10 +227,10 @@ async function expectDesktopColumns(settings: Locator, width: number) {
   if (width < 1000) return;
   const list = await boxOf(settings.getByRole('navigation', {name: 'Settings sections'}));
   const title = await boxOf(settings.getByRole('heading', {level: 1, name: 'Settings'}));
-  const section = await boxOf(settings.getByRole('heading', {level: 2, name: 'Profile'}));
+  const section = await boxOf(settings.getByRole('heading', {level: 2, name: 'Preferences'}));
   expect(section.x).toBeGreaterThan(list.x + list.width);
   expect(section.y).toBeCloseTo(title.y, 0);
-  const values = await boxOf(settings.getByRole('button', {name: /^Email /}));
+  const values = await boxOf(settings.getByRole('button', {name: /^Main currency /}));
   expect(values.x + values.width - section.x).toBeLessThanOrEqual(620);
 }
 
@@ -259,20 +259,20 @@ async function expectSettingsScreensFit(
   },
 ) {
   const settings = settingsDialog(page).root;
-  const profile = profileSettings(page);
+  const login = loginSettings(page);
 
   await expectPhoneSectionList(page, settings, `${name}-${theme}`, width);
 
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   await expectTheme(page, theme);
-  await expect(profile.changeEmail).toBeVisible();
+  await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await animationsSettled(settings);
-  await capture(page, `profile-${name}-${theme}-${width}`);
+  await capture(page, `preferences-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
   const actions = [];
-  for (const action of [profile.changeEmail, profile.timeZone]) {
-    const button = await boxOf(action);
+  for (const name of [/^Main currency /, /^Month start /, /^Time zone /]) {
+    const button = await boxOf(settings.getByRole('button', {name}));
     actions.push({width: Math.round(button.width), right: Math.round(button.x + button.width)});
   }
   expect.soft(new Set(actions.map((action) => JSON.stringify(action))).size).toBe(1);
@@ -282,14 +282,6 @@ async function expectSettingsScreensFit(
 
   await atLargeText(page, async () => {
     await expectSettingsFits(settings);
-    await profile.changeEmail.click();
-    await expect(profile.emailForm).toBeVisible();
-    await animationsSettled(profile.emailForm);
-    await capture(page, `change-email-form-${name}-${theme}-${width}`);
-    await expectSettingsFits(profile.emailForm);
-    expect.soft(await smallTargetsOnPhone(profile.emailForm, width)).toEqual([]);
-    await settingsDialog(page).closeForm.click();
-    await expect(profile.emailForm).toBeHidden();
     for (const {view, title} of [
       {view: 'edit-time-zone', title: 'Time zone'},
       {view: 'edit-reporting-currency', title: 'Main currency'},
@@ -311,13 +303,23 @@ async function expectSettingsScreensFit(
     }
   });
 
-  await page.goto('/settings/appearance');
-  await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
+  await page.goto('/settings/login');
+  await expect(login.changeEmail).toBeVisible();
   await animationsSettled(settings);
-  await capture(page, `appearance-${name}-${theme}-${width}`);
+  await capture(page, `login-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
-  await atLargeText(page, () => expectSettingsFits(settings));
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
+  await atLargeText(page, async () => {
+    await expectSettingsFits(settings);
+    await login.changeEmail.click();
+    await expect(login.emailForm).toBeVisible();
+    await animationsSettled(login.emailForm);
+    await capture(page, `change-email-form-${name}-${theme}-${width}`);
+    await expectSettingsFits(login.emailForm);
+    expect.soft(await smallTargetsOnPhone(login.emailForm, width)).toEqual([]);
+    await settingsDialog(page).closeForm.click();
+    await expect(login.emailForm).toBeHidden();
+  });
 
   await page.goto('/settings/notifications');
   await expect(
@@ -409,12 +411,6 @@ test.describe('against worst-case replies', () => {
         return fulfillJson<BankTransactionBreakdown>(route, breakdown(worstCase.years, today));
       });
       await expectSettingsScreensFit(page, {...worstCase, name: 'worst-case', width, theme});
-      await page.goto('/settings');
-      const address = settingsDialog(page).section('Profile').getByText(worstCase.account.email);
-      await atLargeText(page, async () => {
-        const hidden = await address.evaluate((text) => text.scrollHeight - text.clientHeight);
-        expect(hidden, 'the address shows in full').toBeLessThanOrEqual(1);
-      });
       expect(errors).toEqual([]);
     });
   }
@@ -449,7 +445,7 @@ test.describe('against worst-case replies', () => {
     {width: 320, theme: 'light'},
     {width: 320, theme: 'dark'},
   ] as const) {
-    test(`Security, its password form and a device's confirmation fit long devices at ${width}px in ${theme} at 150% text`, async ({
+    test(`Login and security, its password form and a device's confirmation fit long devices at ${width}px in ${theme} at 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
@@ -460,7 +456,7 @@ test.describe('against worst-case replies', () => {
       });
       await mockApi<Session[]>(page, '**/auth/sessions', worstSessions);
       const settings = settingsDialog(page).root;
-      await page.goto('/settings/security');
+      await page.goto('/settings/login');
       await expectTheme(page, theme);
       const devices = settings.getByRole('region', {name: 'Logged-in devices'});
       await expect(devices.getByRole('listitem')).toHaveCount(2);

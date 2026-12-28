@@ -44,7 +44,7 @@ A request that gets no answer takes the app offline only if the health check fai
 - Samsung Internet makes the offer, but Android may block what it installs, so Wisp points to Chrome there instead.
 - Firefox and DuckDuckGo on Android may add only a shortcut, and Samsung Internet's install may be blocked, so Settings › Notifications points to Chrome there, also after the browser reports an install. Opened from the home screen as an app, Firefox keeps the switch: push arrives there (Mozilla bug 1880000). Wisp promises an app without the address bar only where the browser is known to make one.
 - Home's Needs you offers the install on phones once there is data, as its last row, after the first Home. Its Close hides it for good on this device.
-- Settings › Appearance offers it as its App row. Settings › Notifications offers it in place of the Bank connections switch where notifications need the installed app.
+- Settings › Preferences offers it as its App row. Settings › Notifications offers it in place of the Bank connections switch where notifications need the installed app.
 
 ## Push alerts and the app badge
 

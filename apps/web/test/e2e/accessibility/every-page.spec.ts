@@ -124,25 +124,22 @@ const PAGES: PageScan[] = [
   {
     route: '/settings/',
     width: 390,
-    visit: withHistory('/settings', (page) => [page.getByRole('link', {name: /Profile$/})]),
+    visit: withHistory('/settings', (page) => [page.getByRole('link', {name: 'Preferences'})]),
   },
+  {route: '/settings/preferences/', visit: withHistory('/settings/preferences')},
   {
-    route: '/settings/profile/',
+    route: '/settings/login/',
     visit: async (page) => {
       const account = await signUp(page);
       return {
-        url: '/settings/profile',
-        ready: [page.getByText(account.email, {exact: true})],
+        url: '/settings/login',
+        ready: [
+          page.getByText(account.email, {exact: true}),
+          page.getByText('This device', {exact: true}),
+        ],
       };
     },
   },
-  {
-    route: '/settings/security/',
-    visit: withHistory('/settings/security', (page) => [
-      page.getByText('This device', {exact: true}),
-    ]),
-  },
-  {route: '/settings/appearance/', visit: withHistory('/settings/appearance')},
   {
     route: '/settings/notifications/',
     visit: withHistory('/settings/notifications', (page) => [
@@ -217,8 +214,11 @@ const PAGES: PageScan[] = [
 
 const NOT_SCANNED: Record<string, string> = {
   '/settings': 'the parent of every Settings address; scanned with each section',
+  '/settings/profile/': 'moves to the tab that holds what the address named',
+  '/settings/appearance/': 'moves to Preferences',
+  '/settings/security/': 'moves to Login and security',
   '/import': 'moves to Add data, at the bank picker',
-  '/verify-email-change': "sends the link's code and moves to Settings › Profile",
+  '/verify-email-change': "sends the link's code and moves to Settings › Login and security",
 };
 
 const withoutTrailingSlash = (path: string) => path.replace(/(.)\/$/, '$1');

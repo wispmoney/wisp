@@ -8,7 +8,8 @@ import {
   home,
   logIn,
   loginForm,
-  profileSettings,
+  loginSettings,
+  preferencesSettings,
   settingsDialog,
   sidebar,
   test,
@@ -128,8 +129,8 @@ test.describe('Login', () => {
       await loginForm(page).logIn(account.email, account.password);
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
 
     test('switching accounts keeps transactions, the waiting note and an unfinished correction with their person', async ({
@@ -149,8 +150,8 @@ test.describe('Login', () => {
       const note = transactionList(page).waitingNote;
       const correction = details.heading('Review changes');
       const showsProfileOf = async (email: string) => {
-        await sidebar(page).settings.click();
-        await expect(profileSettings(page).email).toContainText(email);
+        await loginSettings(page).open();
+        await expect(loginSettings(page).email).toContainText(email);
       };
 
       await page.goto(transactionUrl);
@@ -208,8 +209,8 @@ test.describe('Login', () => {
 
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
       expect(page.url()).not.toContain('/login');
     });
 

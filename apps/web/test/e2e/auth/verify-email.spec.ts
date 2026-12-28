@@ -11,7 +11,8 @@ import {
   expect,
   home,
   loginForm,
-  profileSettings,
+  loginSettings,
+  preferencesSettings,
   sidebar,
   signupForm,
   test,
@@ -199,8 +200,8 @@ test.describe('Email Verification', () => {
 
       await page.getByRole('link', {name: 'Wisp home'}).click();
       await home(page).arrived();
-      await sidebar(page).settings.click();
-      await expect(profileSettings(page).email).toContainText(email);
+      await loginSettings(page).open();
+      await expect(loginSettings(page).email).toContainText(email);
     });
 
     test('a link that asks for the password leaves the sign-up tab behind too', async ({
@@ -455,8 +456,8 @@ test.describe('Email Verification', () => {
 
       await theirs.reload();
       await home(theirs).arrived();
-      await sidebar(theirs).settings.click();
-      await expect(profileSettings(theirs).email).toContainText(other.email);
+      await loginSettings(theirs).open();
+      await expect(loginSettings(theirs).email).toContainText(other.email);
       expect(confirmations()).toBe(0);
     });
 
@@ -546,8 +547,8 @@ test.describe('Email Verification', () => {
     await addDataPage(page).skip.click();
     await home(page).arrived();
     await sidebar(page).settings.click();
-    await expect(page).toHaveURL(/\/settings\/profile$/);
-    await expect(profileSettings(page).email).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
+    await expect(preferencesSettings(page).timeZone).toBeVisible();
   });
 
   test.describe('Invalid URL Search Params', () => {

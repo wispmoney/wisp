@@ -7,7 +7,7 @@ import {
   expect,
   home,
   loginForm,
-  securitySettings,
+  loginSettings,
   settingsDialog,
   test,
 } from '../../fixtures';
@@ -114,7 +114,7 @@ function securityParts(page: Page) {
   return {
     settings,
     setup: page.getByRole('dialog', {name: 'Two-factor authentication', exact: true}),
-    twoFactor: securitySettings(page).twoFactor,
+    twoFactor: loginSettings(page).twoFactor,
   };
 }
 
@@ -126,7 +126,7 @@ async function startSetup(page: Page, password: string) {
   const parts = securityParts(page);
   await parts.settings
     .getByRole('navigation', {name: 'Settings sections'})
-    .getByRole('link', {name: /^Security/})
+    .getByRole('link', {name: 'Login and security'})
     .click();
   await parts.twoFactor.click();
   const field = parts.setup.getByLabel('Current password', {exact: true});
@@ -140,7 +140,7 @@ async function startSetup(page: Page, password: string) {
 }
 
 test.describe('Settings: two-factor authentication', () => {
-  test('Security shows it off, and turning it on asks for the password, reports a wrong one and a failed start, and holds the setup open while it starts', async ({
+  test('Login and security shows it off, and turning it on asks for the password, reports a wrong one and a failed start, and holds the setup open while it starts', async ({
     page,
     freshAccount,
   }) => {
@@ -151,9 +151,9 @@ test.describe('Settings: two-factor authentication', () => {
     const {settings, setup, twoFactor} = securityParts(page);
     await settings
       .getByRole('navigation', {name: 'Settings sections'})
-      .getByRole('link', {name: /^Security/})
+      .getByRole('link', {name: 'Login and security'})
       .click();
-    await expect(page).toHaveURL(/\/settings\/security$/);
+    await expect(page).toHaveURL(/\/settings\/login$/);
     await expectTheme(page, 'dark');
     await expect(twoFactor).toHaveAccessibleName('Two-factor Off');
     await expectAccessible(page);
@@ -269,7 +269,7 @@ test.describe('Settings: two-factor authentication', () => {
       await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await page.goBack();
-      await expect(page).toHaveURL(/\/settings\/security\?form=two-factor$/);
+      await expect(page).toHaveURL(/\/settings\/login\?form=two-factor$/);
       await expect(setup).toBeVisible();
     } finally {
       release();
@@ -356,14 +356,14 @@ test.describe('Settings: two-factor authentication', () => {
     },
     {
       title: 'Change password',
-      address: '/settings/security?form=change-password',
+      address: '/settings/login?form=change-password',
       submit: 'Change password',
       fill: (form: Locator) =>
         form.getByLabel('New password', {exact: true}).fill('another-example-password'),
     },
     {
       title: 'Change email',
-      address: '/settings/profile?form=change-email',
+      address: '/settings/preferences?form=change-email',
       submit: 'Send confirmation link',
       fill: (form: Locator) => form.getByLabel('New email', {exact: true}).fill('new@example.com'),
     },

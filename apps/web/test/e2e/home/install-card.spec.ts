@@ -94,10 +94,10 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(page.getByText('Add Wisp to your home screen')).toHaveCount(0);
   });
 
-  test('Appearance opens the steps over Settings, and closing them any way leaves Settings open', async ({
+  test('Preferences opens the steps over Settings, and closing them any way leaves Settings open', async ({
     page,
   }) => {
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     const install = page.getByRole('button', {name: 'Install Wisp'});
     const steps = page.getByRole('dialog', {name: STEPS});
     for (const close of [
@@ -144,13 +144,13 @@ test.describe('Installing Wisp on an iPhone', () => {
     await install.click();
     await expect(steps).toBeVisible();
     expect(layoutShifts(before, await places())).toEqual([]);
-    const heading = await boxOf(behind('heading', 'Appearance'));
+    const heading = await boxOf(behind('heading', 'Preferences'));
     await page.mouse.click(heading.x + 5, heading.y + 5);
     await expect(steps).toBeHidden();
     await expect(install).toBeFocused();
     await install.click();
     await expect(steps.getByRole('listitem')).toHaveCount(3);
-    await expect(page).toHaveURL(/\/settings\/appearance$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
   });
 
   test('Closing it in another tab of the browser hides it here too, also while this tab was on another page', async ({
@@ -179,7 +179,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(page.getByText('Add Wisp to your home screen')).toHaveCount(0);
   });
 
-  test('neither Home nor Appearance offers it when Wisp runs from the Home Screen', async ({
+  test('neither Home nor Preferences offers it when Wisp runs from the Home Screen', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -189,7 +189,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(needRows(page).first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your home screen')).toHaveCount(0);
 
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
     await expect(page.getByRole('button', {name: 'Install Wisp'})).toHaveCount(0);
   });

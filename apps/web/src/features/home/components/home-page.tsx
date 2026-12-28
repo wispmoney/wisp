@@ -3,7 +3,7 @@ import {useEffect} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
-import {ProfileButton} from '@/components/shared/layout/profile-button';
+import {SettingsButton} from '@/components/shared/layout/settings-button';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
@@ -65,7 +65,7 @@ export function HomePage() {
             now={now}
           />
           <AddDataButton className='ml-auto' />
-          <ProfileButton
+          <SettingsButton
             data-opener-part='title'
             data-report-opener={profile['data-report-opener']}
             onClick={profile.onClick}

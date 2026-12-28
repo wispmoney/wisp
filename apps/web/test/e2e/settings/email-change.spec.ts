@@ -6,7 +6,7 @@ import {
   createUnverifiedAccount,
   expect,
   loginForm,
-  profileSettings,
+  loginSettings,
   settingsDialog,
   sidebar,
   test,
@@ -34,43 +34,35 @@ test.describe('Account Settings: Email change', () => {
     const newEmail = EmailUtils.uniqueAddress().toLowerCase();
     const form = emailForm(page);
 
-    await page.goto('/settings/profile');
-    await profileSettings(page).changeEmail.click();
+    await page.goto('/settings/login');
+    await loginSettings(page).changeEmail.click();
     await expect(form.getByRole('heading', {name: 'Change email', exact: true})).toBeVisible();
     await expect(form).toContainText(freshAccount.email);
-    await expect(profileSettings(page).newEmail).toBeFocused();
+    await expect(loginSettings(page).newEmail).toBeFocused();
     await page.keyboard.type(newEmail);
     await settingsDialog(page).closeForm.click();
     await expect(form).toBeHidden();
-    await expect(profileSettings(page).changeEmail).toBeFocused();
-    await expect(profileSettings(page).email).toContainText(freshAccount.email);
+    await expect(loginSettings(page).changeEmail).toBeFocused();
+    await expect(loginSettings(page).email).toContainText(freshAccount.email);
   });
 
   test('a change of email keeps the old one until the emailed link completes it', async ({
     page,
     freshAccount,
   }) => {
-    const newEmail = `z${EmailUtils.uniqueAddress().toLowerCase()}`;
-    const settingsButton = sidebar(page).settings;
-    const profile = settingsDialog(page).section('Profile');
-    const oldLetter = freshAccount.email.charAt(0).toUpperCase();
-    expect(oldLetter).not.toBe('Z');
-    await profileSettings(page).requestEmailChange(newEmail, freshAccount.password);
-    await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
-    await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
+    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
+    await loginSettings(page).requestEmailChange(newEmail, freshAccount.password);
+    await expect(loginSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
+    await loginSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
     await expect(emailForm(page)).toBeHidden();
-    await expect(profileSettings(page).email).toContainText(freshAccount.email);
-
-    await expect(settingsButton).toHaveText(oldLetter);
-    await expect(profile).toContainText(`${oldLetter}${freshAccount.email}`);
+    await expect(loginSettings(page).email).toContainText(freshAccount.email);
 
     const message = await EmailUtils.findEmailByRecipient(newEmail);
     await page.goto(EmailUtils.extractEmailChangeLink(message?.Text));
 
-    await page.waitForURL('/settings/profile');
+    await page.waitForURL('/settings/login');
     await expect(page.getByText('Email changed', {exact: true})).toBeVisible();
-    await expect(profileSettings(page).email).toContainText(newEmail);
-    await expect(settingsButton).toHaveText('Z');
+    await expect(loginSettings(page).email).toContainText(newEmail);
     await expect(profile).toContainText(`Z${newEmail}`);
   });
 
@@ -79,26 +71,26 @@ test.describe('Account Settings: Email change', () => {
     context,
     freshAccount,
   }) => {
-    const {email, waitingEmail, emailForm: form} = profileSettings(page);
+    const {email, waitingEmail, emailForm: form} = loginSettings(page);
     const cancelled = EmailUtils.uniqueAddress().toLowerCase();
-    await profileSettings(page).requestEmailChange(cancelled, freshAccount.password);
+    await loginSettings(page).requestEmailChange(cancelled, freshAccount.password);
     await form.getByRole('button', {name: 'Done'}).click();
     await expect(waitingEmail).toContainText(cancelled);
     const other = await context.newPage();
-    await other.goto('/settings/profile');
-    await profileSettings(other).cancelChange.click();
-    await expect(profileSettings(other).waitingEmail).toBeHidden();
+    await other.goto('/settings/login');
+    await loginSettings(other).cancelChange.click();
+    await expect(loginSettings(other).waitingEmail).toBeHidden();
     await refocus(page);
     await expect(waitingEmail).toBeHidden();
     await expect(email).toContainText(freshAccount.email);
 
     const finished = EmailUtils.uniqueAddress().toLowerCase();
-    await profileSettings(page).requestEmailChange(finished, freshAccount.password);
+    await loginSettings(page).requestEmailChange(finished, freshAccount.password);
     await form.getByRole('button', {name: 'Done'}).click();
     await expect(waitingEmail).toContainText(finished);
     const message = await EmailUtils.findEmailByRecipient(finished);
     await other.goto(EmailUtils.extractEmailChangeLink(message?.Text));
-    await expect(profileSettings(other).email).toContainText(finished);
+    await expect(loginSettings(other).email).toContainText(finished);
     await refocus(page);
     await expect(waitingEmail).toBeHidden();
     await expect(email).toContainText(finished);
@@ -116,8 +108,8 @@ test.describe('Account Settings: Email change', () => {
         expiresAt: new Date(now.getTime() + 60_000).toISOString(),
       },
     });
-    await page.goto('/settings/profile');
-    const {email, waitingEmail, changeEmail, emailForm: form} = profileSettings(page);
+    await page.goto('/settings/login');
+    const {email, waitingEmail, changeEmail, emailForm: form} = loginSettings(page);
     await expect(waitingEmail).toContainText('new@example.com');
     await mockApi<PendingEmailChange>(page, '**/auth/change-email', {pending: null});
     await runClock(page, 62_000);
@@ -134,8 +126,8 @@ test.describe('Account Settings: Email change', () => {
     freshAccount,
   }) => {
     const newEmail = EmailUtils.uniqueAddress().toLowerCase();
-    await profileSettings(page).requestEmailChange(newEmail, freshAccount.password);
-    await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
+    await loginSettings(page).requestEmailChange(newEmail, freshAccount.password);
+    await expect(loginSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
 
     const message = await EmailUtils.findEmailByRecipient(newEmail);
     await page.context().clearCookies();
@@ -147,9 +139,9 @@ test.describe('Account Settings: Email change', () => {
     await loginForm(page).password.fill(freshAccount.password);
     await loginForm(page).submit.click();
 
-    await page.waitForURL('/settings/profile');
+    await page.waitForURL('/settings/login');
     await expect(page.getByText('Email changed', {exact: true})).toBeVisible();
-    await expect(profileSettings(page).email).toContainText(newEmail);
+    await expect(loginSettings(page).email).toContainText(newEmail);
   });
 
   test('a waiting change shows under Email from the moment it is sent, also after a reload, until it is cancelled, and its link then stops working', async ({
@@ -157,9 +149,9 @@ test.describe('Account Settings: Email change', () => {
     freshAccount,
   }) => {
     const newEmail = EmailUtils.uniqueAddress().toLowerCase();
-    const {email, changeEmail, waitingEmail, cancelChange} = profileSettings(page);
-    await profileSettings(page).requestEmailChange(newEmail, freshAccount.password);
-    await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
+    const {email, changeEmail, waitingEmail, cancelChange} = loginSettings(page);
+    await loginSettings(page).requestEmailChange(newEmail, freshAccount.password);
+    await loginSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
     await expect(waitingEmail).toContainText(newEmail);
     await expect(waitingEmail).toContainText(
       /Waiting for confirmation until (\d+ \w+, )?\d\d:\d\d/,
@@ -192,12 +184,12 @@ test.describe('Account Settings: Email change', () => {
     await expect(waitingEmail).toBeHidden();
     await expect(changeEmail).toBeFocused();
     await page.reload();
-    await expect(profileSettings(page).timeZone).toBeVisible();
+    await expect(loginSettings(page).twoFactor).toBeVisible();
     await expect(waitingEmail).toBeHidden();
 
     await page.goto(link);
     await expect(toasts(page)).toContainText(AUTH_ERROR_COPY.email_change_link_invalid.title);
-    await page.goto('/settings/profile');
+    await page.goto('/settings/login');
     await expect(email).toContainText(freshAccount.email);
   });
 
@@ -207,9 +199,9 @@ test.describe('Account Settings: Email change', () => {
       freshAccount,
     }) => {
       await page.setViewportSize({width, height: 900});
-      const {waitingEmail, cancelChange} = profileSettings(page);
-      await profileSettings(page).requestEmailChange('next@example.com', freshAccount.password);
-      await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
+      const {waitingEmail, cancelChange} = loginSettings(page);
+      await loginSettings(page).requestEmailChange('next@example.com', freshAccount.password);
+      await loginSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
       await expect(waitingEmail).toBeVisible();
       const before = await boxOf(waitingEmail);
       for (const {status, says} of [
@@ -241,22 +233,22 @@ test.describe('Account Settings: Email change', () => {
       expect(await boxOf(waitingEmail)).toEqual(before);
     });
 
-  test('Profile says nothing about a check for a waiting email change that fails, and the Email form checks again and says when it cannot know', async ({
+  test('Login and security says nothing about a check for a waiting email change that fails, and the Email form checks again and says when it cannot know', async ({
     page,
     freshAccount,
   }) => {
-    const {email, timeZone, changeEmail, emailForm: form, newEmail} = profileSettings(page);
+    const {email, twoFactor, changeEmail, emailForm: form, newEmail} = loginSettings(page);
     const release = await holdRequests(page, '**/auth/change-email', {
       then: (route) => fulfillError(route, 500),
     });
     try {
-      await page.goto('/settings/profile');
+      await page.goto('/settings/login');
       await expect(email).toContainText(freshAccount.email);
-      await expect(timeZone).toBeHidden();
+      await expect(twoFactor).toBeHidden();
     } finally {
       release();
     }
-    await expect(timeZone).toBeVisible();
+    await expect(twoFactor).toBeVisible();
     await expect.poll(() => release.held.length).toBe(2);
     await expect(settingsDialog(page).root.getByRole('alert').filter({hasText: /./})).toHaveCount(
       0,
@@ -272,14 +264,14 @@ test.describe('Account Settings: Email change', () => {
     await expect(newEmail).toHaveValue('next@example.com');
     await page.keyboard.press('Escape');
     await expect(form).toBeHidden();
-    await expect(timeZone).toBeVisible();
+    await expect(twoFactor).toBeVisible();
   });
 
   test('a check that fails moves nothing in the Email form, and New email fills in the waiting address once it succeeds', async ({
     page,
     freshAccount: _account,
   }) => {
-    const {emailForm: form, newEmail, sendLink} = profileSettings(page);
+    const {emailForm: form, newEmail, sendLink} = loginSettings(page);
     await page.setViewportSize({width: 320, height: 800});
     const releaseCheck = await holdRequests(page, '**/auth/change-email', {
       then: (route) => fulfillError(route, 500),
@@ -288,7 +280,7 @@ test.describe('Account Settings: Email change', () => {
     const places = async () => [await boxOf(newEmail), await boxOf(sendLink)];
     let before: Awaited<ReturnType<typeof places>>;
     try {
-      await page.goto('/settings/profile?form=change-email');
+      await page.goto('/settings/login?form=change-email');
       await expect(newEmail).toBeVisible();
       await animationsSettled(form);
       before = await places();
@@ -310,7 +302,7 @@ test.describe('Account Settings: Email change', () => {
     page,
     freshAccount: _account,
   }) => {
-    const {newEmail} = profileSettings(page);
+    const {newEmail} = loginSettings(page);
     const readAgain = async () => {
       const read = page.waitForResponse('**/auth/change-email');
       await refocus(page);
@@ -318,7 +310,7 @@ test.describe('Account Settings: Email change', () => {
       await requestsAnswered(page);
     };
     await mockWaiting(page, 'first@example.com');
-    await page.goto('/settings/profile?form=change-email');
+    await page.goto('/settings/login?form=change-email');
     await expect(newEmail).toHaveValue('first@example.com');
 
     await mockWaiting(page, 'second@example.com');
@@ -345,11 +337,11 @@ test.describe('Account Settings: Email change', () => {
   ])
     test(`should go back to the empty form with ${how}`, async ({page, freshAccount}) => {
       const newEmail = EmailUtils.uniqueAddress().toLowerCase();
-      const profile = profileSettings(page);
-      await page.goto('/settings/profile');
+      const profile = loginSettings(page);
+      await page.goto('/settings/login');
       await profile.changeEmail.click();
       await profile.newEmail.fill(newEmail);
-      await profile.currentPassword.fill(freshAccount.password);
+      await profile.emailPassword.fill(freshAccount.password);
       await profile.sendLink.click();
       await expect(profile.emailForm.getByText(newEmail, {exact: true})).toBeVisible();
       await expect(profile.emailForm.getByRole('button', {name: 'Done'})).toBeFocused();
@@ -358,7 +350,7 @@ test.describe('Account Settings: Email change', () => {
 
       await expect(profile.newEmail).toBeFocused();
       await expect(profile.newEmail).toBeEmpty();
-      await expect(profile.currentPassword).toBeEmpty();
+      await expect(profile.emailPassword).toBeEmpty();
     });
 
   test('keeps the form while sending, and opened again asks for the password with the waiting address filled in', async ({
@@ -367,11 +359,11 @@ test.describe('Account Settings: Email change', () => {
   }) => {
     const release = await holdRequests(page, '**/auth/change-email/request');
 
-    await page.goto('/settings/profile');
-    await profileSettings(page).changeEmail.click();
-    await profileSettings(page).newEmail.fill(`pending-${freshAccount.email}`);
-    await profileSettings(page).currentPassword.fill(freshAccount.password);
-    await profileSettings(page).sendLink.click();
+    await page.goto('/settings/login');
+    await loginSettings(page).changeEmail.click();
+    await loginSettings(page).newEmail.fill(`pending-${freshAccount.email}`);
+    await loginSettings(page).emailPassword.fill(freshAccount.password);
+    await loginSettings(page).sendLink.click();
     await expect.poll(() => release.held.length).toBe(1);
     try {
       await expect(emailForm(page).getByRole('button', {name: 'Sending…'})).toBeDisabled();
@@ -381,14 +373,14 @@ test.describe('Account Settings: Email change', () => {
     } finally {
       release();
     }
-    await expect(profileSettings(page).emailSent).toBeVisible();
-    await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
-    await expect(profileSettings(page).waitingEmail).toContainText(`pending-${freshAccount.email}`);
-    await profileSettings(page).changeEmail.click();
-    await expect(profileSettings(page).newEmail).toHaveValue(`pending-${freshAccount.email}`);
-    await expect(profileSettings(page).currentPassword).toBeFocused();
-    await expect(profileSettings(page).currentPassword).toBeEmpty();
-    await expect(profileSettings(page).emailSent).toBeHidden();
+    await expect(loginSettings(page).emailSent).toBeVisible();
+    await loginSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
+    await expect(loginSettings(page).waitingEmail).toContainText(`pending-${freshAccount.email}`);
+    await loginSettings(page).changeEmail.click();
+    await expect(loginSettings(page).newEmail).toHaveValue(`pending-${freshAccount.email}`);
+    await expect(loginSettings(page).emailPassword).toBeFocused();
+    await expect(loginSettings(page).emailPassword).toBeEmpty();
+    await expect(loginSettings(page).emailSent).toBeHidden();
   });
 
   for (const {name, viewport} of [
@@ -402,25 +394,25 @@ test.describe('Account Settings: Email change', () => {
         page,
         freshAccount,
       }) => {
-        await page.goto('/settings/profile');
-        await profileSettings(page).changeEmail.click();
+        await page.goto('/settings/login');
+        await loginSettings(page).changeEmail.click();
         await expect(emailForm(page)).toBeVisible();
         await animationsSettled(emailForm(page));
         await expect(emailForm(page).locator('button', {hasText: /./})).toHaveText([
           /^Send confirmation link/,
         ]);
-        const input = await boxOf(profileSettings(page).newEmail.locator('xpath=..'));
-        const send = await boxOf(profileSettings(page).sendLink);
+        const input = await boxOf(loginSettings(page).newEmail.locator('xpath=..'));
+        const send = await boxOf(loginSettings(page).sendLink);
         expect(Math.abs(send.width - input.width)).toBeLessThan(1);
 
-        await profileSettings(page).newEmail.fill(`new-${freshAccount.email}`);
-        await profileSettings(page).currentPassword.fill(freshAccount.password);
-        await profileSettings(page).sendLink.click();
-        await expect(profileSettings(page).emailSent).toBeVisible();
+        await loginSettings(page).newEmail.fill(`new-${freshAccount.email}`);
+        await loginSettings(page).emailPassword.fill(freshAccount.password);
+        await loginSettings(page).sendLink.click();
+        await expect(loginSettings(page).emailSent).toBeVisible();
         await expect
           .poll(async () => {
             const done = await boxOf(
-              profileSettings(page).emailForm.getByRole('button', {name: 'Done'}),
+              loginSettings(page).emailForm.getByRole('button', {name: 'Done'}),
             );
             return Math.abs(done.x - input.x) < 1 && Math.abs(done.width - input.width) < 1;
           })
@@ -455,12 +447,12 @@ test.describe('Account Settings: Email change', () => {
       },
     ]) {
       test(`should show an inline error when ${name}`, async ({page, freshAccount}) => {
-        await profileSettings(page).requestEmailChange(email(freshAccount), password(freshAccount));
+        await loginSettings(page).requestEmailChange(email(freshAccount), password(freshAccount));
 
         await expect(page.getByText(error)).toBeVisible();
         expect(await countAfterToasts(page, page.getByText(error))).toBe(1);
-        await expect(profileSettings(page).newEmail).toHaveValue(email(freshAccount));
-        await expect(profileSettings(page).emailSent).toBeHidden();
+        await expect(loginSettings(page).newEmail).toHaveValue(email(freshAccount));
+        await expect(loginSettings(page).emailSent).toBeHidden();
       });
     }
 
@@ -468,14 +460,14 @@ test.describe('Account Settings: Email change', () => {
       page,
       freshAccount,
     }) => {
-      const profile = profileSettings(page);
+      const profile = loginSettings(page);
       const wrong = 'That password is wrong. Enter your current password.';
       const newEmail = EmailUtils.uniqueAddress().toLowerCase();
       await profile.requestEmailChange(newEmail, 'example-wrong-password');
-      await expectAskedAgain(profile.currentPassword, wrong);
+      await expectAskedAgain(profile.emailPassword, wrong);
       await expect(profile.newEmail).toHaveValue(newEmail);
 
-      await profile.currentPassword.fill(freshAccount.password);
+      await profile.emailPassword.fill(freshAccount.password);
       await profile.sendLink.click();
       await expect(profile.emailSent).toBeVisible();
     });
@@ -489,7 +481,7 @@ test.describe('Account Settings: Email change', () => {
       });
       const email = 'server-error@example.com';
 
-      await profileSettings(page).requestEmailChange(email, freshAccount.password);
+      await loginSettings(page).requestEmailChange(email, freshAccount.password);
 
       await expect(emailForm(page).getByRole('alert').filter({hasText: /./})).toHaveText(
         "Couldn't send the link. Try again.",
@@ -498,7 +490,7 @@ test.describe('Account Settings: Email change', () => {
         await countAfterToasts(page, page.getByText("Couldn't send the link. Try again.")),
       ).toBe(1);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
-      await expect(profileSettings(page).newEmail).toHaveValue(email);
+      await expect(loginSettings(page).newEmail).toHaveValue(email);
     });
 
     test("an address another account uses gets the same 'check your inbox' screen", async ({
@@ -507,12 +499,12 @@ test.describe('Account Settings: Email change', () => {
       freshAccount,
     }) => {
       const other = await createUnverifiedAccount(request);
-      await profileSettings(page).requestEmailChange(
+      await loginSettings(page).requestEmailChange(
         other.email.toUpperCase(),
         freshAccount.password,
       );
 
-      await expect(profileSettings(page).emailSent).toBeVisible();
+      await expect(loginSettings(page).emailSent).toBeVisible();
     });
   });
 });

@@ -523,7 +523,7 @@ test.describe('choosing the main currency', () => {
     await expect(currencyPicker(setup)).toHaveText('EUR · Euro');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
 
-    await page.goto('/settings/profile');
+    await page.goto('/settings/preferences');
     await expect(mainCurrency(page)).toContainText('BGN');
     await mainCurrency(page).click();
     const list = currencyList(page);
@@ -629,7 +629,7 @@ test.describe('choosing the main currency', () => {
       page,
       freshAccount: _account,
     }) => {
-      await page.goto('/settings/profile');
+      await page.goto('/settings/preferences');
       const edit = mainCurrency(page);
       await expect(edit).toContainText('Not chosen yet');
 
@@ -651,7 +651,7 @@ test.describe('choosing the main currency', () => {
       page,
       freshAccount: _account,
     }) => {
-      await page.goto('/settings/profile');
+      await page.goto('/settings/preferences');
       const edit = mainCurrency(page);
       const list = currencyList(page);
       await expect(edit).toContainText('Not chosen yet');
@@ -682,7 +682,7 @@ test.describe('choosing the main currency', () => {
       freshAccount: _account,
     }) => {
       expect((await choose(page, 'GBP')).status()).toBe(200);
-      await page.goto('/settings/profile');
+      await page.goto('/settings/preferences');
       const edit = mainCurrency(page);
       const list = currencyList(page);
       await expect(edit).toContainText('GBP');
@@ -702,7 +702,7 @@ test.describe('choosing the main currency', () => {
         const otherPage = await other.newPage();
         await loginForm(otherPage).logIn(freshAccount.email, freshAccount.password);
         await home(otherPage).arrived();
-        await otherPage.goto('/settings/profile');
+        await otherPage.goto('/settings/preferences');
         await expect(mainCurrency(otherPage)).toContainText('GBP');
       } finally {
         await other.close();
@@ -715,7 +715,7 @@ test.describe('choosing the main currency', () => {
     freshAccount: _account,
   }) => {
     const failure = "Couldn't save the currency. Try again.";
-    await page.goto('/settings/profile');
+    await page.goto('/settings/preferences');
     await errorReply(page, `${API_URL}/reporting-currency`, {
       method: 'PUT',
       body: {statusCode: 500, message: 'Internal server error'},

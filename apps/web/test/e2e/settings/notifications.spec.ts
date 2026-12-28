@@ -402,12 +402,12 @@ test.describe('Notification settings', () => {
     await expect(deviceSwitch(page)).toBeEnabled();
   });
 
-  test("Appearance opens the browser's install prompt where it offers one", async ({page}) => {
+  test("Preferences opens the browser's install prompt where it offers one", async ({page}) => {
     await stubPush(page);
     await withPushKey(page);
     await offerInstall(page);
 
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     const install = settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'});
     await install.click();
     await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
@@ -470,17 +470,17 @@ test.describe('Notification settings', () => {
       expect((await pushState(page)).subscribeCalls).toBe(0);
       expect(requests).toEqual([]);
 
-      await page.goto('/settings/appearance');
+      await page.goto('/settings/preferences');
       await expect(
         settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'}),
       ).toBeVisible();
     });
 
-    test("Appearance's Home Screen steps say that only Safari can add Wisp", async ({page}) => {
+    test("Preferences's Home Screen steps say that only Safari can add Wisp", async ({page}) => {
       await stubPush(page, {permission: 'granted'});
       await withPushKey(page);
 
-      await page.goto('/settings/appearance');
+      await page.goto('/settings/preferences');
       await settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'}).click();
 
       await expect(page.getByRole('dialog', {name: 'Add Wisp to your home screen'})).toContainText(
@@ -583,7 +583,7 @@ test.describe('Notification settings', () => {
         expect((await pushState(page)).subscribeCalls).toBe(0);
         expect(requests).toEqual([]);
 
-        await page.goto('/settings/appearance');
+        await page.goto('/settings/preferences');
         await expect(
           settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'}),
         ).toBeVisible();
@@ -683,7 +683,7 @@ test.describe('Notification settings', () => {
       });
       const refused = page.waitForResponse(`${API_URL}/notifications`);
 
-      await page.goto('/settings/appearance');
+      await page.goto('/settings/preferences');
       await refused;
       expect(reads.count).toBeGreaterThan(0);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
@@ -699,7 +699,7 @@ test.describe('Notification settings', () => {
 
       let readsAtRegistration = 0;
       try {
-        await page.goto('/settings/appearance');
+        await page.goto('/settings/preferences');
         await expect.poll(() => release.held.length).toBe(1);
         readsAtRegistration = (await pushState(page)).subscriptionReads;
       } finally {
@@ -721,7 +721,7 @@ test.describe('Notification settings', () => {
       await stubPush(page, {permission: 'granted'});
       const reads = await countSettingsReads(page);
       await recordSubscriptionRequests(page);
-      await page.goto('/settings/appearance');
+      await page.goto('/settings/preferences');
       await expect
         .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
         .not.toBeNull();

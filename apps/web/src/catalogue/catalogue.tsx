@@ -18,12 +18,12 @@ import {
   RotateCcw,
   Scale,
   Search,
+  Settings,
   Shapes,
   ShoppingBasket,
   SlidersHorizontal,
   Tag,
   TrainFront,
-  UserRound,
   Wallet,
   X,
 } from 'lucide-react';
@@ -41,7 +41,7 @@ import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
-import {IconButton, IconLink} from '@/components/core/icon-button';
+import {IconButton, IconLink, PlaceMark} from '@/components/core/icon-button';
 import {KeepsRoom} from '@/components/core/keeps-room';
 import {LayerHeader} from '@/components/core/layer';
 import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
@@ -68,7 +68,6 @@ import {TitleLine} from '@/components/core/title-line';
 import {SmallCents, Total, TotalBone} from '@/components/core/total';
 import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
-import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
 import {NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM} from '@/components/shell/nav-look';
 import {NavSurface} from '@/components/shell/nav-surface';
@@ -1360,39 +1359,22 @@ export function Catalogue() {
               </a>
             </nav>
           </Specimen>
-          <Specimen state='Profile button, with an initial and without'>
+          <Specimen state='Settings button'>
             <div className='flex gap-4'>
-              <a href='#navigation' data-sample='profile' aria-label='Settings' className={PROFILE}>
-                A
-              </a>
-              <a
-                href='#navigation'
-                data-sample='profile-focus'
-                data-force='focus'
-                aria-label='Settings'
-                className={PROFILE}
-              >
-                <UserRound aria-hidden className='size-soft-glyph icon-stroke' />
-              </a>
-              <a
-                href='#navigation'
-                data-sample='profile-press'
-                data-force='press'
-                aria-label='Settings'
-                className={PROFILE}
-              >
-                A
-              </a>
-              <a
-                href='#navigation'
-                data-sample='profile-current'
-                aria-current='page'
-                aria-label='Settings'
-                className={PROFILE}
-              >
-                A
-                <span aria-hidden className={PROFILE_MARK} />
-              </a>
+              {(['', 'focus', 'press', 'current'] as const).map((state) => (
+                <IconLink
+                  key={state}
+                  variant='place'
+                  label='Settings'
+                  icon={<Settings aria-hidden />}
+                  mark={<PlaceMark />}
+                  to='.'
+                  hash='navigation'
+                  data-sample={state ? `settings-${state}` : 'settings'}
+                  data-force={state}
+                  aria-current={state === 'current' ? 'page' : undefined}
+                />
+              ))}
             </div>
           </Specimen>
           <Specimen state='Wordmark'>

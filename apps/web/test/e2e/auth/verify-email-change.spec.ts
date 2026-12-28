@@ -26,9 +26,11 @@ test.describe('Email Change Verification', () => {
 
         await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
         await expect(
-          page.getByText('Change your email again in Settings › Profile to get a new link.'),
+          page.getByText(
+            'Change your email again in Settings › Login and security to get a new link.',
+          ),
         ).toBeVisible();
-        await expect(page).toHaveURL('/settings/profile');
+        await expect(page).toHaveURL('/settings/login');
       });
 
       for (const {name, params} of invalidEmailChangeVerifySearchParams) {

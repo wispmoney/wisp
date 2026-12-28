@@ -5,7 +5,7 @@ import {ScrollEdge} from '@/components/core/scroll-edge';
 import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
-import {ProfileButton} from '@/components/shared/layout/profile-button';
+import {SettingsButton} from '@/components/shared/layout/settings-button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
@@ -37,7 +37,7 @@ export function AppShell({children}: {children: ReactNode}) {
         </Held>
         <AppStateLine place='bar' className='min-w-0 flex-1 basis-0 max-wide:hidden' />
         <div className='flex shrink-0 max-wide:hidden'>
-          <ProfileButton />
+          <SettingsButton />
         </div>
       </header>
       <main className='group/main relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>

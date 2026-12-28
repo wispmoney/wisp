@@ -462,7 +462,7 @@ test('a section that failed is tried again on its own while the others can be us
 
 for (const [code, action] of [
   ['not_operator', null],
-  ['operator_two_factor_off', 'Open Security'],
+  ['operator_two_factor_off', 'Open Login and security'],
   ['operator_two_factor_session', 'Log out'],
 ] as const)
   test(`says why the page can't be opened: ${code}`, async ({page, freshAccount: _account}) => {
@@ -731,6 +731,6 @@ test('Settings links the stats page for the operator only', async ({
 
   await page.unroute('**/accounts/me');
   await page.reload();
-  await expect(nav.getByRole('link', {name: 'Security'})).toBeVisible();
+  await expect(nav.getByRole('link', {name: 'Login and security'})).toBeVisible();
   await expect(nav.getByRole('link', {name: 'Stats'})).toHaveCount(0);
 });

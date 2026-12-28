@@ -177,7 +177,7 @@ test.describe('Connect a bank from Add data', () => {
     await resume.click();
     await expect(addData.heading('Connect Example Bank')).toBeFocused();
 
-    await page.goto('/settings/profile');
+    await page.goto('/settings/preferences');
     await settingsDialog(page).logOutButton.click();
     await expect(page).toHaveURL(/\/login$/);
     await loginForm(page).submitWith(account.email, account.password);

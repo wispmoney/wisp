@@ -20,7 +20,7 @@ import {
   home,
   logIn,
   loginForm,
-  profileSettings,
+  loginSettings,
   settingsDialog,
   sidebar,
   test,
@@ -346,9 +346,8 @@ test.describe('refreshing banks while the app is used', () => {
       await login.email.fill(nextAccount.email);
       await login.password.fill(nextAccount.password);
       await login.submit.click();
-      await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toContainText(nextAccount.email);
+      await loginSettings(page).open();
+      await expect(loginSettings(page).email).toContainText(nextAccount.email);
       await expect.poll(() => requests).toEqual([first.connectionId, next.connectionId]);
       await settingsDialog(page).close.click();
       await sidebar(page).link('Accounts').click();

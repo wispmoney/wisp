@@ -367,9 +367,9 @@ test('a Settings address opened afresh on a wide screen shows its section, and l
   bankData,
 }) => {
   await bankData(HISTORY);
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   const settings = settingsDialog(page);
-  await expect(settings.title('Profile')).toBeVisible();
+  await expect(settings.title('Preferences')).toBeVisible();
   await settings.close.click();
   await expect(home(page).figure).toHaveText('€11.00');
 });

@@ -95,7 +95,7 @@ test('the code that turns two-factor on is not kept in memory either', async ({
   page,
   freshAccount,
 }) => {
-  await page.goto('/settings/security?form=two-factor');
+  await page.goto('/settings/login?form=two-factor');
   const setup = settingsDialog(page).form('Two-factor authentication');
   await setup.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await setup.getByRole('button', {name: 'Continue', exact: true}).click();
