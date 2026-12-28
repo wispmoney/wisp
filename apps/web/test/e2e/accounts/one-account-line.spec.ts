@@ -1,7 +1,7 @@
 import type {TestBankAccountInput} from '@wisp/contracts';
 import {format, parseISO, subDays} from 'date-fns';
 
-import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, home, test} from '../../fixtures';
 import {mockBankRefresh} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, wheelIntoView} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
@@ -215,6 +215,7 @@ for (const {width, opened} of [
       accounts: [{name: 'Example Checking'}, {name: 'Example Savings'}],
     });
     await page.goto('/');
+    await home(page).arrived();
     await page.goto('/accounts');
     const accounts = accountsPage(page);
     const {panel} = accounts;

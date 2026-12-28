@@ -5,8 +5,8 @@ import {useEffect, useRef} from 'react';
 import {canTakeFocusBack} from '@/utils/is-shown';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
+import {useHistoryStepBack} from './use-history-step-back';
 import {useListedRow} from './use-listed-row';
-import {useStepBack} from './use-step-back';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -34,7 +34,7 @@ const viewOf = (search: Record<string, unknown>) =>
 export function useBankTransactionInspector() {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
-  const {isSteppingBack, stepBackBefore} = useStepBack();
+  const {isSteppingBack, stepBackBefore} = useHistoryStepBack();
   const transactionTriggerRef = useRef<HTMLElement | null>(null);
   const shownRef = useRef<Shown | null>(null);
   const location = useRouterState({select: (state) => state.location});

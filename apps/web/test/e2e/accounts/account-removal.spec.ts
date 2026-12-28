@@ -17,6 +17,7 @@ import {
   expectTheme,
   layoutShifts,
   storeTheme,
+  wheelIntoView,
 } from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
@@ -410,7 +411,7 @@ test('renames an account in its panel after a failed save, with Saving… and Sa
   ] satisfies UpdateBankAccountRequest[]);
 });
 
-test('hides an account from its panel with the total dropping, and lists it under Hidden accounts, where closing it returns, and shows it again', async ({
+test('hides an account from its panel with the total dropping, and lists it under Hidden accounts, where closing it returns to its row or to the folded list, and shows it again', async ({
   page,
   bankData,
 }) => {
@@ -444,11 +445,44 @@ test('hides an account from its panel with the total dropping, and lists it unde
   await accounts.hiddenAccounts.click();
   await hiddenRow.click();
   await expect(page).toHaveURL(/\/accounts\?accountId=/);
+  await accounts.hiddenAccounts.click();
+  await expect(hiddenRow).toHaveCount(0);
+  await accounts.closePanel.click();
+  await expect(panel).toHaveCount(0);
+  await expect(accounts.hiddenAccounts).toBeFocused();
+  await accounts.hiddenAccounts.click();
+  await hiddenRow.click();
   await accounts.hideSwitch.click();
   await expect(accounts.hideSwitch).not.toBeChecked();
   await expect(accounts.hiddenAccounts).toHaveCount(0);
   await expect(accounts.totalFigure).toHaveText('€1,335.00');
   expect(updates[updates.length - 1]).toEqual({isHidden: false});
+});
+
+test('closing an account that was hidden from its details focuses the row now in its old place, and the page stays where it is', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 600});
+  const names = Array.from(
+    {length: 12},
+    (_, index) => `Example ${String.fromCharCode(65 + index)}`,
+  );
+  await bankData({bankName: BANK, accounts: names.map((name) => ({...checking, name}))});
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  await wheelIntoView(page, accounts.account(names[0]));
+  await accounts.account(names[0]).click();
+  await accounts.hideSwitch.click();
+  await expect(accounts.hiddenList.getByRole('listitem')).toHaveCount(1);
+  const next = accounts.account(names[1]);
+  await animationsSettled(accounts.main);
+  const {y} = await boxOf(next);
+  await accounts.closePanel.click();
+  await expect(accounts.panel).toHaveCount(0);
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport({ratio: 1});
+  expect(Math.abs((await boxOf(next)).y - y)).toBeLessThan(1);
 });
 
 test('removes an imported-files account after a plain confirmation of what goes, or hides it instead', async ({

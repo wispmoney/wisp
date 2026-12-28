@@ -1,9 +1,9 @@
 import {useNavigate, useRouter} from '@tanstack/react-router';
 import {useCallback, useEffect, useRef} from 'react';
 
+import {useHistoryStepBack} from '@/hooks/use-history-step-back';
 import {useListedRow} from '@/hooks/use-listed-row';
 import {withoutOpener} from '@/hooks/use-shown-entry';
-import {useStepBack} from '@/hooks/use-step-back';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 declare module '@tanstack/react-router' {
@@ -25,7 +25,7 @@ export function useOpenedAccount({accountId, range, day}: View) {
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
   const {remember, rowOrNearest, buttonOf} = useListedRow(ROWS, accountId && accountRow(accountId));
-  const {stepBackBefore} = useStepBack();
+  const {stepBackBefore} = useHistoryStepBack();
   const shown = useRef<View>({});
   const lastOpened = useRef<string>(undefined);
 
@@ -54,10 +54,10 @@ export function useOpenedAccount({accountId, range, day}: View) {
       router.subscribe('onBeforeLoad', ({fromLocation, toLocation, pathChanged}) => {
         const closing = accountIn(fromLocation);
         if (pathChanged || !closing || accountIn(toLocation)) return;
-        keepRowInView(ROWS, buttonOf(accountRow(closing)));
+        keepRowInView(ROWS, rowOrNearest(accountRow(closing)));
         holdPageScroll();
       }),
-    [router, buttonOf],
+    [router, rowOrNearest],
   );
 
   const openAccount = (id: string) => {

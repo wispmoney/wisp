@@ -1,7 +1,7 @@
 import {useRouter} from '@tanstack/react-router';
 import {useCallback, useEffect, useRef} from 'react';
 
-export function useStepBack() {
+export function useHistoryStepBack() {
   const router = useRouter();
   const stopWaiting = useRef<(() => void) | null>(null);
   useEffect(() => () => stopWaiting.current?.(), []);

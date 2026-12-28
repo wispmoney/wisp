@@ -617,7 +617,7 @@ for (const {width, text, isCounted} of [
       await bankData({bankName, consentValidUntil: ago(1), accounts: [{name: 'Example Checking'}]});
     await page.setViewportSize({width, height: 900});
     await setTextSize(page, `${text}%`);
-    const {attention, total} = accountsPage(page);
+    const {attention, total, loading} = accountsPage(page);
     const places = async () => ({
       title: await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1})),
       add: await boxOf(page.getByRole('button', {name: 'Add data'})),
@@ -625,7 +625,7 @@ for (const {width, text, isCounted} of [
     });
     const banks = await holdRequests(page, `${API_URL}/bank-connections`);
     await page.goto('/accounts');
-    await expect(total).toBeVisible();
+    await expect(loading).toBeVisible();
     const before = await places();
     banks();
     await expect(attention).toHaveAccessibleName('2 banks need attention');
@@ -637,6 +637,61 @@ for (const {width, text, isCounted} of [
     expect(sign.x + sign.width).toBeLessThanOrEqual(before.add.x);
     await expectNoHorizontalOverflow(page);
   });
+
+for (const {width, text} of [
+  {width: 320, text: 150},
+  {width: 390, text: 200},
+])
+  test(`at ${width}px with ${text}% text, the range buttons come once the lines above them are known, and stay in place while the balance line loads`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      bankName: 'Example Bank',
+      accounts: [{name: 'Example Checking'}, {name: 'Example Dollars', currency: 'USD'}],
+    });
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, `${text}%`);
+    const {total, loading, balanceRange} = accountsPage(page);
+    const banks = await holdRequests(page, `${API_URL}/bank-connections`);
+    const trend = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
+    const range = balanceRange(total);
+    await page.goto('/accounts');
+    await expect(loading).toBeVisible();
+    await expect(range).toBeHidden();
+    banks();
+    await expect(total.getByText(/^No total, because an exchange rate/)).toBeVisible();
+    await expect(range).toBeVisible();
+    const place = await boxOf(range);
+    trend();
+    await expect(total).not.toHaveAttribute('aria-busy');
+    expect(await boxOf(range)).toEqual(place);
+  });
+
+test('closing an account whose row stands partly under the edge of the window brings the whole row into view', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 700});
+  const names = Array.from(
+    {length: 12},
+    (_, index) => `Example ${String.fromCharCode(65 + index)}`,
+  );
+  await bankData({bankName: 'Example Bank', accounts: names.map((name) => ({name}))});
+  await page.goto('/accounts');
+  const {account, panel, closePanel} = accountsPage(page);
+  const row = account(names[8]);
+  await wheelPage(pageScroller(page), (await boxOf(row)).y - 688);
+  await expect.poll(async () => Math.abs((await boxOf(row)).y - 688)).toBeLessThan(2);
+  const {x} = await boxOf(row);
+  await page.mouse.click(x + 100, 694);
+  await expect(panel.getByRole('heading', {name: names[8]})).toBeVisible();
+  await closePanel.click();
+  await expect(panel).toHaveCount(0);
+  await expect(row).toBeFocused();
+  const {y, height} = await boxOf(row);
+  expect(y + height + 4).toBeLessThanOrEqual(700);
+});
 
 const monthStarts = (months: number) =>
   Array.from({length: months + 1}, (_, index) => ({
