@@ -34,7 +34,7 @@ import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
-import {Button, InlineAction, ListAnchor, TextLink} from '@/components/core/button';
+import {Button, InlineAction, LinkWords, ListAnchor, TextLink} from '@/components/core/button';
 import {ChipLine} from '@/components/core/chip-line';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -959,6 +959,13 @@ export function Catalogue() {
                 How long data stays
               </ListAnchor>
             </div>
+          </Specimen>
+          <Specimen state='Its words alone, as they hold the room of a link'>
+            <span data-sample='link-words' className='text-link'>
+              <LinkWords trailingIcon={<ArrowRight aria-hidden className='size-4' />}>
+                Merchant history
+              </LinkWords>
+            </span>
           </Specimen>
           <Specimen state='On two lines, its arrow after the last word'>
             <div className='w-28'>

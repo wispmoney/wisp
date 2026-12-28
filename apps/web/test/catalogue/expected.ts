@@ -659,6 +659,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
     {sample: 'link-text', part: 'svg', both: {width: 16, height: 16}},
+    {sample: 'link-words', part: 'svg', both: {width: 16, height: 16}},
     {
       sample: 'link-text-wrapped',
       part: 'svg',
