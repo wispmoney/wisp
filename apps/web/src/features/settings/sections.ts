@@ -23,31 +23,38 @@ export type SettingsSection = {
   to: `/settings/${SettingsSectionKey}`;
   label: string;
   icon: LucideIcon;
+  alsoFoundBy: readonly string[];
 };
 
-const section = (key: SettingsSectionKey, label: string, icon: LucideIcon): SettingsSection => ({
+const section = (
+  key: SettingsSectionKey,
+  label: string,
+  icon: LucideIcon,
+  alsoFoundBy: readonly string[] = [],
+): SettingsSection => ({
   key,
   to: `/settings/${key}`,
   label,
   icon,
+  alsoFoundBy,
 });
 
-export const PROFILE_SECTION = section('profile', 'Profile', UserRound);
+export const PROFILE_SECTION = section('profile', 'Profile', UserRound, ['Email', 'Currency']);
 
 export const SETTINGS_GROUPS: readonly {label: string; sections: readonly SettingsSection[]}[] = [
   {
     label: 'Account',
     sections: [
-      section('security', 'Security', ShieldCheck),
-      section('data', 'Your data', Database),
+      section('security', 'Security', ShieldCheck, ['Password', 'Two-factor']),
+      section('data', 'Your data', Database, ['Export', 'Delete account']),
     ],
   },
   {
     label: 'App',
     sections: [
-      section('appearance', 'Appearance', SunMoon),
+      section('appearance', 'Appearance', SunMoon, ['Theme', 'Dark mode']),
       section('notifications', 'Notifications', Bell),
-      section('categorization', 'Categorization', Layers),
+      section('categorization', 'Categorization', Layers, ['Categories', 'AI']),
       section('integrations', 'Integrations', Plug),
     ],
   },
