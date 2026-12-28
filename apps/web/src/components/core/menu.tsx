@@ -62,7 +62,7 @@ function useOpen({open, onOpenChange}: Pick<MenuProps, 'open' | 'onOpenChange'>)
   return [open ?? ownOpen, setOpen] as const;
 }
 
-function MenuInLayer({title, trigger, step, children, ...props}: StepMenuProps) {
+export function StepMenu({title, trigger, step, children, ...props}: StepMenuProps) {
   const [open, setOpen] = useOpen(props);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const options = useRef<HTMLDivElement>(null);
@@ -109,8 +109,6 @@ function MenuInLayer({title, trigger, step, children, ...props}: StepMenuProps) 
   );
 }
 
-export const StepMenu = (props: StepMenuProps) => <MenuInLayer {...props} />;
-
 export function Menu({title, trigger, children, ...props}: MenuProps) {
   const wide = useWide();
   const [open, setOpen] = useOpen(props);
@@ -120,9 +118,9 @@ export function Menu({title, trigger, children, ...props}: MenuProps) {
 
   if (!wide)
     return (
-      <MenuInLayer title={title} trigger={trigger} open={open} onOpenChange={setOpen} step={null}>
+      <StepMenu title={title} trigger={trigger} open={open} onOpenChange={setOpen} step={null}>
         {children}
-      </MenuInLayer>
+      </StepMenu>
     );
 
   return (

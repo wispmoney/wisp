@@ -373,7 +373,7 @@ test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by
   await expect(back).toBeFocused();
 });
 
-test('a window made narrower keeps the open three-dots menu, its arrow keys and the way back from Sort by', async ({
+test('a window made narrower and wide again keeps the open three-dots menu, its arrow keys and the way back from Sort by', async ({
   page,
   bankData,
 }) => {
