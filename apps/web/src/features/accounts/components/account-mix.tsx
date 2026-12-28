@@ -100,7 +100,7 @@ export function MoneyMix({
 export function MoneyMixBones({count}: {count: number}) {
   return (
     <MixSection bar={<LineBone className='h-share-bar' />}>
-      <RowBones count={count} look='wrapped' marked='dot' rows={ROW_WORDS} />
+      <RowBones count={count} look='wrapped' dotted rows={ROW_WORDS} />
     </MixSection>
   );
 }

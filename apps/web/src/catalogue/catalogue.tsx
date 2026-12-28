@@ -2256,7 +2256,7 @@ export function Catalogue() {
             <RowBones
               count={2}
               look='wrapped'
-              marked='dot'
+              dotted
               rows={[{title: 'Example account', value: '50.0%'}]}
             />
           </div>
