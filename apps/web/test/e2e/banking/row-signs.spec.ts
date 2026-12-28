@@ -11,6 +11,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
+import {runClock} from '../../utils/clock';
 import {atLargeText, atUsualText, expectNoHorizontalOverflow} from '../../utils/layout';
 import {signsOf} from '../../utils/signs';
 
@@ -194,6 +195,16 @@ const wholeSigns = (row: Locator) =>
     }),
   );
 
+const LONG_TAG = 'Reimbursable by the insurance next year';
+const TOOLTIP_WAIT_MS = 1000;
+
+const groundsWithin = (bubble: Locator) =>
+  bubble.evaluate((box) =>
+    [...box.querySelectorAll('*:not([data-tag-dot])')]
+      .map((part) => getComputedStyle(part).backgroundColor)
+      .filter((ground) => ground !== 'rgba(0, 0, 0, 0)'),
+  );
+
 test("a row's signs say what they are under the pointer, and all together a moment after keyboard focus until Escape", async ({
   page,
   bankData,
@@ -219,6 +230,18 @@ test("a row's signs say what they are under the pointer, and all together a mome
             ],
           },
           {amount: '-18.00', bookingDate: '2026-10-11', description: 'Example Museum'},
+          {
+            amount: '-32.00',
+            bookingDate: '2026-10-10',
+            description: 'Example Pharmacy',
+            tags: [{name: LONG_TAG, color: 'violet'}],
+          },
+          {
+            amount: '-7.50',
+            bookingDate: '2026-10-09',
+            description: 'Example Bakery',
+            tags: [{name: 'Gym', color: 'teal'}],
+          },
         ],
       },
     ],
@@ -232,6 +255,7 @@ test("a row's signs say what they are under the pointer, and all together a mome
     }));
     await fulfillJson<BankTransactionsResponse>(route, {...reply, transactions}, response);
   });
+  await page.clock.install();
   await page.goto('/transactions');
   const hotel = transactionRow(page, 'Example Hotel');
   const bubble = page.locator('[data-layer=tooltip]');
@@ -249,9 +273,19 @@ test("a row's signs say what they are under the pointer, and all together a mome
   ]) {
     await hotel.open.locator(`[data-sign=${kind}]`).filter({visible: true}).hover();
     await expect(bubble).toHaveText(says);
+    expect(await groundsWithin(bubble)).toEqual([]);
     await page.mouse.move(0, 0);
     await expect(bubble).toHaveCount(0);
   }
+
+  const tagsOf = (name: string) =>
+    transactionRow(page, name).open.locator('[data-sign=tags]').filter({visible: true});
+  await tagsOf('Example Pharmacy').hover();
+  await expect(bubble).toHaveText(LONG_TAG);
+  await tagsOf('Example Bakery').hover();
+  await expect(bubble).toHaveCount(0);
+  await runClock(page, TOOLTIP_WAIT_MS);
+  await expect(bubble).toHaveCount(0);
 
   const details = transactionDetails(page);
   await transactionRow(page, 'Example Museum').open.click();
@@ -261,6 +295,7 @@ test("a row's signs say what they are under the pointer, and all together a mome
   await page.keyboard.press('Tab');
   await expect(hotel.open).toBeFocused();
   await expect(bubble).toHaveText(`PendingRecurring payment${note}ItalyRome trip`);
+  expect(await groundsWithin(bubble)).toEqual([]);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(bubble).toHaveCount(0);
