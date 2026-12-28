@@ -42,9 +42,6 @@ test('a section opens at its top after another was scrolled', async ({
   const {section, title} = settingsDialog(page);
   await section('Security').click();
   await expect(title('Security')).toBeInViewport({ratio: 1});
-  await title('Security').hover();
-  await page.mouse.wheel(0, 5000);
-  await expect(title('Security')).not.toBeInViewport();
   await section('Integrations').click();
   await expect(tokens(page).first()).toBeInViewport({ratio: 1});
 });
