@@ -232,6 +232,38 @@ test("an import that ends the total's line early is named under it with its last
   await expect(list.getByRole('button', {name: /^Leave/})).toHaveCount(0);
 });
 
+test('two accounts whose statements ended half a year ago are listed under the total in every range, also where no balance is known', async ({
+  page,
+  bankData,
+}) => {
+  const lastDay = iso(subDays(new Date(), 180));
+  await bankData({
+    statementFiles: true,
+    accounts: ['Example Card', 'Example Savings'].map((name) => ({
+      name,
+      balance: '100.00',
+      transactionsFetchedThrough: lastDay,
+      transactions: [{amount: '10.00', bookingDate: iso(subDays(parseISO(lastDay), 30))}],
+    })),
+  });
+  const {total, balanceRange} = accountsPage(page);
+  const line = total.getByRole('button', {name: '2 accounts have no recent data'});
+  await page.goto('/accounts');
+  await expect(line).toBeVisible();
+  for (const name of ['3 months', 'All time', '1 year']) {
+    const tab = balanceRange(total).getByRole('tab', {name});
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(line).toBeVisible();
+  }
+  await balanceRange(total).getByRole('tab', {name: '3 months'}).click();
+  await line.click();
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([
+    /^Example Card/,
+    /^Example Savings/,
+  ]);
+});
+
 test('a read month opens its transactions from the line and from the table, and Back returns to the same month and place', async ({
   page,
   bankData,

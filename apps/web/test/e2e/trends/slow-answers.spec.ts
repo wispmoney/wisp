@@ -239,7 +239,7 @@ for (const {name, address, what, late, width, text, visited, currencies} of [
       await page.clock.runFor(5_000);
       await expect(figure).toBeVisible();
       await expect(
-        page.getByRole('paragraph').filter({hasText: / has no data after /}),
+        page.getByRole('button', {name: /^\d accounts have no recent data$/}),
       ).toBeVisible();
       await expectLoaded(page.getByRole('main'));
       await arriveAfter(page, late, release);
@@ -248,6 +248,30 @@ for (const {name, address, what, late, width, text, visited, currencies} of [
     }
     expect(await movedPlaces(page)).toEqual([]);
   });
+
+test('in Trends, a list opened before the account names are in shows its dates and fills in the names', async ({
+  page,
+  bankData,
+}) => {
+  await page.clock.install({time: OCTOBER_NOW});
+  for (const bank of lateSavingsHome()) await bankData(bank);
+  await bankData({bankName: 'Example Second Bank', accounts: [{name: 'New savings'}]});
+  const release = await holdRequests(page, NAMES);
+  const list = page.getByRole('dialog', {name: '2 accounts have no recent data'});
+  const rows = list.getByRole('listitem');
+  try {
+    await page.goto('/trends?compare=previous');
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await page.clock.runFor(5_000);
+    await page.getByRole('button', {name: '2 accounts have no recent data'}).click();
+    await expect(rows).toHaveText(['No data after 2 Oct', '']);
+    await expect(list.getByRole('button', {name: 'Leave it out'})).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(rows).toHaveText(['SavingsNo data after 2 Oct', 'New savings']);
+  await expect(list.getByRole('button', {name: 'Leave out Savings'})).toBeVisible();
+});
 
 test('with one account chosen, the total of every account that comes 2 seconds after its own total moves nothing', async ({
   page,

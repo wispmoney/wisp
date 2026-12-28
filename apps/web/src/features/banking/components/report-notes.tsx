@@ -63,7 +63,8 @@ function ChosenLine({
       {accounts.length > 1 ? (
         <AccountsButton
           title={`${accounts.length} accounts chosen`}
-          groups={[{accounts: accounts.map((id) => ({id, name: names(id)}))}]}
+          names={names}
+          groups={(listNames) => [{accounts: accounts.map((id) => ({id, name: listNames(id)}))}]}
           live={live}
         />
       ) : (
@@ -111,7 +112,8 @@ function MissingLine({
         ) : (
           <AccountsButton
             title={title}
-            groups={missingDataGroups(missing, names, today, onLeaveOut)}
+            names={names}
+            groups={(listNames) => missingDataGroups(missing, listNames, today, onLeaveOut)}
             live={live}
             data-report-opener={opener}
           />

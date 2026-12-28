@@ -104,6 +104,7 @@ export const startedInWindow = ({from, accounts}: DataCoverage): ReportScope['ne
   );
 
 type Names = (id: string) => string;
+export type ListNames = (id: string) => string | undefined;
 
 export const missingDaysNote = (
   {bankAccountId, from, to}: ReportScope['missingDays'][number],
@@ -130,7 +131,7 @@ export const newAccountsWords = (accounts: NewAccount[], names: Names, today?: s
 
 export const listedNewAccounts = (
   accounts: NewAccount[],
-  names: Names,
+  names: ListNames,
   today?: string,
 ): ListedAccount[] =>
   accounts.map((account) => ({
@@ -147,7 +148,7 @@ export function joinedAccounts({bankAccountIds, newAccounts, outOfDate}: ReportS
   return newAccounts.filter(({coveredFrom}) => coveredFrom > dataStart);
 }
 
-export type ListedAccount = {id: string; name: string; detail?: string};
+export type ListedAccount = {id: string; name: string | undefined; detail?: string};
 export type ListedGroup = {
   title?: string;
   accounts: ListedAccount[];
@@ -170,12 +171,15 @@ export function missingDataTitle({behind, old, empty}: MissingData, names: Names
     : `${all.length} accounts have ${missing()}`;
 }
 
-export const leaveOutWords = (behind: HeldBack[], names: Names) =>
-  behind.length > 1 ? 'Leave them out' : `Leave out ${names(behind[0].bankAccountId)}`;
+export function leaveOutWords(behind: HeldBack[], names: ListNames) {
+  if (behind.length > 1) return 'Leave them out';
+  const name = names(behind[0].bankAccountId);
+  return name ? `Leave out ${name}` : 'Leave it out';
+}
 
 export function missingDataGroups(
   {behind, old, empty}: MissingData,
-  names: Names,
+  names: ListNames,
   today: string,
   onLeaveOut?: () => void,
 ): ListedGroup[] {

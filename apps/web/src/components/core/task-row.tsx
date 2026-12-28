@@ -10,7 +10,7 @@ import {Mark} from './mark';
 type Press = Pick<
   ComponentProps<typeof Button>,
   'onClick' | 'busy' | 'busyLabel' | 'locked' | 'aria-haspopup' | 'aria-expanded'
-> & {'data-sample'?: string};
+>;
 
 type TaskAction = {label: string} & (
   | {link: Omit<LinkComponentProps<'a'>, 'children' | 'className' | 'disabled'>}

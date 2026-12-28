@@ -182,7 +182,7 @@ export function useBalanceOverTime({
           }}
           items={RANGES}
         />
-        {!onlyAccount && <TotalNotes scope={isKnownAtAll ? trend?.scope : undefined} />}
+        {!onlyAccount && <TotalNotes scope={trend?.scope} />}
       </>
     ),
   };

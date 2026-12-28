@@ -19,7 +19,8 @@ export function NewAccounts({
       <AccountsButton
         height='line'
         title={words}
-        groups={[{accounts: listedNewAccounts(accounts, names, today)}]}
+        names={names}
+        groups={(listNames) => [{accounts: listedNewAccounts(accounts, listNames, today)}]}
       />
     </span>
   );

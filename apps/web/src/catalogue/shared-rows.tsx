@@ -802,7 +802,6 @@ function ReconnectDemo() {
       action={{
         label: 'Reconnect',
         press: {
-          'data-sample': 'task-reconnect',
           busy,
           busyLabel: 'Starting…',
           onClick: () => {
@@ -820,7 +819,9 @@ function TaskRows() {
     <Specimens>
       <Specimen state='Urgent, and not'>
         <div data-sample='task-urgent'>
-          <ReconnectDemo />
+          <div data-sample='task-reconnect'>
+            <ReconnectDemo />
+          </div>
         </div>
         <div data-sample='task-neutral'>
           <TaskRow

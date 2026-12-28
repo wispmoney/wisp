@@ -14,16 +14,15 @@ export function MissingDay({
   names: (id: string) => string;
   live?: boolean;
 }) {
-  const accounts = days.map(({bankAccountId}) => ({
-    id: bankAccountId,
-    name: names(bankAccountId),
-  }));
   return (
     <span className='inline-flex max-w-full items-center pointer-coarse:min-h-link'>
       <AccountsButton
         height='line'
         title={missingDayTitle(days, on)}
-        groups={[{accounts}]}
+        names={names}
+        groups={(listNames) => [
+          {accounts: days.map(({bankAccountId: id}) => ({id, name: listNames(id)}))},
+        ]}
         live={live}
       />
     </span>
