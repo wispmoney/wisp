@@ -1,7 +1,7 @@
 import type {PersonalAccessToken} from '@wisp/contracts';
 import {differenceInCalendarDays, isPast, isToday, isYesterday} from 'date-fns';
 import {KeyRound} from 'lucide-react';
-import {type MouseEvent, useRef, useState} from 'react';
+import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -14,8 +14,8 @@ import {RowList} from '@/components/core/row-list';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {canTakeFocusBack} from '@/utils/is-shown';
 
+import {useRowQuestion} from '../use-row-question';
 import {RevokeTokenDialog} from './revoke-token-dialog';
 import {useOpenCreateToken} from './use-open-create-token';
 
@@ -56,22 +56,8 @@ export function TokenList({
   failure: Failure | undefined;
 }) {
   const openCreate = useOpenCreateToken();
-  const list = useRef<HTMLUListElement>(null);
   const create = useRef<HTMLButtonElement>(null);
-  const opener = useRef<{element: HTMLElement; nth: number}>(null);
-  const [asked, setAsked] = useState<PersonalAccessToken>();
-  const [asks, setAsks] = useState(false);
-
-  const ask = (event: MouseEvent<HTMLButtonElement>, token: PersonalAccessToken, nth: number) => {
-    opener.current = {element: event.currentTarget, nth};
-    setAsked(token);
-    setAsks(true);
-  };
-  const returnTo = () => {
-    if (canTakeFocusBack(opener.current?.element)) return opener.current.element;
-    const rows = [...(list.current?.querySelectorAll('button') ?? [])];
-    return rows[Math.min(opener.current?.nth ?? 0, rows.length - 1)] ?? create.current;
-  };
+  const {list, asked, ask, dialog} = useRowQuestion<PersonalAccessToken>(create);
 
   const content = () => {
     if (!tokens && failure)
@@ -132,14 +118,7 @@ export function TokenList({
       >
         {content()}
       </PropertyGroup>
-      {asked && (
-        <RevokeTokenDialog
-          token={asked}
-          open={asks}
-          onClose={() => setAsks(false)}
-          returnTo={returnTo}
-        />
-      )}
+      {asked && <RevokeTokenDialog token={asked} {...dialog} />}
     </>
   );
 }
