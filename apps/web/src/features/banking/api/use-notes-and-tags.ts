@@ -22,7 +22,6 @@ import {useEffect, useState} from 'react';
 
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {HttpError, NetworkError, api, errorCode, wasToasted} from '@/utils/api';
-import {loadedThisPage} from '@/utils/saved-data';
 import {isUnconfirmed, useWritesTo} from '@/utils/unconfirmed-write';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
@@ -55,11 +54,20 @@ export const useGetTags = () => {
     dataUpdatedAt,
     refetch,
   } = useQuery(tagsQueryOptions);
-  const isFresh = loadedThisPage(dataUpdatedAt);
   useEffect(() => {
-    if (tags && isFresh) noteTags(tags);
-  }, [tags, isFresh]);
-  return {tags, isPlaceholderData, isPending, isError, isFetched, error, fetchStatus, refetch};
+    if (tags) noteTags(tags, dataUpdatedAt);
+  }, [tags, dataUpdatedAt]);
+  return {
+    tags,
+    isPlaceholderData,
+    isPending,
+    isError,
+    isFetched,
+    error,
+    fetchStatus,
+    dataUpdatedAt,
+    refetch,
+  };
 };
 
 function refreshFiltered(
@@ -289,14 +297,28 @@ export const useDeleteTag = () => {
 };
 
 export function useTransactionsWithBoth(tags: readonly [TagWithCount, TagWithCount] | null) {
-  const query = useQuery({
+  const {dataUpdatedAt: tagsReadAt} = useGetTags();
+  const {data, dataUpdatedAt, isPlaceholderData, isError, error, fetchStatus, refetch} = useQuery({
     ...listTotalsQueryOptions({tagIds: tags ? tags.map(({id}) => id) : []}),
     enabled: !!tags,
   });
-  const failure = useHeldFailure(query);
+  const isOlder = data !== undefined && dataUpdatedAt < tagsReadAt;
+  const readsAgain = isOlder && fetchStatus === 'idle' && !isError;
+  useEffect(() => {
+    if (readsAgain) void refetch();
+  }, [readsAgain, refetch]);
+  const total = isOlder ? undefined : data;
+  const failure = useHeldFailure({
+    data: total,
+    isPlaceholderData,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  });
   const count =
-    tags && query.data
-      ? Math.max(0, tags[0].transactionCount + tags[1].transactionCount - query.data.count)
+    tags && total
+      ? Math.max(0, tags[0].transactionCount + tags[1].transactionCount - total.count)
       : undefined;
   return {count, isLoading: !!tags && count === undefined && !failure, failure};
 }

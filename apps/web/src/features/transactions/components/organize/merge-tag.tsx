@@ -1,4 +1,5 @@
 import type {TagWithCount} from '@wisp/contracts';
+import {useState} from 'react';
 
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
@@ -93,31 +94,34 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
   const hasTransactions = tag.transactionCount > 0;
   const both = useTransactionsWithBoth(hasTransactions ? [tag, target] : null);
   const count = mergedCount(tag, target, both.count);
+  const live = {tag, target, both, count};
+  const [sent, setSent] = useState(live);
+  const shown = waits ? sent : live;
 
   return (
     <>
       <div className='pt-1 pb-3'>
         <PropertyRow
-          label={<TagLabel tag={tag} size='choice' />}
-          value={<WholeCount count={tag.transactionCount} />}
+          label={<TagLabel tag={shown.tag} size='choice' />}
+          value={<WholeCount count={shown.tag.transactionCount} />}
         />
         <PropertyRow
-          label={<TagLabel tag={target} size='choice' />}
-          value={<WholeCount count={target.transactionCount} />}
+          label={<TagLabel tag={shown.target} size='choice' />}
+          value={<WholeCount count={shown.target.transactionCount} />}
         />
         <PropertyRow
           label='After merging'
           value={
             <Result
-              isCounting={both.isLoading}
-              count={count}
-              most={tag.transactionCount + target.transactionCount}
+              isCounting={shown.both.isLoading}
+              count={shown.count}
+              most={shown.tag.transactionCount + shown.target.transactionCount}
             />
           }
         />
-        {hasTransactions && (
+        {shown.tag.transactionCount > 0 && (
           <HoldRoom room={[<FailedLineRoom key='failed' title={BOTH_FAILED} />]}>
-            <Shared {...both} />
+            <Shared {...shown.both} />
           </HoldRoom>
         )}
       </div>
@@ -132,7 +136,10 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
             transactions in hidden accounts.
           </>
         }
-        onCommit={() => void send(() => mergeTag({id: tag.id, into: target}))}
+        onCommit={() => {
+          setSent(live);
+          void send(() => mergeTag({id: tag.id, into: target}));
+        }}
       >
         Merge tag
       </StepFoot>

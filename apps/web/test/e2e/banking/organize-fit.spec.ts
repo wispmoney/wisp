@@ -204,8 +204,8 @@ for (const {width, text} of [
 
     await errorReply(page, BOTH);
     await refocus(page);
-    await expect(sheet.root).toContainText('10 transactions have both tags.');
-    await expect(sheet.root).not.toContainText("Couldn't count");
+    await pastTheRetries(page, sheet.failure);
+    expect(layoutShifts(counting, await places())).toEqual([]);
   });
 
 for (const width of [390, 1280])
