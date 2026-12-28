@@ -76,6 +76,7 @@ export function Overview({
   const artwork = useBankArtwork([account.bankName]);
   const transactions = useAccountTransactions(account.id);
   const importOn = imports.state === 'on';
+  const importOff = imports.state === 'off';
   const own = imports.data?.filter(({accounts}) => accounts.some(({id}) => id === account.id));
   const importFailure = useHeldFailure(imports);
   const canReconnect = !isImported && bankSync && freshness.action === 'reconnect';
@@ -103,7 +104,7 @@ export function Overview({
       <div className='pb-4'>{line.chart}</div>
       <PropertyGroup>
         <PropertyRow label='Name' value={name} onClick={() => onEdit('name')} />
-        {isImported && importOn && (
+        {isImported && !importOff && (
           <PropertyRow
             label='Balance'
             value={balanceSource(account)}
@@ -205,6 +206,7 @@ function Reconnect({
   );
 }
 
+const OFFLINE = offlineReason('save');
 const HIDE_FAILED = "Couldn't hide it. Try again.";
 const SHOW_FAILED = "Couldn't show it. Try again.";
 
@@ -222,10 +224,12 @@ function HideSwitch({account, connection}: {account: BankAccount; connection: Ba
   };
   return (
     <Switch
-      label='Hide from lists and totals'
+      label='Hide from lists'
+      detail='And from every total'
+      lineRoom={OFFLINE}
       checked={isPending ? !!variables?.isHidden : account.isHidden}
       saving={isPending}
-      whyOff={online ? undefined : offlineReason('save')}
+      whyOff={online || isPending ? undefined : OFFLINE}
       failure={failure.inPlace}
       onCheckedChange={(isHidden) => void change(isHidden)}
     />

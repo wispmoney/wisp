@@ -565,6 +565,9 @@ test('finds a bank whatever its spaces and capitals, says why its list is off wh
   const use = panel.getByRole('button', {name: 'Use "Example Savings Bank"'});
   const note = panel.getByText('Files you import into this account later need to come from');
   await accounts.edit('Bank').click();
+  await context.setOffline(true);
+  await expect(panel.getByRole('status').filter({hasText: 'Connect to save'})).toBeVisible();
+  await context.setOffline(false);
   await findBank.fill('example  bank');
   await expect(panel.getByRole('option')).toHaveText([BANK]);
 
@@ -591,7 +594,9 @@ test('finds a bank whatever its spaces and capitals, says why its list is off wh
     panel.getByRole('alert').filter({hasText: /Couldn't change the bank/}),
   ).toBeVisible();
   expect((await boxOf(note)).y).toBe(y);
-  await panel.getByRole('button', {name: 'Try again'}).click();
+  const again = panel.getByRole('button', {name: 'Try again'});
+  expect((await boxOf(again)).y).toBeGreaterThan(y);
+  await again.click();
   await expect(accounts.edit('Bank')).toHaveText('BankExample Savings Bank');
 });
 

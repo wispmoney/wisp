@@ -609,6 +609,16 @@ for (const width of [320, 330])
       const sheet = layer(page).first();
       const before = await places(sheet);
       const still = async () => expect(layoutShifts(before, await places(sheet))).toEqual([]);
+      const hide = sheet.getByRole('switch', {name: 'Hide from lists'});
+      const [label, detail, track] = await Promise.all(
+        [
+          hide.getByText('Hide from lists', {exact: true}),
+          hide.getByText('And from every total', {exact: true}),
+          hide.locator('[data-switch-track]'),
+        ].map(boxOf),
+      );
+      const middle = (label.y + detail.y + detail.height) / 2;
+      expect(Math.abs(track.y + track.height / 2 - middle)).toBeLessThanOrEqual(1);
       const reminder = sample(page, 'fails-row').getByRole('button', {name: 'Reminder'});
       await reminder.click();
       await animationsSettled(layer(page).last());

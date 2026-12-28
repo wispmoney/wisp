@@ -1419,6 +1419,7 @@ function SwitchStates() {
           data-sample='switch-hover'
           data-force='hover'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked={false}
           onCheckedChange={() => undefined}
         />
@@ -1428,6 +1429,7 @@ function SwitchStates() {
           data-sample='switch-focus'
           data-force='focus'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked={false}
           onCheckedChange={() => undefined}
         />
@@ -1437,6 +1439,7 @@ function SwitchStates() {
           data-sample='switch-press'
           data-force='hover press'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked={false}
           onCheckedChange={() => undefined}
         />
@@ -1445,6 +1448,7 @@ function SwitchStates() {
         <Switch
           data-sample='switch-disabled'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked
           disabled
           onCheckedChange={() => undefined}
