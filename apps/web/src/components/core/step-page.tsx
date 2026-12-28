@@ -113,7 +113,7 @@ export function StepFrame({
   );
 }
 
-const TITLE =
+export const STEP_TITLE =
   'relative font-display text-step-title text-balance wrap-anywhere outline-none wide:-mr-8';
 const INTRO = 'mt-2.25 max-w-message text-copy text-balance wrap-anywhere text-ink-quiet';
 
@@ -248,7 +248,7 @@ export function StepPage({
           <HoldRoom
             room={room.map((words) => (
               <>
-                <div className={TITLE}>
+                <div className={STEP_TITLE}>
                   <TitleWords>{words.title}</TitleWords>
                 </div>
                 <div className={INTRO}>{words.intro}</div>
@@ -259,7 +259,7 @@ export function StepPage({
               ref={heading}
               tabIndex={-1}
               aria-describedby={cn(intro && introId, !intro && side && sideId) || undefined}
-              className={TITLE}
+              className={STEP_TITLE}
             >
               <TitleWords>{title}</TitleWords>
             </h1>

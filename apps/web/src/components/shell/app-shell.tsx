@@ -14,6 +14,7 @@ import {pageScroller} from '@/utils/page-scroller';
 
 import {AppNav} from './app-nav';
 import {AppStateLine} from './app-state-line';
+import {BAR, BAR_NAME, BAR_STATE, BAR_TOOLS, MAIN, SHELL, STATE_STRIP} from './shell-look';
 import {useIsDockless} from './use-is-dockless';
 import {useNavInPage} from './use-nav-in-page';
 
@@ -24,29 +25,22 @@ export function AppShell({children}: {children: ReactNode}) {
   const isDockless = useIsDockless();
   const isNavOverPage = !useIsWide() && !isNavInPage && !isDockless;
   return (
-    <div
-      data-app-shell=''
-      data-scrolled={isScrolled || undefined}
-      className='group/shell flex h-dvh flex-col bg-paper'
-    >
-      <header className='page-lid max-wide:contents wide:scroll-lid-paper wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:px-edge'>
-        <div className='flex shrink-0 max-wide:hidden'>
+    <div data-app-shell='' data-scrolled={isScrolled || undefined} className={SHELL}>
+      <header className={BAR}>
+        <div className={BAR_NAME}>
           <Wordmark />
         </div>
         <Held framed={isNavInPage} slot={pageTop}>
           {!isDockless && <AppNav />}
         </Held>
-        <AppStateLine place='bar' className='min-w-0 flex-1 basis-0 max-wide:hidden' />
-        <div className='flex shrink-0 items-center gap-2 max-wide:hidden'>
+        <AppStateLine place='bar' className={BAR_STATE} />
+        <div className={BAR_TOOLS}>
           <SearchButton />
           <ProfileButton />
         </div>
       </header>
-      <main className='group/main relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>
-        <AppStateLine
-          place='strip'
-          className='scroll-lid-paper mx-auto min-h-page-top w-full max-w-page shrink-0 px-edge page-lid group-has-data-old-column/main:max-w-none group-has-data-old-column/main:px-4 wide:hidden md:group-has-data-old-column/main:px-6'
-        />
+      <main className={MAIN}>
+        <AppStateLine place='strip' className={STATE_STRIP} />
         <AppPhoneHeader />
         <ScrollArea
           type='auto'

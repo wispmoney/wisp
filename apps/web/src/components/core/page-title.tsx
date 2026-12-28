@@ -2,11 +2,9 @@ import {type ComponentProps, useImperativeHandle, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {PAGE_TITLE, TITLE_BESIDE_SIGN} from './page-look';
 import {useLineFit} from './use-line-fit';
 import {useTitleFont} from './use-title-font';
-
-const TITLE =
-  'grid min-h-control content-center pt-display-top text-title text-[length:var(--text-title-fit)] text-ink outline-none';
 
 type PageTitleProps = Omit<ComponentProps<'h1'>, 'className'> & {
   as?: 'h1' | 'h2';
@@ -17,8 +15,8 @@ export function PageTitle({as: Title = 'h1', besideSign = false, ref, ...props}:
   const title = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(ref, () => title.current!, []);
   const font = useTitleFont(title);
-  const size = besideSign ? ' max-wide:text-[length:var(--text-title-beside-sign)]' : '';
-  return <Title {...props} ref={title} className={`${font} ${TITLE}${size}`} />;
+  const size = besideSign ? ` ${TITLE_BESIDE_SIGN}` : '';
+  return <Title {...props} ref={title} className={`${font} ${PAGE_TITLE}${size}`} />;
 }
 
 export function LongPageTitle({children}: {children: string}) {
@@ -26,7 +24,7 @@ export function LongPageTitle({children}: {children: string}) {
   const font = useTitleFont(title);
   const {scale, copy} = useLineFit(children);
   return (
-    <h1 ref={title} className={`${font} ${TITLE} relative min-w-0 flex-1`}>
+    <h1 ref={title} className={`${font} ${PAGE_TITLE} relative min-w-0 flex-1`}>
       {copy}
       <span
         className={cn('tracking-(--text-title--letter-spacing)', scale < 1 && 'whitespace-nowrap')}
