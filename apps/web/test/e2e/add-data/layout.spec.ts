@@ -26,6 +26,7 @@ import {
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {keepConnectingBank} from '../../utils/bank-connections';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   CHECKING,
   created,
@@ -582,9 +583,11 @@ test.describe('Add data', () => {
       return y + height / 2;
     };
     await page.setViewportSize({width: 390, height: 844});
+    await nextFrames(page);
     expect(await middleOf(opener)).toBeGreaterThan(await middleOf(search));
     for (const width of [1000, 1480]) {
       await page.setViewportSize({width, height: 900});
+      await nextFrames(page);
       expect(await middleOf(opener)).toBeCloseTo(await middleOf(leave), 0);
       expect((await boxOf(opener)).x).toBeGreaterThan(width / 2);
     }
