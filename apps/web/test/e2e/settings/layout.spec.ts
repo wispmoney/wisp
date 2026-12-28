@@ -409,6 +409,12 @@ test.describe('against worst-case replies', () => {
         return fulfillJson<BankTransactionBreakdown>(route, breakdown(worstCase.years, today));
       });
       await expectSettingsScreensFit(page, {...worstCase, name: 'worst-case', width, theme});
+      await page.goto('/settings');
+      const address = settingsDialog(page).section('Profile').getByText(worstCase.account.email);
+      await atLargeText(page, async () => {
+        const hidden = await address.evaluate((text) => text.scrollHeight - text.clientHeight);
+        expect(hidden, 'the address shows in full').toBeLessThanOrEqual(1);
+      });
       expect(errors).toEqual([]);
     });
   }
