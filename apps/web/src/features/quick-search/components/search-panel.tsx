@@ -57,7 +57,7 @@ export function SearchPanel({
   const field = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const recent = useRecentTransactions(open && !isSearching);
-  const {transactions, merchants} = useFound(query);
+  const {transactions, merchants, areMerchantsLate} = useFound(query);
   const foundPages = findPages(pages, query);
 
   const recentFailure = recent.answer ? undefined : recent.failure;
@@ -92,6 +92,8 @@ export function SearchPanel({
   const closeAfterLink = (event: MouseEvent) => {
     if ((event.target as Element).closest('a') && !opensNewTab(event)) onClose();
   };
+
+  const merchantGroup = isSearching && <Merchants {...merchants} isAlone={!transactions.failure} />;
 
   return (
     <div role='presentation' className='contents' onKeyDown={pressKey}>
@@ -137,7 +139,7 @@ export function SearchPanel({
               </ul>
             </ResultGroup>
           )}
-          {isSearching && <Merchants {...merchants} isAlone={!transactions.failure} />}
+          {!areMerchantsLate && merchantGroup}
           {foundNothing && (
             <p className='py-4 font-text text-copy text-balance wrap-anywhere text-ink-quiet'>
               {`No matches for "${query}". Try a merchant, note, date or exact amount.`}
@@ -179,6 +181,7 @@ export function SearchPanel({
               </TextLink>
             </div>
           )}
+          {areMerchantsLate && merchantGroup}
         </div>
       </Layer>
     </div>

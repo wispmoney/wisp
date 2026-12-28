@@ -1,4 +1,5 @@
 import {MERCHANT_SEARCH_MAX_LENGTH, type MerchantGroupsResponse} from '@wisp/contracts';
+import {useState} from 'react';
 
 import {appendBankTransactionFilterParams} from '@/features/banking/api/bank-transaction-filter-params';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
@@ -57,11 +58,18 @@ export function useFound(query: string) {
   const isMerchantAwaited = merchantsNow === undefined && !(isAsked && merchantsFailure);
   const isInTime = useIsInTime(transactionsNow && isMerchantAwaited ? settled : null);
   const isReady = !isMerchantAwaited || !isInTime;
+  const failure = isAsked ? transactionsFailure : undefined;
+  const [standing, setStanding] = useState({text: '', beforeMerchants: false});
+  const nowStands = Boolean((transactionsNow && isReady) || failure);
+  if (nowStands && standing.text !== settled)
+    setStanding({text: settled, beforeMerchants: isMerchantAwaited});
+  const shown = useHeldAnswer(isReady ? transactionsNow : undefined, 'transactions');
   return {
+    areMerchantsLate: standing.beforeMerchants && Boolean(shown || failure),
     transactions: {
       now: transactionsNow,
-      shown: useHeldAnswer(isReady ? transactionsNow : undefined, 'transactions'),
-      failure: isAsked ? transactionsFailure : undefined,
+      shown,
+      failure,
     },
     merchants: {
       now: merchantsNow,

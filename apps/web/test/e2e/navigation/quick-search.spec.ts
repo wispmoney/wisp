@@ -236,6 +236,29 @@ test.describe('quick search', () => {
     await expect(transactions.getByRole('link')).toHaveCount(5);
   });
 
+  test('merchants that answer late come below the transactions, which keep their place', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    const release = await holdRequests(page, /\/merchants\?/, {when: searches('bookshop')});
+    try {
+      const {field, layer, merchants, results, transactions} = await openWithSlash(page);
+      await field.fill('bookshop');
+      await expect(transactions.getByRole('link')).toHaveCount(5);
+      await animationsSettled(layer);
+      const places = () =>
+        Promise.all([transactions.getByRole('link').first(), results].map(boxOf));
+      const before = await places();
+      release();
+      await expect(merchants.getByRole('link')).toHaveText(/Example Bookshop/);
+      expect(await places()).toEqual(before);
+      expect((await boxOf(merchants)).y).toBeGreaterThan(before[1].y);
+    } finally {
+      release();
+    }
+  });
+
   test('a late answer to earlier text never shows under the newer text', async ({page}) => {
     await page.goto('/');
     await expectLoaded(page);
