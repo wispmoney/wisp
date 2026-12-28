@@ -8,7 +8,6 @@ import {
   loginForm,
   loginSettings,
   settingsDialog,
-  sidebar,
   test,
 } from '../../fixtures';
 import {errorReply, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';

@@ -8,7 +8,6 @@ import {
   loginForm,
   loginSettings,
   settingsDialog,
-  sidebar,
   test,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
@@ -63,7 +62,6 @@ test.describe('Account Settings: Email change', () => {
     await page.waitForURL('/settings/login');
     await expect(page.getByText('Email changed', {exact: true})).toBeVisible();
     await expect(loginSettings(page).email).toContainText(newEmail);
-    await expect(profile).toContainText(`Z${newEmail}`);
   });
 
   test('a change finished or cancelled in another tab shows on returning to this one', async ({

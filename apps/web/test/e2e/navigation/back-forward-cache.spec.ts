@@ -10,7 +10,6 @@ import {
   loginForm,
   loginSettings,
   settingsDialog,
-  sidebar,
   test,
 } from '../../fixtures';
 import {

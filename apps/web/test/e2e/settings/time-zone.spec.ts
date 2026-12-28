@@ -41,7 +41,7 @@ test.describe('Account Settings: Time zone', () => {
   });
 
   test.describe('changing it', () => {
-    test.beforeEach(async ({page, freshAccount}) => {
+    test.beforeEach(async ({page, freshAccount: _account}) => {
       await page.goto('/settings/preferences');
       await expect(preferencesSettings(page).timeZone).toContainText('Europe/Amsterdam');
     });
