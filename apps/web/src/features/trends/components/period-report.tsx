@@ -177,7 +177,7 @@ export function PeriodReport({
   const notCovered = read
     ? emptyPeriod({...read, isKnown}, period, calendar, {isAwaited, appears})
     : null;
-  const isPeriodKnown = !isTogether || notCovered === null;
+  const isPeriodKnown = !isTogether || (read !== undefined && notCovered === null);
   const empty = isTogether ? null : notCovered;
   const nothing =
     empty &&

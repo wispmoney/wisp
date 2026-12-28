@@ -87,6 +87,7 @@ for (const [path, marks] of Object.entries(PAGES))
               .slice(-1)
               .map((one) => ({
                 ...one,
+                createdAt: HOME_NOW.toISOString(),
                 lastSyncedAt: null,
                 lastSuccessfulSyncAt: null,
                 syncStatus: 'RUNNING',

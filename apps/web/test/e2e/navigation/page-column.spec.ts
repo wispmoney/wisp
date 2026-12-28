@@ -80,6 +80,7 @@ for (const width of [1440, 1280]) {
     await addHistory(page, bankData);
 
     await page.goto('/transactions');
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
     await expectLoaded(page);
     expect(await scrolls(page)).toBe(true);
     const {shellX} = await column(page);

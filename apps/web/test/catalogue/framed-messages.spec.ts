@@ -24,20 +24,9 @@ for (const width of [320, 390, 1000, 1440])
           .evaluate((frame) => {
             const edge = frame.getBoundingClientRect();
             const button = frame.querySelector('[aria-label="Close"]')?.getBoundingClientRect();
-            const lineOf = (text: Node) => {
-              const parent = text.parentElement!;
-              const line = parseFloat(getComputedStyle(parent).lineHeight);
-              const range = document.createRange();
-              range.selectNodeContents(text);
-              return [...range.getClientRects()].map(({top, bottom, left}) => {
-                const room = (line - (bottom - top)) / 2;
-                return {top: top - room, bottom: bottom + room, left};
-              });
-            };
-            const texts: {top: number; bottom: number; left: number}[] = [];
-            const walker = document.createTreeWalker(frame, NodeFilter.SHOW_TEXT);
-            while (walker.nextNode())
-              if (walker.currentNode.textContent!.trim()) texts.push(...lineOf(walker.currentNode));
+            const texts = [...frame.querySelectorAll('h3, p, [data-variant="text"] span')].map(
+              (line) => line.getBoundingClientRect(),
+            );
             const soft = frame.querySelector('[data-variant="soft"]')?.getBoundingClientRect();
             const icon = [...frame.querySelectorAll('svg')]
               .find((one) => !one.closest('button'))
