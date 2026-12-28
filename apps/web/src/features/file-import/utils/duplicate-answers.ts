@@ -8,9 +8,8 @@ import type {
 import {differenceInCalendarDays, parseISO} from 'date-fns';
 
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {countLabel} from '@/utils/count-label';
 import {formatCurrency} from '@/utils/format-currency';
-
-import {plural} from './import-format';
 
 export type DuplicateAnswer = ResolveBankImportDoubtfulRowRequest;
 export type DuplicateAnswers = Readonly<Record<string, DuplicateAnswer>>;
@@ -36,7 +35,7 @@ export function dayGap(date: string | null, fileDate: string | null) {
   const days = differenceInCalendarDays(parseISO(date), parseISO(fileDate));
   if (Number.isNaN(days)) return null;
   if (days === 0) return 'same day';
-  return `${plural(Math.abs(days), 'day')} ${days > 0 ? 'later' : 'earlier'}`;
+  return `${countLabel(Math.abs(days), 'day')} ${days > 0 ? 'later' : 'earlier'}`;
 }
 
 export function answerTo(row: BankImportDoubtfulRow, answers: DuplicateAnswers) {

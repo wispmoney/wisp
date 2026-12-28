@@ -8,7 +8,7 @@ import {useBulkCategoryPreview} from '../../api/use-bulk-category-preview';
 import type {BulkSave} from '../../hooks/use-bulk-edit';
 import type {BulkEdit} from '../../utils/bulk-edits';
 import {correctionFailure} from '../../utils/details';
-import {countLabel} from '../../utils/lines';
+import {transactionCount} from '../../utils/lines';
 import {CategoryStep} from '../details/category-step';
 import {type BulkDraft, type BulkStep, similarToChange} from './bulk-draft';
 import {BulkReviewStep} from './review-step';
@@ -27,7 +27,7 @@ function pending(
   preview: BankTransactionBulkCategoryPreview | undefined,
 ): {label: string; edit: BulkEdit} | null {
   const {selection, selected, step, category, tag, leaveOut} = draft;
-  const count = countLabel(selected);
+  const count = transactionCount(selected);
   const picked = preview?.selected ?? selected;
   const similar = similarToChange(draft, preview).length;
   switch (step) {
@@ -35,7 +35,7 @@ function pending(
       return null;
     case 'review':
       return {
-        label: `Update ${countLabel(picked + similar)}`,
+        label: `Update ${transactionCount(picked + similar)}`,
         edit: {
           kind: 'category',
           selection,

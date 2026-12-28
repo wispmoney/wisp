@@ -1,9 +1,10 @@
 import type {MerchantGroup} from '@wisp/contracts';
 
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
+import {countLabel} from '@/utils/count-label';
 import {formatMoney, toCents} from '@/utils/money';
 
-import {countLabel, formatFrequency, merchantSummary} from './merchant-format';
+import {formatFrequency, merchantSummary} from './merchant-format';
 
 const FEWEST_FOR_CHART = 3;
 

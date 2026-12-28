@@ -24,10 +24,10 @@ import {ImportedFilesTile} from '@/features/banking/components/account-tiles';
 import {BankLogo} from '@/features/banking/components/bank-logo';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
-import {plural} from '@/features/file-import/utils/import-format';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
 import {BankLine} from './bank-line';
@@ -180,7 +180,7 @@ function JoinStep({
       <AccountSide
         tile={<ImportedFilesTile />}
         name={account ? accountName(account) : 'Imported account'}
-        detail={`Imported · ${plural(first.importedTransactionCount, 'transaction')}${range ? `, ${range}` : ''}`}
+        detail={`Imported · ${countLabel(first.importedTransactionCount, 'transaction')}${range ? `, ${range}` : ''}`}
       />
     );
   };
@@ -315,7 +315,7 @@ function JoinStep({
       <ResponsiveDialogFooter className='shrink-0 gap-2 md:px-6 md:pt-4 md:pb-6'>
         <Button disabled={isPending} onClick={() => void answer()} className='md:order-2'>
           {isPending && <PendingLabel>{count === 0 ? 'Saving…' : 'Joining…'}</PendingLabel>}
-          {!isPending && (count === 0 ? 'Keep all apart' : `Join ${plural(count, 'account')}`)}
+          {!isPending && (count === 0 ? 'Keep all apart' : `Join ${countLabel(count, 'account')}`)}
         </Button>
         <Button variant='ghost' type='button' onClick={onClose} className='md:order-1'>
           Not now
