@@ -226,8 +226,11 @@ test.describe('removing a bank connection', () => {
     await chooseDeleteEverything(page);
     const confirm = accounts.removal.getByRole('button', {name: 'Delete everything'});
     const failed = page.getByText(REMOVAL_FAILED);
+    await animationsSettled(accounts.removal);
+    const place = await boxOf(confirm);
     await confirm.click();
     await expect(accounts.removal.getByRole('alert')).toHaveText(REMOVAL_FAILED);
+    expect(layoutShifts(place, await boxOf(confirm))).toEqual([]);
     expect(await countAfterToasts(page, failed)).toBe(1);
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
@@ -270,7 +273,7 @@ test.describe('removing a bank connection', () => {
     expect(await countAfterToasts(page, failedToast)).toBe(1);
 
     await reopen();
-    await expect(accounts.removal.getByRole('alert')).toHaveCount(0);
+    await expect(failed).toHaveCount(0);
     await confirm.click();
     await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
     await expect(accounts.removal).toBeHidden();

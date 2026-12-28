@@ -212,7 +212,11 @@ test.describe('a merchant opened from its category on a phone', () => {
       details.overTime.getByRole('heading', {name: 'Over time'}),
       details.openTable,
     );
-    await details.openTable.click();
+    await details.chart.press('ArrowLeft');
+    await details.chart.press('ArrowLeft');
+    await expect(details.reading).toHaveText(/^August 2026\s*€40\.00$/);
+    await details.openTable.focus();
+    await page.keyboard.press('Enter');
     await expect(details.table.getByRole('columnheader')).toHaveText([
       'Month',
       'Spent',
@@ -223,6 +227,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     await page.keyboard.press('Escape');
     await expect(details.table).toHaveCount(0);
     await expect(details.openTable).toBeFocused();
+    await expect(details.reading).toHaveText(/^August 2026\s*€40\.00$/);
     await expect(details.kind).toBeVisible();
     await expect(details.name(BURGER)).toBeVisible();
   });
