@@ -391,6 +391,7 @@ function draw<Rest>({
   look,
   leading,
   title,
+  wholeTitle,
   signs,
   detail,
   value,
@@ -411,6 +412,7 @@ function draw<Rest>({
 }: Drawing & {look: 'list' | keyof typeof FREE_LOOKS; className?: string} & Rest) {
   const parts = {
     title,
+    wholeTitle,
     signs,
     value,
     secondValue,

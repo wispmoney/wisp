@@ -3514,7 +3514,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-checkbox-busy', both: {opacity: '0.5'}},
     {
       sample: 'row-checkbox-bones',
-      part: '[data-bone]',
+      part: '.size-check',
       both: {width: 19, height: 19, borderRadius: '6px'},
     },
   ],
