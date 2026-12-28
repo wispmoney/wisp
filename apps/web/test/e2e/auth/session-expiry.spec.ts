@@ -74,7 +74,7 @@ test.describe('a session that ends while a read is still open', () => {
   // Playwright: page.route never sees what a service worker serves.
   test.use({serviceWorkers: 'block'});
 
-  const EXPIRED = 'Your session has expired';
+  const EXPIRED = 'You were logged out';
   let sent: Set<Request>;
   let refuseOpenRead: HeldRead;
 
@@ -165,7 +165,7 @@ test.describe('logging in again after the session expired', () => {
     await expect(page).toHaveURL(/search=coffee(%20|\+)shop/);
 
     refuseOpenRead();
-    await expect(page.getByText('Your session has expired')).toBeVisible();
+    await expect(page.getByText('You were logged out')).toBeVisible();
     await expect(page).toHaveURL('/login');
     await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
     await expect(transactionList(page).search).toHaveValue('coffee shop');
@@ -277,7 +277,7 @@ test.describe('an unverified email reported during a session', () => {
     });
     await page.getByRole('searchbox', {name: 'Search transactions'}).fill('coffee');
 
-    const prompt = page.getByText("Your email isn't verified yet", {exact: true});
+    const prompt = page.getByText("Your email isn't confirmed yet", {exact: true});
     await expect(prompt).toBeVisible();
     expect(await countAfterToasts(page, prompt)).toBe(1);
     await expect(page).toHaveURL(/\/verify-email$/);
@@ -303,7 +303,7 @@ test('redirects to login when the session expires before an email change is sent
   await profileSettings(page).sendLink.click();
   expect((await requestResponse).status()).toBe(401);
 
-  await expect(page.getByText('Your session has expired')).toBeVisible();
+  await expect(page.getByText('You were logged out')).toBeVisible();
   await expect(page).toHaveURL('/login');
   await expect(loginForm(page).email).toBeVisible();
 });
@@ -328,7 +328,7 @@ test('redirects to login when the session expires before a password change is se
   await securitySettings(page).confirmPassword.click();
   expect((await changeResponse).status()).toBe(401);
 
-  await expect(page.getByText('Your session has expired')).toBeVisible();
+  await expect(page.getByText('You were logged out')).toBeVisible();
   await expect(page).toHaveURL('/login');
   await expect(loginForm(page).email).toBeVisible();
 });
@@ -352,7 +352,7 @@ test('redirects to login when the session expires before an account deletion is 
   await accountDeletion(page).confirm.click();
   expect((await deleteResponse).status()).toBe(401);
 
-  await expect(page.getByText('Your session has expired')).toBeVisible();
+  await expect(page.getByText('You were logged out')).toBeVisible();
   await expect(page).toHaveURL('/login');
   await expect(loginForm(page).email).toBeVisible();
 });

@@ -32,7 +32,7 @@ export function transactionList(page: Page) {
     totalsFigures: totals.getByRole('listitem'),
     totalsCount: totals.getByText(/^[\d,]+ transactions?( ·|$)/),
     summary: main.getByText(/^[\d,]+ transactions? · (Spent|Received|Left over) /),
-    missingAmounts: main.getByRole('link', {name: /included in [A-Z]{3} totals$/}),
+    missingAmounts: main.getByRole('link', {name: /in [A-Z]{3} totals$/}),
     waitingNote: main
       .locator('section')
       .filter({has: page.getByRole('heading', {level: 3, name: /over the AI limit/})}),

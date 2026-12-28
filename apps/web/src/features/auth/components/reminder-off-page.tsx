@@ -31,7 +31,7 @@ export function ReminderOffPage() {
         title='The reminder is off'
         intro={
           <>
-            It won&apos;t email you again. You can turn it back on in{' '}
+            You can turn it back on in{' '}
             <InlineLink to='/settings/notifications'>Notifications</InlineLink>.
           </>
         }

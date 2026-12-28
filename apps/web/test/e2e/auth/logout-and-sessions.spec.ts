@@ -42,7 +42,7 @@ async function openWithWaitingMessage(page: Page) {
   await page.goto('/verify-email');
   await expect(sidebar(page).navigation).toBeVisible();
   await (await lastOfHome).finished();
-  const message = toasts(page).filter({hasText: 'Your email has already been verified.'});
+  const message = toasts(page).filter({hasText: 'Your email is already confirmed.'});
   await expect(message).toBeVisible();
   await setToastsPaused(page, true);
   return message;
@@ -84,7 +84,7 @@ test('logging out while Wisp is unreachable clears saved data', async ({
   await settingsDialog(page).logOut();
   await expect.poll(() => readSavedData(page)).toBe(null);
   await expect(sidebar(page).navigation).toBeHidden();
-  await expect(page.getByText("Couldn't confirm the logout")).toBeVisible();
+  await expect(page.getByText("Couldn't finish logging out")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);
   await page.reload();
@@ -201,9 +201,9 @@ test('logout clears private data even when its pending marker cannot be stored',
   await expect.poll(() => readSavedData(page)).toBe(null);
   await expect(sidebar(page).navigation).toBeHidden();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(toasts(page)).toContainText("Couldn't confirm the logout");
+  await expect(toasts(page)).toContainText("Couldn't finish logging out");
   await toasts(page).getByRole('button', {name: 'Close'}).click();
-  await expect(toasts(page)).toContainText('Keep Wisp open until logout is confirmed');
+  await expect(toasts(page)).toContainText("Keep Wisp open until you're logged out");
   await context.setOffline(false);
   await expect.poll(() => serverSessionStatus(page), {timeout: 20_000}).toBe(401);
 });
@@ -445,7 +445,7 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   try {
     await refocus(page);
     await expect(page).toHaveURL(/\/login$/);
-    const ended = page.getByText('Your session has expired', {exact: true});
+    const ended = page.getByText('You were logged out', {exact: true});
     await expect(ended).toBeVisible();
     expect(await countAfterToasts(page, ended)).toBe(1);
   } finally {

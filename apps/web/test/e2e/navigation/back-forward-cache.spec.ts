@@ -340,7 +340,7 @@ test('a restored page signs out at once and sends its unfinished logout again, w
     JSON.stringify(['visible', 'visible']),
   );
   await nextFrames(page);
-  await expect(page.getByText("Couldn't confirm the logout")).toHaveCount(0);
+  await expect(page.getByText("Couldn't finish logging out")).toHaveCount(0);
 });
 
 test('a logout confirmed while Wisp was left leaves another tab, where someone else logged in since, as it was', async ({

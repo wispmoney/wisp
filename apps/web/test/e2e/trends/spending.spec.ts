@@ -295,7 +295,7 @@ test('Back from every link on the page returns to the picked day, and a day put 
   await expect(label).toHaveText('Spent, to 1 Mar');
   for (const link of [
     rows(page).filter({hasText: 'Groceries'}).getByRole('link'),
-    page.getByRole('link', {name: "1 transaction isn't included in EUR totals"}),
+    page.getByRole('link', {name: "1 transaction isn't in EUR totals"}),
   ]) {
     await link.click();
     await expect(shownPeriod(page, 'March 2026')).toHaveCount(0);
