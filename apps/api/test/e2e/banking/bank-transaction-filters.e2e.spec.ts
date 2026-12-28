@@ -1,6 +1,16 @@
-import type {BankTransactionsResponse, TestBankTransactionInput} from '@wisp/contracts';
+import {
+	BANK_IMPORT_MAX_IMPORTED_ACCOUNTS,
+	BANK_TRANSACTION_CATEGORIES,
+	BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
+	BANK_TRANSACTION_SEARCH_MAX_LENGTH,
+	type BankTransactionsResponse,
+	INVALID_REQUEST_CODE,
+	type TestBankTransactionInput,
+} from '@wisp/contracts';
+import {randomUUID} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 
+import {MAX_QUERY_VALUES} from '@core/validation/long-addresses';
 import {
 	BANK_TRANSACTION_CASH_FLOW_TREATMENTS,
 	BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
@@ -227,6 +237,47 @@ describe('Bank transaction filters', () => {
 		const multiple = await list(agent, {'filter[categories][]': ['GROCERIES', 'SHOPPING']});
 		expect(multiple.total).toBe(2);
 		expect(descriptions(multiple)).toEqual(['Groceries', 'Coffee shop']);
+	});
+
+	it('applies as many values as a person can choose, beside the longest texts, and refuses more than it reads', async () => {
+		const {agent, bankData} = await ownerWith(
+			...BANK_TRANSACTION_CATEGORIES.map((category) =>
+				bankRow('2026-08-20', '-1.00', {description: category, category}),
+			),
+		);
+		const [{id: bankAccountId}] = bankData[0].bankAccounts;
+		const params = (key: string, values: readonly string[]) => values.map((value) => [key, value]);
+		const read = (path: string, ...entries: string[][]) => agent.get(`${path}?${new URLSearchParams(entries)}`);
+
+		const chosen = BANK_TRANSACTION_CATEGORIES.slice(0, 21);
+		for (const key of ['filter[categories][]', 'filter[categories]']) {
+			const {body} = await read(LIST, ...params(key, chosen), ['pagination[pageSize]', '50']).expect(200);
+			expect(new Set(descriptions(body))).toEqual(new Set(chosen));
+		}
+
+		const others = (count: number) => Array.from({length: count}, () => randomUUID());
+		const largest = [
+			...params('filter[categories][]', BANK_TRANSACTION_CATEGORY_FILTER_VALUES),
+			...params('filter[bankAccountIds][]', [...others(BANK_IMPORT_MAX_IMPORTED_ACCOUNTS - 1), bankAccountId]),
+		];
+		const {body: all} = await read(TOTALS, ...largest).expect(200);
+		expect(all.count).toBe(BANK_TRANSACTION_CATEGORIES.length);
+
+		const longest = '🏳️'.repeat(BANK_TRANSACTION_SEARCH_MAX_LENGTH);
+		const full = [
+			...largest,
+			...params('filter[tagIds][]', others(MAX_QUERY_VALUES - largest.length - 2)),
+			['filter[search]', longest],
+			['filter[incomeSource]', longest],
+		];
+		for (const path of [LIST, TOTALS]) {
+			await read(path, ...full).expect(200);
+			const {body} = await read(path, ...full, ['filter[uncategorized]', 'true']).expect(400);
+			expect(body).toMatchObject({
+				code: INVALID_REQUEST_CODE,
+				fields: [{field: 'query', rule: `Takes at most ${MAX_QUERY_VALUES} values.`}],
+			});
+		}
 	});
 
 	it('filters uncategorized transactions and categorization sources', async () => {
