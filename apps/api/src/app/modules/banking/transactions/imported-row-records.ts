@@ -31,13 +31,16 @@ export type AccountImportCoverage = {
 
 export type BalanceUse = 'restarts' | 'confirms' | 'decides alone';
 
+// apps/api/docs/totals-and-reports.md, "Balances over time": the pending payments a balance holds are all of them, none, or those a statement's proof takes.
+export type HeldPending = 'all' | readonly string[];
+
 export type CoveredPeriod = {
 	from: string;
 	through: string;
 	firstPayment: string | null;
 	opening: string | null;
 	importedAt?: string;
-	stated: {day: string; amount: string; use?: BalanceUse; holdsPending?: boolean} | null;
+	stated: {day: string; amount: string; use?: BalanceUse; holds: HeldPending | 'as proven'} | null;
 };
 
 export type StatementCoverage = CoveredPeriod & {bankAccountId: BankAccount['id']};

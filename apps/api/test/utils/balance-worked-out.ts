@@ -2,7 +2,7 @@ import {addDays} from '@core/time/days';
 
 export type Payment = {day: string; amount: number; isPending?: boolean};
 
-export type Value = {amount: number; holdsPending: boolean};
+export type Value = {amount: number; holds: 'all' | readonly Payment[]};
 
 export type Fact = {
 	from: string | null;
@@ -24,17 +24,23 @@ type Run = {from: string; day: string; facts: Fact[]};
 
 type Point = {from: string; day: string; opening: number; closing: Value};
 
-export function paidBetween(payments: readonly Payment[], after: string, through: string, withPending = false) {
-	const counted = payments.filter(({day, isPending}) => day > after && day <= through && (withPending || !isPending));
+export function paidBetween(
+	payments: readonly Payment[],
+	after: string,
+	through: string,
+	holds: Value['holds'] = [],
+): number {
+	const isHeld = (payment: Payment) => !payment.isPending || holds === 'all' || holds.includes(payment);
+	const counted = payments.filter((payment) => payment.day > after && payment.day <= through && isHeld(payment));
 	return counted.reduce((sum, {amount}) => sum + amount, 0);
 }
 
 export function balanceWorkedOut({facts, typed, newestRemoval, payments}: Facts, asked: string): Value | null {
-	const counted = ({amount, holdsPending}: Value, from: string, to: string): Value => ({
-		amount: amount + paidBetween(payments, from, to, holdsPending) - paidBetween(payments, to, from, holdsPending),
-		holdsPending,
+	const counted = ({amount, holds}: Value, from: string, to: string): Value => ({
+		amount: amount + paidBetween(payments, from, to, holds) - paidBetween(payments, to, from, holds),
+		holds,
 	});
-	const byHand = typed && {amount: typed.amount, holdsPending: true};
+	const byHand = typed && {amount: typed.amount, holds: 'all' as const};
 	if (typed && asked >= typed.day) return counted(byHand!, typed.day, asked);
 
 	const stillShown = (fact: Fact, near: readonly Fact[]) =>
@@ -50,7 +56,7 @@ export function balanceWorkedOut({facts, typed, newestRemoval, payments}: Facts,
 			fact.day > best.day || (fact.day === best.day && order(fact) > order(best)) ? fact : best,
 		);
 	const deciding = (among: readonly Fact[]) => {
-		const sure = among.filter((fact) => isShown(fact, among) || !valueOf(fact, among).holdsPending);
+		const sure = among.filter((fact) => isShown(fact, among) || valueOf(fact, among).holds !== 'all');
 		return latest(sure.length > 0 ? sure : among);
 	};
 
@@ -96,8 +102,7 @@ export function balanceWorkedOut({facts, typed, newestRemoval, payments}: Facts,
 		if (typed) return counted(byHand!, typed.day, asked);
 		return earlier ? counted(earlier.closing, earlier.day, asked) : null;
 	}
-	const countedBack = (day: string) =>
-		counted({amount: later.opening, holdsPending: false}, addDays(later.from, -1), day);
+	const countedBack = (day: string) => counted({amount: later.opening, holds: []}, addDays(later.from, -1), day);
 	const agrees = !earlier || countedBack(earlier.day).amount === earlier.closing.amount;
 	return agrees ? countedBack(asked) : null;
 }

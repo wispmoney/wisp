@@ -1,6 +1,8 @@
 import {calendarDate} from '@wisp/contracts';
 
-export type StoredBalance = {amount: string; holdsPending: boolean};
+import type {HeldPending} from '../transactions/imported-row-records';
+
+export type StoredBalance = {amount: string; holds: HeldPending};
 
 export type RemovedBankPeriod = {
 	from: string | null;
@@ -17,7 +19,6 @@ const DAY = calendarDate();
 const AMOUNT = /^-?\d+(\.\d{1,8})?$/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": an entry that can't be read counts as not stored.
 export function readRemovedBankPeriods(stored: unknown): RemovedBankPeriod[] {
 	if (!Array.isArray(stored)) return [];
 	return stored.map(asRecord).flatMap(({from, through, shown, settled, removedAt, holdsCurrent}) => {
@@ -57,8 +58,12 @@ function periodKey({from, through, shown, settled, removedAt}: RemovedBankPeriod
 }
 
 function readBalance(stored: unknown): StoredBalance | null {
-	const {amount, holdsPending} = asRecord(stored);
-	return isAmount(amount) ? {amount, holdsPending: holdsPending === true} : null;
+	const {amount, holds} = asRecord(stored);
+	return isAmount(amount) && isHeldPending(holds) ? {amount, holds} : null;
+}
+
+function isHeldPending(value: unknown): value is HeldPending {
+	return value === 'all' || (Array.isArray(value) && value.every((id) => typeof id === 'string'));
 }
 
 function isAmount(value: unknown): value is string {

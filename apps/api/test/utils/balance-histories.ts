@@ -1,6 +1,7 @@
 import {addDays, laterDate} from '@core/time/days';
 import {formatUnits, toUnits} from '@modules/banking/connections/file-account-balance';
 import {linkedDays} from '@modules/banking/reports/balances-across-gaps';
+import {paymentsOf} from '@modules/banking/reports/payments-between';
 import {type AccountHistory, balanceOn, periodsOnceRemoved} from '@modules/banking/reports/removed-bank-balances';
 import type {RemovedBankPeriod} from '@modules/banking/sync/removed-bank-periods';
 import type {CoveredPeriod} from '@modules/banking/transactions/imported-row-records';
@@ -32,9 +33,10 @@ function randomFrom(seed: number) {
 const sum = (payments: readonly Payment[], after: string, through: string) =>
 	payments.reduce((total, each) => (each.day > after && each.day <= through ? total + each.units : total), 0n);
 
-function bookedBetween(payments: readonly Payment[]) {
-	const stored = payments.filter(({isStored}) => isStored);
-	return (after: string, through: string) => sum(stored, after, through);
+function storedPayments(payments: readonly Payment[]) {
+	return paymentsOf(
+		payments.filter(({isStored}) => isStored).map(({day: on, units}) => ({day: on, units, pendingId: null})),
+	);
 }
 
 export function smallHistory(seed: number): SmallHistory {
@@ -54,7 +56,7 @@ export function smallHistory(seed: number): SmallHistory {
 			through: day(through),
 			firstPayment: null,
 			opening: kind === 0 ? null : formatUnits(held(day(from))),
-			stated: {day: day(through), amount: formatUnits(closing)},
+			stated: {day: day(through), amount: formatUnits(closing), holds: 'as proven'},
 		};
 	};
 	const pending = [0n, 0n, toUnits('1000'), toUnits('-20')][random(4)];
@@ -99,11 +101,11 @@ export function variedHistory(seed: number): SmallHistory {
 
 function broughtBefore({from, through, booked, shown, hasOtherKind}: BankDays): CoveredPeriod[] {
 	const covered = {from, through, firstPayment: from, opening: null};
-	const available = {day: through, amount: formatUnits(shown)};
+	const available = {day: through, amount: formatUnits(shown), holds: 'all' as const};
 	if (booked === null) return [{...covered, stated: hasOtherKind ? null : {...available, use: 'restarts'}}];
 	const restart: CoveredPeriod = {
 		...covered,
-		stated: {day: through, amount: formatUnits(booked), use: 'restarts'},
+		stated: {day: through, amount: formatUnits(booked), use: 'restarts', holds: []},
 	};
 	return hasOtherKind ? [restart] : [restart, {...covered, stated: {...available, use: 'confirms'}}];
 }
@@ -111,7 +113,7 @@ function broughtBefore({from, through, booked, shown, hasOtherKind}: BankDays): 
 const ownPeriod = ({from, through, booked, shown}: BankDays) => ({
 	from,
 	through,
-	settled: {amount: formatUnits(booked ?? shown), holdsPending: booked === null},
+	settled: {amount: formatUnits(booked ?? shown), holds: booked === null ? ('all' as const) : []},
 });
 
 function storedPeriod(bank: BankDays): RemovedBankPeriod {
@@ -133,7 +135,7 @@ function removed(linked: AccountHistory, {before, ...bank}: SyncedBank, payments
 	return {
 		current: linked.current && {...linked.current, source: 'removed'},
 		linked: [],
-		removed: periodsOnceRemoved(linked, own, instant(linked.removed.length + 2), bookedBetween(payments)),
+		removed: periodsOnceRemoved(linked, own, instant(linked.removed.length + 2), storedPayments(payments)),
 		statements: linked.statements,
 	};
 }
@@ -171,7 +173,7 @@ export function unconnectedStates(history: SmallHistory): LaterState[] {
 		firstPayment: null,
 		opening: opening === null ? null : formatUnits(opening),
 		importedAt: IMPORTED_LATER,
-		stated: {day: day(33), amount: formatUnits(closing)},
+		stated: {day: day(33), amount: formatUnits(closing), holds: 'as proven'},
 	});
 	const fifty = NOVEMBER_PAYMENT.units;
 	const newBank: SyncedBank = {
@@ -262,7 +264,7 @@ export function secondLinks(history: SmallHistory): SecondLink[] {
 			...linked,
 			current: {...linked.current!, source: 'removed'},
 			linked: [],
-			removed: periodsOnceRemoved(linked, own, instant(8), bookedBetween(payments)),
+			removed: periodsOnceRemoved(linked, own, instant(8), storedPayments(payments)),
 		};
 		const typed = {day: day(40), units: toUnits('700'), source: 'stated' as const};
 		const linkedLater: AccountHistory = {
@@ -281,14 +283,14 @@ export function connectedStates(history: SmallHistory): Array<{later: LaterState
 	const payments = [...history.payments, late, NOVEMBER_PAYMENT];
 	const held = (on: string) => OPENING + sum(payments, '', on);
 	const opening = held(day(20));
-	const closing = opening + bookedBetween(payments)(day(20), day(33));
+	const closing = opening + storedPayments(payments).between(day(20), day(33), []);
 	const statement: CoveredPeriod = {
 		from: day(20),
 		through: day(33),
 		firstPayment: null,
 		opening: formatUnits(opening),
 		importedAt: IMPORTED_LATER,
-		stated: {day: day(33), amount: formatUnits(closing)},
+		stated: {day: day(33), amount: formatUnits(closing), holds: 'as proven'},
 	};
 	const inFile = {day: day(33), units: closing, source: 'file' as const};
 	const statements = [...account.statements, statement];
@@ -326,14 +328,14 @@ export function withStatementInsideBreak(history: SmallHistory): AccountHistory[
 	const through = addDays(before.through, 1);
 	return [before.from, before.through].map((from) => {
 		const opening = OPENING + sum(payments, '', from);
-		const closing = opening + bookedBetween(payments)(from, through);
+		const closing = opening + storedPayments(payments).between(from, through, []);
 		const statement: CoveredPeriod = {
 			from,
 			through,
 			firstPayment: null,
 			opening: formatUnits(opening),
 			importedAt: IMPORTED_LATER,
-			stated: {day: through, amount: formatUnits(closing)},
+			stated: {day: through, amount: formatUnits(closing), holds: 'as proven'},
 		};
 		return {...account, statements: [...account.statements, statement]};
 	});
@@ -352,7 +354,7 @@ export function amountsOf(
 	payments: readonly Payment[],
 	days: readonly string[],
 ): Array<string | null> {
-	const between = bookedBetween(payments);
+	const between = storedPayments(payments);
 	return days.map((each) => {
 		const balance = balanceOn(account, each, between);
 		return balance && String(Number(formatUnits(balance.units)));

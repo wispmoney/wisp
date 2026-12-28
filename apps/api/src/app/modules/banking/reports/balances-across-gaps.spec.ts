@@ -1,6 +1,7 @@
 import {formatUnits, toUnits} from '../connections/file-account-balance';
 import type {CoveredPeriod} from '../transactions/imported-row-records';
 import {type CurrentBalance, countBackOverCoveredDays, joinCoveredDays} from './balances-across-gaps';
+import {paymentsOf} from './payments-between';
 
 type Statement = {from: string; through: string; opening?: string; closing?: string; firstPayment?: string | null};
 
@@ -9,7 +10,7 @@ const covered = ({from, through, opening, closing, firstPayment = from}: Stateme
 	through,
 	firstPayment,
 	opening: opening ?? null,
-	stated: closing === undefined ? null : {day: through, amount: closing},
+	stated: closing === undefined ? null : {day: through, amount: closing, holds: 'as proven'},
 });
 
 const NEWEST = {day: '2026-04-30', amount: '500.00'};
@@ -21,6 +22,9 @@ const ROWS = [
 	{day: '2026-04-10', amount: '100.00'},
 ];
 
+const storedPayments = (rows: typeof ROWS) =>
+	paymentsOf(rows.map(({day, amount}) => ({day, units: toUnits(amount), pendingId: null})));
+
 function countBack(
 	statements: Statement[],
 	{current = NEWEST, rows = ROWS, source = 'file' as CurrentBalance['source']} = {},
@@ -28,8 +32,7 @@ function countBack(
 	return countBackOverCoveredDays(
 		{day: current.day, units: toUnits(current.amount), source},
 		joinCoveredDays(statements.map(covered)),
-		(after, through) =>
-			rows.reduce((sum, {day, amount}) => (day > after && day <= through ? sum + toUnits(amount) : sum), 0n),
+		storedPayments(rows),
 	).map(({through, units}) => [through, units === null ? null : Number(formatUnits(units))]);
 }
 
@@ -137,13 +140,36 @@ describe('countBackOverCoveredDays', () => {
 			covered(march),
 			covered(APRIL),
 		]);
-		const booked = (after: string, through: string) =>
-			toUnits(after < '2026-03-05' && through >= '2026-03-05' ? '5.00' : '0.00') +
-			toUnits(after < '2026-04-10' && through >= '2026-04-10' ? '100.00' : '0.00');
+		const payments = storedPayments([
+			{day: '2026-03-05', amount: '5.00'},
+			{day: '2026-04-10', amount: '100.00'},
+		]);
 
 		expect(
-			countBackOverCoveredDays({day: NEWEST.day, units: toUnits(NEWEST.amount), source: 'file'}, blocks, booked),
-		).toEqual([{through: '2026-03-31', units: toUnits('395.00'), holdsPending: false}]);
+			countBackOverCoveredDays(
+				{day: NEWEST.day, units: toUnits(NEWEST.amount), source: 'file'},
+				blocks,
+				payments,
+			),
+		).toEqual([{through: '2026-03-31', units: toUnits('395.00'), holds: []}]);
+	});
+
+	it('holds the pending payments of both statements when one follows on from the other', () => {
+		const march = covered({from: '2026-03-01', through: '2026-03-31', opening: '420.00', closing: '400.00'});
+		const april = covered({...APRIL, closing: '495.00'});
+		const payments = paymentsOf([
+			{day: '2026-03-10', units: toUnits('-20.00'), pendingId: 'march'},
+			{day: '2026-04-10', units: toUnits('100.00'), pendingId: null},
+			{day: '2026-04-12', units: toUnits('-5.00'), pendingId: 'april'},
+		]);
+		const blocks = joinCoveredDays([
+			{...march, stated: {...march.stated!, holds: ['march']}},
+			{...april, stated: {...april.stated!, holds: ['april']}},
+		]);
+
+		expect(
+			countBackOverCoveredDays({day: '2026-05-20', units: toUnits('800.00'), source: 'file'}, blocks, payments),
+		).toEqual([{through: '2026-04-30', units: toUnits('495.00'), holds: ['march', 'april']}]);
 	});
 
 	it('leaves the days before a balance entered on a statement’s last day to that statement', () => {

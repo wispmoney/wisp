@@ -62,6 +62,46 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		});
 	});
 
+	it('counts back from a later statement that has the payment that was pending and one the bank never sent', async () => {
+		const {agent} = await removedAfter({...SUMMER, available: '880.00', pending: [['2020-09-29', '-20.00']]});
+
+		await importStatement(agent, {
+			opens: ['2020-09-10', '900.00'],
+			closes: ['2020-10-10', '850.00'],
+			rows: [
+				['2020-09-30', '-20.00'],
+				['2020-10-02', '-30.00'],
+			],
+		});
+
+		expect(await balancesOn(agent, ['2020-06-15', '2020-09-28', '2020-09-30', '2020-10-02'])).toEqual({
+			'2020-06-15': '850.00',
+			'2020-09-28': '900.00',
+			'2020-09-30': '880.00',
+			'2020-10-02': '850.00',
+		});
+	});
+
+	it('counts the pending payment in the available balance of a bank without stored periods', async () => {
+		const pending = {
+			...SUMMER,
+			booked: undefined,
+			available: '880.00',
+			pending: [['2020-09-30', '-20.00']],
+		} satisfies Sync;
+		const {agent, bankAccountId} = await removedAfter(pending);
+		await bankingRepositories().accountRows.update(bankAccountId, {removedBankPeriods: null});
+
+		await importStatement(agent, {opens: ['2020-11-01', '950.00'], closes: ['2020-11-30', '950.00'], rows: []});
+
+		expect(await balancesOn(agent, ['2020-06-15', '2020-09-29', '2020-09-30', '2020-10-15'])).toEqual({
+			'2020-06-15': '850.00',
+			'2020-09-29': '900.00',
+			'2020-09-30': '880.00',
+			'2020-10-15': null,
+		});
+	});
+
 	it('leaves the last covered days to a later statement when a newer sync brought only a balance', async () => {
 		const {agent} = await removedAfter(SUMMER, {
 			on: '2020-10-03',

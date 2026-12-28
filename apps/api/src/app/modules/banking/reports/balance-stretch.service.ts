@@ -16,20 +16,14 @@ import {FileAccountBalanceService} from '../connections/file-account-balance.ser
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LastAccountSyncService, type SyncedPeriod, firstSyncedDaySql} from '../sync/last-account-sync.service';
 import {type RemovedBankPeriod, periodWithCurrent, readRemovedBankPeriods} from '../sync/removed-bank-periods';
-import {type CoveredPeriod, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
-import {
-	type BookedBetween,
-	type CurrentBalance,
-	NO_LAST_DAY,
-	balanceAfter,
-	joinCoveredDays,
-	linkedDays,
-} from './balances-across-gaps';
+import {type CoveredPeriod, type HeldPending, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
+import {type CurrentBalance, NO_LAST_DAY, balanceAfter, joinCoveredDays, linkedDays} from './balances-across-gaps';
+import {type Payments, type StoredPayments, paymentsOf} from './payments-between';
 import {type AccountHistory, type OwnPeriod, accountStretches, periodsOnceRemoved} from './removed-bank-balances';
 
 type BalanceOwner = Pick<Account, 'id' | 'timeZone'>;
 
-type AccountStretch = {bankAccountId: BankAccount['id']; through: string; amount: string | null; holdsPending: boolean};
+type AccountStretch = {bankAccountId: BankAccount['id']; through: string; amount: string | null; holds: HeldPending};
 
 type FirstDay = {bankAccountId: BankAccount['id']; day: string};
 
@@ -68,10 +62,10 @@ export class BalanceStretchService {
 			const history = await this.findHistory(manager, owner, account, imported);
 			if (countsFromCurrentOnly(history)) continue;
 			const current = await this.withoutLater(manager, owner.id, account.id, history.current);
-			const bookedBetween = await this.findBookedBetween(manager, owner.id, account.id, firstDayOf(history));
-			for (const {through, units, holdsPending} of accountStretches({...history, current}, bookedBetween)) {
+			const payments = await this.findPayments(manager, owner.id, account.id, firstDayOf(history));
+			for (const {through, units, holds} of accountStretches({...history, current}, payments)) {
 				const amount = units === null ? null : formatUnits(units);
-				found.push({bankAccountId: account.id, through, amount, holdsPending});
+				found.push({bankAccountId: account.id, through, amount, holds});
 			}
 		}
 		return {stretches: found, firstDays: accounts.flatMap(firstStoredDay)};
@@ -92,16 +86,16 @@ export class BalanceStretchService {
 			const shown = await this.lastAccountSync.findShownBalances(manager, owner.id, account, day);
 			const synced = await this.lastAccountSync.findPeriodsToKeep(manager, owner.id, account);
 			const from = synced.reduce(firstDayOfPeriods, firstDayOf(history));
-			const bookedBetween = await this.findBookedBetween(manager, owner.id, account.id, from);
+			const payments = await this.findPayments(manager, owner.id, account.id, from);
 			const periods: OwnPeriod[] = [];
 			for (const period of synced)
-				periods.push(await this.ownPeriod(manager, owner.id, account.id, period, bookedBetween));
-			const ofCurrentDay = shown.booked === null ? null : {amount: shown.booked, holdsPending: false};
+				periods.push(await this.ownPeriod(manager, owner.id, account.id, period, payments));
+			const ofCurrentDay = shown.booked === null ? null : {amount: shown.booked, holds: []};
 			const current = shown.isInOwnCurrency
 				? await this.withoutLater(manager, owner.id, account.id, history.current)
 				: null;
 			const own = {periods, ofCurrentDay};
-			found.set(account.id, periodsOnceRemoved({...history, current}, own, account.readAt, bookedBetween));
+			found.set(account.id, periodsOnceRemoved({...history, current}, own, account.readAt, payments));
 		}
 		return found;
 	}
@@ -111,14 +105,14 @@ export class BalanceStretchService {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 		{from, through, balances}: SyncedPeriod,
-		bookedBetween: BookedBetween,
+		payments: Payments,
 	): Promise<OwnPeriod> {
 		const [last] = balances;
 		if (!last) return {from, through, settled: null};
 		const {day, amount} = last.booked ? last : await this.withoutBookedLater(manager, ownerId, bankAccountId, last);
-		const holdsPending = !last.booked;
-		const units = balanceAfter({day, units: toUnits(amount), holdsPending}, through, bookedBetween);
-		return {from, through, settled: {amount: formatUnits(units), holdsPending}};
+		const holds = last.booked ? [] : 'all';
+		const units = balanceAfter({day, units: toUnits(amount), holds}, through, payments);
+		return {from, through, settled: {amount: formatUnits(units), holds}};
 	}
 
 	private async findAccounts(
@@ -225,7 +219,7 @@ export class BalanceStretchService {
 		{id, coveredFrom, coveredThrough, statedOn: day, statedBalanceAmount: amount}: ReportedAccount,
 	): Promise<CoveredPeriod['stated']> {
 		if (day === null || amount === null || day < coveredFrom! || day > coveredThrough!) return null;
-		return this.withoutBookedLater(manager, ownerId, id, {day, amount});
+		return {...(await this.withoutBookedLater(manager, ownerId, id, {day, amount})), holds: 'all'};
 	}
 
 	private async coveredBySync(
@@ -239,11 +233,11 @@ export class BalanceStretchService {
 		for (const {booked, day, amount} of balances)
 			stated.push(
 				booked
-					? {day, amount, use: 'restarts'}
+					? {day, amount, use: 'restarts', holds: []}
 					: {
 							...(await this.withoutBookedLater(manager, ownerId, bankAccountId, {day, amount})),
 							use: hasBooked ? 'confirms' : 'restarts',
-							holdsPending: true,
+							holds: 'all',
 						},
 			);
 		return (stated.length > 0 ? stated : [null]).map((balance) => syncedDays(from, through, balance));
@@ -278,28 +272,26 @@ export class BalanceStretchService {
 		return toUnits(row!.amount);
 	}
 
-	private async findBookedBetween(
+	private async findPayments(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 		from: string,
-	): Promise<BookedBetween> {
+	): Promise<Payments> {
+		const pendingId = `CASE WHEN ${sqlPending('t')} THEN t.id END`;
 		const rows = await manager
 			.getRepository(BankTransaction)
 			.createQueryBuilder('t')
 			.select(`to_char(t.bookingDate, 'YYYY-MM-DD')`, 'day')
+			.addSelect(pendingId, 'pendingId')
 			.addSelect('SUM(t.amount)::text', 'amount')
-			.addSelect(`COALESCE(SUM(t.amount) FILTER (WHERE NOT ${sqlPending('t')}), 0)::text`, 'booked')
 			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
 			.andWhere(ownedBankAccountSql(':ownerId', 't."bankAccountId"'), {ownerId})
 			.andWhere('t.bookingDate >= :from', {from})
 			.groupBy('t.bookingDate')
-			.getRawMany<{day: string; amount: string; booked: string}>();
-		const days = rows.map((row) => ({day: row.day, all: toUnits(row.amount), booked: toUnits(row.booked)}));
-		return (after, through, withPending = false) =>
-			days
-				.filter(({day}) => day > after && day <= through)
-				.reduce((sum, {all, booked}) => sum + (withPending ? all : booked), 0n);
+			.addGroupBy(pendingId)
+			.getRawMany<Omit<StoredPayments, 'units'> & {amount: string}>();
+		return paymentsOf(rows.map(({amount, ...row}) => ({...row, units: toUnits(amount)})));
 	}
 }
 

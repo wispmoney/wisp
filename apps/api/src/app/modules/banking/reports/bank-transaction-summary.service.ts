@@ -623,14 +623,14 @@ export class BankTransactionSummaryService {
 				WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
 					AND (a."currentBalanceAmount" IS NOT NULL OR a."removedBankPeriods" IS NOT NULL) AND ($7::uuid[] IS NULL OR a."id" = ANY($7::uuid[]))
 			), stretches AS (
-				SELECT * FROM jsonb_to_recordset($8::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric, "holdsPending" boolean)
+				SELECT * FROM jsonb_to_recordset($8::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric, "holds" jsonb)
 			), native AS (
 				SELECT a."id", a."currency", a."hidden", a."current" IS NOT NULL AS "hasCurrent", ends."end", ends."end" >= a."first" AS "included",
 					stretch."through" IS NULL OR stretch."amount" IS NOT NULL AS "known",
 					CASE WHEN ends."end" < LEAST(a."first", (SELECT MIN("first") FROM accounts WHERE "current" IS NOT NULL)) THEN NULL WHEN stretch."through" IS NOT NULL THEN stretch."amount" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end" AND t."bookingDate" <= stretch."through"
-							AND (stretch."holdsPending" OR NOT ${sqlPending('t')})
+							AND (NOT ${sqlPending('t')} OR stretch."holds" = '"all"'::jsonb OR stretch."holds" ? t."id"::text)
 					), 0) ELSE a."current" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end"
@@ -641,7 +641,7 @@ export class BankTransactionSummaryService {
 					), 0) END AS "amount"
 				FROM accounts a CROSS JOIN unnest($3::date[]) AS ends("end")
 				LEFT JOIN LATERAL (
-					SELECT s."through", s."amount", s."holdsPending" FROM stretches s
+					SELECT s."through", s."amount", s."holds" FROM stretches s
 					WHERE s."bankAccountId" = a."id" AND s."through" >= ends."end"
 					ORDER BY s."through" LIMIT 1
 				) stretch ON TRUE

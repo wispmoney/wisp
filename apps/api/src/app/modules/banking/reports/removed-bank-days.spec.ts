@@ -381,6 +381,25 @@ describe('The balance of each day around a removed bank', () => {
 		],
 		['a payment was pending', () => linked(WITH_PENDING).remove(), {[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 880}],
 		[
+			'a payment was pending, and a statement with that payment and a missed one arrives',
+			() =>
+				linked(WITH_PENDING)
+					.remove()
+					.statement(SEP_10, OCT_10, 910, [BOOKED, {day: OCT_1, amount: -30}]),
+			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 880, [OCT_1]: 850},
+		],
+		[
+			'two payments were pending, and a statement with the later one arrives',
+			() =>
+				linked({
+					...WITH_PENDING,
+					payments: [...WITH_PENDING.payments!, {day: SEP_28, amount: -5, isPending: true}],
+				})
+					.remove()
+					.statement(SEP_10, SEP_30, 910, [BOOKED]),
+			{[JUN_15]: 860, [SEP_24]: 900, [SEP_28]: 900, [SEP_30]: 880},
+		],
+		[
 			'its last sync brought only a balance, and a statement to the last covered day arrives',
 			() => linked(WITH_BALANCE_ONLY).remove().statement(SEP_10, SEP_30, 910),
 			{[JUN_15]: 860, [SEP_30]: 900, '2020-10-02': null, [OCT_3]: 880},
@@ -429,6 +448,14 @@ describe('The balance of each day around a removed bank', () => {
 		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
 	});
 
+	it('stays the booked one on the last day when the next statement has the payment that was pending', () => {
+		const story = linked(WITH_PENDING)
+			.remove()
+			.statement(OCT_1, OCT_20, 900, [{day: '2020-10-02', amount: -20}]);
+
+		expect([SEP_29, SEP_30, OCT_20].map((day) => story.shown(day))).toEqual([900, 900, 880]);
+	});
+
 	it('follows from the facts in every generated history', () => {
 		expect(
 			generatedStories()
@@ -456,6 +483,7 @@ const AGAIN: Array<[from: string, through: string]> = [
 	[SEP_15, SEP_30],
 ];
 const CSV = [{day: JAN_5, amount: -10}];
+const BOOKED = {day: SEP_30, amount: -20};
 const LATER: Array<[name: string, tell: (story: BalanceStory, link: Link) => BalanceStory]> = [
 	['nothing', (story) => story],
 	['typed that day', (story, {through}) => story.type(through, 700)],
@@ -472,6 +500,16 @@ const LATER: Array<[name: string, tell: (story: BalanceStory, link: Link) => Bal
 	],
 	['older statement', (story) => story.statement('2020-06-10', '2020-07-10', 860)],
 	['statement to 30 September', (story) => story.statement(SEP_10, SEP_30, 910)],
+	['statement with a payment of 30 September', (story) => story.statement(SEP_10, SEP_30, 910, [BOOKED])],
+	[
+		'statement with a payment two days earlier',
+		(story) => story.statement(SEP_10, SEP_30, 910, [{...BOOKED, day: SEP_28}]),
+	],
+	[
+		'statement of three months with that payment',
+		(story) => story.statement(SEP_10, DEC_15, 910, [BOOKED, {day: NOV_10, amount: -30}]),
+	],
+	['CSV with that payment, then typed', (story) => story.csvWithoutBalances([BOOKED]).type(DEC_27, 700)],
 	['statement after a gap', (story) => story.statement(DEC_1, DEC_15, 920)],
 	['statement from the last day on', (story, {through}) => story.statement(through, DEC_15, 940)],
 	['statement of the last days', (story, {through}) => story.statement(addDays(through, -3), through, 890)],
@@ -484,6 +522,15 @@ const FIRST: Array<(link: Link) => Link> = [
 		...link,
 		payments: [...payments, {day: SEP_30, amount: -10}],
 		runningOn: SEP_30,
+	}),
+	({payments = [], ...link}) => ({
+		...link,
+		payments: [
+			...payments,
+			{day: SEP_24, amount: -7, isPending: true},
+			{day: SEP_29, amount: -5, isPending: true},
+			{day: SEP_30, amount: -20, isPending: true},
+		],
 	}),
 	(link) => ({...link, balanceOnly: {day: OCT_3, booked: link.booked, available: (link.available ?? 900) - 30}}),
 	(link) => ({...link, balanceOnly: {day: OCT_3, available: 880}}),
@@ -518,14 +565,22 @@ function generatedStories(): Story[] {
 		{told: {first, statement: 'in August'}, start: () => linked(first).statement('2020-06-10', AUG_31, 860)},
 	]);
 	const alone = starts.map(({told, start}) => ({told: JSON.stringify(told), start, bank: SUMMER}));
+	const autumn = {from: SEP_15, through: SEP_30, payments: [{day: '2020-09-20', amount: -10}]};
+	const sinceAutumn = FIRST.flatMap((vary) => BALANCES.map((kind) => vary(withKind(autumn, kind, 900)))).map(
+		(bank) => ({
+			told: JSON.stringify({statement: 'in August', bank}),
+			start: () => new BalanceStory().statement('2020-06-10', AUG_31, 910).link(bank),
+			bank,
+		}),
+	);
 	const again = starts.flatMap(({told, start}, index) =>
 		banks
 			.filter((_bank, position) => index < 2 * BALANCES.length || position % 7 === index % 7)
 			.filter(({through}) => through >= (told.first.balanceOnly?.day ?? SEP_30))
 			.map((bank) => ({told: JSON.stringify({...told, bank}), start: () => start().remove().link(bank), bank})),
 	);
-	const DAYS = [JUN_15, AUG_31, SEP_29, SEP_30, OCT_1, OCT_3, OCT_15];
-	return [...alone, ...again].flatMap(({told, start, bank}) => {
+	const DAYS = [JUN_15, AUG_31, '2020-09-05', SEP_29, SEP_30, OCT_1, OCT_3, OCT_15];
+	return [...alone, ...sinceAutumn, ...again].flatMap(({told, start, bank}) => {
 		const days = [...DAYS, bank.through, DEC_10, JAN_5];
 		return [
 			{name: `${told}, linked`, story: start(), days: days.filter((day) => day <= bank.through)},

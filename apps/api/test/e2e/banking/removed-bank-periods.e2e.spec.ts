@@ -41,7 +41,7 @@ describe('What a removed bank leaves on an account that is kept', () => {
 	};
 
 	const MARCH_JUST_REMOVED = {...MARCH_PERIOD, holdsCurrent: true};
-	const inStore = (amount: string): StoredBalance => ({amount, holdsPending: false});
+	const inStore = (amount: string): StoredBalance => ({amount, holds: []});
 
 	async function balancesOn(agent: TestAgent, days: string[], asOf = '2026-10-18') {
 		const found: Record<string, string | null> = {};
