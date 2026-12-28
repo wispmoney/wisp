@@ -4,7 +4,7 @@ import {useEffect, useMemo, useState} from 'react';
 
 import {TOGETHER_FOR_MS, useIsInTime} from '@/hooks/use-is-in-time';
 
-import {noteLines, reachableNotes, startedInWindow} from '../utils/scope-notes';
+import {missingDataOf, reachableNotes, startedInWindow} from '../utils/scope-notes';
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {dataCoverageQueryOptions, lastCoverage} from './data-coverage';
 import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
@@ -57,7 +57,7 @@ const mayHaveNotes = ({coverage, all}: Pick<SpendingSet, 'coverage' | 'all'>) =>
   all.scope.missingDays.length > 0 ||
   startedInWindow(coverage).length > 0 ||
   reachableNotes(coverage.accounts, undefined, coverage.to).some(
-    (notes) => noteLines(notes).length > 0,
+    (notes) => missingDataOf(notes) !== undefined,
   );
 
 const isDueWithRound = ({state}: Query) =>

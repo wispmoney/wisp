@@ -22,7 +22,7 @@ import {datedRangeLabel} from '@/utils/day-labels';
 
 import {type BalanceRange, trendWindow} from '../utils/balance-range';
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
-import {HeldBackLine} from './held-back-line';
+import {TotalNotes} from './total-notes';
 
 const RANGES = [
   {value: '3m', label: '3M', spokenLabel: '3M, 3 months'},
@@ -182,7 +182,7 @@ export function useBalanceOverTime({
           }}
           items={RANGES}
         />
-        {!onlyAccount && <HeldBackLine scope={isKnownAtAll ? trend?.scope : undefined} />}
+        {!onlyAccount && <TotalNotes scope={isKnownAtAll ? trend?.scope : undefined} />}
       </>
     ),
   };

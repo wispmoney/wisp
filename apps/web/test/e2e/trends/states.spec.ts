@@ -112,7 +112,7 @@ for (const {state, data, answer, says} of [
     expect(await visibleText(page.getByRole('main'))).not.toMatch(/€\d/);
   });
 
-test('accounts without payments and accounts without recent ones get one line each on Home and every Trends view, which open the list of them', async ({
+test('accounts without data and accounts without recent data share one line on Home and every Trends view, and those without data alone open a plain list', async ({
   page,
   bankData,
 }) => {
@@ -121,6 +121,21 @@ test('accounts without payments and accounts without recent ones get one line ea
     bankName: 'Example Second Bank',
     accounts: ['Savings', 'Holiday', 'Shared'].map((name) => ({name: `Example ${name}`})),
   });
+  await page.clock.setFixedTime(HOME_NOW);
+  const listed = (name: string) => page.getByRole('dialog', {name}).getByRole('listitem');
+  const headings = page.getByRole('dialog').getByRole('heading', {level: 3});
+  const empty = page.getByRole('button', {name: '3 accounts have no data yet'});
+  await page.goto('/trends');
+  await empty.click();
+  await expect(listed('3 accounts have no data yet')).toHaveText([
+    'Example Holiday',
+    'Example Savings',
+    'Example Shared',
+  ]);
+  await expect(headings).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(empty).toBeFocused();
+
   await bankData({
     statementFiles: true,
     accounts: [
@@ -133,36 +148,26 @@ test('accounts without payments and accounts without recent ones get one line ea
       transactions: [paid(day, '-10.00', 'Example Cinema', 'ENTERTAINMENT')],
     })),
   });
-  await page.clock.setFixedTime(HOME_NOW);
-  const line = page.getByRole('button', {name: '3 accounts have no data yet.'});
-  const oldLine = page.getByRole('button', {name: '2 accounts have no recent data.'});
+  const line = page.getByRole('button', {name: '5 accounts have no recent data'});
   for (const path of [
     '/',
     '/trends',
     '/trends?view=income',
     '/trends?view=left-over',
     '/trends?view=balance',
+    '/trends/categories/GROCERIES',
   ]) {
     await page.goto(path);
     await expect(line).toBeVisible();
-    await expect(
-      page.getByText(/recent data\. Their transactions still count\.$/).filter({visible: true}),
-    ).toHaveCount(1);
-    await expect(page.getByText(/^Example .+ has no data/)).toHaveCount(0);
+    await expect(page.getByText(/ha(s|ve) no data /).filter({visible: true})).toHaveCount(0);
   }
-  await oldLine.click();
-  await expect(
-    page.getByRole('dialog', {name: '2 accounts have no recent data'}).getByRole('listitem'),
-  ).toHaveText(['Example JointNo data after 20 Aug 2025', 'Example Old CardNo data after 31 Aug']);
-  await page.keyboard.press('Escape');
-  await expect(oldLine).toBeFocused();
   await line.click();
-  const list = page.getByRole('dialog', {name: '3 accounts have no data yet'});
-  await expect(list.getByRole('listitem')).toHaveText([
+  await expect(headings).toHaveText(['No data for over a month', 'No data yet']);
+  await expect(listed('5 accounts have no recent data')).toHaveText([
+    'Example JointNo data after 20 Aug 2025',
+    'Example Old CardNo data after 31 Aug',
     'Example Holiday',
     'Example Savings',
     'Example Shared',
   ]);
-  await page.keyboard.press('Escape');
-  await expect(line).toBeFocused();
 });

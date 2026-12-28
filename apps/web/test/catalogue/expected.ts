@@ -1482,6 +1482,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'a, button',
       ...paint('color', ACTION),
     },
+    {
+      sample: SHEET,
+      opener: '[data-notes="Several accounts of each kind"] button',
+      part: 'h3',
+      both: {fontFamily: GEIST, fontSize: 13},
+      ...paint('color', INK_QUIET),
+    },
   ],
   'Page before its data': [
     {sample: 'outline-still', part: '[data-outline] h3', ...paint('color', INK_QUIET)},

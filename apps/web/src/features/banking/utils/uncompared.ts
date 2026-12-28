@@ -1,4 +1,5 @@
 import type {ReportScope} from '@wisp/contracts';
+import type {ReactNode} from 'react';
 
 import type {ReadingDays} from './reading-days';
 import {missingDaysNotes} from './scope-notes';
@@ -9,7 +10,7 @@ export type Uncompared =
   | 'only-the-total'
   | 'too-little-history'
   | 'no-balance'
-  | {missingDays: string}
+  | {missingDays: ReactNode}
   | {missingRate: string};
 
 export function uncomparedIn(

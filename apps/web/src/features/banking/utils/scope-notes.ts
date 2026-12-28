@@ -7,12 +7,14 @@ import {
 
 import {datedRangeLabel, dayLabel, daysAfter, rangeLabel} from '@/utils/day-labels';
 
+type HeldBack = ReportScope['heldBackBy'][number];
+type OutOfDate = ReportScope['outOfDate'][number];
+
 export type ScopeNotes = {
   chosen: string[] | undefined;
-  through: string | null;
-  behind: string[];
+  behind: HeldBack[];
   others: string[];
-  outOfDate: ReportScope['outOfDate'];
+  outOfDate: OutOfDate[];
 };
 
 const idsOf = (accounts: readonly {bankAccountId: string}[]) =>
@@ -23,59 +25,28 @@ export function canLeaveOut({behind, others, outOfDate}: ScopeNotes) {
   return behind.length > 0 && others.some((id) => !old.includes(id));
 }
 
-export type NotedAccount = ReportScope['outOfDate'][number];
-type MissingData = 'behind' | 'out-of-date' | 'no-data' | 'mixed';
-export type MissingDataLine = {kind: MissingData; accounts: NotedAccount[]; behind: string[]};
-export type NoteLine = {kind: 'chosen'; accounts: string[]} | MissingDataLine;
+export type MissingData = {behind: HeldBack[]; old: HeldBack[]; empty: OutOfDate[]};
 
-const MOST_LINES = 2;
-const MOST_NAMED = 2;
+const hasData = (account: OutOfDate): account is HeldBack => account.coveredThrough !== null;
 
-export function noteLines(notes: ScopeNotes): NoteLine[] {
-  const {chosen, through, outOfDate} = notes;
+export function missingDataOf(notes: ScopeNotes): MissingData | undefined {
   const behind = canLeaveOut(notes) ? notes.behind : [];
-  const line = (kind: MissingData, accounts: NotedAccount[], left: string[] = []) =>
-    accounts.length > 0 ? [{kind, accounts, behind: left}] : [];
-  const isEmpty = ({coveredThrough}: NotedAccount) => coveredThrough === null;
-  const late = line(
-    'behind',
-    behind.map((bankAccountId) => ({bankAccountId, coveredThrough: through})),
-    behind,
-  );
-  const old = line(
-    'out-of-date',
-    outOfDate.filter((account) => !isEmpty(account)),
-  );
-  const empty = line('no-data', outOfDate.filter(isEmpty));
-  const joined = (lines: MissingDataLine[]) =>
-    lines.length > 1
-      ? line(
-          'mixed',
-          lines.flatMap(({accounts}) => accounts),
-          lines.flatMap(({behind}) => behind),
-        )
-      : lines;
-  const all = [...late, ...old, ...empty];
-  const room = chosen ? MOST_LINES - 1 : MOST_LINES;
-  const missing = () => {
-    if (all.length <= room) return all;
-    return room > 1 ? [...late, ...joined([...old, ...empty])] : joined(all);
-  };
-  return [...(chosen ? [{kind: 'chosen', accounts: chosen} as const] : []), ...missing()];
+  const old = notes.outOfDate.filter(hasData);
+  const empty = notes.outOfDate.filter((account) => !hasData(account));
+  return behind.length + notes.outOfDate.length > 0 ? {behind, old, empty} : undefined;
 }
 
 export function shownNotes(
-  {bankAccountIds, heldBackBy, outOfDate, through}: ReportScope,
-  lastCoveredDay: string | null,
+  {bankAccountIds, heldBackBy, outOfDate}: ReportScope,
   chosen: string[] | undefined,
 ): ScopeNotes {
   const isRead = !chosen || bankAccountIds.every((id) => chosen.includes(id));
-  const behind = isRead ? idsOf(heldBackBy) : [];
+  const behind = isRead ? heldBackBy : [];
+  const late = idsOf(behind);
   return {
     chosen,
-    through: through ?? lastCoveredDay,
     behind,
-    others: bankAccountIds.filter((id) => !behind.includes(id)),
+    others: bankAccountIds.filter((id) => !late.includes(id)),
     outOfDate: outOfDate.filter(({bankAccountId}) => !chosen || chosen.includes(bankAccountId)),
   };
 }
@@ -91,15 +62,18 @@ function notesOf(
   const isCurrent = ({coveredThrough}: DataCoverageAccount) =>
     coveredThrough !== null && coveredThrough >= oldest;
   const current = counted.filter(isCurrent);
-  const through = current.map(({coveredThrough}) => coveredThrough!).sort()[0] ?? null;
-  const isBehind = ({coveredThrough}: DataCoverageAccount) =>
-    coveredThrough === through && through !== null && through < countedTo;
-  const behind = idsOf(current.filter(isBehind));
+  const through = current.map(({coveredThrough}) => coveredThrough!).sort()[0];
+  const behind =
+    through !== undefined && through < countedTo
+      ? current
+          .filter(({coveredThrough}) => coveredThrough === through)
+          .map(({bankAccountId}) => ({bankAccountId, coveredThrough: through}))
+      : [];
+  const late = idsOf(behind);
   return {
     chosen,
-    through,
     behind,
-    others: idsOf(counted).filter((id) => !behind.includes(id)),
+    others: idsOf(counted).filter((id) => !late.includes(id)),
     outOfDate: counted.filter((account) => !isCurrent(account)),
   };
 }
@@ -141,16 +115,8 @@ export const missingDaysNote = (
 export const missingDaysNotes = (missingDays: ReportScope['missingDays'], names: Names) =>
   missingDays.map((run) => missingDaysNote(run, names)).join('. ');
 
-export const missingDayNote = (
-  missingDays: ReportScope['missingDays'],
-  names: Names,
-  day: string,
-) => {
-  const accounts = new Set(missingDays.map(({bankAccountId}) => bankAccountId));
-  return accounts.size > 1
-    ? `${accounts.size} accounts have no data for ${rangeLabel(day, day)}`
-    : missingDaysNotes(missingDays, names);
-};
+export const missingDayTitle = (missingDays: ReportScope['missingDays'], day: string) =>
+  `${missingDays.length} accounts have no data for ${rangeLabel(day, day)}`;
 
 type NewAccount = ReportScope['newAccounts'][number];
 
@@ -182,66 +148,62 @@ export function joinedAccounts({bankAccountIds, newAccounts, outOfDate}: ReportS
 }
 
 export type ListedAccount = {id: string; name: string; detail?: string};
+export type ListedGroup = {
+  title?: string;
+  accounts: ListedAccount[];
+  note?: string;
+  action?: {label: string; onPress: () => void};
+};
 
-const lastDayOf = ({coveredThrough}: NotedAccount, today: string) =>
-  coveredThrough && datedRangeLabel(coveredThrough, coveredThrough, today);
+const lastDayOf = ({coveredThrough}: HeldBack, today: string) =>
+  datedRangeLabel(coveredThrough, coveredThrough, today);
 
-export function missingDataWords(
-  {kind, accounts, behind}: MissingDataLine,
-  names: Names,
-  today: string,
-) {
-  const isOne = accounts.length === 1;
-  const lastDay = lastDayOf(accounts[0], today);
-  const missing = {
-    behind: `no data after ${lastDay ?? 'this month started'}`,
-    'out-of-date': isOne ? `no data after ${lastDay}` : 'no recent data',
-    'no-data': 'no data yet',
-    mixed: 'no recent data',
-  }[kind];
-  const isAnyEmpty = accounts.some(({coveredThrough}) => coveredThrough === null);
-  const effect = isAnyEmpty ? '' : `${isOne ? 'Its' : 'Their'} transactions still count.`;
-  const leaveOut = () => {
-    if (behind.length > 1 && behind.length === accounts.length) return 'Leave them out';
-    return behind.length > MOST_NAMED
-      ? `Leave out ${behind.length} of them`
-      : `Leave out ${behind.map(names).join(' and ')}`;
+export function missingDataTitle({behind, old, empty}: MissingData, names: Names, today: string) {
+  const dated = [...behind, ...old];
+  const all = [...dated, ...empty];
+  const missing = () => {
+    if (dated.length === 0) return 'no data yet';
+    return all.length === 1 ? `no data after ${lastDayOf(dated[0], today)}` : 'no recent data';
   };
-  return {
-    title: isOne
-      ? `${names(accounts[0].bankAccountId)} has ${missing}`
-      : `${accounts.length} accounts have ${missing}`,
-    leaveOut: behind.length > 0 ? leaveOut() : undefined,
-    effect: behind.length > 0 ? undefined : effect,
-  };
+  return all.length === 1
+    ? `${names(all[0].bankAccountId)} has ${missing()}`
+    : `${all.length} accounts have ${missing()}`;
 }
 
-export const listedAccounts = (
-  {kind, accounts, behind}: MissingDataLine,
+export const leaveOutWords = (behind: HeldBack[], names: Names) =>
+  behind.length > 1 ? 'Leave them out' : `Leave out ${names(behind[0].bankAccountId)}`;
+
+export function missingDataGroups(
+  {behind, old, empty}: MissingData,
   names: Names,
   today: string,
-): ListedAccount[] =>
-  accounts.map((account) => {
-    const lastDay = lastDayOf(account, today);
-    const isOneOfThem = behind.length < accounts.length && behind.includes(account.bankAccountId);
-    const last = [
-      lastDay ? `No data after ${lastDay}` : 'No data yet',
-      isOneOfThem && 'can be left out',
-    ]
-      .filter(Boolean)
-      .join(', ');
-    return {
-      id: account.bankAccountId,
-      name: names(account.bankAccountId),
-      detail: kind === 'no-data' ? undefined : last,
-    };
+  onLeaveOut?: () => void,
+): ListedGroup[] {
+  const named = ({bankAccountId}: OutOfDate) => ({id: bankAccountId, name: names(bankAccountId)});
+  const dated = (account: HeldBack) => ({
+    ...named(account),
+    detail: `No data after ${lastDayOf(account, today)}`,
   });
-
-export function heldBackNote(notes: ScopeNotes, names: Names, today: string) {
-  if (!canLeaveOut(notes)) return undefined;
-  const accounts = notes.behind.map((bankAccountId) => ({
-    bankAccountId,
-    coveredThrough: notes.through,
-  }));
-  return missingDataWords({kind: 'behind', accounts, behind: []}, names, today).title;
+  const groups: ListedGroup[] = [];
+  if (behind.length > 0)
+    groups.push({
+      title: `Your totals stop at ${lastDayOf(behind[0], today)}`,
+      accounts: behind.map(dated),
+      action: onLeaveOut && {label: leaveOutWords(behind, names), onPress: onLeaveOut},
+    });
+  if (old.length > 0)
+    groups.push({
+      title: 'No data for over a month',
+      accounts: old.map(dated),
+      note:
+        old.length > 1
+          ? "These don't hold your totals back. Their older transactions still count."
+          : "It doesn't hold your totals back. Its older transactions still count.",
+    });
+  if (empty.length > 0)
+    groups.push({
+      title: groups.length > 0 ? 'No data yet' : undefined,
+      accounts: empty.map(named),
+    });
+  return groups;
 }

@@ -1,4 +1,5 @@
 import {FailedLoad} from '@/components/core/failed-load';
+import {MissingDay} from '@/features/banking/components/missing-day';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {periodDrill} from '@/features/banking/utils/drill-links';
@@ -6,7 +7,6 @@ import {withoutRate} from '@/features/banking/utils/known-accounts';
 import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import {missingDayNote} from '@/features/banking/utils/scope-notes';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
@@ -63,7 +63,11 @@ export function BalanceReading(figures: ReadingProps) {
     if (comparison.is !== 'not-comparable') return undefined;
     const {missing, lacksRate, isUnknown} = comparison;
     if (missing)
-      return {missingDays: missingDayNote(missing.days, figures.notes.names, missing.on)};
+      return {
+        missingDays: (
+          <MissingDay missingDays={missing.days} on={missing.on} names={figures.notes.names} />
+        ),
+      };
     if (isUnknown) return 'no-balance';
     return lacksRate && {missingRate: missingRate(lacksRate)};
   };

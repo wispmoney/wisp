@@ -1,38 +1,22 @@
-import {type ReactNode, useRef, useState} from 'react';
+import {useId, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Layer} from '@/components/core/layer';
+import {RowLine} from '@/components/core/row';
 
-import type {ListedAccount} from '../utils/scope-notes';
+import type {ListedGroup} from '../utils/scope-notes';
 
 type AccountsButtonProps = {
   title: string;
-  accounts: ListedAccount[];
-  note?: ReactNode;
-  action?: {label: string; onPress: () => void};
+  groups: ListedGroup[];
   live?: boolean;
   height?: 'row' | 'line';
-  bleeds?: 'words';
-  children?: string;
   'data-report-opener'?: string;
 };
 
-export function AccountsButton({
-  title,
-  accounts,
-  note,
-  action,
-  live = true,
-  children = title,
-  ...props
-}: AccountsButtonProps) {
+export function AccountsButton({title, groups, live = true, ...props}: AccountsButtonProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const listed = [...accounts].sort((a, b) => a.name.localeCompare(b.name));
-  const act = () => {
-    setOpen(false);
-    action!.onPress();
-  };
   return (
     <>
       <Button
@@ -42,7 +26,7 @@ export function AccountsButton({
         onClick={() => setOpen(true)}
         {...props}
       >
-        {children}
+        {title}
       </Button>
       {live && (
         <Layer
@@ -50,19 +34,57 @@ export function AccountsButton({
           title={title}
           onClose={() => setOpen(false)}
           opener={() => button.current}
-          footer={action && <Button onClick={act}>{action.label}</Button>}
         >
-          <ul className='flex flex-col gap-3 text-copy text-ink-soft'>
-            {listed.map(({id, name, detail}) => (
-              <li key={id} className='wrap-anywhere'>
-                {name}
-                {detail && <span className='block text-detail text-ink-quiet'>{detail}</span>}
-              </li>
-            ))}
-          </ul>
-          {note && <p className='pt-3 text-copy text-balance text-ink-quiet'>{note}</p>}
+          {groups.map((group, i) => (
+            <AccountGroup key={i} {...group} onLeave={() => setOpen(false)} />
+          ))}
         </Layer>
       )}
     </>
+  );
+}
+
+function AccountGroup({
+  title,
+  accounts,
+  note,
+  action,
+  onLeave,
+}: ListedGroup & {onLeave: () => void}) {
+  const headingId = useId();
+  const listed = [...accounts].sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <section aria-labelledby={title && headingId} className='not-first:pt-6'>
+      {title && (
+        <h3 id={headingId} className='pb-1 font-text text-group text-ink-quiet'>
+          {title}
+        </h3>
+      )}
+      <ul>
+        {listed.map(({id, name, detail}) => (
+          <li key={id}>
+            <RowLine
+              look='wrapped'
+              title={name}
+              value={<span className='text-detail text-ink-quiet'>{detail}</span>}
+            />
+          </li>
+        ))}
+      </ul>
+      {note && <p className='pt-1 text-detail text-balance text-ink-quiet'>{note}</p>}
+      {action && (
+        <div className='pt-1'>
+          <Button
+            variant='soft'
+            onClick={() => {
+              onLeave();
+              action.onPress();
+            }}
+          >
+            {action.label}
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }

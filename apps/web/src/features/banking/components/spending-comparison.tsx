@@ -145,9 +145,12 @@ const SENTENCES = {
   'no-balance': 'No balance known for',
 } as const;
 
-function wordsAround(why: Uncompared): [before: string, after?: string] {
+function wordsAround(why: Uncompared): [before: string, after?: ReactNode] {
   if (typeof why === 'string') return [SENTENCES[why]];
-  return [SENTENCES.failed, 'missingDays' in why ? `. ${why.missingDays}` : `, ${why.missingRate}`];
+  return [
+    SENTENCES.failed,
+    'missingDays' in why ? <>. {why.missingDays}</> : `, ${why.missingRate}`,
+  ];
 }
 
 export function Comparison({

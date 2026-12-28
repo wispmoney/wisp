@@ -1,24 +1,17 @@
 import {describe, expect, test} from 'vitest';
 
 import {
-  type NoteLine,
   type ScopeNotes,
-  heldBackNote,
-  listedAccounts,
   listedNewAccounts,
-  missingDataWords,
+  missingDataGroups,
+  missingDataOf,
+  missingDataTitle,
   newAccountsWords,
-  noteLines,
 } from '../../src/features/banking/utils/scope-notes';
 
 const TODAY = '2026-11-12';
-const NONE: ScopeNotes = {
-  chosen: undefined,
-  through: '2026-11-02',
-  behind: [],
-  others: ['Current'],
-  outOfDate: [],
-};
+const NONE: ScopeNotes = {chosen: undefined, behind: [], others: ['Current'], outOfDate: []};
+const late = (bankAccountId: string) => ({bankAccountId, coveredThrough: '2026-11-02'});
 const old = (bankAccountId: string, coveredThrough = '2026-08-31') => ({
   bankAccountId,
   coveredThrough,
@@ -26,112 +19,94 @@ const old = (bankAccountId: string, coveredThrough = '2026-08-31') => ({
 const empty = (bankAccountId: string) => ({bankAccountId, coveredThrough: null});
 const same = (id: string) => id;
 
-const said = (line: NoteLine) => {
-  if (line.kind === 'chosen') return line.accounts.join(', ');
-  const {title, effect, leaveOut} = missingDataWords(line, same, TODAY);
-  return [title, effect, leaveOut].filter(Boolean).join(' | ');
+const said = (notes: Partial<ScopeNotes>) => {
+  const missing = missingDataOf({...NONE, ...notes});
+  return missing && missingDataTitle(missing, same, TODAY);
 };
-const linesOf = (notes: Partial<ScopeNotes>) => noteLines({...NONE, ...notes}).map(said);
+const listed = (notes: Partial<ScopeNotes>) =>
+  missingDataGroups(missingDataOf({...NONE, ...notes})!, same, TODAY, () => undefined).map(
+    ({title, accounts, note, action}) => ({
+      title,
+      accounts: accounts.map(({name, detail}) => [name, detail].filter(Boolean).join(': ')),
+      note,
+      action: action?.label,
+    }),
+  );
 
-const COUNTS = 'Their transactions still count.';
-
-describe('the notes above a report', () => {
-  test.each<[string, Partial<ScopeNotes>, string[]]>([
-    ['nothing missing', {}, []],
+describe('the line above a report about accounts without recent data', () => {
+  test.each<[string, Partial<ScopeNotes>, string | undefined]>([
+    ['nothing missing', {}, undefined],
+    ['one account behind', {behind: [late('Savings')]}, 'Savings has no data after 2 Nov'],
     [
-      'one account of a kind is named',
-      {outOfDate: [old('Savings')]},
-      ['Savings has no data after 31 Aug | Its transactions still count.'],
+      'every account equally behind',
+      {behind: [late('Savings'), late('Current')], others: []},
+      undefined,
+    ],
+    ['one old account', {outOfDate: [old('Card')]}, 'Card has no data after 31 Aug'],
+    [
+      'a last day in an earlier year',
+      {outOfDate: [old('Card', '2025-08-31')]},
+      'Card has no data after 31 Aug 2025',
+    ],
+    ['one account without any data', {outOfDate: [empty('Shared')]}, 'Shared has no data yet'],
+    [
+      'several without any data',
+      {outOfDate: [empty('Shared'), empty('Holiday')]},
+      '2 accounts have no data yet',
     ],
     [
-      'a last day in an earlier year has its year',
-      {outOfDate: [old('Savings', '2025-08-31')]},
-      ['Savings has no data after 31 Aug 2025 | Its transactions still count.'],
+      'several behind',
+      {behind: [late('Savings'), late('Bills')]},
+      '2 accounts have no recent data',
     ],
-    ['one account without any data', {outOfDate: [empty('Shared')]}, ['Shared has no data yet']],
+    ['several old', {outOfDate: [old('Card'), old('Joint')]}, '2 accounts have no recent data'],
     [
-      'two out-of-date accounts',
-      {outOfDate: [old('Savings'), old('Card')]},
-      [`2 accounts have no recent data | ${COUNTS}`],
+      'every kind',
+      {behind: [late('Savings')], outOfDate: [old('Card'), empty('Shared')]},
+      '3 accounts have no recent data',
     ],
-    [
-      'one account holds the report back',
-      {behind: ['Savings']},
-      ['Savings has no data after 2 Nov | Leave out Savings'],
-    ],
-    [
-      'two accounts hold the report back',
-      {behind: ['Savings', 'Card']},
-      ['2 accounts have no data after 2 Nov | Leave them out'],
-    ],
-    [
-      'two kinds',
-      {outOfDate: [old('Savings'), empty('Shared'), empty('Holiday')]},
-      [
-        'Savings has no data after 31 Aug | Its transactions still count.',
-        '2 accounts have no data yet',
-      ],
-    ],
-    [
-      'three kinds share two lines',
-      {behind: ['Savings'], outOfDate: [old('Card'), empty('Shared')]},
-      ['Savings has no data after 2 Nov | Leave out Savings', '2 accounts have no recent data'],
-    ],
-    [
-      'chosen accounts leave one line for what is missing',
-      {
-        chosen: ['Current', 'Savings', 'Bills', 'Card'],
-        behind: ['Savings', 'Bills'],
-        outOfDate: [old('Card')],
-      },
-      [
-        'Current, Savings, Bills, Card',
-        '3 accounts have no recent data | Leave out Savings and Bills',
-      ],
-    ],
-    [
-      'three of four accounts to leave out are counted',
-      {
-        chosen: ['Current', 'Savings', 'Bills', 'Joint', 'Card'],
-        behind: ['Savings', 'Bills', 'Joint'],
-        outOfDate: [old('Card')],
-      },
-      [
-        'Current, Savings, Bills, Joint, Card',
-        '4 accounts have no recent data | Leave out 3 of them',
-      ],
-    ],
-  ])('%s', (_name, notes, lines) => {
-    expect(linesOf(notes)).toEqual(lines);
+  ])('%s', (_name, notes, words) => {
+    expect(said(notes)).toBe(words);
   });
 
-  test('a line for several accounts lists each by name with its last day', () => {
-    const [line] = noteLines({
-      ...NONE,
-      chosen: undefined,
-      behind: ['Savings'],
-      outOfDate: [old('Card', '2025-08-31'), empty('Bills')],
-    }).slice(1);
-    expect(line.kind === 'mixed' && listedAccounts(line, same, TODAY)).toEqual([
-      {id: 'Card', name: 'Card', detail: 'No data after 31 Aug 2025'},
-      {id: 'Bills', name: 'Bills', detail: 'No data yet'},
+  test('its list has a group for each kind, with what each means for the totals', () => {
+    expect(
+      listed({
+        behind: [late('Savings'), late('Bills')],
+        outOfDate: [old('Card'), empty('Shared'), old('Joint', '2025-08-31')],
+      }),
+    ).toEqual([
+      {
+        title: 'Your totals stop at 2 Nov',
+        accounts: ['Savings: No data after 2 Nov', 'Bills: No data after 2 Nov'],
+        note: undefined,
+        action: 'Leave them out',
+      },
+      {
+        title: 'No data for over a month',
+        accounts: ['Card: No data after 31 Aug', 'Joint: No data after 31 Aug 2025'],
+        note: "These don't hold your totals back. Their older transactions still count.",
+        action: undefined,
+      },
+      {title: 'No data yet', accounts: ['Shared'], note: undefined, action: undefined},
     ]);
   });
 
-  test('the list says which accounts can be left out when the button only counts them', () => {
-    const [, line] = noteLines({
-      ...NONE,
-      chosen: ['Current', 'Savings', 'Bills', 'Joint', 'Card'],
-      behind: ['Savings', 'Bills', 'Joint'],
-      outOfDate: [old('Card')],
-    });
+  test('its list words a group of one account for that account', () => {
     expect(
-      line.kind === 'mixed' && listedAccounts(line, same, TODAY).map(({detail}) => detail),
+      listed({behind: [late('Savings')], outOfDate: [old('Card')]}).map(({note, action}) => [
+        note,
+        action,
+      ]),
     ).toEqual([
-      'No data after 2 Nov, can be left out',
-      'No data after 2 Nov, can be left out',
-      'No data after 2 Nov, can be left out',
-      'No data after 31 Aug',
+      [undefined, 'Leave out Savings'],
+      ["It doesn't hold your totals back. Its older transactions still count.", undefined],
+    ]);
+  });
+
+  test('its list of accounts that all have no data yet has no heading', () => {
+    expect(listed({outOfDate: [empty('Shared'), empty('Holiday')]})).toEqual([
+      {title: undefined, accounts: ['Shared', 'Holiday'], note: undefined, action: undefined},
     ]);
   });
 });
@@ -150,16 +125,4 @@ describe('the note on accounts that joined later', () => {
       {id: 'Card', name: 'Card', detail: 'Counts from 10 Dec 2025'},
     ]);
   });
-});
-
-const HELD: ScopeNotes = {...NONE, behind: ['Savings']};
-
-test.each<[string, Partial<ScopeNotes>, string | undefined]>([
-  ['one account', {}, 'Savings has no data after 2 Nov'],
-  ['a day in an earlier year', {through: '2025-11-02'}, 'Savings has no data after 2 Nov 2025'],
-  ['two accounts', {behind: ['Savings', 'Card']}, '2 accounts have no data after 2 Nov'],
-  ['none', {behind: []}, undefined],
-  ['every account equally', {others: []}, undefined],
-])('names what holds a total back: %s', (_name, notes, words) => {
-  expect(heldBackNote({...HELD, ...notes}, same, TODAY)).toBe(words);
 });
