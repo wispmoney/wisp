@@ -84,52 +84,56 @@ for (const {width, theme, text} of [
   {width: 320, theme: 'light', text: '100%'},
   {width: 320, theme: 'dark', text: '150%'},
 ] as const)
-  test(`every step fits the longest names and largest counts at ${width}px in ${theme} at ${text} text`, async ({
-    page,
-    bankData,
-  }) => {
-    await bankData({
-      accounts: [{transactions: [paid('2026-10-10', '-9.00', 'Example Bar', 'EATING_OUT')]}],
-    });
-    await page.setViewportSize({width, height: 720});
-    await storeTheme(page, theme);
-    await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, WORST_TAGS);
-    await mockApi<BankTransactionTotals>(page, `${API_URL}/bank-transactions/totals?**`, {
-      baseCurrency: 'EUR',
-      spending: '0.00',
-      income: '0.00',
-      net: '0.00',
-      count: 50_000,
-      excluded: {missingBaseAmount: 0},
-    });
-    await worstCaseReply(page, `${API_URL}/bank-transactions/breakdown?**`, (route) =>
-      fulfillJson<BankTransactionBreakdown>(route, worstBreakdown(route.request().url())),
-    );
-    await page.goto('/transactions?organize=categories');
-    await expectTheme(page, theme);
-    await setTextSize(page, text);
-    const sheet = organizeSheet(page);
-    await expect(sheet.group('Other')).toHaveText([/128,588/]);
-    await expectFits(page, sheet.root);
+  test.describe(`at ${width}px`, () => {
+    test.use({hasTouch: width < 1000});
 
-    await page.goto('/transactions?organize=tags');
-    await setTextSize(page, text);
-    await expect(sheet.rows).toHaveCount(WORST_TAGS.length);
-    await expectFits(page, sheet.root);
-    await sheet.edit(WORST_TAGS[0].name).click();
-    await expect(sheet.merge).toBeVisible();
-    await expectFits(page, sheet.root);
-    await sheet.merge.click();
-    await expect(sheet.step('Merge into')).toBeVisible();
-    await expectFits(page, sheet.root);
-    await sheet.root.getByRole('option').first().hover();
-    await page.mouse.wheel(0, 9000);
-    await expect(sheet.target('Example tag 16')).toBeInViewport({ratio: 1});
-    await page.mouse.wheel(0, -9000);
-    await sheet.target(WORST_TAGS[1].name).click();
-    await expect(sheet.merged).toContainText('149,997 transactions');
-    await expect(sheet.commit).toBeInViewport({ratio: 1});
-    await expectFits(page, sheet.root);
+    test(`every step fits the longest names and largest counts in ${theme} at ${text} text`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData({
+        accounts: [{transactions: [paid('2026-10-10', '-9.00', 'Example Bar', 'EATING_OUT')]}],
+      });
+      await page.setViewportSize({width, height: 720});
+      await storeTheme(page, theme);
+      await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, WORST_TAGS);
+      await mockApi<BankTransactionTotals>(page, `${API_URL}/bank-transactions/totals?**`, {
+        baseCurrency: 'EUR',
+        spending: '0.00',
+        income: '0.00',
+        net: '0.00',
+        count: 149_997,
+        excluded: {missingBaseAmount: 0},
+      });
+      await worstCaseReply(page, `${API_URL}/bank-transactions/breakdown?**`, (route) =>
+        fulfillJson<BankTransactionBreakdown>(route, worstBreakdown(route.request().url())),
+      );
+      await page.goto('/transactions?organize=categories');
+      await expectTheme(page, theme);
+      await setTextSize(page, text);
+      const sheet = organizeSheet(page);
+      await expect(sheet.group('Other')).toHaveText([/128,588/]);
+      await expectFits(page, sheet.root);
+
+      await page.goto('/transactions?organize=tags');
+      await setTextSize(page, text);
+      await expect(sheet.rows).toHaveCount(WORST_TAGS.length);
+      await expectFits(page, sheet.root);
+      await sheet.edit(WORST_TAGS[0].name).click();
+      await expect(sheet.merge).toBeVisible();
+      await expectFits(page, sheet.root);
+      await sheet.merge.click();
+      await expect(sheet.step('Merge into')).toBeVisible();
+      await expectFits(page, sheet.root);
+      await sheet.root.getByRole('option').first().hover();
+      await page.mouse.wheel(0, 9000);
+      await expect(sheet.target('Example tag 16')).toBeInViewport({ratio: 1});
+      await page.mouse.wheel(0, -9000);
+      await sheet.target(WORST_TAGS[1].name).click();
+      await expect(sheet.merged).toContainText('149,997 transactions');
+      await expect(sheet.commit).toBeInViewport({ratio: 1});
+      await expectFits(page, sheet.root);
+    });
   });
 
 for (const width of [390, 1280])

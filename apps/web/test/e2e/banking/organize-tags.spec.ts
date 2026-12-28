@@ -166,11 +166,11 @@ test('a tag being saved after its form was closed waits, then shows the saved va
     await openTags(page);
     await sheet.root.getByRole('button', {name: /^Edit Rome/}).click();
     await expect(sheet.commit).toHaveAccessibleName('Saving…');
-    await expect(sheet.name).toBeDisabled();
+    await expect(sheet.name).not.toBeEditable();
   } finally {
     release();
   }
-  await expect(sheet.name).toBeEnabled();
+  await expect(sheet.name).toBeEditable();
   await expect(sheet.name).toHaveValue('Rome 2026');
   await expect(sheet.color('Teal')).toBeChecked();
   await sheet.close.click();
@@ -262,9 +262,10 @@ test('a merge whose result can’t be counted can be counted again or done anywa
   } finally {
     release();
   }
-  await expect(toasts(page)).toHaveText('Merged Rome trip into Italy');
   await expect(sheet.step('Tags')).toBeVisible();
   await expect(sheet.edit('Rome trip')).toHaveCount(0);
+  await sheet.close.click();
+  await expect(toasts(page)).toHaveText('Merged Rome trip into Italy');
 });
 
 test('deleting a tag says what it touches and why it failed, then takes the tag from the list, the filter and its rows', async ({

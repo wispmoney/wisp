@@ -175,6 +175,8 @@ test('the counts follow a changed category and a changed tag', async ({page, ban
   await expect(details.category).toContainText('Travel');
   await details.tags.click();
   await details.option('Example trip').click();
+  await details.button('Save tags').click();
+  await expect(details.heading('Transaction')).toBeVisible();
   await details.close.click();
   await sheet.openCategories();
   await expect(sheet.row('Travel')).toHaveAccessibleName('Travel 1 transaction');
