@@ -224,6 +224,47 @@ test('scrolling loads fifty more at a time down to the oldest day, with a pendin
   ).toBeVisible();
 });
 
+for (const width of [390, 1440])
+  test(`at ${width}px, End pressed again and again reaches the oldest row`, async ({
+    page,
+    bankData,
+  }) => {
+    const transactions = Array.from({length: 400}, (_, index) => shopRow(index, '2026-11-08'));
+    await bankData({accounts: [{transactions}]});
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/transactions');
+    const {rows} = transactionList(page);
+    await expect(rows).toHaveCount(50);
+    await rows.first().getByRole('button').focus();
+    await expect(async () => {
+      for (let press = 0; press < 20; press++) await page.keyboard.press('End');
+      await expect(rows).toHaveCount(400, {timeout: 300});
+    }).toPass({intervals: [0]});
+  });
+
+test('while the loaded rows are read again, the end of the list shows that more are coming', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {list} = await groupedHistory(page, bankData);
+  const more = page.locator('[data-list-end] [data-bone-row]').first();
+  await expect(list.rows).toHaveCount(50);
+  const release = await holdRequests(page, LIST);
+  try {
+    await page.clock.setFixedTime(new Date(TODAY).getTime() + 5 * 60_000);
+    for (const isOffline of [true, false]) await context.setOffline(isOffline);
+    await expect.poll(() => release.held.length).toBe(1);
+    await list.rows.first().getByRole('button').focus();
+    await page.keyboard.press('End');
+    await expect(more).toBeInViewport();
+  } finally {
+    release();
+  }
+  await expect(list.rows).toHaveCount(100);
+  await expect(more).toHaveCount(0);
+});
+
 test('a row from a later page opens its details, and both name its account by the bank’s detail', async ({
   page,
   bankData,
