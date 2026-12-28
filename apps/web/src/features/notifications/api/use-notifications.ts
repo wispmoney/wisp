@@ -6,10 +6,8 @@ import type {
   PushSubscriptionRemoval,
 } from '@wisp/contracts';
 
-import {notice} from '@/components/core/notice';
-import {api, wasToasted} from '@/utils/api';
+import {api} from '@/utils/api';
 import {
-  NotificationPermissionError,
   getDeviceSubscription,
   setDeviceTurnedOff,
   subscribeDevice,
@@ -40,7 +38,7 @@ export function useUpdateNotificationPreferences({savesChange = true} = {}) {
     ...writes,
     meta: {savesChange},
     mutationFn: (update: NotificationPreferencesUpdate) =>
-      api.patch<NotificationSettings>('/notifications/preferences', update),
+      api.patch<NotificationSettings>('/notifications/preferences', update, {failsInPlace: true}),
     onMutate: async (update) => {
       const stopped = await writes.onMutate();
       const previous = queryClient.getQueryData<NotificationSettings>(SETTINGS_KEY);
@@ -55,8 +53,6 @@ export function useUpdateNotificationPreferences({savesChange = true} = {}) {
     onError: (error, update, context) => {
       if (context?.previous) queryClient.setQueryData(SETTINGS_KEY, context.previous);
       writes.onError(error, update, context);
-      if (!wasToasted(error))
-        notice.failure("Couldn't turn on notifications for this device. Try again.");
     },
   });
 }
@@ -77,17 +73,13 @@ export function useAllowNotifications() {
     meta: {savesChange: true},
     mutationFn: async ({publicKey}: {publicKey: string; bankAlertsOff: boolean}) => {
       const registration = await subscribeDevice(publicKey);
-      await api.put(SUBSCRIPTIONS, registration);
+      await api.put(SUBSCRIPTIONS, registration, {failsInPlace: true});
       setDeviceTurnedOff(false);
       return registration.endpoint;
     },
     onSuccess: async (endpoint, {bankAlertsOff}) => {
       queryClient.setQueryData(DEVICE_KEY, endpoint);
-      if (bankAlertsOff) await update.mutateAsync({bankConnections: true}).catch(() => null);
-    },
-    onError: (error) => {
-      if (error instanceof NotificationPermissionError || wasToasted(error)) return;
-      notice.failure("Couldn't turn on notifications for this device. Try again.");
+      if (bankAlertsOff) await update.mutateAsync({bankConnections: true});
     },
   });
 }
@@ -100,14 +92,12 @@ export function useTurnOffNotifications() {
       setDeviceTurnedOff(true);
       const endpoint = await unsubscribeDevice();
       if (endpoint) {
-        await api.delete(SUBSCRIPTIONS, {endpoint} satisfies PushSubscriptionRemoval);
+        await api.delete(SUBSCRIPTIONS, {endpoint} satisfies PushSubscriptionRemoval, {
+          failsInPlace: true,
+        });
       }
     },
     onSettled: () => queryClient.invalidateQueries({queryKey: DEVICE_KEY}),
-    onError: (error) => {
-      if (!wasToasted(error))
-        notice.failure("Couldn't turn off notifications for this device. Try again.");
-    },
   });
 }
 

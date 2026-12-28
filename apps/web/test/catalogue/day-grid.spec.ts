@@ -33,6 +33,20 @@ test('arrow keys choose a day beside, above or below, stop at the ends, and each
   await expect(chosen).toHaveAccessibleName('3rd');
 });
 
+test('where a choice saves at once, the arrows only move between days and Enter chooses one', async ({
+  page,
+}) => {
+  await openCatalogue(page, {sections: ['day-grids']});
+  const grid = page.locator('[data-sample="day-grid-arrows"]').getByRole('radiogroup');
+  const chosen = grid.getByRole('radio', {checked: true});
+  await chosen.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(grid.getByRole('radio', {name: '13th'})).toBeFocused();
+  await expect(chosen).toHaveAccessibleName('12th');
+  await page.keyboard.press('Enter');
+  await expect(chosen).toHaveAccessibleName('13th');
+});
+
 test('while saving, another day can be neither pressed nor reached with the arrows', async ({
   page,
 }) => {

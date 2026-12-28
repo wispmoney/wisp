@@ -2139,6 +2139,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 40, fontSize: 14.72, borderRadius: '12px'},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
+    {
+      sample: 'select-field-icon',
+      part: 'button > svg:first-child',
+      both: {width: 18, height: 18},
+    },
     {sample: 'select-field-empty', part: 'button > span', ...paint('color', INK_QUIET)},
     {
       sample: 'select-locked',
@@ -2716,6 +2721,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
       wide: {outlineOffset: 1},
       ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'day-grid-arrows',
+      part: '[data-day="12"]',
+      ...paint('backgroundColor', ACTION),
     },
     {
       sample: 'day-grid-busy',

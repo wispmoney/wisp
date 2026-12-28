@@ -2,7 +2,10 @@ import type {Page} from '@playwright/test';
 import type {CreatedPersonalAccessToken, PersonalAccessTokenCreateRequest} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
+import {rateLimited} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
+import {animationsSettled, boxOf} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test('a signed-in account creates a one-time token with read-only access that is shown only once', async ({
   page,
@@ -77,7 +80,7 @@ async function openRevocation(page: Page, password: string) {
     .getByRole('region', {name: 'Access tokens', exact: true})
     .getByRole('listitem');
   await row.getByRole('button', {name: 'Revoke Example API integration'}).click();
-  const confirmation = page.getByRole('dialog', {name: 'Revoke Example API integration?'});
+  const confirmation = page.getByRole('alertdialog', {name: 'Revoke Example API integration?'});
   return {metadata, bearerHeaders, settings, row, confirmation};
 }
 
@@ -117,4 +120,35 @@ test("a confirmed revocation ends the token's access", async ({page, freshAccoun
   expect(
     (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),
   ).toBe(401);
+});
+
+test.describe('on a phone 320 px wide', () => {
+  test.use({viewport: {width: 320, height: 700}, hasTouch: true});
+
+  test('a refused revocation is said in its confirmation without moving a button, and a tap on Try again revokes the token', async ({
+    page,
+    freshAccount,
+  }) => {
+    let isRefused = true;
+    await rateLimited(page, `${API_URL}/personal-access-tokens/*`, {
+      body: {statusCode: 429, message: 'Too many requests'},
+      method: 'DELETE',
+      when: () => isRefused,
+    });
+    const {settings, confirmation} = await openRevocation(page, freshAccount.password);
+    await animationsSettled(confirmation);
+    const cancel = confirmation.getByRole('button', {name: 'Cancel', exact: true});
+    const before = await boxOf(cancel);
+
+    await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).tap();
+    await expect(confirmation.getByRole('alert')).toHaveText('Too many requests. Try again later.');
+    expect(await boxOf(cancel)).toEqual(before);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+
+    isRefused = false;
+    await confirmation.getByRole('button', {name: 'Try again', exact: true}).tap();
+    await expect(confirmation).toBeHidden();
+    await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+    await expect(settings.getByRole('button', {name: 'New token', exact: true})).toBeFocused();
+  });
 });

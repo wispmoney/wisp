@@ -51,7 +51,7 @@
   },
   "src/components/shared/list-bones.tsx": {
     "design/values": {
-      "count": 7
+      "count": 6
     }
   },
   "src/components/shared/load-more.tsx": {
@@ -75,11 +75,6 @@
     }
   },
   "src/components/shared/panel-corner-button.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/components/shared/pick-one-list.tsx": {
     "design/values": {
       "count": 1
     }
@@ -122,11 +117,6 @@
   "src/components/shared/text-link.ts": {
     "design/values": {
       "count": 3
-    }
-  },
-  "src/components/shared/two-factor-code-field.tsx": {
-    "design/values": {
-      "count": 1
     }
   },
   "src/features/accounts/components/account-bank-picker.tsx": {
@@ -311,16 +301,6 @@
       "count": 2
     }
   },
-  "src/features/notifications/components/import-reminders.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/features/notifications/components/notification-settings.tsx": {
-    "design/values": {
-      "count": 12
-    }
-  },
   "src/features/settings/api/use-ai-allowance.ts": {
     "queries/shared-options": {
       "count": 1
@@ -331,49 +311,9 @@
       "count": 1
     }
   },
-  "src/features/settings/components/access-tokens/access-token-card.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
-  "src/features/settings/components/access-tokens/code-block.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/features/settings/components/access-tokens/copy-field.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
-  "src/features/settings/components/access-tokens/create-token-form.tsx": {
-    "design/values": {
-      "count": 4
-    }
-  },
-  "src/features/settings/components/access-tokens/integrations-settings.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/settings/components/access-tokens/mcp-connection-settings.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/features/settings/components/category-counts.tsx": {
     "design/values": {
       "count": 6
-    }
-  },
-  "src/features/settings/components/detail-sheet.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/features/settings/components/steps.tsx": {
-    "design/values": {
-      "count": 8
     }
   },
   "src/features/settings/components/tag-settings.tsx": {

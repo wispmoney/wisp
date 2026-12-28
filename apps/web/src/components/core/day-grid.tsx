@@ -19,9 +19,17 @@ type DayGridProps = {
   value: number | null;
   onValueChange: (day: number) => void;
   busy?: boolean;
+  arrowsOnlyMove?: boolean;
 };
 
-export function DayGrid({label, last, value, onValueChange, busy = false}: DayGridProps) {
+export function DayGrid({
+  label,
+  last,
+  value,
+  onValueChange,
+  busy = false,
+  arrowsOnlyMove = false,
+}: DayGridProps) {
   const grid = useRef<HTMLDivElement>(null);
   const days = Array.from({length: last}, (_, index) => index + 1);
 
@@ -41,7 +49,7 @@ export function DayGrid({label, last, value, onValueChange, busy = false}: DayGr
     event.preventDefault();
     if (busy || next < 1 || next > last) return;
     grid.current!.querySelector<HTMLElement>(`[data-day="${next}"]`)!.focus();
-    choose(next);
+    if (!arrowsOnlyMove) choose(next);
   };
 
   return (

@@ -1,8 +1,7 @@
 import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {ImportReminder, ImportReminderList, ImportReminderUpdate} from '@wisp/contracts';
 
-import {notice} from '@/components/core/notice';
-import {api, wasToasted} from '@/utils/api';
+import {api} from '@/utils/api';
 
 export const IMPORT_REMINDERS_KEY = ['import-reminders'] as const;
 
@@ -15,7 +14,7 @@ export function useImportReminders({enabled = true} = {}) {
   return useQuery({...importRemindersQueryOptions, enabled});
 }
 
-export function useUpdateImportReminders({failsInPlace = false} = {}) {
+export function useUpdateImportReminders() {
   const queryClient = useQueryClient();
   return useMutation({
     scope: {id: 'import-reminders'},
@@ -26,7 +25,7 @@ export function useUpdateImportReminders({failsInPlace = false} = {}) {
     }: {bankAccountIds: string[]} & ImportReminderUpdate) => {
       const saves = bankAccountIds.map((id) =>
         api.put<ImportReminder>(`/import-reminders/${id}`, {day} satisfies ImportReminderUpdate, {
-          failsInPlace,
+          failsInPlace: true,
         }),
       );
       await Promise.allSettled(saves);
@@ -54,11 +53,9 @@ export function useUpdateImportReminders({failsInPlace = false} = {}) {
             saved.find(({bankAccountId}) => bankAccountId === reminder.bankAccountId) ?? reminder,
         ),
       ),
-    onError: (error, _update, context) => {
+    onError: (_error, _update, context) => {
       if (context?.previous) queryClient.setQueryData(IMPORT_REMINDERS_KEY, context.previous);
       void queryClient.invalidateQueries({queryKey: IMPORT_REMINDERS_KEY, exact: true});
-      if (!failsInPlace && !wasToasted(error))
-        notice.failure("Couldn't save the import reminder. Try again.");
     },
   });
 }

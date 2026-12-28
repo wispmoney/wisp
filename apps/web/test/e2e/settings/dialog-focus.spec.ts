@@ -20,7 +20,6 @@ import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
-  expectOnCard,
   expectOnPaper,
   expectTheme,
   layoutShifts,
@@ -47,7 +46,6 @@ const drawers: {
   trigger: (page: Page) => Locator;
   dialog: string;
   closeButtons: number;
-  sitsOn?: typeof expectOnPaper;
 }[] = [
   {
     name: 'Delete account',
@@ -69,7 +67,6 @@ const drawers: {
     trigger: (page) => page.getByRole('button', {name: `Revoke ${TOKEN}`}),
     dialog: `Revoke ${TOKEN}?`,
     closeButtons: 0,
-    sitsOn: expectOnCard,
   },
   {
     name: 'Log out other devices',
@@ -139,7 +136,7 @@ for (const drawer of drawers) {
         drawer.closeButtons,
       );
       await animationsSettled(dialog);
-      await (drawer.sitsOn ?? expectOnPaper)(dialog);
+      await expectOnPaper(dialog);
 
       await dismiss(dialog);
       expect(await readPlacement()).toEqual(before);

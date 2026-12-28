@@ -540,6 +540,12 @@ test.describe('against worst-case replies', () => {
         expect.soft(await overflowing(over, 'h2, dd, button')).toEqual([]);
         await over.getByRole('button', {name: 'Cancel', exact: true}).click();
         await expect(over).toBeHidden();
+
+        await settings.getByRole('button', {name: 'Show steps', exact: true}).click();
+        await expect(settings.getByRole('figure', {name: 'Server URL'})).toBeVisible();
+        await capture(page, `connect-steps-${theme}-${width}`);
+        await expectSettingsFits(settings);
+        expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
       });
     });
   }
@@ -740,7 +746,7 @@ test.describe('against worst-case replies', () => {
         await expect(form).toBeHidden();
 
         await tokens.getByRole('button', {name: `Revoke ${worstToken.name}`}).click();
-        const over = page.getByRole('dialog', {name: /^Revoke .*\?$/});
+        const over = page.getByRole('alertdialog', {name: /^Revoke .*\?$/});
         await expect(over).toContainText(worstToken.prefix);
         await animationsSettled(over);
         await capture(page, `token-confirmation-${theme}-${width}`);

@@ -67,11 +67,3 @@ export function RowBone({action, tag = false}: {action?: string; tag?: boolean})
     </div>
   );
 }
-
-export function ActionBone({children}: {children: string}) {
-  return (
-    <span className='flex h-7 items-center px-2 text-body-small max-sm:h-11 pointer-coarse:h-11'>
-      <SentenceBone>{children}</SentenceBone>
-    </span>
-  );
-}
