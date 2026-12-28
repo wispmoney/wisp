@@ -36,7 +36,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
-- What scrolls fades at each edge where more follows, clear of pinned parts. From 1000 px the page itself doesn't: the window's edge suffices.
+- What scrolls fades at edges where more follows, clear of pinned parts. From 1000 px the page doesn't, nor on phones at the window's edge.
 - A phone title's controls share its line or drop together.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Loading, missing, empty and failed states take its room.
