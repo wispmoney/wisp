@@ -1,13 +1,13 @@
 import {type Locator, type Page, expect} from '@playwright/test';
 
-import {addDataPage} from './add-data-page';
+import {addDataPage, openStatementStep} from './add-data-page';
 import {sidebar} from './sidebar';
 
 type DroppedFile = {name: string; content: string | number[]};
 
 export function statementImport(page: Page) {
   const addData = addDataPage(page);
-  const {root: sheet, importStatements, goesOn} = addData;
+  const {root: sheet, goesOn} = addData;
   const importButton = sheet.getByRole('button', {
     name: /^Import ([\d,]+ transactions?|this file|these files)$/,
   });
@@ -49,8 +49,7 @@ export function statementImport(page: Page) {
       return {rows, groups: rows.getByRole('listitem').filter({has: page.getByRole('list')})};
     },
     async open() {
-      await sidebar(page).addData.click();
-      await importStatements.click();
+      await openStatementStep(page);
       await sheet.getByRole('option', {name: 'Another bank'}).click();
       await sheet.getByRole('heading', {name: 'Get your file from your bank'}).waitFor();
     },
