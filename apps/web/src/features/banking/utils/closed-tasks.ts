@@ -29,16 +29,23 @@ export function isTaskClosed(open: OpenTask, closedTasks: readonly ClosedTask[],
   return closed !== undefined && !showsAgain(open, closed, now);
 }
 
+const timeOf = (instant: string | null) => (instant === null ? null : Date.parse(instant));
+
 function showsAgain(open: OpenTask, closed: ClosedTask, now: number): boolean {
   const restedMs = now - Date.parse(closed.closedAt);
   if (open.kind === 'bankAccess' && closed.kind === 'bankAccess')
-    return open.status !== closed.status || open.until !== closed.until;
+    return open.status !== closed.status || timeOf(open.until) !== timeOf(closed.until);
   if (open.kind === 'syncFailing' && closed.kind === 'syncFailing')
-    return open.lastSuccessfulSyncAt !== closed.lastSuccessfulSyncAt && restedMs >= SYNC_REST_MS;
+    return (
+      timeOf(open.lastSuccessfulSyncAt) !== timeOf(closed.lastSuccessfulSyncAt) &&
+      restedMs >= SYNC_REST_MS
+    );
   if (open.kind === 'statement' && closed.kind === 'statement')
     return (open.coveredThrough ?? '') > (closed.coveredThrough ?? '');
   if (open.kind === 'uncategorized' && closed.kind === 'uncategorized')
-    return open.newestAt > closed.newestAt && restedMs >= SUGGESTION_REST_MS;
+    return (
+      Date.parse(open.newestAt) > Date.parse(closed.newestAt) && restedMs >= SUGGESTION_REST_MS
+    );
   if (open.kind === 'waiting' && closed.kind === 'waiting')
     return open.until > closed.last && restedMs >= SUGGESTION_REST_MS;
   return false;

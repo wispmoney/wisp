@@ -65,16 +65,17 @@ export class ClosedTaskService {
 		if (bankConnectionId)
 			await findOwnedConnection(this.dataSource.getRepository(BankConnection), accountId, bankConnectionId);
 		if (bankAccountId) await this.assertOwnedBankAccount(accountId, bankAccountId);
-		const row = {...stored, accountId, subjectId: bankConnectionId ?? bankAccountId ?? accountId};
+		const key = {accountId, kind: stored.kind, subjectId: bankConnectionId ?? bankAccountId ?? accountId};
 		try {
-			await transactionWithDeadlockRetry(this.dataSource, (manager) =>
-				manager.upsert(StoredClosedTask, row, ['accountId', 'kind', 'subjectId']),
-			);
+			const saved = await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
+				await manager.upsert(StoredClosedTask, {...stored, ...key}, ['accountId', 'kind', 'subjectId']);
+				return manager.findOneByOrFail(StoredClosedTask, key);
+			});
+			return toClosedTask(saved);
 		} catch (error) {
 			if (!isForeignKeyViolation(error)) throw error;
 			throw bankAccountId ? bankAccountNotFound() : connectionNotFound();
 		}
-		return toClosedTask(stored);
 	}
 
 	private async assertOwnedBankAccount(accountId: Account['id'], id: BankAccount['id']): Promise<void> {
