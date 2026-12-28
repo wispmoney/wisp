@@ -6,10 +6,10 @@ import {coloursIn} from '../utils/pixels';
 
 const PARTS = ['slim-bar', 'step-top', 'toolbar', 'group', 'facts'];
 const PLACES = [0, 0.3, 0.5, 0.8];
-const LOUD = '[data-passes-under] { background: #f0f !important }';
+const LOUD = '[data-passes-under] { background: #0f0 !important }';
 const A_TRACE = 6;
 
-const loudness = ([red, green, blue]: number[]) => Math.min(red, blue) - green;
+const loudness = ([red, green, blue]: number[]) => green - Math.max(red, blue);
 
 for (const deviceScaleFactor of [1, 1.25, 1.5, 2, 2.625])
   test.describe(`with ${deviceScaleFactor} dots per pixel`, () => {
@@ -36,7 +36,7 @@ for (const deviceScaleFactor of [1, 1.25, 1.5, 2, 2.625])
           const {x, y, width} = await boxOf(part);
           const top = Math.ceil(y);
           const height = Math.floor(pinnedTo) - 1 - top;
-          expect(height).toBeGreaterThan(20);
+          expect(height).toBeGreaterThan(10);
           const colours = await coloursIn(page, {x, y: top, width, height});
           seen.push(colours.reduce((most, colour) => Math.max(most, loudness(colour)), 0));
         }

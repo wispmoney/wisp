@@ -8,15 +8,28 @@ import {PropertyGroup} from '@/components/core/property-row';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {StickyHeading} from '@/components/shared/scrolling-group';
 import {SlimBar} from '@/features/transactions/components/categorize/step-header';
+import {cn} from '@/utils/cn';
 
 import {Chapter, Specimen, Specimens} from './parts';
 
 const PassesUnder = () => <div data-passes-under className='-mx-1.5 h-160 bg-negative' />;
 
-function Scroller({name, children}: {name: string; children: ReactNode}) {
+function Scroller({
+  name,
+  inLayer = false,
+  children,
+}: {
+  name: string;
+  inLayer?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div data-sample={`pinned-${name}`} className='h-64'>
-      <ScrollArea label={name} className='-mx-3 under-lid h-64' viewportClassName='px-3 lid-room'>
+      <ScrollArea
+        label={name}
+        className={cn('-mx-3 h-64', inLayer && 'under-lid')}
+        viewportClassName={cn('px-3', inLayer && 'lid-room')}
+      >
         {children}
       </ScrollArea>
     </div>
@@ -49,7 +62,7 @@ export function PinnedParts() {
     <Chapter id='pinned-parts' title='Pinned while the rest scrolls'>
       <Specimens>
         <Specimen state='Search under the slim bar'>
-          <Scroller name='slim-bar'>
+          <Scroller inLayer name='slim-bar'>
             <div className={BELOW_SLIM_BAR}>
               <SlimBar shown title='Example Shop' amount='−€11.71' incoming={false} reason={null} />
               <PassesUnder />
@@ -60,7 +73,7 @@ export function PinnedParts() {
         </Specimen>
         <Specimen state='Search under the top of a step'>
           <Scroller name='step-top'>
-            <div className='step-top'>Step 3 of 4</div>
+            <header className='pinned-paper step-top'>Step 3 of 4</header>
             <div className={BELOW_STEP_TOP}>
               <PinnedSearch />
               <PassesUnder />
