@@ -197,8 +197,18 @@ test('the total shows what was received in a period without spending', () => {
   expect(periodTotal(merchant(), period({spent: null, received: null})).text).toBe('—');
 });
 
-test('a merchant that only pays has one row of bars', () => {
-  const pays = merchant({paymentCount: 0, received: '30.00'});
-  expect(periodSeries(pays).map(({label}) => label)).toEqual(['Received']);
-  expect(periodSeries(merchant({received: '30.00'}))).toHaveLength(2);
+test('bars take the category colour, except beside money received', () => {
+  const groceries = {mainCategory: 'GROCERIES'} as const;
+  expect(periodSeries(merchant(groceries))).toEqual([
+    {label: 'Spent', tone: 'out', colour: 'var(--color-category-groceries)'},
+  ]);
+  for (const mainCategory of [null, 'NEEDS_REVIEW'] as const)
+    expect(periodSeries(merchant({mainCategory}))[0].colour).toBeUndefined();
+  expect(periodSeries(merchant({...groceries, received: '30.00'}))).toEqual([
+    {label: 'Spent', tone: 'out'},
+    {label: 'Received', tone: 'in'},
+  ]);
+  expect(periodSeries(merchant({...groceries, paymentCount: 0, received: '30.00'}))).toEqual([
+    {label: 'Received', tone: 'in'},
+  ]);
 });

@@ -2,6 +2,7 @@ import {useId} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {ChartPin} from './chart-pin';
 import {GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {type LabelledPoint, PointLabels} from './point-labels';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
@@ -253,16 +254,15 @@ function Marker({
           />
         )}
       </span>
-      <span
-        data-chart-pin=''
-        className='absolute flex min-h-pin -translate-x-1/2 -translate-y-[calc(100%+var(--spacing-pin-lift))] items-center rounded-pin border border-rule bg-paper px-2.25 py-1 text-pin whitespace-nowrap text-ink shadow-pin'
+      <ChartPin
+        className='-translate-y-[calc(100%+var(--spacing-pin-lift))]'
         style={{
           left: `clamp(var(--spacing-pin-edge), ${left}, 100% - var(--spacing-pin-edge))`,
           top,
         }}
       >
         {point.label}
-      </span>
+      </ChartPin>
     </div>
   );
 }
