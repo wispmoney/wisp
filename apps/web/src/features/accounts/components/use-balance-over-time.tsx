@@ -20,8 +20,8 @@ import {type BalanceLineDay, accountBalanceLine, totalBalanceLine} from '../util
 import {type BalanceRange, trendWindow} from '../utils/balance-range';
 
 const RANGES = [
-  {value: '3m', label: '3M', spokenLabel: '3 months'},
-  {value: '1y', label: '1Y', spokenLabel: '1 year'},
+  {value: '3m', label: '3M', spokenLabel: '3M, 3 months'},
+  {value: '1y', label: '1Y', spokenLabel: '1Y, 1 year'},
   {value: 'all', label: 'All', spokenLabel: 'All time'},
 ] satisfies {value: BalanceRange; label: string; spokenLabel: string}[];
 

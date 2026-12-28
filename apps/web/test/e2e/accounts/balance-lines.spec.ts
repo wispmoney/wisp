@@ -389,6 +389,7 @@ for (const width of [390, 1440])
       [`/accounts?accountId=${imported[0].id}`, accounts.panel],
     ] as const) {
       await page.goto(address);
+      await animationsSettled(accounts.balanceLine(part));
       await accounts.balanceRange(part).getByRole('tab', {name: '3 months'}).click();
       await expect(accounts.balanceLine(part)).toHaveAccessibleName(/ at the end of each day$/);
       await animationsSettled(accounts.balanceLine(part));
