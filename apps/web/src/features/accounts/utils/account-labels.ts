@@ -2,7 +2,6 @@ import {type BankAccount, type BankConnection, bankNameKey} from '@wisp/contract
 
 import {accountSubline, besideName} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {cn} from '@/utils/cn';
 
 export function connectionName(connection: BankConnection) {
   return isFileConnection(connection) ? 'Imported files' : connection.aspspName;
@@ -10,13 +9,6 @@ export function connectionName(connection: BankConnection) {
 
 export function accountDetail(account: BankAccount, name: string) {
   return accountSubline(account, name) || besideName(name, [account.currency]);
-}
-
-export function headlineFigure(text: string) {
-  return cn(
-    'numeric font-semibold tracking-tight whitespace-nowrap',
-    text.length > 12 ? 'text-2xl' : 'text-3xl',
-  );
 }
 
 export function ownerBanks(connections: BankConnection[]) {

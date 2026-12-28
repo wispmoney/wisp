@@ -225,3 +225,12 @@ export const listedAccounts = (
       detail: kind === 'no-data' ? undefined : last,
     };
   });
+
+export function heldBackNote(notes: ScopeNotes, names: Names, today: string) {
+  if (!canLeaveOut(notes)) return undefined;
+  const accounts = notes.behind.map((bankAccountId) => ({
+    bankAccountId,
+    coveredThrough: notes.through,
+  }));
+  return missingDataWords({kind: 'behind', accounts, behind: []}, names, today).title;
+}

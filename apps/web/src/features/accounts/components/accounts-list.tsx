@@ -44,10 +44,11 @@ import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {accountDetail} from '../utils/account-labels';
-import type {BalanceRange} from '../utils/balance-range';
 import {TotalSection} from './account-charts';
 import {JoinReviewLine} from './account-join-dialog';
 import {BankLine, BankLineButton} from './bank-line';
+
+type LineOfTotal = Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange' | 'pickedDay'>;
 
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 const ATTENTION_ID = 'accounts-attention';
@@ -122,8 +123,8 @@ export function AccountsList({
   onImport,
   candidates,
   onReview,
-  range,
-  onRange,
+  awaitsCoverage,
+  line,
   totalRef,
 }: {
   connections: BankConnection[];
@@ -142,9 +143,9 @@ export function AccountsList({
   onImport?: (event: MouseEvent<HTMLElement>) => void;
   candidates: BankAccountJoinCandidate[];
   onReview: (connectionId: string) => void;
-  range: BalanceRange;
-  onRange: (range: BalanceRange) => void;
-  totalRef?: Ref<HTMLParagraphElement>;
+  awaitsCoverage: boolean;
+  line: LineOfTotal;
+  totalRef?: Ref<HTMLDivElement>;
 }) {
   const [showHidden, setShowHidden] = useState(false);
   const artwork = useBankArtwork(
@@ -159,9 +160,9 @@ export function AccountsList({
     return (
       <AccountsFrame
         waitsForMessage={waitsForMessage}
+        connections={undefined}
         total={undefined}
-        range={range}
-        onRange={onRange}
+        {...line}
       >
         <AccountsSkeleton />
       </AccountsFrame>
@@ -182,14 +183,22 @@ export function AccountsList({
     (group) => group.connection && connectionProblem(group.connection, now, bankSync),
   );
 
+  const frame = {
+    sweeps: recalculating,
+    connections,
+    total: recalculating ? (total ?? undefined) : total,
+    figureRef: totalRef,
+    ...line,
+  };
+  if (awaitsCoverage)
+    return (
+      <AccountsFrame {...frame}>
+        <AccountsSkeleton />
+      </AccountsFrame>
+    );
+
   return (
-    <AccountsFrame
-      sweeps={recalculating}
-      total={recalculating ? (total ?? undefined) : total}
-      range={range}
-      onRange={onRange}
-      figureRef={totalRef}
-    >
+    <AccountsFrame {...frame}>
       {failure && <div className='mt-6'>{failure}</div>}
       {asksToReconnect && (
         <Alert className='mt-6' data-testid='accounts-reconnect-all'>
@@ -485,11 +494,9 @@ function AccountsFrame({
   );
 }
 
-export function AccountsBones(
-  chosen: Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange'>,
-) {
+export function AccountsBones(line: LineOfTotal) {
   return (
-    <AccountsFrame total={undefined} {...chosen}>
+    <AccountsFrame connections={undefined} total={undefined} {...line}>
       <AccountsSkeleton />
     </AccountsFrame>
   );

@@ -13,12 +13,11 @@ import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
+  ROOM_CENTS,
   type SpendingDays,
-  comparedCents,
   comparedPace,
   isNotableAgainst,
   newAccountsOf,
-  ninesOver,
   spendingDays,
 } from '../utils/spending-days';
 import {type Uncompared, uncomparedIn} from '../utils/uncompared';
@@ -60,7 +59,6 @@ export function DeltaRoom({
     ...startedAccounts,
     ...room.flatMap((of) => newAccountsOf(of, against.value)),
   ]);
-  const nines = ninesOver(comparedCents(room));
   const {value} = against;
   const counted = useMemo(
     () =>
@@ -81,8 +79,8 @@ export function DeltaRoom({
   const ofPeriod = roomNamed(against.name, against.title);
   const ofRange = roomNamed(LONGEST_RANGE_IN_A_YEAR);
   const widest = [
-    ...[upTo(nines), tooLittle, ...counted].map((one) => ({...one, against: ofPeriod})),
-    ...[upTo(ninesOver([])), tooLittle].map((one) => ({...one, against: ofRange})),
+    ...[upTo(ROOM_CENTS), tooLittle, ...counted].map((one) => ({...one, against: ofPeriod})),
+    ...[upTo(ROOM_CENTS), tooLittle].map((one) => ({...one, against: ofRange})),
   ];
   return (
     <HoldRoom

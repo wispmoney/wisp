@@ -114,6 +114,15 @@ export class Account {
 	@Column({type: 'date', nullable: true})
 	inactivitySecondWarningOn: string | null;
 
+	@Column({type: 'timestamptz', nullable: true})
+	setupDoneAt: Date | null;
+
+	@Column({type: 'varchar', length: 64, nullable: true})
+	statementBankId: string | null;
+
+	@Column({type: 'timestamptz', nullable: true})
+	addDataReminderAt: Date | null;
+
 	@CreateDateColumn({type: 'timestamp'})
 	@Expose()
 	createdAt: Date;

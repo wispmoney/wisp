@@ -23,13 +23,27 @@ const POINTS = [
   ],
 ] as const;
 
-export function YourData({children}: {children: (button: ReactNode) => ReactNode}) {
+export function YourData({
+  onOpen,
+  children,
+}: {
+  onOpen: () => void;
+  children: (button: ReactNode) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   return (
     <>
       {children(
-        <Button ref={opener} variant='text' tone='quiet' onClick={() => setOpen(true)}>
+        <Button
+          ref={opener}
+          variant='text'
+          tone='quiet'
+          onClick={() => {
+            onOpen();
+            setOpen(true);
+          }}
+        >
           {TITLE}
         </Button>,
       )}

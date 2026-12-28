@@ -3,6 +3,7 @@ import {describe, expect, test} from 'vitest';
 import {
   type NoteLine,
   type ScopeNotes,
+  heldBackNote,
   listedAccounts,
   listedNewAccounts,
   missingDataWords,
@@ -149,4 +150,16 @@ describe('the note on accounts that joined later', () => {
       {id: 'Card', name: 'Card', detail: 'Counts from 10 Dec 2025'},
     ]);
   });
+});
+
+const HELD: ScopeNotes = {...NONE, behind: ['Savings']};
+
+test.each<[string, Partial<ScopeNotes>, string | undefined]>([
+  ['one account', {}, 'Savings has no data after 2 Nov'],
+  ['a day in an earlier year', {through: '2025-11-02'}, 'Savings has no data after 2 Nov 2025'],
+  ['two accounts', {behind: ['Savings', 'Card']}, '2 accounts have no data after 2 Nov'],
+  ['none', {behind: []}, undefined],
+  ['every account equally', {others: []}, undefined],
+])('names what holds a total back: %s', (_name, notes, words) => {
+  expect(heldBackNote({...HELD, ...notes}, same, TODAY)).toBe(words);
 });

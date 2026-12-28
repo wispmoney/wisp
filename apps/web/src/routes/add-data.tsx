@@ -1,4 +1,4 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, redirect} from '@tanstack/react-router';
 
 import {addDataSearchSchema} from '@/features/add-data/utils/add-data-address';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
@@ -8,7 +8,9 @@ export const Route = createFileRoute('/add-data')({
   head: pageHead('Add data'),
   component: () => null,
   validateSearch: addDataSearchSchema,
-  beforeLoad: ({context, location}) => {
+  beforeLoad: ({context, location, search}) => {
+    if (!context.isAuthenticated && search.step === 'file')
+      throw redirect({to: '/login', search: {redirect: location.href}});
     handleAuthenticatedRedirect(context, location);
   },
 });

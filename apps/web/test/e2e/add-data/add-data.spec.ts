@@ -37,6 +37,7 @@ import {
 import {importStatements, statementFile} from '../../utils/statement-files';
 import {watchSteps} from '../../utils/steps';
 import {toasts} from '../../utils/toasts';
+import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -657,6 +658,29 @@ test.describe('The import address', () => {
     await addData.root.getByRole('button', {name: 'Home', exact: true}).click();
     await expect(page).toHaveURL('/');
     await expect(home(page).emptyStateTitle).toBeVisible();
+  });
+
+  test("logged out, the address of a bank's file step asks to log in, for a code too, then opens that step", async ({
+    page,
+    request,
+  }) => {
+    const account = await createVerifiedAccount(request);
+    const address = '/add-data?step=file&bank=rabobank';
+    const fileStep = addDataPage(page).heading('Get your file from Rabobank');
+    const {submitWith, codeHeading, code, submit} = loginForm(page);
+    await page.goto(address);
+    await submitWith(account.email, account.password);
+    await expect(fileStep).toBeVisible();
+
+    const secret = await turnOnThroughApi(page.request, account.password);
+    await page.context().clearCookies();
+    await page.goto('about:blank');
+    await page.goto(address);
+    await submitWith(account.email, account.password);
+    await expect(codeHeading).toBeVisible();
+    await code.fill(authenticatorCode(secret, 1));
+    await submit.click();
+    await expect(fileStep).toBeVisible();
   });
 
   test('shows Home alone when importing is switched off', async ({
