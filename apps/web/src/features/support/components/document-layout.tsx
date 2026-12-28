@@ -70,7 +70,8 @@ export function DocumentLayout({
         </header>
 
         <div className='mt-4 wide:mt-8 wide:grid wide:grid-cols-[minmax(--spacing(52),1fr)_minmax(0,--spacing(170))_minmax(0,1fr)] wide:gap-columns'>
-          <div className='max-wide:hidden'>
+          {/* Browsers: round the end of a scroll to a whole pixel, so a column as high as the window needs one to spare. */}
+          <div className='-mb-px max-wide:hidden'>
             <nav
               ref={pinsWhereItStarts}
               aria-label={CONTENTS}
