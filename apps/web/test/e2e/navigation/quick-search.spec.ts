@@ -54,6 +54,7 @@ function quickSearch(page: Page) {
 async function openWithSlash(page: Page) {
   const search = quickSearch(page);
   await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  await expect(search.layer).toHaveCount(0);
   await page.keyboard.press('/');
   await expect(search.field).toBeFocused();
   return search;
@@ -94,6 +95,11 @@ test.describe('quick search', () => {
 
     await page.keyboard.press('/');
     await expect(field).toHaveValue('');
+    await field.fill('housing');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('/');
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
   });
 
   test('finds a merchant and a page, each opened with the arrow keys and Enter', async ({page}) => {

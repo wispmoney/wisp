@@ -3,7 +3,7 @@ import {type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState} fr
 
 import {notice} from '@/components/core/notice';
 import {QuickSearchContext} from '@/features/quick-search/use-quick-search';
-import {opensWithSlash} from '@/features/quick-search/utils/opens-with-slash';
+import {isInClosingLayer, opensWithSlash} from '@/features/quick-search/utils/opens-with-slash';
 
 const loadPanel = () => import('./quick-search');
 
@@ -54,7 +54,9 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
     if (asked?.open || !opensWithSlash(event)) return;
     event.preventDefault();
     const {target} = event;
-    actions.open(target instanceof HTMLElement && target !== document.body ? target : null);
+    const isOpener =
+      target instanceof HTMLElement && target !== document.body && !isInClosingLayer(target);
+    actions.open(isOpener ? target : null);
   });
   useEffect(() => {
     const press = (event: KeyboardEvent) => pressKey(event);
