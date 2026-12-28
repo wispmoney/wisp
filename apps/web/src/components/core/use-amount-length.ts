@@ -3,10 +3,17 @@ import {type RefObject, useState} from 'react';
 import {useMeasured, widthOf} from './use-measured';
 
 const LENGTHS = {
-  wide: ['exact', 'rounded', 'whole', 'compact', 'bareCompact'],
-  compact: ['whole', 'bare', 'compact', 'bareCompact', 'bareShort', 'signShort', 'bareThousands'],
+  wide: ['exact', 'wholeOrAbout', 'whole', 'shortFrom10k', 'shortFrom10kNoCurrency'],
+  compact: [
+    'whole',
+    'wholeNoCurrency',
+    'shortFrom10k',
+    'shortFrom10kNoCurrency',
+    'shortestFrom10kNoCurrency',
+    'shortFrom1k',
+    'shortFrom1kNoCurrency',
+  ],
 } as const;
-const WITHOUT_CURRENCY: readonly string[] = ['bare', 'bareCompact', 'bareShort', 'bareThousands'];
 const LEAST_REM_FOR_AMOUNTS = 2.2;
 const SIDE_ROOM = {wide: 4, compact: 2} as const;
 
@@ -23,7 +30,7 @@ export function useAmountLength(
 ) {
   const needsCurrency = amounts.some((amount) => amount.needsCurrency);
   const lengths = LENGTHS[look].filter(
-    (length) => !needsCurrency || !WITHOUT_CURRENCY.includes(length),
+    (length) => !needsCurrency || !length.endsWith('NoCurrency'),
   );
   const ruler = lengths.map((length) => ({
     length,

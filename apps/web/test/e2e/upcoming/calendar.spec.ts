@@ -69,6 +69,12 @@ const HEATING = bill(43, 'Example Heating', '2026-10-30', {
   amountKind: 'VARIABLE',
 });
 
+const ABROAD = bill(44, 'Example Hosting', '2026-10-05', {
+  amount: null,
+  currency: 'USD',
+  typicalAmount: '1482.40',
+});
+
 const amountsOn = (page: Page, day: string) =>
   calendarDay(page, day)
     .locator('[data-amount]')
@@ -98,8 +104,9 @@ for (const {width, text, small, large} of [
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await mockRecurringPage(page, recurringLists([PHONE, HEATING], [BENEFITS]));
+    await mockRecurringPage(page, recurringLists([PHONE, HEATING, ABROAD], [BENEFITS]));
     await page.goto('/upcoming');
+    await expect(section(page, 'Late')).toContainText('US$1,482.40');
     await text(page, async () => {
       await expect(calendarDay(page, '2026-11-05')).toHaveAccessibleName(
         'Thursday 5 November, 1 income payment, +€85.00',

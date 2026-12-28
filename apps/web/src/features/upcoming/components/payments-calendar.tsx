@@ -5,8 +5,8 @@ import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calend
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 
-import {dayAmount} from '../utils/day-amount';
-import {KINDS, type Schedule, groupBy, shownItems} from '../utils/schedule';
+import {dayAmount} from '../utils/amount-texts';
+import {type Schedule, byKind, groupBy, shownItems} from '../utils/schedule';
 import {spokenPayments} from '../utils/words';
 
 function dayOf(
@@ -14,12 +14,8 @@ function dayOf(
   direction: RecurringSeriesDirection,
   currency: string | null,
 ): PaymentDay {
-  const kinds = KINDS.map((kind) => ({
-    kind,
-    own: items.filter(({series}) => series.direction === kind),
-  })).filter(({own}) => own.length > 0);
   return {
-    kinds: kinds.map(({kind, own}) => ({
+    kinds: byKind(items).map(({kind, own}) => ({
       marks: own.map(({id, series}) => <SeriesMark key={id} series={series} size='cell' />),
       amount: dayAmount(own, kind, currency),
       incoming: kind === 'INCOME',

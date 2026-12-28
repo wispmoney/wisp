@@ -1,6 +1,7 @@
 import {beforeEach, expect, test, vi} from 'vitest';
 
 import {
+  mayHavePayments,
   rememberPaymentDays,
   rememberedPaymentDays,
 } from '../../src/features/upcoming/utils/payment-days';
@@ -20,6 +21,7 @@ beforeEach(() => {
 const DAYS = {
   late: ['2026-09-28', '2026-10-13'],
   due: ['2026-09-28', '2026-10-13', '2026-10-15', '2026-11-13', '2026-11-28'],
+  knownTo: '2026-11-30',
 };
 
 test('the payment days of the last visit are known at the next one, also those that came into the 30 days since', () => {
@@ -36,6 +38,18 @@ test('a visit too old to know the whole 30 days, or one after today, says nothin
 });
 
 test('a visit without any payment day is known too', () => {
-  rememberPaymentDays({late: [], due: []}, '2026-10-15');
-  expect(rememberedPaymentDays('2026-10-16')).toEqual({late: [], due: []});
+  const none = {late: [], due: [], knownTo: '2026-11-30'};
+  rememberPaymentDays(none, '2026-10-15');
+  expect(rememberedPaymentDays('2026-10-16')).toEqual(none);
+});
+
+test('days after the last one a visit could know may have payments', () => {
+  rememberPaymentDays(DAYS, '2026-10-28');
+  const {due, ...known} = rememberedPaymentDays('2026-11-02')!;
+  expect(mayHavePayments({due, ...known}, '2026-11-01')).toEqual(due);
+  expect(mayHavePayments({due, ...known}, '2026-11-03')).toEqual([
+    ...due,
+    '2026-12-01',
+    '2026-12-02',
+  ]);
 });

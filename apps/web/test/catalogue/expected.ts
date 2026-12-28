@@ -2678,6 +2678,16 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {
+      sample: 'payment-calendar-income-chosen',
+      part: '[data-day="2026-06-25"]',
+      ...paint('backgroundColor', ACTION),
+    },
+    {
+      sample: 'payment-calendar-income-chosen',
+      part: '[data-day="2026-06-25"] [data-amount="income"]',
+      ...paint('color', PAPER),
+    },
+    {
       sample: 'payment-calendar-low',
       part: '[data-day="2026-06-18"]',
       both: {height: 28.4},

@@ -625,7 +625,7 @@ for (const width of [320, 390, 1280]) {
       const small = hits.filter(
         (hit) =>
           !hit.shrunkByPress &&
-          (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 43.99),
+          (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 44),
       );
       expect(small.map((hit) => hit.name)).toEqual([]);
       expect(

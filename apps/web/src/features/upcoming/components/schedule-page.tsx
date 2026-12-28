@@ -17,7 +17,8 @@ import {roomToStay} from '@/utils/page-scroller';
 
 import {useCalendarRows} from '../hooks/use-calendar-rows';
 import type {RecurringSearch} from '../types/recurring-search';
-import {type KindSchedule, type Schedule, itemsOn, windowOf} from '../utils/schedule';
+import {type KindSchedule, type Schedule, itemsOn} from '../utils/schedule';
+import {windowOf} from '../utils/window';
 import {dayName, spokenPayments} from '../utils/words';
 import {ListBones, PaymentList} from './payment-list';
 import {PaymentsCalendar} from './payments-calendar';
@@ -54,6 +55,11 @@ export type SchedulePageProps = {
 };
 
 type Lit = {date: string; id?: string};
+type LitBy = 'pointer' | 'focus';
+type Lights = {last: LitBy} & Partial<Record<LitBy, Lit>>;
+
+const litBy = ({last, pointer, focus}: Lights) =>
+  last === 'pointer' ? (pointer ?? focus) : (focus ?? pointer);
 
 const alertOf = ({late, paidSince}: KindSchedule) =>
   [
@@ -102,19 +108,17 @@ export function SchedulePage({
   const {to} = windowOf(today);
   const day =
     schedule && search.day && itemsOn(schedule, search.day).length > 0 ? search.day : undefined;
-  const [pointed, setPointed] = useState<Lit>();
-  const [focused, setFocused] = useState<Lit>();
-  const lit = pointed ?? focused;
-  const light = (by: 'pointer' | 'focus', next: Lit | undefined) =>
-    (by === 'pointer' ? setPointed : setFocused)(next);
+  const [lights, setLights] = useState<Lights>({last: 'pointer'});
+  const lit = litBy(lights);
+  const light = (by: LitBy, next: Lit | undefined) =>
+    setLights(({last, ...others}) => ({...others, last: next ? by : last, [by]: next}));
   const calendarRows = useCalendarRows(schedule, today);
 
   const list = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const show = (next: Pick<RecurringSearch, 'kind' | 'day'>) => {
     setRoom(roomToStay(list.current));
-    setPointed(undefined);
-    setFocused(undefined);
+    setLights(({focus}) => ({last: 'focus', focus: focus?.id ? undefined : focus}));
     onShow(next);
   };
   const calendar = useRef<HTMLDivElement>(null);

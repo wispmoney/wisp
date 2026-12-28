@@ -1,7 +1,7 @@
+import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {Dumbbell, House, ShoppingBasket, Tv, Zap} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
-import type {DayAmount} from '@/components/core/day-amount';
 import {DayGrid} from '@/components/core/day-grid';
 import {LogoMark, Mark} from '@/components/core/mark';
 import {
@@ -9,7 +9,10 @@ import {
   PaymentCalendar,
   type PaymentDay,
 } from '@/components/core/payment-calendar';
-import {formatCompactMoney, formatMoney, formatWholeMoney} from '@/utils/money';
+import type {DayAmount} from '@/components/core/use-amount-length';
+import {formatEstimate, signed} from '@/features/banking/utils/recurring-format';
+import {amountTexts} from '@/features/upcoming/utils/amount-texts';
+import {formatMoney} from '@/utils/money';
 
 import {Chapter, ForcedWithin, Specimen} from './parts';
 import {type SampleLogo, sampleLogoUrl} from './sample-logos';
@@ -20,25 +23,16 @@ const FROM = '2026-06-16';
 const TODAY = '2026-06-18';
 const TO = '2026-07-17';
 
-function amountOf(value: number, sign = '', estimated = false): DayAmount {
-  const whole = `${sign}${formatWholeMoney(value, 'EUR')}`;
-  const bare = `${sign}${formatWholeMoney(value, null)}`;
-  const short = (currency: string | null, digits: number) =>
-    `${sign}${formatCompactMoney(value, currency, digits)}`;
-  const about = `about ${whole}`;
-  return {
-    texts: {
-      exact: estimated ? about : `${sign}${formatMoney(value, 'EUR')}`,
-      rounded: estimated ? about : whole,
-      whole,
-      bare,
-      compact: value < 10_000 ? whole : short('EUR', 1),
-      signShort: value < 1000 ? whole : short('EUR', 1),
-      bareCompact: value < 10_000 ? bare : short(null, 1),
-      bareShort: value < 10_000 ? bare : short(null, 0),
-      bareThousands: value < 1000 ? bare : short(null, 1),
-    },
-  };
+function amountOf(
+  value: number,
+  direction: RecurringSeriesDirection = 'EXPENSE',
+  isEstimate = false,
+): DayAmount {
+  const exact = signed(
+    {direction},
+    isEstimate ? formatEstimate(value, 'EUR') : formatMoney(value, 'EUR'),
+  );
+  return {texts: amountTexts(value, 'EUR', {direction, exact, isEstimate})};
 }
 
 const iconMarks = (count: number) =>
@@ -92,18 +86,18 @@ const WITH_LOGOS = new Map([
 
 const WITH_INCOME = new Map([
   ['2026-06-22', due(1, 139.45)],
-  ['2026-06-23', dayWith([bills(iconMarks(1), amountOf(120, '', true))])],
-  ['2026-06-24', dayWith([income(iconMarks(1), amountOf(268, '+'))])],
+  ['2026-06-23', dayWith([bills(iconMarks(1), amountOf(120, 'EXPENSE', true))])],
+  ['2026-06-24', dayWith([income(iconMarks(1), amountOf(268, 'INCOME'))])],
   [
     '2026-06-25',
     dayWith([
       bills(iconMarks(1), amountOf(139.45)),
-      income(logoMarks(['stripes']), amountOf(780.55, '+')),
+      income(logoMarks(['stripes']), amountOf(780.55, 'INCOME')),
     ]),
   ],
   [
     '2026-06-26',
-    dayWith([bills(iconMarks(4), amountOf(64)), income(iconMarks(1), amountOf(85, '+'))]),
+    dayWith([bills(iconMarks(4), amountOf(64)), income(iconMarks(1), amountOf(85, 'INCOME'))]),
   ],
 ]);
 const LARGE = new Map([
@@ -113,7 +107,7 @@ const LARGE = new Map([
 
 const RANGE = {label: 'Payment days', rows: {late: [FROM]}, to: TO, today: TODAY};
 const TWO_WEEKS = {...RANGE, to: '2026-06-28'};
-const LOW_ROWS = {late: [], due: ['2026-06-24']};
+const LOW_ROWS = {late: [], high: ['2026-06-24']};
 
 function Demo({
   sample,
@@ -249,6 +243,16 @@ export function CalendarParts() {
         <Specimen state='Bills and income, on their own days and together, while Bills is open'>
           <div data-sample='payment-calendar-income'>
             <PaymentCalendar {...TWO_WEEKS} payments={WITH_INCOME} onChoose={nothing} />
+          </div>
+        </Specimen>
+        <Specimen state='The chosen day has a bill and income'>
+          <div data-sample='payment-calendar-income-chosen'>
+            <PaymentCalendar
+              {...TWO_WEEKS}
+              payments={WITH_INCOME}
+              chosen='2026-06-25'
+              onChoose={nothing}
+            />
           </div>
         </Specimen>
         <Specimen state='An amount too long for its day shortens all of them'>
