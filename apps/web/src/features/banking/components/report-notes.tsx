@@ -1,25 +1,29 @@
 import type {LinkComponentProps} from '@tanstack/react-router';
-import type {ReportScope} from '@wisp/contracts';
 import {Clock3} from 'lucide-react';
-import {useRef, useState} from 'react';
+import {type ReactNode, useRef, useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Layer} from '@/components/core/layer';
+import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
-import {dayLabel} from '@/utils/day-labels';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {
-  type NoteLine,
+  type MissingDataLine,
   type ScopeNotes,
-  missingDaysNote,
-  newAccountNote,
+  listedAccounts,
+  missingDataWords,
   noteLines,
 } from '../utils/scope-notes';
 
 const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
-const LINE = 'min-h-control content-center font-text text-control text-ink-quiet';
+const LINE_IDS = {
+  behind: 'held-back',
+  'out-of-date': 'out-of-date',
+  'no-data': 'no-data-yet',
+  mixed: 'no-recent-data',
+} as const;
 
 type NotesProps = {
   notes: ScopeNotes;
@@ -29,80 +33,112 @@ type NotesProps = {
   onShowAll: () => void;
 };
 
-function Notes({notes, names, onLeaveOut, showAll, onShowAll, live}: NotesProps & {live: boolean}) {
-  const {through, behind, others} = notes;
-  const behindNames = behind.map(names).join(' and ');
-  const line = (note: NoteLine) => {
-    switch (note.kind) {
-      case 'chosen':
-        return (
-          <p
-            key='chosen'
-            data-testid={live ? 'scope-band' : undefined}
-            className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}
-          >
-            <span className='min-w-0 wrap-anywhere'>{note.accounts.map(names).join(', ')}</span>{' '}
-            <TextLink
-              {...showAll}
-              data-report-opener={live ? 'show-all' : undefined}
-              onClick={(event) => {
-                if (opensNewTab(event)) return;
-                event.preventDefault();
-                onShowAll();
-              }}
-            >
-              Show all accounts
-            </TextLink>
-          </p>
-        );
-      case 'behind':
-        return (
-          <p
-            key='behind'
-            data-testid={live ? 'held-back' : undefined}
-            className={cn(TEXT_ROW, 'min-h-control text-control text-negative')}
-          >
-            <span className='inline-flex min-w-0 items-center gap-1.5 wrap-anywhere'>
-              <Clock3 aria-hidden className='size-3.75 shrink-0 icon-stroke' />
-              {behindNames} {behind.length > 1 ? 'have' : 'has'} no data after{' '}
-              {through ? dayLabel(through) : 'this month started'}
-            </span>{' '}
-            <Button
-              variant='text'
-              data-report-opener={live ? 'leave-out' : undefined}
-              onClick={() => onLeaveOut(others)}
-            >
-              Leave out {behindNames}
-            </Button>
-          </p>
-        );
-      case 'out-of-date': {
-        const {bankAccountId, coveredThrough} = note.account;
-        return (
-          <p key={bankAccountId} data-testid={live ? 'out-of-date' : undefined} className={LINE}>
-            {coveredThrough
-              ? `${names(bankAccountId)} has no data after ${dayLabel(coveredThrough)}. Its transactions still count.`
-              : `${names(bankAccountId)} has no data yet.`}
-          </p>
-        );
-      }
-      case 'no-data':
-        return (
-          <NoDataLine key='no-data' names={[...note.accounts.map(names)].sort()} live={live} />
-        );
-    }
-  };
-  return noteLines(notes).map(line);
+type LiveProps = {live: boolean};
+
+function Notes({notes, live, ...rest}: NotesProps & LiveProps) {
+  return noteLines(notes).map((note) =>
+    note.kind === 'chosen' ? (
+      <ChosenLine key='chosen' accounts={note.accounts} live={live} {...rest} />
+    ) : (
+      <MissingLine key={note.kind} note={note} others={notes.others} live={live} {...rest} />
+    ),
+  );
 }
 
-function NoDataLine({names, live}: {names: string[]; live: boolean}) {
+function ChosenLine({
+  accounts,
+  names,
+  showAll,
+  onShowAll,
+  live,
+}: Pick<NotesProps, 'names' | 'showAll' | 'onShowAll'> & LiveProps & {accounts: string[]}) {
+  return (
+    <p
+      data-testid={live ? 'scope-band' : undefined}
+      className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}
+    >
+      <span className='min-w-0 wrap-anywhere'>{accounts.map(names).join(', ')}</span>{' '}
+      <TextLink
+        {...showAll}
+        data-report-opener={live ? 'show-all' : undefined}
+        onClick={(event) => {
+          if (opensNewTab(event)) return;
+          event.preventDefault();
+          onShowAll();
+        }}
+      >
+        Show all accounts
+      </TextLink>
+    </p>
+  );
+}
+
+function MissingLine({
+  note,
+  others,
+  names,
+  onLeaveOut,
+  live,
+}: Pick<NotesProps, 'names' | 'onLeaveOut'> &
+  LiveProps & {note: MissingDataLine; others: string[]}) {
+  const today = useLocalDate();
+  const {title, effect, leaveOut} = missingDataWords(note, names, today);
+  const words = effect === undefined ? title : `${title}.`;
+  return (
+    <p
+      data-testid={live ? LINE_IDS[note.kind] : undefined}
+      className={cn(
+        TEXT_ROW,
+        'min-h-control text-control',
+        leaveOut ? 'text-negative' : 'text-ink-quiet',
+      )}
+    >
+      <span className='inline-flex min-w-0 items-center gap-1.5 wrap-anywhere'>
+        {leaveOut && <Clock3 aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
+        <span className='min-w-0'>
+          {note.accounts.length > 1 ? (
+            <AccountsButton title={title} words={words} live={live}>
+              {listedAccounts(note, names, today).map(({id, name, last}) => (
+                <li key={id} className='wrap-anywhere'>
+                  {name}
+                  {last && <span className='block text-detail text-ink-quiet'>{last}</span>}
+                </li>
+              ))}
+            </AccountsButton>
+          ) : (
+            words
+          )}
+          {effect && ` ${effect}`}
+        </span>
+      </span>
+      {leaveOut && (
+        <>
+          {' '}
+          <Button
+            variant='text'
+            data-report-opener={live ? 'leave-out' : undefined}
+            onClick={() => onLeaveOut(others)}
+          >
+            {leaveOut}
+          </Button>
+        </>
+      )}
+    </p>
+  );
+}
+
+function AccountsButton({
+  title,
+  words,
+  live,
+  children,
+}: LiveProps & {title: string; words: string; children: ReactNode}) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const title = `${names.length} accounts have no data yet`;
   return (
-    <p data-testid={live ? 'no-data-yet' : undefined} className={LINE}>
+    <>
       <Button ref={button} variant='text' aria-haspopup='dialog' onClick={() => setOpen(true)}>
-        {title}.
+        {words}
       </Button>
       {live && (
         <Layer
@@ -111,16 +147,10 @@ function NoDataLine({names, live}: {names: string[]; live: boolean}) {
           onClose={() => setOpen(false)}
           opener={() => button.current}
         >
-          <ul className='flex flex-col gap-3 text-copy text-ink-soft'>
-            {names.map((name, index) => (
-              <li key={index} className='wrap-anywhere'>
-                {name}
-              </li>
-            ))}
-          </ul>
+          <ul className='flex flex-col gap-3 text-copy text-ink-soft'>{children}</ul>
         </Layer>
       )}
-    </p>
+    </>
   );
 }
 
@@ -137,26 +167,5 @@ export function ReportNotes({
     >
       {shown && <Notes notes={shown} live {...rest} />}
     </HoldRoom>
-  );
-}
-
-export function CoverageNotes({
-  missingDays,
-  newAccounts,
-  names,
-}: Pick<ReportScope, 'missingDays' | 'newAccounts'> & Pick<NotesProps, 'names'>) {
-  return (
-    <>
-      {missingDays.map((run) => (
-        <p key={`${run.bankAccountId}-${run.from}`} className={LINE}>
-          {missingDaysNote(run, names)}
-        </p>
-      ))}
-      {newAccounts.map((account) => (
-        <p key={account.bankAccountId} className={LINE}>
-          {newAccountNote(account, names)}
-        </p>
-      ))}
-    </>
   );
 }
