@@ -294,15 +294,25 @@ test.describe('on a touch phone', () => {
     return {scroller, rows, scrollTop: () => scroller.evaluate((element) => element.scrollTop)};
   }
 
-  test('a phone list fills the screen and scrolls behind the dock, which stays in place', async ({
+  test('a phone list fills the screen, scrolls behind the dock, which stays in place, and fades out under the day pinned at the top', async ({
     page,
     bankData,
   }) => {
     const {scroller, scrollTop} = await phoneTransactions(page, bankData);
     expect(await phoneFrame(page)).toEqual({top: STATE_LINE, below: 0});
     const dock = await dockPlace(page);
+    const fade = page.locator('main > [data-scroll-edge][data-on]');
+    await expect(fade).toHaveCount(0);
     await scroller.evaluate((element) => element.scrollTo(0, 300));
     await expect.poll(scrollTop).toBe(300);
+    await expect(fade).toHaveCount(1);
+    const pinned = await scroller.evaluate((element) =>
+      [...element.querySelectorAll('.pinned-paper')]
+        .map((bar) => bar.getBoundingClientRect())
+        .filter(({top}) => top <= element.getBoundingClientRect().top + 200)
+        .map(({bottom}) => bottom),
+    );
+    expect(pinned.map(Math.round)).toContain(Math.round((await boxOf(fade)).y));
     expect(await dockPlace(page)).toEqual(dock);
     expect(
       await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),

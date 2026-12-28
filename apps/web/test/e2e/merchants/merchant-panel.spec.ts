@@ -65,7 +65,9 @@ test('a later page of a merchant’s transactions that fails keeps the listed on
   await expect(all).toHaveText('All 25');
   const tryAgain = root.getByRole('button', {name: 'Try again'});
   await wheelTo(root, tryAgain, 600);
-  await expect(root.getByText(/^Too many requests/)).toBeVisible();
+  await expect(
+    root.getByText(/^Couldn't load more transactions\. Too many requests/),
+  ).toBeVisible();
   await expect(items).toHaveCount(10);
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 

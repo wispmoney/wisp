@@ -107,18 +107,14 @@ test('a year’s spending adds up its transactions, and a category’s page open
 
   await categoryPeriods(page).getByRole('tab', {name: '12 months'}).click();
   const {bars, region} = categorySpent(page);
-  const openMonth = region.getByRole('link', {name: /^Open in Trends/});
+  const openMonth = region.getByRole('link', {name: 'Open August', exact: true});
   await bars.focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(bars).toHaveAttribute('aria-valuetext', 'August 2026, so far, Spent €120.00');
   await openMonth.click();
-  await expect(page).toHaveURL('/trends?period=2026-08-01');
-  await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
-  await page.getByRole('button', {name: 'Previous month'}).click();
-  await expect(page).toHaveURL('/trends?period=2026-07-01');
-  await expect(shownPeriod(page, 'July 2026')).toBeVisible();
-  await page.goBack();
+  await expect(page).toHaveURL('/trends/categories/GROCERIES?period=2026-08-01');
+  await expect(categorySpent(page).amount).toHaveText('€120.00');
   await page.goBack();
   await expect(openMonth).toBeFocused();
   await page.goBack();

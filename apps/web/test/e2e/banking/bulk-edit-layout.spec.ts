@@ -155,7 +155,7 @@ for (const [name, at] of [
   ['the usual text', atUsualText],
   ['150% text', atLargeText],
 ] as const)
-  test(`in a window 300px high with ${name}, Review changes scrolls whole, with every row and button in reach`, async ({
+  test(`in a window 240px high with ${name}, Review changes scrolls whole, with every row and button in reach`, async ({
     page,
     bankData,
   }) => {
@@ -166,7 +166,7 @@ for (const [name, at] of [
     const bulk = bulkEditing(page);
     await bulk.start();
     for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
-    await page.setViewportSize({width: 1280, height: 300});
+    await page.setViewportSize({width: 1280, height: 240});
     await at(page, async () => {
       await bulk.category.click();
       await animationsSettled(bulk.sheet);

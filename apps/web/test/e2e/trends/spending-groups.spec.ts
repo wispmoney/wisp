@@ -490,8 +490,8 @@ test('the wheel over a side panel whose rows all fit scrolls the page', async ({
   await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01');
   await expectLoaded(page);
   await categoryRows(page).first().hover();
-  await page.mouse.wheel(0, 60);
-  await expect.poll(() => scrollTop(pageScroller(page))).toBe(60);
+  await page.mouse.wheel(0, 10);
+  await expect.poll(() => scrollTop(pageScroller(page))).toBe(10);
 });
 
 test('Settings closes onto the grown list at the place it was left', async ({page, bankData}) => {

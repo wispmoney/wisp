@@ -6,6 +6,7 @@ import {keepOpenForNotices} from '@/components/core/notice';
 import {Button} from '@/components/ui/button';
 import {useHeightAboveKeyboard} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
+import {guardsOpened} from '@/utils/double-press';
 
 const Drawer = (props: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
   <DrawerPrimitive.Root {...props} />
@@ -51,6 +52,7 @@ const DrawerContent = React.forwardRef<
   const content = React.useRef<HTMLDivElement | null>(null);
   const setContent = (node: HTMLDivElement | null) => {
     content.current = node;
+    guardsOpened(node);
     if (typeof ref === 'function') ref(node);
     else if (ref) ref.current = node;
   };
