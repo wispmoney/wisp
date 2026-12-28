@@ -111,6 +111,7 @@ test('beside a wide page, a list of accounts starts where the words of its butto
   const card = {...savings.accounts[0], ...old, alias: 'Old card'};
   await bankData(current);
   await bankData({...savings, accounts: [...savings.accounts, card]});
+  await page.clock.setFixedTime(OCTOBER_NOW);
   await page.goto('/');
   const {noRecentData} = home(page);
   const words = '2 accounts have no recent data';
