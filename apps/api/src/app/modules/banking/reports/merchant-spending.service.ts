@@ -128,11 +128,16 @@ export class MerchantSpendingService {
 		private readonly reportScopeService: ReportScopeService,
 	) {}
 
-	async list(
+	async list(owner: ReportingOwner, query: MerchantGroupsQuery): Promise<MerchantGroupsResponse> {
+		const {totalWithSpending: _totalWithSpending, ...page} = await this.findPage(owner, query);
+		return page;
+	}
+
+	private async findPage(
 		owner: ReportingOwner,
 		{search, from, to, category, offset = 0, limit = MERCHANT_LIST_DEFAULT_LIMIT}: MerchantGroupsQuery,
 		bankAccountIds?: Report['bankAccountIds'],
-	): Promise<MerchantGroupsResponse> {
+	): Promise<Omit<ScopedMerchantGroupsResponse, 'scope'>> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const needle = search?.trim().toLocaleLowerCase();
@@ -148,7 +153,12 @@ export class MerchantSpendingService {
 			.sort(compareSpent);
 		const page = groups.slice(offset, offset + limit);
 		await Promise.all([this.withLogos(accountId, page), this.withMainCategories(accountId, page, scope)]);
-		return {baseCurrency, merchants: page.map(toListItem), total: groups.length};
+		return {
+			baseCurrency,
+			merchants: page.map(toListItem),
+			total: groups.length,
+			totalWithSpending: groups.filter(({spentCents}) => spentCents > 0n).length,
+		};
 	}
 
 	async listScoped(
@@ -160,8 +170,8 @@ export class MerchantSpendingService {
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {dates, scope: described} = listedDays(report, scope, query, asOf);
 		const page = dates
-			? await this.list(owner, {...query, ...dates}, report.bankAccountIds)
-			: {baseCurrency: totalsCurrency(owner), merchants: [], total: 0};
+			? await this.findPage(owner, {...query, ...dates}, report.bankAccountIds)
+			: {baseCurrency: totalsCurrency(owner), merchants: [], total: 0, totalWithSpending: 0};
 		return {...page, scope: described};
 	}
 

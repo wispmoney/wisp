@@ -71,8 +71,8 @@ const WIDTHS = {
 const LABEL_LOOKS = {
   long: 'px-2 text-button-long',
   count: 'px-2 text-button-count',
-  'why-off': 'bg-surface px-2 text-button-long text-ink-soft disabled:opacity-100',
 } as const;
+const WHY_OFF = 'bg-surface px-2 text-button-long text-ink-soft disabled:opacity-100';
 const WAITS_AT = {
   middle: 'left-1/2 -translate-x-1/2',
   start: cn(
@@ -84,6 +84,7 @@ const TEXT_HEIGHTS = {row: TEXT_ROOM, line: 'min-h-6'} as const;
 const TONES = {
   action: undefined,
   quiet: 'text-ink-quiet',
+  negative: 'text-negative',
   ink: 'text-ink aria-disabled:not-aria-busy:text-ink aria-disabled:opacity-50',
 } as const;
 const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
@@ -227,6 +228,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         bleeds?: undefined;
         height?: undefined;
         labelLook?: keyof typeof LABEL_LOOKS;
+        whyOff?: string;
         tone?: undefined;
       } & FilledWidth)
     | {
@@ -236,6 +238,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         bleeds?: keyof typeof BLEEDS;
         height?: 'row' | 'line';
         labelLook?: undefined;
+        whyOff?: undefined;
         tone?: keyof typeof TONES;
       }
     | {
@@ -245,6 +248,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         bleeds?: undefined;
         height?: undefined;
         labelLook?: undefined;
+        whyOff?: undefined;
         tone?: undefined;
       }
   );
@@ -266,14 +270,18 @@ export function Button({
   tone = 'action',
   width = 'full',
   labelLook,
+  whyOff,
   className,
   children,
   onClick,
+  disabled = false,
   type = 'button',
   ...props
 }: ButtonProps) {
+  const reason = busy ? undefined : whyOff;
+  const isOff = disabled || reason !== undefined;
   const waitingLabel = busyLabel || undefined;
-  const retries = !busy && failed === true;
+  const retries = failed === true && !busy && !locked && !isOff;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
   const inPlace = (
     <>
@@ -313,7 +321,7 @@ export function Button({
             (retries || (busy && (waitingLabel !== undefined || !icon))) && 'opacity-0',
           )}
         >
-          {children}
+          {reason ?? children}
         </span>
         {waitingLabel !== undefined && (
           <span
@@ -346,6 +354,7 @@ export function Button({
   return (
     <button
       type={type}
+      disabled={isOff}
       aria-busy={busy || undefined}
       data-variant={variant}
       aria-disabled={busy || locked || undefined}
@@ -358,6 +367,7 @@ export function Button({
         variant === 'text' && [TEXT_HEIGHTS[height], TONES[tone]],
         WIDTHS[width],
         labelLook && LABEL_LOOKS[labelLook],
+        reason !== undefined && WHY_OFF,
         BLEEDS[bleeds],
         className,
       )}

@@ -34,7 +34,7 @@ Defined in `src/app/modules/banking/transactions/bank-transaction-filters.ts`; r
 - The usual pace is the average, day by day, of the newest complete periods of the same kind before this one: at most `USUAL_PERIODS`, at least `MIN_USUAL_PERIODS` (`packages/contracts/src/dashboard.ts`). A running year is compared through the same calendar date, any other running period through the same day of it, and a finished period with whole periods, also when one is a day longer. A period is also compared with the one before it, and a month or quarter with the same one a year earlier, each only when complete. A custom range is compared only with the range as long just before it.
 - A report scope (`ReportScope` in `packages/contracts/src/dashboard.ts`) is taken by the reports over spending, income, balances and recurring payments, by a merchant's history, and by the merchant and transaction lists. A merchant's details and the list's totals take none. When it carries the period, every read given it counts those days, so a total, its chart, breakdown and transactions agree: a read refuses period fields of its own, except the two lists, whose own dates (`filter[date]`, or `from` and `to` for merchants) narrow the scope's days further, and the expected recurring payments, which keep their own dates; and a chart's first and last periods are cut to the scope's.
 - Recurring payments keep calendar months under a scope and leave its period aside, since bills fall due by calendar date, except the recurring changes, which list the scope's period. A series belongs to the account its latest payment came from, with its whole history (`paidLatestFrom` in `src/app/modules/banking/recurring/recurring-series.service.ts`). The account an answer names (`bankAccountId`) is the one its latest counted payment came from. When a chosen account's data ends before the series moved, that can be an account outside the scope, and the answer names the account the series belongs to.
-- An owner's months start on `accounts.monthStartDay`, or on the last day of a month too short for it (`src/app/modules/banking/reports/calendar.ts`). A month is named after the calendar month it starts in; quarters and years are made of these months, a year from January's. Only reads with a scope use it, the others count calendar months.
+- An owner's months start on `accounts.monthStartDay`, or on the last day of a month too short for it (`src/app/modules/banking/reports/calendar.ts`). A month is named after the calendar month it starts in; quarters and years are made of these months, a year from January's. Only reads with a scope use it, a merchant's history included; others count calendar months, as do recurring payments and Accounts' balances.
 - Spending and income use the filters a drill link sends, so every number reconciles with the Transactions list.
 - A usual month whose only transaction disappears mid-read is not averaged as zero.
 - Stands out judges a recurring series on the owner's whole history.
@@ -65,15 +65,15 @@ Removing a bank deletes its syncs and balances. Each kept account stores in `rem
 
 The rule (`accountStretches` in `src/app/modules/banking/reports/removed-bank-balances.ts`):
 
-- **One balance per stretch.** Days a bank or a proven statement covers without a gap count back from one balance: the linked bank's, else that of the latest day, and of one day the last to arrive. While the shown balance stands, a statement from before the removal never beats it.
+- **One balance per stretch.** Days a bank or a proven statement covers without a gap count back from one balance: the linked bank's, else that of the latest day, and of one day the last to arrive. While the shown balance stands, no statement from before the removal beats it.
 - **Shown, then settled.** The shown balance stands while it is the account's newest (`holdsCurrent`). A typed balance, the next removal, a file's balance or a later proven statement in the stretch replaces it with the settled one. Taking a file back returns to it; typing and removing are final.
-- **Balances of one day** hold for that day only: a sync without payments, then a typed balance from its day on. They end a gap but never count back into covered days.
+- **Balances of one day** hold for that day only: a sync without payments, then a typed balance from its day on. They end a gap but never move covered days.
 
 So a removal changes no known balance. On the removal's day a file imported later gives the current balance, unless one was typed.
 
-- A period without a balance while linked gets the bank's own at the removal, unless that would move the days just before it.
+- A period without a balance while linked gets the bank's own, unless that moves the days before it.
 - An account without a balance today counts in no total. It is listed every day, with a balance on stored ones.
-- A period starts at the bank's first payment or its first complete sync, whichever is earlier.
+- A period starts at the bank's first payment or complete sync, whichever is earlier.
 - Joining adds them to the bank's account, undoing the join takes them off once. The bank's own sync coverage stays: by it a sync decides which imported payments it may remove.
 - An entry that can't be read counts as not stored. A bank removed before the column existed has none: its stated balance counts if its day is in the covered days.
 

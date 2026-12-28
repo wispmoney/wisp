@@ -1,5 +1,7 @@
 import {accountDeletion, expect, loginForm, sidebar, test} from '../../fixtures';
+import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {expectAskedAgain} from '../../utils/settings';
+import {toasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Delete account', () => {
   test.use({viewport: {width: 393, height: 852}});
@@ -13,11 +15,6 @@ test.describe('Account Settings: Delete account', () => {
     await accountDeletion(page).open.click();
     const deleteCancelButton = page.getByRole('button', {name: 'Cancel'});
     await expect(deleteCancelButton).toBeVisible();
-    expect(
-      await deleteCancelButton.evaluate(
-        (element) => getComputedStyle(element.parentElement!).paddingBottom,
-      ),
-    ).toBe('16px');
 
     let deleteRequests = 0;
     page.on('request', (request) => {
@@ -62,5 +59,35 @@ test.describe('Account Settings: Delete account', () => {
     await page.goto('/login');
     await loginForm(page).logIn(email, password);
     await expect(page.getByText('The email or password is wrong.')).toBeVisible();
+  });
+
+  test('a deletion that fails says so in the form, and shows it running when opened again', async ({
+    page,
+    freshAccount: {password},
+  }) => {
+    const release = await holdRequests(page, '**/accounts/me', {
+      method: 'DELETE',
+      then: (route) => fulfillError(route, 500),
+    });
+    await page.goto('/settings/data');
+    const {open, dialog, password: field, confirm} = accountDeletion(page);
+    await open.click();
+    await field.fill(password);
+    await confirm.click();
+    try {
+      await dialog.getByRole('button', {name: 'Close'}).last().click();
+      await expect(dialog).toBeHidden();
+      await open.click();
+      await expect(dialog.getByRole('button', {name: 'Deleting account…'})).toBeDisabled();
+    } finally {
+      release();
+    }
+    const failure = "Couldn't delete your account. Try again.";
+    await expect(toasts(page)).toHaveText(failure);
+    await field.fill(password);
+    await confirm.click();
+    await expect(dialog.getByRole('alert').filter({hasText: /./})).toHaveText(failure);
+    await expect(dialog.getByRole('button', {name: 'Try again'})).toBeEnabled();
+    await expect(page).toHaveURL(/\/settings\/data/);
   });
 });

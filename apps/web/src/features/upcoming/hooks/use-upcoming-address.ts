@@ -1,6 +1,7 @@
 import {type HistoryState, useNavigate, useRouter} from '@tanstack/react-router';
 import {useCallback, useEffect, useRef} from 'react';
 
+import {canTakeFocusBack} from '@/utils/is-shown';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 import type {RecurringSearch} from '../types/recurring-search';
@@ -76,7 +77,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
 
   const openerNow = useCallback((key: string | undefined) => {
     const {button = null, place = 0} = opener.current ?? {};
-    if (button?.isConnected) return button;
+    if (canTakeFocusBack(button)) return button;
     const listed = rows();
     const own = listed.find((row) => row.dataset.seriesKey === key);
     return rowButton(own ?? listed[Math.min(place, listed.length - 1)]) ?? pageTitle();
