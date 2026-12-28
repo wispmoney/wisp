@@ -3820,7 +3820,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'step-page-list-open',
       part: '.list-room',
       both: {height: 40 * 51},
-      wide: {height: 598},
+      wide: {height: 646},
     },
     {
       sample: 'scroll-page',

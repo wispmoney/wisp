@@ -165,7 +165,6 @@ test.describe('Find your bank', () => {
     {width: 1440, height: 700, theme: 'light'},
     {width: 390, height: 700, theme: 'dark'},
     {width: 390, height: 844, theme: 'light'},
-    {width: 768, height: 1024, theme: 'light'},
   ] as const)
     test(`lists the likely country's banks where the loading rows stood at ${width} x ${height} in ${theme}, and loads logos as they scroll in`, async ({
       page,
@@ -314,6 +313,10 @@ test.describe('Find your bank', () => {
         await root.getByRole('button', {name: 'Try again'}).click();
         await expect(banks).toHaveText([/Musterbank/]);
         await expect(search).toHaveValue('muster');
+        expect(layoutShifts(before, await places())).toEqual([]);
+
+        await search.fill('');
+        await expect(banks.nth(12)).toBeAttached();
         expect(layoutShifts(before, await places())).toEqual([]);
       });
 

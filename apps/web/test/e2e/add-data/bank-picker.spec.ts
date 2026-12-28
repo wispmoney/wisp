@@ -15,7 +15,7 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
+import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {CHECKING, importSummary, mockFileImport, refused, sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
@@ -241,7 +241,10 @@ test.describe('the bank picker in Add data', () => {
       (sizes) => localStorage.setItem('wisp-known-sizes', JSON.stringify(sizes)),
       known === null ? {} : {'own-banks': known},
     );
-    if (fails) await rateLimited(page, `${API_URL}/bank-imports`);
+    if (fails)
+      await errorReply(page, `${API_URL}/bank-imports`, {
+        body: {statusCode: 500, message: 'Internal server error'},
+      });
     const release = await holdRequests(page, `${API_URL}/bank-imports`);
     await page.goto('/add-data?step=bank');
     const {root, bankSearch, heading} = addDataPage(page);
@@ -302,6 +305,7 @@ test.describe('the bank picker in Add data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
+    await page.clock.install();
     const {section, own, places, release} = await openAfter(page, 2, 2, true);
     let before: number[];
     try {
@@ -310,7 +314,10 @@ test.describe('the bank picker in Add data', () => {
     } finally {
       release();
     }
-    await expect(section).toBeHidden();
+    await expect(async () => {
+      await page.clock.runFor(4_000);
+      await expect(section).toBeHidden();
+    }).toPass();
     expect(layoutShifts(before, await places())).toEqual([]);
     await mockFileImport(page, {imports: ownBanks(2)});
     await page.goto('/add-data?step=bank');
