@@ -30,8 +30,8 @@ function matchesTitle({candidates, importedTransactionId}: BankImportDoubtfulRow
 }
 
 function separateLabel({candidates, importedTransactionId}: BankImportDoubtfulRow) {
-  if (!importedTransactionId) return 'Add separately';
-  return candidates.length > 0 ? 'Keep both' : 'Keep it';
+  if (candidates.length > 0) return "No, it's another one";
+  return importedTransactionId ? 'Keep it' : 'Add separately';
 }
 
 function Payment({
@@ -193,7 +193,7 @@ export function DuplicateQuestion({
                 disabled={picked === null}
                 onClick={() => onAnswer({decision: 'duplicate', transactionId: picked!})}
               >
-                It&apos;s this one
+                Yes, same payment
               </Button>
             )}
             {separate}
