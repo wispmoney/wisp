@@ -155,7 +155,7 @@ test.describe('Settings: two-factor authentication', () => {
       .click();
     await expect(page).toHaveURL(/\/settings\/security$/);
     await expectTheme(page, 'dark');
-    await expect(twoFactor).toHaveAccessibleName('Two-factor Off');
+    await expect(twoFactor).toHaveAccessibleName('Two-factor authentication Off');
     await expectAccessible(page);
 
     await twoFactor.click();
@@ -297,7 +297,7 @@ test.describe('Settings: two-factor authentication', () => {
     expect(await readFile(await file.path(), 'utf8')).toBe(`${backupCodes.join('\n')}\n`);
     await saved.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(setup).toBeHidden();
-    await expect(twoFactor).toHaveAccessibleName('Two-factor On');
+    await expect(twoFactor).toHaveAccessibleName('Two-factor authentication On');
     await expect(twoFactor).toBeFocused();
   });
 
@@ -487,7 +487,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(turnOff).toBeHidden();
     expect(await heightsSeen(page)).toHaveLength(1);
     await expect(settings).toBeVisible();
-    await expect(twoFactor).toHaveAccessibleName('Two-factor Off');
+    await expect(twoFactor).toHaveAccessibleName('Two-factor authentication Off');
     await expect(twoFactor).toBeFocused();
   });
 });

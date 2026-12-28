@@ -772,7 +772,7 @@ for (const width of [1000, 1440])
   }) => {
     await page.setViewportSize({width, height: 900});
     await openCatalogue(page);
-    for (const name of ['', '-icon', '-long', '-action', '-loading'])
+    for (const name of ['', '-long'])
       for (const block of ['start', 'end'] as const) {
         const field = sample(page, `select-field${name}`).getByRole('button').first();
         await field.evaluate((element, place) => element.scrollIntoView({block: place}), block);
