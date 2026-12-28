@@ -475,3 +475,24 @@ test('Close works while a message is still fading in', async ({page}) => {
   expect(leaving.length, JSON.stringify(leaving)).toBeGreaterThan(3);
   expect(leaving[leaving.length - 1]).toBeNull();
 });
+
+for (const width of [390, 1280])
+  test(`at ${width}px the icon of a message with only a title and a button stands beside the title's first line`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openSections(page, {sections: ['page-messages']});
+    const message = page.locator('[data-sample="page-message-action"]');
+    const middleOfFirstLine = () =>
+      message.locator('h3').evaluate((title) => {
+        const words = document.createRange();
+        words.selectNodeContents(title);
+        const [{top, bottom}] = words.getClientRects();
+        return (top + bottom) / 2;
+      });
+    for (const text of [atUsualText, atLargeText])
+      await text(page, async () => {
+        const icon = await boxOf(message.locator('svg').first());
+        expect(Math.abs(icon.y + icon.height / 2 - (await middleOfFirstLine()))).toBeLessThan(1);
+      });
+  });

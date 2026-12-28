@@ -112,7 +112,7 @@ for (const {state, data, answer, says} of [
     expect(await visibleText(page.getByRole('main'))).not.toMatch(/€\d/);
   });
 
-test('accounts without payments get one line on Home and each Trends view, which opens the list of them', async ({
+test('accounts without payments and accounts without recent ones get one line each on Home and every Trends view, which open the list of them', async ({
   page,
   bankData,
 }) => {
@@ -121,8 +121,21 @@ test('accounts without payments get one line on Home and each Trends view, which
     bankName: 'Example Second Bank',
     accounts: ['Savings', 'Holiday', 'Shared'].map((name) => ({name: `Example ${name}`})),
   });
+  await bankData({
+    statementFiles: true,
+    accounts: [
+      ['Example Old Card', '2026-08-31'],
+      ['Example Joint', '2025-08-20'],
+    ].map(([alias, day]) => ({
+      alias,
+      transactionsFetchedThrough: day,
+      importedAt: `${day}T09:00:00.000Z`,
+      transactions: [paid(day, '-10.00', 'Example Cinema', 'ENTERTAINMENT')],
+    })),
+  });
   await page.clock.setFixedTime(HOME_NOW);
   const line = page.getByRole('button', {name: '3 accounts have no data yet.'});
+  const oldLine = page.getByRole('button', {name: '2 accounts have no recent data.'});
   for (const path of [
     '/',
     '/trends',
@@ -132,10 +145,17 @@ test('accounts without payments get one line on Home and each Trends view, which
   ]) {
     await page.goto(path);
     await expect(line).toBeVisible();
-    await expect(page.getByText(/^Example (Savings|Holiday|Shared) has no data yet/)).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByText(/recent data\. Their transactions still count\.$/).filter({visible: true}),
+    ).toHaveCount(1);
+    await expect(page.getByText(/^Example .+ has no data/)).toHaveCount(0);
   }
+  await oldLine.click();
+  await expect(
+    page.getByRole('dialog', {name: '2 accounts have no recent data'}).getByRole('listitem'),
+  ).toHaveText(['Example JointNo data after 20 Aug 2025', 'Example Old CardNo data after 31 Aug']);
+  await page.keyboard.press('Escape');
+  await expect(oldLine).toBeFocused();
   await line.click();
   const list = page.getByRole('dialog', {name: '3 accounts have no data yet'});
   await expect(list.getByRole('listitem')).toHaveText([
