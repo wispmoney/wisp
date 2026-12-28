@@ -34,10 +34,12 @@ describe('What a removed bank leaves on an account that is kept', () => {
 	const MARCH_PERIOD = {
 		from: '2020-02-03',
 		through: '2020-03-01',
-		lastBalance: '500.00',
+		shown: '480.00',
+		settled: '500.00',
+		holdsCurrent: false,
 	};
 
-	const MARCH_JUST_REMOVED = {...MARCH_PERIOD, firstBalance: '480.00'};
+	const MARCH_JUST_REMOVED = {...MARCH_PERIOD, holdsCurrent: true};
 
 	async function balancesOn(agent: TestAgent, days: string[], asOf = '2026-10-18') {
 		const found: Record<string, string | null> = {};
@@ -61,12 +63,18 @@ describe('What a removed bank leaves on an account that is kept', () => {
 
 	async function periodsOf(bankAccountId: string) {
 		const {removedBankPeriods} = await bankingRepositories().accountRows.findOneByOrFail({id: bankAccountId});
-		const inCents = (amount: string) => Number(amount).toFixed(2);
-		return removedBankPeriods?.map(({lastBalance, firstBalance, ...days}) => ({
-			...days,
-			lastBalance: lastBalance && inCents(lastBalance),
-			...(firstBalance && {firstBalance: inCents(firstBalance)}),
+		const inCents = (amount: string | null) => amount && Number(amount).toFixed(2);
+		return removedBankPeriods?.map(({from, through, shown, settled, holdsCurrent}) => ({
+			from,
+			through,
+			shown: inCents(shown),
+			settled: inCents(settled),
+			holdsCurrent,
 		}));
+	}
+
+	async function currentBalanceOf(bankAccountId: string) {
+		return Number((await storedBankAccount(bankAccountId)).currentBalanceAmount).toFixed(2);
 	}
 
 	async function joinOffered(agent: TestAgent) {
@@ -233,9 +241,10 @@ describe('What a removed bank leaves on an account that is kept', () => {
 
 		const imported = await importFile(agent, rabobankCsv('2020-11-10', '+50,00', '+1250,00'));
 
-		expect(await balancesOn(agent, [...days, '2020-11-10'])).toEqual({
+		expect(await balancesOn(agent, [...days, '2020-10-15', '2020-11-10'])).toEqual({
 			'2020-06-15': '850.00',
 			'2020-09-30': '900.00',
+			'2020-10-15': '1200.00',
 			'2020-11-10': '1250.00',
 		});
 		await removeImport(agent, (imported.body as {id: string}).id).expect(204);
@@ -353,31 +362,128 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		});
 	});
 
-	it('leaves the days before to the bank’s booked balance when a balance is entered on the day of its last sync', async () => {
-		const today = dateInAppTimeZone(new Date());
-		const [first, second, dayBefore] = [-20, -10, -1].map((days) => addDays(today, days));
-		const {agent, bankAccountId, sync, remove} = await connectedBank();
-		await sync({
-			on: today,
-			payments: [
-				[first, '-5.00'],
-				[second, '-30.00'],
-			],
-			booked: '900.00',
-			available: '880.00',
-		});
+	it.each([
+		{name: 'the bank synced payments', isLinkedAgain: false},
+		{name: 'the bank was linked again and brought no payments', isLinkedAgain: true},
+	])(
+		'keeps a balance entered on the day $name, and the booked one on the days before, also once a statement ends that day',
+		async ({isLinkedAgain}) => {
+			const today = dateInAppTimeZone(new Date());
+			const [first, second, dayBefore] = [-20, -10, -1].map((days) => addDays(today, days));
+			const {agent, ownerId, ...bank} = await connectedBank({iban: EXAMPLE_IBAN});
+			await bank.sync({
+				on: isLinkedAgain ? dayBefore : today,
+				payments: [
+					[first, '-5.00'],
+					[second, '-30.00'],
+				],
+				booked: '900.00',
+				available: '880.00',
+			});
+			await bank.remove().expect(204);
+			let {bankAccountId} = bank;
+			if (isLinkedAgain) {
+				const again = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
+				await again.sync({on: today, booked: '900.00', available: '880.00'});
+				await joinOffered(agent);
+				await again.remove().expect(204);
+				bankAccountId = again.bankAccountId;
+			}
+			const {bankConnection} = await storedBankAccount(bankAccountId);
+			const expected = {[first]: '930.00', [second]: '900.00', [dayBefore]: '900.00', [today]: '700.00'};
+
+			await setBalance(agent, bankConnection.id, bankAccountId, '700.00').expect(200);
+			expect(await balancesOn(agent, Object.keys(expected), today)).toEqual(expected);
+
+			const statement = statementOf({opens: [dayBefore, '900.00'], closes: [today, '900.00'], rows: []});
+			await importFile(agent, Buffer.from(camt053([statement])));
+
+			expect(await balancesOn(agent, Object.keys(expected), today)).toEqual(expected);
+			expect(await currentBalanceOf(bankAccountId)).toBe('700.00');
+		},
+	);
+
+	it.each([
+		{
+			name: 'statement that brings a payment',
+			file: camt053([
+				statementOf({
+					opens: ['2020-09-10', '900.00'],
+					closes: ['2020-09-30', '920.00'],
+					rows: [['2020-09-30', '20.00']],
+				}),
+			]),
+			expected: {'2020-06-15': '850.00', '2020-09-29': '900.00', '2020-09-30': '920.00'},
+		},
+		{
+			name: 'CSV file with its own balance',
+			file: rabobankCsv('2020-09-30', '+20,00', '+910,00'),
+			expected: {'2020-06-15': null, '2020-09-29': '880.00', '2020-09-30': '910.00'},
+		},
+	])(
+		'takes the balance of a $name to the bank’s last day that arrives after the removal, in the chart and as the current one',
+		async ({file, expected}) => {
+			const {agent, bankAccountId} = await removedInSeptember();
+
+			await importFile(agent, Buffer.from(file));
+
+			expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+			expect(await currentBalanceOf(bankAccountId)).toBe(expected['2020-09-30']);
+		},
+	);
+
+	it('counts the days before a break back from a statement into it that arrives after the removal, and leaves the days after it', async () => {
+		const {agent, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
+		await sync({...MARCH, booked: '500.00'});
+		await sync({...SEPTEMBER, booked: '800.00', available: '780.00'});
 		await remove().expect(204);
-		const {bankConnection} = await storedBankAccount(bankAccountId);
-
-		await setBalance(agent, bankConnection.id, bankAccountId, '700.00').expect(200);
-
-		expect(await balancesOn(agent, [first, second, dayBefore, today], today)).toEqual({
-			[first]: '930.00',
-			[second]: '900.00',
-			[dayBefore]: '900.00',
-			[today]: '700.00',
+		const statement = statementOf({
+			opens: ['2020-02-20', '500.00'],
+			closes: ['2020-04-10', '475.00'],
+			rows: [['2020-03-01', '-25.00']],
 		});
+
+		await importFile(agent, Buffer.from(camt053([statement])));
+
+		const expected = {
+			'2020-02-05': '530.00',
+			'2020-02-25': '500.00',
+			'2020-03-01': '475.00',
+			'2020-04-10': '475.00',
+			'2020-06-01': null,
+			'2020-09-06': '780.00',
+		};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
 	});
+
+	it.each<{on: string; shown: Record<string, string | null>; entered: Record<string, string>}>([
+		{
+			on: '2020-09-30',
+			shown: {'2020-06-15': '850.00', '2020-09-29': '900.00', '2020-09-30': '870.00'},
+			entered: {'2020-06-15': '850.00', '2020-09-29': '900.00', '2020-09-30': '900.00'},
+		},
+		{
+			on: '2020-11-10',
+			shown: {'2020-06-15': '850.00', '2020-09-30': '900.00', '2020-10-15': null, '2020-11-10': '870.00'},
+			entered: {'2020-06-15': '850.00', '2020-09-30': '900.00', '2020-10-15': '900.00', '2020-11-10': '900.00'},
+		},
+	])(
+		'shows a balance fetched without payments on $on alone, before and after the removal, and the booked one once a balance is entered',
+		async ({on, shown, entered}) => {
+			const {agent, ownerId, linkAgain} = await removedInSeptember();
+			const second = await linkAgain({on, booked: '900.00', available: '870.00', brings: 'only balances'});
+			const other = await linkBankTo({id: ownerId, agent}, OTHER_EXAMPLE_IBAN);
+			await other.sync({on: '2020-11-12', booked: '0.00'});
+			const days = Object.keys(shown);
+
+			expect(await balancesOn(agent, days)).toEqual(shown);
+			await second.remove().expect(204);
+			expect(await balancesOn(agent, days)).toEqual(shown);
+			const {bankConnection} = await storedBankAccount(second.bankAccountId);
+			await setBalance(agent, bankConnection.id, second.bankAccountId, '700.00').expect(200);
+			expect(await balancesOn(agent, days)).toEqual(entered);
+		},
+	);
 
 	it('keeps the days before a break and the blank ones inside it when only the balance shown after it is different', async () => {
 		const {agent, sync, remove} = await connectedBank();
@@ -441,7 +547,7 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		await remove().expect(204);
 
 		expect(await periodsOf(bankAccountId)).toEqual([
-			{from: '2020-02-03', through: '2020-03-03', lastBalance: null},
+			{from: '2020-02-03', through: '2020-03-03', shown: null, settled: null, holdsCurrent: false},
 		]);
 	});
 
@@ -535,8 +641,9 @@ describe('What a removed bank leaves on an account that is kept', () => {
 			{
 				from: '2020-09-06',
 				through: '2020-09-10',
-				lastBalance: '800.00',
-				firstBalance: '800.00',
+				shown: '800.00',
+				settled: '800.00',
+				holdsCurrent: true,
 			},
 		]);
 		const third = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
@@ -581,20 +688,34 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		expect(await missingIn2020(agent, '2020-09-12')).toEqual([['2020-03-02', '2020-08-31']]);
 	});
 
-	it('gives the periods back when the join is undone, and leaves an equal period the bank’s account had', async () => {
+	it.each([
+		{name: 'the same period', own: {}, onLastDay: '500.00'},
+		{
+			name: 'one of an earlier removal',
+			own: {shown: '470.00', settled: '490.00', removedAt: '2020-01-01T00:00:00.000Z'},
+			onLastDay: '500.00',
+		},
+		{
+			name: 'one of a later removal',
+			own: {shown: '470.00', settled: '490.00', removedAt: '2100-01-01T00:00:00.000Z'},
+			onLastDay: '490.00',
+		},
+	])('gives the periods back when the join to an account that had $name is undone', async ({own, onLastDay}) => {
 		const {agent, first, second} = await joinedAfterABreak();
 		const {accountRows} = bankingRepositories();
 		const [stored] = (await accountRows.findOneByOrFail({id: first.bankAccountId})).removedBankPeriods!;
-		await accountRows.update(second.bankAccountId, {removedBankPeriods: [stored]});
+		await accountRows.update(second.bankAccountId, {removedBankPeriods: [{...stored, ...own}]});
+		const [had] = (await periodsOf(second.bankAccountId))!;
 		await joinOffered(agent);
-		expect(await periodsOf(second.bankAccountId)).toEqual([MARCH_JUST_REMOVED, MARCH_JUST_REMOVED]);
+		expect(await periodsOf(second.bankAccountId)).toEqual([had, MARCH_JUST_REMOVED]);
+		expect(await balancesOn(agent, ['2020-03-01'])).toEqual({'2020-03-01': onLastDay});
 		const undo = await undoJoinOf(agent, second.bankAccountId);
 
 		await agent.post(undo).expect(204);
 		await agent.post(undo).expect(204);
 
 		expect(await periodsOf(first.bankAccountId)).toEqual([MARCH_JUST_REMOVED]);
-		expect(await periodsOf(second.bankAccountId)).toEqual([MARCH_JUST_REMOVED]);
+		expect(await periodsOf(second.bankAccountId)).toEqual([had]);
 	});
 
 	it('refuses to undo a join whose bank was removed since, and keeps every period once', async () => {

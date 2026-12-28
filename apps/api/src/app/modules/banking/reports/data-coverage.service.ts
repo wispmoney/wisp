@@ -10,7 +10,7 @@ import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BANK_CONNECTION_PROVIDERS, UNFINISHED_AUTHORIZATION_STATUSES} from '../banking-sync.constants';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LastAccountSyncService} from '../sync/last-account-sync.service';
-import {type RemovedBankPeriod, periodsWithPayments, readRemovedBankPeriods} from '../sync/removed-bank-periods';
+import {type CoveredByRemovedBank, periodsWithPayments, readRemovedBankPeriods} from '../sync/removed-bank-periods';
 import {type AccountImportCoverage, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {mergeRanges, withoutGaps} from './date-ranges';
 
@@ -21,7 +21,7 @@ export type CoveredDays = {days: DateRange[]; accounts: ReadonlyMap<string, Date
 type AccountCoverage = {bankAccountId: string; source: DataCoverageSource; ranges: DateRange[]};
 
 type StoredCoverage = Pick<BankAccount, 'id' | 'currency' | 'currentBalanceType'> & {
-	removedBankPeriods: RemovedBankPeriod[];
+	removedBankPeriods: CoveredByRemovedBank[];
 	provider: string;
 	syncCoveredFrom: string | null;
 	syncCoveredThrough: string | null;

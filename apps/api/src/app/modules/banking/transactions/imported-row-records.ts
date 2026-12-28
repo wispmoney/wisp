@@ -19,7 +19,7 @@ export type AccountRecordsCopy = {
 	rows: unknown[];
 };
 
-export type StatementClosingBalance = {date: string; amount: string};
+export type StatementClosingBalance = {date: string; amount: string; importedAt: string};
 
 export type AccountImportCoverage = {
 	bankAccountId: BankAccount['id'];
@@ -36,6 +36,7 @@ export type CoveredPeriod = {
 	through: string;
 	firstPayment: string | null;
 	opening: string | null;
+	importedAt?: string;
 	stated: {day: string; amount: string; byBank?: BankBalanceUse} | null;
 };
 
@@ -71,6 +72,11 @@ export interface ImportedRowRecords {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<StatementClosingBalance | null>;
+	findBalanceImportTime(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		stated: {bankAccountId: BankAccount['id']; day: string},
+	): Promise<string | undefined>;
 	findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]>;
 	findStatementCoverage(manager: EntityManager, ownerId: Account['id']): Promise<StatementCoverage[]>;
 	findAccountsWithClosingBalances(

@@ -92,6 +92,16 @@ describe('newerBalanceAnchor', () => {
 		expect(newerBalanceAnchor(statement, stated)).toEqual(expected);
 	});
 
+	it.each([
+		{removedAt: '2026-12-01T10:00:00.000Z', source: 'file'},
+		{removedAt: '2026-12-03T10:00:00.000Z', source: 'stated'},
+		{removedAt: undefined, source: 'stated'},
+	])('takes the $source balance of one day when the bank was removed at $removedAt', ({removedAt, source}) => {
+		const imported = {...statement, importedAt: '2026-12-02T10:00:00.000Z'};
+
+		expect(newerBalanceAnchor(imported, {...entered('2026-11-30'), removedAt})).toMatchObject({source});
+	});
+
 	it('takes the entered balance without a statement, and nothing without either', () => {
 		expect(newerBalanceAnchor(null, entered('2026-12-05'))).toEqual({...entered('2026-12-05'), source: 'stated'});
 		expect(newerBalanceAnchor(null, null)).toBeNull();

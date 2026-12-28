@@ -21,10 +21,6 @@ export function linkedDays(from: string): CoveredPeriod {
 	return {from, through: NO_LAST_DAY, firstPayment: from, opening: null, stated: null};
 }
 
-export function balanceDays(from: string): CoveredPeriod {
-	return {...linkedDays(from), firstPayment: null};
-}
-
 export function balanceAfter({day, units}: DayBalance, on: string, bookedBetween: BookedBetween): bigint {
 	return units + bookedBetween(day, on) - bookedBetween(on, day);
 }
@@ -48,7 +44,6 @@ export function countBackOverCoveredDays(
 	bookedBetween: BookedBetween,
 ): BalanceStretch[] {
 	const stretches: BalanceStretch[] = [];
-	const isFromBank = current.source === 'bank' || current.source === 'removed';
 	let counted: DayBalance = current;
 	let later: CoveredBlock | null = null;
 	let uncoveredThrough: string | null = null;
@@ -79,15 +74,39 @@ export function countBackOverCoveredDays(
 			const inGap = uncoveredThrough && agrees ? units + bookedBetween(through, uncoveredThrough) : null;
 			if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: inGap});
 			counted = {day: through, units};
-			const isCurrentDay = kept ? through === current.day && !isFromBank : holdsCurrent;
-			const until = isCurrentDay ? addDays(current.day, -1) : through;
-			if (until >= earlier.from) stretches.push({through: until, units: units - bookedBetween(until, through)});
+			stretches.push({through, units});
 		}
 		later = earlier;
 		uncoveredThrough = null;
 	}
 	if (uncoveredThrough) stretches.push({through: uncoveredThrough, units: null});
-	return stretches;
+	return current.source === 'stated' ? endedBefore(stretches, current, bookedBetween) : stretches;
+}
+
+export function withDayBalance(
+	stretches: readonly BalanceStretch[],
+	{day, units}: DayBalance,
+	current: CurrentBalance,
+	bookedBetween: BookedBetween,
+): BalanceStretch[] {
+	const later = stretches.filter(({through}) => through > day);
+	const end = {through: current.day, units: current.units};
+	return [...later, {through: day, units}, ...endedBefore([...stretches, end], {day, units}, bookedBetween)];
+}
+
+function endedBefore(
+	stretches: readonly BalanceStretch[],
+	{day}: DayBalance,
+	bookedBetween: BookedBetween,
+): BalanceStretch[] {
+	const dayBefore = addDays(day, -1);
+	const earlier = stretches.filter(({through}) => through < day);
+	const [cut] = stretches
+		.filter(({through}) => through >= day)
+		.sort((one, other) => one.through.localeCompare(other.through));
+	if (!cut || earlier.some(({through}) => through === dayBefore)) return earlier;
+	const units = cut.units === null ? null : cut.units - bookedBetween(dayBefore, cut.through);
+	return [{through: dayBefore, units}, ...earlier];
 }
 
 function joinStatementsThatFollowOn(parts: readonly CoveredPeriod[]): CoveredPeriod[] {
@@ -103,7 +122,7 @@ function joinStatementsThatFollowOn(parts: readonly CoveredPeriod[]): CoveredPer
 	return joined;
 }
 
-export function followsOn({from, opening}: CoveredPeriod, earlier: CoveredPeriod): boolean {
+function followsOn({from, opening}: CoveredPeriod, earlier: CoveredPeriod): boolean {
 	const {through, stated} = earlier;
 	return (
 		opening !== null &&

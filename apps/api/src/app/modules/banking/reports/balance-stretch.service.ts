@@ -3,6 +3,7 @@ import type {EntityManager} from 'typeorm';
 
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {earlierDate} from '@core/time/days';
+import {instantSql} from '@core/time/instant-sql';
 import type {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
@@ -13,7 +14,7 @@ import {formatUnits, toUnits} from '../connections/file-account-balance';
 import {FileAccountBalanceService} from '../connections/file-account-balance.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LastAccountSyncService, type SyncedPeriod, firstSyncedDaySql} from '../sync/last-account-sync.service';
-import {type RemovedBankPeriod, readRemovedBankPeriods} from '../sync/removed-bank-periods';
+import {type RemovedBankPeriod, periodWithCurrent, readRemovedBankPeriods} from '../sync/removed-bank-periods';
 import {type CoveredPeriod, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {
 	type BookedBetween,
@@ -21,11 +22,10 @@ import {
 	type DayBalance,
 	NO_LAST_DAY,
 	balanceAfter,
-	balanceDays,
 	joinCoveredDays,
 	linkedDays,
 } from './balances-across-gaps';
-import {type AccountHistory, accountStretches, periodsOnceRemoved} from './removed-bank-balances';
+import {type AccountHistory, type OwnPeriod, accountStretches, periodsOnceRemoved} from './removed-bank-balances';
 
 type BalanceOwner = Pick<Account, 'id' | 'timeZone'>;
 
@@ -43,6 +43,7 @@ type ReportedAccount = Pick<
 	coveredThrough: string | null;
 	removedBankPeriods: RemovedBankPeriod[];
 	firstSynced: string | null;
+	readAt: string;
 };
 
 @Injectable()
@@ -85,36 +86,36 @@ export class BalanceStretchService {
 		for (const account of accounts) {
 			const imported = statements.filter(({bankAccountId}) => bankAccountId === account.id);
 			const history = await this.findHistory(manager, owner, account, imported);
-			const isKnown = await this.lastAccountSync.isShownInOwnCurrency(manager, owner.id, account);
+			const day = history.current?.day;
+			const shown = await this.lastAccountSync.findShownBalances(manager, owner.id, account, day);
 			const synced = await this.lastAccountSync.findPeriodsToKeep(manager, owner.id, account);
 			const from = synced.reduce(firstDayOfPeriods, firstDayOf(history));
 			const bookedBetween = await this.findBookedBetween(manager, owner.id, account.id, from);
-			const own: Array<Omit<RemovedBankPeriod, 'firstBalance'>> = [];
+			const own: OwnPeriod[] = [];
 			for (const period of synced)
-				own.push({
-					from: period.from,
-					through: period.through,
-					lastBalance: await this.lastBalance(manager, owner.id, account.id, period, bookedBetween),
-				});
-			const day = history.current?.day;
-			if (day && synced.length === 0 && history.linked.length > 0)
-				own.push({from: day, through: day, lastBalance: null, onlyBalance: true});
-			const current = isKnown ? await this.withoutLater(manager, owner.id, account.id, history.current) : null;
-			periods.set(account.id, periodsOnceRemoved({...history, current}, own, bookedBetween));
+				own.push(await this.ownPeriod(manager, owner.id, account.id, period, bookedBetween));
+			if (day && synced.length === 0 && history.removed.length > 0)
+				own.push({from: null, through: day, settled: shown.booked});
+			const current = shown.isInOwnCurrency
+				? await this.withoutLater(manager, owner.id, account.id, history.current)
+				: null;
+			periods.set(account.id, periodsOnceRemoved({...history, current}, own, account.readAt, bookedBetween));
 		}
 		return periods;
 	}
 
-	private async lastBalance(
+	private async ownPeriod(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
-		{through, balances: [last]}: SyncedPeriod,
+		{from, through, balances}: SyncedPeriod,
 		bookedBetween: BookedBetween,
-	): Promise<string | null> {
-		if (!last) return null;
+	): Promise<OwnPeriod> {
+		const [last] = balances;
+		if (!last) return {from, through, settled: null};
 		const {day, amount} = last.booked ? last : await this.withoutBookedLater(manager, ownerId, bankAccountId, last);
-		return formatUnits(balanceAfter({day, units: toUnits(amount)}, through, bookedBetween));
+		const settled = formatUnits(balanceAfter({day, units: toUnits(amount)}, through, bookedBetween));
+		return {from, through, settled};
 	}
 
 	private async findAccounts(
@@ -138,6 +139,7 @@ export class BalanceStretchService {
 			.addSelect(`to_char(bank_account.syncCoveredThrough, 'YYYY-MM-DD')`, 'coveredThrough')
 			.addSelect('bank_account.removedBankPeriods', 'removedBankPeriods')
 			.addSelect(firstSyncedDaySql('bank_account."id"', `'-infinity'::date`), 'firstSynced')
+			.addSelect(instantSql('clock_timestamp()'), 'readAt')
 			.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId})
 			.andWhere(
 				connectionId
@@ -185,7 +187,7 @@ export class BalanceStretchService {
 			{...account, statedBalanceDate: account.statedOn},
 		]);
 		if (sources.get(account.id)?.source === 'file') return 'file';
-		return account.removedBankPeriods.at(-1)?.firstBalance === undefined ? 'stated' : 'removed';
+		return periodWithCurrent(account.removedBankPeriods) ? 'removed' : 'stated';
 	}
 
 	private async findSyncedDays(
@@ -196,7 +198,7 @@ export class BalanceStretchService {
 		const {id: bankAccountId, coveredFrom, coveredThrough, currentBalanceAmount, removedBankPeriods} = account;
 		const hasStored = removedBankPeriods.length > 0;
 		if (currentBalanceAmount === null || (hasStored && !isLinked(account))) return [];
-		if (!coveredFrom || !coveredThrough) return hasStored ? [balanceDays(reportedDay(account, owner))] : [];
+		if (!coveredFrom || !coveredThrough) return [];
 		const sync = await this.lastAccountSync.findBefore(manager, {
 			ownerId: owner.id,
 			bankAccountId,
@@ -303,16 +305,16 @@ function countsFromCurrentOnly({current, linked, removed, statements}: AccountHi
 }
 
 function firstStoredDay({id, removedBankPeriods}: ReportedAccount): FirstDay[] {
-	const [first] = removedBankPeriods.map(({from}) => from).sort();
+	const [first] = removedBankPeriods.map(({from, through}) => from ?? through).sort();
 	return first ? [{bankAccountId: id, day: first}] : [];
 }
 
 function firstDayOf({current, linked, removed, statements}: AccountHistory): string {
-	return [...linked, ...removed, ...statements].reduce(firstDayOfPeriods, current?.day ?? NO_LAST_DAY);
+	return [...linked, ...removed, ...statements].reduce<string>(firstDayOfPeriods, current?.day ?? NO_LAST_DAY);
 }
 
-function firstDayOfPeriods(day: string, {from}: {from: string}): string {
-	return earlierDate(day, from);
+function firstDayOfPeriods(day: string, {from, through}: {from: string | null; through: string}): string {
+	return earlierDate(day, from ?? through);
 }
 
 function reportedDay(account: ReportedAccount, {timeZone}: BalanceOwner): string {

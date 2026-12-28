@@ -1,37 +1,41 @@
 import {calendarDate} from '@wisp/contracts';
 
 export type RemovedBankPeriod = {
-	from: string;
+	from: string | null;
 	through: string;
-	lastBalance: string | null;
-	firstBalance?: string;
-	onlyBalance?: true;
+	shown: string | null;
+	settled: string | null;
+	removedAt: string;
+	holdsCurrent: boolean;
 };
+
+export type CoveredByRemovedBank = RemovedBankPeriod & {from: string};
 
 const DAY = calendarDate();
 const AMOUNT = /^-?\d+(\.\d{1,8})?$/;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 // apps/api/docs/totals-and-reports.md, "What a removed bank leaves": an entry that can't be read counts as not stored.
 export function readRemovedBankPeriods(stored: unknown): RemovedBankPeriod[] {
 	if (!Array.isArray(stored)) return [];
-	return stored.map(asRecord).flatMap(({from, through, lastBalance, firstBalance, onlyBalance}) => {
-		if (!isDay(from) || !isDay(through) || from > through) return [];
-		return {
-			from,
-			through,
-			lastBalance: isAmount(lastBalance) ? lastBalance : null,
-			...(isAmount(firstBalance) && {firstBalance}),
-			...(onlyBalance === true && {onlyBalance}),
-		};
+	return stored.map(asRecord).flatMap(({from, through, shown, settled, removedAt, holdsCurrent}) => {
+		if (!isDay(through) || !isInstant(removedAt)) return [];
+		if (from !== null && (!isDay(from) || from > through)) return [];
+		const amounts = {shown: isAmount(shown) ? shown : null, settled: isAmount(settled) ? settled : null};
+		return {from, through, ...amounts, removedAt, holdsCurrent: holdsCurrent === true};
 	});
 }
 
-export function periodsWithPayments(periods: readonly RemovedBankPeriod[]): RemovedBankPeriod[] {
-	return periods.filter(({onlyBalance}) => !onlyBalance);
+export function periodsWithPayments(periods: readonly RemovedBankPeriod[]): CoveredByRemovedBank[] {
+	return periods.filter((period): period is CoveredByRemovedBank => period.from !== null);
+}
+
+export function periodWithCurrent(periods: readonly RemovedBankPeriod[]): RemovedBankPeriod | undefined {
+	return periods.find(({holdsCurrent}) => holdsCurrent);
 }
 
 export function settledPeriods(periods: readonly RemovedBankPeriod[]): RemovedBankPeriod[] {
-	return periods.map(({firstBalance: _, ...period}) => period);
+	return periods.map((period) => ({...period, holdsCurrent: false}));
 }
 
 export function withoutPeriods(
@@ -46,12 +50,16 @@ export function withoutPeriods(
 	return left;
 }
 
-function periodKey({from, through, lastBalance, onlyBalance}: RemovedBankPeriod): string {
-	return JSON.stringify([from, through, lastBalance, onlyBalance]);
+function periodKey({from, through, shown, settled, removedAt}: RemovedBankPeriod): string {
+	return JSON.stringify([from, through, shown, settled, removedAt]);
 }
 
 function isAmount(value: unknown): value is string {
 	return typeof value === 'string' && AMOUNT.test(value);
+}
+
+function isInstant(value: unknown): value is string {
+	return typeof value === 'string' && INSTANT.test(value);
 }
 
 function isDay(value: unknown): value is string {

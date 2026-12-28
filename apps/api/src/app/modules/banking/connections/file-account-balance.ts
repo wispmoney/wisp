@@ -4,7 +4,9 @@ const SCALE = 8;
 
 export type StatedBalanceRow = {bookingDate: string; amount: string; balanceAfter: string};
 
-export type FileAnchor = {date: string; amount: string};
+export type FileAnchor = {date: string; amount: string; importedAt?: string};
+
+export type StatedAnchor = {date: string; amount: string; removedAt?: string};
 
 export function findFileAnchor(rows: readonly StatedBalanceRow[]): FileAnchor | null {
 	const byDay = new Map<string, StatedBalanceRow[]>();
@@ -51,9 +53,15 @@ export function formatUnits(units: bigint): string {
 	return `${negative ? '-' : ''}${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`;
 }
 
-export type BalanceAnchor = FileAnchor & {source: 'file' | 'stated'};
+export type BalanceAnchor = {date: string; amount: string; source: 'file' | 'stated'};
 
-export function newerBalanceAnchor(file: FileAnchor | null, stated: FileAnchor | null): BalanceAnchor | null {
-	if (file && (!stated || file.date > stated.date)) return {...file, source: 'file'};
-	return stated && {...stated, source: 'stated'};
+// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": of two balances of one day, a file imported after the removal decides, and an amount entered by hand stays.
+export function newerBalanceAnchor(file: FileAnchor | null, stated: StatedAnchor | null): BalanceAnchor | null {
+	if (file && (!stated || file.date > stated.date || (file.date === stated.date && isImportedAfter(file, stated))))
+		return {date: file.date, amount: file.amount, source: 'file'};
+	return stated && {date: stated.date, amount: stated.amount, source: 'stated'};
+}
+
+function isImportedAfter({importedAt}: FileAnchor, {removedAt}: StatedAnchor): boolean {
+	return Boolean(removedAt && importedAt && importedAt > removedAt);
 }

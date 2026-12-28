@@ -44,8 +44,12 @@ describe('accountStretches, over generated small histories', () => {
 	it('moves a removed bank’s days at most once, to its own last balance, whatever comes that is not connected to them', () => {
 		const findMove = (history: SmallHistory) => {
 			const {bank, statements} = history;
-			const periods = onceRemoved(history).removed.filter(({lastBalance}) => lastBalance !== null);
-			const days = DAYS.filter((each) => periods.some(({from, through}) => each >= from && each <= through));
+			const periods = onceRemoved(history).removed.filter(
+				({shown, settled}) => shown !== null || settled !== null,
+			);
+			const days = DAYS.filter((each) =>
+				periods.some(({from, through}) => each >= (from ?? through) && each <= through),
+			);
 			const states = unconnectedStates(history).map(({name, account, payments}) => ({
 				name,
 				amounts: amountsOf(account, payments, days),
@@ -81,7 +85,7 @@ describe('accountStretches, over generated small histories', () => {
 				if (known.some((amount, index) => amount !== null && amount !== removed[index])) return true;
 				const isBlank = !fetched && known.some((amount, index) => amount === null && removed[index] !== null);
 				const kept = LATER_DAYS.filter((each) =>
-					account.removed.some(({from, through}) => each >= from && each <= through),
+					account.removed.some(({from, through}) => each >= (from ?? through) && each <= through),
 				);
 				const [typed, linkedLater] = later.map((state) => amountsOf(state, payments, kept));
 				const own = amountsOf(

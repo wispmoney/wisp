@@ -85,12 +85,26 @@ export class LastAccountSyncService {
 		return [...(before ? [before] : []), {from, through, balances}];
 	}
 
-	async isShownInOwnCurrency(
+	async findShownBalances(
 		manager: EntityManager,
 		ownerId: Account['id'],
-		{id: bankAccountId, currency}: Pick<BankAccount, 'id' | 'currency'>,
-	): Promise<boolean> {
-		const newest = await manager
+		account: SyncedAccount,
+		shownOn: string | undefined,
+	): Promise<{isInOwnCurrency: boolean; booked: string | null}> {
+		const balances = await this.findNewestBalances(manager, ownerId, account.id);
+		const own = shownOn ? periodBalances({through: shownOn, balances}, account) : [];
+		return {
+			isInOwnCurrency: selectPreferredBalance(balances)?.currency === account.currency,
+			booked: own.find(({booked, day}) => booked && day === shownOn)?.amount ?? null,
+		};
+	}
+
+	private async findNewestBalances(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountId: BankAccount['id'],
+	): Promise<BankAccountBalance[]> {
+		return manager
 			.getRepository(BankAccountBalance)
 			.createQueryBuilder('brought')
 			.where({bankAccountId})
@@ -102,7 +116,6 @@ export class LastAccountSyncService {
 				{bankAccountId},
 			)
 			.getMany();
-		return selectPreferredBalance(newest)?.currency === currency;
 	}
 
 	private async findFirstSyncedDay(
