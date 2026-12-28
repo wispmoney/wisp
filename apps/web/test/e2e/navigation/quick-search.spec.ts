@@ -151,6 +151,8 @@ test.describe('quick search', () => {
       ['ai', 'Categorization'],
       ['currency', 'Profile'],
       ['two-factor', 'Security'],
+      ['other devices', 'Security'],
+      ['chatgpt', 'Integrations'],
       ['delete', 'Your data'],
       ['dark', 'Appearance'],
     ]) {

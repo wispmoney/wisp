@@ -39,23 +39,45 @@ const section = (
   alsoFoundBy,
 });
 
-export const PROFILE_SECTION = section('profile', 'Profile', UserRound, ['Email', 'Currency']);
+export const PROFILE_SECTION = section('profile', 'Profile', UserRound, [
+  'Email',
+  'Currency',
+  'Month start',
+  'Time zone',
+]);
 
 export const SETTINGS_GROUPS: readonly {label: string; sections: readonly SettingsSection[]}[] = [
   {
     label: 'Account',
     sections: [
-      section('security', 'Security', ShieldCheck, ['Password', 'Two-factor']),
-      section('data', 'Your data', Database, ['Export', 'Delete account']),
+      section('security', 'Security', ShieldCheck, [
+        'Password',
+        'Two-factor',
+        'Devices',
+        'Sessions',
+        'Log out other devices',
+      ]),
+      section('data', 'Your data', Database, ['Export', 'Delete account', 'Imports']),
     ],
   },
   {
     label: 'App',
     sections: [
-      section('appearance', 'Appearance', SunMoon, ['Theme', 'Dark mode']),
+      section('appearance', 'Appearance', SunMoon, [
+        'Theme',
+        'Dark mode',
+        'Hide amounts',
+        'Vibration',
+        'Home screen',
+      ]),
       section('notifications', 'Notifications', Bell),
       section('categorization', 'Categorization', Layers, ['Categories', 'AI']),
-      section('integrations', 'Integrations', Plug),
+      section('integrations', 'Integrations', Plug, [
+        'Access token',
+        'Claude',
+        'ChatGPT',
+        'AI tool',
+      ]),
     ],
   },
 ];
