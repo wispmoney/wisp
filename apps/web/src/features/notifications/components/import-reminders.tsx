@@ -76,7 +76,7 @@ export function ImportReminders() {
             <SwitchRow
               flush
               loading
-              mark={<Bone className='size-9 shrink-0 rounded-md' />}
+              mark={<Bone className='size-bank-mark shrink-0 rounded-full' />}
               label={<TextBone className='w-[9em]' />}
               status={<TextBone className='w-[12em]' />}
             />
@@ -132,7 +132,7 @@ function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
           reminder={reminder}
           name={accountName(account)}
           day={day}
-          mark={<BankMark large name={account.bankName} artwork={artwork(account.bankName)} />}
+          mark={<BankMark name={account.bankName} artwork={artwork(account.bankName)} />}
         />
       ))}
     </ScrollingGroup>

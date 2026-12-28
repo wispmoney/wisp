@@ -2,9 +2,9 @@ import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useRouter} from '@tanstack/react-router';
 import {useEffect, useMemo, useRef, useState} from 'react';
 
-import {DetailsRail} from '@/components/shared/details-rail';
-import {AppBodyLayout} from '@/components/shared/layout/app-body';
-import {LoadingBar} from '@/components/shared/loading-bar';
+import {FailedLoad} from '@/components/core/failed-load';
+import {PageColumns, PageFrame, UnderTitleRow} from '@/components/core/page-columns';
+import {useWide} from '@/components/core/use-wide';
 import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
 import {usePageContent} from '@/components/shared/page-status';
@@ -36,27 +36,32 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
+import {useEscape} from '@/hooks/use-escape';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
-import {useHasRail} from '@/hooks/use-has-rail';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
-import {entryKey, keepInPlace, keepRowInView} from '@/utils/page-scroller';
-import {savedDataStatus} from '@/utils/query-status';
+import {withoutOpener} from '@/hooks/use-shown-entry';
+import {entryKey} from '@/utils/page-scroller';
 
 import {joinCandidatesQueryOptions, useJoinCandidates} from '../api/use-join-candidates';
+import {useOpenedAccount} from '../hooks/use-opened-account';
 import {ownerBanks} from '../utils/account-labels';
 import type {BalanceRange} from '../utils/balance-range';
 import {JoinDialog} from './account-join-dialog';
 import {AccountPanel, type AccountPanelProps} from './account-panel';
-import {AccountsBones, AccountsHeader, AccountsList} from './accounts-list';
-
-const accountRowOf = (id: string) =>
-  document.querySelector<HTMLElement>(`[data-testid="account-row-${CSS.escape(id)}"]`);
+import {AccountsBones, AccountsList} from './accounts-list';
+import {AccountsTitle} from './accounts-title';
 
 type AccountsPageProps = {
-  search: {result?: ConnectResult; accountId?: string; range?: BalanceRange; day?: string};
+  search: {
+    result?: ConnectResult;
+    accountId?: string;
+    range?: Exclude<BalanceRange, '1y'>;
+    day?: string;
+  };
 };
 
 export function AccountsPage(props: AccountsPageProps) {
@@ -67,19 +72,23 @@ export function AccountsPage(props: AccountsPageProps) {
   );
 }
 
-function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPageProps) {
+function Accounts({search}: AccountsPageProps) {
+  const {result, accountId, day} = search;
+  const range: BalanceRange = search.range ?? '1y';
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
   const queryClient = useQueryClient();
   const {bankConnections, ...query} = useGetAllBankConnections();
-  const {isPending, isError} = savedDataStatus({...query, data: bankConnections});
+  const failure = useHeldFailure({...query, data: bankConnections});
+  const isError = failure !== undefined;
+  const isPending = !bankConnections && !isError;
   const imports = useBankImports();
   const importOn = imports.state === 'on';
   const addData = useAddData();
   const now = useNow();
   const today = useLocalDate();
   const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
-  const hasRail = useHasRail();
+  const wide = useWide();
   const {connectReturned, bankSync} = addData;
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
   const pairs = useJoinCandidates(bankSync);
@@ -161,24 +170,15 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
   const panelOpen = !!accountId && !isPending && !isError;
   const [totalFigure, pastTotal] = useScrolledAbove(48);
-  const closeAccount = () => {
-    const {search} = router.state.location;
-    if (!accountId || search.accountId !== accountId) return;
-    keepRowInView('main [data-testid^="account-row-"]', accountRowOf(accountId));
-    void navigate({
-      search: (prev) => ({...prev, accountId: undefined}),
-      replace: true,
-      resetScroll: false,
-    }).then(() => {
-      accountRowOf(accountId)?.focus({preventScroll: true});
-    });
-  };
+  const {openAccount, closeAccount, returnFocus} = useOpenedAccount(search);
+  useEscape(() => wide && panelOpen && closeAccount());
   const [sheetRef, closeTopmost] = useEscapeToTopmost(closeAccount);
   const coveredThrough = (id: string) => coveredThroughOf(coverage, id);
   const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
     void navigate({
       search: (prev) => ({...prev, range: next === '1y' ? undefined : next, day: undefined}),
+      state: withoutOpener,
       replace: true,
       resetScroll: false,
     });
@@ -200,65 +200,72 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
     onClose: closeAccount,
   };
 
+  const title = (
+    <AccountsTitle
+      attention={attentionCount(connections, now, bankSync)}
+      total={total}
+      showTotal={pastTotal}
+    />
+  );
+  const list = () => {
+    if (failure) return <FailedLoad size='page' title="Couldn't load accounts" failure={failure} />;
+    if (isOutline)
+      return (
+        <Outline look={outlineLookOf(state)}>
+          <AccountsBones {...line} />
+        </Outline>
+      );
+    return (
+      <AccountsList
+        waitsForMessage={!currency.isCurrencyKnown}
+        recalculating={recalculating}
+        isFailureNamed={isFailureNamed}
+        connections={connections}
+        isPending={waits}
+        coveredThrough={coveredThrough}
+        bankSync={bankSync}
+        now={now}
+        openId={panelOpen ? accountId : undefined}
+        onOpen={openAccount}
+        onImport={importOn ? addData.openImport : undefined}
+        candidates={bankSync ? candidates : []}
+        onReview={setJoinFor}
+        line={line}
+        totalRef={totalFigure}
+      />
+    );
+  };
+
   return (
     <>
-      <LoadingBar isPending={isPending} />
-      <AppBodyLayout>
-        <div data-testid='accounts-page'>
-          <AccountsHeader
-            attention={attentionCount(connections, now, bankSync)}
-            total={total}
-            showTotal={pastTotal}
-          />
-          <div className='mt-4 grid grid-cols-1'>
-            <MessagePlace className='pb-8'>{message()}</MessagePlace>
-            {isOutline ? (
-              <Outline look={outlineLookOf(state)}>
-                <AccountsBones {...line} />
-              </Outline>
-            ) : (
-              <AccountsList
-                waitsForMessage={!currency.isCurrencyKnown}
-                recalculating={recalculating}
-                isFailureNamed={isFailureNamed}
-                connections={connections}
-                isPending={waits}
-                isError={isError}
-                error={query.error}
-                onRetry={() => query.refetch()}
-                coveredThrough={coveredThrough}
-                bankSync={bankSync}
-                now={now}
-                openId={panelOpen ? accountId : undefined}
-                onOpen={(id) => {
-                  const row = accountRowOf(id);
-                  if (row) keepInPlace(row);
-                  void navigate({
-                    search: (prev) => ({...prev, accountId: id}),
-                    replace: true,
-                    resetScroll: false,
-                  });
-                }}
-                onImport={importOn ? addData.openImport : undefined}
-                candidates={bankSync ? candidates : []}
-                onReview={setJoinFor}
-                line={line}
-                totalRef={totalFigure}
-              />
-            )}
-          </div>
-        </div>
-      </AppBodyLayout>
-      {panelOpen && hasRail && (
-        <DetailsRail label='Account details' onClose={closeAccount}>
-          <AccountPanel {...panelProps} pinClose />
-        </DetailsRail>
-      )}
-      {!hasRail && (
+      <PageFrame className='mb-6' phoneRow={!wide && title}>
+        <PageColumns
+          main={
+            <UnderTitleRow title={title}>
+              <MessagePlace className='pt-2 pb-6'>{message()}</MessagePlace>
+              {list()}
+            </UnderTitleRow>
+          }
+          side={
+            wide &&
+            panelOpen && (
+              <div className='flex max-h-side-height min-h-0 flex-col'>
+                <AccountPanel {...panelProps} pinClose />
+              </div>
+            )
+          }
+          sideLabel='Account details'
+        />
+      </PageFrame>
+      {!wide && (
         <Drawer open={panelOpen} onOpenChange={(open) => !open && closeAccount()}>
           <DrawerContent
             ref={sheetRef}
             onEscapeKeyDown={closeTopmost}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              returnFocus();
+            }}
             data-testid='account-sheet'
             className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
           >

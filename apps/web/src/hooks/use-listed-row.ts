@@ -1,0 +1,47 @@
+import {useCallback, useEffect, useRef} from 'react';
+
+const listedIds = (rows: string) =>
+  [...document.querySelectorAll<HTMLElement>(rows)].map((row) => row.dataset.testid!);
+
+const buttonOf = (testId: string) =>
+  document.querySelector<HTMLElement>(`main [data-testid="${CSS.escape(testId)}"] button`);
+
+export function useListedRow(rows: string, opened: string | undefined) {
+  const listed = useRef<{opened: string; order: string[]}>({opened: '', order: []});
+
+  const remember = useCallback(
+    (row: string) => {
+      listed.current = {opened: row, order: listedIds(rows)};
+    },
+    [rows],
+  );
+
+  useEffect(() => {
+    const main = document.querySelector('main');
+    if (!opened || !main) return;
+    const rememberOnce = () => {
+      if (listed.current.opened === opened && listed.current.order.includes(opened)) return;
+      const order = listedIds(rows);
+      if (order.includes(opened)) listed.current = {opened, order};
+    };
+    rememberOnce();
+    const observer = new MutationObserver(rememberOnce);
+    observer.observe(main, {childList: true, subtree: true});
+    return () => observer.disconnect();
+  }, [opened, rows]);
+
+  const rowOrNearest = useCallback((row: string | undefined) => {
+    const own = row && buttonOf(row);
+    if (own) return own;
+    const {opened, order} = listed.current;
+    const at = order.indexOf(opened);
+    const nearest = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0)).reverse()];
+    for (const testId of nearest) {
+      const button = buttonOf(testId);
+      if (button) return button;
+    }
+    return document.querySelector<HTMLElement>('main [data-details-fallback]');
+  }, []);
+
+  return {remember, rowOrNearest, buttonOf};
+}

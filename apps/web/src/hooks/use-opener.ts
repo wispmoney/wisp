@@ -14,7 +14,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-export type PageLink = Pick<LinkProps, 'to' | 'params' | 'search'>;
+export type PageLink = Pick<LinkProps, 'to' | 'params' | 'search' | 'state'>;
 
 export type OpenerLink = PageLink & {
   'data-report-opener': string;
