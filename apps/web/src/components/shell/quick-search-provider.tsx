@@ -4,7 +4,11 @@ import {type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState} fr
 import {notice} from '@/components/core/notice';
 import {useWide} from '@/components/core/use-wide';
 import {QuickSearchContext} from '@/features/quick-search/use-quick-search';
-import {isInClosingLayer, opensWithSlash} from '@/features/quick-search/utils/opens-with-slash';
+import {
+  isInClosingLayer,
+  isSearchChord,
+  opensSearch,
+} from '@/features/quick-search/utils/search-keys';
 
 const loadPanel = () => import('./quick-search');
 
@@ -14,11 +18,13 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
   const wide = useWide();
   const [asked, setAsked] = useState<Asked>();
   const [Panel, setPanel] = useState<Awaited<ReturnType<typeof loadPanel>>['QuickSearch']>();
-  const entry = useLocation({select: ({state}) => state.__TSR_index});
-  const [shownEntry, setShownEntry] = useState(entry);
-  if (entry !== shownEntry) {
-    setShownEntry(entry);
-    if (asked?.open) setAsked({...asked, open: false});
+  const index = useLocation({select: ({state}) => state.__TSR_index});
+  const page = useLocation({select: ({pathname}) => pathname});
+  const [shown, setShown] = useState({index, page, timesLeft: 0});
+  if (index !== shown.index || page !== shown.page) {
+    const isLeaving = page !== shown.page || index < shown.index;
+    setShown({index, page, timesLeft: shown.timesLeft + Number(isLeaving)});
+    if (isLeaving && asked?.open) setAsked({...asked, open: false});
   }
   if (!wide && asked?.open) setAsked({...asked, open: false});
   const waiting = useRef<{typed: string} | null>(null);
@@ -57,6 +63,13 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
 
   const pressKey = useEffectEvent((event: KeyboardEvent) => {
     const opening = waiting.current;
+    if ((opening || asked?.open) && isSearchChord(event)) {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (opening) waiting.current = null;
+      else if (asked) setAsked({...asked, open: false});
+      return;
+    }
     if (opening) {
       if (event.key === 'Escape') waiting.current = null;
       if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -64,7 +77,7 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
       opening.typed += event.key;
       return;
     }
-    if (!wide || asked?.open || !opensWithSlash(event)) return;
+    if (!wide || asked?.open || !opensSearch(event)) return;
     event.preventDefault();
     const {target} = event;
     const isOpener =
@@ -83,7 +96,7 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
   }, []);
   useEffect(() => {
     waiting.current = null;
-  }, [entry, wide]);
+  }, [shown.timesLeft, wide]);
 
   return (
     <QuickSearchContext value={actions}>

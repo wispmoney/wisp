@@ -630,9 +630,70 @@ test.describe('while an answer is on its way', () => {
   });
 });
 
+for (const {computer, userAgent, chord, named} of [
+  {computer: 'a Mac', userAgent: 'Macintosh', chord: 'Meta+k', named: '/ Meta+K'},
+  {computer: 'other computers', userAgent: 'Windows', chord: 'Control+k', named: '/ Control+K'},
+])
+  test.describe(`on ${computer}`, () => {
+    test.use({userAgent});
+
+    test(`${chord} opens quick search, also from a text field, closes it again, and does nothing over an open sheet`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData(withBooks());
+      await page.goto('/transactions');
+      await expectLoaded(page);
+      const {button, field, layer} = quickSearch(page);
+      await expect(button).toHaveAttribute('aria-keyshortcuts', named);
+      const heldBack = await page.evaluateHandle(() => {
+        const presses: boolean[] = [];
+        window.addEventListener('keydown', (event) => {
+          if (event.key === 'k') presses.push(event.defaultPrevented);
+        });
+        return presses;
+      });
+      const {search} = transactionList(page);
+      await search.fill('book');
+      await page.keyboard.press(chord);
+      await expect(field).toBeFocused();
+      await expect(field).toHaveValue('');
+      await expect(page).toHaveURL(/search=book/);
+      await nextFrames(page);
+      await expect(field).toBeFocused();
+      await page.keyboard.press(chord);
+      await expect(layer).toHaveCount(0);
+      await expect(search).toBeFocused();
+      await expect(search).toHaveValue('book');
+
+      await page.getByRole('button', {name: /^Filters/}).click();
+      const filters = page.getByRole('dialog', {name: 'Filters'});
+      await expect(filters).toBeVisible();
+      await page.keyboard.press(chord);
+      await nextFrames(page);
+      await expect(layer).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(filters).toHaveCount(0);
+
+      await page.setViewportSize({width: 999, height: 800});
+      await expect(button).toHaveCount(0);
+      await page.keyboard.press(chord);
+      await nextFrames(page);
+      await expect(layer).toHaveCount(0);
+      expect(await heldBack.jsonValue()).toEqual([true, true, false, false]);
+    });
+  });
+
 for (const [way, leave] of [
   ['a press on another field', () => Promise.resolve()],
   ['Escape', (page: Page) => page.keyboard.press('Escape')],
+  [
+    'the shortcut, Ctrl+K or on a Mac Cmd+K,',
+    async (page: Page) => {
+      await page.keyboard.press('Control+k');
+      await page.keyboard.press('Meta+k');
+    },
+  ],
 ] as const)
   test(`${way} before quick search has loaded cancels it`, async ({page, bankData}) => {
     await bankData(withBooks());
