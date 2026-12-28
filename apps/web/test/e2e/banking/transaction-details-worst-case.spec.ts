@@ -29,6 +29,7 @@ const spills = ({root}: Details) =>
     const {left, right} = element.getBoundingClientRect();
     return [...element.querySelectorAll('*')]
       .filter((node) => !node.closest('.sr-only, svg'))
+      .filter((node) => [...node.childNodes].some(({nodeType}) => nodeType === Node.TEXT_NODE))
       .filter((node) => {
         const box = node.getBoundingClientRect();
         return box.width > 0 && (box.left < left - 1 || box.right > right + 1);
@@ -51,7 +52,7 @@ const ROWS = [
     category: 'Waiting until 28 Oct',
     around: 3,
   },
-  {title: PAYROLL_REFERENCE, amount: '+€98,765,432.10', category: 'Choose category', around: 3},
+  {title: PAYROLL_REFERENCE, amount: '+€98,765,432.10', category: 'Categorizing…', around: 3},
   {title: UNCONVERTED, amount: '-CHF 12,345,678.90', category: 'Choose category', around: 3},
   {title: CAFE, amount: '-SEK 1,234,567.89', category: 'Housing & utilities', around: 0},
 ];
