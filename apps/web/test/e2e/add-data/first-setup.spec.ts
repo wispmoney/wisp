@@ -1,5 +1,5 @@
 import type {Browser, Page} from '@playwright/test';
-import type {Account} from '@wisp/contracts';
+import type {Account, BankTransactionReviewCounts} from '@wisp/contracts';
 import {addDays, format} from 'date-fns';
 
 import {
@@ -14,7 +14,14 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
-import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {
+  EMPTY_REVIEW_COUNTS,
+  aiReply,
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {CONNECTING_BANK, mockConnect} from '../../utils/bank-connections';
 import {EmailUtils} from '../../utils/email-utils';
 import {camt053, statementFile} from '../../utils/statement-files';
@@ -146,6 +153,16 @@ test.describe('an open setup', () => {
     bankData,
   }) => {
     let result = 'cancelled';
+    const day = format(addDays(new Date(), 1), 'yyyy-MM-dd');
+    await aiReply(page, '**/bank-transactions/review-counts', (route) =>
+      fulfillJson<BankTransactionReviewCounts>(route, {
+        ...EMPTY_REVIEW_COUNTS,
+        uncategorized: 1,
+        waiting: 1,
+        waitingUntil: day,
+        waitingLast: day,
+      }),
+    );
     await mockConnect(page, baseURL, () => result, bankData);
     await page.goto('/add-data');
     const {root, connect, close, heading, setup, start} = addDataPage(page);
@@ -164,6 +181,10 @@ test.describe('an open setup', () => {
     await expect(heading(`${CONNECTING_BANK.name} connected`)).toBeVisible();
     await root.getByRole('button', {name: 'Go to Home'}).or(close).first().click();
     await home(page).arrived();
+    const needs = page.getByRole('region', {name: 'Needs you', exact: true}).getByRole('listitem');
+    await expect(needs).toHaveText([/^1 uncategorized transaction/]);
+    await page.reload();
+    await expect(needs).toHaveCount(2);
 
     const account = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
     expect(account.setupDoneAt).not.toBeNull();
