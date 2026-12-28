@@ -31,6 +31,11 @@
     @slot;
   }
 }
+@custom-variant tight-header {
+  @container header (width < 14rem) {
+    @slot;
+  }
+}
 @custom-variant folded-row {
   @container rows (width < --theme(--container-phone)) {
     @slot;
