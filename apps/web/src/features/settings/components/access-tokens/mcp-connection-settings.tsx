@@ -160,8 +160,8 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
             <>
               <InstallLink href={cursorInstallLink(url)} label='Install in Cursor' />
               <p className='mt-3 mb-3'>
-                Or add it to ~/.cursor/mcp.json by hand. If the file already lists servers, add the
-                wisp entry to them.
+                Or add it to ~/.cursor/mcp.json by hand. If the file already lists MCP servers, add
+                the wisp entry to them.
               </p>
               <CodeBlock
                 label='mcp.json'

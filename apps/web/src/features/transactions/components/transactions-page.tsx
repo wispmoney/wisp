@@ -28,7 +28,7 @@ import {notice} from '@/components/core/notice';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
-import {useWide} from '@/components/core/use-wide';
+import {useLowAndWide, useWide} from '@/components/core/use-wide';
 import {GroupBones} from '@/components/shared/group-bones';
 import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
@@ -247,6 +247,9 @@ function Ledger({searchParams}: PageProps) {
   const clearEverything = () => clearAndFocusFilters([...BANK_TRANSACTION_FILTER_KEYS, 'sort']);
   const clearLabel = filters.search?.trim() ? 'Clear search and filters' : 'Clear filters';
   const chips = chipsOf(labels, isDefaultSort(sort) ? null : sortLabel(sort));
+  const settings = Object.fromEntries(
+    chips.map(({key}) => [key, JSON.stringify(key === 'sort' ? sort : filters[key])]),
+  );
   const applyLayer: Parameters<typeof FiltersLayer>[0]['onApply'] = (next) => {
     closeLayer();
     void navigate({
@@ -405,40 +408,52 @@ function Ledger({searchParams}: PageProps) {
   };
 
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  const isLowAndWide = useLowAndWide();
+  const filterChips = (
+    <FilterChips
+      chips={chips}
+      settings={settings}
+      onEdit={(facet, opener) => openLayer(opener, facet)}
+      onSort={openSorting}
+      onRemove={removeChip}
+      onClear={clearChips}
+      fallbackFocus={focusFilters}
+    />
+  );
   const searchLine = (
-    <div
-      ref={setToolbar}
-      data-testid='transactions-toolbar'
-      inert={picking || undefined}
-      className={cn(
-        'pinned-paper top-0 z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
-        picking && '*:opacity-80',
-      )}
-    >
-      <div className='flex items-center gap-2.25'>
-        <LedgerSearch search={filters.search} />
-        <Button
-          ref={filtersButton}
-          variant='field'
-          aria-haspopup='dialog'
-          data-active={filterCount > 0 ? '' : undefined}
-          icon={<SlidersHorizontal />}
-          onClick={(event) => openLayer(event.currentTarget)}
-        >
-          <span className='max-wide:sr-only'>
-            Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
-          </span>
-        </Button>
+    <>
+      <div
+        ref={setToolbar}
+        data-testid='transactions-toolbar'
+        inert={picking || undefined}
+        className={cn(
+          'pinned-paper top-0 z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
+          picking && '*:opacity-80',
+        )}
+      >
+        <div className='flex items-center gap-2.25'>
+          <LedgerSearch search={filters.search} />
+          <Button
+            ref={filtersButton}
+            variant='field'
+            aria-haspopup='dialog'
+            data-active={filterCount > 0 ? '' : undefined}
+            icon={<SlidersHorizontal />}
+            onClick={(event) => openLayer(event.currentTarget)}
+          >
+            <span className='max-wide:sr-only'>
+              Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
+            </span>
+          </Button>
+        </div>
+        {!isLowAndWide && filterChips}
       </div>
-      <FilterChips
-        chips={chips}
-        onEdit={(facet, opener) => openLayer(opener, facet)}
-        onSort={openSorting}
-        onRemove={removeChip}
-        onClear={clearChips}
-        fallbackFocus={focusFilters}
-      />
-    </div>
+      {isLowAndWide && (
+        <div inert={picking || undefined} className={cn('-mt-1 pb-1', picking && '*:opacity-80')}>
+          {filterChips}
+        </div>
+      )}
+    </>
   );
 
   const header = (

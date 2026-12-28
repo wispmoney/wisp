@@ -56,7 +56,7 @@ const nothing = () => undefined;
 const waits = () => new Promise((resolve) => setTimeout(resolve, 1000));
 const BASKET = <Mark icon={<ShoppingBasket />} />;
 const OUT_OF_REACH = new NetworkError();
-const REFUSED = new HttpError(500, 'Internal Server Error');
+const REFUSED = new HttpError(500, 'Unavailable');
 const shownTheme = () => new URLSearchParams(location.search).get('theme') ?? 'light';
 const OFFLINE = {error: null, retry: waits};
 
