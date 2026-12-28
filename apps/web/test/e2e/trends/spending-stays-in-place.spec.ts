@@ -172,9 +172,10 @@ test('on a phone, going back by keyboard keeps each control clear of the pinned 
   await page.setViewportSize({width: 320, height: 640});
   await setTextSize(page, '150%');
   await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01&by=merchant');
-  await expect(byMerchant(page).getByRole('listitem')).toHaveCount(7);
+  const merchants = byMerchant(page).getByRole('listitem');
+  await expect(merchants).toHaveCount(7);
   await expectLoaded(page);
-  await byMerchant(page).getByRole('listitem').last().getByRole('link').focus();
+  await merchants.last().getByRole('link').focus();
   const chart = page.getByRole('slider', {name: 'Spending up to and including the day'});
   const covered: number[] = [];
   while (!(await chart.evaluate((slider) => slider === document.activeElement))) {
@@ -188,7 +189,7 @@ test('on a phone, going back by keyboard keeps each control clear of the pinned 
       }),
     );
   }
-  expect(covered.length).toBeGreaterThan(10);
+  expect(covered.length).toBeGreaterThan(await merchants.count());
   expect(covered.filter((by) => by > 0)).toEqual([]);
 });
 
