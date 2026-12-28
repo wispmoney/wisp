@@ -131,10 +131,11 @@ for (const {width, layer} of [
     await expect(second.getByRole('link')).toHaveAccessibleName(/note/i);
   });
 
-for (const {late, isLate} of [
-  {late: 'the list', isLate: isPaymentList},
+for (const {late, steps, isLate} of [
+  {late: 'the list', steps: ['Transaction'], isLate: isPaymentList},
   {
     late: 'the save',
+    steps: ['In totals', 'Transaction'],
     isLate: ({pathname}: URL) => pathname.endsWith('/left-out-of-totals'),
   },
 ])
@@ -150,9 +151,11 @@ for (const {late, isLate} of [
     try {
       await details.inTotals.click();
       await details.totalsChoice('Left out').click();
-      await expect(details.step).toHaveText('Transaction');
       await expect.poll(() => release.held.length).toBeGreaterThan(0);
-      await details.back.click();
+      for (const step of steps) {
+        await expect(details.step).toHaveText(step);
+        await details.back.click();
+      }
       await expect(listed(page)).toHaveCount(PAID.length);
       await expect(listed(page).filter({hasText: '€11.49'}).getByRole('link')).toBeFocused();
     } finally {
