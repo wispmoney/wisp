@@ -3,7 +3,7 @@
     preheader=preheader
 }}
   {{#if bankName}}
-  <h1>Add your {{bankName}} transactions</h1>
+  <h1>Add your {{bankName}}&nbsp;transactions</h1>
   <p>You asked Wisp to remind you. This is how you get the file from {{bankName}}:</p>
   <ol>
     {{#each steps}}
@@ -17,7 +17,7 @@
   <p>You download the file from your bank's website, which is easiest on a computer.</p>
   {{/if}}
   {{else}}
-  <h1>Add your transactions</h1>
+  <h1>Add your&nbsp;transactions</h1>
   <p>You asked Wisp to remind you. Choose your bank and Wisp shows you how to get the file.</p>
   {{/if}}
   {{> button url=addDataUrl text=addDataText }}

@@ -4,6 +4,7 @@ import {TypeOrmModule} from '@nestjs/typeorm';
 
 import {EmailModule} from '@core/email/email.module';
 import {Account} from '@modules/account/account.entity';
+import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 
 import {ADD_DATA_REMINDER_QUEUE} from './add-data-reminder-queue.constants';
@@ -13,7 +14,7 @@ import {AddDataReminderController} from './api/add-data-reminder.controller';
 
 @Module({
 	imports: [
-		TypeOrmModule.forFeature([Account, BankConnection]),
+		TypeOrmModule.forFeature([Account, BankAccount, BankConnection]),
 		BullModule.registerQueue({name: ADD_DATA_REMINDER_QUEUE}),
 		EmailModule,
 	],

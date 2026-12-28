@@ -1,10 +1,10 @@
 import type {ComponentProps, ReactNode} from 'react';
 
 import {StepPage} from '@/components/core/step-page';
-import {useIsInSetup} from '@/hooks/use-current-account';
+import {useIsSetupVisit} from '@/hooks/use-first-setup';
 
 const useKicker = (setupStep?: 1 | 2 | 3) =>
-  useIsInSetup() && setupStep ? `Step ${setupStep} of 3` : 'Statements';
+  useIsSetupVisit() && setupStep ? `Step ${setupStep} of 3` : 'Statements';
 
 export function ImportFrame({
   setupStep,

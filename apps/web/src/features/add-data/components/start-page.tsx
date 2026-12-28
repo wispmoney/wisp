@@ -49,7 +49,7 @@ export function StartPage({
 }: StartPageProps) {
   const left = leftImport(importStep);
   const bankFile =
-    !left && importState === 'on' && statementBankId ? continueWithFile(statementBankId) : null;
+    !left && importState !== 'off' && statementBankId ? continueWithFile(statementBankId) : null;
   return (
     <StepPage ribbon='weave' isRibbonTall={isInSetup} title={isInSetup ? SETUP_TITLE : 'Add data'}>
       <div>

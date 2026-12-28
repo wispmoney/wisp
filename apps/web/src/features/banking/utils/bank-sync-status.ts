@@ -1,4 +1,9 @@
-import {type BankConnection, CONSENT_ENDING_SOON_MS, SYNC_BROKEN_AFTER_MS} from '@wisp/contracts';
+import {
+  type BankConnection,
+  CONSENT_ENDING_SOON_MS,
+  FILE_CONNECTION_PROVIDER,
+  SYNC_BROKEN_AFTER_MS,
+} from '@wisp/contracts';
 
 function isPastTimestamp(value: string | null | undefined, now = Date.now()): boolean {
   if (!value) return true;
@@ -6,8 +11,6 @@ function isPastTimestamp(value: string | null | undefined, now = Date.now()): bo
   const timestamp = Date.parse(value);
   return !Number.isFinite(timestamp) || timestamp <= now;
 }
-
-export const FILE_CONNECTION_PROVIDER = 'file';
 
 export function isFileConnection(connection: Pick<BankConnection, 'provider'>) {
   return connection.provider === FILE_CONNECTION_PROVIDER;

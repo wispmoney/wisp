@@ -29,7 +29,7 @@ type StepFrameProps = {
   step: string;
   place: number;
   leave: {label: string; onLeave: () => void};
-  skip?: {label: string; onSkip: () => void};
+  skip?: {label: string; onSkip: () => void; busy?: boolean};
   onClose?: () => void;
   locked?: boolean;
   quiet?: ReactNode;
@@ -60,7 +60,7 @@ export function StepFrame({
             skip ? (
               <>
                 <Wordmark />
-                <Button variant='text' onClick={skip.onSkip}>
+                <Button variant='text' busy={skip.busy} onClick={skip.onSkip}>
                   {skip.label}
                 </Button>
               </>

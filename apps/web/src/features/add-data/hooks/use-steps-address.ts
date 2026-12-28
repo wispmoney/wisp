@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import {type RefObject, useCallback, useLayoutEffect, useRef} from 'react';
 
+import {focusPageHeading} from '@/components/shared/page-status';
 import {addressKey} from '@/features/file-import/utils/step-address';
 import type {Origin} from '@/utils/connecting-bank';
 
@@ -171,7 +172,7 @@ export function useStepsAddress(isFirstRun: RefObject<boolean>) {
     const {__TSR_index: index} = router.history.location.state;
     if (from && from.index !== null && from.index < index)
       return router.history.go(from.index - index);
-    void router.navigate({href: from?.href ?? '/', replace: true});
+    void router.navigate({href: from?.href ?? '/', replace: true}).then(focusPageHeading);
   }, [router]);
 
   const {before = null, from = null, turn = 0} = shown?.state.addData ?? {};

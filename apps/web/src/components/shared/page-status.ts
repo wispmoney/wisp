@@ -8,6 +8,9 @@ export function pageHeading() {
   return heading;
 }
 
+export const focusPageHeading = () =>
+  requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
+
 const QUIET = {text: '', isWaiting: false};
 
 export function usePageStatus(name: string) {

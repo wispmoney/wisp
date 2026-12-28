@@ -473,7 +473,8 @@ test.describe('First run', () => {
       await checkAndImport(addData.root);
       await expect(addData.heading('Building your Home')).toBeVisible();
       await addData.leave();
-      await page.getByRole('main').getByRole('button', {name: 'Connect a bank instead'}).click();
+      await page.getByRole('main').getByRole('button', {name: 'Other ways to add data'}).click();
+      await addData.connect.click();
       await expect(addData.heading('Find your bank')).toBeVisible();
     } finally {
       release();

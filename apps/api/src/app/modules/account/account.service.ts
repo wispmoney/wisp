@@ -106,7 +106,8 @@ export class AccountService {
 		>,
 	): Promise<{account: Account; turnedOnAiCategorization: boolean}> {
 		return this.withLockedAccount(id, async (account, repository) => {
-			await repository.update({id}, updates);
+			const setupDoneAt = updates.setupDoneAt && (account.setupDoneAt ?? updates.setupDoneAt);
+			await repository.update({id}, {...updates, ...(setupDoneAt && {setupDoneAt})});
 			if (updates.aiCategorizationEnabled === false)
 				await repository.manager
 					.createQueryBuilder()
