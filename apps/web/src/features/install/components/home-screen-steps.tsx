@@ -1,6 +1,7 @@
 import {Ellipsis, EllipsisVertical, type LucideIcon, Menu, Share, SquarePlus} from 'lucide-react';
 import {Fragment} from 'react';
 
+import {NumberedSteps} from '@/components/core/numbered-steps';
 import {cn} from '@/utils/cn';
 
 import {installGuide} from '../utils/install-guide';
@@ -59,22 +60,9 @@ export function HomeScreenSteps() {
         </p>
       )}
       {guide.steps.length > 0 && (
-        // Safari: a list without markers loses its list role unless the role is set.
-        <ol role='list' className='flex flex-col gap-3.5'>
-          {guide.steps.map((step, index) => (
-            <li key={step} className='flex items-start gap-3'>
-              <span
-                aria-hidden
-                className='grid size-[1.6em] shrink-0 place-items-center rounded-full bg-tint text-action tabular-nums'
-              >
-                {index + 1}
-              </span>
-              <span className='min-w-0 pt-px wrap-anywhere'>
-                <Step text={step} />
-              </span>
-            </li>
-          ))}
-        </ol>
+        <NumberedSteps
+          steps={guide.steps.map((step) => ({id: step, title: <Step text={step} />}))}
+        />
       )}
       {guide.note && (
         <p className={cn('text-balance', !guide.elsewhere && 'text-ink-quiet')}>{guide.note}</p>

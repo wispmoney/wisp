@@ -143,6 +143,21 @@ function DaysDemo({chosen}: {chosen: number | null}) {
   return <DayGrid label='Day of the month' last={31} value={day} onValueChange={setDay} />;
 }
 
+function ArrowsOnlyMoveDemo() {
+  const [day, setDay] = useState(12);
+  return (
+    <div data-sample='day-grid-arrows'>
+      <DayGrid
+        arrowsOnlyMove
+        label='Day of the month'
+        last={28}
+        value={day}
+        onValueChange={setDay}
+      />
+    </div>
+  );
+}
+
 export function DayGrids() {
   return (
     <Chapter id='day-grids' title='Day grid'>
@@ -168,6 +183,9 @@ export function DayGrids() {
           <ForcedWithin data-sample='day-grid-chosen-focus' parts='[data-day="9"]' force='focus'>
             <DayGrid label='Day of the month' last={14} value={9} onValueChange={nothing} />
           </ForcedWithin>
+        </Specimen>
+        <Specimen state='Arrows only move, a press chooses'>
+          <ArrowsOnlyMoveDemo />
         </Specimen>
         <Specimen state='While saving'>
           <div data-sample='day-grid-busy'>
