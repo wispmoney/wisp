@@ -179,7 +179,7 @@ export function PeriodReport({
   const missing = isTogether ? null : notCovered;
   const areFiguresSettled = Boolean((pace ?? totalFailure) && (spending ?? categoriesFailure));
   useSettledRoom(room, columns, {
-    isSettled: missing !== null || (breakdown !== undefined && !isTogether && areFiguresSettled),
+    isSettled: Boolean(missing) || (breakdown !== undefined && !isTogether && areFiguresSettled),
     answer: round,
   });
   const notesAbove = !isTogether && (

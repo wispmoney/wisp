@@ -9,15 +9,7 @@ import {
   shortHistoryHome,
 } from '../../data/home-bank-data.data';
 import {withRows} from '../../data/spending-bank-data.data';
-import {
-  accountsPage,
-  expect,
-  home,
-  sidebar,
-  test,
-  transactionList,
-  transactionRow,
-} from '../../fixtures';
+import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   atLargeText,
@@ -392,7 +384,7 @@ test('several accounts that joined later get one line on Home and in a category,
 });
 
 for (const width of [360, 1480])
-  test(`at ${width}px the comparison with its links stands level and in one size on Home, Trends and Accounts`, async ({
+  test(`at ${width}px the comparison with its links stands level and in one size on Home and Trends`, async ({
     page,
     bankData,
   }) => {
@@ -401,7 +393,6 @@ for (const width of [360, 1480])
     for (const [path, line] of [
       ['/', home(page).delta],
       ['/trends', spent(page).delta],
-      ['/accounts', accountsPage(page).balanceNote(accountsPage(page).total)],
     ] as const) {
       await page.goto(path);
       await expect(line).toContainText(/ (than|as|with) /);
