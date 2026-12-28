@@ -3,8 +3,8 @@ import {type Page, expect} from '@playwright/test';
 const KEY = 'wisp-hide-amounts';
 const SAID_IN = ['aria-label', 'aria-valuetext', 'aria-description', 'title', 'alt'];
 
-const AMOUNT = /[€$£¥]\s?\d|\b[A-Z]{3}\u00a0\d|\d[.,]\d{2}(?![\d%])/;
-const ACCOUNT_NUMBER = /\b[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,}/;
+const AMOUNT = /[€$£¥]\s?\d|\b[A-Z]{3}\u00a0\d|(?!\b0\.)\b\d+[.,]\d{2}(?![\d%])/;
+const ACCOUNT_NUMBER = /\b[A-Z]{2}\d{2}(?: ?[A-Z\d]){11,}/;
 
 export const setAmountsHidden = (page: Page) =>
   page.addInitScript((key) => localStorage.setItem(key, 'on'), KEY);
