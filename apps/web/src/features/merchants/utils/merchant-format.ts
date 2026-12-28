@@ -4,6 +4,7 @@ import {toCents} from '@/utils/money';
 import {formatMonth} from '@/utils/month';
 
 const DAY_MS = 86_400_000;
+const FEWEST_FOR_RHYTHM = 3;
 
 export const countedSoFar = (period: Pick<ScopedMerchantGroupPeriod, 'complete' | 'spent'>) =>
   !period.complete && period.spent !== null;
@@ -12,7 +13,7 @@ export function formatFrequency(
   merchant: Pick<MerchantGroup, 'paymentCount' | 'firstCountedDate' | 'lastCountedDate'>,
 ) {
   const {paymentCount, firstCountedDate, lastCountedDate} = merchant;
-  if (paymentCount < 2 || !firstCountedDate || !lastCountedDate) return null;
+  if (paymentCount < FEWEST_FOR_RHYTHM || !firstCountedDate || !lastCountedDate) return null;
   const days = (Date.parse(lastCountedDate) - Date.parse(firstCountedDate)) / DAY_MS;
   const gap = days / (paymentCount - 1);
   if (gap <= 1.5) return 'About daily';

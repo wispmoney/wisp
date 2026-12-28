@@ -339,7 +339,6 @@ test('a total of counted payments and its merchant row count and date from the c
   await expect(details.caption).toHaveText('Spent across 2 payments since Oct 2026');
   await expect(details.facts).toHaveText([
     'Average€8.00',
-    'How oftenAbout 2× a week',
     'First payment1 Oct 2026',
     'Latest payment5 Oct 2026',
     'Not in totals3 transactions',
