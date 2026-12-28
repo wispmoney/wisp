@@ -18,7 +18,13 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  mockBankConnections,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   CHECKING,
@@ -231,7 +237,7 @@ test.describe('transactions a bank never sent', () => {
     expect(response.status()).toBe(200);
   };
 
-  test('a refused add whose list cannot be read again leaves the list as it was', async ({
+  test('a refused add whose list cannot be read again says so, and reading it again shows what is left', async ({
     page,
     bankData,
   }) => {
@@ -243,22 +249,20 @@ test.describe('transactions a bank never sent', () => {
         rateLimited(scoped, url, {times: 1, body: {statusCode: 429, message: 'Too Many Requests'}}),
     );
 
-    const {alert} = statementImport(page);
-    await expect(alert).toHaveText("Couldn't add 1 transaction. Try again.");
-    await expect(neverSent.again).toBeFocused();
-    await expect(neverSent.again).toBeEnabled();
-    await expect.poll(reads).toBe(2);
-    expect(await countAfterToasts(page, page.getByText("Couldn't add 1 transaction"))).toBe(1);
-    await expect(neverSent.rows).toHaveCount(2);
-    await expect(neverSent.tick(/^Example Fee/)).toBeChecked();
+    await expect(page.getByText("Couldn't load these transactions")).toBeVisible();
+    await expect(neverSent.add).toHaveCount(0);
+    expect(reads()).toBe(2);
+    await neverSent.again.click();
+    await expect(neverSent.rows).toHaveText([/^Example Charge/]);
+    await expect(neverSent.add).toHaveText(/^Tick a transaction first/);
     expect(adds()).toBe(1);
   });
 
-  test('an add refused because the import is gone does not read the list again and leaves the summary', async ({
+  test('an add refused because the import is gone says so once and leaves the import', async ({
     page,
     bankData,
   }) => {
-    const {neverSent, reads} = await refuseAddThenReread(page, bankData, async (importId) => {
+    const {neverSent} = await refuseAddThenReread(page, bankData, async (importId) => {
       const response = await page.request.delete(`${API_URL}/bank-imports/${importId}`, {
         headers: APP_ORIGIN_HEADERS,
       });
@@ -268,7 +272,6 @@ test.describe('transactions a bank never sent', () => {
     const shown = toasts(page);
     await expect(shown).toContainText("Couldn't find this import");
     expect(await countAfterToasts(page, shown)).toBe(1);
-    expect(reads()).toBe(1);
     await expect(neverSent.rows).toHaveCount(0);
     await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
   });
@@ -583,7 +586,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     expect(api.adds).toHaveLength(2);
   });
 
-  test('transactions that turn up while others are added join the list, and ticks stay', async ({
+  test('transactions that turn up while others are added join the list, ones that went leave it, and ticks stay', async ({
     page,
   }) => {
     const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
@@ -593,17 +596,13 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
       neverSentRows: listed,
       failAdds: {0: 409},
     });
-    const turnsUp = (row: BankImportNeverSentRow) => {
-      listed.push(row);
-      const [current] = api.imports;
-      api.imports = [{...current, rowsNotInBank: current.rowsNotInBank + 1}];
-    };
     await page.goto(`/add-data?step=summary&import=${summary.id}`);
     const {neverSent, alert} = statementImport(page);
     await neverSent.way.click();
     await neverSent.tick(/^Example Gift/).click();
     await neverSent.tick(/^Example Fee/).click();
-    turnsUp(missing(3, 'Example Shop'));
+    listed.push(missing(3, 'Example Shop'));
+    api.imports = [{...summary, rowsNotInBank: 3}];
     await neverSent.add.click();
     await expect(alert).toHaveText("Couldn't add 2 transactions. Try again.");
     await expect(neverSent.heading).toHaveText('3 transactions not added');
@@ -611,10 +610,9 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await expect(neverSent.tick(/^Example Fee/)).toBeChecked();
     await expect(neverSent.tick(/^Example Shop/)).not.toBeChecked();
 
-    await neverSent.tick(/^Example Shop/).click();
-    turnsUp(missing(4, 'Example Market'));
-    await neverSent.add.click();
-    await expect(toasts(page)).toContainText('3 transactions added');
+    listed.splice(2, 1, missing(4, 'Example Market'));
+    await neverSent.again.click();
+    await expect(toasts(page)).toContainText('2 transactions added');
     await expect(neverSent.heading).toHaveText('1 transaction not added');
     await expect(neverSent.rows).toHaveText([/^Example Market/]);
   });
@@ -647,5 +645,77 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     const last = parts.find((part) => part > 0 && part <= 1.02);
     expect(last).toBeGreaterThan(0.2);
     expect(last).toBeLessThan(0.8);
+  });
+
+  test('when the list cannot be read after an add, the page says so instead of what is left', async ({
+    page,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
+    await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: [missing(1, 'Example Gift'), missing(2, 'Example Fee')],
+    });
+    let fails = false;
+    await errorReply(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
+      status: 404,
+      when: () => fails,
+      body: {statusCode: 404, message: 'Synthetic failure'},
+    });
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {neverSent, sheet} = statementImport(page);
+    const loadFailed = sheet.getByText("Couldn't load these transactions");
+    await neverSent.way.click();
+    for (const {name, left} of [
+      {name: /^Example Gift/, left: '1 transaction not added'},
+      {name: /^Example Fee/, left: 'No transactions left to add'},
+    ]) {
+      await neverSent.tick(name).click();
+      fails = true;
+      await neverSent.add.click();
+      await expect(loadFailed).toBeVisible();
+      await expect(toasts(page)).toContainText('1 transaction added');
+      await expect(neverSent.add).toHaveCount(0);
+      await expect(sheet.getByText('All of them are in Wisp')).toHaveCount(0);
+      fails = false;
+      await neverSent.again.click();
+      await expect(sheet.getByRole('heading', {name: left})).toBeVisible();
+    }
+  });
+
+  test('an answer about the list from before an add does not bring the added ones back', async ({
+    page,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
+    const rows = [missing(1, 'Example Gift'), missing(2, 'Example Fee')];
+    await mockFileImport(page, {imports: [summary], neverSentRows: rows});
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {neverSent, back} = statementImport(page);
+    await neverSent.way.click();
+    const releaseAdd = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
+    await neverSent.tick(/^Example Gift/).click();
+    await neverSent.add.click();
+    await expect.poll(() => releaseAdd.held.length).toBe(1);
+    await back.click();
+    let isOld = true;
+    const releaseOld = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
+      when: () => isOld,
+      then: (route) => fulfillJson<BankImportNeverSentRow[]>(route, rows),
+    });
+    try {
+      await neverSent.way.click();
+      await expect.poll(() => releaseOld.held.length).toBe(1);
+      isOld = false;
+      releaseAdd();
+      await expect(neverSent.rows).toHaveText([/^Example Fee/]);
+      const answered = page.waitForResponse(/\/never-sent-rows$/);
+      releaseOld();
+      await answered;
+    } finally {
+      releaseAdd();
+      releaseOld();
+    }
+    await neverSent.tick(/^Example Fee/).click();
+    await expect(neverSent.add).toHaveText(/Add 1 transaction/);
+    await expect(neverSent.rows).toHaveText([/^Example Fee/]);
   });
 });

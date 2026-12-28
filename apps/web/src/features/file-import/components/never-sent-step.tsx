@@ -20,7 +20,7 @@ import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useMounted} from '@/hooks/use-mounted';
-import {HttpError, SessionChangedError, errorCode} from '@/utils/api';
+import {SessionChangedError, errorCode} from '@/utils/api';
 import {countLabel} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
 
@@ -28,7 +28,6 @@ import {
   useAddNeverSentRows,
   useBankImportNeverSentRows,
   useIsAddingNeverSentRows,
-  useRereadNeverSentRows,
 } from '../api/use-bank-import-never-sent-rows';
 import {
   NEVER_SENT_COPY,
@@ -54,18 +53,23 @@ export function NeverSentStep({
 }) {
   const copy = NEVER_SENT_COPY[kind];
   const read = useBankImportNeverSentRows(summary.id);
-  const loadFailure = useHeldFailure(read);
-  const {addNeverSentRows} = useAddNeverSentRows(summary.id);
-  const rereadRows = useRereadNeverSentRows(summary.id);
+  const {addNeverSentRows, rowsOnServer} = useAddNeverSentRows(summary.id);
   const isAddingAnywhere = useIsAddingNeverSentRows(summary.id);
   const isHere = useMounted();
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
-  const [isAddingHere, setIsAddingHere] = useState(false);
-  const isAdding = isAddingHere || isAddingAnywhere;
-  const rows = read.data && rowsOfKind(read.data, kind);
-  const count = rows?.length ?? neverSentCount(summary, kind);
-  const [most] = useState(count);
-  const failure = useFailureInPlace(copy.failed(most));
+  const [held, setHeld] = useState<BankImportNeverSentRow[]>();
+  const isAdding = held !== undefined || isAddingAnywhere;
+  const listed = read.data && rowsOfKind(read.data, kind);
+  const isUnconfirmed = listed?.length === 0 && read.isStale;
+  const rows = held ?? (isUnconfirmed ? undefined : listed);
+  const {isError, error, fetchStatus, isPlaceholderData, refetch} = read;
+  const loadFailure = useHeldFailure(
+    {data: rows, isError, error, fetchStatus, isPlaceholderData, refetch},
+    {countsFailedRefresh: true},
+  );
+  const [atFirst] = useState(neverSentCount(summary, kind));
+  const count = rows?.length ?? (neverSentCount(summary, kind) || atFirst);
+  const failure = useFailureInPlace(copy.failed(atFirst));
   const {count: shown, showMore} = useGrownList(`${kind} ${summary.id}`);
 
   if (rows?.length === 0)
@@ -78,6 +82,7 @@ export function NeverSentStep({
     );
 
   const ticked = rows?.filter(({id}) => marked.has(id)).map(({id}) => id) ?? [];
+  const hasFailed = failure.failed && ticked.length > 0;
   const tick = (some: readonly BankImportNeverSentRow[], on: boolean) => {
     failure.giveWay();
     const next = new Set(marked);
@@ -91,14 +96,12 @@ export function NeverSentStep({
   const add = async () => {
     const report = failure.attempt();
     const landed = new Set<string>();
-    let left: number;
-    setIsAddingHere(true);
+    setHeld(rows);
     try {
-      const latest = await addNeverSentRows({
+      await addNeverSentRows({
         rowIds: ticked,
         onAdded: (ids) => ids.forEach((id) => landed.add(id)),
       });
-      left = neverSentCount(latest, kind);
     } catch (error) {
       if (errorCode(error, ['import_not_found'])) {
         const {title, description} = BANK_IMPORT_REQUEST_ERROR_COPY.import_not_found;
@@ -106,17 +109,15 @@ export function NeverSentStep({
         return;
       }
       if (error instanceof SessionChangedError) return;
-      const isGone = error instanceof HttpError && error.status === 404;
-      const fresh = isGone ? undefined : await rereadRows();
-      const listed = new Set(fresh?.map(({id}) => id) ?? ticked);
-      const missed = ticked.filter((id) => !landed.has(id) && listed.has(id)).length;
-      if (!fresh || missed > 0) return report(error, {said: copy.failed(missed)});
-      left = rowsOfKind(fresh, kind).length;
+      const open = new Set(rowsOnServer()?.map(({id}) => id) ?? ticked);
+      const missed = ticked.filter((id) => !landed.has(id) && open.has(id)).length;
+      if (missed > 0) return report(error, {said: copy.failed(missed)});
     } finally {
-      setIsAddingHere(false);
+      setHeld(undefined);
     }
     notice(copy.added(ticked.length));
-    if (left === 0 && isHere.current) onDone();
+    const left = rowsOnServer();
+    if (left && rowsOfKind(left, kind).length === 0 && isHere.current) onDone();
   };
 
   return (
@@ -158,13 +159,17 @@ export function NeverSentStep({
               locked={ticked.length === 0}
               busy={isAdding}
               busyLabel={copy.adding}
-              failed={failure.failed}
+              failed={hasFailed}
               onClick={() => void add()}
             >
               {ticked.length === 0 ? 'Tick a transaction first' : copy.add(ticked.length)}
             </Button>
             <div className='w-full text-center text-detail text-balance text-ink-quiet'>
-              <FailingLine failure={failure.inPlace}>{null}</FailingLine>
+              <FailingLine
+                failure={hasFailed ? failure.inPlace : {...failure.inPlace, text: undefined}}
+              >
+                {null}
+              </FailingLine>
             </div>
           </>
         )
