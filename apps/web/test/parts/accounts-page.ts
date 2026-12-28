@@ -49,7 +49,7 @@ export function accountsPage(page: Page) {
     removalChoice: (choice: 'Keep accounts and history' | 'Delete everything') =>
       removal.getByRole('radio', {name: new RegExp(`^${choice}`)}),
     confirmRemoval: removal.getByRole('button', {
-      name: /^(Remove connection|Delete permanently|Removing…)$/,
+      name: /^(Remove connection|Delete everything|Removing…|Deleting…)$/,
     }),
   };
 }

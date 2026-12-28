@@ -51,6 +51,7 @@ import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {accountDetail} from '../utils/account-labels';
+import {removalVerb} from '../utils/connection-removal';
 import {AccountBankPicker} from './account-bank-picker';
 import {RemoveAccountDialog} from './remove-account-dialog';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
@@ -405,7 +406,7 @@ function RemoveLine({
     <div className='grid justify-items-start border-b border-border/60 py-1.5'>
       <Button variant='destructiveGhost' className='-ml-3' onClick={() => setRemoving(true)}>
         <Trash2 aria-hidden='true' />
-        {imported ? 'Remove account' : `Remove ${connection.aspspName}`}
+        {imported ? 'Delete account' : `${removalVerb(connection)} ${connection.aspspName}`}
       </Button>
       {imported ? (
         <RemoveAccountDialog

@@ -755,7 +755,7 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 	},
 	account_limit_reached: {
 		title: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts`,
-		description: "That's the most you can have. Remove accounts you no longer need on Accounts, then import again.",
+		description: "That's the most you can have. Delete accounts you no longer need on Accounts, then import again.",
 	},
 	legacy_xls_not_supported: {
 		title: "Can't open this file",

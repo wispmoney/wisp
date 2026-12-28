@@ -342,20 +342,20 @@ for (const [name, viewport, standsAt] of [
 
       await password.press('Enter');
       const confirm = dialog.locator('button[type=submit]');
-      await expect(confirm).toHaveAccessibleName('Removing…');
+      await expect(confirm).toHaveAccessibleName('Deleting…');
       await password.press('Enter');
       const other = await boxOf(dialog.getByRole('radio', {name: 'Keep accounts and history'}));
       await page.mouse.click(other.x + 40, other.y + other.height / 2);
       await expect(choice).toBeChecked();
       await expect(confirm).toHaveAccessibleName('Try again');
-      expect(await alerts(page)).toEqual(["Couldn't remove Everyday account. Try again."]);
+      expect(await alerts(page)).toEqual(["Couldn't delete Everyday account. Try again."]);
       await expect(password).toHaveValue('example-password');
       expect(layoutShifts(before, await places(dialog))).toEqual([]);
       await expect(sample(page, 'confirm-sent')).toHaveText('Sent 1 times');
 
       await tabTo(confirm);
       await page.keyboard.press('Enter');
-      await expect(confirm).toHaveAccessibleName('Removing…');
+      await expect(confirm).toHaveAccessibleName('Deleting…');
       await expect(confirm).toBeFocused();
       await expect(dialog).toHaveCount(0);
       await expect(opener).toBeFocused();
@@ -409,12 +409,12 @@ for (const [name, viewport, standsAt] of [
 
         await opener.click();
         await animationsSettled(dialog);
-        await dialog.getByRole('button', {name: 'Remove account'}).click();
+        await dialog.getByRole('button', {name: 'Delete account'}).click();
         await leave(page);
         await expect(dialog).toHaveCount(0);
-        await expect(toasts(page)).toHaveText("Couldn't remove Everyday account. Try again.");
+        await expect(toasts(page)).toHaveText("Couldn't delete Everyday account. Try again.");
         await opener.click();
-        await expect(dialog.getByRole('button', {name: 'Remove account'})).toBeVisible();
+        await expect(dialog.getByRole('button', {name: 'Delete account'})).toBeVisible();
         await expect(dialog.getByRole('alert')).toHaveText('');
       });
 

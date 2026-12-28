@@ -57,7 +57,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Upcoming.** Expected bills and income. The calendar shows both kinds, the total one. The total covers the next 30 days, so it means the same on any day of the month; late payments and ones the bank has no data for yet stand in the list with their amounts but don't count in it. It is the page's only total of what is to come; what was paid this month closes the list. Something late in the other kind shows as an icon on its tab. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank. A bill the person says they cancelled ends at once instead: it is no longer expected or late, and what was paid stays counted. A payment after that is a warning at the top of the list, and the person says whether the bill goes on.
 
-**Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Removing an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. Only the API can undo a join, for an hour, if nothing changed since.
+**Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Deleting an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. Only the API can undo a join, for an hour, if nothing changed since.
 
 **Settings.** Includes read-only, revocable access for AI tools, which expires unless people choose otherwise. It has no clean-up controls.
 

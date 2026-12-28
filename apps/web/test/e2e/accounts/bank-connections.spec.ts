@@ -486,7 +486,7 @@ for (const {width, theme} of [
     await accounts.removal.getByText('Delete everything', {exact: true}).click();
     await accounts.confirmRemoval.click();
 
-    await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+    await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
     const left = (await (

@@ -31,7 +31,7 @@ import {countAfterToasts, swipeToastAway, toasts} from '../../utils/toasts';
 const BANK = 'Example Bank';
 const SYNC_IN_PROGRESS_REMOVAL =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
-const REMOVAL_FAILED = "Couldn't remove the bank connection. Try again in a moment.";
+const REMOVAL_FAILED = "Couldn't delete the bank connection. Try again in a moment.";
 
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
@@ -101,14 +101,14 @@ test.describe('removing a bank connection', () => {
     await chooseDeleteEverything(page);
     await expect(
       accounts.removal.getByText(
-        "Permanently deletes the 2 accounts and their transactions. This can't be undone.",
+        "Deletes the 2 accounts and their transactions. This can't be undone.",
       ),
     ).toBeVisible();
-    await expect(accounts.confirmRemoval).toHaveText('Delete permanently');
+    await expect(accounts.confirmRemoval).toHaveText('Delete everything');
     await expect(accounts.confirmRemoval).toBeEnabled();
     await accounts.confirmRemoval.click();
 
-    await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+    await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
     expect(removals).toEqual([{confirmation: 'DELETE'}]);
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(accounts.panel).toHaveCount(0);
@@ -140,7 +140,7 @@ test.describe('removing a bank connection', () => {
     expect(removals).toEqual([{keepAccounts: true}]);
     await expect(page).toHaveURL(/\/accounts\?accountId=/);
     await expect(accounts.property('Status')).toContainText('Imported');
-    await expect(accounts.panel.getByRole('button', {name: 'Remove account'})).toBeVisible();
+    await expect(accounts.panel.getByRole('button', {name: 'Delete account'})).toBeVisible();
     await expect(
       accounts.bank(BANK).getByRole('button', {name: /^Example Checking/}),
     ).toBeVisible();
@@ -174,7 +174,7 @@ test.describe('removing a bank connection', () => {
       await chooseDeleteEverything(page);
     };
     await chooseDeleteEverything(page);
-    const confirm = accounts.removal.getByRole('button', {name: 'Delete permanently'});
+    const confirm = accounts.removal.getByRole('button', {name: 'Delete everything'});
     const failed = page.getByText(REMOVAL_FAILED);
     await confirm.click();
     await expect(accounts.removal.getByRole('alert')).toHaveText(REMOVAL_FAILED);
@@ -196,9 +196,9 @@ test.describe('removing a bank connection', () => {
     } finally {
       releaseThird();
     }
-    const failedToast = toasts(page).filter({hasText: "Couldn't remove the bank connection"});
+    const failedToast = toasts(page).filter({hasText: "Couldn't delete the bank connection"});
     await expect(failedToast).toHaveText(
-      "Couldn't remove the bank connectionTry again in a moment.",
+      "Couldn't delete the bank connectionTry again in a moment.",
     );
     expect(await countAfterToasts(page, failedToast)).toBe(1);
 
@@ -222,7 +222,7 @@ test.describe('removing a bank connection', () => {
     await reopen();
     await expect(accounts.removal.getByRole('alert')).toHaveCount(0);
     await confirm.click();
-    await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+    await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
     await expect(accounts.removal).toBeHidden();
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(accounts.accounts).toHaveCount(0);
@@ -375,7 +375,7 @@ test('renames an account in its panel after a failed save, with Saving… and Sa
 
   await accounts.account('Example Savings').click();
   const {panel} = accounts;
-  await expect(panel.getByRole('button', {name: 'Remove account'})).toHaveCount(0);
+  await expect(panel.getByRole('button', {name: 'Delete account'})).toHaveCount(0);
   const field = panel.getByRole('textbox', {name: 'Name'});
   await expect(field).toHaveValue('Example Savings');
   const nameRow = accounts.property('Name');
@@ -488,7 +488,7 @@ test('removes an imported-files account after a plain confirmation of what goes,
   const accounts = accountsPage(page);
   await expect(accounts.accounts).toHaveCount(2);
   await accounts.account('Example Card').click();
-  await accounts.panel.getByRole('button', {name: 'Remove account'}).click();
+  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
   const dialog = page.getByRole('dialog', {name: 'Remove Example Card?'});
   await expect(dialog.getByRole('term')).toHaveText(['The account', 'Transactions', 'Imports']);
   await expect(dialog.getByRole('definition')).toHaveText(['Example Card', '3', '1']);
@@ -499,14 +499,14 @@ test('removes an imported-files account after a plain confirmation of what goes,
   expect(updates).toEqual([{isHidden: true}]);
   expect(removals).toEqual([]);
 
-  await accounts.panel.getByRole('button', {name: 'Remove account'}).click();
+  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
   await expect(dialog.getByRole('button', {name: 'Hide it instead'})).toBeDisabled();
-  await dialog.getByRole('button', {name: 'Remove account'}).click();
-  await expect(dialog.getByRole('alert')).toContainText("Couldn't remove Example Card");
+  await dialog.getByRole('button', {name: 'Delete account'}).click();
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't delete Example Card");
   await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${cardId}$`));
-  await dialog.getByRole('button', {name: 'Remove account'}).click();
+  await dialog.getByRole('button', {name: 'Delete account'}).click();
 
-  await expect(page.getByText('Example Card removed with its 3 transactions')).toBeVisible();
+  await expect(page.getByText('Example Card deleted with its 3 transactions')).toBeVisible();
   expect(removals).toEqual([{confirmation: 'DELETE'}, {confirmation: 'DELETE'}]);
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(accounts.panel).toHaveCount(0);

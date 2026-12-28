@@ -102,11 +102,11 @@ test.describe('refreshing banks while the app is used', () => {
 
     const accounts = accountsPage(page);
     const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
-    const removal = dialog.getByRole('button', {name: 'Removing…'});
+    const removal = dialog.getByRole('button', {name: 'Deleting…'});
     await accounts.account(ACCOUNT).click();
     await accounts.removeBank(BANK).click();
     await chooseDeleteEverything(dialog);
-    await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Delete everything', exact: true}).click();
     try {
       await expect(removal).toBeDisabled();
       await page.keyboard.press('Escape');
@@ -157,7 +157,7 @@ test.describe('refreshing banks while the app is used', () => {
 
     const accounts = accountsPage(page);
     const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
-    const removal = dialog.getByRole('button', {name: 'Removing…'});
+    const removal = dialog.getByRole('button', {name: 'Deleting…'});
     await page.goto('/accounts');
     let added: TestBankDataResponse;
     try {
@@ -174,7 +174,7 @@ test.describe('refreshing banks while the app is used', () => {
       await accounts.account(ACCOUNT).click();
       await accounts.removeBank(BANK).click();
       await chooseDeleteEverything(dialog);
-      await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
+      await dialog.getByRole('button', {name: 'Delete everything', exact: true}).click();
       await expect(removal).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
@@ -184,7 +184,7 @@ test.describe('refreshing banks while the app is used', () => {
         new RegExp(`/accounts\\?accountId=${added.bankAccounts[0].id}$`),
       );
       releaseRemoval();
-      await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+      await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
       await expect.poll(() => removed).toBe(true);
       await nextFrames(page);
       await expect(page).toHaveURL(

@@ -332,11 +332,11 @@ test.describe('Add data', () => {
     const {root, heading} = addDataPage(page);
     await root.getByRole('button', {name: 'Import history'}).click();
     await root.getByRole('button', {name: /212 new/}).click();
-    await root.getByRole('button', {name: 'Remove import'}).click();
-    await expect(heading('Remove this import?')).toBeVisible();
+    await root.getByRole('button', {name: 'Delete import'}).click();
+    await expect(heading('Delete this import?')).toBeVisible();
     const release = await holdRequests(page, `${API_URL}/bank-imports/*`, {method: 'DELETE'});
     try {
-      await root.getByRole('button', {name: 'Remove import'}).click();
+      await root.getByRole('button', {name: 'Delete import'}).click();
       await expect.poll(() => release.held.length).toBe(1);
       await addDataPage(page).leave();
       await expect(page).toHaveURL(/\/accounts$/);
@@ -348,7 +348,7 @@ test.describe('Add data', () => {
     } finally {
       release();
     }
-    await expect(toasts(page).filter({hasText: 'Import removed'})).toBeVisible();
+    await expect(toasts(page).filter({hasText: 'Import deleted'})).toBeVisible();
     await nextFrames(page);
     await expect(heading('Check before you import')).toBeVisible();
   });
