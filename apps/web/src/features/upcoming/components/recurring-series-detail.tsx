@@ -1,3 +1,4 @@
+import {useIsMutating} from '@tanstack/react-query';
 import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
@@ -53,7 +54,7 @@ export type PanelBanks = {
   isLoading: boolean;
   isReading: boolean;
 };
-export type PressedPayment = {id: string; top: number};
+export type PressedPayment = {id: string; order: string[]; top: number};
 
 export function RecurringSeriesDetail({
   pressedRef,
@@ -85,16 +86,23 @@ export function RecurringSeriesDetail({
   const root = useRef<HTMLDivElement>(null);
   const main = useKnownCurrency();
   const {loaded} = payments;
-  const isReading = payments.query.isFetching;
+  const isSaving = useIsMutating() > 0;
+  const isFresh = !payments.query.isFetching && !isSaving;
   useLayoutEffect(() => {
     if (!pressedRef.current) return;
-    const {id, top} = pressedRef.current;
-    const scroller = scrollerOf(root.current!);
-    if (scroller) scroller.scrollTop = top;
-    const row = root.current!.querySelector<HTMLElement>(`[data-transaction-id="${id}"] a`);
-    row?.focus({preventScroll: true});
+    const {id, order, top} = pressedRef.current;
+    const rowOf = (listed: string) =>
+      root.current!.querySelector<HTMLElement>(`[data-transaction-id="${listed}"] a`);
+    const at = order.indexOf(id);
+    const nearest = [...order.slice(at + 1), ...order.slice(0, at).reverse()];
+    const row = rowOf(id) ?? (isFresh ? nearest.map(rowOf).find(Boolean) : null);
+    if (row !== document.activeElement) {
+      const scroller = scrollerOf(root.current!);
+      if (scroller) scroller.scrollTop = top;
+      row?.focus({preventScroll: true});
+    }
     const forget = () => (pressedRef.current = null);
-    if (row || !isReading) {
+    if (isFresh) {
       forget();
       return;
     }
@@ -103,7 +111,7 @@ export function RecurringSeriesDetail({
     return () => {
       for (const move of moves) document.removeEventListener(move, forget, true);
     };
-  }, [pressedRef, loaded, isReading]);
+  }, [pressedRef, loaded, isFresh]);
   const [picked, setPicked] = useState<number | null>(null);
   const charted = pointsShown(series, payments.query.data && points);
   const [pointed, setPointed] = useState<number | null>(null);
@@ -193,7 +201,11 @@ export function RecurringSeriesDetail({
             onPress={(id, event) => {
               if (opensNewTab(event)) return;
               event.preventDefault();
-              pressedRef.current = {id, top: scrollerOf(root.current!)?.scrollTop ?? 0};
+              pressedRef.current = {
+                id,
+                order: payments.listed.map((payment) => payment.id),
+                top: scrollerOf(root.current!)?.scrollTop ?? 0,
+              };
               onOpenPayment(id);
             }}
           />

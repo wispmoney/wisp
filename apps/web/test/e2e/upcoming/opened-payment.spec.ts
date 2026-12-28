@@ -131,6 +131,39 @@ for (const {width, layer} of [
     await expect(second.getByRole('link')).toHaveAccessibleName(/note/i);
   });
 
+for (const {late, isLate} of [
+  {late: 'the list', isLate: isPaymentList},
+  {
+    late: 'the save',
+    isLate: ({pathname}: URL) => pathname.endsWith('/left-out-of-totals'),
+  },
+])
+  test(`Back from a payment just left out of totals leads to its row while ${late} is on its way, and to the next one once it has left the list`, async ({
+    page,
+    bankData,
+  }) => {
+    await openRecurring(page, bankData);
+    await listed(page).nth(1).getByRole('link').click();
+    const details = transactionDetails(page);
+    await expect(details.amount).toHaveText('-€11.49');
+    const release = await holdRequests(page, isLate);
+    try {
+      await details.inTotals.click();
+      await details.totalsChoice('Left out').click();
+      await expect(details.step).toHaveText('Transaction');
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await details.back.click();
+      await expect(listed(page)).toHaveCount(PAID.length);
+      await expect(listed(page).filter({hasText: '€11.49'}).getByRole('link')).toBeFocused();
+    } finally {
+      release();
+    }
+    await expect(listed(page)).toHaveCount(PAID.length - 1);
+    const next = listed(page).nth(1);
+    await expect(next).toContainText('29 Aug');
+    await expect(next.getByRole('link')).toBeFocused();
+  });
+
 for (const width of [320, 1000])
   test(`at ${width}px and 150% text, Undo stands beside Close while Back leads to the recurring payment, with the title on one line and nothing moved`, async ({
     page,
