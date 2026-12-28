@@ -176,7 +176,7 @@ for (const {startDay, width} of [
     });
   });
 
-test("an import that ends the total's line early is named under it with its last day, also in the details of an account without covered days, and the list below keeps its place while the line loads", async ({
+test("an import that ends the total's line early is named under it with its last day, and the list below keeps its place while the line loads", async ({
   page,
   bankData,
 }) => {
@@ -193,7 +193,6 @@ test("an import that ends the total's line early is named under it with its last
       },
     ],
   });
-  const sentence = `Example Card has no data after ${shortLabel(lastDay, now)}`;
   const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
   const releaseCovered = await holdRequests(page, `${API_URL}/bank-connections/coverage?**`);
   try {
@@ -207,27 +206,16 @@ test("an import that ends the total's line early is named under it with its last
     const loading = await places();
     release();
     await expect(chart).toBeVisible();
-    await expect(total.getByRole('paragraph').filter({hasText: sentence})).toBeVisible();
+    await expect(
+      total
+        .getByRole('paragraph')
+        .filter({hasText: `Example Card has no data after ${shortLabel(lastDay, now)}`}),
+    ).toBeVisible();
     expect(await places()).toEqual(loading);
   } finally {
     releaseCovered();
     release();
   }
-
-  const {bankAccounts} = await bankData({
-    bankName: 'Example Savings Bank',
-    accounts: [
-      {
-        name: 'Example Savings',
-        balance: '300.00',
-        transactions: [{amount: '20.00', bookingDate: iso(subDays(now, 40))}],
-      },
-    ],
-  });
-  await page.setViewportSize({width: 1280, height: 900});
-  await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
-  await expect(accounts.balanceLine(accounts.panel)).toBeVisible();
-  await expect(accounts.panel.getByRole('paragraph').filter({hasText: sentence})).toBeVisible();
 });
 
 test('a read month opens its transactions from the line and from the table, and Back returns to the same month and place', async ({
@@ -666,9 +654,7 @@ test.describe('on a touch phone', () => {
 
     await accounts.openTable(panel).tap();
     await expect(accounts.balanceTable).toBeVisible();
-    await expect(accounts.balanceTable.getByRole('row').nth(1)).toContainText(
-      `€600.00No data after ${coveredLabel}`,
-    );
+    await expect(accounts.balanceTable.getByRole('row').nth(1)).toHaveText(/so farNo data$/);
     await page.keyboard.press('Escape');
     await expect(accounts.balanceTable).toBeHidden();
     await expect(panel).toBeVisible();

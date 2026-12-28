@@ -91,12 +91,12 @@ export function ReadingLine({
   const [points, roomPoints] = useMemo(
     () =>
       [days, roomFor].map((all) =>
-        all.map(({date, through, compared, lacksRate, carriedOn}) => ({
+        all.map(({date, through, compared, lacksRate, carriedFrom}) => ({
           key: date,
           label: nameOf(date),
           value: through,
           isBlank: lacksRate,
-          carriedOn,
+          carriedFrom: carriedFrom && nameOf(carriedFrom),
           compared: drawsCompared ? compared : undefined,
         })),
       ),
@@ -244,6 +244,8 @@ function OnlyDay({day, currency, only}: LongestLink & {currency: string}) {
 
 function valueText(day: ReadingDay | undefined, currency: string, words: LineWords) {
   if (!day) return '';
+  if (day.carriedFrom)
+    return `${longDayLabel(day.date)}, no data after ${longDayLabel(day.carriedFrom)}`;
   if (day.through === null)
     return `${longDayLabel(day.date)}, ${(words.table.noData ?? 'No data').toLowerCase()}`;
   const compared =

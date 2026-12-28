@@ -21,7 +21,7 @@ import {
 export type LinePoint = LabelledPoint & {
   value: number | null;
   compared?: number | null;
-  carriedOn?: boolean;
+  carriedFrom?: string;
   isBlank?: boolean;
 };
 
@@ -72,11 +72,11 @@ export function LineChart({
   const step = count === 0 ? 2 * PLOT_WIDTH : PLOT_WIDTH / Math.max(1, count - 1);
   const top = y(ticks[ticks.length - 1]);
   const bottom = y(ticks[0]);
-  const carried = runsOf(points, ({carriedOn}) => carriedOn === true);
+  const carried = runsOf(points, ({carriedFrom}) => carriedFrom !== undefined);
   const shown = pointed ?? reading.at;
   const lastKnown = known.length > 0 ? known[known.length - 1].to : null;
   const unfinished =
-    running && lastKnown !== null && !points[lastKnown].carriedOn ? lastKnown : null;
+    running && lastKnown !== null && !points[lastKnown].carriedFrom ? lastKnown : null;
 
   const plot = (
     <>
@@ -262,7 +262,7 @@ function Marker({
           top,
         }}
       >
-        {point.label}
+        {point.carriedFrom ?? point.label}
       </ChartPin>
     </div>
   );
