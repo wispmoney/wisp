@@ -103,12 +103,6 @@ const LINK_LOOKS = {
   quiet: QUIET_LOOK,
 } as const;
 
-export const TextLinkRoom = ({children}: {children: ReactNode}) => (
-  <span className={cn(TEXT_LINK, LINK_LOOKS.action, LINK_HEIGHTS.row)}>
-    <span className='flex min-w-0 items-center [gap:inherit]'>{children}</span>
-  </span>
-);
-
 export function TextLink({
   look = 'action',
   height = 'row',

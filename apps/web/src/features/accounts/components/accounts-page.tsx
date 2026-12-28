@@ -5,19 +5,37 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadingBar} from '@/components/shared/loading-bar';
+import {MessagePlace} from '@/components/shared/message-place';
+import {Outline} from '@/components/shared/outline';
+import {usePageContent} from '@/components/shared/page-status';
+import {WaitingPage} from '@/components/shared/waiting-message';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {ConnectBankButton} from '@/features/add-data/components/connect-bank-button';
+import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {type ConnectResult, useAddData} from '@/features/add-data/use-add-data';
+import {usePageState} from '@/features/add-data/use-page-state';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {
   bankConnectionsQueryOptions,
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
+import {FirstFetchFailedCard} from '@/features/banking/components/first-fetch-failed';
+import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
-import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {isConnectedBank, isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {failedFirstFetch, isArriving} from '@/features/banking/utils/first-fetch';
+import {outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
-import {ReportingCurrencySetup} from '@/features/reporting-currency/components/reporting-currency-setup';
+import {
+  asksForCurrency,
+  useCurrencyAnswer,
+} from '@/features/reporting-currency/api/use-reporting-currency';
+import {CurrencyNote} from '@/features/reporting-currency/components/currency-note';
+import {
+  RecalculatingTotals,
+  ReportingCurrencySetup,
+} from '@/features/reporting-currency/components/reporting-currency-setup';
+import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -32,7 +50,7 @@ import {ownerBanks} from '../utils/account-labels';
 import type {BalanceRange} from '../utils/balance-range';
 import {JoinDialog} from './account-join-dialog';
 import {AccountPanel, type AccountPanelProps} from './account-panel';
-import {AccountsEmpty, AccountsHeader, AccountsList} from './accounts-list';
+import {AccountsBones, AccountsHeader, AccountsList} from './accounts-list';
 
 const accountRowOf = (id: string) =>
   document.querySelector<HTMLElement>(`[data-testid="account-row-${CSS.escape(id)}"]`);
@@ -41,7 +59,15 @@ type AccountsPageProps = {
   search: {result?: ConnectResult; accountId?: string; range?: BalanceRange; day?: string};
 };
 
-export function AccountsPage({search: {result, accountId, range = '1y', day}}: AccountsPageProps) {
+export function AccountsPage(props: AccountsPageProps) {
+  return (
+    <WaitingPage name='Accounts'>
+      <Accounts {...props} />
+    </WaitingPage>
+  );
+}
+
+function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPageProps) {
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -100,9 +126,40 @@ export function AccountsPage({search: {result, accountId, range = '1y', day}}: A
   const entries = connections.flatMap((connection) =>
     connection.bankAccounts.map((account) => ({account, connection})),
   );
+  const currency = useCurrencyAnswer();
+  const currencyNote = useCurrencyNote();
+  const isRead = !isPending && !isError;
+  const {groups, hidden, total: sum} = groupAccounts(connections, now, bankSync);
+  const total = isRead ? sum : null;
+  const isBlank = isRead && groups.length === 0 && hidden.length === 0;
+  const isAwaited =
+    connections.some(isArriving) &&
+    entries.every(
+      ({account, connection}) => isArriving(connection) && account.currentBalanceAmount === null,
+    );
+  const state = usePageState({
+    ...currency,
+    hasData: isRead ? !isBlank && !isAwaited : undefined,
+  });
+  const waits = isPending || (isRead && state.is === 'unread');
+  const recalculating = state.is === 'recalculating';
+  const isFirstFetch = state.is === 'firstFetch';
+  const failed = connections.filter((one) => isConnectedBank(one) && failedFirstFetch(one));
+  const isFailureNamed =
+    failed.length > 0 && ['data', 'bankFailed'].includes(withoutCurrency(state).is);
+  const isOutline = isFirstFetch || (isBlank && !waits);
+  usePageContent(isRead && !waits && !isOutline && !recalculating);
+  const failure = isFailureNamed && <FirstFetchFailedCard connections={failed} isInAccounts />;
+  const message = () => {
+    if (waits) return undefined;
+    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
+    if (isBlank) return isFailureNamed ? failure : <AddFirstData page='accounts' />;
+    if (recalculating) return <RecalculatingTotals currency={state.currency} />;
+    if (currency.settings && asksForCurrency(currency.settings)) return <ReportingCurrencySetup />;
+    return currencyNote && <CurrencyNote {...currencyNote} />;
+  };
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
   const panelOpen = !!accountId && !isPending && !isError;
-  const total = isPending || isError ? null : groupAccounts(connections, now, bankSync).total;
   const [totalFigure, pastTotal] = useScrolledAbove(48);
   const closeAccount = () => {
     const {search} = router.state.location;
@@ -125,6 +182,7 @@ export function AccountsPage({search: {result, accountId, range = '1y', day}}: A
       replace: true,
       resetScroll: false,
     });
+  const line = {range, onRange, pickedDay};
 
   const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
   const panelProps: Omit<AccountPanelProps, 'pinClose' | 'renderTitle'> = {
@@ -151,47 +209,42 @@ export function AccountsPage({search: {result, accountId, range = '1y', day}}: A
             total={total}
             showTotal={pastTotal}
           />
-          <div className='mt-4 grid grid-cols-1 gap-4'>
-            <div className='pb-4 empty:hidden'>
-              <ReportingCurrencySetup />
-            </div>
-            <AccountsList
-              connections={connections}
-              isPending={isPending}
-              isError={isError}
-              error={query.error}
-              onRetry={() => query.refetch()}
-              coveredThrough={coveredThrough}
-              bankSync={bankSync}
-              now={now}
-              openId={panelOpen ? accountId : undefined}
-              onOpen={(id) => {
-                const row = accountRowOf(id);
-                if (row) keepInPlace(row);
-                void navigate({
-                  search: (prev) => ({...prev, accountId: id}),
-                  replace: true,
-                  resetScroll: false,
-                });
-              }}
-              onImport={importOn ? addData.openImport : undefined}
-              candidates={bankSync ? candidates : []}
-              onReview={setJoinFor}
-              line={{range, onRange, pickedDay}}
-              totalRef={totalFigure}
-              empty={
-                <AccountsEmpty
-                  importOn={imports.state !== 'off'}
-                  onImport={addData.openImport}
-                  connectButton={
-                    <ConnectBankButton
-                      onClick={addData.openConnect}
-                      isStarting={addData.isStarting}
-                    />
-                  }
-                />
-              }
-            />
+          <div className='mt-4 grid grid-cols-1'>
+            <MessagePlace className='pb-8'>{message()}</MessagePlace>
+            {isOutline ? (
+              <Outline look={outlineLookOf(state)}>
+                <AccountsBones {...line} />
+              </Outline>
+            ) : (
+              <AccountsList
+                waitsForMessage={!currency.isCurrencyKnown}
+                recalculating={recalculating}
+                failure={failure}
+                connections={connections}
+                isPending={waits}
+                isError={isError}
+                error={query.error}
+                onRetry={() => query.refetch()}
+                coveredThrough={coveredThrough}
+                bankSync={bankSync}
+                now={now}
+                openId={panelOpen ? accountId : undefined}
+                onOpen={(id) => {
+                  const row = accountRowOf(id);
+                  if (row) keepInPlace(row);
+                  void navigate({
+                    search: (prev) => ({...prev, accountId: id}),
+                    replace: true,
+                    resetScroll: false,
+                  });
+                }}
+                onImport={importOn ? addData.openImport : undefined}
+                candidates={bankSync ? candidates : []}
+                onReview={setJoinFor}
+                line={line}
+                totalRef={totalFigure}
+              />
+            )}
           </div>
         </div>
       </AppBodyLayout>

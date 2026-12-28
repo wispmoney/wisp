@@ -307,6 +307,7 @@ for (const width of [320, 390, 1000, 1440])
     let waiting;
     try {
       await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+      await expect(calendar(page)).toBeVisible();
       waiting = await sizes();
       expect(waiting.others).toEqual([]);
     } finally {

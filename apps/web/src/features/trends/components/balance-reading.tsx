@@ -122,6 +122,7 @@ export function BalanceReading(figures: ReadingProps) {
     <PeriodReading
       view='balance'
       part={PART}
+      period={period}
       reading={reading}
       currency={currency}
       fallbackCurrency={fallbackCurrency}

@@ -3,6 +3,7 @@ import type {Ref} from 'react';
 
 import {HoldRoom} from '@/components/core/hold-room';
 import {Total, TotalBone} from '@/components/core/total';
+import {useIsOutline} from '@/components/shared/use-outline';
 import {FigureBesideReset, Reason} from '@/features/banking/components/figure-beside-reset';
 import {type Money, accountBalance} from '@/features/banking/utils/account-groups';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
@@ -36,6 +37,7 @@ export function TotalSection({
 }: TotalSectionProps) {
   const today = useLocalDate();
   const isLoading = total === undefined;
+  const isOutline = useIsOutline();
   const shown = shownAccounts(connections);
   const {
     day,
@@ -87,7 +89,7 @@ export function TotalSection({
   return (
     <section
       aria-label='Total balance'
-      aria-busy={isLoading || isLineLoading || undefined}
+      aria-busy={(!isOutline && (isLoading || isLineLoading)) || undefined}
       data-opener-part={PART}
       className='@container'
       data-testid='accounts-total'

@@ -1,6 +1,8 @@
-import {useEffect, useState} from 'react';
+import {createContext, use, useEffect, useState} from 'react';
 
 export const TOGETHER_FOR_MS = 2000;
+
+export const WaitsForNothing = createContext(false);
 
 let startingTogether: Set<() => void> | undefined;
 
@@ -17,6 +19,7 @@ function endTogether(end: () => void) {
 }
 
 export function useIsInTime(round: string | null) {
+  const waitsForNothing = use(WaitsForNothing);
   const [overdue, setOverdue] = useState<string | null>(null);
   useEffect(() => {
     if (round === null) return;
@@ -26,5 +29,5 @@ export function useIsInTime(round: string | null) {
       setOverdue(null);
     };
   }, [round]);
-  return round === null || overdue !== round;
+  return !waitsForNothing && (round === null || overdue !== round);
 }

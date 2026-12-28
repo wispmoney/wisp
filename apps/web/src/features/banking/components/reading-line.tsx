@@ -4,12 +4,14 @@ import {useMemo, useState} from 'react';
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
-import {Button, LinkEnd, TextLink, TextLinkRoom} from '@/components/core/button';
+import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
+import {TEXT_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
+import {cn} from '@/utils/cn';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -36,6 +38,7 @@ type ReadingLineProps = {
   read: ReadDay;
   pickedDay: PickedDay;
   isLoading: boolean;
+  loadingDates?: string[];
   roomFor?: ReadingDay[];
   currency: string | null;
   fallbackCurrency: string;
@@ -59,6 +62,7 @@ export function ReadingLine({
   read: {days, day, at, pointed, setPointed, isPicked, dayToPick},
   pickedDay,
   isLoading,
+  loadingDates,
   roomFor = NO_ROOM,
   currency,
   fallbackCurrency,
@@ -124,16 +128,23 @@ export function ReadingLine({
           }}
         />
       ) : (
-        <ChartRoom {...(isLoading ? {loadingIn: fallbackCurrency} : {children: words.noChart})} />
+        <ChartRoom
+          {...(isLoading
+            ? {
+                loadingIn: fallbackCurrency,
+                dates: loadingDates?.map((date) => ({key: date, label: nameOf(date)})),
+              }
+            : {children: words.noChart})}
+        />
       )}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
           <div className='min-w-0 grow'>
             <HoldRoom
               room={(words.longest ?? LONGEST_DAY).map((longest, i) => (
-                <TextLinkRoom key={i}>
+                <span key={i} className={cn('inline-flex items-center', TEXT_LOOK, TEXT_ROOM)}>
                   <OnlyDay day={longest} currency={currency ?? fallbackCurrency} words={words} />
-                </TextLinkRoom>
+                </span>
               ))}
             >
               <div className='flex h-full items-center'>
