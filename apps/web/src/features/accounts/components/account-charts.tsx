@@ -1,6 +1,7 @@
 import type {Ref} from 'react';
 
-import {Bone, TextBone} from '@/components/shared/loading';
+import {TextBone} from '@/components/shared/loading';
+import {useIsOutline} from '@/components/shared/use-outline';
 import type {Money} from '@/features/banking/utils/account-groups';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -21,15 +22,12 @@ export function TotalSection({
   figureRef?: Ref<HTMLParagraphElement>;
 }) {
   const view = useBalanceView({range, onRange, waiting: total === undefined});
+  const loads = !useIsOutline() && (total === undefined || view.noteLoading);
   const today = total && formatCurrency(total.amount, total.currency);
   const figure = view.shownFigure ?? today;
   const widest = longest([today ?? '', ...view.figures]);
   return (
-    <section
-      aria-label='Total balance'
-      aria-busy={total === undefined || view.noteLoading || undefined}
-      data-testid='accounts-total'
-    >
+    <section aria-label='Total balance' aria-busy={loads || undefined} data-testid='accounts-total'>
       <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
         <div className='min-w-0'>
           <p className='text-body-small text-muted-foreground'>Across all accounts</p>
@@ -76,7 +74,7 @@ function FigurePlaceholder() {
       className={cn(headlineFigure(typical), 'relative mt-1 max-w-full overflow-hidden')}
     >
       <span className='invisible'>{typical}</span>
-      <Bone className='absolute inset-x-0 inset-y-1' />
+      <TextBone className='absolute inset-x-0 inset-y-1 h-auto' />
     </p>
   );
 }

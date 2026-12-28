@@ -10,11 +10,13 @@ export function KeptRoom({
   isKept,
   isLoading,
   remembersAs,
+  isRemembered,
   children,
 }: {
   isKept: boolean;
   isLoading: boolean;
   remembersAs?: RoomKey;
+  isRemembered: boolean;
   children: ReactNode;
 }) {
   const room = useRef<HTMLDivElement>(null);
@@ -23,14 +25,15 @@ export function KeptRoom({
   const hasHeadingFont = useHeadingFont();
   useMeasured(
     room,
-    `${isKept} ${isLoading} ${hasHeadingFont} ${kept.width}`,
+    `${isKept} ${isLoading} ${isRemembered} ${hasHeadingFont} ${kept.width}`,
     () => [],
     (element) => {
       const width = widthOf(element);
       const height = roomOf(element);
       if (width !== kept.width) setKept({width, height: 0});
       else if (isKept && hasHeadingFont && height > kept.height) setKept({width, height});
-      if (remembersAs && hasHeadingFont && !isLoading) rememberRoom(remembersAs, element);
+      if (remembersAs && isRemembered && hasHeadingFont && !isLoading)
+        rememberRoom(remembersAs, element);
     },
   );
   const style = hasHeadingFont

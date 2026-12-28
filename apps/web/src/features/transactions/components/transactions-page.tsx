@@ -1,15 +1,12 @@
-import {Link, useNavigate, useRouter} from '@tanstack/react-router';
+import {useNavigate, useRouter} from '@tanstack/react-router';
 import {BANK_TRANSACTION_BULK_MAX_IDS, BANK_TRANSACTION_SEARCH_MAX_LENGTH} from '@wisp/contracts';
 import {
   ArrowDownUp,
   CircleCheck,
   Download,
   Ellipsis,
-  FileUp,
-  Landmark,
   Layers,
   ListChecks,
-  ReceiptText,
   Search,
   SlidersHorizontal,
   Undo2,
@@ -18,7 +15,6 @@ import {
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
-import {ACTION_LINK} from '@/components/core/action-link';
 import {Button, InlineLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -34,12 +30,18 @@ import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {useLowAndWide, useWide} from '@/components/core/use-wide';
 import {GroupBones} from '@/components/shared/group-bones';
-import {useAddData} from '@/features/add-data/use-add-data';
+import {MessagePlace} from '@/components/shared/message-place';
+import {Outline} from '@/components/shared/outline';
+import {usePageContent} from '@/components/shared/page-status';
+import {WaitingPage} from '@/components/shared/waiting-message';
+import {AddFirstData} from '@/features/add-data/components/add-first-data';
+import {usePageState} from '@/features/add-data/use-page-state';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
-import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
+import {FirstFetchFailed} from '@/features/banking/components/first-fetch-failed';
+import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {MissingAmountsAtEnd} from '@/features/banking/components/missing-amounts';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -49,10 +51,12 @@ import {
   useDismissWaitingNote,
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
-import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {type PageState, outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
+import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
+import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
@@ -99,12 +103,23 @@ const NOUN = 'transactions';
 const NO_MATCHES = 'No matches';
 const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
+const LOAD_FAILED = "Couldn't load transactions";
 const TOTALS_FAILED = "Couldn't load the totals";
 const COUNTS_FAILED = "Couldn't load what's uncategorized";
 
 type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
-export function TransactionsPage({searchParams}: {searchParams: BankTransactionSearchParams}) {
+type PageProps = {searchParams: BankTransactionSearchParams};
+
+export function TransactionsPage(props: PageProps) {
+  return (
+    <WaitingPage name='Transactions'>
+      <Ledger {...props} />
+    </WaitingPage>
+  );
+}
+
+function Ledger({searchParams}: PageProps) {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
   const wide = useWide();
@@ -259,29 +274,43 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     {...pages, isError: status.isError},
     {scope: JSON.stringify([filters, sort])},
   );
-  const totalsFailure = useHeldFailure(totalsRead, {scope: JSON.stringify(filters)});
+  const heldTotalsFailure = useHeldFailure(totalsRead, {scope: JSON.stringify(filters)});
   const countsFailure = useHeldFailure({...countsRead, data: reviewCounts});
   const isError = failure !== undefined;
-  const isPending = status.isPending && !isError;
-  const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
-  const isEmpty =
-    knownEmpty ||
-    (!isPending && !isError && !pages.isPlaceholderData && total === 0 && !isFiltered);
+  const isListPending = status.isPending && !isError;
+  const hasNoAccounts = useHasNoBankAccounts() && isListPending;
+  const isListEmpty =
+    !isFiltered &&
+    (hasNoAccounts || (!isListPending && !isError && !pages.isPlaceholderData && total === 0));
+  const currency = useCurrencyAnswer();
+  const page = usePageState({...currency, hasData: !isListEmpty});
+  const state = isListEmpty ? withoutCurrency(page) : page;
+  const isPending = isListPending || state.is === 'unread';
+  const isEmpty = isListEmpty && state.is !== 'unread';
+  const recalculating = state.is === 'recalculating';
+  const totalsFailure = recalculating ? undefined : heldTotalsFailure;
+  usePageContent(rows.length > 0 && !isPending && !recalculating);
   const settled = !pages.isPlaceholderData && !isPending;
   const noMatches = settled && rows.length === 0;
   const onlyUncategorized = Boolean(filters.uncategorized) && countOtherFilters(filters) === 0;
   const view = JSON.stringify(filters);
-  const [announced, setAnnounced] = useState<{view: string; text: string | null}>({view, text: ''});
+  const [announced, setAnnounced] = useState<{
+    view: string;
+    text: string | null;
+    isChanged: boolean;
+  }>({view, text: '', isChanged: false});
   const resultsText = () => {
-    if (isEmpty) return NOTHING_YET;
+    if (isEmpty) return emptyResult(state);
     if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : NO_MATCHES;
     return countLabel(total);
   };
   const isFetched = settled && !isError && pages.fetchStatus !== 'fetching';
-  if (announced.view !== view) setAnnounced({view, text: null});
-  else if (announced.text === null && isFetched) setAnnounced({view, text: resultsText()});
+  if (announced.view !== view) setAnnounced({view, text: null, isChanged: true});
+  else if (announced.text && isEmpty && announced.text !== emptyResult(state))
+    setAnnounced({...announced, text: emptyResult(state)});
+  else if (announced.text === null && isFetched) setAnnounced({...announced, text: resultsText()});
   const heading = useRef<HTMLHeadingElement>(null);
-  const isEmptied = announced.text === NOTHING_YET;
+  const isEmptied = isEmpty && announced.isChanged && announced.text !== null;
   useEffect(() => {
     if (isEmptied && !document.querySelector(':focus'))
       heading.current?.focus({preventScroll: true});
@@ -318,7 +347,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         return <FailedLoad size='line' isInRow title={TOTALS_FAILED} failure={totalsFailure} />;
       return (
         totals &&
-        !totalsPlaceholder && <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
+        !totalsPlaceholder && (
+          <MetaSummary
+            totals={totals}
+            cashFlows={filters.cashFlows}
+            recalculating={recalculating}
+          />
+        )
       );
     }
     if (uncategorized > 0)
@@ -525,6 +560,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       </div>
     );
 
+  const outlineLook = outlineLookOf(state);
+  const emptyMessage = () => {
+    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
+    return <AddFirstData page='transactions' />;
+  };
   const main = () => {
     if (failure)
       return (
@@ -532,7 +572,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           {header}
           {searchLine}
           {bulkEditing}
-          <FailedLoad size='page' title="Couldn't load transactions" failure={failure}>
+          <FailedLoad size='page' title={LOAD_FAILED} failure={failure}>
             {isFiltered && (
               <Button variant='text' onClick={clearEverything}>
                 {clearLabel}
@@ -542,72 +582,107 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           {missingAmounts}
         </>
       );
+    if (state.is === 'failed' || state.is === 'offline')
+      return (
+        <>
+          {header}
+          <FailedLoad size='page' title={LOAD_FAILED} failure={state.failure} />
+        </>
+      );
+    if (state.is === 'bankFailed')
+      return (
+        <>
+          {header}
+          <FirstFetchFailed connections={state.connections} />
+        </>
+      );
     if (isEmpty)
       return (
         <>
           {header}
-          <NoTransactionsYet />
+          <MessagePlace className='pt-2 pb-6'>{emptyMessage()}</MessagePlace>
+          <Outline look={outlineLook}>
+            {searchLine}
+            <ListMeta failed={COUNTS_FAILED}>{null}</ListMeta>
+            <GroupBones counts={ROWS_IN_A_DAY} cells />
+          </Outline>
         </>
       );
     return (
       <>
         {header}
-        {searchLine}
-        <GroupTop below={toolbar}>
-          <ListMeta
-            inactive={picking}
-            failed={isFiltered ? TOTALS_FAILED : COUNTS_FAILED}
-            hasSummary={isFiltered}
-            action={categorize}
-          >
-            {metaStart()}
-          </ListMeta>
-          {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-            <Card
-              data-testid='waiting-note'
-              className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
-              title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
-              detail={
-                <>
-                  {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
-                  <InlineLink to='/settings/categories'>AI allowance</InlineLink>
-                </>
-              }
-              action={
-                <span className='flex items-center gap-1'>
-                  {!filters.waiting && (
-                    <Button variant='soft' onClick={showWaiting}>
-                      Show
-                    </Button>
-                  )}
-                  <IconButton
-                    label='Close'
-                    icon={<X />}
-                    onClick={() =>
-                      dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
-                    }
-                  />
-                </span>
-              }
-            />
-          )}
-          {bulkEditing}
-          {list()}
-          {missingAmounts}
-        </GroupTop>
+        <MessagePlace className='pt-2'>
+          {recalculating && <RecalculatingTotals currency={state.currency} />}
+        </MessagePlace>
+        <div className={cn('contents', !currency.isCurrencyKnown && 'only-bones')}>
+          {searchLine}
+          <GroupTop below={toolbar}>
+            <ListMeta
+              inactive={picking}
+              failed={isFiltered ? TOTALS_FAILED : COUNTS_FAILED}
+              hasSummary={isFiltered}
+              action={categorize}
+            >
+              {metaStart()}
+            </ListMeta>
+            {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
+              <Card
+                data-testid='waiting-note'
+                className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
+                title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
+                detail={
+                  <>
+                    {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
+                    <InlineLink to='/settings/categories'>AI allowance</InlineLink>
+                  </>
+                }
+                action={
+                  <span className='flex items-center gap-1'>
+                    {!filters.waiting && (
+                      <Button variant='soft' onClick={showWaiting}>
+                        Show
+                      </Button>
+                    )}
+                    <IconButton
+                      label='Close'
+                      icon={<X />}
+                      onClick={() =>
+                        dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
+                      }
+                    />
+                  </span>
+                }
+              />
+            )}
+            {bulkEditing}
+            {list()}
+            {missingAmounts}
+          </GroupTop>
+        </div>
       </>
     );
   };
 
-  const totalsSide = !transactionId && !isEmpty && !isError && !noMatches && (
+  const isUnanswered = state.is === 'failed' || state.is === 'offline' || state.is === 'bankFailed';
+  const viewTotals = (
     <ViewTotals
       inactive={picking}
-      totals={totalsFailure ? undefined : totals}
+      recalculating={recalculating}
+      totals={totalsFailure || isEmpty ? undefined : totals}
       settling={totalsPlaceholder}
       filters={filters}
       onFlow={showFlow}
     />
   );
+  const totalsSide =
+    !transactionId &&
+    !isError &&
+    !isUnanswered &&
+    (isEmpty ? <Outline look={outlineLook}>{viewTotals}</Outline> : !noMatches && viewTotals);
+  const sideLabel = () => {
+    if (transactionId) return 'Transaction details';
+    return isEmpty ? null : 'In this view';
+  };
   const side = wide && (transactionId || totalsSide) && (
     <>
       <div
@@ -629,11 +704,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         <span key={announced.view}>{announced.text}</span>
       </p>
       <PageFrame className='mb-6'>
-        <PageColumns
-          main={main()}
-          side={side || undefined}
-          sideLabel={transactionId ? 'Transaction details' : 'In this view'}
-        />
+        <PageColumns main={main()} side={side || undefined} sideLabel={sideLabel()} />
       </PageFrame>
       <FiltersLayer
         key={layer.run}
@@ -676,6 +747,22 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       />
     </>
   );
+}
+
+function emptyResult(state: PageState) {
+  switch (state.is) {
+    case 'bankFailed':
+    case 'firstFetch':
+    case 'failed':
+    case 'offline':
+      return '';
+    case 'unread':
+    case 'asking':
+    case 'recalculating':
+    case 'nothing':
+    case 'data':
+      return NOTHING_YET;
+  }
 }
 
 function MoreMenu({
@@ -758,44 +845,6 @@ function MoreMenu({
         Export this view
       </MenuItem>
     </StepMenu>
-  );
-}
-
-function NoTransactionsYet() {
-  const {bankSync, importOn, awaitsImportAnswer, openConnect, openImport} = useAddData();
-  const {bankConnections} = useGetAllBankConnections();
-  const needsBank = bankSync && bankConnections?.filter(isConnectedBank).length === 0;
-  const detail = () => {
-    if (!bankSync)
-      return 'Import a statement file from your bank and its transactions appear here.';
-    return needsBank
-      ? 'Connect a bank and its transactions appear here after the first sync.'
-      : 'They appear here once your banks finish their first sync.';
-  };
-  const action = () => {
-    if (!bankSync)
-      return (
-        <span className='flex flex-wrap justify-center gap-x-6 gap-y-1.5'>
-          {(importOn || awaitsImportAnswer) && (
-            <Button variant='text' icon={<FileUp />} onClick={openImport}>
-              Import a file
-            </Button>
-          )}
-          <Button variant='text' icon={<Landmark />} onClick={openConnect}>
-            Connect a bank
-          </Button>
-        </span>
-      );
-    if (needsBank)
-      return (
-        <Link to='/accounts' className={ACTION_LINK}>
-          Connect a bank
-        </Link>
-      );
-    return undefined;
-  };
-  return (
-    <StateBlock icon={<ReceiptText />} title={NOTHING_YET} detail={detail()} action={action()} />
   );
 }
 
