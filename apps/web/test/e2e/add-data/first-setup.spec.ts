@@ -183,7 +183,7 @@ test.describe('an open setup', () => {
     const reminder = page.getByRole('button', {name: 'Remind me in 3 days'});
     const undo = page.getByRole('button', {name: 'Undo', exact: true});
     const {skip, setup, start} = addDataPage(page);
-    const failed = page.getByText("Couldn't save this. You may see that page again.");
+    const failed = page.getByText("Couldn't save that you skipped setup. You may see it again.");
     await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
     await skip.click();
     await home(page).arrived();
