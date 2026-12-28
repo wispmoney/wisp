@@ -11,6 +11,7 @@ import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
 import {StepMovement} from './step-movement';
 import {useMeasured, widthOf} from './use-measured';
+import {Wordmark} from './wordmark';
 
 export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode}) {
   return (
@@ -28,6 +29,7 @@ type StepFrameProps = {
   step: string;
   place: number;
   leave: {label: string; onLeave: () => void};
+  skip?: {label: string; onSkip: () => void};
   onClose?: () => void;
   locked?: boolean;
   quiet?: ReactNode;
@@ -39,6 +41,7 @@ export function StepFrame({
   step,
   place,
   leave,
+  skip,
   onClose,
   locked = false,
   quiet,
@@ -54,26 +57,35 @@ export function StepFrame({
       <main>
         <StepSheet
           top={
-            <>
-              <Button
-                variant='text'
-                tone='ink'
-                icon={<ArrowLeft aria-hidden />}
-                locked={locked}
-                onClick={leave.onLeave}
-              >
-                {leave.label}
-              </Button>
-              {onClose && (
-                <IconButton
-                  variant='soft'
-                  label='Close'
-                  icon={<X />}
+            skip ? (
+              <>
+                <Wordmark />
+                <Button variant='text' onClick={skip.onSkip}>
+                  {skip.label}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant='text'
+                  tone='ink'
+                  icon={<ArrowLeft aria-hidden />}
                   locked={locked}
-                  onClick={onClose}
-                />
-              )}
-            </>
+                  onClick={leave.onLeave}
+                >
+                  {leave.label}
+                </Button>
+                {onClose && (
+                  <IconButton
+                    variant='soft'
+                    label='Close'
+                    icon={<X />}
+                    locked={locked}
+                    onClick={onClose}
+                  />
+                )}
+              </>
+            )
           }
         >
           <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
@@ -165,6 +177,7 @@ type StepPageProps = {
   kicker?: string;
   art?: ReactNode;
   ribbon?: 'weave' | 'edge' | 'room';
+  isRibbonTall?: boolean;
   hidesRibbon?: boolean;
   intro?: ReactNode;
   side?: ReactNode;
@@ -182,6 +195,7 @@ export function StepPage({
   kicker,
   art,
   ribbon,
+  isRibbonTall = false,
   hidesRibbon = false,
   intro,
   side,
@@ -219,7 +233,11 @@ export function StepPage({
       <div ref={holdsFoot ? measuresLead : undefined} className='step-lead'>
         {ribbon && (
           <div
-            className={cn('step-ribbon', ribbon !== 'weave' && 'step-ribbon-gives-way')}
+            className={cn(
+              'step-ribbon',
+              isRibbonTall && 'step-ribbon-tall',
+              ribbon !== 'weave' && 'step-ribbon-gives-way',
+            )}
             data-hidden={hidesRibbon || undefined}
           >
             {ribbon !== 'room' && <Ribbon look={ribbon} />}

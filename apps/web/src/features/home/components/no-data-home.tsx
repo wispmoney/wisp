@@ -1,6 +1,7 @@
 import {ChartNoAxesColumn, Repeat, Shapes} from 'lucide-react';
 
 import {type FillsIn, FillsInList} from '@/components/shared/fills-in-list';
+import {AddDataReminder} from '@/features/add-data/components/add-data-reminder';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 
 import {HomeStack} from './home-stack';
@@ -26,7 +27,7 @@ const FILLS_IN: readonly FillsIn[] = [
 export function NoDataHome() {
   return (
     <HomeStack startsWithText>
-      <AddFirstData />
+      <AddFirstData after={<AddDataReminder />} />
       <FillsInList items={FILLS_IN} />
     </HomeStack>
   );

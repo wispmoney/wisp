@@ -25,7 +25,8 @@ export const useContinueVerified = () => {
       context: {...router.options.context, isAuthenticated: true, isEmailVerified: true},
     });
     await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
-    await navigate({to: '/', replace: true});
+    const account = queryClient.getQueryData<Account>(CURRENT_ACCOUNT_KEY);
+    await navigate({to: account?.setupDoneAt === null ? '/add-data' : '/', replace: true});
     requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
   }, [navigate, queryClient, router]);
 };

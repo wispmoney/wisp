@@ -21,8 +21,9 @@ import {
   useFileImport,
 } from '@/features/file-import/components/use-file-import';
 import {addressKey} from '@/features/file-import/utils/step-address';
-import {useCurrentAccountId} from '@/hooks/use-current-account';
+import {useCurrentAccountId, useIsInSetup, useStatementBankId} from '@/hooks/use-current-account';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {useSaveSetup} from '@/hooks/use-first-setup';
 import {type ConnectingBank, type Origin, connectingBank} from '@/utils/connecting-bank';
 import {entryKey} from '@/utils/page-scroller';
 import {placeName} from '@/utils/place-name';
@@ -31,6 +32,7 @@ import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-conne
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
 import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
 import {type AddDataSearch, isImportAddress} from '../utils/add-data-address';
+import {SKIP_SETUP} from '../utils/first-setup-copy';
 import {returnedWords} from '../utils/returned-words';
 import {BankConnected} from './bank-connected';
 import {ConfirmConnect, NoBankSync, NotConnected} from './connect-steps';
@@ -76,6 +78,9 @@ export function AddDataSteps({
   const navigate = useNavigate();
   const router = useRouter();
   const accountId = useCurrentAccountId();
+  const isInSetup = useIsInSetup();
+  const statementBankId = useStatementBankId();
+  const saveSetup = useSaveSetup();
   const imports = useBankImports();
   const isTellingBank = useIsTellingBank();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
@@ -88,9 +93,9 @@ export function AddDataSteps({
       show: go,
       close,
       missing: () => go(START, {replace: true, returns: true}),
-      isFirstRun: startedAsFirstRun,
+      isFirstRun: () => isInSetup || startedAsFirstRun(),
     }),
-    [close, go, startedAsFirstRun],
+    [close, go, isInSetup, startedAsFirstRun],
   );
   const fileImport = useFileImport(importPlace);
   const {setOpen, openNew, goOn, show, current, importDropped, follow} = fileImport;
@@ -143,7 +148,7 @@ export function AddDataSteps({
         case 'menu':
           return go(START);
         case 'import':
-          return openNew();
+          return openNew({bankId: ask.bankId});
         case 'connect':
           return openConnect();
         case 'show':
@@ -254,8 +259,11 @@ export function AddDataSteps({
         importStep={current}
         importState={importState()}
         hasImports={(imports.data?.length ?? 0) > 0}
+        isInSetup={isInSetup}
+        statementBankId={statementBankId}
         leftBank={bankSync && left ? left.name : null}
         onContinue={goOn}
+        onBankFile={(bankId) => openNew({startsOver: true, bankId})}
         onResume={() => left && go({step: 'connect', bank: left.name, country: left.country})}
         onConnect={openConnect}
         onImport={() => openNew({startsOver: true})}
@@ -269,6 +277,12 @@ export function AddDataSteps({
       ? fileImport.checkColumns
       : before !== null && (() => window.history.back());
 
+  const skipSetup = () => {
+    saveSetup({setupDone: true});
+    close();
+  };
+  const isSetupStart = isInSetup && search.step === undefined;
+
   const {step} = fileImport;
   return (
     <>
@@ -280,6 +294,7 @@ export function AddDataSteps({
         step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
         place={position}
         leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
+        skip={isSetupStart ? {label: SKIP_SETUP, onSkip: skipSetup} : undefined}
         onClose={back ? close : undefined}
         locked={isStarting || isTellingBank}
         quiet={search.step !== 'rows' && <YourData />}

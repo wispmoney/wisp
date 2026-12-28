@@ -22,6 +22,7 @@ export function WorkingOutStep({
 }) {
   return (
     <ImportFrame
+      setupStep={2}
       title={COLUMNS_TITLE}
       art={<ImportBankMark large bank={pickedBank(bankId)} />}
       description={<FileWords files={[file]} />}

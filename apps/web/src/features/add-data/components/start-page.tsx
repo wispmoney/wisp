@@ -6,17 +6,23 @@ import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {StepPage} from '@/components/core/step-page';
 import {BankMark} from '@/features/banking/components/bank-mark';
+import {ImportBankMark} from '@/features/file-import/components/import-bank-mark';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
+import {pickedBank} from '@/features/file-import/utils/picked-bank';
 import type {Opener} from '@/hooks/use-return-focus';
 
+import {READ_ONLY, SETUP_TITLE, continueWithFile} from '../utils/first-setup-copy';
 import {leftImport} from '../utils/left-import';
 
 type StartPageProps = {
   importStep: ImportStep;
   importState: 'on' | 'off' | 'waiting';
   hasImports: boolean;
+  isInSetup: boolean;
+  statementBankId: string | null;
   leftBank: string | null;
   onContinue: () => void;
+  onBankFile: (bankId: string) => void;
   onResume: () => void;
   onConnect: (event: Opener) => void;
   onImport: () => void;
@@ -31,16 +37,21 @@ export function StartPage({
   importStep,
   importState,
   hasImports,
+  isInSetup,
+  statementBankId,
   leftBank,
   onContinue,
+  onBankFile,
   onResume,
   onConnect,
   onImport,
   onHistory,
 }: StartPageProps) {
   const left = leftImport(importStep);
+  const bankFile =
+    !left && importState === 'on' && statementBankId ? continueWithFile(statementBankId) : null;
   return (
-    <StepPage ribbon='weave' title='Add data'>
+    <StepPage ribbon='weave' isRibbonTall={isInSetup} title={isInSetup ? SETUP_TITLE : 'Add data'}>
       <div>
         {left && (
           <Row
@@ -49,6 +60,15 @@ export function StartPage({
             title={`Continue: ${left.files}`}
             detail={<span role='status'>{left.state}</span>}
             onClick={onContinue}
+          />
+        )}
+        {bankFile && statementBankId && (
+          <Row
+            look='way'
+            leading={<ImportBankMark large bank={pickedBank(statementBankId)} />}
+            title={bankFile.title}
+            detail={bankFile.detail}
+            onClick={() => onBankFile(statementBankId)}
           />
         )}
         {leftBank && (
@@ -64,7 +84,16 @@ export function StartPage({
           look='way'
           leading={wayMark(<Landmark />)}
           title='Connect a bank'
-          detail='Automatic updates'
+          detail={
+            isInSetup ? (
+              <>
+                Automatic updates
+                <span className='mt-0.75 block'>{READ_ONLY}</span>
+              </>
+            ) : (
+              'Automatic updates'
+            )
+          }
           onClick={onConnect}
         />
         {importState === 'on' && (

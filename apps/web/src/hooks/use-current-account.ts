@@ -47,6 +47,12 @@ export const useBankSync = () =>
 export const useImportReminderStep = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.importReminderStep === true;
 
+export const useIsInSetup = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.setupDoneAt === null;
+
+export const useStatementBankId = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.statementBankId ?? null;
+
 export const useTwoFactorEnabled = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.twoFactorEnabled === true;
 

@@ -1,4 +1,4 @@
-import {OTHER_BANK_ID} from '@wisp/contracts';
+import {OTHER_BANK_ID, bankShortName} from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
 import {ChoiceBones} from '@/components/core/choice';
@@ -7,7 +7,6 @@ import {Row} from '@/components/core/row';
 import {BankFinder} from '@/features/banking/components/bank-finder';
 import {type BankSearch, searchesEverywhere} from '@/features/banking/utils/bank-search';
 import {countryOptions} from '@/features/banking/utils/country-options';
-import {bankShortName} from '@/features/banking/utils/listed-banks';
 import {countryName} from '@/utils/countries';
 
 import {useOwnBanks} from '../api/use-own-banks';
@@ -31,6 +30,7 @@ export function FindBankStep(props: FindBankStepProps) {
   const own = useOwnBanks();
   return (
     <ImportFrame
+      setupStep={1}
       title='Find your bank'
       body={
         own ? (
