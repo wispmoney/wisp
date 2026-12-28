@@ -20,7 +20,7 @@ export const useDeleteBankConnection = () => {
         Object.keys(body).length > 0 ? (body satisfies BankConnectionRemoveRequest) : undefined,
       );
     },
-    onSuccess: () => invalidateAfterImportChange(queryClient),
+    onSuccess: () => void invalidateAfterImportChange(queryClient),
   });
 
   const deleteBankConnection = (connectionId: string, removal: BankConnectionRemoveRequest = {}) =>

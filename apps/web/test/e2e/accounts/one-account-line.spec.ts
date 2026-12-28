@@ -3,7 +3,7 @@ import {format, parseISO, subDays} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, home, test} from '../../fixtures';
 import {mockBankRefresh} from '../../utils/api-mocks';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, wheelIntoView} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const daysAgo = (days: number) => format(subDays(new Date(), days), 'yyyy-MM-dd');
@@ -188,7 +188,8 @@ for (const width of [390, 1440])
       recent.getByRole('listitem').getByRole('link'),
       recent.getByRole('link', {name: 'All'}),
     ]) {
-      await link.scrollIntoViewIfNeeded();
+      await wheelIntoView(page, link);
+      await link.hover();
       await animationsSettled(panel);
       const {y} = await boxOf(link);
       await link.click();

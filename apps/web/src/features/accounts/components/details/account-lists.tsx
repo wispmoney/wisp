@@ -89,43 +89,50 @@ function TransactionRows({account, rows}: {account: BankAccount; rows: BankTrans
 export function AccountImports({
   accountId,
   imports,
+  failure,
   isStale,
   onImport,
   onOpenImport,
 }: {
   accountId: string;
-  imports: BankImportSummary[];
+  imports: BankImportSummary[] | undefined;
+  failure: ReturnType<typeof useHeldFailure>;
   isStale: boolean;
   onImport: (event: MouseEvent<HTMLElement>) => void;
   onOpenImport: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
 }) {
   const [isWhole, setIsWhole] = useState(false);
-  const shown = isWhole ? imports : imports.slice(0, IMPORTS_SHOWN);
-  const more = imports.length - shown.length;
+  const shown = imports?.slice(0, isWhole ? undefined : IMPORTS_SHOWN) ?? [];
+  const more = (imports?.length ?? 0) - shown.length;
+  const list = () => {
+    if (failure)
+      return <FailedLoad titleAs='h3' title="Couldn't load your imports" failure={failure} />;
+    if (!imports) return null;
+    if (imports.length === 0) return <Nothing>No imports yet</Nothing>;
+    return (
+      <ul className='@container/rows flex flex-col'>
+        {shown.map((summary) => (
+          <li key={summary.id}>
+            <ImportRow
+              summary={summary}
+              except={accountId}
+              onOpen={(event) => onOpenImport(summary, event)}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  };
   return (
     <PropertyGroup
       title='Imports'
       action={
         <Button variant={isStale ? 'soft' : 'text'} onClick={onImport}>
-          {isStale || imports.length > 0 ? 'Import a newer file' : 'Import a file'}
+          {isStale || shown.length > 0 ? 'Import a newer file' : 'Import a file'}
         </Button>
       }
     >
-      {imports.length === 0 ? (
-        <Nothing>No imports yet</Nothing>
-      ) : (
-        <ul className='@container/rows flex flex-col'>
-          {shown.map((summary) => (
-            <li key={summary.id}>
-              <ImportRow
-                summary={summary}
-                except={accountId}
-                onOpen={(event) => onOpenImport(summary, event)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {list()}
       {more > 0 && (
         <Button variant='text' className='self-start' onClick={() => setIsWhole(true)}>
           Show {more} more

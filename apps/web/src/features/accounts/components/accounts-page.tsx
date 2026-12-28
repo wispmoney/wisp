@@ -265,8 +265,7 @@ function Accounts({search}: AccountsPageProps) {
         banks={ownerBanks(connections)}
         coveredThrough={entry && coveredThrough(entry.account.id)}
         besideSync={!!entry && importedBesideSync(entry.account, connections)}
-        imports={imports.data}
-        importOn={importOn}
+        imports={imports}
         bankSync={bankSync}
         now={now}
         onImport={addData.openImport}

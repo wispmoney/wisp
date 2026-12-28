@@ -1,18 +1,9 @@
-import type {Page, Request, Route} from '@playwright/test';
-import type {BankConnection, TestBankAccountInput, UpdateBankAccountRequest} from '@wisp/contracts';
+import type {Page, Route} from '@playwright/test';
+import type {TestBankAccountInput, UpdateBankAccountRequest} from '@wisp/contracts';
 import {addDays, format, subMonths} from 'date-fns';
 
 import {paid} from '../../data/home-bank-data.data';
-import {
-  API_URL,
-  APP_ORIGIN_HEADERS,
-  accountsPage,
-  expect,
-  home,
-  settingsDialog,
-  sidebar,
-  test,
-} from '../../fixtures';
+import {API_URL, accountsPage, expect, home, settingsDialog, sidebar, test} from '../../fixtures';
 import {
   errorReply,
   fulfillError,
@@ -30,9 +21,9 @@ import {
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
+import {sent} from '../../utils/sent-requests';
 import {
   EXAMPLE_IBAN,
-  OTHER_IBAN,
   camt053,
   daysAgo,
   importStatements,
@@ -59,16 +50,6 @@ const savings: TestBankAccountInput = {
   maskedIdentifier: 'NL** **** **** 5678',
   balance: '100.44',
 };
-
-function sent(page: Page, method: string, path: RegExp) {
-  const bodies: unknown[] = [];
-  page.on('request', (request: Request) => {
-    const url = new URL(request.url());
-    if (url.origin === API_URL && request.method() === method && path.test(url.pathname))
-      bodies.push(request.postDataJSON());
-  });
-  return bodies;
-}
 
 async function failedRemovalOverPanel(page: Page, accountId: string) {
   const release = await holdRequests(page, `${API_URL}/bank-connections/*`, {
@@ -192,12 +173,18 @@ test.describe('removing a bank connection', () => {
     ).toBeVisible();
     await expect(accounts.confirmRemoval).toHaveAccessibleName('Delete everything');
     await expect(accounts.confirmRemoval).toBeEnabled();
-    await accounts.confirmRemoval.click();
-
-    await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
-    expect(removals).toEqual([{confirmation: 'DELETE'}]);
-    await expect(page).toHaveURL(/\/accounts$/);
-    await expect(accounts.panel).toHaveCount(0);
+    const releaseReads = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'GET'});
+    try {
+      await accounts.confirmRemoval.click();
+      await expect.poll(() => releaseReads.held.length).toBe(1);
+      await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
+      expect(removals).toEqual([{confirmation: 'DELETE'}]);
+      await expect(accounts.removal).toHaveCount(0);
+      await expect(page).toHaveURL(/\/accounts$/);
+      await expect(accounts.panel).toHaveCount(0);
+    } finally {
+      releaseReads();
+    }
     await expect(accounts.accounts).toHaveCount(0);
   });
 
@@ -220,17 +207,51 @@ test.describe('removing a bank connection', () => {
       ),
     ).toBeVisible();
     await expect(accounts.confirmRemoval).toHaveAccessibleName('Remove connection');
-    await accounts.confirmRemoval.click();
+    const releaseReads = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'GET'});
+    try {
+      await accounts.confirmRemoval.click();
+      await expect(accounts.property('Status')).toContainText('Imported');
+      expect(releaseReads.held).toHaveLength(1);
+      await expect(accounts.removal).toHaveCount(0);
+    } finally {
+      releaseReads();
+    }
 
     await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
     expect(removals).toEqual([{keepAccounts: true}]);
     await expect(page).toHaveURL(/\/accounts\?accountId=/);
-    await expect(accounts.property('Status')).toContainText('Imported');
     await expect(accounts.panel.getByRole('button', {name: 'Delete account'})).toBeVisible();
     await expect(
       accounts.bank(BANK).getByRole('button', {name: /^Example Checking/}),
     ).toBeVisible();
     await expect(accounts.bank(BANK).getByRole('listitem')).toHaveCount(2);
+  });
+
+  test('a removal opened again from another account of the bank closes that account’s details once it is done', async ({
+    page,
+    bankData,
+  }) => {
+    const {connectionId} = await bankData({bankName: BANK, accounts: [checking, savings]});
+    const release = await holdRequests(page, `${API_URL}/bank-connections/${connectionId}`, {
+      method: 'DELETE',
+    });
+    await page.goto('/accounts');
+    const accounts = await openRemoval(page, 'Example Checking');
+    await chooseDeleteEverything(page);
+    try {
+      await accounts.confirmRemoval.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await page.keyboard.press('Escape');
+      await expect(accounts.removal).toBeHidden();
+      await openRemoval(page, 'Example Savings');
+      await expect(accounts.confirmRemoval).toHaveAccessibleName('Deleting…');
+    } finally {
+      release();
+    }
+    await expect(accounts.removal).toHaveCount(0);
+    await expect(accounts.panel).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(accounts.accounts).toHaveCount(0);
   });
 
   for (const {choice, label, left, choose} of [
@@ -645,6 +666,7 @@ test('a hidden account opens under Hidden accounts, and closing it focuses its r
 
   await hiddenRow.click();
   await expect(page).toHaveURL(/\/accounts\?accountId=/);
+  await expect(panel.locator('[data-layer=panel]')).toHaveCSS('transition-property', /opacity/);
   await accounts.hiddenAccounts.click();
   await expect(hiddenRow).toHaveCount(0);
   await accounts.closePanel.click();
@@ -684,96 +706,4 @@ test('closing an account that was hidden from its details focuses the row now in
   await expect(accounts.hiddenList).toHaveCount(0);
   await accounts.closePanel.click();
   await expect(accounts.hiddenAccounts).toBeFocused();
-});
-
-async function importedCard(page: Page) {
-  const entry = (day: number) => ({
-    amount: '-12.50',
-    day: daysAgo(day),
-    info: `Example Shop ${day}`,
-  });
-  await importStatements(page.request, [
-    statementFile(
-      'shared.xml',
-      camt053(
-        {iban: EXAMPLE_IBAN, entries: [entry(30), entry(29)]},
-        {iban: OTHER_IBAN, entries: [entry(28)]},
-      ),
-    ),
-  ]);
-  await importStatements(page.request, [
-    statementFile('own.xml', camt053({iban: EXAMPLE_IBAN, entries: [entry(10)]})),
-  ]);
-  const connections = (await (
-    await page.request.get(`${API_URL}/bank-connections`)
-  ).json()) as BankConnection[];
-  const files = connections.find(({provider}) => provider === 'file')!;
-  const cardId = files.bankAccounts.find(({name}) => name === 'NL91 ABNA 0417 1643 00')!.id;
-  const named = await page.request.patch(
-    `${API_URL}/bank-connections/${files.id}/accounts/${cardId}`,
-    {data: {alias: 'Example Card'} satisfies UpdateBankAccountRequest, headers: APP_ORIGIN_HEADERS},
-  );
-  expect(named.ok()).toBe(true);
-  await page.goto('/accounts');
-  const accounts = accountsPage(page);
-  await expect(accounts.accounts).toHaveCount(2);
-  await accounts.account('Example Card').click();
-  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
-  return {accounts, cardId, dialog: page.getByRole('alertdialog', {name: 'Delete Example Card?'})};
-}
-
-const accountRemovals = (page: Page) =>
-  sent(page, 'DELETE', /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/);
-
-test('the question before deleting an imported account names what goes, and hides it instead', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  const removals = accountRemovals(page);
-  const {accounts, dialog} = await importedCard(page);
-  await expect(dialog.getByRole('term')).toHaveText(['The account', 'Transactions', 'Imports']);
-  await expect(dialog.getByRole('definition')).toHaveText(['Example Card', '3', '1']);
-  await expect(dialog).toContainText("This can't be undone.");
-  await dialog.getByRole('button', {name: 'Hide it instead'}).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(accounts.hideSwitch).toBeChecked();
-  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
-  await expect(dialog.getByRole('button', {name: 'Hide it instead'})).toBeDisabled();
-  expect(removals).toEqual([]);
-});
-
-test('deletes an imported account once DELETE is typed, which a failure keeps and closing empties', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {
-    method: 'DELETE',
-    times: 1,
-    body: {statusCode: 500, message: 'Internal server error'},
-  });
-  const removals = accountRemovals(page);
-  const {accounts, cardId, dialog} = await importedCard(page);
-  const {typedDelete} = accounts;
-  const confirm = dialog.getByRole('button', {name: /^(Delete account|Try again)$/});
-  await expect(dialog.getByRole('definition')).toHaveText(['Example Card', '3', '1']);
-  await typedDelete.fill('delete');
-  await expect(confirm).toBeDisabled();
-  await typedDelete.press('Enter');
-  await typedDelete.fill(' DELETE ');
-  expect(removals).toEqual([]);
-  await confirm.click();
-  await expect(dialog.getByRole('alert')).toContainText("Couldn't delete Example Card");
-  await expect(typedDelete).toHaveValue(' DELETE ');
-  await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${cardId}$`));
-  await dialog.getByRole('button', {name: 'Cancel'}).click();
-  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
-  await expect(typedDelete).toHaveValue('');
-  await typedDelete.fill('DELETE');
-  await confirm.click();
-
-  await expect(page.getByText('Example Card deleted with its 3 transactions')).toBeVisible();
-  expect(removals).toEqual([{confirmation: 'DELETE'}, {confirmation: 'DELETE'}]);
-  await expect(page).toHaveURL(/\/accounts$/);
-  await expect(accounts.panel).toHaveCount(0);
-  await expect(accounts.accounts).toHaveCount(1);
 });

@@ -17,7 +17,7 @@ export function BalanceStep({
   onDone: () => void;
 }) {
   const name = useAccountName()(account);
-  const {field, edit, save, isEmpty, isPending, isWrong, failed, failure} = useBalanceEdit(
+  const {field, edit, save, isChanged, isPending, isWrong, failed, failure} = useBalanceEdit(
     account,
     onDone,
   );
@@ -27,7 +27,7 @@ export function BalanceStep({
       save='Save balance'
       busy={isPending}
       failed={failed}
-      disabled={isEmpty}
+      disabled={!isChanged}
       onSave={() => void save()}
     >
       <AmountField

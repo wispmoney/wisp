@@ -1284,8 +1284,7 @@ function ConfirmationDemo() {
         returnTo={() => opener}
         negative
         title='Delete Everyday account?'
-        detail='Choose what happens to its transactions.'
-        note='Shared imports stay.'
+        detail='Shared imports stay. Choose what happens to its transactions.'
         confirm='Delete account'
         busy={remove.busy}
         busyLabel='Deleting…'
@@ -1449,8 +1448,7 @@ function FailedConfirmation() {
         onOpenChange={setOpen}
         negative
         title='Delete Savings account?'
-        detail='Syncing stops.'
-        note='You can hide it instead.'
+        detail='Syncing stops. You can hide it instead.'
         confirm='Delete account'
         failure={refusal(SAVE_FAILED, true)}
         onConfirm={nothing}

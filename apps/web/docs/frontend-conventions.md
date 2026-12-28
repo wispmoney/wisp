@@ -37,7 +37,7 @@ Code imports only from its own folder and from lower layers.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
-- Parts in `src/components/ui` (Radix, vaul, cmdk) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
+- Parts in `src/components/ui` (Radix, vaul) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
 
 ## Feedback: one message per event
 

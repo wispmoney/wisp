@@ -4,17 +4,7 @@
       "count": 2
     }
   },
-  "src/components/shared/currency-amount.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/components/shared/details-rail.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/components/shared/field-save-state.tsx": {
     "design/values": {
       "count": 2
     }
@@ -39,34 +29,9 @@
       "count": 3
     }
   },
-  "src/components/shared/panel-corner-button.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/components/shared/picker-trigger.tsx": {
-    "design/values": {
-      "count": 7
-    }
-  },
-  "src/components/shared/property-list.tsx": {
-    "design/values": {
-      "count": 16
-    }
-  },
   "src/components/shared/section-heading.ts": {
     "design/values": {
       "count": 3
-    }
-  },
-  "src/components/shared/state-message.tsx": {
-    "design/values": {
-      "count": 9
-    }
-  },
-  "src/components/shared/switch-row.tsx": {
-    "design/values": {
-      "count": 4
     }
   },
   "src/components/shared/text-link.ts": {

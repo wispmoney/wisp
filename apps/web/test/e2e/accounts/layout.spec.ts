@@ -31,6 +31,7 @@ type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 const day = (daysAgo: number) => format(subDays(new Date(), daysAgo), 'yyyy-MM-dd');
 const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 const LONG_BANK = 'CoöperatieveVoorbeeldbankNoordHollandZuidEnOmstrekenParticulieren';
+const LONG_NAME = 'Voorbeeldhuishoudspaarrekeningzonderenkelespatieofkoppelteken';
 const LONG_IBAN = 'MT99EXAM00000000000000000000000001';
 const HUGE_TOTAL = '€1,975,308,643.96';
 
@@ -136,7 +137,7 @@ async function worstCase(page: Page, bankData: BankData) {
         maskedIdentifier: 'NL91ABNA0417164300',
       },
       {
-        name: LONG_IBAN,
+        name: LONG_NAME,
         cashAccountType: 'CARD',
         balance: '123456789012.34',
       },

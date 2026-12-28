@@ -223,7 +223,7 @@ const allCategoryMerchantsQuery = (
       ),
     initialDataUpdatedAt: 0,
     select: ({pages}) => ({
-      baseCurrency: pages[0].baseCurrency,
+      baseCurrency: pages[0]?.baseCurrency ?? null,
       merchants: [
         ...new Map(pages.flatMap(({merchants}) => merchants).map((one) => [one.id, one])).values(),
       ],

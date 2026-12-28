@@ -1,10 +1,10 @@
 import type {BankConnection, BankConnectionRemoveRequest} from '@wisp/contracts';
-import {useEffect, useState} from 'react';
+import {useEffect, useEffectEvent, useState} from 'react';
 
 import {ChoiceRows} from '@/components/core/choice-rows';
 import {Dialog} from '@/components/core/dialog';
 import {notice} from '@/components/core/notice';
-import {useRunningBankRemoval} from '@/features/banking/api/running-bank-removal';
+import {useBankRemoval} from '@/features/banking/api/running-bank-removal';
 import {useBankConnectionRefreshState} from '@/features/banking/api/use-refresh-bank-connection';
 import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {useIsOnline} from '@/hooks/use-connection';
@@ -64,7 +64,12 @@ export function RemoveConnectionDialog({
   const {trackOpen} = failure;
   useEffect(() => trackOpen(open), [open, trackOpen]);
   const {deleteBankConnection} = useDeleteBankConnection();
-  const running = useRunningBankRemoval(connection.id);
+  const running = useBankRemoval(connection.id, 'pending');
+  const removed = useBankRemoval(connection.id, 'success');
+  const onGone = useEffectEvent(onRemoved);
+  useEffect(() => {
+    if (removed) onGone({kept: removed.keepAccounts === true});
+  }, [removed]);
   const {isPending: isRefreshing} = useBankConnectionRefreshState(connection.id);
   const isRunning = running !== undefined;
   const chooses = offersKeeping(connection);
@@ -83,7 +88,6 @@ export function RemoveConnectionDialog({
       await deleteBankConnection(connection.id, removal);
       notice(words.done, {id: `bank-connection-removed-${connection.id}`});
       onOpenChange(false);
-      onRemoved({kept: keeps});
     } catch (error) {
       report(error, {away: {title: words.failed, description: TRY_AGAIN}});
     }
@@ -91,7 +95,7 @@ export function RemoveConnectionDialog({
 
   return (
     <Dialog
-      open={open}
+      open={open && !removed}
       onOpenChange={onOpenChange}
       title={`${removalVerb(connection)} ${connectionName(connection)}?`}
       detail={

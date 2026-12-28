@@ -28,10 +28,11 @@ export function useBalanceEdit(account: BankAccount, onDone: () => void) {
   const failure = useFailureInPlace(BALANCE_SAVE_FAILED);
   const {setAccountBalance, isPending} = useSetAccountBalance({failsInPlace: true});
 
+  const isChanged = isEdited && draft.trim() !== '';
   const isMasked = saved !== '' && !isEdited && areAmountsHidden();
 
   const save = async () => {
-    if (isPending || !draft.trim()) return;
+    if (isPending || !isChanged) return;
     const amount = parseBalanceAmount(draft);
     if (amount === null) {
       failure.giveWay();
@@ -58,7 +59,7 @@ export function useBalanceEdit(account: BankAccount, onDone: () => void) {
     field: isMasked ? {value: '', placeholder: HIDDEN_DIGITS} : {value: draft},
     edit,
     save,
-    isEmpty: !draft.trim(),
+    isChanged,
     isPending,
     isWrong: kind === 'wrong',
     failed: failure.failed,

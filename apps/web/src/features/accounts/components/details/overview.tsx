@@ -22,9 +22,11 @@ import type {AccountEntry} from '@/features/banking/utils/account-groups';
 import {formatAccountType} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-settings';
+import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {ADD_BALANCE} from '@/features/file-import/utils/balance-copy';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {offlineReason} from '@/utils/offline-reason';
 import {placeSideScroll} from '@/utils/page-scroller';
 
@@ -43,8 +45,7 @@ export type EditedPart = 'name' | 'bank' | 'balance';
 export type AccountContext = {
   coveredThrough?: string | null;
   besideSync: boolean;
-  imports?: BankImportSummary[];
-  importOn: boolean;
+  imports: ReturnType<typeof useBankImports>;
   bankSync: boolean;
   now: number;
   onImport: (event: MouseEvent<HTMLElement>) => void;
@@ -55,8 +56,7 @@ export function Overview({
   entry,
   coveredThrough,
   besideSync,
-  imports = [],
-  importOn,
+  imports,
   bankSync,
   now,
   onImport,
@@ -76,7 +76,9 @@ export function Overview({
   const name = useAccountName()(account);
   const artwork = useBankArtwork([account.bankName]);
   const transactions = useAccountTransactions(account.id);
-  const own = imports.filter(({accounts}) => accounts.some(({id}) => id === account.id));
+  const importOn = imports.state === 'on';
+  const own = imports.data?.filter(({accounts}) => accounts.some(({id}) => id === account.id));
+  const importFailure = useHeldFailure(imports);
   const canReconnect = !isImported && bankSync && freshness.action === 'reconnect';
   const line = useAccountChart(account);
   const balance = line.figure ?? balanceText(entry);
@@ -137,17 +139,13 @@ export function Overview({
         <PropertyRow label='Currency' value={account.currency} />
       </PropertyGroup>
       <HideSwitch account={account} connection={connection} />
-      <Removal
-        entry={entry}
-        imports={importOn ? imports : null}
-        transactionCount={transactions.data?.pages[0]?.total}
-        onRemoved={onClose}
-      />
+      <Removal entry={entry} imports={imports} transactions={transactions} onRemoved={onClose} />
       <RecentTransactions account={account} query={transactions} />
-      {importOn && (isImported || own.length > 0) && (
+      {importOn && (isImported || !!own?.length) && (
         <AccountImports
           accountId={account.id}
           imports={own}
+          failure={importFailure}
           isStale={isImported && freshness.tone === 'warning'}
           onImport={onImport}
           onOpenImport={onOpenImport}
@@ -200,7 +198,7 @@ function Reconnect({
         variant='primary'
         busy={isStarting}
         busyLabel='Starting…'
-        whyOff={online ? undefined : offlineReason('save')}
+        whyOff={online ? undefined : offlineReason('reconnect')}
         onClick={() => void reconnect(connection, failure.attempt())}
       >
         {failure.failed ? 'Try again' : 'Reconnect'}
@@ -239,49 +237,48 @@ function HideSwitch({account, connection}: {account: BankAccount; connection: Ba
 function Removal({
   entry: {account, connection},
   imports,
-  transactionCount,
+  transactions,
   onRemoved,
 }: {
   entry: AccountEntry;
-  imports: BankImportSummary[] | null;
-  transactionCount: number | undefined;
+  imports: ReturnType<typeof useBankImports>;
+  transactions: ReturnType<typeof useAccountTransactions>;
   onRemoved: () => void;
 }) {
   const [isAsking, setIsAsking] = useState(false);
-  const isImported = isFileConnection(connection);
-  const onlyHere = imports?.filter(
-    ({accounts}) => accounts.length > 0 && accounts.every(({id}) => id === account.id),
-  );
+  const [asked, setAsked] = useState(connection);
+  const isStillAsked =
+    asked.id === connection.id && isFileConnection(asked) === isFileConnection(connection);
+  const question = {
+    connection: isStillAsked ? connection : asked,
+    open: isAsking && isStillAsked,
+    onOpenChange: setIsAsking,
+  };
   return (
     <div className='flex border-b border-rule py-1.5'>
       <Button
         variant='text'
         tone='negative'
         className='wrap-anywhere'
-        onClick={() => setIsAsking(true)}
+        onClick={() => {
+          setAsked(connection);
+          setIsAsking(true);
+        }}
       >
-        {isImported ? 'Delete account' : `${removalVerb(connection)} ${connection.aspspName}`}
+        {isFileConnection(connection)
+          ? 'Delete account'
+          : `${removalVerb(connection)} ${connection.aspspName}`}
       </Button>
-      {isImported ? (
+      {isFileConnection(question.connection) ? (
         <RemoveAccountDialog
           account={account}
-          connection={connection}
-          counts={
-            transactionCount === undefined
-              ? null
-              : {transactions: transactionCount, imports: onlyHere?.length ?? null}
-          }
-          open={isAsking}
-          onOpenChange={setIsAsking}
+          imports={imports}
+          transactions={transactions}
           onRemoved={onRemoved}
+          {...question}
         />
       ) : (
-        <RemoveConnectionDialog
-          connection={connection}
-          open={isAsking}
-          onOpenChange={setIsAsking}
-          onRemoved={({kept}) => !kept && onRemoved()}
-        />
+        <RemoveConnectionDialog onRemoved={({kept}) => !kept && onRemoved()} {...question} />
       )}
     </div>
   );

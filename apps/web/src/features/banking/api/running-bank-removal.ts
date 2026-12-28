@@ -5,8 +5,8 @@ export const DELETE_BANK_CONNECTION_KEY = ['delete-bank-connection'];
 
 export type BankRemoval = {connectionId: string} & BankConnectionRemoveRequest;
 
-export const useRunningBankRemoval = (connectionId: string) =>
+export const useBankRemoval = (connectionId: string, status: 'pending' | 'success') =>
   useMutationState({
-    filters: {mutationKey: DELETE_BANK_CONNECTION_KEY, status: 'pending'},
+    filters: {mutationKey: DELETE_BANK_CONNECTION_KEY, status},
     select: ({state}) => state.variables as BankRemoval | undefined,
   }).find((removal) => removal?.connectionId === connectionId);

@@ -58,7 +58,7 @@ export function useRemoveBankAccount() {
         confirmation: 'DELETE',
       } satisfies BankAccountRemoveRequest);
     },
-    onSuccess: () => invalidateAfterImportChange(queryClient),
+    onSuccess: () => void invalidateAfterImportChange(queryClient),
   });
   return {removeBankAccount: mutateAsync, isPending};
 }

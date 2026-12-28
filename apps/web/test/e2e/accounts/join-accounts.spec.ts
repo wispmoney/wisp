@@ -172,10 +172,15 @@ for (const width of [1440, 390]) {
     await dialog.getByRole('button', {name: 'Not now'}).click();
     await expect(dialog).toBeHidden();
     const accounts = accountsPage(page);
-    await expect(
-      accounts.bank(BANK).getByText('You may already import 3 of these accounts'),
-    ).toBeVisible();
+    const review = accounts.bank(BANK).getByText(/^You may already import/);
+    await expect(review).toContainText('import 3 of these accounts');
     expect(answers).toEqual([]);
+
+    await accounts.account('Example Pot').click();
+    await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
+    await accounts.typedDelete.fill('DELETE');
+    await accounts.removal.getByRole('button', {name: 'Delete account'}).click();
+    await expect(review).toContainText('import 2 of these accounts');
   });
 
   test(`Back, Escape and Close leave the question for later and return to Review, at ${width}px`, async ({

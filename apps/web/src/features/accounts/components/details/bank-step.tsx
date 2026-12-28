@@ -8,6 +8,7 @@ import {Plus} from 'lucide-react';
 import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {FailingLine} from '@/components/core/gives-way';
 import {SearchList} from '@/components/core/search-list';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
@@ -34,6 +35,7 @@ export function BankStep({
   const failure = useFailureInPlace("Couldn't change the bank. Try again.");
   const {updateBankAccount, isPending} = useUpdateBankAccount({failsInPlace: true});
   const typed = query.trim();
+  const found = banks.filter((bank) => bankNameKey(bank).includes(bankNameKey(typed)));
   const isListed = banks.some((bank) => bankNameKey(bank) === bankNameKey(typed));
   const isAccounts = (bank: string) =>
     !!account.bankName && bankNameKey(bank) === bankNameKey(account.bankName);
@@ -50,18 +52,24 @@ export function BankStep({
       report(error);
     }
   };
-  const hasTypedFailed = picked === typed && failure.failed;
+  const hasTypedFailed = !isListed && picked === typed && failure.failed;
   return (
-    <div className='relative flex min-h-tag-list flex-col gap-2'>
+    <form
+      noValidate
+      className='relative flex min-h-tag-list flex-col gap-2'
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (typed && found.length === 0) void pick(typed);
+      }}
+    >
       <SearchList
         label='Search or type a bank'
-        items={banks
-          .filter((bank) => bank.toLowerCase().includes(typed.toLowerCase()))
-          .map((bank) => ({
-            value: bank,
-            label: bank,
-            mark: <BankMark name={bank} artwork={artwork(bank)} />,
-          }))}
+        line={online ? undefined : <span role='status'>{offlineReason('save')}</span>}
+        items={found.map((bank) => ({
+          value: bank,
+          label: bank,
+          mark: <BankMark name={bank} artwork={artwork(bank)} />,
+        }))}
         maxLength={BANK_ACCOUNT_BANK_NAME_MAX_LENGTH}
         empty={typed ? 'No bank with this name yet' : 'Type the name of the bank.'}
         value={banks.find(isAccounts) ?? null}
@@ -87,17 +95,16 @@ export function BankStep({
           disabled={!online}
           onClick={() => void pick(typed)}
         >
-          {online ? `Use "${typed}"` : offlineReason('save')}
+          {hasTypedFailed ? 'Try again' : `Use "${typed}"`}
         </Button>
       )}
-      {hasTypedFailed && !isListed && (
-        <p role='alert' className='text-detail text-negative'>
-          {failure.inPlace.text}
-        </p>
-      )}
-      <p className='text-detail text-balance text-ink-quiet'>
-        Files you import into this account later need to come from this bank.
-      </p>
-    </div>
+      <FailingLine
+        failure={{...failure.inPlace, text: hasTypedFailed ? failure.inPlace.text : undefined}}
+      >
+        <span className='text-detail text-balance text-ink-quiet'>
+          Files you import into this account later need to come from this bank.
+        </span>
+      </FailingLine>
+    </form>
   );
 }

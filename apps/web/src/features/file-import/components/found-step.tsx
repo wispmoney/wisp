@@ -64,7 +64,7 @@ export function FoundStep({
     <ImportFrame
       setupStep={3}
       title={FOUND_TITLE}
-      art={<ImportBankMark large bank={pickedBank(step.bankId)} />}
+      art={<ImportBankMark size='way' bank={pickedBank(step.bankId)} />}
       description={
         <FileWords files={files}>
           {[counts.length < 2 && countLabel(totalIn(preview), 'transaction'), range]

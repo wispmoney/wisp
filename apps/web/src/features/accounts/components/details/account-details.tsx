@@ -23,6 +23,8 @@ const TITLES: Record<Step, string> = {
   balance: 'Balance today',
 };
 
+const DETAILS: {step: Step} = {step: 'details'};
+
 type AccountDetailsProps = AccountContext &
   Pick<LayerProps, 'panel' | 'onClose' | 'alreadyOpen' | 'returnTo'> & {
     accountId: string | undefined;
@@ -38,7 +40,10 @@ export function AccountDetails({accountId, entry, alreadyOpen, ...props}: Accoun
       accountId: accountId ?? shown.accountId,
       entry: open ? entry : shown.entry,
       open,
-      alreadyOpen: accountId === shown.accountId ? shown.alreadyOpen : shown.open,
+      alreadyOpen:
+        shown.open && (accountId ?? shown.accountId) === shown.accountId
+          ? shown.alreadyOpen
+          : shown.open,
     });
   if (!shown.accountId) return null;
   return (
@@ -62,15 +67,17 @@ function Session({
   onClose,
   ...context
 }: Omit<AccountDetailsProps, 'accountId'> & {open: boolean}) {
-  const [step, setStep] = useState<Step>('details');
+  const [visit, setVisit] = useState<{step: Step}>(DETAILS);
+  const {step} = visit;
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setStep('details');
+    if (open) setVisit(DETAILS);
   }
   const openers = useOpenersIn('account');
-  const back = () => setStep('details');
+  const back = () => setVisit(DETAILS);
+  const done = () => setVisit((current) => (current === visit ? DETAILS : current));
   const body = () => {
     if (!entry)
       return (
@@ -88,13 +95,20 @@ function Session({
     const {account, connection} = entry;
     switch (step) {
       case 'details':
-        return <Overview entry={entry} onEdit={setStep} onClose={onClose} {...context} />;
+        return (
+          <Overview
+            entry={entry}
+            onEdit={(part) => setVisit({step: part})}
+            onClose={onClose}
+            {...context}
+          />
+        );
       case 'name':
-        return <NameStep account={account} connection={connection} footer={footer} onDone={back} />;
+        return <NameStep account={account} connection={connection} footer={footer} onDone={done} />;
       case 'bank':
-        return <BankStep account={account} connection={connection} banks={banks} onDone={back} />;
+        return <BankStep account={account} connection={connection} banks={banks} onDone={done} />;
       case 'balance':
-        return <BalanceStep account={account} footer={footer} onDone={back} />;
+        return <BalanceStep account={account} footer={footer} onDone={done} />;
     }
   };
   const saves = entry && (step === 'name' || step === 'balance');

@@ -140,7 +140,7 @@ export function FileImportSteps({
       <ImportFrame
         setupStep={3}
         title='Building your Home'
-        art={<ImportBankMark large bank={pickedBank(building.found.bankId)} />}
+        art={<ImportBankMark size='way' bank={pickedBank(building.found.bankId)} />}
         description={<FileWords files={building.files} />}
         body={
           <>
