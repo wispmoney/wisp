@@ -33,7 +33,6 @@ export function AppShell({children}: {children: ReactNode}) {
           <Wordmark />
         </div>
         <Held framed={isNavInPage} slot={pageTop}>
-          <ScrollEdge scrollerOf={pageScroller} />
           {!isDockless && <AppNav />}
         </Held>
         <AppStateLine place='bar' className='min-w-0 flex-1 basis-0 max-wide:hidden' />
@@ -61,6 +60,7 @@ export function AppShell({children}: {children: ReactNode}) {
           <div ref={setPageTop} className='contents' />
           <InAppContext value={true}>{children}</InAppContext>
         </ScrollArea>
+        <ScrollEdge scrollerOf={pageScroller} />
         {!isDockless && <div aria-hidden className='dock-fade z-15' />}
       </main>
     </div>
