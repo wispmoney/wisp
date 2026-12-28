@@ -117,9 +117,10 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
         const {under, over} = edgesOf(scroller, most);
         const clear = Math.max(under.at, over.at) + most + FOCUS_RING;
         const {top, height} = target.getBoundingClientRect();
-        if (top >= clear || height >= scroller.clientHeight / 2) return;
+        if (top >= clear || height >= scroller.clientHeight / 2) break;
         scroller.scrollBy(0, top - clear);
       }
+      place();
     };
     const sizes = new ResizeObserver(ask);
     for (const watched of [scroller, ...scroller.children]) sizes.observe(watched);
