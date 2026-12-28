@@ -686,6 +686,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34, columnGap: 6, fontSize: 13.84},
       ...paint('color', ACTION),
     },
+    {sample: 'text-words', both: {paddingLeft: 3, marginRight: -3}},
     {sample: 'text-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-waiting', ...paint('color', INK_QUIET)},

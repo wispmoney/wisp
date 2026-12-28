@@ -12,6 +12,7 @@ type AccountsButtonProps = {
   action?: {label: string; onPress: () => void};
   live?: boolean;
   height?: 'row' | 'line';
+  bleeds?: 'words';
   children?: string;
   'data-report-opener'?: string;
 };

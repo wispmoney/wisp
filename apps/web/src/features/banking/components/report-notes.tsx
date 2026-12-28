@@ -113,6 +113,7 @@ function MissingLine({
             <AccountsButton
               title={title}
               accounts={listedAccounts(note, names, today)}
+              bleeds={effect && !isInList ? 'words' : undefined}
               live={live}
               {...(isInList && {
                 note: effect,

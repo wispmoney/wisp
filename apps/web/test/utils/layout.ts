@@ -83,6 +83,27 @@ export const brokenWords = (button: Locator) =>
     return broken;
   });
 
+export const wordsUnder = (control: Locator) =>
+  control.evaluate((self) => {
+    const box = self.getBoundingClientRect();
+    const middle = (box.top + box.bottom) / 2;
+    const texts = document.createTreeWalker(self.closest('main')!, NodeFilter.SHOW_TEXT);
+    const under: string[] = [];
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      const {parentElement: owner, textContent: words} = text;
+      if (self.contains(text) || !words!.trim()) continue;
+      if (!owner!.checkVisibility({visibilityProperty: true})) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const isUnder = [...range.getClientRects()].some(
+        ({left, right, top, bottom}) =>
+          top < middle && middle < bottom && left < box.right - 0.5 && right > box.left + 0.5,
+      );
+      if (isUnder) under.push(words!);
+    }
+    return under;
+  });
+
 export const textFits = (element: Locator) =>
   element.evaluate((node) => node.scrollWidth <= node.clientWidth);
 

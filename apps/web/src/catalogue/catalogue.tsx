@@ -986,6 +986,15 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state='Between words'>
+            <p className='font-text text-control'>
+              less than{' '}
+              <Button data-sample='text-words' variant='text' bleeds='words'>
+                last month
+              </Button>{' '}
+              so far
+            </p>
+          </Specimen>
           <Specimen state="Can't be pressed yet">
             <Button data-sample='text-waiting' aria-disabled variant='text'>
               Select

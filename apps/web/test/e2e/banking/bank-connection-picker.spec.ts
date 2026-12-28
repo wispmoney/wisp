@@ -22,6 +22,7 @@ import {
   animationsSettled,
   atDoubleText,
   atLargeText,
+  atUsualText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -557,8 +558,16 @@ test.describe('Find your bank', () => {
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBeLessThan(2);
     const title = await boxOf(heading('Find your bank'));
 
+    const tryAgain = parts(page).root.getByRole('button', {name: 'Try again'});
+    const list = parts(page).root.getByRole('group', {name: 'Search all banks'});
+    for (const text of [atUsualText, atLargeText])
+      await text(page, async () => {
+        const [button, room] = await Promise.all([tryAgain, list].map(boxOf));
+        expect(button.x).toBeGreaterThanOrEqual(room.x);
+      });
+
     available = true;
-    await parts(page).root.getByRole('button', {name: 'Try again'}).click();
+    await tryAgain.click();
     await expect(parts(page).country).toHaveText('Netherlands');
     expect(await boxOf(heading('Find your bank'))).toEqual(title);
   });

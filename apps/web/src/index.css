@@ -699,6 +699,7 @@
   );
   --spacing-control: 44px;
   --spacing-link: 44px;
+  --spacing-link-line: max(var(--spacing) * 2, (var(--spacing-link) - 1lh) / 2);
   --spacing-input: 48px;
   --spacing-button-room: 6px;
   --spacing-row: 64px;
@@ -873,6 +874,7 @@
   --spacing-past-option: 10px;
   --spacing-past-choice: 9px;
   --spacing-past-pinned: max(
+    var(--spacing-bleed),
     var(--spacing-past-row),
     var(--spacing-past-option),
     var(--spacing-past-choice)

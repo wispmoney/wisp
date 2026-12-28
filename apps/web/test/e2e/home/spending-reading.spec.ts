@@ -18,6 +18,7 @@ import {
   expectLoaded,
   layoutShifts,
   visibleText,
+  wordsUnder,
 } from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
@@ -326,6 +327,8 @@ for (const {width, presses} of [
     };
     const before = await places();
     expect(before.step).toBeLessThanOrEqual(44);
+    for (const text of [atUsualText, atLargeText])
+      await text(page, async () => expect(await wordsUnder(titled(OLD))).toEqual([]));
 
     await titled(OLD).click();
     await expect(dialog(OLD).getByRole('listitem')).toHaveText([/^Old card/, /^Old savings/]);
