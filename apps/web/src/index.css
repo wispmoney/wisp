@@ -230,7 +230,6 @@
   --color-tag-violet: var(--tag-violet);
   --color-tag-amber: var(--tag-amber);
   --color-tag-sky: var(--tag-sky);
-  --color-on-tag: var(--on-tag);
 
   --radius-lg: var(--radius);
   --radius-md: max(0px, calc(var(--radius) - 2px));
@@ -778,6 +777,7 @@
   --spacing-choice-mark: 32px;
   --spacing-check: 19px;
   --spacing-check-glyph: 14px;
+  --spacing-swatch: 28px;
   --spacing-field: 46px;
   --spacing-beside-action: 9rem;
   --spacing-label-row: calc(
@@ -2485,7 +2485,6 @@
     --wash-hover-strength: 3%;
     --wash-selection-strength: 5%;
     --wash-selection-hover-strength: 7%;
-    --tagColor-onTag: var(--grey-12);
   }
 
   .dark {
@@ -2659,7 +2658,6 @@
     --tag-violet: var(--tagColor-violet);
     --tag-amber: var(--tagColor-amber);
     --tag-sky: var(--tagColor-sky);
-    --on-tag: var(--tagColor-onTag);
 
     --radius: 0.375rem;
   }

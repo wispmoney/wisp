@@ -598,6 +598,9 @@ async function hitAreas(page: Page) {
     );
 }
 
+const isSmall = (hit: Hit) =>
+  !hit.shrunkByPress && (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 44);
+
 const overlaps = (a: Hit, b: Hit) =>
   !(a.keepsOwnBox && b.keepsOwnBox) &&
   a.index !== b.inside &&
@@ -623,12 +626,7 @@ for (const width of [320, 390, 1280]) {
         await openCatalogue(page, {sections});
         const hits = await hitAreas(page);
         expect(hits.length).toBeGreaterThan(40);
-        const small = hits.filter(
-          (hit) =>
-            !hit.shrunkByPress &&
-            (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 44),
-        );
-        expect(small.map((hit) => hit.name)).toEqual([]);
+        expect(hits.filter(isSmall).map((hit) => hit.name)).toEqual([]);
         expect(
           hits.filter((hit) => hit.clippedBy).map((hit) => `${hit.name} by ${hit.clippedBy}`),
         ).toEqual([]);
@@ -645,6 +643,7 @@ for (const width of [320, 390, 1280]) {
             .map((hit) => `${hit.name}: ${hit.missedAt.join(', ')}`),
         ).toEqual([]);
       });
+
     for (const [at, sections] of sectionsBy(HALF).entries())
       test(`half ${at + 1} of the sections: option rows, places to go, property rows that can be changed, fields and days of the month grow to 44 px tall; every other control is drawn the same size and place as with a mouse`, async ({
         page,

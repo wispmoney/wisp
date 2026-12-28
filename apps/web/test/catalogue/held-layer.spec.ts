@@ -42,3 +42,20 @@ for (const [name, viewport] of Object.entries(SCREENS)) {
     await expect(layer).toHaveCount(0);
   });
 }
+
+for (const [name, viewport] of Object.entries(SCREENS))
+  test(`${name}: the focus stays on what took it while the menu of a select was closing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await openCatalogue(page, {sections: ['select-fields']});
+    const layer = page.locator('[data-layer]');
+    const next = page.locator('[data-sample="select-field-long"]').getByRole('button');
+    await page.locator('[data-sample="select-field"]').getByRole('button').click();
+    await animationsSettled(layer);
+    await layer.getByText('1 year', {exact: true}).click();
+    await next.focus();
+    await expect(layer).toHaveCount(0);
+    await expect(next).toBeFocused();
+  });
