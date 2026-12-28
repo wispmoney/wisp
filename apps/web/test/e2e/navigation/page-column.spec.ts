@@ -242,27 +242,27 @@ for (const width of [390, 720, 999])
 
 const switchPlace = async (
   page: Page,
-  [path, tabs, button]: readonly [path: string, tabs: string, button: string],
+  [path, tabs]: readonly [path: string, tabs: string],
   atSize: typeof atUsualText,
 ) => {
   await page.goto(path);
   const list = page.getByRole('tablist', {name: tabs, exact: true});
   await expect(list).toBeVisible();
   await expectLoaded(page);
-  const place = {top: 0, underButtons: 0};
+  const place = {top: 0, underTitleRow: 0};
   await atSize(page, async () => {
-    const {y, height} = await boxOf(page.getByRole('button', {name: button, exact: true}));
+    const {y, height} = await boxOf(page.locator('[data-title-line]').filter({visible: true}));
     place.top = (await boxOf(list)).y;
-    place.underButtons = place.top - y - height;
+    place.underTitleRow = place.top - y - height;
   });
   return place;
 };
 
 for (const [width, text, atSize, held] of [
-  [320, 'usual', atUsualText, 'underButtons'],
+  [320, 'usual', atUsualText, 'underTitleRow'],
   [390, 'usual', atUsualText, 'top'],
   [768, 'usual', atUsualText, 'top'],
-  [390, 'large', atLargeText, 'top'],
+  [390, 'large', atLargeText, 'underTitleRow'],
 ] as const)
   test(`at ${width}px with ${text} text, the switch has one place under the title on Trends and on Upcoming`, async ({
     page,
@@ -271,8 +271,8 @@ for (const [width, text, atSize, held] of [
     await page.setViewportSize({width, height: 844});
     await page.clock.setFixedTime(HOME_NOW);
     await bankData(billsBankData());
-    const trends = await switchPlace(page, ['/trends', 'Show', 'Accounts, all'], atSize);
-    const upcoming = await switchPlace(page, ['/upcoming', 'Kind', 'All recurring'], atSize);
+    const trends = await switchPlace(page, ['/trends', 'Show'], atSize);
+    const upcoming = await switchPlace(page, ['/upcoming', 'Kind'], atSize);
     expect(layoutShifts(trends[held], upcoming[held])).toEqual([]);
   });
 
