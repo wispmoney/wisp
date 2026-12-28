@@ -465,7 +465,7 @@ for (const {width, theme} of [
     await page.keyboard.press('Escape');
     await expect(accounts.removal).toBeHidden();
     await expect(accounts.panelBalance).toHaveText('€1,000.00');
-    await expect(accounts.property('Type')).toHaveText('Account');
+    await expect(accounts.property('Type')).toHaveText('Current account');
     await expectNoHorizontalOverflow(page);
     expect(refreshRequests).toBe(1);
   });

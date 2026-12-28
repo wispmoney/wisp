@@ -303,11 +303,18 @@ async function expectPanelWhole(page: Page, width: number, what: string) {
     expect(panelBox.y, what).toBeCloseTo(title.y, 0);
     expect(panelBox.y + panelBox.height, what).toBeLessThanOrEqual(900);
   } else expect(width - panelBox.width, what).toBeLessThanOrEqual(2);
-  for (const part of await panel.locator('h2, h3, p, dl, button, a, label, input').all()) {
-    const box = await boxOf(part);
-    const text = `${what}: ${await part.evaluate((el) => el.textContent?.slice(0, 40))}`;
-    expect(box.x, text).toBeGreaterThanOrEqual(panelBox.x - 1);
-    expect(box.x + box.width, text).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
+  const parts = await panel.locator('h2, h3, p, dl, button, a, label, input').evaluateAll((found) =>
+    found.map((part) => {
+      const contents = document.createRange();
+      contents.selectNodeContents(part);
+      const isField = part instanceof HTMLInputElement;
+      const {left, right} = (isField ? part : contents).getBoundingClientRect();
+      return {text: part.textContent.slice(0, 40), left, right};
+    }),
+  );
+  for (const {text, left, right} of parts) {
+    expect(left, `${what}: ${text}`).toBeGreaterThanOrEqual(panelBox.x - 1);
+    expect(right, `${what}: ${text}`).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
   }
   for (const value of await panel.getByRole('definition').all()) await expectTextInside(value);
   expect(await brokenAmounts(panel), what).toEqual([]);

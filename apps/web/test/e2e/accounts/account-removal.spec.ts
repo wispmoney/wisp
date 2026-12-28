@@ -25,7 +25,7 @@ import {pauseInstalledClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
-  expectOnCard,
+  expectOnPaper,
   expectTheme,
   storeTheme,
   wheelIntoView,
@@ -68,6 +68,28 @@ function sent(page: Page, method: string, path: RegExp) {
       bodies.push(request.postDataJSON());
   });
   return bodies;
+}
+
+async function failedRemovalOverPanel(page: Page, accountId: string) {
+  const release = await holdRequests(page, `${API_URL}/bank-connections/*`, {
+    method: 'DELETE',
+    times: 1,
+    then: (route: Route) => fulfillError(route, 500),
+  });
+  await page.goto(`/accounts?accountId=${accountId}`);
+  const accounts = accountsPage(page);
+  await animationsSettled(accounts.panel);
+  await accounts.removeBank(BANK).tap();
+  try {
+    await accounts.confirmRemoval.tap();
+    await expect.poll(() => release.held.length).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(accounts.removal).toBeHidden();
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toContainText("Couldn't remove the bank connection");
+  return accounts;
 }
 
 async function openRemoval(page: Page, account: string) {
@@ -159,7 +181,7 @@ test.describe('removing a bank connection', () => {
     await accounts.removeBank(BANK).click();
     await expect(accounts.removal.getByRole('heading', {name: `Remove ${BANK}?`})).toBeVisible();
     await expect(accounts.removalChoice('Keep accounts and history')).toBeChecked();
-    await expect(accounts.confirmRemoval).toHaveText('Remove connection');
+    await expect(accounts.confirmRemoval).toHaveAccessibleName('Remove connection');
     expect(removals).toEqual([]);
 
     await chooseDeleteEverything(page);
@@ -168,7 +190,7 @@ test.describe('removing a bank connection', () => {
         "Deletes the 2 accounts and their transactions. This can't be undone.",
       ),
     ).toBeVisible();
-    await expect(accounts.confirmRemoval).toHaveText('Delete everything');
+    await expect(accounts.confirmRemoval).toHaveAccessibleName('Delete everything');
     await expect(accounts.confirmRemoval).toBeEnabled();
     await accounts.confirmRemoval.click();
 
@@ -197,7 +219,7 @@ test.describe('removing a bank connection', () => {
         'Syncing stops. Your 2 accounts and their transactions stay, and you can add statement files.',
       ),
     ).toBeVisible();
-    await expect(accounts.confirmRemoval).toHaveText('Remove connection');
+    await expect(accounts.confirmRemoval).toHaveAccessibleName('Remove connection');
     await accounts.confirmRemoval.click();
 
     await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
@@ -337,7 +359,7 @@ test.describe('removing a bank connection', () => {
       await chooseDeleteEverything(page);
     };
     await chooseDeleteEverything(page);
-    const confirm = accounts.removal.getByRole('button', {name: 'Delete everything'});
+    const confirm = accounts.confirmRemoval;
     const failed = page.getByText(REMOVAL_FAILED);
     await confirm.click();
     await expect(accounts.removal.getByRole('alert')).toHaveText(REMOVAL_FAILED);
@@ -437,15 +459,7 @@ test.describe('removing a bank connection', () => {
     }) => {
       test.skip(browserName !== 'chromium', "needs Chromium's touch input");
       const {bankAccounts} = await bankData({bankName: BANK, accounts: [checking]});
-      await rateLimited(page, `${API_URL}/bank-connections/*/accounts/*`, {
-        method: 'PATCH',
-        times: 1,
-      });
-      await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
-      const {panel, hideSwitch} = accountsPage(page);
-      await animationsSettled(panel);
-      await hideSwitch.tap();
-      await expect(toasts(page)).toContainText('Too many requests');
+      const {panel, hideSwitch} = await failedRemovalOverPanel(page, bankAccounts[0].id);
       await swipeToastAway(page);
 
       await hideSwitch.press('Enter');
@@ -458,12 +472,7 @@ test.describe('removing a bank connection', () => {
       bankData,
     }) => {
       const {bankAccounts} = await bankData({bankName: BANK, accounts: [checking]});
-      await rateLimited(page, `${API_URL}/bank-connections/*/accounts/*`, {method: 'PATCH'});
-      await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
-      const {panel, hideSwitch} = accountsPage(page);
-      await animationsSettled(panel);
-      await hideSwitch.tap();
-      await expect(toasts(page)).toContainText('Too many requests');
+      const {panel, hideSwitch} = await failedRemovalOverPanel(page, bankAccounts[0].id);
       await toasts(page).getByRole('button', {name: 'Close'}).press('Escape');
       await expect(toasts(page)).toBeHidden();
       await animationsSettled(panel);
@@ -484,12 +493,12 @@ test.describe('removing a bank connection', () => {
       await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${accountId}$`));
       const accounts = accountsPage(page);
       await animationsSettled(accounts.panel);
-      await expectOnCard(accounts.panel);
+      await expectOnPaper(accounts.panel);
       await storeTheme(page, 'dark');
       await page.reload();
       await expectTheme(page, 'dark');
       await animationsSettled(accounts.panel);
-      await expectOnCard(accounts.panel);
+      await expectOnPaper(accounts.panel);
       await accounts.removeBank(BANK).tap();
       const reason = accounts.removal.getByRole('status');
       await expect(reason).toHaveText(SYNC_IN_PROGRESS_REMOVAL);
@@ -706,7 +715,7 @@ async function importedCard(page: Page) {
   await expect(accounts.accounts).toHaveCount(2);
   await accounts.account('Example Card').click();
   await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
-  return {accounts, cardId, dialog: page.getByRole('dialog', {name: 'Delete Example Card?'})};
+  return {accounts, cardId, dialog: page.getByRole('alertdialog', {name: 'Delete Example Card?'})};
 }
 
 const accountRemovals = (page: Page) =>

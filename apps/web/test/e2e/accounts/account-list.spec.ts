@@ -565,7 +565,7 @@ test('says an account that is not among the owner’s is not found, and closes b
     accounts.panel.getByRole('heading', {name: "Couldn't find this account"}),
   ).toBeVisible();
   await expect(accounts.accounts).toHaveCount(2);
-  await accounts.panel.getByRole('button', {name: 'Close', exact: true}).click();
+  await accounts.closePanel.click();
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(accounts.panel).toHaveCount(0);
   await page.goBack();
