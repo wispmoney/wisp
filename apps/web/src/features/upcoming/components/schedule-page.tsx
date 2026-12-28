@@ -102,14 +102,14 @@ export function SchedulePage({
   const {to} = windowOf(today);
   const day =
     schedule && search.day && itemsOn(schedule, search.day).length > 0 ? search.day : undefined;
-  const {lit, light, keepOnlyFocusedDay} = useLights();
+  const {lit, light, keepOnlyDays} = useLights();
   const calendarRows = useCalendarRows(schedule, today);
 
   const list = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const show = (next: Pick<RecurringSearch, 'kind' | 'day'>) => {
     setRoom(roomToStay(list.current));
-    keepOnlyFocusedDay();
+    keepOnlyDays();
     onShow(next);
   };
   const calendar = useRef<HTMLDivElement>(null);

@@ -39,15 +39,17 @@ export function SeriesRow({
   return (
     <li
       data-series-key={series.key}
-      onMouseEnter={() => onLight?.('pointer', true)}
-      onMouseLeave={() => onLight?.('pointer', false)}
+      onPointerEnter={({pointerType}) => {
+        if (pointerType !== 'touch') onLight?.('pointer', true);
+      }}
+      onPointerLeave={() => onLight?.('pointer', false)}
       onFocus={({target}) => onLight?.('focus', target.matches(':focus-visible'))}
       onBlur={() => onLight?.('focus', false)}
       className='@container/rows relative min-h-row'
     >
       <Row
         selected={rows.openKey === series.key}
-        data-highlighted={lit || undefined}
+        data-lit={onLight && lit}
         onClick={(event) => rows.onOpen(series.key, event.currentTarget)}
         leading={
           <span className='relative flex'>

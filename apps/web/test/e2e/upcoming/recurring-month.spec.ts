@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {expect, settingsDialog, test} from '../../fixtures';
@@ -381,7 +381,26 @@ for (const viewport of [
   });
 }
 
-test('a day marks all its payments and a payment only itself and its day, by pointing or by keyboard focus, whichever came last', async ({
+const lights = (group: Locator) =>
+  group.evaluate((element) => {
+    const probe = document.createElement('i');
+    probe.style.background = 'var(--color-day-lit)';
+    document.body.append(probe);
+    const lit = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const days = [...document.querySelectorAll<HTMLElement>('[data-day]')];
+    const rows = [...element.querySelectorAll('li > button')];
+    return {
+      days: days
+        .filter((day) => getComputedStyle(day).backgroundColor === lit)
+        .map((day) => day.dataset.day),
+      rows: rows.filter(
+        (row) => getComputedStyle(row, '::before').backgroundColor !== 'rgba(0, 0, 0, 0)',
+      ).length,
+    };
+  });
+
+test('a day tints itself and all its payments, and a payment only itself and its day, by the mouse or by keyboard focus, whichever moved last', async ({
   page,
   bankData,
 }) => {
@@ -396,40 +415,55 @@ test('a day marks all its payments and a payment only itself and its day, by poi
   });
   await page.setViewportSize({width: 1280, height: 800});
   await page.goto('/upcoming');
-  const day = calendarDay(page, '2026-11-03');
+  const DAY = '2026-11-03';
+  const day = calendarDay(page, DAY);
   const group = section(page, 'Tuesday 3 November');
   const gym = row(group, GYM);
-  const marked = group.locator('[data-highlighted]');
+  const expectLit = (days: string[], rows: number) =>
+    expect.poll(() => lights(group)).toEqual({days, rows});
   await expect(gym).toBeVisible();
   await day.hover();
-  await expect(marked).toHaveCount(2);
+  await expectLit([DAY], 2);
   await gym.hover();
-  await expect(marked).toHaveCount(1);
-  await expect(gym.locator('[data-highlighted]')).toHaveCount(1);
-  await expect(day).toHaveAttribute('data-lit', 'true');
-  await expect(calendar(page).locator('[data-lit]')).toHaveCount(1);
+  await expectLit([DAY], 1);
   await page.getByRole('heading', {level: 1}).hover();
-  await expect(calendar(page).locator('[data-lit]')).toHaveCount(0);
+  await expectLit([], 0);
+
+  await day.hover();
   await day.focus();
   await page.keyboard.press('ArrowRight');
+  const other = page.locator('[data-day]:focus');
+  const next = (await other.getAttribute('data-day'))!;
+  expect(next).not.toBe(DAY);
+  await expectLit([next], 0);
+  await other.press('Enter');
+  await expect(calendarDay(page, next)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  await expectLit([next], 0);
+  const box = await boxOf(day);
+  await page.mouse.move(box.x + 6, box.y + 6);
+  await expectLit([DAY], 2);
+  await gym.hover();
   await page.keyboard.press('ArrowLeft');
   await expect(day).toBeFocused();
-  await expect(marked).toHaveCount(2);
-  await gym.hover();
-  await expect(marked).toHaveCount(1);
+  await expectLit([DAY], 2);
   await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowLeft');
-  await expect(marked).toHaveCount(2);
+  await expectLit([next], 0);
+
+  await day.click();
+  await expect(day).toHaveAttribute('aria-pressed', 'true');
+  await day.click();
+  await expect(day).toHaveAttribute('aria-pressed', 'false');
+  await expectLit([DAY], 2);
+
   await page.keyboard.press('Enter');
   await expect(day).toHaveAttribute('aria-pressed', 'true');
-  await expect(day).toHaveAttribute('data-lit', 'true');
   await group.getByRole('button', {name: 'All dates'}).press('Enter');
   await expect(day).toHaveAttribute('aria-pressed', 'false');
   await expect(day).toBeFocused();
-  await expect(marked).toHaveCount(2);
+  await expectLit([DAY], 2);
   await gym.getByRole('button').focus();
-  await expect(marked).toHaveCount(1);
-  await expect(day).toHaveAttribute('data-lit', 'true');
+  await expectLit([DAY], 1);
 });
 
 test('the calendar stands still while a payment opens beside it on a wide screen', async ({

@@ -1918,12 +1918,20 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-inset);
   }
+  &[data-lit='true'] {
+    --row-fill: var(--color-row-hover);
+  }
+  @variant tinted-row {
+    &[data-lit='true'] {
+      --row-fill: var(--color-row-selected-hover);
+    }
+  }
   @media (hover: hover) and (pointer: fine) {
-    &:hover:is(:enabled, a):not([aria-disabled='true']) {
+    &:hover:is(:enabled, a):not([aria-disabled='true'], [data-lit]) {
       --row-fill: var(--color-row-hover);
     }
     @variant tinted-row {
-      &:hover:is(:enabled, a):not([aria-disabled='true']) {
+      &:hover:is(:enabled, a):not([aria-disabled='true'], [data-lit]) {
         --row-fill: var(--color-row-selected-hover);
       }
     }
