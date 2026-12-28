@@ -1,5 +1,5 @@
 import type {TagWithCount} from '@wisp/contracts';
-import {useEffect, useEffectEvent} from 'react';
+import {useEffect, useEffectEvent, useState} from 'react';
 
 import {InlineAction} from '@/components/core/button';
 import {FormMessage} from '@/components/core/form-message';
@@ -54,6 +54,7 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
   const both = useTransactionsWithBoth(tag.transactionCount > 0 ? [tag, target] : null);
   const count = mergedCount(tag, target, both.count);
 
+  const [sending, setSending] = useState(false);
   const finish = () => {
     const said = `Merged ${tag.name} into ${target.name}`;
     if (isLive()) toTags(said);
@@ -65,15 +66,17 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
     else toTags();
   });
   useEffect(() => {
-    if (isGone && !isMerging) leave();
-  }, [isGone, isMerging]);
+    if (isGone && !isMerging && !sending) leave();
+  }, [isGone, isMerging, sending]);
 
   const merge = async () => {
     const reportFailure = failure.attempt();
+    setSending(true);
     try {
       await mergeTag({id: tag.id, into: target});
       finish();
     } catch (error) {
+      setSending(false);
       reportFailure(error);
     }
   };

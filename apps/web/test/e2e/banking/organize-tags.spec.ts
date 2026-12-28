@@ -20,6 +20,7 @@ import {
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply, fulfillError, holdRequests, loseReplies} from '../../utils/api-mocks';
+import {pastTheRetries} from '../../utils/clock';
 import {animationsSettled} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {watchSteps} from '../../utils/steps';
@@ -135,7 +136,7 @@ test('Edit tag keeps a rename and a colour when saving fails, says why once, sav
   await expect(sheet.name).toHaveValue('Rome 2026');
   await expect(sheet.color('Teal')).toBeChecked();
   await page.unroute(ONE_TAG);
-  await expect(sheet.commit).toHaveText('Try again');
+  await expect(sheet.commit).toHaveAccessibleName('Try again');
   await sheet.commit.click();
   await expect(sheet.edit('Rome 2026')).toBeFocused();
   expect((await tagNamed(page, 'Rome 2026')).color).toBe('teal');
@@ -159,12 +160,12 @@ test('a tag being saved after its form was closed waits, then shows the saved va
   const release = await holdRequests(page, ONE_TAG, {method: 'PATCH'});
   try {
     await sheet.commit.click();
-    await expect(sheet.commit).toHaveText('Saving…');
+    await expect(sheet.commit).toHaveAccessibleName('Saving…');
     await sheet.close.click();
     await expect(sheet.root).toHaveCount(0);
     await openTags(page);
     await sheet.root.getByRole('button', {name: /^Edit Rome/}).click();
-    await expect(sheet.commit).toHaveText('Saving…');
+    await expect(sheet.commit).toHaveAccessibleName('Saving…');
     await expect(sheet.name).toBeDisabled();
   } finally {
     release();
@@ -238,8 +239,10 @@ test('a merge whose result can’t be counted can be counted again or done anywa
   await bankData(travels());
   await page.goto('/transactions');
   await errorReply(page, BOTH);
+  await page.clock.install();
   const sheet = await openMerge(page, 'Rome trip', 'Italy');
-  await expect(sheet.failure).toContainText("Couldn't count", {timeout: 9000});
+  await pastTheRetries(page, sheet.failure);
+  await expect(sheet.failure).toContainText("Couldn't count");
   await expect(sheet.merged).toContainText('Not counted');
   await expect(sheet.commit).toBeEnabled();
   await page.unroute(BOTH);
@@ -249,7 +252,7 @@ test('a merge whose result can’t be counted can be counted again or done anywa
   const release = await holdRequests(page, MERGE);
   try {
     await sheet.commit.click();
-    await expect(sheet.commit).toHaveText('Merging…');
+    await expect(sheet.commit).toHaveAccessibleName('Merging…');
     await sheet.close.click();
     await expect(sheet.root).toHaveCount(0);
     await openEdit(page, 'Rome trip');
@@ -368,7 +371,7 @@ test('on a phone, Edit tag opens without the keyboard and New tag opens ready to
   await expect(sheet.name).toBeFocused();
 });
 
-test('the steps slide in and back within one sheet, a double click goes one step, and Escape closes it to the More button', async ({
+test('the steps slide in and back within one sheet, a double click goes one step, and Escape goes back a step, then closes it to the More button', async ({
   page,
   bankData,
 }) => {
@@ -392,6 +395,8 @@ test('the steps slide in and back within one sheet, a double click goes one step
   expect((await seen()).from).toEqual(['right', 'right', 'left']);
   await expect(page.locator('[data-layer]')).toHaveCount(1);
   await page.keyboard.press('Escape');
+  await expect(sheet.edit('Rome trip')).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(sheet.root).toHaveCount(0);
   await expect(page).toHaveURL(/\/transactions$/);
   await expect(transactionList(page).more).toBeFocused();
@@ -404,11 +409,10 @@ test('a tag opened by its address loads again after a failure, an unknown one sh
   await bankData(travels());
   const {id} = await tagNamed(page, 'Italy');
   await errorReply(page, TAGS, {method: 'GET'});
+  await page.clock.install();
   await page.goto(`/transactions?organize=edit-tag&tag=${id}`);
   const sheet = organizeSheet(page);
-  await expect(sheet.root.getByRole('heading', {name: "Couldn't load the tag"})).toBeVisible({
-    timeout: 9000,
-  });
+  await pastTheRetries(page, sheet.root.getByRole('heading', {name: "Couldn't load the tag"}));
   await page.unroute(TAGS);
   await sheet.root.getByRole('button', {name: 'Try again'}).click();
   await expect(sheet.name).toHaveValue('Italy');
@@ -440,12 +444,12 @@ test('no tags yet says how to make one, and while the list loads it holds the ro
     then: (route) => fulfillError(route, 500),
   });
   try {
-    await page.clock.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
+    await page.clock.install({time: Date.now() + 25 * 60 * 60 * 1000});
     await page.reload();
     await expect(sheet.root.getByRole('status').filter({hasText: 'Loading tags'})).toHaveCount(1);
     await expect(sheet.root.locator('[data-bone-row]')).toHaveCount(3);
   } finally {
     release();
   }
-  await expect(sheet.root).toContainText("Couldn't load your tags", {timeout: 9000});
+  await pastTheRetries(page, sheet.root.getByText("Couldn't load your tags"));
 });

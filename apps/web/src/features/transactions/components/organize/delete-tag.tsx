@@ -1,5 +1,5 @@
 import type {TagWithCount} from '@wisp/contracts';
-import {useEffect, useEffectEvent} from 'react';
+import {useEffect, useEffectEvent, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {useDeleteTag, useGetTags, useTagChanging} from '@/features/banking/api/use-notes-and-tags';
@@ -20,6 +20,7 @@ export function DeleteTag({tag}: {tag: TagWithCount}) {
   const {transactionCount} = tags?.find(({id}) => id === tag.id) ?? tag;
   const failure = useFormFailure(DELETE_FAILED, tag.id, {isLive});
 
+  const [sending, setSending] = useState(false);
   const finish = () => {
     const said = `Deleted ${tag.name}`;
     if (isLive()) toTags(said);
@@ -31,15 +32,17 @@ export function DeleteTag({tag}: {tag: TagWithCount}) {
     else toTags();
   });
   useEffect(() => {
-    if (isGone && !isDeleting) leave();
-  }, [isGone, isDeleting]);
+    if (isGone && !isDeleting && !sending) leave();
+  }, [isGone, isDeleting, sending]);
 
   const remove = async () => {
     const reportFailure = failure.attempt();
+    setSending(true);
     try {
       await deleteTag(tag.id);
       finish();
     } catch (error) {
+      setSending(false);
       reportFailure(error);
     }
   };

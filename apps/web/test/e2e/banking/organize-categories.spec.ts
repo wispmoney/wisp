@@ -11,7 +11,8 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, scrollPlace, wheelIntoView} from '../../utils/layout';
+import {pastTheRetries} from '../../utils/clock';
+import {animationsSettled, boxOf, placeSettled, scrollPlace} from '../../utils/layout';
 import {filterChip} from '../../utils/transaction-filters';
 
 test.use({serviceWorkers: 'block'});
@@ -97,7 +98,11 @@ for (const viewport of [
     const income = sheet.row('Income');
     await expect(income).toHaveAccessibleName('Income 1 transaction');
     await animationsSettled(sheet.root);
-    await wheelIntoView(page, income);
+    await sheet.rows.first().hover();
+    await page.mouse.wheel(0, 9000);
+    await expect(sheet.rows.last()).toBeInViewport({ratio: 1});
+    await expect(income).toBeInViewport({ratio: 1});
+    await placeSettled(income);
     const {scrolled} = await scrollPlace(income);
     expect(scrolled).toBeGreaterThan(0);
     await income.click();
@@ -142,8 +147,9 @@ test('the rows stand still while the transactions are counted, open without a co
   await page.unroute(BREAKDOWN);
   await errorReply(page, BREAKDOWN);
   await page.evaluate(() => localStorage.clear());
+  await page.clock.install();
   await page.reload();
-  await expect(sheet.root).toContainText("Couldn't count the transactions", {timeout: 9000});
+  await pastTheRetries(page, sheet.root.getByText("Couldn't count the transactions"));
   await expect(groceries).toHaveAccessibleName('Groceries');
   await page.unroute(BREAKDOWN);
   await sheet.root.getByRole('button', {name: 'Try again'}).click();
@@ -165,6 +171,7 @@ test('the counts follow a changed category and a changed tag', async ({page, ban
   const details = transactionDetails(page);
   await details.category.click();
   await details.option('Travel').click();
+  await details.update.click();
   await expect(details.category).toContainText('Travel');
   await details.tags.click();
   await details.option('Example trip').click();

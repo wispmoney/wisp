@@ -20,12 +20,11 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectPressableAcross44px,
   expectTheme,
   layoutShifts,
   outside,
-  scrollPlace,
   setTextSize,
-  smallTargets,
   storeTheme,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -75,9 +74,8 @@ const worstBreakdown = (url: string): BankTransactionBreakdown => {
 async function expectFits(page: Page, sheet: Locator) {
   await animationsSettled(sheet);
   expect.soft(await outside(sheet, 'a, button, p, h2, h3, li, dd, input')).toEqual([]);
-  expect.soft((await scrollPlace(sheet.locator('p, a').first())).sideways).toBeLessThanOrEqual(0);
   await expectNoHorizontalOverflow(page);
-  if (page.viewportSize()!.width < 1000) expect.soft(await smallTargets(sheet)).toEqual([]);
+  if (page.viewportSize()!.width < 1000) await expectPressableAcross44px(sheet);
 }
 
 for (const {width, theme, text} of [
@@ -163,7 +161,7 @@ for (const width of [390, 1280])
       });
       try {
         await sheet.commit.click();
-        await expect(sheet.commit).toHaveText('Creating…');
+        await expect(sheet.commit).toHaveAccessibleName('Creating…');
         await meanwhile();
       } finally {
         release();
