@@ -69,16 +69,18 @@ export function ViewTotals({
   filters,
   onFlow,
   recalculating = false,
+  loading = false,
   inactive = false,
 }: {
   recalculating?: boolean;
+  loading?: boolean;
   totals: Totals | undefined;
   settling: boolean;
   filters: BankTransactionFilterParams;
   onFlow: (cashFlow: 'SPENDING' | 'INCOME') => void;
   inactive?: boolean;
 }) {
-  const waits = useIsOutline() || recalculating;
+  const waits = useIsOutline() || recalculating || loading;
   const currency = waits ? null : (totals?.baseCurrency ?? null);
   const money = (value: string) => (currency ? formatMoney(value, currency) : '—');
   const figures = totals && {
@@ -96,7 +98,7 @@ export function ViewTotals({
     <section
       aria-labelledby='view-totals-heading'
       inert={inactive || undefined}
-      data-sweeps={recalculating || undefined}
+      data-sweeps={recalculating || loading || undefined}
       className='flex flex-col'
     >
       <SectionHeading id='view-totals-heading' title='In this view' />
