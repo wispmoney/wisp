@@ -377,6 +377,7 @@ test.describe('against worst-case replies', () => {
         pending: worstCase.waitingEmail,
       });
       await mockApi<Session[]>(page, '**/auth/sessions', []);
+      await mockApi<PersonalAccessToken[]>(page, `${API_URL}/personal-access-tokens`, []);
       await mockApi<AiAllowance>(page, '**/accounts/me/ai-allowance', worstCase.allowance);
       await mockApi<ReportingCurrency>(page, '**/reporting-currency', CURRENCY);
       await mockApi<NotificationSettings>(page, `${API_URL}/notifications`, {
@@ -455,6 +456,8 @@ test.describe('against worst-case replies', () => {
         twoFactorEnabled: true,
       });
       await mockApi<Session[]>(page, '**/auth/sessions', worstSessions);
+      await mockApi<PersonalAccessToken[]>(page, `${API_URL}/personal-access-tokens`, []);
+      await mockApi<PendingEmailChange>(page, '**/auth/change-email', {pending: null});
       const settings = settingsDialog(page).root;
       await page.goto('/settings/login');
       await expectTheme(page, theme);
