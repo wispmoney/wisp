@@ -854,9 +854,6 @@
   --spacing-step-top: 58px;
   --spacing-step-foot: max(96px, var(--page-foot, 0px) + var(--spacing-step-fade));
   --spacing-step-fade: 40px;
-  --spacing-step-quiet: calc(
-    max(var(--spacing-link), 1.5 * var(--text-link)) + 6px + max(env(safe-area-inset-bottom), 8px)
-  );
   --spacing-past-row: calc(var(--spacing) * 1.5);
   --spacing-past-option: 10px;
   --spacing-past-choice: 9px;
@@ -1220,11 +1217,6 @@
     max-width: calc(var(--spacing-step-columns) + 2 * var(--spacing-step-side));
     padding-inline: var(--spacing-step-side);
   }
-  @media (width >= 1000px) and (height >= 480px) {
-    &:has(> .step-quiet) {
-      --step-below-foot: var(--spacing-step-quiet);
-    }
-  }
 }
 
 @utility step-top {
@@ -1361,16 +1353,18 @@
     content: '';
   }
   @media (width >= 1000px) {
-    bottom: var(--step-below-foot, 0px);
     margin-top: 0;
     padding-top: 22px;
-    &::after {
-      content: none;
-    }
   }
   @media (height < 480px) {
     position: static;
   }
+}
+
+@utility joined-marks {
+  --spacing-way-mark: 56px;
+  display: flex;
+  align-items: center;
 }
 
 @utility step-quiet {
@@ -1382,15 +1376,6 @@
   & > :is(button, a) {
     text-align: center;
     text-wrap: balance;
-  }
-  @media (width >= 1000px) {
-    position: sticky;
-    bottom: 0;
-    height: var(--spacing-step-quiet);
-    background-color: var(--color-paper);
-  }
-  @media (height < 480px) {
-    position: static;
   }
 }
 
