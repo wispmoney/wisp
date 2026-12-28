@@ -262,7 +262,9 @@ for (const width of [320, 390])
     bankData,
   }) => {
     await page.setViewportSize({width, height: 1200});
-    const {ids, details} = await openByLink(page, bankData);
+    const {ids, details} = await openByLink(page, bankData, {
+      transactions: paid(PAID, {categorySource: 'MANUAL'}),
+    });
     const release = await holdRequests(
       page,
       (url) => url.pathname.endsWith('/bank-transactions') || url.pathname.endsWith(ids[0]),
