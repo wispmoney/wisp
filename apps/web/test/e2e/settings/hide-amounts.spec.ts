@@ -203,11 +203,7 @@ test('a browser that refuses to store the choice leaves the switch off and says 
   await expect(hide).not.toBeChecked();
   const place = await boxOf(hide);
   await page.evaluate(() => {
-    const store = Reflect.get(Storage.prototype, 'setItem') as (
-      this: Storage,
-      key: string,
-      value: string,
-    ) => void;
+    const store = Reflect.get<Storage, 'setItem'>(Storage.prototype, 'setItem');
     let refusals = 1;
     Storage.prototype.setItem = function (key, value) {
       if (key === 'wisp-hide-amounts' && refusals-- > 0)
