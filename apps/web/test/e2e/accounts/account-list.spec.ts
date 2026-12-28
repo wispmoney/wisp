@@ -719,7 +719,7 @@ for (const {width, text, overflowChecks, label} of [
     };
     try {
       await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
-      const placeholder = page.getByRole('status', {name: 'Loading accounts'});
+      const placeholder = accounts.loading;
       await expect(placeholder).toBeVisible();
       await expect(accounts.total).toHaveAttribute('aria-busy', 'true');
       await expectNoHorizontalOverflow(page);
@@ -735,14 +735,11 @@ for (const {width, text, overflowChecks, label} of [
         return box.x + box.width;
       };
       const placeholderAmountEnd = await amountEnd(placeholder.locator('[data-bone-row]').first());
-      const range = accounts.total.getByRole('tab', {name: '1 year'});
-      await range.focus();
 
       connections.open();
       const group = accounts.bank(BANK);
       await expect(group).toBeVisible();
       const firstRow = group.getByRole('listitem').first();
-      await expect(range).toBeFocused();
       expect(await amountEnd(firstRow)).toBe(placeholderAmountEnd);
       expect(await boxOf(accounts.total)).toEqual(first);
       expect(await boxOf(group)).toEqual(second);

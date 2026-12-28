@@ -164,17 +164,13 @@ function Accounts({search}: AccountsPageProps) {
     <FirstFetchFailedMessage page='accounts' connections={failed} />
   );
   const {settings} = currency;
-  const currencyMessage = () => {
-    if (settings && asksForCurrency(settings)) return <ReportingCurrencySetup />;
-    return currencyNote && <CurrencyNote {...currencyNote} />;
-  };
-  const isCurrencySettled = settings?.connectedCurrencies.length && !settings.recalculating;
   const message = () => {
-    if (waits) return isCurrencySettled ? currencyMessage() : undefined;
+    if (waits) return undefined;
     if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
     if (isBlank) return isFailureNamed ? bankFailure : <AddFirstData page='accounts' />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
-    return currencyMessage();
+    if (settings && asksForCurrency(settings)) return <ReportingCurrencySetup />;
+    return currencyNote && <CurrencyNote {...currencyNote} />;
   };
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
   const panelOpen = !!accountId && !isPending && !isError;
@@ -226,7 +222,6 @@ function Accounts({search}: AccountsPageProps) {
       );
     return (
       <AccountsList
-        waitsForMessage={!currency.isCurrencyKnown}
         recalculating={recalculating}
         bankFailure={bankFailure}
         connections={connections}

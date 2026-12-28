@@ -16,7 +16,6 @@ import {
   isReauthorizationRequired,
 } from '@/features/banking/utils/bank-sync-status';
 import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
-import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
 import {balanceText} from '../utils/row-balance';
@@ -30,7 +29,6 @@ type LineOfTotal = Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange'
 export function AccountsList({
   connections,
   isPending,
-  waitsForMessage,
   recalculating,
   bankFailure,
   candidates,
@@ -41,7 +39,6 @@ export function AccountsList({
 }: Omit<ListProps, 'artwork'> & {
   connections: BankConnection[];
   isPending: boolean;
-  waitsForMessage: boolean;
   recalculating: boolean;
   bankFailure: ReactNode;
   candidates: BankAccountJoinCandidate[];
@@ -60,14 +57,9 @@ export function AccountsList({
 
   if (isPending)
     return (
-      <AccountsFrame
-        waitsForMessage={waitsForMessage}
-        connections={undefined}
-        total={undefined}
-        {...line}
-      >
-        <BankBones />
-      </AccountsFrame>
+      <div className='only-bones'>
+        <AccountsBones {...line} />
+      </div>
     );
 
   const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
@@ -192,16 +184,14 @@ function HiddenAccounts({
 
 function AccountsFrame({
   sweeps = false,
-  waitsForMessage = false,
   children,
   ...total
 }: ComponentProps<typeof TotalSection> & {
   sweeps?: boolean;
-  waitsForMessage?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div data-sweeps={sweeps || undefined} className={cn(waitsForMessage && 'only-bones')}>
+    <div data-sweeps={sweeps || undefined}>
       <TotalSection {...total} />
       {children}
     </div>
@@ -218,7 +208,7 @@ export function AccountsBones(line: LineOfTotal) {
 
 function BankBones() {
   return (
-    <div role='status' aria-label='Loading accounts' className='mt-6'>
+    <div role='status' aria-label='Loading accounts' className='visible mt-6'>
       <div aria-hidden>
         <BankHeading
           mark={<LineBone className='size-bank-mark' />}

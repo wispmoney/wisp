@@ -15,7 +15,7 @@ export function accountsPage(page: Page) {
         .getByRole('dialog')
         .filter({has: page.getByText("The account's balance, details, transactions and imports")}),
     );
-  const total = main.getByRole('region', {name: 'Total balance'});
+  const total = main.getByRole('region', {name: 'Total balance', includeHidden: true});
   const removal = page.getByRole('dialog', {name: /^(Remove|Delete) .+\?$/});
   return {
     main,
@@ -23,6 +23,7 @@ export function accountsPage(page: Page) {
     account: (name: string) => main.getByRole('button', {name: startingWith(name)}),
     accounts: main.getByRole('region').getByRole('listitem').getByRole('button'),
     attention: page.getByRole('button', {name: /^\d+ banks? needs? attention$/}),
+    loading: main.getByRole('status', {name: 'Loading accounts'}),
     hiddenAccounts: main.getByRole('button', {name: /^Hidden accounts · \d+$/}),
     hiddenList: main.getByRole('list', {name: 'Hidden accounts'}),
     total,

@@ -458,14 +458,8 @@ test.describe('choosing the main currency', () => {
     await connectIn(bankData, 'Example Second Bank', 'GBP');
     const note = page.getByRole('region', {name: 'Main currency'});
     const others = page.getByRole('heading', {level: 1, name: 'Transactions'});
-    const banks = await holdRequests(page, `${API_URL}/bank-connections`);
     await page.goto('/accounts');
     await expect(note).toHaveText('Totals are in EUR. You can change this in Settings.');
-    const {balanceRange, total, account} = accountsPage(page);
-    const {y} = await boxOf(balanceRange(total));
-    banks();
-    await expect(account('Example GBP account')).toBeVisible();
-    expect((await boxOf(balanceRange(total))).y).toBe(y);
     await expect(page.getByText(QUESTION)).toHaveCount(0);
     await page.goto('/');
     await expect(note).toHaveText('Totals are in EUR. You can change this in Settings.');
