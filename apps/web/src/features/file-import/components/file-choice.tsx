@@ -1,9 +1,9 @@
-import {withoutIbans} from '@/utils/account-numbers';
+import {shownFileName} from '@/utils/account-numbers';
 
 import {fileNameTail, formatFileSize} from '../utils/import-format';
 
 export function FileName({name: real}: {name: string}) {
-  const name = withoutIbans(real);
+  const name = shownFileName(real);
   const {head, tail} = fileNameTail(name);
   return (
     <span title={name} className='relative flex min-w-0'>

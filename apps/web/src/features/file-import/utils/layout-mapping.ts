@@ -7,7 +7,7 @@ import {
   bankNameKey,
 } from '@wisp/contracts';
 
-import {withoutIbans} from '@/utils/account-numbers';
+import {realText, withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
 
 import {formatDateRange} from './import-format';
@@ -41,6 +41,8 @@ export const fieldName = (field: BankImportLayoutField, onlyFor?: keyof typeof O
 export type ShownProposal = ReturnType<typeof shownProposal>;
 type ShownMapping = ShownProposal['mapping'];
 
+const hasDigits = (text: string | null) => /\d/.test(text ?? '');
+
 export const shownProposal = (proposal: BankImportLayoutProposal) => ({
   ...proposal,
   mapping: {
@@ -54,10 +56,12 @@ export const shownProposal = (proposal: BankImportLayoutProposal) => ({
     ...column,
     header: column.header && withoutIbans(column.header),
     example: column.example && withoutIbans(column.example),
+    hasDigits: hasDigits(realText(column.example)),
   })),
   dateExample: {
     ...proposal.dateExample,
     written: withoutIbans(proposal.dateExample.written),
+    hasDigits: hasDigits(realText(proposal.dateExample.written)),
   },
 });
 
