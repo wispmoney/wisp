@@ -18,7 +18,7 @@ export function home(page: Page) {
     spending,
     latest: section(/^(Latest transactions|Up to .+)$/),
     figure: spending.getByRole('link', {name: /^Spending up to and including /}),
-    delta: line(/\busual\b|^No data for /),
+    delta: line(/\busual\b|^No data for | no data for /),
     periodButton: spending.getByRole('button', {name: /^Period, /}),
     previousPeriod: spending.getByRole('button', {name: /^Previous /}),
     nextPeriod: spending.getByRole('button', {name: /^Next /}),

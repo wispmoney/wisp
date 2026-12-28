@@ -1,17 +1,18 @@
 import type {ReportScope} from '@wisp/contracts';
 
+import {useLocalDate} from '@/hooks/use-local-date';
+
 import {listedNewAccounts, newAccountsWords} from '../utils/scope-notes';
 import {AccountsButton} from './accounts-button';
 
 export function NewAccounts({
   accounts,
   names,
-  today,
 }: {
   accounts: ReportScope['newAccounts'];
   names: (id: string) => string;
-  today?: string;
 }) {
+  const today = useLocalDate();
   const words = newAccountsWords(accounts, names, today);
   if (accounts.length === 1) return words;
   return (

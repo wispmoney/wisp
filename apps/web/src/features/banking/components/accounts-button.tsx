@@ -4,6 +4,8 @@ import {Button} from '@/components/core/button';
 import {Layer} from '@/components/core/layer';
 import {WordBone} from '@/components/core/line-bone';
 import {RowLine} from '@/components/core/row';
+import {BoneGrid} from '@/components/core/row-bones';
+import {LoadingLabel} from '@/components/shared/loading';
 
 import {useListNames} from '../api/use-account-names';
 import type {ListNames, ListedAccount, ListedGroup} from '../utils/scope-notes';
@@ -52,11 +54,24 @@ function AccountGroups({
   onLeave,
 }: Pick<AccountsButtonProps, 'names' | 'groups'> & {onLeave: () => void}) {
   const listNames = useListNames(names);
-  return groups(listNames).map((group, i) => <AccountGroup key={i} {...group} onLeave={onLeave} />);
+  const listed = groups(listNames);
+  const accounts = listed.flatMap((group) => group.accounts);
+  if (accounts.some(({name}) => !name)) return <NameBones count={accounts.length} />;
+  return listed.map((group, i) => <AccountGroup key={i} {...group} onLeave={onLeave} />);
 }
 
-const byName = (a: ListedAccount, b: ListedAccount) =>
-  Number(!a.name) - Number(!b.name) || (a.name ?? '').localeCompare(b.name ?? '');
+const NameBones = ({count}: {count: number}) => (
+  <div aria-busy>
+    <LoadingLabel>Loading accounts</LoadingLabel>
+    <BoneGrid count={count}>
+      {() => (
+        <RowLine look='wrapped' title={<WordBone words={'Example\u00a0Account'} />} value='' />
+      )}
+    </BoneGrid>
+  </div>
+);
+
+const byName = (a: ListedAccount, b: ListedAccount) => (a.name ?? '').localeCompare(b.name ?? '');
 
 function AccountGroup({
   title,
@@ -74,12 +89,13 @@ function AccountGroup({
           {title}
         </h3>
       )}
-      <ul aria-busy={accounts.some(({name}) => !name) || undefined}>
+      <ul>
         {listed.map(({id, name, detail}) => (
           <li key={id}>
             <RowLine
               look='wrapped'
-              title={name ?? <WordBone words='Example Account' />}
+              wholeTitle
+              title={name}
               value={<span className='text-detail whitespace-normal text-ink-quiet'>{detail}</span>}
             />
           </li>

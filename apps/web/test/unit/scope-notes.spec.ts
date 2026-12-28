@@ -130,21 +130,38 @@ describe('the note on days without data between two statements', () => {
   const other = run('Card', '2026-10-06');
 
   test('names the days of one account, and counts any more, which its list names with their days', () => {
-    expect(missingDaysWords([one], same)).toBe('Savings has no data for 5 – 6 Oct');
-    expect(missingDaysWords([one, later], same)).toBe('Savings has no data for some days');
-    expect(missingDaysWords([one, later, other], same)).toBe(
+    expect(missingDaysWords([one], same, {today: TODAY})).toBe('Savings has no data for 5 – 6 Oct');
+    expect(missingDaysWords([one, later], same, {today: TODAY})).toBe(
+      'Savings has no data for some days',
+    );
+    expect(missingDaysWords([one, later, other], same, {today: TODAY})).toBe(
       '2 accounts have no data for some days',
     );
-    expect(listedMissingDays([one, later, other], same)).toEqual([
+    expect(listedMissingDays([one, later, other], same, {today: TODAY})).toEqual([
       {id: 'Savings', name: 'Savings', detail: '5 – 6 Oct, 9 Oct'},
       {id: 'Card', name: 'Card', detail: '6 Oct'},
     ]);
   });
 
+  test('days in another year say which one', () => {
+    const lastYear = run('Savings', '2025-10-05');
+    const overNewYear = run('Card', '2025-12-30', '2026-01-02');
+    const today = {today: TODAY};
+    expect(missingDaysWords([lastYear], same, today)).toBe('Savings has no data for 5 Oct 2025');
+    expect(missingDaysWords([lastYear, other], same, {...today, on: '2025-10-05'})).toBe(
+      '2 accounts have no data for 5 Oct 2025',
+    );
+    expect(
+      listedMissingDays([lastYear, one, overNewYear], same, today).map(({detail}) => detail),
+    ).toEqual(['5 Oct 2025, 5 – 6 Oct', '30 Dec 2025 – 2 Jan 2026']);
+  });
+
   test('about one day, it says that day, which its list leaves out', () => {
     const on = '2026-10-06';
-    expect(missingDaysWords([one, other], same, {on})).toBe('2 accounts have no data for 6 Oct');
-    expect(listedMissingDays([one, other], same, {on})).toEqual([
+    expect(missingDaysWords([one, other], same, {on, today: TODAY})).toBe(
+      '2 accounts have no data for 6 Oct',
+    );
+    expect(listedMissingDays([one, other], same, {on, today: TODAY})).toEqual([
       {id: 'Savings', name: 'Savings', detail: undefined},
       {id: 'Card', name: 'Card', detail: undefined},
     ]);

@@ -11,7 +11,7 @@ import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
-import type {MissingRuns} from '../utils/scope-notes';
+import {type MissingRuns, missingOn} from '../utils/scope-notes';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
   ROOM_CENTS,
@@ -96,11 +96,18 @@ export function DeltaRoom({
   ];
   return (
     <HoldRoom
-      room={widest.map((one, i) => (
-        <div key={i} className={DELTA}>
-          <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
-        </div>
-      ))}
+      room={[
+        ...widest.map((one, i) => (
+          <div key={i} className={DELTA}>
+            <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
+          </div>
+        )),
+        ...distinctRuns(missingRooms.flat()).map(([key, run]) => (
+          <div key={key} className={DELTA}>
+            <MissingDays days={[run]} names={names} />
+          </div>
+        )),
+      ]}
     >
       <p {...data} className={DELTA}>
         {children}
@@ -121,7 +128,11 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
   const words = () => {
     if (!pace || !reading) return <DeltaBone />;
     if (!day || !reading.counted) return noData;
-    if (!day.known) return `No data for ${longDayLabel(day.date)}`;
+    if (!day.known) {
+      const days = missingOn(pace.scope.missingDays, day.date);
+      if (days.length > 0) return <MissingDays days={days} on={day.date} names={names} />;
+      return `No data for ${longDayLabel(day.date)}`;
+    }
     return (
       <Comparison
         uncompared={uncomparedIn(reading.comparison, pace.scope)}
@@ -142,6 +153,10 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
     </DeltaRoom>
   );
 }
+
+const distinctRuns = (runs: MissingRuns) => [
+  ...new Map(runs.map((run) => [Object.values(run).join(' '), run])),
+];
 
 const distinct = (accounts: AccountStarts) => [
   ...new Map(accounts.map((account) => [account.bankAccountId, account])).values(),

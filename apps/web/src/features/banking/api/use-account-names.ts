@@ -32,5 +32,5 @@ export function useListNames(known: (id: string) => string): ListNames {
     () => accountNames((data ?? []).flatMap(({bankAccounts}) => bankAccounts)),
     [data],
   );
-  return (id) => names.get(id) ?? (fetchStatus === 'idle' ? known(id) : undefined);
+  return (id) => names.get(id) ?? (fetchStatus === 'fetching' ? undefined : known(id));
 }

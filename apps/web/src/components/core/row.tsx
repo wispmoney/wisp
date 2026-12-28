@@ -83,6 +83,7 @@ export function RowLine({
   detail,
   value,
   over,
+  wholeTitle,
 }: {
   look?: 'list' | 'wrapped' | 'ruled';
   leading?: ReactNode;
@@ -90,10 +91,11 @@ export function RowLine({
   detail?: ReactNode;
   value?: ReactNode;
   over?: ReactNode;
+  wholeTitle?: boolean;
 }) {
   if (look !== 'list') {
     const icon = look === 'ruled' && <ChevronRight className='invisible' />;
-    const line = drawFree({look, leading, title, detail, value, icon});
+    const line = drawFree({look, leading, title, detail, value, icon, wholeTitle});
     if (!over) return <div {...line} />;
     return (
       <div
@@ -305,7 +307,8 @@ function drawFree({
   icon,
   iconTone = 'quiet',
   attention = false,
-}: Drawing & {look: keyof typeof FREE_LOOKS}): Drawn {
+  wholeTitle = false,
+}: Drawing & {look: keyof typeof FREE_LOOKS; wholeTitle?: boolean}): Drawn {
   const gap = FREE_GAPS[look];
   const titleBeside =
     look === 'wrapped' && typeof title === 'string'
@@ -317,7 +320,7 @@ function drawFree({
       <span className='min-w-0 flex-1'>
         <span
           className={cn(
-            look === 'place' ? 'block' : 'line-clamp-3',
+            look === 'place' || wholeTitle ? 'block' : 'line-clamp-3',
             'text-pretty wrap-anywhere',
             attention && 'text-attention',
           )}

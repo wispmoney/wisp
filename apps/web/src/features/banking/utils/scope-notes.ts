@@ -5,7 +5,7 @@ import {
   type ReportScope,
 } from '@wisp/contracts';
 
-import {datedRangeLabel, dayLabel, daysAfter, rangeLabel} from '@/utils/day-labels';
+import {datedRangeLabel, daysAfter} from '@/utils/day-labels';
 
 type HeldBack = ReportScope['heldBackBy'][number];
 type OutOfDate = ReportScope['outOfDate'][number];
@@ -108,22 +108,21 @@ export type ListNames = (id: string) => string | undefined;
 
 export type MissingRuns = ReportScope['missingDays'];
 type MissingRun = MissingRuns[number];
-type On = {on?: string; today?: string};
+type On = {today: string; on?: string};
 
-const runLabel = ({from, to}: MissingRun, today?: string) =>
-  today ? datedRangeLabel(from, to, today) : rangeLabel(from, to);
+const runLabel = ({from, to}: MissingRun, today: string) => datedRangeLabel(from, to, today);
 
-export function missingDaysWords(days: MissingRuns, names: Names, {on, today}: On = {}) {
+export function missingDaysWords(days: MissingRuns, names: Names, {on, today}: On) {
   const ids = new Set(idsOf(days));
   const who = ids.size === 1 ? `${names(days[0].bankAccountId)} has` : `${ids.size} accounts have`;
-  const which = on ? rangeLabel(on, on) : 'some days';
+  const which = on ? datedRangeLabel(on, on, today) : 'some days';
   return `${who} no data for ${days.length === 1 ? runLabel(days[0], today) : which}`;
 }
 
 export const listedMissingDays = (
   days: MissingRuns,
   names: ListNames,
-  {on, today}: On = {},
+  {on, today}: On,
 ): ListedAccount[] =>
   [...new Set(idsOf(days))].map((id) => ({
     id,
@@ -135,6 +134,9 @@ export const listedMissingDays = (
           .map((run) => runLabel(run, today))
           .join(', '),
   }));
+
+export const missingOn = (days: MissingRuns, date: string) =>
+  days.filter(({from, to}) => from <= date && date <= to);
 
 export function reachableMissingDays(
   covered: readonly DataCoverageAccount[],
@@ -161,10 +163,10 @@ export function reachableMissingDays(
 
 type NewAccount = ReportScope['newAccounts'][number];
 
-const firstDayOf = ({coveredFrom}: NewAccount, today?: string) =>
-  today ? datedRangeLabel(coveredFrom, coveredFrom, today) : dayLabel(coveredFrom);
+const firstDayOf = ({coveredFrom}: NewAccount, today: string) =>
+  datedRangeLabel(coveredFrom, coveredFrom, today);
 
-export const newAccountsWords = (accounts: NewAccount[], names: Names, today?: string) =>
+export const newAccountsWords = (accounts: NewAccount[], names: Names, today: string) =>
   accounts.length === 1
     ? `${names(accounts[0].bankAccountId)} counts from ${firstDayOf(accounts[0], today)}`
     : `${accounts.length} accounts count from a later date`;
@@ -172,7 +174,7 @@ export const newAccountsWords = (accounts: NewAccount[], names: Names, today?: s
 export const listedNewAccounts = (
   accounts: NewAccount[],
   names: ListNames,
-  today?: string,
+  today: string,
 ): ListedAccount[] =>
   accounts.map((account) => ({
     id: account.bankAccountId,

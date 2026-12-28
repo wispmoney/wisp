@@ -455,7 +455,7 @@ test('days between two statements read as no data, the month is not compared wit
   await page.keyboard.press('Home');
   for (let day = 1; day < 5; day++) await page.keyboard.press('ArrowRight');
   await expect(chart).toHaveAttribute('aria-valuetext', '5 October, no data');
-  await expect(delta).toHaveText('No data for 5 October');
+  await expect(delta).toHaveText('NL91 ABNA 0417 1643 00 has no data for 5 – 6 Oct');
   await expect(onlyDay).toHaveCount(0);
   await page.keyboard.press('Escape');
   await figure.click();

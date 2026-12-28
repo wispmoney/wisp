@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {OCTOBER_NOW} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
@@ -18,7 +18,7 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 const WORDS = '2 accounts have no data for some days';
 const entry = (day: string, amount: string) => ({day, amount, info: 'Example Market'});
 
-async function importWithMissingDays(page: Page) {
+async function importWithMissingDays(page: Page, names = ['Daily', 'Shared']) {
   const late = camt053({
     iban: THIRD_IBAN,
     entries: [entry('2026-09-01', '1.00'), entry('2026-10-08', '-20.00')],
@@ -27,14 +27,17 @@ async function importWithMissingDays(page: Page) {
   await nameNewAccounts(page.request, ['Savings']);
   await importStatements(
     page.request,
-    [EXAMPLE_IBAN, OTHER_IBAN].flatMap((iban, account) => [
+    [
+      {iban: EXAMPLE_IBAN, lastDay: '2026-10-09'},
+      {iban: OTHER_IBAN, lastDay: '2026-10-10'},
+    ].flatMap(({iban, lastDay}, account) => [
       statementFile(
         `before-${account}.xml`,
         camt053({
           iban,
           opening: '4000.00',
           closing: '3960.00',
-          entries: [entry('2026-09-01', '1.00'), entry('2026-10-09', '-41.00')],
+          entries: [entry('2026-09-01', '1.00'), entry(lastDay, '-41.00')],
         }),
       ),
       statementFile(
@@ -48,11 +51,22 @@ async function importWithMissingDays(page: Page) {
       ),
     ]),
   );
-  return nameNewAccounts(page.request, ['Daily', 'Shared']);
+  return nameNewAccounts(page.request, names);
 }
 
 const listOf = (page: Page) => page.getByRole('dialog', {name: WORDS}).getByRole('listitem');
-const MISSING = ['Daily10 – 11 Oct', 'Shared10 – 11 Oct'];
+const LONG_NAMES = ['first', 'second'].map(
+  (end) => `Example Household Account for Rent, Groceries and Energy, ${end}`,
+);
+const cutTexts = (rows: Locator) =>
+  rows
+    .locator('span')
+    .evaluateAll((texts) =>
+      texts
+        .filter(({scrollHeight, clientHeight}) => scrollHeight > clientHeight + 1 && clientHeight)
+        .map((text) => text.textContent),
+    );
+const DAYS = ['10 – 11 Oct', '11 Oct'];
 
 for (const {width, text, hasTouch} of [
   {width: 320, text: '150%', hasTouch: true},
@@ -62,11 +76,11 @@ for (const {width, text, hasTouch} of [
   test.describe(`at ${width}px and ${text} text`, () => {
     test.use({viewport: {width, height: 1000}, hasTouch});
 
-    test('leaving out the late account counts the accounts with missing days in one line that opens their list, and moves nothing', async ({
+    test('leaving out the late account counts the accounts with missing days in one line that opens their list of whole names, and moves nothing', async ({
       page,
       freshAccount: _account,
     }) => {
-      await importWithMissingDays(page);
+      await importWithMissingDays(page, LONG_NAMES);
       await page.clock.setFixedTime(OCTOBER_NOW);
       await page.goto('/');
       await setTextSize(page, text);
@@ -82,7 +96,8 @@ for (const {width, text, hasTouch} of [
 
       const line = delta.getByRole('button', {name: WORDS});
       await line.click();
-      await expect(listOf(page)).toHaveText(MISSING);
+      await expect(listOf(page)).toHaveText(LONG_NAMES.map((name, i) => `${name}${DAYS[i]}`));
+      expect(await cutTexts(listOf(page))).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(line).toBeFocused();
     });
@@ -105,7 +120,42 @@ for (const {report, path} of [
     );
     const line = page.getByRole('main').getByRole('button', {name: WORDS});
     await line.click();
-    await expect(listOf(page)).toHaveText(MISSING);
+    await expect(listOf(page)).toHaveText(
+      ['Daily', 'Shared'].map((name, i) => `${name}${DAYS[i]}`),
+    );
     await page.keyboard.press('Escape');
     await expect(line).toBeFocused();
+  });
+
+for (const {report, path} of [
+  {report: 'Spending', path: '/trends?'},
+  {report: 'Income', path: '/trends?view=income&'},
+])
+  test(`in ${report} at 320px, a day without data names its one account or counts more and opens their names, and moves nothing`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 320, height: 1000});
+    const accounts = await importWithMissingDays(page, LONG_NAMES);
+    await page.clock.setFixedTime(OCTOBER_NOW);
+    await page.goto(
+      `${path}period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(accounts))}`,
+    );
+    const chart = page.getByRole('main').getByRole('slider');
+    await chart.press('Home');
+    for (let day = 1; day < 9; day++) await chart.press('ArrowRight');
+    await expect(chart).toHaveAttribute('aria-valuetext', /^9 October/);
+    await expectLoaded(page);
+    const {y} = await boxOf(chart);
+    await chart.press('ArrowRight');
+    await expect(page.getByText(`${LONG_NAMES[0]} has no data for 10 – 11 Oct`)).toBeVisible();
+    expect((await boxOf(chart)).y).toBeCloseTo(y, 0);
+    await chart.press('ArrowRight');
+    const words = '2 accounts have no data for 11 Oct';
+    const line = page.getByRole('button', {name: words});
+    await expect(line).toBeVisible();
+    expect((await boxOf(chart)).y).toBeCloseTo(y, 0);
+    await line.click();
+    const list = page.getByRole('dialog', {name: words});
+    await expect(list.getByRole('listitem')).toHaveText(LONG_NAMES);
   });

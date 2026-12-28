@@ -3705,6 +3705,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'row-line-whole', part: '.text-pretty', both: {overflowX: 'visible'}},
+    {sample: 'row-line-wraps', part: '.text-pretty', both: {overflowX: 'hidden'}},
     {
       sample: 'row-line-wraps',
       part: '.text-detail',
