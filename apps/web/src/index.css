@@ -1215,6 +1215,8 @@
     var(--pinned-window, var(--spacing-below-chrome)) - var(--pinned-above, 0px) -
       var(--pinned-end, var(--spacing-page-top))
   );
+  /* Browsers: round the end of a scroll to a whole pixel, so a column as high as the window needs one to spare. */
+  margin-bottom: -1px;
 }
 
 @utility step-frame {
