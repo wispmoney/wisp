@@ -61,7 +61,7 @@ test('on a phone, a scrolled list fades under what is pinned, and a day pushed o
     await scrollTo(list, meets + pushed);
     const {under, over, search} = await stateOf(list);
     expect(under).toBeNull();
-    expect(over!.at).toBe(search);
+    expect(over).toMatchObject({at: search});
     expect(Math.abs(over!.depth - depth)).toBeLessThanOrEqual(1);
   }
 
