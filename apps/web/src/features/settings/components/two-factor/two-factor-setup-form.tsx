@@ -86,15 +86,18 @@ export function TwoFactorSetupForm() {
       />
     );
   };
-  const place = [setupData, backupCodes].filter(Boolean).length;
+  const step = (backupCodes && 'backup codes') || (setupData && 'code') || 'password';
   return (
-    <StepMovement step={STEPS[place]} place={place}>
+    <StepMovement step={step} place={STEPS.indexOf(step)}>
       {content()}
     </StepMovement>
   );
 }
 
-const STEPS = ['password', 'code', 'backup codes'];
+const STEPS = ['password', 'code', 'backup codes'] as const;
+
+const inFours = (key: string) =>
+  Array.from({length: Math.ceil(key.length / 4)}, (_, at) => key.slice(at * 4, at * 4 + 4));
 
 const START_FAILED = "Couldn't start setting up two-factor authentication. Try again.";
 const ENABLE_FAILED = "Couldn't turn on two-factor authentication. Try again.";
@@ -179,7 +182,7 @@ function AuthenticatorStep({
             className='flex max-w-[calc(16ch+--spacing(4.5))] flex-wrap gap-x-1.5 pt-1 font-mono text-copy text-ink'
             data-testid='two-factor-secret'
           >
-            {secret.match(/.{1,4}/g)!.map((part, index) => (
+            {inFours(secret).map((part, index) => (
               <span key={index}>{part}</span>
             ))}
           </p>

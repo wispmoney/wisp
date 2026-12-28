@@ -4,7 +4,7 @@ import type {CreatedPersonalAccessToken, PersonalAccessTokenCreateRequest} from 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test('a signed-in account creates a one-time token with read-only access that is shown only once', async ({
@@ -106,6 +106,10 @@ test("a confirmed revocation ends the token's access", async ({page, freshAccoun
     page,
     freshAccount.password,
   );
+  const deletions: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE') deletions.push(request.url());
+  });
   const revokedResponse = page.waitForResponse(
     (response) =>
       response.url() === `${API_URL}/personal-access-tokens/${metadata.id}` &&
@@ -114,8 +118,14 @@ test("a confirmed revocation ends the token's access", async ({page, freshAccoun
   await confirmation.getByRole('button', {name: 'Delete token', exact: true}).click();
   expect((await revokedResponse).status()).toBe(204);
   await expect(row).toHaveCount(0);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({width, height: 900});
+    await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  }
   await page.reload();
   await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+  expect(deletions).toHaveLength(1);
   expect(await (await page.request.get(`${API_URL}/personal-access-tokens`)).json()).toEqual([]);
   expect(
     (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),

@@ -420,26 +420,6 @@ for (const {device, width, minTouchHeight, drawer} of [
     expect(requests).not.toContain('DELETE');
     expect(requests).not.toContain('POST');
   });
-
-  test(`on ${device}, revokes a token once confirmed`, async ({page, freshAccount}) => {
-    await page.setViewportSize({width, height: 900});
-    await createToken(page, tokenMetadata.name, freshAccount.password);
-    const requests = tokenRequests(page);
-    await page.goto('/settings/integrations');
-    const section = tokensSection(page);
-    const row = tokenRows(page);
-    const confirmation = revokeDialog(page);
-    await row.getByRole('button', {name: `Delete ${tokenMetadata.name}`}).click();
-    await confirmation.getByRole('button', {name: 'Delete token', exact: true}).click();
-    await expect(confirmation).toBeHidden();
-    await expect(row).toHaveCount(0);
-    await expect(section.getByText('No access tokens yet.')).toBeVisible();
-    await page.reload();
-    await expect(section.getByText('No access tokens yet.')).toBeVisible();
-    expect(requests.filter((method) => method === 'DELETE')).toHaveLength(1);
-    expect(requests).not.toContain('POST');
-    await expectNoHorizontalOverflow(page);
-  });
 }
 
 test('validates names, keeps creation open while pending, and offers manual copy when the clipboard is unavailable', async ({

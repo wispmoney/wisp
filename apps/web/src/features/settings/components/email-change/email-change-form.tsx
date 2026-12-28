@@ -9,6 +9,7 @@ import {TextField} from '@/components/core/field';
 import {HoldRoom} from '@/components/core/hold-room';
 import {StepMovement} from '@/components/core/step-movement';
 import type {Failure} from '@/hooks/use-held-failure';
+import {normalizeEmail} from '@/utils/normalize-email';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-email-request';
@@ -19,8 +20,6 @@ import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
 import {useReauth} from '../use-reauth';
 import {useSettingsForm, useStepBack} from '../use-settings-form';
-
-const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 const CHECK_FAILED = "Couldn't check if an email change is already waiting";
 const LONGEST_CHECK_FAILED = `${CHECK_FAILED}. ${tooManyRequestsMessage(60)}`;
