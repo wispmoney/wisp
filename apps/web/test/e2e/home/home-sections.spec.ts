@@ -449,7 +449,7 @@ for (const {device, viewport, balanceLinks} of [
     }
   });
 
-test('on a phone, Back from Settings returns to the profile button, also when Settings was reloaded', async ({
+test('on a phone, Back from Settings returns to the Settings button, also when Settings was reloaded', async ({
   page,
   bankData,
 }) => {
@@ -464,13 +464,13 @@ test('on a phone, Back from Settings returns to the profile button, also when Se
   await page.goBack();
   await expect(upcoming).toBeFocused();
 
-  const profile = page.getByRole('main').getByRole('link', {name: 'Settings'});
-  await profile.press('Enter');
+  const settings = page.getByRole('main').getByRole('link', {name: 'Settings'});
+  await settings.press('Enter');
   await expect(page).toHaveURL(/settings/);
   await page.reload();
   await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible();
   await page.goBack();
-  await expect(profile).toBeFocused();
+  await expect(settings).toBeFocused();
 });
 
 test('a row opens in a new tab with the modifier key, and Home stays', async ({page, bankData}) => {
