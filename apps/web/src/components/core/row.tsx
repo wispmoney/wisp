@@ -1,15 +1,19 @@
+import {Checkbox as BaseCheckbox} from '@base-ui/react/checkbox';
 import {Link, type LinkComponentProps} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {Tick} from './choice';
 import {FittingText, type FittingTexts} from './fitting-text';
+import {LineBone, WordBone} from './line-bone';
 import {CELLS_ROW, COLUMNS, LEAD_COLUMNS, NARROW, ROW_ROOM, WAY_ROOM} from './row-columns';
 import {useMeasured, widthOf} from './use-measured';
 
 type Drawing = {
   title: ReactNode;
+  wholeTitle?: boolean;
   value?: ReactNode;
   secondValue?: ReactNode;
   wholeSecondValue?: ReactNode;
@@ -30,7 +34,12 @@ type Drawing = {
 
 type Given = Omit<
   Drawing,
-  'titleRef' | 'hidesSecondValue' | 'secondValueUnder' | 'wholeSecondValue' | 'keepsDetail'
+  | 'wholeTitle'
+  | 'titleRef'
+  | 'hidesSecondValue'
+  | 'secondValueUnder'
+  | 'wholeSecondValue'
+  | 'keepsDetail'
 >;
 type ListLook = Omit<Given, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
@@ -298,6 +307,7 @@ function drawFree({
   look,
   leading,
   title,
+  wholeTitle = look === 'place',
   detail,
   value,
   incoming = false,
@@ -312,7 +322,7 @@ function drawFree({
       <span className='min-w-0 flex-1'>
         <span
           className={cn(
-            look === 'place' ? 'block' : 'line-clamp-3',
+            wholeTitle ? 'block' : 'line-clamp-3',
             'text-pretty wrap-anywhere',
             attention && 'text-attention',
           )}
@@ -513,4 +523,70 @@ export function RowLink({look = 'wrapped', selected = false, ...props}: RowLinkP
 export function RowShape({look = 'list', ...parts}: Drawing & {look?: 'list' | 'wrapped'}) {
   const {className, children} = look === 'list' ? drawList(parts) : drawFree({look, ...parts});
   return <div className={cn('**:text-transparent', className)}>{children}</div>;
+}
+
+type RowCheckboxProps = {[data: `data-${string}`]: string | undefined} & {
+  checked: boolean;
+  mixed?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  busy?: boolean;
+  isPartOfAbove?: boolean;
+  title: ReactNode;
+  detail: ReactNode;
+  value?: ReactNode;
+  incoming?: boolean;
+};
+
+export function RowCheckbox({
+  checked,
+  mixed = false,
+  onCheckedChange,
+  busy = false,
+  isPartOfAbove = false,
+  title,
+  detail,
+  value,
+  incoming,
+  ...props
+}: RowCheckboxProps) {
+  const {className, children} = draw({
+    look: 'wrapped',
+    leading: <Tick checked={checked} mixed={mixed} at='start' />,
+    title,
+    wholeTitle: true,
+    detail,
+    value: value ?? null,
+    incoming,
+  });
+  return (
+    <BaseCheckbox.Root
+      checked={checked}
+      indeterminate={mixed}
+      onCheckedChange={(next: boolean) => !busy && onCheckedChange(next)}
+      aria-disabled={busy || undefined}
+      nativeButton
+      render={<button type='button' />}
+      className={cn(className, isPartOfAbove && 'pl-8', busy && 'opacity-50')}
+      {...props}
+    >
+      {children}
+    </BaseCheckbox.Root>
+  );
+}
+
+export function RowCheckboxBones({count}: {count: number}) {
+  return (
+    <div aria-hidden className='divide-y divide-rule'>
+      {Array.from({length: count}, (_, index) => (
+        <RowShape
+          key={index}
+          look='wrapped'
+          leading={<LineBone className='size-check rounded-check' />}
+          title={<WordBone className='w-40' />}
+          detail={<WordBone className='w-16' />}
+          value={<WordBone className='w-14' />}
+        />
+      ))}
+    </div>
+  );
 }

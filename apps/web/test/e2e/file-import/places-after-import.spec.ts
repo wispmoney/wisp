@@ -1,4 +1,4 @@
-import type {BankImportDoubtfulRow, BankImportNeverSentRow} from '@wisp/contracts';
+import type {BankImportDoubtfulRow} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
@@ -110,37 +110,8 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     expect(layoutShifts(before, await boxOf(review.separate))).toEqual([]);
   });
 
-  test('a missing row keeps its height and the place of its amount once it is added', async ({
-    page,
-  }) => {
-    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
-    const missing = (index: number): BankImportNeverSentRow => ({
-      id: `00000000-0000-4000-8000-00000000095${index}`,
-      kind: 'not_in_bank',
-      bankAccountId: CHECKING.id,
-      row: {
-        ...fileRow({date: `2026-06-0${index}`, amount: '-0.50', description: 'Round-up'}),
-        counterpartyName: 'Example Pocket',
-      },
-    });
-    await mockFileImport(page, {imports: [summary], neverSentRows: [missing(1), missing(2)]});
-    await page.goto(`/add-data?step=summary&import=${summary.id}`);
-    await page.getByRole('button', {name: '2 rows not added'}).click();
-    const group = statementImport(page).neverSent('Rows not added').groups.first();
-    const rows = group.getByRole('listitem');
-    const places = async () => ({
-      group: await boxOf(group),
-      rows: await Promise.all([boxOf(rows.nth(0)), boxOf(rows.nth(1))]),
-      amount: await boxOf(rows.nth(0).getByText(/0\.50$/)),
-    });
-    const before = await places();
-    await group.getByRole('button', {name: 'Add 2 from Example Pocket'}).click();
-    await expect(rows.getByRole('status')).toHaveText(['Added', 'Added']);
-    expect(layoutShifts(before, await places())).toEqual([]);
-  });
-
   for (const width of [320, 390])
-    test(`at ${width}px with 150% text, missing rows stay in place when adding a row or a group fails`, async ({
+    test(`at ${width}px with 150% text, transactions not added and their button stay in place while they are ticked and after adding them fails`, async ({
       page,
     }) => {
       const missing = (index: number, counterpartyName: string, description: string) => ({
@@ -166,24 +137,20 @@ test.describe('what stays in place after an import, against a mocked API', () =>
       await page.setViewportSize({width, height: 800});
       await setTextSize(page, '150%');
       await page.goto(`/add-data?step=summary&import=${summary.id}`);
-      await page.getByRole('button', {name: '4 rows not added'}).click();
-      const {rows: list} = statementImport(page).neverSent('Rows not added');
-      const items = list.getByRole('listitem');
-      const places = async () => {
-        const boxes = await Promise.all([0, 1, 2, 3, 4, 5].map((at) => boxOf(items.nth(at))));
-        return boxes.map(({y, height}) => ({y: y - boxes[0].y, height}));
-      };
-      await expect(items).toHaveCount(6);
+      const {neverSent, alert} = statementImport(page);
+      await neverSent.way.click();
+      await expect(neverSent.rows).toHaveCount(5);
+      await animationsSettled(addDataPage(page).root);
+      const button = neverSent.add.or(neverSent.again);
+      const places = async () =>
+        Promise.all([...[0, 1, 2, 3, 4].map((at) => neverSent.rows.nth(at)), button].map(boxOf));
       const before = await places();
-      for (const [button, says] of [
-        [items.nth(0).getByRole('button', {name: /^Add 3 /}), "Couldn't add 3 transactions"],
-        [items.nth(1).getByRole('button'), "Couldn't add the transaction"],
-        [items.nth(5).getByRole('button'), "Couldn't add the transaction"],
-      ] as const) {
-        await button.click();
-        await expect(list.getByRole('alert').filter({hasText: says})).toBeVisible();
-        expect(layoutShifts(before, await places())).toEqual([]);
-      }
+      await neverSent.tick(/^Example Pocket 3 transactions/).click();
+      await expect(neverSent.add).toHaveText(/Add 3 transactions/);
+      expect(layoutShifts(before, await places())).toEqual([]);
+      await neverSent.add.click();
+      await expect(alert).toHaveText("Couldn't add 3 transactions. Try again.");
+      expect(layoutShifts(before, await places())).toEqual([]);
     });
 
   test('an answer keeps its height at 320px with 150% text when its match is gone', async ({

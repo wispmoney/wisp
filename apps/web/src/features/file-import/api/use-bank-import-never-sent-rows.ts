@@ -26,34 +26,18 @@ const neverSentRowsQueryOptions = (importId: string) =>
     gcTime: 0,
   });
 
-export function useBankImportNeverSentRows(importId: string, {enabled = true} = {}) {
-  return useQuery({...neverSentRowsQueryOptions(importId), enabled});
-}
+export const useBankImportNeverSentRows = (importId: string) =>
+  useQuery(neverSentRowsQueryOptions(importId));
 
 export function useFindAddedNeverSentRows(importId: string) {
-  const queryClient = useQueryClient();
   const read = useAwaitedRead(readNeverSentRows);
-  return async (): Promise<string[]> => {
-    const listedBeforeRead = (
-      queryClient.getQueryData<BankImportNeverSentRow[]>(
-        bankImportQueryKeys.neverSentRows(importId),
-      ) ?? []
-    ).map(({id}) => id);
-    let fresh: BankImportNeverSentRow[];
+  return async (asked: readonly string[]): Promise<string[]> => {
     try {
-      fresh = await read(importId);
+      const listed = new Set((await read(importId)).map(({id}) => id));
+      return asked.filter((id) => !listed.has(id));
     } catch {
       return [];
     }
-    const listed = new Set(fresh.map(({id}) => id));
-    queryClient.setQueryData<BankImportNeverSentRow[]>(
-      bankImportQueryKeys.neverSentRows(importId),
-      (previous = []) => {
-        const known = new Set(previous.map(({id}) => id));
-        return [...previous, ...fresh.filter(({id}) => !known.has(id))];
-      },
-    );
-    return listedBeforeRead.filter((id) => !listed.has(id));
   };
 }
 

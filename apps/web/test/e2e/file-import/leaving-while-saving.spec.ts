@@ -93,14 +93,16 @@ test.describe('leaving while an import is still saving, against a mocked API', (
     says: string;
   }[] = [
     {
-      what: 'missing rows whose list was folded',
+      what: 'transactions the bank never sent',
       url: `${API_URL}/bank-imports/*/never-sent-rows/add`,
       step: 'summary',
       start: async (page) => {
-        await page.getByRole('button', {name: '3 rows not added'}).click();
-        await page.getByRole('button', {name: 'Add 3 from Example Pocket'}).click();
+        const {neverSent} = statementImport(page);
+        await neverSent.way.click();
+        await neverSent.tick(/^Example Pocket/).click();
+        await neverSent.add.click();
       },
-      leave: (page) => page.getByRole('button', {name: '3 rows not added'}).click(),
+      leave: (page) => statementImport(page).back.click(),
       says: "Couldn't add 3 transactions. Try again.",
     },
     {

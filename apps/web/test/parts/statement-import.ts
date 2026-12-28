@@ -44,9 +44,19 @@ export function statementImport(page: Page) {
     balance: sheet.getByRole('form', {name: 'Balance today'}),
     reminder: sheet.getByRole('switch', {name: 'Remind me every month to add the next file'}),
     wentTo: sheet.getByRole('list', {name: 'Went to'}).getByRole('listitem'),
-    neverSent: (list: 'Rows not added' | 'Removed transactions') => {
-      const rows = sheet.getByRole('list', {name: list});
-      return {rows, groups: rows.getByRole('listitem').filter({has: page.getByRole('list')})};
+    neverSent: {
+      way: sheet.getByRole('button', {name: /^[\d,]+ transactions? (not added|removed)/}),
+      heading: sheet.getByRole('heading', {
+        name: /^[\d,]+ transactions? (not added|removed)$/,
+      }),
+      rows: sheet
+        .getByRole('list', {name: /^[\d,]+ transactions? (not added|removed)$/})
+        .getByRole('listitem'),
+      tick: (name: string | RegExp) => sheet.getByRole('checkbox', {name}),
+      add: sheet.getByRole('button', {
+        name: /^(Add( back)? [\d,]+ transactions?|Adding( back)?…|Tick a transaction first)$/,
+      }),
+      again: sheet.getByRole('button', {name: 'Try again', exact: true}),
     },
     async open() {
       await sidebar(page).addData.click();

@@ -1201,10 +1201,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'hold-room-text', both: {width: 176, height: 86.44}},
     {
       sample: 'keeps-room',
-      part: '[role=status]',
-      both: {height: 44, fontSize: 12.8},
+      part: ':scope > [inert]',
+      both: {height: 44},
       wide: {height: 34},
-      ...paint('color', COLOURS['ink-quiet']),
     },
     {
       sample: 'hold-room-end',
@@ -3496,6 +3495,28 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS_INSIDE.both, borderRadius: '9px'},
     },
     {sample: 'checkbox-disabled', both: {opacity: '0.5'}},
+  ],
+  'Row checkbox': [
+    {sample: 'row-checkbox', both: {columnGap: 12}, wide: {columnGap: 11}},
+    {
+      sample: 'row-checkbox',
+      part: '[data-tick]',
+      both: {width: 19, height: 19, borderRadius: '6px'},
+      ...paint('backgroundColor', TRANSPARENT),
+    },
+    {
+      sample: 'row-checkbox-group',
+      part: '[data-tick]',
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+    {sample: 'row-checkbox-part', both: {paddingLeft: 32}},
+    {sample: 'row-checkbox-incoming', part: '[data-value]', ...paint('color', POSITIVE)},
+    {sample: 'row-checkbox-busy', both: {opacity: '0.5'}},
+    {
+      sample: 'row-checkbox-bones',
+      part: '[data-bone]',
+      both: {width: 19, height: 19, borderRadius: '6px'},
+    },
   ],
   'Date field': [
     {sample: 'date', part: 'label', both: {fontSize: 12.64}, ...paint('color', INK_QUIET)},

@@ -423,8 +423,9 @@ test.describe('Add data', () => {
       await expect(review.decided).toHaveCount(1);
       await expectTextWhole();
       await review.matchesFold.click();
-      await root.getByRole('button', {name: '2 rows not added'}).click();
-      await expect(root.getByRole('list', {name: 'Rows not added'})).toBeVisible();
+      const {neverSent} = statementImport(page);
+      await neverSent.way.click();
+      await expect(neverSent.rows).toHaveCount(3);
       await expectTextWhole();
     });
 
@@ -489,7 +490,7 @@ test.describe('Add data', () => {
       };
       await root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
       await fileRows.click();
-      await expect(rowList.rows.first()).toContainText("Not in bank's records");
+      await expect(rowList.rows.first()).toContainText('Not sent by your bank');
       await expectRowsWhole();
       await back.click();
       await importFound(root);

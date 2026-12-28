@@ -9,52 +9,48 @@ import {countLabel} from '@/utils/count-label';
 
 export type NeverSentGroup = {key: string; label: string; rows: BankImportNeverSentRow[]};
 
+export const NEVER_SENT_KINDS = [
+  'not_in_bank',
+  'removed_by_sync',
+] as const satisfies readonly BankImportNeverSentKind[];
+
+const transactions = (count: number) => countLabel(count, 'transaction');
+
 export const NEVER_SENT_COPY: Record<
   BankImportNeverSentKind,
   {
-    line: (count: number) => string;
-    noun: string;
-    intro: string;
-    loading: string;
-    list: string;
-    add: string;
+    title: (count: number) => string;
+    intro: (count: number) => string;
+    add: (count: number) => string;
     adding: string;
-    added: string;
+    added: (count: number) => string;
     failed: (count: number) => string;
+    noneLeft: string;
   }
 > = {
   not_in_bank: {
-    line: (count) => (count === 0 ? 'Added every row' : `${countLabel(count, 'row')} not added`),
-    noun: 'row',
-    intro:
-      "Your bank's own records for these days don't include these rows, so they weren't added. Add any you know happened.",
-    loading: 'Loading the rows not added',
-    list: 'Rows not added',
-    add: 'Add',
-    adding: 'Adding…',
-    added: 'Added',
-    failed: (count) =>
+    title: (count) => `${transactions(count)} not added`,
+    intro: (count) =>
       count === 1
-        ? "Couldn't add the transaction"
-        : `Couldn't add ${countLabel(count, 'transaction')}`,
+        ? "This is in your file, but your bank didn't send it to Wisp, so it wasn't added. Add it if you're missing it."
+        : "These are in your file, but your bank didn't send them to Wisp, so they weren't added. Add any you're missing.",
+    add: (count) => `Add ${transactions(count)}`,
+    adding: 'Adding…',
+    added: (count) => `${transactions(count)} added`,
+    failed: (count) => `Couldn't add ${transactions(count)}. Try again.`,
+    noneLeft: 'No transactions left to add',
   },
   removed_by_sync: {
-    line: (count) =>
-      count === 0
-        ? 'Added back every removed transaction'
-        : `${countLabel(count, 'transaction')} removed`,
-    noun: 'transaction',
-    intro:
-      "Your bank's own records for these days don't include these, so the bank sync removed them. Add back any you know happened.",
-    loading: 'Loading the removed transactions',
-    list: 'Removed transactions',
-    add: 'Add back',
-    adding: 'Adding back…',
-    added: 'Added back',
-    failed: (count) =>
+    title: (count) => `${transactions(count)} removed`,
+    intro: (count) =>
       count === 1
-        ? "Couldn't add back the transaction"
-        : `Couldn't add back ${countLabel(count, 'transaction')}`,
+        ? "Your bank didn't send this to Wisp, so it was removed when your account synced. Add it back if you're missing it."
+        : "Your bank didn't send these to Wisp, so they were removed when your account synced. Add back any you're missing.",
+    add: (count) => `Add back ${transactions(count)}`,
+    adding: 'Adding back…',
+    added: (count) => `${transactions(count)} added back`,
+    failed: (count) => `Couldn't add back ${transactions(count)}. Try again.`,
+    noneLeft: 'No transactions left to add back',
   },
 };
 
