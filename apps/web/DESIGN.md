@@ -12,11 +12,11 @@ Screens keep old components until rebuilt.
 
 Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon: above login and sign-up, and where adding data opens.
 
-The phone comes first, not as a small desktop: held in one hand, often for ten seconds.
+The phone comes first: held in one hand, often for ten seconds.
 
 ## Colour
 
-- **Neutrals** are near-white and near-black with a trace of warmth. Small steps between page, surface and overlay give depth.
+- **Neutrals** are near-white and near-black with a trace of warmth.
 - **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
 - **Both themes are finished designs**; dark isn't light inverted.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
@@ -37,10 +37,12 @@ Components use the named roles only. A missing role is added there first, for bo
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
 - Corners are rounder on phones than on desktop.
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
+- On phones, content fades into the page's colour under what is pinned and behind the dock, without a line or blur.
+- On phones, a title's controls share its line or go below together. Width and text size decide, never the period.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Loading, missing, empty and failed states take its room.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none.
-- Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
+- Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
@@ -49,8 +51,8 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
-- **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, nearing the top, changing page or keyboard focus in it restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. Distances: `src/components/shell/use-shrink-while-scrolling.ts`.
-- **The highlight slides** to the open page's tab, from where it is if pressed midway; from a page without a tab, at once.
+- **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, nearing the top, changing page or keyboard focus in it restores it. Tabs stay 48 px high to press. Distances: `src/components/shell/use-shrink-while-scrolling.ts`.
+- **The highlight slides** to the open page's tab; from a page without a tab, at once.
 - **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction or merchant opens beside the list, which stays.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
