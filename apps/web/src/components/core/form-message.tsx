@@ -1,23 +1,18 @@
-import {CircleAlert, Info, TriangleAlert} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-const KINDS = {
-  failure: {icon: CircleAlert, tone: 'text-negative'},
-  warning: {icon: TriangleAlert, tone: 'text-attention'},
-  info: {icon: Info, tone: 'text-ink-quiet'},
-} as const;
+import {MESSAGE_KINDS, type MessageKind} from './message-kinds';
 
 export type FormMessageContent = {
-  kind: keyof typeof KINDS;
+  kind: MessageKind;
   title?: string;
   text: ReactNode;
   action?: ReactNode;
 };
 
 function Words({kind, title, text, action}: FormMessageContent) {
-  const {icon: Icon, tone} = KINDS[kind];
+  const {icon: Icon, tone} = MESSAGE_KINDS[kind];
   return (
     <span className='flex gap-2'>
       <span className={cn('flex h-[1lh] shrink-0 items-center [&_svg]:size-4', tone)}>

@@ -12,13 +12,13 @@ Screens keep old components until rebuilt.
 
 Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon: above login and sign-up, and where adding data opens.
 
-The phone comes first, not as a small desktop: held in one hand, often for ten seconds. Desktop shows list and details side by side.
+The phone comes first: held in one hand, often for ten seconds. Desktop shows list and details side by side.
 
 ## Colour
 
-- **Neutrals** are near-white and near-black with a trace of warmth. Small steps between page, surface and overlay give depth.
+- **Neutrals** are near-white and near-black with a trace of warmth.
 - **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
-- **Both themes are finished designs**; dark isn't light inverted.
+- **Both themes are finished designs**.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
@@ -48,7 +48,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
-- **The dock shrinks** to its icons and counts after some scrolling down. Scrolling up a little, changing page or keyboard focus in it brings the names back.
+- **The dock shrinks** to its icons and counts on scrolling down. Scrolling up, changing page or keyboard focus in it brings names back.
 - **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction or merchant opens beside the list, which stays.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
@@ -62,23 +62,23 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title.
 - Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
-- Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. The second press of a double press that opened a step or layer does nothing. A sheet never opens another.
+- Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A double press's second press does nothing in what the first opened. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
-- A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time; a waiting or lasting one stays until it is over. A button that shows the waiting needs none. Failures, warnings and waiting messages have an icon.
-- A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
-- A popover keeps its side of the button; a second press closes it. A searchable list without room there slides over the button and stays put while someone types.
+- A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time; waiting or lasting ones stay until over. A button showing the waiting needs none. Failures, warnings and waiting messages have an icon.
+- A dialog is for a decision that must come first, such as deleting.
+- A popover keeps its side of the button; a second press closes it. Without room a searchable list slides over the button and stays put while typing.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
-- A form in a layer with an X has one full-width button and no Cancel; a light action such as Reset may stand beside it. The X also closes it while it saves, unless its answer must be seen first. A question without an X has Cancel in the quiet fill beside its answer, both one size.
+- A layer's form with an X has one full-width button and no Cancel; a light action (Reset) may stand beside it. The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot it has the same room below as beside it.
-- Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them. One that can't be used now keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
+- Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them, but never over the next word. An unusable one keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
@@ -115,7 +115,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
 - Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
-- The link under a chart names its day and amount ("On 27 Dec: €12.40"); an empty day says so, without a link. The link beside a bar names what it opens ("Open December") and keeps the accounts and comparison.
+- The link under a chart reads "On 27 Dec: €12.40"; an empty day says so, without a link. A bar's link names what it opens ("Open December"), keeping accounts and comparison.
 - Bars start at zero, in their category's colour. Beside money received spending keeps its own, as green would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
 - Lines and markers never stretch.
@@ -129,6 +129,7 @@ Every component and screen handles loading, refreshing, empty, no matches, faile
 - **Loading** has the shape, places and sizes of what comes, in one grey. A count or total that comes later has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, for 2 seconds at most, Home's and Trends' lower sections stay grey while notes on missing data may come, as do words beside the total and Trends' tabs. A first visit's page waits for the main currency's answer. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data** is the page without answers under one message. Real headings and dates stay; no amount is made up. _Nothing yet_, or no main currency: thin, still lines, open circles. _On its way_: grey shapes with one slow sweep; after a bank's silent day, a clock and still lines. _Recalculating_: only waiting amounts are grey. Only the message is read aloud and in the Tab order; dead choosers are dimmed. When data comes the message folds away. A failed bank is named.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
+- **A message in a page** stands open, never in a box (a drop area's failure keeps its frame): an icon, title, what to do. A failure or warning about someone's money, bank or action colours icon and title; a section that couldn't load stays quiet.
 - **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the control that failed, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the whole form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. Nothing else moves the page. What doesn't fit beside a label goes below the field.
@@ -136,7 +137,7 @@ Every component and screen handles loading, refreshing, empty, no matches, faile
 - **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does so first; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says that figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or in the top bar against the profile button.
-- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle. Alone, it starts with the symbol; inside the app with an icon.
+- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle.
 
 ## Motion, vibration and sound
 
@@ -149,7 +150,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Logo and icons
 
 - The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together.
-- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. Beside serif letters they stand level.
+- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
 
 ## Enforcement
 

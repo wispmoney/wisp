@@ -130,7 +130,7 @@ for (const {width, by, text, last, late, after} of [
     const url = `/trends?period=2026-03-01&by=${by}`;
     const visit = async () => {
       await page.goto(url);
-      await expect(spent(page).delta).toContainText('counts from');
+      await expect(spent(page).delta).toContainText(/counts? from/);
       await expectLoaded(page);
       const [tabs, total] = await Promise.all([
         boxOf(page.getByRole('main').getByRole('tablist').first()),

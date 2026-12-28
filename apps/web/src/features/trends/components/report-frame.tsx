@@ -45,6 +45,7 @@ export type ReportFigures = {
   fallbackCurrency: string;
   isRoomKnown: boolean;
   isTogether: boolean;
+  isPeriodKnown: boolean;
   failure: Failure | undefined;
   compare: TrendsSearch['compare'];
   onCompare: (value: SpendingComparison) => void;

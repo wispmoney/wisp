@@ -36,7 +36,7 @@ export function home(page: Page) {
     onlyDay: spending.getByRole('link', {name: /^On \d+ \w+: /}),
     dayByDay: spending.getByRole('button', {name: 'Day by day'}),
     dayTable: page.getByRole('table', {name: /^Spending by day/}),
-    heldBack: line(/ha(s|ve) no data after .+Leave out /),
+    heldBack: line(/ has no data after .+Leave out |^\d+ accounts have no data after /),
     outOfDate: line(/Its transactions still count\.$/),
     scopeBand: spending.getByRole('paragraph').filter({has: showAll}),
     showAll,

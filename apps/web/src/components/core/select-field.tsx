@@ -44,7 +44,7 @@ const LOOKS = {
     'hit-area press focus-inside group/select flex min-h-field w-full gap-2.5 text-left text-field text-ink disabled:opacity-50',
     '[&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
   ),
-  text: cn(PRESSABLE, TEXT_VARIANT, TEXT_ROOM, 'mx-0 flex max-w-full min-w-0'),
+  text: cn(PRESSABLE, TEXT_VARIANT, TEXT_ROOM, 'mx-0 flex max-w-full min-w-0 pl-bleed-to-label'),
 } as const;
 
 export function SelectField(props: SelectFieldProps) {
@@ -173,10 +173,7 @@ export function SelectField(props: SelectFieldProps) {
       ) : (
         <div className='flex min-h-property items-center justify-between'>
           <span
-            className={cn(
-              '-mr-1 flex-1 text-property text-ink-quiet',
-              failed ? 'min-w-0' : 'min-w-min',
-            )}
+            className={cn('flex-1 text-property text-ink-quiet', failed ? 'min-w-0' : 'min-w-min')}
           >
             {props.failure ? (
               <GivesWay failure={props.failure} id={lineId}>
