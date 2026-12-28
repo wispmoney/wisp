@@ -6,7 +6,7 @@ import {
 } from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
-import {datedRangeLabel} from '@/utils/day-labels';
+import {datedRangeLabel, dayLabel} from '@/utils/day-labels';
 
 import type {PeriodSearch} from '../types/report-search';
 import {type DayRange, neighbour, periodAround, rangeProblem} from './report-period';
@@ -115,11 +115,13 @@ export function comparedPeriod(
 export function comparedName(period: ShownPeriod, value: SpendingComparison, calendar: Calendar) {
   if (value === 'usual') return 'usual';
   const earlier = comparedPeriod(period, value, calendar);
-  return value === 'previous' ? nameWithoutYear(earlier) : earlier.name;
+  return value === 'previous' && isCalendarMonth(earlier) ? nameWithoutYear(earlier) : earlier.name;
 }
 
-export const nameWithoutYear = (period: ShownPeriod) =>
-  isCalendarMonth(period) ? format(parseISO(period.start), 'MMMM') : period.name;
+export const nameWithoutYear = (month: ShownPeriod) =>
+  isCalendarMonth(month)
+    ? format(parseISO(month.start), 'MMMM')
+    : `${dayLabel(month.start)} – ${dayLabel(month.end)}`;
 
 export const monthNames = (
   {start}: ShownPeriod,

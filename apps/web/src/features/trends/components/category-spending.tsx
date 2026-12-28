@@ -19,8 +19,9 @@ import {
 } from '@/features/banking/utils/scope-notes';
 import {
   type Calendar,
+  LONGEST_RANGE_IN_A_YEAR,
   type ShownPeriod,
-  longestNames,
+  monthNames,
   nameWithoutYear,
   periodSearch,
   shownPeriod,
@@ -43,12 +44,16 @@ const AVERAGE = 'Average month';
 const BAR_BONES = 12;
 
 const openLabel = (month: ShownPeriod) => `Open ${nameWithoutYear(month)}`;
+const LONGEST_OPEN_RANGE = `Open ${LONGEST_RANGE_IN_A_YEAR}`;
 
 function monthLinks(bars: CategoryBar[], calendar: Calendar): LinkLabel {
   const labels = new Map(bars.map(({key, period}) => [key, openLabel(period)]));
   return {
     of: ({key}) => labels.get(key)!,
-    room: longestNames(shownPeriod({}, calendar), openLabel, calendar.today),
+    room:
+      calendar.startDay === 1
+        ? monthNames(shownPeriod({}, calendar), openLabel, calendar.today)
+        : [LONGEST_OPEN_RANGE],
   };
 }
 
