@@ -1207,7 +1207,7 @@ function ConfirmationDemo() {
         onOpenChange={changeOpen}
         returnTo={() => opener}
         negative
-        title='Remove Everyday account?'
+        title='Delete Everyday account?'
         detail='Choose what happens to its transactions.'
         note='Shared imports stay.'
         confirm='Delete account'
@@ -1219,7 +1219,7 @@ function ConfirmationDemo() {
           setSent(sent + 1);
           if (!(await remove.run())) return;
           setOpen(false);
-          notice('Everyday account removed');
+          notice('Everyday account deleted');
         }}
         other={{
           label: 'Hide it instead',

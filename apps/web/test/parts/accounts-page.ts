@@ -16,7 +16,7 @@ export function accountsPage(page: Page) {
         .filter({has: page.getByText("The account's balance, details, transactions and imports")}),
     );
   const total = main.getByRole('region', {name: 'Total balance'});
-  const removal = page.getByRole('dialog', {name: /^Remove .+\?$/});
+  const removal = page.getByRole('dialog', {name: /^(Remove|Delete) .+\?$/});
   return {
     main,
     bank: (name: string) => main.getByRole('region', {name, exact: true}),

@@ -489,7 +489,7 @@ test('removes an imported-files account after a plain confirmation of what goes,
   await expect(accounts.accounts).toHaveCount(2);
   await accounts.account('Example Card').click();
   await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
-  const dialog = page.getByRole('dialog', {name: 'Remove Example Card?'});
+  const dialog = page.getByRole('dialog', {name: 'Delete Example Card?'});
   await expect(dialog.getByRole('term')).toHaveText(['The account', 'Transactions', 'Imports']);
   await expect(dialog.getByRole('definition')).toHaveText(['Example Card', '3', '1']);
   await expect(dialog).toContainText("This can't be undone.");
