@@ -50,7 +50,7 @@ export function ColorChoice<Value extends string>({
           >
             <span
               data-swatch
-              className='grid size-swatch place-items-center rounded-full bg-(--tone) text-on-tag ring-offset-2 ring-offset-paper group-hover/color:ring-1 group-hover/color:ring-ink-quiet group-data-checked/color:ring-2 group-data-checked/color:ring-action forced-colors:forced-color-adjust-none'
+              className='grid size-swatch place-items-center rounded-full bg-(--tone) text-paper ring-offset-2 ring-offset-paper group-hover/color:ring-1 group-hover/color:ring-ink-quiet group-data-checked/color:ring-2 group-data-checked/color:ring-action forced-colors:forced-color-adjust-none'
             >
               <Check
                 aria-hidden

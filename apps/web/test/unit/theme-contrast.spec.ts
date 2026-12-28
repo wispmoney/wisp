@@ -204,7 +204,7 @@ const pairs = (theme: Theme): Pair[] => {
       job: 'category icon beside its name',
     })),
     ...TAGS.flatMap((tag): Pair[] => [
-      {fg: 'on-tag', on: [`tag-${tag}`], min: GRAPHIC, job: "the chosen tag colour's check"},
+      {fg: 'card', on: [`tag-${tag}`], min: GRAPHIC, job: "the chosen tag colour's check"},
       {
         fg: `tag-${tag}`,
         on: [{color: `tag-${tag}`, alpha: MARK_ALPHA, over: 'card'}],

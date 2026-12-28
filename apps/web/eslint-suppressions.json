@@ -286,11 +286,6 @@
       "count": 1
     }
   },
-  "src/features/banking/components/category-name.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/features/banking/components/transaction-list-row.tsx": {
     "design/values": {
       "count": 7
