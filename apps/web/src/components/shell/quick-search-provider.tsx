@@ -1,4 +1,4 @@
-import {useLocation} from '@tanstack/react-router';
+import {useLocation, useRouter} from '@tanstack/react-router';
 import {type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
@@ -18,16 +18,16 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
   const wide = useWide();
   const [asked, setAsked] = useState<Asked>();
   const [Panel, setPanel] = useState<Awaited<ReturnType<typeof loadPanel>>['QuickSearch']>();
-  const index = useLocation({select: ({state}) => state.__TSR_index});
+  const {history} = useRouter();
   const page = useLocation({select: ({pathname}) => pathname});
-  const [shown, setShown] = useState({index, page, timesLeft: 0});
-  if (index !== shown.index || page !== shown.page) {
-    const isLeaving = page !== shown.page || index < shown.index;
-    setShown({index, page, timesLeft: shown.timesLeft + Number(isLeaving)});
-    if (isLeaving && asked?.open) setAsked({...asked, open: false});
+  const [shownPage, setShownPage] = useState(page);
+  if (page !== shownPage) {
+    setShownPage(page);
+    if (asked?.open) setAsked({...asked, open: false});
   }
   if (!wide && asked?.open) setAsked({...asked, open: false});
   const waiting = useRef<{typed: string} | null>(null);
+  const isChordOurs = useRef(false);
 
   const actions = useMemo(() => {
     const open = async (opener: HTMLElement | null) => {
@@ -63,9 +63,16 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
 
   const pressKey = useEffectEvent((event: KeyboardEvent) => {
     const opening = waiting.current;
-    if ((opening || asked?.open) && isSearchChord(event)) {
+    const isChord = isSearchChord(event);
+    if (isChord && event.repeat) {
+      if (isChordOurs.current) event.preventDefault();
+      return;
+    }
+    const closes = isChord && Boolean(opening || asked?.open);
+    const opens = wide && !opening && !asked?.open && opensSearch(event);
+    if (isChord) isChordOurs.current = closes || opens;
+    if (closes) {
       event.preventDefault();
-      if (event.repeat) return;
       if (opening) waiting.current = null;
       else if (asked) setAsked({...asked, open: false});
       return;
@@ -77,7 +84,7 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
       opening.typed += event.key;
       return;
     }
-    if (!wide || asked?.open || !opensSearch(event)) return;
+    if (!opens) return;
     event.preventDefault();
     const {target} = event;
     const isOpener =
@@ -94,9 +101,18 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
       document.removeEventListener('focusin', goElsewhere);
     };
   }, []);
+  useEffect(
+    () =>
+      history.subscribe(({action}) => {
+        if (action.type === 'PUSH' || action.type === 'REPLACE') return;
+        waiting.current = null;
+        setAsked((now) => now && {...now, open: false});
+      }),
+    [history],
+  );
   useEffect(() => {
     waiting.current = null;
-  }, [shown.timesLeft, wide]);
+  }, [page, wide]);
 
   return (
     <QuickSearchContext value={actions}>

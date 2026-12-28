@@ -1,5 +1,5 @@
 import {cashFlowBankData} from '../../data/home-bank-data.data';
-import {expect, quickSearch, test, transactionList} from '../../fixtures';
+import {expect, openQuickSearch, quickSearch, test, transactionList} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {expectLoaded} from '../../utils/layout';
@@ -9,12 +9,13 @@ test.use({serviceWorkers: 'block'});
 
 const PANEL_CODE = '**/assets/quick-search-*.js';
 
-for (const {computer, userAgent, chord, named} of [
-  {computer: 'a Mac', userAgent: 'Macintosh', chord: 'Meta+k', named: '/ Meta+K'},
-  {computer: 'other computers', userAgent: 'Windows', chord: 'Control+k', named: '/ Control+K'},
+for (const {computer, userAgent, held, named} of [
+  {computer: 'a Mac', userAgent: 'Macintosh', held: 'Meta', named: '/ Meta+K'},
+  {computer: 'other computers', userAgent: 'Windows', held: 'Control', named: '/ Control+K'},
 ])
   test.describe(`on ${computer}`, () => {
     test.use({userAgent});
+    const chord = `${held}+k`;
 
     test(`${chord} opens quick search, also from a text field, closes it again, also before it has loaded, and does nothing over an open sheet`, async ({
       page,
@@ -54,8 +55,12 @@ for (const {computer, userAgent, chord, named} of [
       await expect(page).toHaveURL(/search=book/);
       await nextFrames(page);
       await expect(field).toBeFocused();
-      await page.keyboard.press(chord);
+      await page.keyboard.down(held);
+      await page.keyboard.down('k');
       await expect(layer).toHaveCount(0);
+      await page.keyboard.down('k');
+      await page.keyboard.up('k');
+      await page.keyboard.up(held);
       await expect(search).toBeFocused();
       await expect(search).toHaveValue('book');
 
@@ -73,6 +78,26 @@ for (const {computer, userAgent, chord, named} of [
       await page.keyboard.press(chord);
       await nextFrames(page);
       await expect(layer).toHaveCount(0);
-      expect(await heldBack.jsonValue()).toEqual([true, true, true, true, false, false]);
+      expect(await heldBack.jsonValue()).toEqual([true, true, true, true, true, false, false]);
     });
   });
+
+test('Back and Forward close quick search over the list they change', async ({page, bankData}) => {
+  await bankData(cashFlowBankData());
+  await page.goto('/transactions');
+  await expectLoaded(page);
+  const {layer} = await openQuickSearch(page);
+  await page.keyboard.press('Escape');
+  await transactionList(page).search.fill('book');
+  await expect(page).toHaveURL(/search=book/);
+  await transactionList(page).search.blur();
+
+  await openQuickSearch(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(layer).toHaveCount(0);
+  await openQuickSearch(page);
+  await page.goForward();
+  await expect(page).toHaveURL(/search=book/);
+  await expect(layer).toHaveCount(0);
+});

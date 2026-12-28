@@ -41,7 +41,7 @@ const section = (
 
 export const PROFILE_SECTION = section('profile', 'Profile', UserRound, [
   'Email',
-  'Currency',
+  'Main currency',
   'Month start',
   'Time zone',
 ]);
@@ -65,7 +65,7 @@ export const SETTINGS_GROUPS: readonly {label: string; sections: readonly Settin
     sections: [
       section('appearance', 'Appearance', SunMoon, ['Theme', 'Dark mode', 'Hide amounts']),
       section('notifications', 'Notifications', Bell),
-      section('categorization', 'Categorization', Layers, ['Categories', 'AI']),
+      section('categorization', 'Categorization', Layers, ['AI']),
       section('integrations', 'Integrations', Plug, [
         'Access token',
         'Claude',

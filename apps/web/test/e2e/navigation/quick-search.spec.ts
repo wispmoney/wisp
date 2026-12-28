@@ -147,8 +147,8 @@ test.describe('quick search', () => {
 
     await openQuickSearch(page);
     for (const [typed, name] of [
-      ['categories', 'Categorization'],
       ['ai', 'Categorization'],
+      ['main', 'Profile'],
       ['currency', 'Profile'],
       ['two-factor', 'Security'],
       ['other devices', 'Security'],

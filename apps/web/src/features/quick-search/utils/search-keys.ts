@@ -9,13 +9,19 @@ const isApple = () => /Mac/.test(navigator.userAgent);
 
 export const searchKeys = () => `/ ${isApple() ? 'Meta' : 'Control'}+K`;
 
-export function isSearchChord({key, ctrlKey, metaKey, altKey, shiftKey}: KeyboardEvent) {
+const OTHER_ALPHABET = /^(?!\p{Script=Latin})\p{Letter}$/u;
+
+const isKeyK = ({key, code}: KeyboardEvent) =>
+  key.toLowerCase() === 'k' || (code === 'KeyK' && OTHER_ALPHABET.test(key));
+
+export function isSearchChord(event: KeyboardEvent) {
+  const {ctrlKey, metaKey, altKey, shiftKey, isComposing} = event;
   const [held, other] = isApple() ? [metaKey, ctrlKey] : [ctrlKey, metaKey];
-  return key.toLowerCase() === 'k' && held && !other && !altKey && !shiftKey;
+  return isKeyK(event) && held && !other && !altKey && !shiftKey && !isComposing;
 }
 
-function isSlash({key, ctrlKey, metaKey, altKey, target}: KeyboardEvent) {
-  if (key !== '/' || ctrlKey || metaKey || altKey) return false;
+function isSlash({key, ctrlKey, metaKey, altKey, isComposing, target}: KeyboardEvent) {
+  if (key !== '/' || ctrlKey || metaKey || altKey || isComposing) return false;
   return !(target instanceof Element && target.matches(FIELD) && !isInClosingLayer(target));
 }
 
