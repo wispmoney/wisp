@@ -1,4 +1,4 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {Session} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
@@ -6,6 +6,8 @@ import {api} from '@/utils/api';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {SESSIONS_QUERY_KEY} from './query-keys';
+
+const LOG_OUT_OTHERS_KEY = ['sessions', 'log-out-others'];
 
 export const useRevokeAllSessions = () => {
   const queryClient = useQueryClient();
@@ -19,11 +21,13 @@ export const useRevokeAllSessions = () => {
       });
     },
   });
-  const {mutateAsync, isPending} = useMutation({
+  const isPending = useIsMutating({mutationKey: LOG_OUT_OTHERS_KEY}) > 0;
+  const {mutateAsync} = useMutation({
     ...writes,
+    mutationKey: LOG_OUT_OTHERS_KEY,
     meta: {savesChange: true},
     mutationFn: async () => {
-      await api.delete(`/auth/sessions`);
+      await api.delete('/auth/sessions', undefined, {failsInPlace: true});
     },
   });
 

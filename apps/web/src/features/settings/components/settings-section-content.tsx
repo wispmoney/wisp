@@ -27,26 +27,26 @@ function SecuritySettings() {
   if (!currentAccount) return null;
 
   return (
-    <>
+    <div className='flex flex-col gap-8'>
       <SignInSettings />
       <SessionList />
-    </>
+    </div>
   );
 }
 
 function DataSettings() {
   const addData = useAddData();
   return (
-    <>
+    <div className='flex flex-col gap-8'>
       <DataExportSettings />
       <ImportsSettings
         onImport={(event) => addData.openImport(event)}
         onOpen={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
       />
-      <div className='mt-8 border-t border-rule pt-3'>
+      <div className='border-t border-rule pt-3'>
         <AccountDelete />
       </div>
-    </>
+    </div>
   );
 }
 

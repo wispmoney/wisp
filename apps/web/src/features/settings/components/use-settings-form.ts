@@ -1,3 +1,4 @@
+import {type MutationKey, matchMutation, useQueryClient} from '@tanstack/react-query';
 import {type RouterHistory, useNavigate, useRouter, useSearch} from '@tanstack/react-router';
 import {
   createContext,
@@ -40,6 +41,19 @@ export function useSettingsForm() {
   const form = useContext(SettingsFormContext);
   if (!form) throw new Error('useSettingsForm must be used inside a form of Settings');
   return form;
+}
+
+export function useClosesOnceDone(mutationKey: MutationKey) {
+  const {close} = useSettingsForm();
+  const requests = useQueryClient().getMutationCache();
+  useEffect(
+    () =>
+      requests.subscribe((event) => {
+        if (event.type !== 'updated' || event.action.type !== 'success') return;
+        if (matchMutation({mutationKey}, event.mutation)) close();
+      }),
+    [close, mutationKey, requests],
+  );
 }
 
 export function useStepBack(goBack: (() => void) | undefined) {

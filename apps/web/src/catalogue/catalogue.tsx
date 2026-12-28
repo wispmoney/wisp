@@ -176,6 +176,7 @@ const COLOURS = [
 
 const NEXT_PAGES: NextPages = {
   hasNextPage: true,
+  fetchStatus: 'idle',
   isFetchingNextPage: false,
   isFetchNextPageError: false,
   fetchNextPage: () => Promise.resolve(),
@@ -712,8 +713,8 @@ export function Catalogue() {
               <Button data-sample='primary-count' labelLook='count'>
                 Show 6 transactions
               </Button>
-              <Button data-sample='primary-why-off' labelLook='why-off' disabled>
-                Connect to save
+              <Button data-sample='primary-why-off' whyOff='Connect to save' failed>
+                Change 6 transactions
               </Button>
             </div>
           </Specimen>
@@ -942,6 +943,11 @@ export function Catalogue() {
           <Specimen state='Quiet'>
             <Button data-sample='text-quiet' variant='text' tone='quiet'>
               Select
+            </Button>
+          </Specimen>
+          <Specimen state='Failed'>
+            <Button data-sample='text-negative' variant='text' tone='negative'>
+              Couldn&apos;t load them. Try again
             </Button>
           </Specimen>
           <Specimen state='In ink'>

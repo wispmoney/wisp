@@ -1,7 +1,7 @@
 import {type ParsedLocation, useRouter} from '@tanstack/react-router';
 import {useCallback, useEffect, useRef} from 'react';
 
-import {isShown} from '@/utils/is-shown';
+import {canTakeFocusBack, isShown} from '@/utils/is-shown';
 import {entryKey} from '@/utils/page-scroller';
 
 export type Opener = {currentTarget: EventTarget | null};
@@ -24,7 +24,7 @@ function rememberedAs(opener: HTMLElement): Remembered {
 
 export function openerFinder(opener: HTMLElement) {
   const {name, nth} = rememberedAs(opener);
-  return () => (opener.isConnected ? opener : namedAlike(name)[nth]);
+  return () => (canTakeFocusBack(opener) ? opener : namedAlike(name)[nth]);
 }
 
 const never = () => false;

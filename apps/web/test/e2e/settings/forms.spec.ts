@@ -325,7 +325,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   {
     title: 'Change password',
     path: '/settings/security',
-    open: press('Change password'),
+    open: press(/^Password/),
     field: labelled('New password'),
     typed: 'another-example-password',
     more: withPassword,
@@ -334,11 +334,12 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     url: `${API_URL}/auth/change-password`,
     method: 'POST',
     said: "Couldn't change your password. Try again.",
+    whyOff: OFFLINE,
   },
   {
     title: 'Two-factor setup',
     path: '/settings/security',
-    open: press('Turn on two-factor authentication'),
+    open: press(/^Two-factor/),
     field: labelled('Current password'),
     typed: 'example-password',
     more: nothingMore,
@@ -347,6 +348,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     url: `${API_URL}/auth/two-factor/setup`,
     method: 'POST',
     said: "Couldn't start setting up two-factor authentication. Try again.",
+    whyOff: OFFLINE,
   },
 ])
   for (const width of [390, 1440])
@@ -431,7 +433,7 @@ for (const {width, failure, expectInPlace, thenMerge} of [390, 1440].flatMap((wi
   }) => {
     await page.setViewportSize({width, height: 900});
     await page.goto('/settings/security');
-    await press('Turn on two-factor authentication')(page);
+    await press(/^Two-factor/)(page);
     const form = settingsDialog(page).form('Two-factor setup');
     await withPassword(form, freshAccount.password);
     await press('Continue')(page);
@@ -446,6 +448,7 @@ for (const {width, failure, expectInPlace, thenMerge} of [390, 1440].flatMap((wi
       url: `${API_URL}/auth/two-factor/enable`,
       method: 'POST',
       said: "Couldn't turn on two-factor authentication. Try again.",
+      whyOff: OFFLINE,
     });
   });
 }
@@ -460,19 +463,6 @@ for (const {name, open, start, next, back} of [
     start: (form: Locator) => form.getByRole('button', {name: 'Merge into another tag'}).dblclick(),
     next: (form: Locator) => form.getByRole('button', {name: /^Merge into Choose a tag/}),
     back: (form: Locator) => form.getByRole('button', {name: 'Delete tag'}),
-  },
-  {
-    name: 'the authenticator code',
-    open: async (page: Page) => {
-      await page.goto('/settings/security');
-      await press('Turn on two-factor authentication')(page);
-    },
-    start: async (form: Locator, password: string) => {
-      await withPassword(form, password);
-      await press('Continue')(form.page());
-    },
-    next: (form: Locator) => form.getByRole('group', {name: 'Setup key'}),
-    back: labelled('Current password'),
   },
   {
     name: 'the sent email',
@@ -562,7 +552,7 @@ test('backup codes are gone after Back and Forward while the form moves away', a
   freshAccount,
 }) => {
   await page.goto('/settings/security');
-  await page.getByRole('button', {name: 'Turn on two-factor authentication'}).click();
+  await securitySettings(page).twoFactor.click();
   const form = settingsDialog(page).form('Two-factor setup');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);

@@ -21,6 +21,7 @@ export function useListedTransactions(
     listed: loaded.slice(0, count),
     more: {
       hasNextPage: count < loaded.length || query.hasNextPage,
+      fetchStatus: count < loaded.length ? 'idle' : query.fetchStatus,
       isFetchingNextPage: query.isFetchingNextPage,
       isFetchNextPageError: query.isFetchNextPageError,
       error: query.error,

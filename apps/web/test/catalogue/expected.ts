@@ -682,6 +682,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-waiting', ...paint('color', INK_QUIET)},
     {sample: 'text-quiet', ...paint('color', INK_QUIET)},
+    {sample: 'text-negative', ...paint('color', COLOURS.negative)},
     {sample: 'text-ink', both: {opacity: '1'}, ...paint('color', INK)},
     {sample: 'text-ink-locked', both: {opacity: '0.5'}, ...paint('color', INK)},
     {
@@ -2813,6 +2814,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {sample: 'property-detail', both: {height: 62}},
+    {sample: 'property-save', both: {marginLeft: 0, marginRight: -12}},
+    {sample: 'property-group-pinned', part: 'div:first-child', both: {position: 'sticky'}},
+    {
+      sample: 'property-group-action-room',
+      part: 'button',
+      both: {height: 44},
+      wide: {height: 34},
+    },
     {sample: 'property-group-unruled', part: 'div', both: {borderTopWidth: 0, paddingTop: 10}},
     {sample: 'property-loading', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
@@ -3182,6 +3191,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Dialog: [
+    {
+      sample: '[data-layer="dialog"]',
+      opener: 'offline-confirm-open',
+      part: 'button:last-child',
+      both: {height: 48, opacity: '1'},
+      wide: {height: 40},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_SOFT)),
+    },
     {
       sample: '[data-layer="dialog"]',
       opener: 'running-open',
