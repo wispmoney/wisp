@@ -258,3 +258,26 @@ for (const {route, width = 1280, visit} of PAGES) {
     });
   });
 }
+
+for (const width of [390, 1280])
+  test.describe(`quick search open at ${width} px`, () => {
+    test.use({timezoneId: 'Europe/Amsterdam', viewport: {width, height: 900}});
+
+    test('has no serious or critical accessibility findings, and a hand on every working control', async ({
+      page,
+    }) => {
+      await signUpWithHistory(page);
+      await page.goto('/');
+      await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+      await expectLoaded(page);
+      await page.keyboard.press('/');
+      const search = page.getByRole('dialog', {name: 'Search', exact: true});
+      await expect(search.getByRole('group', {name: 'Recent transactions'})).toBeVisible();
+      await expectAccessible(page);
+      await page.keyboard.type('s');
+      for (const name of ['Pages', 'Merchants', 'Transactions'])
+        await expect(search.getByRole('group', {name})).toBeVisible();
+      await expectAccessible(page);
+      await expectPointers(page);
+    });
+  });

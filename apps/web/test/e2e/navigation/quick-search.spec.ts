@@ -53,6 +53,7 @@ function quickSearch(page: Page) {
 
 async function openWithSlash(page: Page) {
   const search = quickSearch(page);
+  await expect(page.getByRole('heading', {level: 1})).toBeVisible();
   await page.keyboard.press('/');
   await expect(search.field).toBeFocused();
   return search;
@@ -174,23 +175,6 @@ test.describe('quick search', () => {
     await expect(page).toHaveURL(/\/transactions\?search=accounts$/);
   });
 
-  test('Escape closes it, returns focus and keeps the text nowhere', async ({page}) => {
-    await page.goto('/');
-    await expectLoaded(page);
-    const {button, field, layer, transactions} = quickSearch(page);
-    await button.click();
-    await field.fill('bookshop');
-    await expect(transactions.getByRole('link').first()).toBeVisible();
-    await field.press('Escape');
-    await expect(layer).toHaveCount(0);
-    await expect(button).toBeFocused();
-    expect(page.url()).not.toContain('bookshop');
-    const stored = () =>
-      page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}]));
-    await expect.poll(stored).toContain('quick-search');
-    expect(await stored()).not.toContain('bookshop');
-  });
-
   test('/ stays a character in a field, and does nothing over an open sheet or in Add data', async ({
     page,
   }) => {
@@ -207,6 +191,20 @@ test.describe('quick search', () => {
     await page.keyboard.press('/');
     await page.keyboard.press('Escape');
     await expect(filters).toHaveCount(0);
+    await expect(layer).toHaveCount(0);
+
+    await page
+      .getByRole('main')
+      .getByRole('button', {name: /^Example Bookshop/})
+      .first()
+      .click();
+    await page
+      .getByRole('complementary', {name: 'Transaction', exact: true})
+      .getByRole('button', {name: /^Note/})
+      .click();
+    const note = page.getByRole('textbox', {name: /^Note for /});
+    await note.press('/');
+    await expect(note).toHaveValue('/');
     await expect(layer).toHaveCount(0);
 
     await page.goto('/add-data');
@@ -254,16 +252,23 @@ test.describe('quick search', () => {
     expect(asked.all.map((query) => query.get('filter[search]'))).toEqual(['housing', 'bookshop']);
   });
 
-  test('text without a match says so, and the panel keeps its height', async ({page}) => {
+  test('text without a match says so in a panel of the same height, and Clear search returns to the latest transactions', async ({
+    page,
+  }) => {
     await page.goto('/');
     await expectLoaded(page);
-    const {field, layer} = await openWithSlash(page);
+    const {field, layer, recent} = await openWithSlash(page);
     await animationsSettled(layer);
     const {height} = await boxOf(layer);
     await field.fill('nothing like this');
     await expect(layer).toContainText('No matches for "nothing like this".');
     expect((await boxOf(layer)).height).toBe(height);
     await expect(layer.getByRole('link')).toHaveCount(0);
+
+    await layer.getByRole('button', {name: 'Clear search'}).click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('');
+    await expect(recent.getByRole('link')).toHaveCount(5);
   });
 
   test('offline, pages and the latest transactions can be opened, and a search says why it waits', async ({
@@ -311,6 +316,28 @@ test.describe('quick search', () => {
       await check();
       await atLargeText(page, check);
     });
+});
+
+test('Escape closes quick search, returns focus and keeps the text nowhere', async ({
+  page,
+  bankData,
+}) => {
+  await page.clock.install({time: HOME_NOW});
+  await bankData(withBooks());
+  await page.goto('/');
+  await expectLoaded(page);
+  const {button, field, layer, transactions} = quickSearch(page);
+  await button.click();
+  await field.fill('bookshop');
+  await expect(transactions.getByRole('link').first()).toBeVisible();
+  await field.press('Escape');
+  await expect(layer).toHaveCount(0);
+  await expect(button).toBeFocused();
+  expect(page.url()).not.toContain('bookshop');
+  const stored = () =>
+    page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}]));
+  await expect.poll(stored).toContain('quick-search');
+  expect(await stored()).not.toContain('bookshop');
 });
 
 test('without any transaction, quick search leads to Add data', async ({

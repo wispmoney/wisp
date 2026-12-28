@@ -54,6 +54,7 @@ export function SearchPanel({
   const isSearching = query !== '';
   const today = useLocalDate();
   const navigate = useNavigate();
+  const field = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const recent = useRecentTransactions(open && !isSearching);
   const {transactions, merchants} = useFound(query);
@@ -84,6 +85,10 @@ export function SearchPanel({
     if (isInField && event.key === 'Enter' && !event.repeat) openAll(event);
     else moveAmongRows(event, results.current);
   };
+  const clear = () => {
+    setText('');
+    field.current!.focus();
+  };
   const closeAfterLink = (event: MouseEvent) => {
     if ((event.target as Element).closest('a') && !opensNewTab(event)) onClose();
   };
@@ -99,6 +104,7 @@ export function SearchPanel({
         onClose={onClose}
         search={
           <SearchField
+            ref={field}
             label='Search'
             placeholder='Transactions, merchants, pages'
             value={text}
@@ -106,6 +112,7 @@ export function SearchPanel({
             autoComplete='off'
             enterKeyHint='search'
             onChange={(event) => setText(event.target.value)}
+            onClear={text ? clear : undefined}
           />
         }
       >
