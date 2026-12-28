@@ -443,7 +443,7 @@ const FOCUS_INSIDE = {
   wide: {outlineOffset: -2},
 };
 const OWN_CORNER = {both: {borderRadius: '999px'}, wide: {borderRadius: '8px'}};
-const TAG_BLUE = {light: '#4e7ee2', dark: '#6295fe'};
+const TAG_BLUE = {light: '#4e7ee2', dark: '#6295fe', lightWide: '#4e7ee2', darkWide: '#6295fe'};
 const PRESS = {both: {scale: '1', opacity: '0.9'}, wide: {opacity: '0.8'}};
 
 const FIGURE_SIZES = [
