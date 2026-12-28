@@ -12,13 +12,13 @@ Screens keep old components until rebuilt.
 
 Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon: above login and sign-up, and where adding data opens.
 
-The phone comes first, not as a small desktop: held in one hand, often for ten seconds. Desktop shows list and details side by side.
+The phone comes first: held in one hand, often for ten seconds. Desktop shows list and details side by side.
 
 ## Colour
 
-- **Neutrals** are near-white and near-black with a trace of warmth. Small steps between page, surface and overlay give depth.
+- **Neutrals** are near-white and near-black with a trace of warmth.
 - **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
-- **Both themes are finished designs**; dark isn't light inverted.
+- **Both themes are finished designs**.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
@@ -49,7 +49,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
 - **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, nearing the top, changing page or keyboard focus in it restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press.
-- **The highlight slides** to the open page's tab, from where it is if pressed midway; from a page without a tab, at once.
+- **The highlight slides** to the open page's tab.
 - **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction or merchant opens beside the list, which stays.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
@@ -115,7 +115,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
 - Pointing, dragging, arrow keys, Home and End read a chart. The mouse is a hand: a press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
-- Every chart has a table with the same figures and links.
+- Every chart has a table with the same figures and links. A chart that needs a sentence to explain it is wrong.
 - Bars start at zero, in their category's colour. Beside money received spending keeps its own, because a green category would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
 - Lines and markers keep their thickness and shape at any size.
@@ -128,7 +128,7 @@ Every component and screen handles loading, refreshing, empty, no matches, faile
 - **Loading** has the shape, places and sizes of what comes, in one grey. A count or total that comes later has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, for 2 seconds at most, Home's and Trends' lower sections stay grey while notes on missing data may come, as do words beside the total and Trends' tabs. Upcoming's days wait for its payments. A first visit's page waits for the main currency's answer. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data** is the page without answers under one message. Real headings and dates stay; no amount is made up. _Nothing yet_, or no main currency: thin, still lines, open circles. _On its way_: grey shapes with one slow sweep; after a bank's silent day, a clock and still lines. _Recalculating_: only waiting amounts are grey. Only the message is read aloud and in the Tab order; dead choosers are dimmed. When data comes the message folds away. A failed bank is named.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
-- **A message in a page** stands open, never in a box: an icon, its title, what to do. A failure or warning colours both icon and title.
+- **A message in a page** stands open, never in a box (a drop area's failure keeps its frame): an icon, its title, what to do. A failure or warning about someone's money, bank or action colours icon and title; a section that couldn't load stays quiet.
 - **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the control that failed, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the whole form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. Nothing else moves the page. What doesn't fit beside a label goes below the field.
@@ -149,7 +149,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Logo and icons
 
 - The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together.
-- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. A crossed eye means not shown, a crossed circle shown but not counted. Beside serif letters they stand level.
+- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
 
 ## Enforcement
 

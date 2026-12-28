@@ -30,6 +30,7 @@ import {
   atLargeText,
   boxOf,
   brokenAmounts,
+  brokenWords,
   expectNoHorizontalOverflow,
   expectTheme,
   layoutShifts,
@@ -121,16 +122,13 @@ async function openWaitingNote(
   expect(await endsInEllipsis(row.line), 'a long line ends in an ellipsis').toBe(true);
   expect(noteBox.x + noteBox.width).toBeLessThanOrEqual(main.x + main.width + 1);
   expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await brokenWords(note)).toEqual([]);
   expect(
     linkLines.every((over) => over <= 1),
     'The link keeps its sentence’s line height',
   ).toBe(true);
   expect(close.x + close.width, 'Close at the right end').toBeGreaterThanOrEqual(
     noteBox.x + noteBox.width - 24,
-  );
-  await expect(note, 'The note is a filled card').not.toHaveCSS(
-    'background-color',
-    'rgba(0, 0, 0, 0)',
   );
   return {closeOffShow: Math.abs(close.y + close.height / 2 - (show.y + show.height / 2))};
 }

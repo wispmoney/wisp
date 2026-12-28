@@ -25,8 +25,8 @@ import {Layer} from '@/components/core/layer';
 import {ListEnd} from '@/components/core/list-end';
 import {MenuItem, StepMenu} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
+import {OpenMessage} from '@/components/core/open-message';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
-import {PageMessage} from '@/components/core/page-message';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {useLowAndWide, useWide} from '@/components/core/use-wide';
@@ -627,7 +627,7 @@ function Ledger({searchParams}: PageProps) {
               {metaStart()}
             </ListMeta>
             {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-              <PageMessage
+              <OpenMessage
                 data-testid='waiting-note'
                 icon={<Clock3 aria-hidden />}
                 className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
@@ -639,7 +639,7 @@ function Ledger({searchParams}: PageProps) {
                   </>
                 }
                 action={
-                  <span className='flex items-center gap-1'>
+                  <>
                     {!filters.waiting && (
                       <Button variant='soft' onClick={showWaiting}>
                         Show
@@ -652,7 +652,7 @@ function Ledger({searchParams}: PageProps) {
                         dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
                       }
                     />
-                  </span>
+                  </>
                 }
               />
             )}

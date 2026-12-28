@@ -45,7 +45,14 @@ export function StepPanel({
           >
             {icon}
           </span>
-          <h2 className='font-text text-nav-title text-balance wrap-anywhere text-ink'>{title}</h2>
+          <h2
+            className={cn(
+              'font-text text-nav-title text-balance wrap-anywhere',
+              tone === 'negative' ? 'text-negative' : 'text-ink',
+            )}
+          >
+            {title}
+          </h2>
           {detail && <div className='mt-1 text-copy wrap-anywhere text-ink-quiet'>{detail}</div>}
           {children && (
             <div className='mt-1 text-copy text-balance wrap-anywhere text-ink-quiet'>

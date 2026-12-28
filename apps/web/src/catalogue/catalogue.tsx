@@ -46,6 +46,7 @@ import {LayerHeader} from '@/components/core/layer';
 import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
+import {OpenMessage} from '@/components/core/open-message';
 import {
   PageColumns,
   PageFrame,
@@ -53,7 +54,6 @@ import {
   TitleRow,
   UnderTitleRow,
 } from '@/components/core/page-columns';
-import {PageMessage} from '@/components/core/page-message';
 import {PageTitle} from '@/components/core/page-title';
 import {PreviewRow, PreviewRowBones} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
@@ -1355,7 +1355,7 @@ export function Catalogue() {
       <Chapter id='page-messages' title='Messages in a page'>
         <Specimens>
           <Specimen state='On its way'>
-            <PageMessage
+            <OpenMessage
               data-sample='page-message'
               icon={<Clock3 aria-hidden />}
               title='No transactions from Example Bank yet'
@@ -1363,16 +1363,15 @@ export function Catalogue() {
             />
           </Specimen>
           <Specimen state='Failed'>
-            <PageMessage
+            <OpenMessage
               kind='failure'
               data-sample='page-message-failure'
-              icon={<CircleAlert aria-hidden />}
               title="Couldn't get transactions from Example Bank"
               detail="Wisp tries again on its own. You don't need to do anything."
             />
           </Specimen>
           <Specimen state='With an action'>
-            <PageMessage
+            <OpenMessage
               data-sample='page-message-action'
               icon={<Clock3 aria-hidden />}
               title='Install Wisp on this phone'
@@ -1380,9 +1379,8 @@ export function Catalogue() {
             />
           </Specimen>
           <Specimen state='Long text'>
-            <PageMessage
+            <OpenMessage
               kind='failure'
-              icon={<CircleAlert aria-hidden />}
               title={LONG_NAME}
               detail={UNBROKEN}
               action={<Button variant='text'>Reconnect</Button>}
