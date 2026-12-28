@@ -3,7 +3,7 @@
     preheader="If this wasn't you, reset your password."
 }}
   <h1>An access token was created</h1>
-  <p>The access token <strong>{{tokenName}}</strong> can read the data in your Wisp account. {{#if expiresOn}}It expires on {{expiresOn}}.{{else}}It doesn't expire.{{/if}}</p>
+  <p>The access token <strong>{{tokenName}}</strong> can read your accounts, transactions and tags, but can't change anything. {{#if expiresOn}}It expires on {{expiresOn}}.{{else}}It doesn't expire.{{/if}}</p>
   {{> moment }}
   {{> button url=accessTokensUrl text="View access tokens" }}
   {{> reset-password-advice note=true }}

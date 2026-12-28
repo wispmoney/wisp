@@ -6,7 +6,7 @@ import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
+import {countLabel} from '@/utils/count-label';
 
 import type {CategorizeList} from '../../api/every-transaction';
 import {type Place, type Walk, paymentsSkipped, whereItWent} from '../../utils/categorize-walk';

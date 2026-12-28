@@ -105,12 +105,12 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
     const ask = () => {
       frame ||= requestAnimationFrame(place);
     };
-    let pressedOn: EventTarget | null = null;
+    let pressedOn: Node | null = null;
     const keepPressed = ({target}: KeyboardEvent) => {
-      pressedOn = target;
+      pressedOn = target as Node;
     };
     const clearFocusOfFade = ({key, target}: KeyboardEvent) => {
-      const hasMoved = key === 'Tab' || target !== pressedOn;
+      const hasMoved = key === 'Tab' || (target !== pressedOn && scroller.contains(pressedOn));
       if (!hasMoved || !(target instanceof Element)) return;
       pressedOn = target;
       if (!isDrawn() || target.closest(`.${PINNED}`)) return;

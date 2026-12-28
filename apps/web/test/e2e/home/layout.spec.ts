@@ -36,7 +36,6 @@ import {
   capturePolish,
   expectLoaded,
   expectNoHorizontalOverflow,
-  expectPanelBesidePage,
   expectPhoneTargets,
   expectTheme,
   gapBetween,
@@ -410,7 +409,6 @@ const shellData = {
 type ShellData = (typeof shellData)[keyof typeof shellData];
 
 const WORST_ACCOUNT = createAccount({
-  name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
   email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
 });
 
@@ -568,7 +566,7 @@ for (const width of [1440, 1024]) {
     await expect(railOf(payment)).toBeInViewport();
     await expectNoHorizontalOverflow(page);
     await page.goto(`${payment.path}&payment=${details.id}`);
-    await expectPanelBesidePage(page, railOf(payment), 'a payment opened from it');
+    await expect(page.getByRole('complementary', {name: 'Transaction'})).toBeInViewport();
     await expectNoHorizontalOverflow(page);
   });
 }

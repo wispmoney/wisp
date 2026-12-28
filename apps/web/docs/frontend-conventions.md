@@ -1,18 +1,18 @@
 # Frontend conventions
 
-Rules the frontend code follows but does not state. What screens show: `PRODUCT.md`; how they look and behave: `DESIGN.md`. Formatting, lint and type settings live in `.prettierrc`, `eslint.config.js` and `tsconfig.app.json`.
+Rules the frontend code follows but does not state. What screens show: `PRODUCT.md`; how they look and behave: `DESIGN.md`.
 
 ## Layers
 
 Code imports only from its own folder and from lower layers.
 
-| Layer        | Holds                                                                                                                                              |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                       |
-| 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                          |
-| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`      |
-| 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other |
-| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                     |
+| Layer        | Holds                                                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                                  |
+| 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                                     |
+| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`, `quick-search` |
+| 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other            |
+| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                                |
 
 - `eslint-rules/layers.js` places every folder. New code goes in the folders of this table. The catalogue may import anything.
 - A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
@@ -25,37 +25,41 @@ Code imports only from its own folder and from lower layers.
 
 - Before writing a helper, look for the one that owns the job: a short date, a count, an account's name.
 - Split a component when it has a second responsibility, not at a length.
-- An effect only keeps React in step with something outside it. Work out values while rendering, and handle a user's action in its handler.
+- An effect only keeps React in step with something outside it. Work out values while rendering; handle an action in its handler.
 - A new component takes `ref` as a prop.
 
 ## Components
 
-- Wisp owns every component and there is one per job. A screen that needs something new adds a variant in its file; lint refuses a look set at the place of use.
+- Wisp owns every component and there is one per job. A screen's new need is a variant in its file; lint refuses a look set at the place of use.
 - Base UI supplies behaviour only: focus, dismissal, keyboard and positioning. Lint keeps it inside `src/components/core`.
 - Every colour, size, space, corner, shadow and duration is a named value from `src/index.css`.
 - A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. The ring lies inside (`focus-inside`), except on colour-filled controls, dock tabs and a link inside a quiet note, whose words it would cross. Standalone text buttons pad 12 px each side inside an equal negative margin.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
-- Parts in `src/components/ui` built on Radix, vaul or cmdk serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps: "Older parts".
+- Parts in `src/components/ui` (Radix, vaul, cmdk) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
 
 ## Feedback: one message per event
 
-- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may carry a line naming it instead.
+- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may name it in a line instead.
 - An open core sheet shows failures in place (`DESIGN.md`, "States"): `useFailureReport().inPlace`, and `failsInPlace` on the write.
 - A write whose answer got lost may have saved: it names all it changes in `useWritesTo` (`src/utils/unconfirmed-write.ts`), which reads that again.
 - Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)`. A loading notice goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without a notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
 - A failed read with nothing saved shows `FailedLoad` with `useHeldFailure`, given the query and the other reads its section needs: a retry holds the message until all have settled. No notice.
-- Warnings: an `Alert` for a lasting state that needs action. A notice only for a passing one with no place on screen (offline storage unavailable, logout unconfirmed).
+- Warnings: an `Alert` for a lasting state that needs action; a notice for a passing one with no place on screen (offline storage unavailable).
 - Info: neither, except a notice explaining a redirect (email already verified, log in to finish).
-- Success: neither when the screen shows the result where it was made. A notice for outcomes the screen does not show: session logged out, effects elsewhere, saves that finish after a dialog closes.
+- Success: neither when the screen shows the result where it was made. A notice for what it doesn't show: session logged out, effects elsewhere, saves that finish after a dialog closes.
 - Notices (`src/components/core/notice.ts`): `stays` marks a lasting condition; `outlivesSession` survives logout.
-- One shows at a time, newest first. A covered failure, warning or action waits for its full time; one that stays comes last. Same text replaces its copy. `run` returns its request. While a core layer is open, plain notices wait for it to close; others show over it. Overlays ignore presses on it (`ignoresNotices`).
+- One shows at a time, newest first. A covered failure, warning or action waits its full time; one that stays comes last. Same text replaces its copy. `run` returns its request. While a core layer is open, plain notices wait for it to close; others show over it. Overlays ignore presses on it (`ignoresNotices`).
 - A write shows as saved once the server confirms it. A failed refresh of the rest isn't a failed save. After a lost connection, find out if it arrived first: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail tests that its failure message appears once.
-- One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
+- One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) need a lasting way back on the affected row (for a hidden account, its page).
 - A page of steps uses one `StepFrame` with a `StepPage` per step (`src/components/core/step-page.tsx`). Logged-out pages use `AccessPage`.
+
+## Hidden amounts
+
+Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide amounts. Names and bank text use `withoutIbans`, or unseen `realText` (`src/utils/account-numbers.ts`). Changing sentences ask `areAmountsHidden`. `src/utils/redraw-pages.ts` redraws pages: state and `useMemo` keep real values. Name fields mask until edited.
 
 ## Merchant logos
 
@@ -69,7 +73,7 @@ Code imports only from its own folder and from lower layers.
 - Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is its own family: letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
 - Start-up with a session waits at most 300 ms for Geist, then 100 for a saved Newsreader (if later: `src/components/core/use-title-font.ts`): Safari draws preloaded fonts late. The login page never waits; Help, the Privacy notice and Terms wait for both, Help for its banner too.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
-- After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence allows it (SIL Open Font License, no reserved name) and ships with the build (`config/font-licences.ts`).
+- After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence (SIL Open Font License, no reserved name) allows it and ships with the build (`config/font-licences.ts`).
 
 ```sh
 cp node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2 /tmp/newsreader.woff2
@@ -82,9 +86,9 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Phone layouts
 
-- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
+- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to its bottom pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
 - Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the balance field in `src/features/file-import/components/account-balance.tsx`); `DESIGN.md` names the one exception.
-- Phones cannot hover: no information only in a `title` tooltip.
+- Phones cannot hover: no information only in a `title`.
 - Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`.
 
 ## Scrolling and secondary disclosures
@@ -99,7 +103,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Interaction feedback and motion
 
 - Vibration (`DESIGN.md`): a mutation that saves a change has `meta: {savesChange: true}`; a choice that sends several writes is one mutation.
-- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It ignores the second press of a double click, and moves lost focus to its first heading or control.
+- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It moves lost focus to its first heading or control.
 
 ## Charts
 
@@ -127,7 +131,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
-- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back to it. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room.
+- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room.
 - A yes/no confirmation is a core `Dialog`; closed while running, it reports a failure as a message (`src/features/settings/components/session/log-out-dialog.tsx`).
 - A form that shows something once (backup codes, a new token) calls `hold` while its request runs, blocking every way out. The secret lives only in the form's state (requests: "Query caches"). Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
 - A managed list comes before its setup steps. Create sits in the list's heading line. Row buttons name their item (`Revoke <name>`).
@@ -169,12 +173,11 @@ Every text a person reads follows the repository's `docs/wording.md`.
 
 ## Older parts
 
-- In a `ResponsiveDialog`, `useLayerStep` makes Escape and a press outside go one step back.
 - Escape closes only the top dialog. Radix moves its Escape listener to a second dialog a render late, so the first passes an early Escape on (`src/components/ui/responsive-dialog.tsx`). A `ResponsiveDialog` without an `open` prop closes when it swaps between dialog and drawer.
 - A press while a core layer is open is noted in the capture phase (`src/components/core/page-marks.ts`), so an older dialog beneath stays open once the layer closes.
 - Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
 - Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. In a grid track with `min-width: auto`, wide content then widens the whole sheet: give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`), and measure the ancestors too. A table that scrolls sideways keeps the table box.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
-- A sheet or dialog that opens on a search field focuses its title, not the field (`initialFocus` in `src/components/core/layer.tsx`), so a phone keeps its keyboard closed until the field is tapped.
+- A sheet or dialog with a search field focuses its title (`initialFocus` in `src/components/core/layer.tsx`), so a phone's keyboard stays closed until it is tapped; quick search, not on phones, focuses the field.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
 - Recharts draws the charts not yet rebuilt: use `ChartContainer` and `ChartTooltip` for pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

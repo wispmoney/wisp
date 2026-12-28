@@ -182,6 +182,7 @@ test('a row of facts takes no focus; a row to press, a fold and a switch take it
   await group.getByRole('button', {name: 'Edit', exact: true}).focus();
   const stops = [
     sample(page, 'property-editable'),
+    sample(page, 'property-reason'),
     sample(page, 'property-one-line'),
     page.getByRole('button', {name: 'Change password'}),
     sample(page, 'property-field').getByRole('textbox', {name: 'Name', exact: true}),

@@ -2,11 +2,11 @@ import type {BankTransactionTotals} from '@wisp/contracts';
 import {format, isSameYear, isToday, isYesterday, parseISO} from 'date-fns';
 
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
-import {signedAmount} from '@/utils/format-currency';
+import {countLabel} from '@/utils/count-label';
+import {netAmount} from '@/utils/format-currency';
 import {formatMoney} from '@/utils/money';
 
-export const countLabel = (count: number) =>
-  `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`;
+export const transactionCount = (count: number) => countLabel(count, 'transaction');
 
 export function dayTitle(day: string, today: Date) {
   if (!day) return 'No date';
@@ -40,7 +40,7 @@ export function summaryFigure(
   const only = cashFlows?.length === 1 ? cashFlows[0] : undefined;
   if (only === 'SPENDING') return {label: 'Spent', text: formatMoney(spending, currency)};
   if (only === 'INCOME') return {label: 'Received', text: formatMoney(income, currency)};
-  return {label: 'Left over', text: signedAmount(Number(net), currency)};
+  return {label: 'Left over', text: netAmount(Number(net), currency)};
 }
 
 export const missingAmountsOf = ({

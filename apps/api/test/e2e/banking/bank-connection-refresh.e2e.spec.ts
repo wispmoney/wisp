@@ -531,12 +531,12 @@ describe('Refreshing a bank connection', () => {
 				const conflict = await agent
 					.post(`/bank-connections/${connection.id}/refresh`)
 					.expect(409, refusal(409, 'sync_running'));
-				expect(conflict.body.message).toBe('A bank sync is already running.');
+				expect(conflict.body.message).toBe('This bank is syncing right now.');
 				await expect(
 					getApp().get(BankingSyncService).synchronizeAutomatically(connection.id),
 				).rejects.toMatchObject({
 					status: 409,
-					message: 'A bank sync is already running.',
+					message: 'This bank is syncing right now.',
 				});
 				await agent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(409);
 				expect(provider.getAccountTransactions).toHaveBeenCalledTimes(1);

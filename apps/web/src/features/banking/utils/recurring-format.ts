@@ -1,6 +1,8 @@
 import type {RecurringPriceChange, RecurringSeries} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
 
+import {withoutIbans} from '@/utils/account-numbers';
+import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney, formatWholeMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
@@ -48,7 +50,7 @@ export function chartMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anc
 }
 
 export const formatEstimate = (value: string | number, currency: string | null) =>
-  `about ${formatWholeMoney(value, currency)}`;
+  unlessHidden('about ', '') + formatWholeMoney(value, currency);
 
 export function formatAmount(
   series: Pick<RecurringSeries, 'amountKind' | 'typicalAmount' | 'currency'>,
@@ -69,12 +71,15 @@ export const newSeriesTitle = (name: string) => `New recurring payment: ${name}`
 export type PriceChangeWords = {name: string; change: string};
 
 export function priceChangeWords(
-  {name, currency}: Pick<RecurringSeries, 'name' | 'currency'>,
+  series: Pick<RecurringSeries, 'name' | 'currency'>,
   {amount}: RecurringPriceChange,
 ): PriceChangeWords {
   const value = Number(amount);
-  const change = `went ${value < 0 ? 'down' : 'up'} ${formatMoney(Math.abs(value), currency)}`;
-  return {name, change};
+  const went = value < 0 ? 'went down' : 'went up';
+  return {
+    name: withoutIbans(series.name),
+    change: unlessHidden(`${went} ${formatMoney(Math.abs(value), series.currency)}`, went),
+  };
 }
 
 export function formatPriceChange(
@@ -82,5 +87,9 @@ export function formatPriceChange(
   currency: string,
 ) {
   const value = Number(amount);
-  return `${value < 0 ? '−' : '+'}${formatMoney(Math.abs(value), currency)} since ${format(parseCalendarDate(since), 'MMM')}`;
+  const month = format(parseCalendarDate(since), 'MMM');
+  return unlessHidden(
+    `${value < 0 ? '−' : '+'}${formatMoney(Math.abs(value), currency)} since ${month}`,
+    `Went ${value < 0 ? 'down' : 'up'} in ${month}`,
+  );
 }

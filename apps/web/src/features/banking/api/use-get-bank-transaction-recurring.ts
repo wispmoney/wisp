@@ -8,6 +8,7 @@ import {recurringQueryKeys} from './recurring-query-keys';
 export function useGetBankTransactionRecurring(
   {id, recurring}: Pick<BankTransaction, 'id' | 'recurring'>,
   asOf: string,
+  {enabled = true} = {},
 ) {
   return useQuery({
     queryKey: [...recurringQueryKeys.root, 'transaction', id, asOf, recurring],
@@ -18,5 +19,6 @@ export function useGetBankTransactionRecurring(
     placeholderData: (last, query) => (last && query?.queryKey.includes(id) ? last : undefined),
     refetchOnReconnect: 'always',
     retry: false,
+    enabled,
   });
 }
