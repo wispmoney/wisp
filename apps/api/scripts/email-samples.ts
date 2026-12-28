@@ -1,6 +1,6 @@
 import {addDataReminderEmail} from '../src/app/modules/add-data-reminder/add-data-reminder-email';
 
-type EmailSample = {typical: object; long: object};
+type EmailSample = {typical: object; long: object; bare?: object};
 
 const APP = 'https://app.example.test';
 const RESET_TOKEN = '3f2b8c1e-7a54-4d0b-9c66-1e8f0a5d2b47';
@@ -98,6 +98,7 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 	'add-data-reminder': {
 		typical: addDataReminderEmail('rabobank', APP),
 		long: addDataReminderEmail('volksbanken-raiffeisenbanken', APP),
+		bare: addDataReminderEmail(null, APP),
 	},
 	'import-reminder': {
 		typical: importReminder('Example Savings', 18),

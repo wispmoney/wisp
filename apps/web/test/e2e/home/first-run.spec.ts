@@ -620,7 +620,7 @@ test.describe('First run without bank sync', () => {
     await expect(connect).toBeVisible();
   });
 
-  test('Import a statement file on that message goes on to its result, also with a file that already waits, and ends where Connect a bank was pressed', async ({
+  test('Import a statement file on that message goes on to its result, also with a file that already waits, and ends on the page Add data was opened from', async ({
     page,
   }) => {
     await page.goto('/accounts');
@@ -640,7 +640,8 @@ test.describe('First run without bank sync', () => {
     const addData = addDataPage(page);
     await expect(addData.heading('Check before you import')).toBeVisible();
     await addData.leave();
-    await connect.click();
+    await page.getByRole('main').getByRole('button', {name: 'Other ways to add data'}).click();
+    await addData.connect.click();
     await importFile.click();
     await expect(addData.heading('Check before you import')).toBeVisible();
     await checkAndImport(sheet);

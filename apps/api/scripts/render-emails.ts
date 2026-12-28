@@ -16,10 +16,9 @@ void renderAll(resolve(process.argv[2] ?? 'rendered-emails'));
 async function renderAll(folder: string) {
 	mkdirSync(folder, {recursive: true});
 	for (const file of readdirSync(folder)) if (file.endsWith('.html')) rmSync(join(folder, file));
-	for (const [template, {typical, long}] of Object.entries(EMAIL_SAMPLES)) {
-		writeFileSync(join(folder, `${template}.html`), await render(template, typical));
-		writeFileSync(join(folder, `${template}.long.html`), await render(template, long));
-	}
+	for (const [template, samples] of Object.entries(EMAIL_SAMPLES))
+		for (const [sample, context] of Object.entries(samples))
+			writeFileSync(join(folder, `${template}.${sample}.html`), await render(template, context));
 	console.log(`Emails rendered to ${folder}`);
 }
 
