@@ -149,17 +149,10 @@ const PAGES: PageScan[] = [
     ]),
   },
   {
-    route: '/settings/categories/',
-    visit: withHistory('/settings/categories', (page) => [
-      page
-        .getByRole('region', {name: 'Transactions per category'})
-        .getByRole('listitem')
-        .filter({hasText: /^Shopping\s*\d+$/}),
+    route: '/settings/categorization/',
+    visit: withHistory('/settings/categorization', (page) => [
+      page.getByRole('switch', {name: 'Categorize with AI'}),
     ]),
-  },
-  {
-    route: '/settings/tags/',
-    visit: withHistory('/settings/tags', (page) => [page.getByText('Example trip', {exact: true})]),
   },
   {
     route: '/settings/data/',

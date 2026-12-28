@@ -225,7 +225,7 @@ test('on a touch phone, Filters opens over a typed search even when the tap leav
   await expect(page).toHaveURL(/search=Shop/);
 });
 
-test('More lists Sort by with the order in force, Select transactions and Export this view as 44px items', async ({
+test('More lists Sort by with the order in force, Select transactions, Export this view, Categories and Tags as 44px items', async ({
   page,
   bankData,
 }) => {
@@ -237,6 +237,8 @@ test('More lists Sort by with the order in force, Select transactions and Export
     'Sort byNewest first',
     'Select transactions',
     'Export this view',
+    'Categories',
+    'Tags',
   ]);
   await animationsSettled(menu);
   for (const item of await items.all())

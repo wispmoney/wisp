@@ -1,4 +1,4 @@
-import type {Page, Request} from '@playwright/test';
+import {type Locator, type Page, type Request, expect} from '@playwright/test';
 
 import {nextFrames} from './bank-refresh';
 
@@ -23,4 +23,14 @@ export async function runClock(page: Page, ms: number) {
 export async function skipClock(page: Page, time: number | string) {
   await requestsAnswered(page);
   await page.clock.fastForward(time);
+}
+
+/** TanStack Query: waits seconds between the tries of a read that fails. Needs an installed clock. */
+export async function pastTheRetries(page: Page, failure: Locator) {
+  await expect
+    .poll(async () => {
+      await page.clock.fastForward(2_000);
+      return failure.count();
+    })
+    .toBe(1);
 }

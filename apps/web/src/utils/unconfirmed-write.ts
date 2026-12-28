@@ -11,13 +11,14 @@ export function isUnconfirmed(error: unknown) {
 type AnswerUse<Answer, Sent> = {
   stores?: (answer: Answer, sent: Sent) => unknown;
   waits?: boolean;
+  readsAgainOn?: (error: unknown) => boolean;
 };
 
 type StoppedReads = {stoppedReads: boolean};
 
 export function useWritesTo<Answer = unknown, Sent = unknown>(
   written: readonly QueryFilters[],
-  {stores, waits = false}: AnswerUse<Answer, Sent> = {},
+  {stores, waits = false, readsAgainOn}: AnswerUse<Answer, Sent> = {},
 ) {
   const queryClient = useQueryClient();
   const readAgain = () =>
@@ -43,7 +44,8 @@ export function useWritesTo<Answer = unknown, Sent = unknown>(
       if (waits) await read;
     },
     onError: (error: unknown, _sent?: Sent, before?: StoppedReads) => {
-      if (before?.stoppedReads || isUnconfirmed(error)) void stopReads().then(readAgain);
+      if (before?.stoppedReads || isUnconfirmed(error) || readsAgainOn?.(error))
+        void stopReads().then(readAgain);
     },
   };
 }

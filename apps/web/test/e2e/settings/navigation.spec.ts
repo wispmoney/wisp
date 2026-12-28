@@ -1,9 +1,10 @@
 import type {Locator, Page} from '@playwright/test';
-import type {Tag, TestBankDataRequest} from '@wisp/contracts';
+import type {BankTransactionBulkCategoryUpdate, TestBankDataRequest} from '@wisp/contracts';
 
 import {monthsBetween, paid} from '../../data/home-bank-data.data';
 import {
   API_URL,
+  APP_ORIGIN_HEADERS,
   accountDeletion,
   accountsPage,
   expect,
@@ -46,14 +47,9 @@ const SECTIONS = [
     shows: (page: Page) => page.getByRole('region', {name: 'Notifications on this device'}),
   },
   {
-    path: 'categories',
-    label: 'Categories',
-    shows: (page: Page) => page.getByRole('region', {name: 'Transactions per category'}),
-  },
-  {
-    path: 'tags',
-    label: 'Tags',
-    shows: (page: Page) => page.getByRole('region', {name: 'Your tags'}),
+    path: 'categorization',
+    label: 'Categorization',
+    shows: (page: Page) => page.getByRole('switch', {name: 'Categorize with AI'}),
   },
   {
     path: 'integrations',
@@ -172,7 +168,7 @@ test.describe('Settings over a page', () => {
     const settings = settingsDialog(page);
     await expect(settings.title('Profile')).toBeVisible();
     await expect(settings.close).toHaveText('Transactions');
-    for (const name of ['Security', 'Appearance', 'Tags']) {
+    for (const name of ['Security', 'Appearance', 'Categorization']) {
       await settings.section(name).click();
       await expect(settings.title(name)).toBeVisible();
     }
@@ -197,29 +193,24 @@ test.describe('Settings over a page', () => {
   ])
     test(`a list that became empty while Settings was open shows no empty paper after Back${stays}`, async ({
       page,
-      bankData,
     }) => {
-      const {accounts} = twoYears();
-      const tags = [{name: 'Example tag', color: 'blue' as const}];
-      await bankData({
-        accounts: accounts.map((account) => ({
-          ...account,
-          transactions: account.transactions?.map((one) => ({...one, tags})),
-        })),
-      });
       await page.setViewportSize(DESKTOP);
-      const [tag] = (await (await page.request.get(`${API_URL}/tags`)).json()) as Tag[];
-      await page.goto(`/transactions?tagIds=${encodeURIComponent(JSON.stringify([tag.id]))}`);
+      await page.goto(
+        `/transactions?categories=${encodeURIComponent('["GROCERIES","EATING_OUT"]')}`,
+      );
       await expect(transactionList(page).rows.nth(20)).toBeVisible();
       await scrollPage(page, 1200);
       await sidebar(page).settings.click();
-      const settings = settingsDialog(page);
-      await settings.section('Tags').click();
-      await page.getByRole('button', {name: /^Example tag/}).click();
-      await settings.form('Edit tag').getByRole('button', {name: 'Delete tag'}).click();
-      await page.getByRole('alertdialog').getByRole('button', {name: 'Delete tag'}).click();
-      await expect(settings.form('Edit tag')).toBeHidden();
-      await expect(page.getByText('No tags yet.', {exact: false})).toBeVisible();
+      await expect(settingsDialog(page).root).toBeVisible();
+      const moved = await page.request.patch(`${API_URL}/bank-transactions/bulk-category`, {
+        data: {
+          filter: {categories: ['GROCERIES', 'EATING_OUT']},
+          category: 'SHOPPING',
+          scope: 'SELECTED',
+        } satisfies BankTransactionBulkCategoryUpdate,
+        headers: APP_ORIGIN_HEADERS,
+      });
+      expect(moved.ok()).toBe(true);
 
       await pageScroller(page).evaluate(
         (scroller, busy) => scroller.firstElementChild!.setAttribute('aria-busy', `${busy}`),
