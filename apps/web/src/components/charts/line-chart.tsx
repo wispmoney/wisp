@@ -207,6 +207,7 @@ export function LineChart({
         </div>
       ) : (
         <ReadingArea
+          endsBeforeLayer
           count={count}
           pageStep={pageStep}
           indexAt={(share) => Math.round(share * (count - 1))}

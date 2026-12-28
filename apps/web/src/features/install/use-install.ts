@@ -3,11 +3,12 @@ import {useSyncExternalStore} from 'react';
 import {
   getInstallPrompt,
   getInstalledHere,
-  isAppleMobile,
   isStandalone,
   subscribeInstallPrompt,
 } from '@/utils/installed-app';
 import {readStorage, writeStorage} from '@/utils/storage';
+
+import {installGuide} from './utils/install-guide';
 
 export type InstallWay = 'installed' | 'steps' | 'prompt' | 'none';
 
@@ -15,8 +16,9 @@ export function useInstallWay(): InstallWay {
   const prompt = useSyncExternalStore(subscribeInstallPrompt, getInstallPrompt);
   const installedHere = useSyncExternalStore(subscribeInstallPrompt, getInstalledHere);
   if (installedHere || isStandalone()) return 'installed';
-  if (isAppleMobile()) return 'steps';
-  return prompt ? 'prompt' : 'none';
+  const guide = installGuide();
+  if (prompt && !guide?.elsewhere) return 'prompt';
+  return guide ? 'steps' : 'none';
 }
 
 const DISMISSED_KEY = 'wisp-install-card-dismissed';

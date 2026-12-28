@@ -3,7 +3,8 @@ import type {Locator, Page} from '@playwright/test';
 const startingWith = (name: string) =>
   new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
-const BALANCE_NOTE = /( since |^So far today|^On \d|^No data after |^No balance known for )/;
+const BALANCE_NOTE = /( (more|less) than on |^Same as on |^No data after |^No balance known for )/;
+const MONEY_ALONE = /^\P{L}*\p{Sc}[\d,.]+$/u;
 
 export function accountsPage(page: Page) {
   const main = page.getByRole('main');
@@ -24,14 +25,16 @@ export function accountsPage(page: Page) {
     attention: page.getByRole('button', {name: /^\d+ banks? needs? attention$/}),
     showHidden: main.getByRole('button', {name: /^Show \d+ hidden$/}),
     total,
-    totalFigure: total
-      .getByRole('paragraph')
-      .filter({hasText: /\d/})
-      .filter({hasNotText: BALANCE_NOTE}),
+    totalFigure: total.getByRole('paragraph').filter({hasText: MONEY_ALONE}),
+    readLabel: (scope: Locator) => scope.getByText(/^(Total balance|Balance)( on \d.*)?$/),
     balanceNote: (scope: Locator) => scope.getByRole('paragraph').filter({hasText: BALANCE_NOTE}),
     balanceLine: (scope: Locator) =>
-      scope.getByRole('img', {name: /^(Total balance|Balance) at each /}),
-    balanceRange: (scope: Locator) => scope.getByRole('radiogroup', {name: 'Balance range'}),
+      scope.getByRole('slider', {name: /^(Total balance|Balance) at the end of each /}),
+    balanceRange: (scope: Locator) => scope.getByRole('tablist', {name: 'Balance range'}),
+    transactionsOf: (scope: Locator) => scope.getByRole('link', {name: /^Transactions, /}),
+    openTable: (scope: Locator) =>
+      scope.getByRole('button', {name: /^(Day by day|Month by month)$/}),
+    balanceTable: page.getByRole('table', {name: /^(Total balance|Balance) at the end of each /}),
     panel,
     panelBalance: panel.locator('header').getByRole('paragraph').nth(1),
     property: (label: string) =>

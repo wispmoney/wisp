@@ -15,7 +15,7 @@ export function InstallButton({
 }) {
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  if (way !== 'steps' && way !== 'prompt') return null;
+  if (way !== 'steps' && way !== 'prompt' && !open) return null;
   const install = (event: MouseEvent<HTMLElement>) => {
     if (way === 'prompt') return void promptInstall();
     setOpener(event.currentTarget);
@@ -27,7 +27,7 @@ export function InstallButton({
         onClick: install,
         ...(way === 'steps' && {'aria-haspopup': 'dialog', 'aria-expanded': open}),
       } as object)}
-      {way === 'steps' && (
+      {(way === 'steps' || open) && (
         <Layer
           open={open}
           title='Add Wisp to your Home Screen'

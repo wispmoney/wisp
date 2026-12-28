@@ -21,7 +21,7 @@ const SIGNED_IN_PAGES = {
   '/transactions': {account: HOME_ACCOUNTS, figure: '[data-transaction-row]'},
   '/trends': {account: HOME, figure: 'main section li .figure'},
   '/upcoming': {account: RECURRING, figure: 'main section .figure'},
-  '/accounts': {account: HOME, figure: '[data-testid="accounts-total"] [data-slot="chart"]'},
+  '/accounts': {account: HOME, figure: '[data-testid="accounts-total"] [role="slider"]'},
   '/settings': {account: HOME, figure: 'a[href="/settings/profile"]'},
 };
 
