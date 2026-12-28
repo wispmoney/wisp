@@ -4,7 +4,7 @@ import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {accountsPage, expect, statementImport, test, transactionDetails} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {expectNoAmounts, setAmountsHidden} from '../../utils/hidden-amounts';
-import {expectLoaded} from '../../utils/layout';
+import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {detail, openSeries} from '../../utils/upcoming';
 
@@ -192,4 +192,34 @@ test('a saved balance is hidden again, and typing starts a new one', async ({
   await expect(field).toHaveValue('123');
   await field.press('Enter');
   await expect(files.balance.getByRole('status')).toHaveText('Saved');
+});
+
+test('a browser that refuses to store the choice leaves the switch off and says so in its row', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.goto('/settings/appearance');
+  const hide = page.getByRole('switch', {name: 'Hide amounts'});
+  await expect(hide).not.toBeChecked();
+  const place = await boxOf(hide);
+  await page.evaluate(() => {
+    const store = Storage.prototype.setItem;
+    let refusals = 1;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'wisp-hide-amounts' && refusals-- > 0)
+        throw new DOMException('Full', 'QuotaExceededError');
+      store.call(this, key, value);
+    };
+  });
+  await hide.click();
+  const refused = page
+    .getByRole('alert')
+    .filter({hasText: "Couldn't save the setting. Try again."});
+  await expect(refused).toHaveCount(1);
+  await expect(hide).toHaveAccessibleDescription(/Couldn't save the setting\. Try again\.$/);
+  await expect(hide).not.toBeChecked();
+  expect(layoutShifts(place, await boxOf(hide))).toEqual([]);
+  await hide.click();
+  await expect(hide).toBeChecked();
+  await expect(refused).toHaveCount(0);
 });

@@ -19,9 +19,10 @@ export const HIDDEN_AMOUNT = 'amount hidden';
 export const spokenAmount = (amount: string) => unlessHidden(amount, HIDDEN_AMOUNT);
 
 export function hideAmounts(next: boolean) {
-  if (!writeStorage('local', KEY, next ? 'on' : null)) return;
+  if (!writeStorage('local', KEY, next ? 'on' : null)) return false;
   hidden = next;
   listeners.forEach((listener) => listener());
+  return true;
 }
 
 function subscribe(listener: () => void) {
