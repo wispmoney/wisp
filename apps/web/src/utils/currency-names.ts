@@ -1,4 +1,4 @@
-import {countText} from '@/utils/count-label';
+import {formatCount} from '@/utils/count';
 
 const names = new Intl.DisplayNames(['en'], {type: 'currency', fallback: 'code'});
 
@@ -18,5 +18,5 @@ export function currencyLabel(code: string) {
 export function missingAmountsLabel(count: number, currency: string) {
   return count === 1
     ? `1 transaction isn't in ${currency} totals`
-    : `${countText(count)} transactions aren't in ${currency} totals`;
+    : `${formatCount(count)} transactions aren't in ${currency} totals`;
 }

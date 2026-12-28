@@ -18,7 +18,8 @@ import {
 } from '@/features/banking/utils/formatters';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {countLabel, countText} from '@/utils/count-label';
+import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
 import {groupBy} from '@/utils/group-by';
 
@@ -33,7 +34,7 @@ type Impact = UseQueryResult<BankTransactionCategoryImpact, Error>;
 type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
 
 function groupLabel(category: string, count: number, isCut: boolean) {
-  const those = isCut ? `The ${countText(count)} shown` : `All ${countText(count)}`;
+  const those = isCut ? `The ${formatCount(count)} shown` : `All ${formatCount(count)}`;
   return category === UNCATEGORIZED
     ? `${those} uncategorized`
     : `${those} in ${formatBankTransactionCategory(category)}`;
@@ -129,8 +130,8 @@ export function ReviewStep({
           ))}
           {impact.data && isCut && (
             <p className='mt-2 text-detail text-ink-quiet'>
-              Showing the newest {countText(impact.data.transactions.length)} of{' '}
-              {countText(impact.data.total)}.
+              Showing the newest {formatCount(impact.data.transactions.length)} of{' '}
+              {formatCount(impact.data.total)}.
             </p>
           )}
         </div>

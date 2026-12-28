@@ -1,4 +1,4 @@
-export const countText = (count: number) => count.toLocaleString();
+import {formatCount} from './count';
 
 export const countLabel = (count: number, one: string, many = `${one}s`) =>
-  `${countText(count)} ${count === 1 ? one : many}`;
+  `${formatCount(count)} ${count === 1 ? one : many}`;

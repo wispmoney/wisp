@@ -1,4 +1,4 @@
-import {countText} from '@/utils/count-label';
+import {formatCount} from '@/utils/count';
 
 import type {BulkPicks} from './bulk-draft';
 
@@ -11,7 +11,7 @@ export function Scope({
 }) {
   return (
     <>
-      {countText(selected)} {selection.filter ? 'matching' : 'selected'}{' '}
+      {formatCount(selected)} {selection.filter ? 'matching' : 'selected'}{' '}
       {selected === 1 ? 'transaction' : 'transactions'}
     </>
   );

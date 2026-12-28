@@ -9,7 +9,7 @@ import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {loadFailureText} from '@/components/shared/load-failure';
 import type {PageLink} from '@/hooks/use-opener';
-import {countText} from '@/utils/count-label';
+import {formatCount} from '@/utils/count';
 
 import {useListedAmounts} from '../api/use-listed-amounts';
 import {FIRST_PANEL_ROWS, type PanelPaymentsRead} from '../api/use-panel-payments';
@@ -53,7 +53,7 @@ export function PanelPayments({
   return (
     <PropertyGroup
       title={title}
-      action={<TextLink {...linkToAll}>All {countText(total)}</TextLink>}
+      action={<TextLink {...linkToAll}>All {formatCount(total)}</TextLink>}
     >
       {!query.data && !failure && (
         <div role='status' aria-label={`Loading ${noun}`}>

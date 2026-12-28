@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {IconButton} from '@/components/core/icon-button';
 import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
-import {countText} from '@/utils/count-label';
+import {formatCount} from '@/utils/count';
 
 export function AccountsButton({
   chosen,
@@ -19,7 +19,7 @@ export function AccountsButton({
   return (
     <>
       <IconButton
-        label={chosen ? `Accounts, ${countText(chosen.length)} chosen` : 'Accounts, all'}
+        label={chosen ? `Accounts, ${formatCount(chosen.length)} chosen` : 'Accounts, all'}
         icon={<Wallet />}
         aria-haspopup='dialog'
         variant={chosen ? 'chosen' : 'bare'}

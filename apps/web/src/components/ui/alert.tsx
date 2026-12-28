@@ -4,7 +4,7 @@ import type * as React from 'react';
 import {cn} from '@/utils/cn';
 
 const alertVariants = cva(
-  'relative grid w-full grid-cols-[0_minmax(0,1fr)] items-start gap-y-0.5 rounded-lg px-3.5 py-3 has-data-[slot=alert-dismiss]:pr-11 max-sm:has-data-[slot=alert-dismiss]:pr-12 text-body has-[>svg]:grid-cols-[1rem_minmax(0,1fr)] has-[>svg]:gap-x-3 sm:has-data-[slot=alert-action]:grid-cols-[0_minmax(0,1fr)_auto] sm:has-data-[slot=alert-action]:has-[>svg]:grid-cols-[1rem_minmax(0,1fr)_auto] [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0 [&:not(:has(>[data-slot=alert-title]))>[data-slot=alert-description]]:text-foreground',
+  'relative grid w-full grid-cols-[0_minmax(0,1fr)] items-start gap-y-0.5 rounded-lg px-3.5 py-3 text-body has-[>svg]:grid-cols-[1rem_minmax(0,1fr)] has-[>svg]:gap-x-3 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0',
   {
     variants: {
       variant: {
@@ -26,9 +26,8 @@ function Alert({className, variant, ...props}: AlertProps) {
 function AlertDescription({className, ...props}: React.ComponentProps<'div'>) {
   return (
     <div
-      data-slot='alert-description'
       className={cn(
-        'col-start-2 max-w-[60ch] text-body-small text-balance wrap-anywhere text-muted-foreground',
+        'col-start-2 max-w-[60ch] text-body-small text-balance wrap-anywhere text-foreground',
         className,
       )}
       {...props}

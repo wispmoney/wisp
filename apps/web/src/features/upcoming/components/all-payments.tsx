@@ -11,7 +11,7 @@ import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-serie
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurring-format';
 import {pastSeries} from '@/features/banking/utils/recurring-month';
-import {countText} from '@/utils/count-label';
+import {formatCount} from '@/utils/count';
 import {groupBy} from '@/utils/group-by';
 import {formatMoney, toCents} from '@/utils/money';
 
@@ -169,7 +169,7 @@ export function AllPayments({
       )}
       {ended.length > 0 && (
         <div>
-          <Fold name='ended' title={`${countText(ended.length)} ended`}>
+          <Fold name='ended' title={`${formatCount(ended.length)} ended`}>
             <ul aria-label='Ended' className='pb-4'>
               {ended.map((series) => (
                 <PastRow key={series.key} series={series} today={today} rows={rows} />
