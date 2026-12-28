@@ -437,6 +437,7 @@ test('hides an account from its panel with the total dropping, and lists it unde
 
   await page.reload();
   await expect(panel.getByRole('heading', {name: 'Holiday savings'})).toBeVisible();
+  await expect(hiddenRow).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(hiddenRow).toBeFocused();
