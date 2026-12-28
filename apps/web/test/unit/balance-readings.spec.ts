@@ -6,6 +6,7 @@ import {
   balanceReadings,
 } from '../../src/features/accounts/utils/balance-readings';
 import {accountsTotal} from '../../src/features/banking/utils/account-groups';
+import {ownerMonthStart} from '../../src/features/banking/utils/owner-months';
 import {changesOf, lastCoveredPeriod} from '../../src/features/banking/utils/reading-days';
 
 type Account = Partial<BankBalanceTrendPeriod['accounts'][number]>;
@@ -209,7 +210,9 @@ test("an account's line is in its own currency, starts with its history, keeps l
   const linkedFrom = (coveredThrough: string) => {
     const covered = balanceReadings(months, {...mine, coveredThrough}).days;
     return covered.slice(-2).map((day) => {
-      const {from, date, isRunning} = lastCoveredPeriod(covered, day);
+      const {from, date, isRunning} = lastCoveredPeriod(covered, day, (date) =>
+        ownerMonthStart(date, 25),
+      );
       return [from, date, isRunning];
     });
   };
@@ -222,8 +225,8 @@ test("an account's line is in its own currency, starts with its history, keeps l
     ['2026-11-01', '2026-11-20', true],
   ]);
   expect(linkedFrom('2026-07-05')).toEqual([
-    ['2026-07-05', '2026-07-05', false],
-    ['2026-07-05', '2026-07-05', false],
+    ['2026-06-25', '2026-07-05', false],
+    ['2026-06-25', '2026-07-05', false],
   ]);
   expect(balanceReadings(months, mine).days.some(({carriedFrom}) => carriedFrom)).toBe(false);
   const afterwards = balanceReadings(

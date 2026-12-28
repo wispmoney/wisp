@@ -9,6 +9,7 @@ import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spendi
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
+import {ownerMonthStart} from '@/features/banking/utils/owner-months';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {ROOM_CENTS} from '@/features/banking/utils/spending-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -144,6 +145,7 @@ export function useBalanceOverTime({
         return {only: rows, through: rows};
       }}
       isDated={interval !== 'day'}
+      periodStart={interval === 'day' ? undefined : (date) => ownerMonthStart(date, startDay)}
       isRunning={days[days.length - 1]?.isRunning}
       nameOf={dateLabel}
       zero='when-near'
