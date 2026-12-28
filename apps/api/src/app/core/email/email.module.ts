@@ -36,7 +36,7 @@ const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 	],
 };
 
-const TITLE_LETTER_WIDTH = 16;
+const TITLE_LETTER_WIDTH = 15;
 const PAGE_SIDES = 40;
 
 const keepTitleEndTogether = (html: string) => {

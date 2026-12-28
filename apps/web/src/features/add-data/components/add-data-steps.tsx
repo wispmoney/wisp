@@ -25,6 +25,7 @@ import {addressKey} from '@/features/file-import/utils/step-address';
 import {useCurrentAccountId, useIsInSetup, useStatementBankId} from '@/hooks/use-current-account';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {SetupVisit, useSaveSetup} from '@/hooks/use-first-setup';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {type ConnectingBank, type Origin, connectingBank} from '@/utils/connecting-bank';
 import {entryKey} from '@/utils/page-scroller';
 import {placeName} from '@/utils/place-name';
@@ -84,6 +85,7 @@ export function AddDataSteps({
   const {mutate: saveSetup, isPending: isSkipping} = useSaveSetup();
   const leavesAfterSkip = useRef(false);
   const imports = useBankImports();
+  const importFailure = useHeldFailure(imports);
   const isTellingBank = useIsTellingBank();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const [lastCountry, setLastCountry] = useState<string>();
@@ -264,6 +266,7 @@ export function AddDataSteps({
       <StartPage
         importStep={current}
         importState={importState()}
+        importFailure={importFailure}
         hasImports={(imports.data?.length ?? 0) > 0}
         isInSetup={isInSetup}
         statementBankId={statementBankId}

@@ -1,6 +1,7 @@
 import {FileUp, History, Landmark} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
@@ -9,6 +10,7 @@ import {BankMark} from '@/features/banking/components/bank-mark';
 import {ImportBankMark} from '@/features/file-import/components/import-bank-mark';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
 import {pickedBank} from '@/features/file-import/utils/picked-bank';
+import type {Failure} from '@/hooks/use-held-failure';
 import type {Opener} from '@/hooks/use-return-focus';
 
 import {READ_ONLY, SETUP_TITLE, continueWithFile} from '../utils/first-setup-copy';
@@ -17,6 +19,7 @@ import {leftImport} from '../utils/left-import';
 type StartPageProps = {
   importStep: ImportStep;
   importState: 'on' | 'off' | 'waiting' | 'unknown';
+  importFailure?: Failure;
   hasImports: boolean;
   isInSetup: boolean;
   statementBankId: string | null;
@@ -36,6 +39,7 @@ const wayMark = (icon: React.ReactNode) => (
 export function StartPage({
   importStep,
   importState,
+  importFailure,
   hasImports,
   isInSetup,
   statementBankId,
@@ -107,6 +111,9 @@ export function StartPage({
           />
         )}
         {importState === 'waiting' && <WayBone />}
+        {importState === 'unknown' && importFailure && (
+          <FailedLoad size='line' title="Couldn't load your imports" failure={importFailure} />
+        )}
       </div>
       {hasImports && (
         <div className='mt-2 flex'>

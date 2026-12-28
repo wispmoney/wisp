@@ -640,6 +640,9 @@ test.describe('First run without bank sync', () => {
     const addData = addDataPage(page);
     await expect(addData.heading('Check before you import')).toBeVisible();
     await addData.leave();
+    await page.getByRole('main').getByRole('button', {name: 'Add your ABN AMRO file'}).click();
+    await expect(addData.heading('Check before you import')).toBeVisible();
+    await addData.leave();
     await page.getByRole('main').getByRole('button', {name: 'Other ways to add data'}).click();
     await addData.connect.click();
     await importFile.click();
