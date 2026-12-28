@@ -570,7 +570,7 @@ test('the link in a reminder email asks first, turns the reminder off on a press
   await expect(heading).toHaveText('The reminder is off');
   await expect(heading).toBeFocused();
   await expect(heading).toHaveAccessibleDescription(
-    /^It won't email you again\. You can turn it back on in Notifications ?\.$/,
+    /^You can turn it back on in Notifications ?\.$/,
   );
   expect(sent).toEqual(['example-code', 'example-code']);
 

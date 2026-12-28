@@ -204,7 +204,7 @@ for (const [name, viewport] of Object.entries({
       await expect(toasts(page)).toContainText(STAYS);
       expect(await said.jsonValue()).toEqual([
         "polite: Can't save data for offline use",
-        'polite: The browser refused to store it. What you open now may not work offline.',
+        "polite: Your browser didn't allow it. What you open now may not work offline.",
         `assertive: ${FAILURE}`,
       ]);
     });

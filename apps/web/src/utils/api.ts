@@ -33,7 +33,7 @@ export class NetworkError extends HttpError {
     public wispAnswers = false,
     public sent = false,
   ) {
-    super(0, "Can't reach Wisp. Try again when the connection returns.");
+    super(0, "Can't reach Wisp. Try again in a moment.");
   }
 }
 
@@ -68,12 +68,11 @@ export function reportRateLimit<E extends HttpError>(error: E): E {
 
 export function reportedAsOfflineOrRateLimit(error: unknown) {
   if (error instanceof NetworkError && error.sent)
-    notice.failure(
-      "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
-      {id: 'change-unconfirmed'},
-    );
+    notice.failure("Couldn't confirm the change was saved. Check it before you try again.", {
+      id: 'change-unconfirmed',
+    });
   else if (error instanceof NetworkError)
-    notice.failure("Can't save changes while Wisp is unreachable.", {id: 'wisp-unreachable'});
+    notice.failure("Can't reach Wisp, so changes can't be saved.", {id: 'wisp-unreachable'});
   else if (error instanceof HttpError && error.status === 429) reportRateLimit(error);
   else return false;
   toasted(error);
@@ -210,7 +209,7 @@ async function sendLogout(): Promise<void> {
     giveUpFirstTry();
     return sendLogout();
   }
-  if (response) throw new HttpError(response.status, "Couldn't confirm the logout.");
+  if (response) throw new HttpError(response.status, "Couldn't finish logging out.");
   onlineManager.setOnline(false);
   throw new NetworkError();
 }
@@ -245,8 +244,8 @@ export function beginLogout() {
   sessionController.abort();
   if (!writeStorage('local', PENDING_LOGOUT_KEY, 'true')) {
     unpersistedLogout = true;
-    notice.warning('Keep Wisp open until logout is confirmed', {
-      description: "This browser didn't let Wisp save the unfinished logout.",
+    notice.warning('Keep Wisp open for a moment', {
+      description: "Logging out isn't finished yet.",
       outlivesSession: true,
     });
   }
@@ -368,7 +367,7 @@ async function request<T = unknown>(
     if (response.status >= 500) {
       const unavailable = new HttpError(
         response.status,
-        'Wisp is temporarily unavailable. Try again.',
+        'Something went wrong on our side. Try again in a moment.',
         undefined,
         code,
       );

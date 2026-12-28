@@ -234,7 +234,7 @@ test('a setup step that cannot be copied says so and keeps its text there to sel
   await page.getByRole('menuitemradio', {name: 'Other'}).click();
   await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
   await expect(connect.getByRole('alert').filter({hasText: /\S/})).toHaveText(
-    "Couldn't copy. Select it and copy it by hand.",
+    "Couldn't copy. Select it and copy it yourself.",
   );
   expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
   await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(

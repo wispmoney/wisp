@@ -65,7 +65,7 @@ export const BANK_LIST: readonly Bank[] = [
 			website: [
 				'Log in to Mijn ING on a computer.',
 				'Click "Service", then "Overzichten en downloads" (overviews and downloads), then "Af- en bijschrijvingen downloaden" (download debits and credits).',
-				'Select the account and the period.',
+				'Choose the account and the period.',
 				'Choose a CSV "Bestandsformaat" (file format), not PDF, and click "Downloaden" (download).',
 			],
 			app: [
@@ -123,7 +123,7 @@ export const BANK_LIST: readonly Bank[] = [
 			unstated: [
 				'Log in to the "Persoonlijke Bankomgeving" (personal banking environment).',
 				'Click "Betalen" (pay), then "Bij- en afschrijvingen" (debits and credits), then "Zoeken en downloaden" (search and download).',
-				'Select the period and click "Downloaden" (download).',
+				'Choose the period and click "Downloaden" (download).',
 			],
 			address: 'https://www.knab.nl/',
 			file: 'CSV',
@@ -157,7 +157,7 @@ export const BANK_LIST: readonly Bank[] = [
 			website: [
 				'Log in to Internet Bankieren and click "Zelf regelen" (self-service).',
 				'Click "Downloads", then "Transacties exporteren" (export transactions).',
-				'Select the account, the period and the file type.',
+				'Choose the account, the period and the file type.',
 				'Click "Export aanvragen" (request export).',
 				'Under "Overzicht van aangevraagde downloads van de afgelopen 2 weken" (downloads requested in the last 2 weeks), click "Download".',
 			],
@@ -288,7 +288,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			unstated: [
 				'Open the "Comptes" (accounts) tab, then "Synthèse" (summary).',
-				'Select the "date de début" (start date) and "date de fin" (end date).',
+				'Choose the "date de début" (start date) and "date de fin" (end date).',
 				'Select OFX as the "format de fichier" (file format).',
 				'Click "Valider" (confirm) to download.',
 			],
@@ -318,7 +318,7 @@ export const BANK_LIST: readonly Bank[] = [
 			website: [
 				'Log in to GLS Onlinebanking.',
 				'Click "Banking&Verträge" (banking and contracts), then "Start".',
-				'Select the account and open "Umsätze" (transactions).',
+				'Choose the account and open "Umsätze" (transactions).',
 				'Click the arrow icon ("Pfeil").',
 				'Choose the file type and the period, up to 24 months back. A TAN may be needed for more than 90 days.',
 			],
@@ -397,7 +397,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			website: [
 				'Log in to online banking with your access data and BestSign.',
-				'Select the account in the "Finanzübersicht" (financial overview).',
+				'Choose the account in the "Finanzübersicht" (financial overview).',
 				'Click "Filtern" (filter), set "Von" and "Bis" (from and to), then click "Anwenden" (apply).',
 				'Download the filtered transactions as CSV.',
 			],
@@ -413,7 +413,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				"Log in to online banking in a browser (the app cannot export) and open the account's transaction overview.",
+				"Log in to online banking in a browser and open the account's transaction overview. The app can't export.",
 				'Click "PDF/CSV" above the list on the right, then "Umsätze exportieren" (export transactions). Optionally tick entries or set filters.',
 				'Choose "CSV" and click "Exportieren" (export).',
 			],
@@ -445,7 +445,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'On the N26 website (the app offers only PDF statements), go to the Home tab, select the account or Space and open "Downloads".',
+				'On the N26 website, go to the Home tab, choose the account or Space and open "Downloads". The app offers only PDF statements.',
 				'Under "Account Activity", enter the start and end dates.',
 				'Choose "CSV", then click "Download".',
 			],
@@ -535,9 +535,9 @@ export const BANK_LIST: readonly Bank[] = [
 			website: [
 				'On the UniCredit website, click "Accesso area clienti" (customer area login).',
 				'Enter your enrolment code and PIN, and approve in the app if asked.',
-				'Click "I miei conti" (my accounts) in the left sidebar and select the account.',
+				'Click "I miei conti" (my accounts) in the left sidebar and choose the account.',
 				'Click "Scarica" (download) beside the latest movements.',
-				'Choose "EXPORT CSV". The app cannot export the list.',
+				'Choose "EXPORT CSV". The app can\'t export the list.',
 			],
 			file: 'CSV',
 		},
@@ -553,7 +553,7 @@ export const BANK_LIST: readonly Bank[] = [
 			website: [
 				"Log in to Fineco on the web and open your current account's movements.",
 				'Use the filter to choose the period, up to 4 years back.',
-				"Download the movements as a file. Fineco's help does not describe the download.",
+				'Download the movements as a file. The name of the button may differ.',
 			],
 			file: 'CSV or Excel (.xlsx)',
 		},
@@ -568,7 +568,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			website: [
 				'Log in to online banking and open the account movements.',
-				"Choose the period and download the movements as a file. The bank's help does not describe the download.",
+				'Choose the period and download the movements as a file. The name of the button may differ.',
 			],
 			file: 'CSV',
 		},
@@ -584,7 +584,7 @@ export const BANK_LIST: readonly Bank[] = [
 			unstated: [
 				"Banca Popolare di Sondrio's online services moved to BPER's digital services in April 2026: log in there.",
 				'Open the account movements and choose the period.',
-				"Download the movements as a file. Neither bank's help describes the download.",
+				'Download the movements as a file. The name of the button may differ.',
 			],
 			file: 'CSV',
 		},
@@ -615,7 +615,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			website: [
 				"Log in to ING online banking on the web and open the account's transactions.",
-				"Choose the period and download the transactions as CSV. ING's help does not describe the download.",
+				'Choose the period and download the transactions as CSV. The name of the button may differ.',
 			],
 			file: 'CSV',
 		},
@@ -630,7 +630,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			unstated: [
 				"Log in to the Oberbank customer portal and open the account's transactions.",
-				"Export them as CSV. Oberbank's help describes the export for business customers only.",
+				'Export them as CSV. The name of the button may differ.',
 			],
 			file: 'CSV',
 		},
@@ -647,7 +647,7 @@ export const BANK_LIST: readonly Bank[] = [
 				'In easy eBanking, go to "Finanzübersicht" (financial overview).',
 				'Open "Umsatzanzeige" (transaction view) and search or filter the period.',
 				'Export as CSV. The file holds every transaction the search finds, not only those on screen.',
-				"You can also import an easybank credit card's CSV file; easybank's help does not describe its download.",
+				"You can also import an easybank credit card's CSV file.",
 			],
 			file: 'CSV',
 		},
@@ -664,7 +664,7 @@ export const BANK_LIST: readonly Bank[] = [
 				'In KBC Touch, go to "Betalen" (payments), then "Zoeken en Rapporten" (search and reports).',
 				"Search the account's transactions for the period you want.",
 				'Click "Downloaden" (download) and choose CSV, not PDF.',
-				"You can also import a KBC credit card's CSV file; KBC's pages do not describe its download.",
+				"You can also import a KBC credit card's CSV file.",
 			],
 			file: 'CSV',
 		},
@@ -695,7 +695,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			website: [
 				"Log in to ING Home'Bank on a computer and open the account's transactions.",
-				"Choose the period and download the transactions as CSV. ING Belgium's help does not describe the download.",
+				'Choose the period and download the transactions as CSV. The name of the button may differ.',
 			],
 			file: 'CSV',
 		},
@@ -710,7 +710,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			website: [
 				"Log in to BNP Paribas Fortis online banking on a computer and open the account's transactions.",
-				"Download the transactions as CSV. BNP Paribas Fortis's help describes downloads for business customers only.",
+				'Download the transactions as CSV. The name of the button may differ.',
 			],
 			file: 'CSV',
 		},
@@ -756,7 +756,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Log in to the netbank ("nätbanken") on the web; the app cannot export.',
+				'Log in to the netbank ("nätbanken") on the web. The app can\'t export.',
 				'Open the account and choose the period ("datumperiod").',
 				'Click "CSV (Excel)".',
 			],
@@ -773,7 +773,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			website: [
 				"In Handelsbanken's internet bank on a computer, open the account's transactions and choose the period.",
-				"Export them as Excel (.xlsx). Handelsbanken's help does not describe the export.",
+				'Export them as Excel (.xlsx). The name of the button may differ.',
 			],
 			file: 'Excel (.xlsx)',
 		},
@@ -819,7 +819,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			website: [
 				'Enter "Acceso clientes" (customer login) with your ID document and access key.',
-				'Select the account.',
+				'Choose the account.',
 				'Filter with the magnifier ("lupa") for the period you want, up to two years back.',
 				'Click the vertical-arrow icon and download as Excel.',
 			],
@@ -885,7 +885,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			unstated: [
 				"In iPKO, open the account's transaction history and choose the period, up to 12 months.",
-				"Download it as CSV. PKO's pages for private customers do not describe the download.",
+				'Download it as CSV. The name of the button may differ.',
 			],
 			file: 'CSV',
 		},
@@ -900,7 +900,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			website: [
 				"In Santander internet banking, open the account's transactions.",
-				"Export them as CSV, up to three months at a time. Santander's pages do not describe the export.",
+				'Export them as CSV, up to three months at a time. The name of the button may differ.',
 			],
 			file: 'CSV',
 		},
@@ -914,9 +914,9 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Open "365 online" on the web (the mobile apps cannot export) and choose the account.',
+				'Open "365 online" on the web and choose the account. The mobile apps can\'t export.',
 				'Click "Export your transaction history", up to 12 months back.',
-				'Complete the on-screen prompts. Credit card transactions cannot be exported.',
+				"Complete the on-screen prompts. Credit card transactions can't be exported.",
 			],
 			file: 'CSV',
 		},

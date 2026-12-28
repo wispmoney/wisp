@@ -85,8 +85,9 @@ const SECTIONS: DocumentSection[] = [
             You see them in <InlineLink to='/settings/security'>Security</InlineLink>.
           </li>
           <li>
-            Your access tokens and alerts: each token&apos;s name, dates and first characters, with
-            the token itself as a one-way hash, and the address your browser gives for alerts.
+            Your access tokens and notifications: each token&apos;s name, dates and first
+            characters, with the token itself as a one-way hash, and the address your browser gives
+            for notifications.
           </li>
           <li>
             Your import reminders: for each imported account you turn one on for, its day of the
@@ -125,7 +126,7 @@ const SECTIONS: DocumentSection[] = [
     ),
   },
   {
-    title: 'What goes to the AI provider',
+    title: 'What goes to the AI service',
     body: (
       <>
         <p>
@@ -222,12 +223,12 @@ const SECTIONS: DocumentSection[] = [
         </ul>
         <p>
           Accounts with bank sync connect to their bank through Enable Banking, Finland. Your bank
-          receives your IP address and browser when you refresh by hand.
+          receives your IP address and browser when you refresh a bank yourself.
         </p>
         <p>
-          Alerts go through your browser&apos;s push service as encrypted messages that name no bank
-          or amount. To find a merchant&apos;s logo, Wisp sends only the merchant&apos;s web address
-          to logo services and to the merchant&apos;s own website.
+          Notifications go through your browser&apos;s push service as encrypted messages that name
+          no bank or amount. To find a merchant&apos;s logo, Wisp sends only the merchant&apos;s web
+          address to logo services and to the merchant&apos;s own website.
         </p>
         <p>
           Web searches for merchant names go to Brave Software in the United States, from
@@ -266,8 +267,8 @@ const SECTIONS: DocumentSection[] = [
             Logging out clears it.
           </li>
           <li>
-            Your browser remembers display choices for this device: the theme, the logo style, the
-            Home layout, alerts and whether you closed the install card.
+            Your browser remembers choices for this device: the theme, vibration, notifications and
+            whether you closed the install card.
           </li>
           <li>The app&apos;s own files are saved so it opens fast. They hold no data of yours.</li>
         </ul>

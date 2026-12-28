@@ -481,7 +481,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
     const created = (await (await createdResponse).json()) as CreatedPersonalAccessToken;
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
     await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
-    await expect(failureIn(dialog)).toHaveText("Couldn't copy. Select it and copy it by hand.");
+    await expect(failureIn(dialog)).toHaveText("Couldn't copy. Select it and copy it yourself.");
     expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
     await dialog.getByRole('button', {name: 'Done', exact: true}).click();
@@ -521,7 +521,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await password.fill('not-the-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  await expect(failureIn(dialog)).toHaveText('Too many requests. Try again later.');
+  await expect(failureIn(dialog)).toHaveText('Too many requests. Try again in a moment.');
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
   fail = null;
   const refusal = page.waitForResponse(

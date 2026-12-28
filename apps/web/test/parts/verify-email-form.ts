@@ -3,9 +3,9 @@ import type {Page} from '@playwright/test';
 import {RESEND} from '../utils/access-pages';
 
 export function verifyEmailForm(page: Page) {
-  const code = page.getByRole('textbox', {name: '6-digit verification code'});
+  const code = page.getByRole('textbox', {name: '6-digit code'});
   const password = page.getByRole('textbox', {name: 'Password', exact: true});
-  const verify = page.getByRole('button', {name: 'Verify email'});
+  const verify = page.getByRole('button', {name: 'Confirm email'});
   return {
     heading: page.getByRole('heading', {name: 'Check your email', level: 1}),
     confirming: page.getByRole('heading', {name: 'Confirming your email', level: 1}),

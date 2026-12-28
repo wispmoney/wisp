@@ -654,7 +654,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await changes.choose('Valuta', 'Value date');
     await context.setOffline(true);
     await changes.show.click();
-    await expect(changes.problem).toHaveText("Can't reach Wisp. Try again later.");
+    await expect(changes.problem).toHaveText("Can't reach Wisp. Try again in a moment.");
     await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Value date');
     expect(corrections).toHaveLength(0);
     await context.setOffline(false);
@@ -663,7 +663,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await check.chooseBank('ING');
     await context.setOffline(true);
     await check.confirm.click();
-    await expect(check.failure).toHaveText("Can't reach Wisp. Try again later.");
+    await expect(check.failure).toHaveText("Can't reach Wisp. Try again in a moment.");
     await expect(check.bank).toHaveText('ING');
     expect(api.confirms).toHaveLength(0);
     await context.setOffline(false);

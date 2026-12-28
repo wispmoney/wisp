@@ -380,13 +380,13 @@ test.describe('Account Settings: Email change', () => {
       {
         name: 'invalid email format',
         email: () => 'not-an-email',
-        error: 'Please enter a valid email address.',
+        error: 'Enter an email address, such as user@example.com.',
       },
       {
         name: 'the current password is missing',
         email: () => 'missing-password@example.com',
         password: () => '',
-        error: 'Please enter your current password.',
+        error: 'Enter your current password.',
       },
     ]) {
       test(`should show an inline error when ${name}`, async ({page, freshAccount}) => {

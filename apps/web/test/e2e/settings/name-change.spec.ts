@@ -161,13 +161,13 @@ test.describe('Account Settings: Name change', () => {
 
   test('should show error for empty name', async ({page}) => {
     await profileSettings(page).rename('');
-    await expect(page.getByText('Please enter your name.')).toBeVisible();
+    await expect(page.getByText('Enter your name.')).toBeVisible();
     await expect(nameForm(page)).toBeVisible();
   });
 
   test('should show error for whitespace-only name', async ({page}) => {
     await profileSettings(page).rename('   ');
-    await expect(page.getByText('Please enter your name.')).toBeVisible();
+    await expect(page.getByText('Enter your name.')).toBeVisible();
     await expect(profileSettings(page).nameInput).toBeFocused();
   });
 

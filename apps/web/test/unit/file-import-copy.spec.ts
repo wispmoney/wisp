@@ -68,8 +68,8 @@ test('a refusal names its file, says what became of every file and what is still
     text: 'One import can hold 20 files. Import them in smaller batches. Nothing was imported.',
   });
   expect(said({code: 'too_many_files', file: 1}, ['statements.zip'])).toMatchObject({
-    title: 'This archive holds too many statements',
-    text: 'One archive can hold 500 statements. Split it into smaller archives. Nothing was imported.',
+    title: 'This zip file holds too many statements',
+    text: 'One zip file can hold 500 statements. Split it into smaller ones. Nothing was imported.',
   });
 });
 
@@ -106,7 +106,7 @@ test('a table in no layout Wisp knows is offered to have its columns worked out,
     {mapFile: 2},
   );
   expect(said({code: 'layout_unknown', file: 1}, ['export.csv'], on)).toMatchObject({
-    title: "This file's layout isn't known yet",
+    title: 'This file is new to Wisp',
     text: `Wisp can still work out the columns. ${sends} Nothing was imported.`,
   });
   expect(

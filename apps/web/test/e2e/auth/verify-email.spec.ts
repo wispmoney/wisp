@@ -623,16 +623,16 @@ test.describe('Email Verification', () => {
             await expect(verifyEmailForm(page).password).toBeVisible();
           });
         } else {
-          test(`should redirect to Login with "Invalid verification link" for ${name}`, async ({
+          test(`should redirect to Login with "This link doesn't work or has expired" for ${name}`, async ({
             page,
           }) => {
             await page.goto(verifyEmailUrl(params));
             await expect(page).toHaveURL('/login');
             await expect(loginForm(page).email).toBeVisible();
-            await expect(page.getByText('Invalid verification link')).toBeVisible();
-            expect(await countAfterToasts(page, page.getByText('Invalid verification link'))).toBe(
-              1,
-            );
+            await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
+            expect(
+              await countAfterToasts(page, page.getByText("This link doesn't work or has expired")),
+            ).toBe(1);
           });
         }
       }

@@ -27,9 +27,22 @@ test('a template names each problem with its file', () => {
   assert.deepEqual(checkFiles([target]), [
     `${target}: Use straight quotes and apostrophes in UI text.`,
     `${target}: Use "…" (one character) instead of "...".`,
-    `${target}: Retry copy says "Try again", without "Please".`,
+    `${target}: Say it without "Please": "Try again.", "Enter your password." (docs/wording.md).`,
     `${target}: "sign in": the UI calls this "log in or log out" (docs/wording.md).`,
   ]);
+});
+
+test('a rejected wording names the one to use', () => {
+  const found = (text) => checkFiles([file(`<p>${text}</p>`)]).map((problem) => problem.replace(/^.*?: /, ''));
+  assert.deepEqual(found('Please enter your password.'), [
+    'Say it without "Please": "Try again.", "Enter your password." (docs/wording.md).',
+  ]);
+  for (const [rejected, agreed] of [
+    ['Try again later', 'Try again in a moment'],
+    ['overdue', 'late'],
+    ['AI provider', 'AI service'],
+  ])
+    assert.deepEqual(found(`${rejected}.`), [`"${rejected}": the UI calls this "${agreed}" (docs/wording.md).`]);
 });
 
 test('a template may name Wisp as the app, but not as the one that failed', () => {
@@ -79,6 +92,6 @@ test('in a contracts source, an error wording breaks the rule', () => {
   );
   assert.deepEqual(
     problems.map(({line, message}) => ({line, message})),
-    [{line: 4, message: 'Retry copy says "Try again", without "Please".'}],
+    [{line: 4, message: 'Say it without "Please": "Try again.", "Enter your password." (docs/wording.md).'}],
   );
 });

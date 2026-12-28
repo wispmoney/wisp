@@ -180,7 +180,7 @@ test('a copied text says so for a moment; a browser that refuses gets a line to 
     Clipboard.prototype.writeText = () => Promise.reject(new Error('refused'));
   });
   await recordAlerts(page);
-  const refused = "Couldn't copy. Select it and copy it by hand.";
+  const refused = "Couldn't copy. Select it and copy it yourself.";
   await part.getByRole('button', {name: 'Copy token'}).click();
   await expect(part.getByRole('alert')).toHaveText(refused);
   await part.getByRole('button', {name: 'Copy token'}).click();
@@ -240,14 +240,14 @@ for (const [name, viewport, standsAt] of [
       await pickDay();
       await expect(reminder).toHaveAccessibleName('Reminder 1 day before');
       await expect(reminder).toHaveAccessibleDescription(
-        "Couldn't confirm it. Check if it worked.",
+        "Couldn't confirm it. Check it before you try again.",
       );
       await expect(reminder).toBeFocused();
       await still();
       await pickDay();
       await expect(reminder).toHaveAccessibleName('Reminder 3 days before');
       await expect(reminder).not.toHaveAccessibleDescription(/Couldn't/);
-      expect(await alerts(page)).toEqual(["Couldn't confirm it. Check if it worked."]);
+      expect(await alerts(page)).toEqual(["Couldn't confirm it. Check it before you try again."]);
     });
 
     test('a field and a button that fail in an open sheet say it in place, once, and work on the next try', async ({
@@ -259,7 +259,7 @@ for (const [name, viewport, standsAt] of [
       await field.fill('Holiday account');
       await save.click();
       await expect(save).toHaveAttribute('aria-disabled', 'true');
-      await expect(field).toHaveAccessibleDescription("Can't reach Wisp. Try again later.");
+      await expect(field).toHaveAccessibleDescription("Can't reach Wisp. Try again in a moment.");
       await expect(field).toHaveValue('Holiday account');
       await expect(save).toHaveAccessibleName('Try again');
       await expect(save).toBeFocused();
@@ -292,7 +292,7 @@ for (const [name, viewport, standsAt] of [
       await still();
 
       expect(await alerts(page)).toEqual([
-        "Can't reach Wisp. Try again later.",
+        "Can't reach Wisp. Try again in a moment.",
         "Couldn't save the place. Try again.",
         'Too many requests. Wait 45 seconds.',
       ]);
@@ -309,7 +309,7 @@ for (const [name, viewport, standsAt] of [
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
       await expect(toasts(page)).toHaveText(
-        "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
+        "Couldn't confirm the change was saved. Check it before you try again.",
       );
       await sample(page, 'fails-open').click();
       await sample(page, 'fails-button').click();

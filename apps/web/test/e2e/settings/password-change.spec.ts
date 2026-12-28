@@ -84,19 +84,19 @@ test.describe('Account Settings: Password change', () => {
         name: 'empty current password',
         current: '',
         next: 'newSecurePassword123',
-        error: 'Please enter your current password.',
+        error: 'Enter your current password.',
       },
       {
         name: 'empty new password',
         current: null,
         next: '',
-        error: 'Please enter your new password.',
+        error: 'Enter your new password.',
       },
       {
         name: 'new password being too short',
         current: null,
         next: '123',
-        error: 'Too short. Must be at least 8 characters.',
+        error: 'Use at least 8 characters.',
       },
     ] as const) {
       test(`should show error for ${name}`, async ({page, freshAccount}) => {

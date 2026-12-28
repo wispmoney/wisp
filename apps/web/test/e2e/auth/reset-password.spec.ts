@@ -222,7 +222,7 @@ test.describe('Password Reset', () => {
       await expect(page.getByText('Required')).toBeVisible();
 
       await resetPassword(page).setNewPassword('123');
-      await expect(page.getByText('Too short. Must be at least 8 characters.')).toBeVisible();
+      await expect(page.getByText('Use at least 8 characters.')).toBeVisible();
     });
   });
 

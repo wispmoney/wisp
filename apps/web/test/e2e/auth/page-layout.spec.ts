@@ -287,7 +287,7 @@ test.describe('Pages for people who are not logged in', () => {
       const signUp = signupForm(page);
       const signUpAtRest = await formPlaces(page);
       await signUp.signUp({email: EMAIL, password: '123'});
-      await expect(page.getByText('Too short. Must be at least 8 characters.')).toBeVisible();
+      await expect(page.getByText('Use at least 8 characters.')).toBeVisible();
       expect(layoutShifts(signUpAtRest, await formPlaces(page))).toEqual([]);
       await signUp.signUp({email: 'someone@yopmail.com'});
       await expect(page.getByText("That's a disposable address.")).toBeVisible();
@@ -313,9 +313,9 @@ test.describe('Pages for people who are not logged in', () => {
     const {email, password, submit} = loginForm(page);
     const [, , , atRest] = await formPlaces(page);
     await loginForm(page).submitWith(EMAIL, '123');
-    const problem = page.getByRole('alert').filter({hasText: 'Too short.'});
+    const problem = page.getByRole('alert').filter({hasText: 'Use at least 8 characters.'});
     await expect(problem).toBeVisible();
-    await expect(password).toHaveAccessibleDescription('Too short. Must be at least 8 characters.');
+    await expect(password).toHaveAccessibleDescription('Use at least 8 characters.');
     await expectLoaded(page);
     expect((await boxOf(problem)).y).toBeGreaterThan((await boxOf(password)).y);
     expect((await boxOf(submit)).y).toBeGreaterThan(atRest.top);
@@ -346,7 +346,7 @@ test.describe('Pages for people who are not logged in', () => {
     const {email, password, submit} = form;
     const atRest = await formPlaces(page);
     await form.signUp({email: 'someone@yopmail.com', password: '123'});
-    const short = page.getByText('Too short. Must be at least 8 characters.');
+    const short = page.getByText('Use at least 8 characters.');
     await expect(short).toBeVisible();
     const tooShort = await formPlaces(page);
     expect(tooShort[2].top).toBeGreaterThan(atRest[2].top);
