@@ -1,5 +1,3 @@
-import {format, parseISO} from 'date-fns';
-
 import {monthsAfter} from '@/features/banking/utils/owner-months';
 import {
   type Calendar,
@@ -10,6 +8,7 @@ import {
 } from '@/features/banking/utils/shown-period';
 import {datedRangeLabel, daysAfter} from '@/utils/day-labels';
 import {HISTORY_YEARS} from '@/utils/history';
+import {formatMonth} from '@/utils/month';
 
 import type {CategorySearch} from '../types/trends-search';
 
@@ -21,7 +20,7 @@ export type CategoryPeriod = {
   opened: ShownPeriod | undefined;
 };
 
-export type PeriodChoice = {
+type PeriodChoice = {
   key: string;
   label: string;
   search: Pick<CategorySearch, 'span' | 'interval' | 'period' | 'to'>;
@@ -34,11 +33,11 @@ const SPANS = [
   {key: '6m', label: '6 months'},
   {key: '12m', label: '12 months'},
 ] as const;
-const LONG_SPANS: Record<string, string> = {
+const LONG_SPANS = {
   '6m': 'the last 6 months',
   '12m': 'the last 12 months',
   all: 'any month',
-};
+} as const;
 
 const NOT_A_SPAN = {span: undefined};
 const NOT_A_PERIOD = {interval: undefined, period: undefined, to: undefined};
@@ -113,6 +112,6 @@ export function datesShown(
 ) {
   if (!startsMonth(from) || !startsMonth(daysAfter(end, 1)))
     return opened?.name ?? datedRangeLabel(from, through, today);
-  const [first, last] = [from, through].map((day) => format(parseISO(day), 'MMMM yyyy'));
+  const [first, last] = [formatMonth(from.slice(0, 7)), formatMonth(through.slice(0, 7))];
   return first === last ? first : `${first} – ${last}`;
 }
