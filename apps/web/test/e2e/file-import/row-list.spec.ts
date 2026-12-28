@@ -276,7 +276,7 @@ test('the transactions of an import load as they are scrolled, after a refused p
   await expect(rows).toHaveCount(50);
   await wheelIntoView(page, rows.nth(49));
   const tryAgain = files.sheet.getByRole('button', {name: 'Try again'});
-  await expect(tryAgain).toBeVisible();
+  await expect(files.alert).toContainText("Couldn't load more transactions.");
   later.failing = false;
   await tryAgain.click();
   await expect(rows).toHaveCount(60);
