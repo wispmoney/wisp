@@ -9,7 +9,8 @@ import {NoteSign, RowSigns, SignedTitle} from '@/features/banking/components/row
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {type Signed, hasSigns} from '@/features/banking/utils/spoken-signs';
 
-import {Chapter, LONG_NAME, Specimen, Specimens, inTurn} from './parts';
+import {inTurn} from './in-turn';
+import {Chapter, LONG_NAME, Specimen, Specimens} from './parts';
 
 const BASKET = <Mark icon={<ShoppingBasket />} />;
 const CELLS: [ReactNode, ReactNode] = [<span key='category'>Groceries</span>, null];

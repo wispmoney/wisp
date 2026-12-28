@@ -14,7 +14,8 @@ import {formatEstimate, signed} from '@/features/banking/utils/recurring-format'
 import {amountTexts} from '@/features/upcoming/utils/amount-texts';
 import {formatMoney} from '@/utils/money';
 
-import {Chapter, ForcedWithin, Specimen, inTurn} from './parts';
+import {inTurn} from './in-turn';
+import {Chapter, ForcedWithin, Specimen} from './parts';
 import {type SampleLogo, sampleLogoUrl} from './sample-logos';
 
 const ICONS = [Zap, House, Tv, Dumbbell, ShoppingBasket] as const;
