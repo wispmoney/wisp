@@ -3144,6 +3144,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'link-inline-press', ...paint('backgroundColor', TINT)},
     {sample: 'row-link-long', both: {height: 143.03}, wide: {height: 102.36}},
     {sample: 'row-ruled-loading', both: {height: 67.81}},
+    {sample: 'row-ruled-line', both: {height: 67.81}},
+    {sample: 'row-ruled-line-failed', both: {height: 67.81}},
     {sample: 'row-list', both: {height: 283.23}, wide: {height: 118.48}},
     {sample: 'row-list-single', both: {height: 155.23}, wide: {height: 102}},
   ],

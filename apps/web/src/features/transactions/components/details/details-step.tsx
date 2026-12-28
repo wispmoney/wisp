@@ -1,16 +1,18 @@
 import {useQuery} from '@tanstack/react-query';
 import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts';
 import {Clock, FileQuestion} from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {type ReactNode, useEffect, useState} from 'react';
 
 import {InlineAction} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
 import {Fold} from '@/components/core/fold';
+import {HoldRoom} from '@/components/core/hold-room';
 import {IDENTITY_MARK, Identity, MarkRoom} from '@/components/core/identity';
+import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
-import {Row, RowLink, RuledRowBones} from '@/components/core/row';
+import {Row, RowLine, RowLink, RuledRowBones} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
@@ -310,6 +312,18 @@ function RuledFailure({title, failure}: {title: string; failure: Failure}) {
 
 export type SeriesInView = {key: string; onBack: () => void};
 
+const RECURRING_TITLE = 'Recurring payment';
+const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
+  formatBankTransactionDate(`2026-${String(month + 1).padStart(2, '0')}-28`),
+);
+const LONGEST_RHYTHMS = EVERY_MONTH.map((date) => `Every 4 weeks · Next expected ${date}`);
+
+const rhythmDetail = (rhythm: ReactNode) => (
+  <HoldRoom as='text' room={LONGEST_RHYTHMS}>
+    {rhythm}
+  </HoldRoom>
+);
+
 function RecurringRow({
   transaction,
   inView,
@@ -317,31 +331,55 @@ function RecurringRow({
   transaction: BankTransaction;
   inView: SeriesInView | undefined;
 }) {
-  const read = useGetBankTransactionRecurring(transaction.id, useLocalDate());
-  const failure = useHeldFailure(read);
-  const {data: series} = read;
-  if (transaction.recurring && failure)
-    return <RuledFailure title="Couldn't load this recurring payment" failure={failure} />;
-  if (!series) return transaction.recurring && read.isPending ? <RuledRowBones /> : null;
+  const asOf = useLocalDate();
+  const reading = useGetBankTransactionRecurring(transaction, asOf);
+  const failure = useHeldFailure(reading);
+  const {data: series} = reading;
+  if (series)
+    return (
+      <RowLink
+        look='ruled'
+        to='/upcoming'
+        search={{series: series.key}}
+        onClick={(event) => {
+          if (inView?.key !== series.key || opensNewTab(event)) return;
+          event.preventDefault();
+          inView.onBack();
+        }}
+        data-testid='recurring-series'
+        title={RECURRING_TITLE}
+        detail={rhythmDetail(
+          [
+            RECURRING_CADENCE_LABELS[series.cadence],
+            series.status === 'ENDED'
+              ? 'Ended'
+              : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`,
+          ].join(' · '),
+        )}
+      />
+    );
+  if (series === null || !transaction.recurring) return null;
+  const room = rhythmDetail(<WordBone words='Monthly · Next expected 28 Sep 2026' />);
+  if (failure)
+    return (
+      <RowLine
+        look='ruled'
+        title={RECURRING_TITLE}
+        detail={room}
+        over={
+          <FailedLoad
+            size='line'
+            isInRow
+            title="Couldn't load this recurring payment"
+            failure={failure}
+          />
+        }
+      />
+    );
   return (
-    <RowLink
-      look='ruled'
-      to='/upcoming'
-      search={{series: series.key}}
-      onClick={(event) => {
-        if (inView?.key !== series.key || opensNewTab(event)) return;
-        event.preventDefault();
-        inView.onBack();
-      }}
-      data-testid='recurring-series'
-      title='Recurring payment'
-      detail={[
-        RECURRING_CADENCE_LABELS[series.cadence],
-        series.status === 'ENDED'
-          ? 'Ended'
-          : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`,
-      ].join(' · ')}
-    />
+    <div role='status' aria-label='Loading recurring payment'>
+      <RowLine look='ruled' title={RECURRING_TITLE} detail={room} />
+    </div>
   );
 }
 

@@ -23,7 +23,7 @@ import {
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
-import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {centsMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -39,7 +39,7 @@ type PaymentsAroundProps = {
 
 export function PaymentsAround({transaction, onOpen}: PaymentsAroundProps) {
   const {date, merchantGroupId} = transaction;
-  const read = useGetBankTransactionRecurring(transaction.id, useLocalDate());
+  const read = useGetBankTransactionRecurring(transaction, useLocalDate());
   const failure = useHeldFailure(read);
   const {data: series} = read;
   if (date === null) return null;
@@ -51,12 +51,10 @@ export function PaymentsAround({transaction, onOpen}: PaymentsAroundProps) {
         onOpen={onOpen}
       />
     );
-  if (transaction.recurring && (failure || read.isPending))
+  if (transaction.recurring && read.isPending && !failure)
     return (
       <PropertyGroup title={TITLE}>
-        <HoldRoom room={ROOM}>
-          {failure ? <AroundFailure failure={failure} /> : <PaymentBones />}
-        </HoldRoom>
+        <PaymentBones />
       </PropertyGroup>
     );
   if (!merchantGroupId) return null;
@@ -73,10 +71,6 @@ const PaymentBones = () => (
   <div role='status' aria-label='Loading payments'>
     <RowBones count={SHOWN} />
   </div>
-);
-
-const AroundFailure = ({failure}: {failure: Failure}) => (
-  <FailedLoad titleAs='h3' title="Couldn't load the payments around this one" failure={failure} />
 );
 
 function Nearby({
@@ -107,7 +101,14 @@ function Nearby({
     if (id !== transaction.id) onOpen(id);
   };
   const content = () => {
-    if (failure) return <AroundFailure failure={failure} />;
+    if (failure)
+      return (
+        <FailedLoad
+          titleAs='h3'
+          title="Couldn't load the payments around this one"
+          failure={failure}
+        />
+      );
     if (!nearby || isCounting) return <PaymentBones />;
     if (total === 1)
       return (
