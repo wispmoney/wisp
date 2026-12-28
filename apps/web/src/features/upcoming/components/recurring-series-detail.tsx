@@ -6,11 +6,11 @@ import {LoadingBars} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
-import {FormMessage} from '@/components/core/form-message';
 import {GivesWay} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Identity} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
+import {OpenMessage} from '@/components/core/open-message';
 import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/property-row';
 import {RowBones} from '@/components/core/row-bones';
 import {Switch} from '@/components/core/switch';
@@ -217,17 +217,15 @@ function PaidSinceCancelling({
 }) {
   return (
     <div data-paid-since='' className='pb-3'>
-      <FormMessage
-        message={{
-          kind: 'warning',
-          title: 'Money was still taken',
-          text: (
-            <GivesWay failure={updates.failures.answer.inPlace} announced={false}>
-              {paidSinceSentence(series, asOf)}
-            </GivesWay>
-          ),
-          action: <CancelledAnswers series={series} updates={updates} />,
-        }}
+      <OpenMessage
+        kind='warning'
+        title='Money was still taken'
+        detail={
+          <GivesWay failure={updates.failures.answer.inPlace}>
+            {paidSinceSentence(series, asOf)}
+          </GivesWay>
+        }
+        action={<CancelledAnswers series={series} updates={updates} />}
       />
     </div>
   );

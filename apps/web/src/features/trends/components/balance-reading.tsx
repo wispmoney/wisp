@@ -25,9 +25,11 @@ const FAILED = "Couldn't load your balance";
 const TABLES = {day: 'Day by day', week: 'Week by week', month: 'Month by month'} as const;
 
 export function BalanceReading(figures: ReadingProps) {
-  const {today, period, choice, round, fallbackCurrency, pickedDay, isRoomKnown} = figures;
+  const {today, period, choice, round, fallbackCurrency, pickedDay} = figures;
+  const {isRoomKnown, isPeriodKnown} = figures;
   const interval = balanceInterval(period);
-  const {data: known, read} = useBalance(today, choice, interval);
+  const {data: answer, read} = useBalance(today, choice, interval);
+  const known = isPeriodKnown ? answer : undefined;
   const latest = known?.latest;
   const lastDay = period.end < today ? period.end : today;
   const against = balanceAgainstOf(figures, latest?.date ?? lastDay);

@@ -11,7 +11,6 @@ import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
-import {newAccountNote} from '../utils/scope-notes';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
   type SpendingDays,
@@ -23,8 +22,9 @@ import {
   spendingDays,
 } from '../utils/spending-days';
 import {type Uncompared, uncomparedIn} from '../utils/uncompared';
+import {NewAccounts} from './new-accounts';
 
-export type NewAccounts = ReportScope['newAccounts'];
+export type AccountStarts = ReportScope['newAccounts'];
 type Names = (id: string) => string;
 
 export const DELTA =
@@ -33,7 +33,7 @@ export const DELTA =
 type DeltaRoomProps = {
   today: string;
   room: ScopedSpendingPace[];
-  startedAccounts: NewAccounts;
+  startedAccounts: AccountStarts;
   currency: string;
   names: Names;
   against: Against;
@@ -133,7 +133,7 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
   );
 }
 
-const distinct = (accounts: NewAccounts) => [
+const distinct = (accounts: AccountStarts) => [
   ...new Map(accounts.map((account) => [account.bankAccountId, account])).values(),
 ];
 
@@ -165,7 +165,7 @@ export function Comparison({
   moreIsGood = false,
   joins,
 }: Compared & {
-  newAccounts: NewAccounts;
+  newAccounts: AccountStarts;
   currency: string | null;
   names: Names;
   against: Against;
@@ -179,7 +179,7 @@ export function Comparison({
     uncompared === 'waiting' || uncompared === 'failed' || uncompared === 'only-the-total';
   const joined = !isUnsettled && newAccounts.length > 0 && (
     <span className='basis-full'>
-      {newAccounts.map((account) => newAccountNote(account, names)).join('. ')}
+      <NewAccounts accounts={newAccounts} names={names} />
     </span>
   );
   const isCompared = !uncompared && compared !== null && through !== null && currency !== null;
