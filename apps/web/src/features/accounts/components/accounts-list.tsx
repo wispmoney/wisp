@@ -39,6 +39,7 @@ import {
   isFileConnection,
   isReauthorizationRequired,
 } from '@/features/banking/utils/bank-sync-status';
+import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -109,6 +110,7 @@ export function AccountsList({
   isPending,
   waitsForMessage,
   recalculating,
+  isFailureNamed,
   isError,
   error,
   onRetry,
@@ -128,6 +130,7 @@ export function AccountsList({
   isPending: boolean;
   waitsForMessage: boolean;
   recalculating: boolean;
+  isFailureNamed: boolean;
   isError: boolean;
   error: unknown;
   onRetry: () => unknown;
@@ -168,8 +171,9 @@ export function AccountsList({
 
   const {groups, total, hidden} = groupAccounts(connections, now, bankSync, {showHidden});
   const synced = connections.filter((connection) => !isFileConnection(connection));
-  const allEnded =
+  const asksToReconnect =
     bankSync &&
+    !(isFailureNamed && synced.every(failedFirstFetch)) &&
     synced.length > 0 &&
     synced.every(
       (connection) => isReauthorizationRequired(connection) || !isConnectedBank(connection),
@@ -186,7 +190,7 @@ export function AccountsList({
       onRange={onRange}
       figureRef={totalRef}
     >
-      {allEnded && (
+      {asksToReconnect && (
         <Alert className='mt-6' data-testid='accounts-reconnect-all'>
           <Clock aria-hidden='true' />
           <AlertTitle>

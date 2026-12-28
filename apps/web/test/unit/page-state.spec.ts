@@ -1,6 +1,7 @@
 import type {BankConnection} from '@wisp/contracts';
 import {describe, expect, test} from 'vitest';
 
+import {awaitsTransactions} from '../../src/features/banking/utils/first-fetch';
 import {
   type PageFacts,
   type PageState,
@@ -112,7 +113,53 @@ const CASES: [string, Partial<PageFacts>, PageState['is']][] = [
   ['banks failed, own data', {banks: undefined, banksFailure: failure}, 'data'],
 ];
 
+const BESIDE_OWN_DATA: [
+  string,
+  BankConnection[],
+  Record<'unread' | 'none' | 'some' | 'failed', string>,
+][] = [
+  ['a synced bank', [synced], {unread: 'data', none: 'data', some: 'data', failed: 'data'}],
+  ['a new bank', [queued], {unread: 'unread', none: 'firstFetch', some: 'data', failed: 'data'}],
+  [
+    'a failed bank',
+    [failed],
+    {unread: 'unread', none: 'bankFailed', some: 'data', failed: 'bankFailed'},
+  ],
+  [
+    'an expired bank',
+    [expired],
+    {unread: 'unread', none: 'bankFailed', some: 'data', failed: 'bankFailed'},
+  ],
+  [
+    'a failed bank beside a synced one',
+    [synced, failed],
+    {unread: 'unread', none: 'bankFailed', some: 'data', failed: 'bankFailed'},
+  ],
+  [
+    'a failed bank beside a new one',
+    [queued, failed],
+    {unread: 'unread', none: 'firstFetch', some: 'data', failed: 'data'},
+  ],
+];
+const OWN_DATA = {unread: undefined, none: false, some: true, failed: 'failed'} as const;
+
 describe('what a page shows, from what is read so far', () => {
+  test.each(BESIDE_OWN_DATA)('%s, whatever is read of the own data', (_name, banks, states) => {
+    const found = Object.entries(OWN_DATA).map(([read, hasData]) => [
+      read,
+      pageStateOf({...READ, banks, hasData}).is,
+    ]);
+    expect(Object.fromEntries(found)).toEqual(states);
+  });
+
+  test('transactions are only promised while a bank may still send them', () => {
+    expect(awaitsTransactions(undefined)).toBe(false);
+    expect(awaitsTransactions([synced])).toBe(true);
+    expect(awaitsTransactions([queued, failed])).toBe(true);
+    expect(awaitsTransactions([synced, failed])).toBe(false);
+    expect(awaitsTransactions([expired])).toBe(false);
+  });
+
   test.each(CASES)('%s', (_name, facts, state) => {
     expect(pageStateOf({...READ, ...facts}).is).toBe(state);
   });

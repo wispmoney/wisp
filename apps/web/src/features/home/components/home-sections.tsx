@@ -399,7 +399,8 @@ export function HomeSections({
           <KeptRoom
             key={key}
             isLoading={loaded[key] === undefined && !saysFailed(key)}
-            remembersAs={hasData && key === 'standsOut' ? 'standsOutSectionRoom' : undefined}
+            remembersAs={key === 'standsOut' ? 'standsOutSectionRoom' : undefined}
+            isRemembered={hasData}
             isKept={FOLLOWS_PERIOD.includes(key) || loaded[key] === undefined || saysFailed(key)}
           >
             {sectionOf(key)}

@@ -32,18 +32,21 @@ export function resetMoneyFigures(queryClient: ReturnType<typeof useQueryClient>
   return Promise.all(MONEY_QUERY_ROOTS.map((queryKey) => queryClient.resetQueries({queryKey})));
 }
 
-export function reportingCurrencyKnown({
-  isPending,
-  isFetched,
-  fetchStatus,
-}: Pick<ReturnType<typeof useReportingCurrency>, 'isPending' | 'isFetched' | 'fetchStatus'>) {
-  return !isPending || isFetched || fetchStatus === 'paused';
-}
+type CurrencyRead = Pick<
+  ReturnType<typeof useReportingCurrency>,
+  'isPending' | 'isFetched' | 'failureCount' | 'fetchStatus'
+>;
+
+const isSettled = ({isPending, isFetched, fetchStatus}: CurrencyRead) =>
+  !isPending || isFetched || fetchStatus === 'paused';
+
+export const reportingCurrencyKnown = (read: CurrencyRead) =>
+  isSettled(read) || read.failureCount > 0;
 
 export function useCurrencyAnswer() {
   const query = useReportingCurrency();
   const [wasKnown, setWasKnown] = useState(false);
-  const isCurrencyKnown = wasKnown || reportingCurrencyKnown(query) || query.failureCount > 0;
+  const isCurrencyKnown = wasKnown || reportingCurrencyKnown(query);
   if (isCurrencyKnown && !wasKnown) setWasKnown(true);
   return {settings: query.data, isCurrencyKnown};
 }
@@ -96,7 +99,7 @@ export const asksForCurrency = ({
 
 export function useKnownCurrency() {
   const settings = useReportingCurrency();
-  return reportingCurrencyKnown(settings) ? settings.data : 'loading';
+  return isSettled(settings) ? settings.data : 'loading';
 }
 
 export function figuresCurrencyAccepted(

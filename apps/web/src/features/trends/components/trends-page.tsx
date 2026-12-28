@@ -137,11 +137,7 @@ function TrendsReport({
                 <TrendsOutline look={outlineLookOf(state)} {...report} />
               ) : (
                 <div className={cn(!currency.isCurrencyKnown && 'only-bones')}>
-                  <PeriodReport
-                    {...report}
-                    categories={categories}
-                    isAwaited={state.is !== 'bankFailed'}
-                  />
+                  <PeriodReport {...report} categories={categories} />
                 </div>
               )}
             </div>

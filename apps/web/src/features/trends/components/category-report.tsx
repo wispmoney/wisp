@@ -16,6 +16,7 @@ import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {categoryDrill} from '@/features/banking/utils/drill-links';
+import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
 import {noData, noPaceData} from '@/features/banking/utils/no-data';
 import {type Calendar, shownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
@@ -30,7 +31,11 @@ import {useFocusOpener} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
 import {holdPageScroll} from '@/utils/page-scroller';
 
-import {useCategoryHistory, useCategoryMerchants} from '../api/report-reads';
+import {
+  type CategoryMerchantsRead,
+  useCategoryHistory,
+  useCategoryMerchants,
+} from '../api/report-reads';
 import {useUncountedInCategory} from '../api/use-category-transactions';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import type {CategorySearch} from '../types/trends-search';
@@ -38,7 +43,7 @@ import {categoryFigures} from '../utils/category-figures';
 import {categoryPeriod, datesShown, periodChoices} from '../utils/category-periods';
 import {merchantRow} from '../utils/merchant-row';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
-import {CategoryMerchants} from './category-merchants';
+import {CategoryMerchants, MoreMerchantsBone} from './category-merchants';
 import {CategorySpending, LoadingCategorySpending} from './category-spending';
 import {
   CategoryTransactions,
@@ -79,6 +84,7 @@ export function CategoryReport({
   const reporting = useReportingCurrency();
   const accepted = useFiguresAccepted();
   const connections = useGetAllBankConnections();
+  const isAwaited = awaitsTransactions(connections.bankConnections);
   const isVisitInTime = useIsInTime('visit');
   const [remembered] = useState(trendsRows);
   const reading = useSpendingReading(today, choice);
@@ -122,7 +128,15 @@ export function CategoryReport({
   const through = months?.scope.through;
   const figures = months && categoryFigures(months, category, period, calendar);
   const range = figures && through ? {from: figures.from, to: through} : undefined;
-  const merchants = useCategoryMerchants(today, accounts, category, range);
+  const listedPeriod = JSON.stringify([round, months?.baseCurrency]);
+  const merchantsRead: CategoryMerchantsRead = {
+    period: listedPeriod,
+    asOf: today,
+    accounts,
+    category,
+    range,
+  };
+  const merchants = useCategoryMerchants(merchantsRead);
   const merchantsFailure = useHeldFailure(merchants.read, {
     scope: round,
     section: {missing: range !== undefined && !merchants.data, reads: [reporting]},
@@ -131,8 +145,8 @@ export function CategoryReport({
 
   const missingIn = (): ReturnType<typeof noData> => {
     if (!pace || !months) return null;
-    if (period.opened) return noPaceData(pace, period.opened, {isAwaited: true});
-    return noData({...pace, through: months.scope.through}, period, {isAwaited: true});
+    if (period.opened) return noPaceData(pace, period.opened, {isAwaited});
+    return noData({...pace, through: months.scope.through}, period, {isAwaited});
   };
   const missing = missingIn();
   const [waitsForNotes] = useState(!isRoomKnown);
@@ -158,7 +172,7 @@ export function CategoryReport({
     ...chosenAccounts(months!, accounts),
   };
   const hasUncounted = figures?.isPartUncounted ?? false;
-  const uncounted = useUncountedInCategory(drill ?? {}, hasUncounted);
+  const uncounted = useUncountedInCategory(listedPeriod, drill ?? {}, hasUncounted);
   const areMerchantsSettled = Boolean(merchants.data ?? merchantsFailure);
 
   const strip = (
@@ -182,8 +196,11 @@ export function CategoryReport({
     <CategoryMerchants
       answer={merchants.data}
       failure={merchantsFailure}
+      read={merchantsRead}
+      round={round}
       search={search}
       count={remembered.categoryMerchants}
+      hadMore={remembered.moreCategoryMerchants > 0}
       mayHaveUncounted={uncounted.count !== 0}
     />
   );
@@ -196,6 +213,7 @@ export function CategoryReport({
           label='Loading merchants and transactions'
           counts={[remembered.categoryMerchants, TRANSACTION_BONES]}
           headings={[undefined, <TransactionsHeadingBone key='transactions' />]}
+          ends={[remembered.moreCategoryMerchants > 0 && <MoreMerchantsBone key='merchants' />]}
         />
       );
     return (
@@ -203,11 +221,13 @@ export function CategoryReport({
         {!wide && top}
         <CategoryTransactions
           key={round}
+          period={listedPeriod}
           category={category}
           filters={drill}
           hasUncounted={hasUncounted}
           uncounted={uncounted}
           months={months!}
+          main={reporting.data}
           today={today}
         />
       </>

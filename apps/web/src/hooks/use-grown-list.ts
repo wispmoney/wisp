@@ -14,11 +14,11 @@ declare module '@tanstack/react-router' {
 
 export const keptGrownList = ({grownLists}: HistoryState): HistoryState => ({grownLists});
 
-export function useGrownList(place: string, shows = place) {
+export function useGrownList(place: string, shows = place, first = ROWS_AT_ONCE) {
   const keep = useKeepInEntry();
   const {grownLists} = useShownEntry();
   const grown = grownLists?.[place];
-  const count = grown?.shows === shows ? grown.count : ROWS_AT_ONCE;
+  const count = grown?.shows === shows ? grown.count : first;
   const showMore = () =>
     void keep({
       state: {grownLists: {...grownLists, [place]: {shows, count: count + ROWS_AT_ONCE}}},

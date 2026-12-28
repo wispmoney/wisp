@@ -1,4 +1,10 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  queryOptions,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   type DataExport,
   type DataExportCreateRequest,
@@ -13,24 +19,32 @@ import {useWritesTo} from '@/utils/unconfirmed-write';
 const DATA_EXPORT_QUERY_KEY = ['dataExport'] as const;
 const BUILDING_POLL_MS = 3000;
 
-export const useLatestDataExport = () =>
-  useQuery<DataExport | null, HttpError>({
-    queryKey: DATA_EXPORT_QUERY_KEY,
-    queryFn: async () => (await api.get<LatestDataExportResponse>('/data-exports/latest')).export,
-    refetchInterval: (query) =>
-      query.state.data?.status === 'building' ? BUILDING_POLL_MS : false,
-  });
+const latestDataExportQuery = queryOptions({
+  queryKey: DATA_EXPORT_QUERY_KEY,
+  queryFn: async () => (await api.get<LatestDataExportResponse>('/data-exports/latest')).export,
+  refetchInterval: (query) => (query.state.data?.status === 'building' ? BUILDING_POLL_MS : false),
+});
+
+export const useLatestDataExport = () => useQuery(latestDataExportQuery);
+
+export const START_EXPORT_KEY = ['data-export', 'start'];
 
 export const useStartDataExport = () => {
   const queryClient = useQueryClient();
   const writes = useWritesTo<DataExport>([{queryKey: DATA_EXPORT_QUERY_KEY}], {
     stores: (started) => queryClient.setQueryData(DATA_EXPORT_QUERY_KEY, started),
   });
-  return useMutation({
+  const isPending = useIsMutating({mutationKey: START_EXPORT_KEY}) > 0;
+  const {mutateAsync: startExport} = useMutation({
     ...writes,
+    mutationKey: START_EXPORT_KEY,
     mutationFn: (dto: DataExportCreateRequest) =>
-      api.post<DataExport>('/data-exports', dto, {expectUnauthorized: INVALID_PASSWORD_CODE}),
+      api.post<DataExport>('/data-exports', dto, {
+        expectUnauthorized: INVALID_PASSWORD_CODE,
+        failsInPlace: true,
+      }),
   });
+  return {startExport, isPending};
 };
 
 export const useDownloadDataExport = () =>

@@ -3,10 +3,12 @@ import {
   type QueryKey,
   keepPreviousData,
   useInfiniteQuery,
+  useQueryClient,
 } from '@tanstack/react-query';
 import type {BANK_TRANSACTION_PAGE_SIZE_OPTIONS, BankTransactionsResponse} from '@wisp/contracts';
 
 import {api} from '@/utils/api';
+import {lastRead} from '@/utils/last-read';
 
 const PAGE_SIZE = 20;
 
@@ -18,6 +20,7 @@ type TransactionPagesOptions = {
   staleTime?: number;
   pageSize?: (typeof BANK_TRANSACTION_PAGE_SIZE_OPTIONS)[number];
   keepPrevious?: boolean;
+  startsFrom?: QueryKey;
   enabled?: boolean;
 };
 
@@ -29,11 +32,13 @@ export const useTransactionPages = (
     staleTime,
     pageSize = PAGE_SIZE,
     keepPrevious,
+    startsFrom,
     enabled,
   }: TransactionPagesOptions = {},
-) =>
+) => {
+  const client = useQueryClient();
   // eslint-disable-next-line @tanstack/query/exhaustive-deps -- each caller's key already names what its filters select
-  useInfiniteQuery({
+  return useInfiniteQuery({
     queryKey,
     queryFn: ({pageParam}) => {
       const params = new URLSearchParams(filters);
@@ -53,5 +58,9 @@ export const useTransactionPages = (
     staleTime,
     enabled,
     placeholderData: keepPrevious ? keepPreviousData : undefined,
+    initialData: () =>
+      startsFrom && lastRead<InfiniteData<BankTransactionsResponse, number>>(client, startsFrom),
+    initialDataUpdatedAt: 0,
     refetchOnReconnect: 'always',
   });
+};

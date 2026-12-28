@@ -11,7 +11,7 @@ import {monthsAfter, ownerMonthStart} from './owner-months';
 
 export type DayRange = {from: string; to: string};
 
-const MONTHS_IN = {month: 1, quarter: 3, year: 12} as const;
+export const MONTHS_IN = {month: 1, quarter: 3, year: 12} as const;
 
 export function periodAround(interval: CashFlowInterval, date: string, startDay: number): DayRange {
   if (interval === 'week') {

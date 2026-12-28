@@ -1,63 +1,36 @@
 import {format, parseISO} from 'date-fns';
-import {useRef, useState} from 'react';
 
-import {PropertyList} from '@/components/shared/property-list';
+import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {useCurrentAccount, useTwoFactorEnabled} from '@/hooks/use-current-account';
 
-import {ChangeRow} from './change-row';
-import {TwoFactorDisableDialog} from './two-factor/two-factor-disable-dialog';
 import {useOpenSettingsForm} from './use-settings-form';
 
 export function SignInSettings() {
   const twoFactorEnabled = useTwoFactorEnabled();
   const passwordChangedAt = useCurrentAccount({skipFetch: true}).currentAccount?.passwordChangedAt;
   const openForm = useOpenSettingsForm();
-  const [disabling, setDisabling] = useState(false);
-  const [opening, setOpening] = useState(0);
-  const twoFactorButton = useRef<HTMLButtonElement>(null);
-
-  const changeDisabling = (open: boolean) => {
-    setDisabling(open);
-    if (!open) twoFactorButton.current?.focus();
-  };
-
   return (
-    <>
-      <PropertyList>
-        <ChangeRow
-          id='setting-password'
-          label='Password'
-          data-testid='change-password-button'
-          onChange={(event) => openForm({form: 'change-password'}, event.currentTarget)}
-        >
-          {passwordChangedAt ? (
+    <PropertyGroup>
+      <PropertyRow
+        data-setting='password'
+        label='Password'
+        value={
+          passwordChangedAt ? (
             `Last changed ${format(parseISO(passwordChangedAt), 'd MMM yyyy')}`
           ) : (
-            <span aria-hidden='true' className='tracking-widest text-muted-foreground'>
-              ••••••••
-            </span>
-          )}
-        </ChangeRow>
-        <ChangeRow
-          id='setting-two-factor'
-          label='Two-factor'
-          action={twoFactorEnabled ? 'Turn off' : 'Turn on'}
-          actionLabel={`${twoFactorEnabled ? 'Turn off' : 'Turn on'} two-factor authentication`}
-          actionRef={twoFactorButton}
-          data-testid='two-factor-button'
-          onChange={(event) => {
-            if (twoFactorEnabled) {
-              setOpening((count) => count + 1);
-              setDisabling(true);
-            } else {
-              openForm({form: 'two-factor'}, event.currentTarget);
-            }
-          }}
-        >
-          <span data-testid='two-factor-state'>{twoFactorEnabled ? 'On' : 'Off'}</span>
-        </ChangeRow>
-      </PropertyList>
-      <TwoFactorDisableDialog key={opening} open={disabling} onOpenChange={changeDisabling} />
-    </>
+            <span aria-hidden>••••••••</span>
+          )
+        }
+        onClick={({currentTarget}) => openForm({form: 'change-password'}, currentTarget)}
+      />
+      <PropertyRow
+        data-setting='two-factor'
+        label='Two-factor'
+        value={twoFactorEnabled ? 'On' : 'Off'}
+        onClick={({currentTarget}) =>
+          openForm({form: twoFactorEnabled ? 'two-factor-off' : 'two-factor'}, currentTarget)
+        }
+      />
+    </PropertyGroup>
   );
 }

@@ -1,27 +1,38 @@
 import type {ComponentProps} from 'react';
 
-import {ScrollingGroup} from '@/components/shared/scrolling-group';
-import {TextAction} from '@/components/shared/text-action';
+import {Button} from '@/components/core/button';
+import {HoldRoom} from '@/components/core/hold-room';
+import {PropertyGroup} from '@/components/core/property-row';
+import {RowBones} from '@/components/core/row-bones';
 
 import {useBankImports} from '../api/use-bank-imports';
-import {ImportsList} from './imports-list';
+import {ImportsList, NoImports} from './imports-list';
+
+const ROOM = [<NoImports key='none' />, <RowBones key='one' count={1} />];
 
 export function ImportsSettings({
   onImport,
   onOpen,
 }: {
-  onImport: ComponentProps<typeof TextAction>['onClick'];
+  onImport: ComponentProps<typeof Button>['onClick'];
   onOpen: ComponentProps<typeof ImportsList>['onOpen'];
 }) {
   const imports = useBankImports();
   if (imports.state === 'off') return null;
   if (imports.state === 'unknown' && !imports.isFetching) return null;
   return (
-    <ScrollingGroup
+    <PropertyGroup
+      pinned
       title='Imports'
-      action={<TextAction onClick={onImport}>Import a file</TextAction>}
+      action={
+        <Button variant='text' onClick={onImport}>
+          Import a file
+        </Button>
+      }
     >
-      <ImportsList query={imports} onOpen={onOpen} />
-    </ScrollingGroup>
+      <HoldRoom room={ROOM}>
+        <ImportsList query={imports} onOpen={onOpen} />
+      </HoldRoom>
+    </PropertyGroup>
   );
 }

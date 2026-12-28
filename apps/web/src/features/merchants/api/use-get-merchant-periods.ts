@@ -1,26 +1,25 @@
-import {queryOptions, useQuery} from '@tanstack/react-query';
-import type {
-  CashFlowInterval,
-  MerchantGroupPeriodsQuery,
-  ScopedMerchantGroupPeriods,
-} from '@wisp/contracts';
+import {type QueryFunctionContext, queryOptions, useQuery} from '@tanstack/react-query';
+import type {ScopedMerchantGroupPeriods} from '@wisp/contracts';
 
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
-import {api} from '@/utils/api';
-import {latestWindow} from '@/utils/period-window';
+import {readScoped} from '@/features/banking/api/report-scope';
+import type {Calendar} from '@/features/banking/utils/shown-period';
 
-function merchantPeriodsQueryOptions(id: string, interval: CashFlowInterval, asOf: string) {
-  const {from, to} = latestWindow(interval, asOf);
+import {type MerchantInterval, periodsWindow} from '../utils/merchant-periods';
+
+const EVERY_ACCOUNT = {accounts: undefined, period: undefined};
+
+function merchantPeriodsQueryOptions(id: string, interval: MerchantInterval, calendar: Calendar) {
+  const {from, to} = periodsWindow(interval, calendar);
   return queryOptions({
-    queryKey: merchantQueryKeys.periods(id, interval, from, to, asOf),
-    queryFn: () =>
-      api.get<ScopedMerchantGroupPeriods>(
-        `/merchants/${encodeURIComponent(id)}/periods?${new URLSearchParams({
-          interval,
-          from,
-          to,
-          asOf,
-        } satisfies MerchantGroupPeriodsQuery)}`,
+    queryKey: merchantQueryKeys.periods(id, interval, from, to),
+    queryFn: ({client}: QueryFunctionContext) =>
+      readScoped<ScopedMerchantGroupPeriods>(
+        client,
+        `/merchants/${encodeURIComponent(id)}/periods`,
+        to,
+        EVERY_ACCOUNT,
+        {interval, from, to},
       ),
     select: (data) => {
       const first = data.periods.findIndex((period) => period.spent !== null);
@@ -34,7 +33,7 @@ function merchantPeriodsQueryOptions(id: string, interval: CashFlowInterval, asO
 
 export const useGetMerchantPeriods = (
   id: string,
-  interval: CashFlowInterval,
-  asOf: string,
+  interval: MerchantInterval,
+  calendar: Calendar,
   enabled = true,
-) => useQuery({...merchantPeriodsQueryOptions(id, interval, asOf), enabled});
+) => useQuery({...merchantPeriodsQueryOptions(id, interval, calendar), enabled});
