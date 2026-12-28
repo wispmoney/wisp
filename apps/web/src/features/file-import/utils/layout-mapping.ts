@@ -8,7 +8,9 @@ import {
   bankNameKey,
 } from '@wisp/contracts';
 
-import {formatDateRange, plural} from './import-format';
+import {countLabel} from '@/utils/count-label';
+
+import {formatDateRange} from './import-format';
 
 const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   date: 'Date',
@@ -71,7 +73,9 @@ export function mappingFacts(mapping: BankImportLayoutMapping): Fact[] {
 }
 
 export const previewWords = ({rowCount, dateFrom, dateTo}: BankImportLayoutPreview) =>
-  [plural(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)].filter(Boolean).join(' · ');
+  [countLabel(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)]
+    .filter(Boolean)
+    .join(' · ');
 
 export function previewRowTitle(row: BankImportLayoutPreviewRow) {
   return row.description || row.counterparty || 'Transaction';
