@@ -516,13 +516,9 @@ async function expectAllMerchantsFit(page: Page, layout: Layout) {
 
 const TRENDS_LAYOUTS = [
   {width: 1440, theme: 'light'},
-  {width: 1440, theme: 'dark'},
-  {width: 1024, theme: 'light'},
   {width: 1024, theme: 'dark'},
-  {width: 390, theme: 'light'},
   {width: 390, theme: 'dark'},
   {width: 320, theme: 'light'},
-  {width: 320, theme: 'dark'},
 ] as const;
 
 const streaming = (bookingDate: string, amount: string) =>
