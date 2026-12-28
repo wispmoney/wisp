@@ -1,4 +1,4 @@
-import {useMutation} from '@tanstack/react-query';
+import {useIsMutating, useMutation} from '@tanstack/react-query';
 import {type AccountDeleteRequest, INVALID_PASSWORD_CODE} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
@@ -7,15 +7,18 @@ import {signOut} from '@/query-client';
 import {HttpError, api} from '@/utils/api';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
+const DELETE_ACCOUNT_KEY = ['account', 'delete'];
+
 export const useDeleteAccount = () => {
   const {onError} = useWritesTo([{queryKey: CURRENT_ACCOUNT_KEY}]);
-  const {mutateAsync: deleteAccount, isPending} = useMutation<
-    void,
-    HttpError,
-    AccountDeleteRequest
-  >({
+  const isPending = useIsMutating({mutationKey: DELETE_ACCOUNT_KEY}) > 0;
+  const {mutateAsync: deleteAccount} = useMutation<void, HttpError, AccountDeleteRequest>({
+    mutationKey: DELETE_ACCOUNT_KEY,
     mutationFn: async (dto) => {
-      await api.delete('/accounts/me', dto, {expectUnauthorized: INVALID_PASSWORD_CODE});
+      await api.delete('/accounts/me', dto, {
+        expectUnauthorized: INVALID_PASSWORD_CODE,
+        failsInPlace: true,
+      });
     },
     onSuccess: () => {
       signOut();

@@ -2,9 +2,9 @@ import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransactionsResponse,
   MerchantGroup,
-  MerchantGroupsResponse,
   ScopedBankBalanceTrend,
   ScopedMerchantGroupPeriods,
+  ScopedMerchantGroupsResponse,
   ScopedMerchantRanking,
   ScopedTagSpending,
   TagWithCount,
@@ -34,7 +34,13 @@ import {
 import {reportScope} from '../../data/report-scope.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {expect, merchantPanel, test} from '../../fixtures';
-import {fulfillJson, mockApi, mockBankConnections, worstCaseReply} from '../../utils/api-mocks';
+import {
+  fulfillJson,
+  mockApi,
+  mockBankConnections,
+  rateLimited,
+  worstCaseReply,
+} from '../../utils/api-mocks';
 import {brokenWords} from '../../utils/broken-words';
 import {
   animationsSettled,
@@ -166,6 +172,14 @@ const WORST_MERCHANTS = [
   trendsMerchant(`k_${'b8'.repeat(16)}`, 'Jo', '0.01', 1),
   trendsMerchant(`k_${'c9'.repeat(16)}`, 'Example Landlord', '1200.00', 12),
   trendsMerchant(`k_${'d0'.repeat(16)}`, 'Example Market', '500.00', 9),
+  ...Array.from({length: 9}, (_, index) =>
+    trendsMerchant(
+      `k_${`e${index}`.repeat(16)}`,
+      index % 2 ? 'ExampleSuperLongMerchantNameWithoutAnySpacesAtAllBV' : FREE_TEXT[index % 8],
+      '98765432.10',
+      12345,
+    ),
+  ),
 ];
 
 const mockMarket = (page: Page, merchant: MerchantGroup) =>
@@ -175,10 +189,15 @@ const mockMarket = (page: Page, merchant: MerchantGroup) =>
 
 async function mockWorstTrends(page: Page) {
   await mockSyntheticHome(page, {history: worstTrends()});
-  await mockApi<MerchantGroupsResponse>(page, '**/merchants?**', {
-    baseCurrency: 'EUR',
-    merchants: WORST_MERCHANTS,
-    total: WORST_MERCHANTS.length,
+  await worstCaseReply(page, '**/merchants?**', (route) => {
+    const limit = Number(new URL(route.request().url()).searchParams.get('limit'));
+    return fulfillJson<ScopedMerchantGroupsResponse>(route, {
+      baseCurrency: 'EUR',
+      merchants: WORST_MERCHANTS.slice(0, limit),
+      total: WORST_MERCHANTS.length,
+      totalWithSpending: WORST_MERCHANTS.length,
+      scope: reportScope(null, null),
+    });
   });
   const market = WORST_MERCHANTS[0];
   await mockMarket(page, {
@@ -468,6 +487,40 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
   expect(errors).toEqual([]);
 }
 
+async function expectAllMerchantsFit(page: Page, layout: Layout) {
+  const {errors, capture} = await openLayout(page, layout);
+  let failing = true;
+  await rateLimited(page, /\/merchants\?.*limit=50/, {when: () => failing});
+  await page.goto('/trends/categories/HOUSING_AND_UTILITIES');
+  const merchants = page.getByRole('region', {name: 'Top merchants'});
+  const line = merchants.getByRole('button');
+  const rows = merchants.getByRole('listitem');
+  const fits = async () => {
+    await expectNoHorizontalOverflow(page);
+    expect.soft(await brokenAmounts(page)).toEqual([]);
+    expect
+      .soft(await outside(merchants, 'li, li span:not([data-text]), svg, button span'))
+      .toEqual([]);
+  };
+  const fitsAtBothSizes = async (state: string) => {
+    await capture(`trends-category-merchants-${state}`);
+    await fits();
+    await expectPhoneTargets(page, layout.width);
+    await atLargeText(page, fits);
+  };
+  await expect(line).toHaveAccessibleName(`All ${WORST_MERCHANTS.length} merchants`);
+  await expectLoaded(page);
+  await fitsAtBothSizes('closed');
+  await line.click();
+  await expect(line).toHaveAccessibleName("Couldn't load them. Try again");
+  await fitsAtBothSizes('failed');
+  failing = false;
+  await line.click();
+  await expect(rows).toHaveCount(WORST_MERCHANTS.length);
+  await fitsAtBothSizes('open');
+  expect(errors).toEqual([]);
+}
+
 const TRENDS_LAYOUTS = [
   {width: 1440, theme: 'light'},
   {width: 1440, theme: 'dark'},
@@ -563,6 +616,9 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
       expectMerchantFits(page, layout, MARKET_ID, WORST_MERCHANTS[0].name));
 
     test('on a category’s page', ({page}) => expectCategoryPageFits(page, layout));
+
+    test('on a category’s page with all its merchants closed, failed and open', ({page}) =>
+      expectAllMerchantsFit(page, layout));
   });
 }
 

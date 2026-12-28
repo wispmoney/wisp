@@ -64,6 +64,7 @@ import {useRowSelection} from '@/hooks/use-row-selection';
 import {useIsNextLoading} from '@/hooks/use-shown-entry';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {canTakeFocusBack} from '@/utils/is-shown';
 import {offlineReason} from '@/utils/offline-reason';
 import {savedDataStatus} from '@/utils/query-status';
 
@@ -153,7 +154,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     if (wasPicking.current && !picking) {
       const origin = pickingFrom.current;
       const fallback = document.querySelector<HTMLElement>('main [data-details-fallback]');
-      const canReturn = origin?.isConnected && !origin.matches(':disabled');
+      const canReturn = canTakeFocusBack(origin) && !origin.matches(':disabled');
       (canReturn ? origin : fallback)?.focus({preventScroll: !showsReturn.current});
     }
     showsReturn.current = false;
@@ -218,7 +219,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const filterCount = chipKeys.filter((key) => isFilterSet(filters[key])).length;
   const focusFilters = () => filtersButton.current?.focus({preventScroll: true});
   const chipOrFilters = (opener: HTMLElement | null) =>
-    opener?.isConnected ? opener : filtersButton.current;
+    canTakeFocusBack(opener) ? opener : filtersButton.current;
   const applySort = (order: Sort) => {
     setSorting((current) => ({...current, open: false}));
     void navigate({

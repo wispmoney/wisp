@@ -74,10 +74,12 @@ export function LoadingTogether({
   label,
   counts,
   headings = [],
+  ends = [],
 }: {
   label: string;
   counts: number[];
   headings?: ReactNode[];
+  ends?: ReactNode[];
 }) {
   return (
     <div aria-busy>
@@ -87,6 +89,7 @@ export function LoadingTogether({
           <div key={index}>
             {headings[index] ?? <SectionHeading title={<WordBone className='w-40' />} />}
             <RowBones count={count} columns={2} />
+            {ends[index]}
           </div>
         ))}
       </div>

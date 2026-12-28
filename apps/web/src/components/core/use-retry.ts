@@ -1,6 +1,6 @@
 import {type RefObject, useEffect, useRef, useState} from 'react';
 
-import {isShown} from '@/utils/is-shown';
+import {canTakeFocusBack, isShown} from '@/utils/is-shown';
 
 const FOCUSABLE =
   ':is(a[href], button, input, select, textarea, [tabindex="0"]):not(:disabled, [tabindex="-1"])';
@@ -23,7 +23,7 @@ export function placeOf(shown: HTMLElement) {
   return () => {
     const first = startsSection && focusable().find(isInSection);
     if (first) return first;
-    if (!before?.isConnected) return next;
+    if (!canTakeFocusBack(before)) return next;
     return focusable().find((element) => follows(before, element)) ?? before;
   };
 }

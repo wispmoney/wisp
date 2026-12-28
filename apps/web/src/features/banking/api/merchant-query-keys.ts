@@ -1,16 +1,30 @@
-import type {CashFlowInterval} from '@wisp/contracts';
+import type {CashFlowInterval, DateRange} from '@wisp/contracts';
 
 import {choiceKey} from './aggregate-query-keys';
 import type {ReportChoice} from './report-scope';
 
+type InCategory = [
+  list: 'top' | 'all',
+  period: string,
+  category: string,
+  asOf: string,
+  accounts: string[] | undefined,
+];
+
 export const merchantQueryKeys = {
   root: ['merchants'] as const,
-  inCategory: (
-    category: string,
-    asOf: string,
-    accounts: string[] | undefined,
-    range: {from: string; to: string} | undefined,
-  ) => [...merchantQueryKeys.root, 'in-category', category, asOf, accounts ?? null, range] as const,
+  inPeriod: (...[list, period, category, asOf, accounts]: InCategory) =>
+    [
+      ...merchantQueryKeys.root,
+      'in-category',
+      list,
+      period,
+      category,
+      asOf,
+      accounts ?? null,
+    ] as const,
+  inCategory: (range: DateRange | undefined, ...read: InCategory) =>
+    [...merchantQueryKeys.inPeriod(...read), range] as const,
   optionLists: () => [...merchantQueryKeys.root, 'options'] as const,
   options: (search: string) => [...merchantQueryKeys.optionLists(), search] as const,
   detail: (id: string) => [...merchantQueryKeys.root, 'detail', id] as const,

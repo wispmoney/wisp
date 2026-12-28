@@ -7,6 +7,7 @@ import {Fold} from '@/components/core/fold';
 import {FailingLine} from '@/components/core/gives-way';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {canTakeFocusBack} from '@/utils/is-shown';
 
 import {useBankImportLayouts, useRemoveLayout} from '../api/use-layout-proposals';
 import {formatImportedDay} from '../utils/import-format';
@@ -51,7 +52,7 @@ function YourLayouts({
   const neighbourOf = (index: number) => {
     const buttons = list.current!.querySelectorAll('button');
     const neighbour = buttons[index + 1] ?? buttons[index - 1];
-    return () => (neighbour?.isConnected ? neighbour : emptied.current)?.focus();
+    return () => (canTakeFocusBack(neighbour) ? neighbour : emptied.current)?.focus();
   };
   return (
     <section aria-labelledby='your-layouts'>

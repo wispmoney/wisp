@@ -18,8 +18,7 @@ import {
 } from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
 import {PasswordInputField} from '@/components/ui/password-input-field';
-import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useCreatePersonalAccessToken} from '../../api/use-personal-access-tokens';
 import {
@@ -30,6 +29,7 @@ import {
 } from '../../types/create-personal-access-token.dto';
 import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
+import {useReauth} from '../use-reauth';
 import {useSettingsForm, useShowsOnce} from '../use-settings-form';
 import {CopyField} from './copy-field';
 
@@ -48,8 +48,8 @@ export function CreateTokenForm({
     resolver: zodResolver(createPersonalAccessTokenDtoSchema),
     defaultValues: {name: '', expiresInDays: defaultExpiresInDays, password: ''},
   });
+  const {asksForCode, showFailure} = useReauth(form);
   const failure = useFormFailure(CREATE_FAILED, useWatch({control: form.control}));
-  const twoFactorEnabled = useTwoFactorEnabled();
 
   const submit = async ({twoFactorCode, ...dto}: CreatePersonalAccessTokenDto) => {
     const reportFailure = failure.attempt();
@@ -57,7 +57,7 @@ export function CreateTokenForm({
     try {
       await create.mutateAsync({...dto, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
-      if (!showReauthFailure(form, error)) reportFailure(error);
+      if (!showFailure(error)) reportFailure(error);
     } finally {
       hold(false);
     }
@@ -136,7 +136,7 @@ export function CreateTokenForm({
               />
             )}
           />
-          {twoFactorEnabled && (
+          {asksForCode && (
             <TwoFactorCodeField<CreatePersonalAccessTokenDto>
               control={form.control}
               name='twoFactorCode'

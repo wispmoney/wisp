@@ -16,6 +16,12 @@ import type {useBankImports} from '../api/use-bank-imports';
 import {formatImportedDay, importHeadline, possibleDuplicates} from '../utils/import-format';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
+export const NoImports = () => (
+  <p className='py-3 font-text text-copy text-balance text-ink-quiet'>
+    No imports yet. Import a statement file from your bank to add its transactions.
+  </p>
+);
+
 export function ImportsList({
   query,
   onOpen,
@@ -36,12 +42,7 @@ export function ImportsList({
         <RowBones count={size ?? 1} />
       </div>
     );
-  if (imports.length === 0)
-    return (
-      <p className='py-3 font-text text-copy text-balance text-ink-quiet'>
-        No imports yet. Import a statement file from your bank to add its transactions.
-      </p>
-    );
+  if (imports.length === 0) return <NoImports />;
   return (
     <>
       <RowList>

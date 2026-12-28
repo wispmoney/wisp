@@ -107,7 +107,7 @@ export function StepMovement({
       ref={placed}
       data-step
       className={cn(
-        'min-w-0 grid-cols-1',
+        'min-w-0 grid-cols-1 [&_:is(h2,h3,h4)]:outline-none',
         way && [
           'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in',
           MOVES_IN[way],
