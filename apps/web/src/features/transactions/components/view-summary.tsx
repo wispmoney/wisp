@@ -8,7 +8,7 @@ import {useIsOutline} from '@/components/shared/use-outline';
 import {MissingAmounts} from '@/features/banking/components/missing-amounts';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {longestOf} from '@/utils/figure-text';
-import {signedAmount} from '@/utils/format-currency';
+import {netAmount} from '@/utils/format-currency';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {missingAmountsOf, summaryFigure, transactionCount} from '../utils/lines';
@@ -86,7 +86,7 @@ export function ViewTotals({
   const figures = totals && {
     SPENDING: money(totals.spending),
     INCOME: money(totals.income),
-    net: currency ? signedAmount(Number(totals.net), currency) : '—',
+    net: currency ? netAmount(Number(totals.net), currency) : '—',
   };
   const longest = longestOf(Object.values(figures ?? {}).map((text) => ({text})));
   const figure = (key: 'SPENDING' | 'INCOME' | 'net') => (

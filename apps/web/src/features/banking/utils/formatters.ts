@@ -9,6 +9,8 @@ import {
 } from '@wisp/contracts';
 import {format, isThisYear, parseISO} from 'date-fns';
 
+import {withoutIbans} from '@/utils/account-numbers';
+
 import {
   BANK_TRANSACTION_ACTIVITY_LABELS,
   BANK_TRANSACTION_CATEGORY_LABELS,
@@ -115,7 +117,7 @@ export function resolveBankTransactionDisplayTitle(transaction: {
   displayDescription?: string | null;
   description: string | null;
 }) {
-  return transaction.displayDescription || transaction.description || 'Transaction';
+  return withoutIbans(transaction.displayDescription || transaction.description || 'Transaction');
 }
 
 export function formatBankingWords(value: string) {
