@@ -1,10 +1,17 @@
 import {useRouter} from '@tanstack/react-router';
 import type {RecurringSeries} from '@wisp/contracts';
-import {type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {createPortal} from 'react-dom';
 
 import {KeepsFolds} from '@/components/core/fold';
-import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
 import {usePanelPayments} from '@/features/banking/api/use-panel-payments';
@@ -15,7 +22,7 @@ import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {usePanelContent} from '../hooks/use-panel-content';
 import type {RecurringView} from '../types/recurring-search';
 import {type PaymentPoint, chartTitle, paymentPoints} from '../utils/payment-points';
-import {OpenedPayment} from './opened-payment';
+import {OpenedPayment, PanelLayer} from './opened-payment';
 import {
   type PanelBanks,
   type PressedPayment,
@@ -37,7 +44,6 @@ type SeriesPanelProps = {
   onBack: () => void;
   seriesOpener: Opener;
   allOpener: Opener;
-  returnFocus: () => void;
   paymentId: string | null;
   onPayment: (transactionId: string | null) => void;
 };
@@ -53,8 +59,8 @@ export function SeriesPanel({
   onBack,
   seriesOpener,
   allOpener,
-  returnFocus,
   paymentId,
+  onPayment,
   ...props
 }: SeriesPanelProps) {
   const router = useRouter();
@@ -82,20 +88,17 @@ export function SeriesPanel({
       alreadyOpen: staysOpen ? last.alreadyOpen : last.open,
     });
   }
-  const [reopenedLayer, setReopenedLayer] = useState<number>();
-  if (paymentId && reopenedLayer !== last.layer) setReopenedLayer(last.layer);
+  const [payment, setPayment] = useState({id: paymentId, visit: 0});
+  if (open && paymentId !== payment.id) setPayment({id: paymentId, visit: payment.visit + 1});
   const [tableVisit, setTableVisit] = useState<number>();
   const isTable = last.shown !== null && tableVisit === last.visit;
   const {loaded} = useListedTransactions(
     useGetRecurringPayments(last.shown?.series.key ?? '', {enabled: false}),
   );
   const [folds, setFolds] = useState<{layer: number; open: readonly string[]}>();
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [slot, setSlot] = useState<Slot | null>(null);
   const placeRef = useRef<ListPlace | null>(null);
-  const latestPayment = useRef(paymentId);
-  useEffect(() => {
-    latestPayment.current = paymentId;
-  }, [paymentId]);
+  const headerRef = useRef<ComponentProps<typeof PanelLayer>['headerRef']['current']>(null);
 
   if (!last.shown && !last.view) return null;
   const opener = last.view ? allOpener : seriesOpener;
@@ -104,57 +107,76 @@ export function SeriesPanel({
   const points =
     last.shown?.series.amountKind === 'VARIABLE' ? paymentPoints(last.shown.series, loaded) : [];
   const tableTitle = isTable ? chartTitle(points.length) : undefined;
+  const step = stepOf(last, payment);
+  const leaveTable = tableTitle ? () => setTableVisit(undefined) : undefined;
+  const goBack = payment.id ? () => onPayment(null) : (leaveTable ?? back);
   return (
     <>
-      {paymentId === null && (
-        <Layer
-          key={`layer ${last.layer}`}
-          open={last.open}
-          alreadyOpen={last.alreadyOpen || reopenedLayer === last.layer}
-          title={tableTitle ?? title}
-          panel={host}
-          tall={last.view !== undefined}
-          opener={opener}
-          returnTo={() => (latestPayment.current === null ? opener() : false)}
-          onClose={onClose}
-          onBack={tableTitle ? () => setTableVisit(undefined) : back}
-        >
-          <StepMovement
-            step={last.shown ? `payment ${last.visit}` : 'all'}
-            place={last.shown ? 1 : 0}
-          >
-            {last.shown ? (
-              <div ref={setSlot} />
-            ) : (
-              <KeepsPlace placeRef={placeRef} layer={last.layer}>
-                <KeepsFolds
-                  open={folds?.layer === last.layer ? folds.open : NONE_OPEN}
-                  onChange={(open) => setFolds({layer: last.layer, open})}
-                >
-                  {allRecurring}
-                </KeepsFolds>
-              </KeepsPlace>
-            )}
-          </StepMovement>
-        </Layer>
-      )}
+      <PanelLayer
+        key={`layer ${last.layer}`}
+        headerRef={headerRef}
+        open={last.open}
+        alreadyOpen={last.alreadyOpen}
+        title={payment.id ? 'Transaction' : (tableTitle ?? title)}
+        stepId={payment.id ? step.name : undefined}
+        panel={host}
+        tall={last.view !== undefined}
+        opener={opener}
+        onClose={onClose}
+        onBack={goBack}
+      >
+        <StepMovement step={step.name} place={step.place}>
+          {last.shown ? (
+            <SlotFor key={step.name} step={step.name} onSlot={setSlot} />
+          ) : (
+            <KeepsPlace placeRef={placeRef} layer={last.layer}>
+              <KeepsFolds
+                open={folds?.layer === last.layer ? folds.open : NONE_OPEN}
+                onChange={(open) => setFolds({layer: last.layer, open})}
+              >
+                {allRecurring}
+              </KeepsFolds>
+            </KeepsPlace>
+          )}
+        </StepMovement>
+      </PanelLayer>
       {last.shown && (
         <Session
           key={`visit ${last.visit}`}
           {...props}
           series={last.shown.series}
           open={last.open}
-          slot={slot}
-          onClose={onClose}
+          slot={slot?.step === step.name ? slot.element : null}
           isTable={isTable}
           points={points}
           onTable={() => setTableVisit(last.visit)}
-          returnFocus={last.view ? () => allOpener()?.focus({preventScroll: true}) : returnFocus}
-          paymentId={paymentId}
+          payment={payment.id ? {id: payment.id, visit: payment.visit} : null}
+          onPayment={onPayment}
+          headerRef={headerRef}
         />
       )}
     </>
   );
+}
+
+type Slot = {step: string; element: HTMLElement};
+
+function SlotFor({step, onSlot}: {step: string; onSlot: (slot: Slot | null) => void}) {
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    onSlot({step, element: root.current!});
+    return () => onSlot(null);
+  }, [step, onSlot]);
+  return <div ref={root} />;
+}
+
+function stepOf(
+  {shown, visit}: {shown: Shown | null; visit: number},
+  payment: {id: string | null; visit: number},
+) {
+  if (!shown) return {name: 'all', place: 0};
+  if (payment.id) return {name: `transaction ${payment.visit}`, place: 2};
+  return {name: `payment ${visit}`, place: 1};
 }
 
 const NONE_OPEN: readonly string[] = [];
@@ -193,23 +215,21 @@ function Session({
   baseCurrency,
   asOf,
   awaited,
-  onClose,
   isTable,
   points,
   onTable,
-  returnFocus,
-  paymentId,
+  payment,
   onPayment,
-}: Pick<
-  SeriesPanelProps,
-  'baseCurrency' | 'asOf' | 'awaited' | 'onClose' | 'returnFocus' | 'paymentId' | 'onPayment'
-> & {
+  headerRef,
+}: Pick<SeriesPanelProps, 'baseCurrency' | 'asOf' | 'awaited' | 'onPayment'> & {
   series: RecurringSeries;
   open: boolean;
   slot: HTMLElement | null;
   isTable: boolean;
   points: PaymentPoint[];
   onTable: () => void;
+  payment: {id: string; visit: number} | null;
+  headerRef: ComponentProps<typeof PanelLayer>['headerRef'];
 }) {
   const [opened] = useState(series);
   const [firstAwaited, setFirstAwaited] = useState(awaited);
@@ -217,59 +237,49 @@ function Session({
   if (isFirstOpen && awaited !== firstAwaited) setFirstAwaited(awaited);
   const loading = usePanelContent(open);
   const payments = usePanelPayments(useGetRecurringPayments(series.key));
-
-  const isOpen = useRef(open);
-  useEffect(() => {
-    isOpen.current = open;
-    return () => {
-      isOpen.current = false;
-    };
-  }, [open]);
   const updates = useUpdateRecurringSeries(series);
   const {trackShown} = updates;
-  const isShown = open && paymentId === null;
+  const isShown = open && payment === null;
   useEffect(() => trackShown(isShown), [trackShown, isShown]);
   const pressedRef = useRef<PressedPayment | null>(null);
 
   const Table = loading.content?.PaymentTable;
-  return (
-    <>
-      {slot &&
-        createPortal(
-          <StepMovement step={isTable ? 'table' : 'details'} place={isTable ? 1 : 0}>
-            {isTable && Table ? (
-              <Table series={series} points={points} />
-            ) : (
-              <RecurringSeriesDetail
-                pressedRef={pressedRef}
-                series={series}
-                opened={opened}
-                baseCurrency={baseCurrency}
-                asOf={asOf}
-                awaited={firstAwaited}
-                payments={payments}
-                points={points}
-                updates={updates}
-                chart={{Chart: loading.content?.PaymentChart, failure: loading.failure}}
-                onTable={onTable}
-                onOpenPayment={onPayment}
-              />
-            )}
-          </StepMovement>,
-          slot,
-        )}
-      {(paymentId !== null || !open) && (
-        <OpenedPayment
-          id={paymentId}
-          name={series.name}
-          loading={loading}
-          onClose={onClose}
-          onOpen={onPayment}
-          returnFocus={() => {
-            if (!isOpen.current) returnFocus();
-          }}
+  if (!slot) return null;
+  if (payment)
+    return (
+      <OpenedPayment
+        key={payment.visit}
+        id={payment.id}
+        open={open}
+        slot={slot}
+        seriesKey={series.key}
+        loading={loading}
+        headerRef={headerRef}
+        onBack={() => onPayment(null)}
+        onOpen={onPayment}
+      />
+    );
+  return createPortal(
+    <StepMovement step={isTable ? 'table' : 'details'} place={isTable ? 1 : 0}>
+      {isTable && Table ? (
+        <Table series={series} points={points} />
+      ) : (
+        <RecurringSeriesDetail
+          pressedRef={pressedRef}
+          series={series}
+          opened={opened}
+          baseCurrency={baseCurrency}
+          asOf={asOf}
+          awaited={firstAwaited}
+          payments={payments}
+          points={points}
+          updates={updates}
+          chart={{Chart: loading.content?.PaymentChart, failure: loading.failure}}
+          onTable={onTable}
+          onOpenPayment={onPayment}
         />
       )}
-    </>
+    </StepMovement>,
+    slot,
   );
 }
