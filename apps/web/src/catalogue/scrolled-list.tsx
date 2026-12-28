@@ -1,6 +1,8 @@
 import {useLayoutEffect, useRef} from 'react';
 
+import {EdgeFades} from '@/components/core/edge-fades';
 import {GroupHeading} from '@/components/core/group-heading';
+import {ScrollArea} from '@/components/core/scroll-area';
 import {ScrollEdge} from '@/components/core/scroll-edge';
 
 const DAYS = ['Today', 'Yesterday', 'Wed 10 June'];
@@ -44,3 +46,60 @@ export function ScrolledList({sample, scrolledBy}: ScrolledListProps) {
     </div>
   );
 }
+
+const SHOPS = Array.from({length: 20}, (_, index) => `Example Shop ${index + 1}`);
+
+const Shops = () => (
+  <ul>
+    {SHOPS.map((name) => (
+      <li key={name}>
+        <button
+          type='button'
+          className='flex h-12 w-full items-center text-left font-text text-row focus-ring focus-inside'
+        >
+          {name}
+        </button>
+      </li>
+    ))}
+  </ul>
+);
+
+function ShortArea() {
+  const area = useRef<HTMLDivElement>(null);
+  return (
+    <div data-sample='fades-short' className='relative'>
+      <div
+        ref={area}
+        role='group'
+        aria-label='Short area'
+        tabIndex={0}
+        className='h-16 overflow-y-auto'
+      >
+        <Shops />
+      </div>
+      <EdgeFades scroller={area} />
+    </div>
+  );
+}
+
+export const FadedLists = () => (
+  <div className='flex flex-col gap-6'>
+    <div data-sample='fades'>
+      <ScrollArea label='Long list' className='h-60'>
+        <Shops />
+      </ScrollArea>
+    </div>
+    <ShortArea />
+    <div data-sample='fades-pinned'>
+      <ScrollArea hasPinned label='Under a heading' className='h-60'>
+        <GroupHeading title='Shops' value='−€42.10' />
+        <Shops />
+      </ScrollArea>
+    </div>
+    <div data-sample='fades-sideways'>
+      <ScrollArea sideways label='Wide line'>
+        <p className='w-500 py-4 font-text text-row'>{SHOPS.join(', ')}</p>
+      </ScrollArea>
+    </div>
+  </div>
+);

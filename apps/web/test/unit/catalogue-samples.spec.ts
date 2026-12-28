@@ -38,6 +38,7 @@ const EXCEPTIONS = {
     SearchList: ['SearchField input', 'SearchField fromRow'],
     Row: ['FittingText wraps'],
     DataTable: ['ScrollArea sideways'],
+    ScrollArea: ['EdgeFades hasPinned', 'ScrollEdge isAlsoWide'],
     Meter: ['ShareBar tone=problem'],
   },
 };
