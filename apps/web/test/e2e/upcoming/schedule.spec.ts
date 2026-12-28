@@ -43,33 +43,27 @@ const months = (first: string, count: number) =>
       .slice(0, 7),
   );
 
-for (const {today, paidThrough, days, to, sunday, outside} of [
+for (const {today, paidThrough, days, to} of [
   {
     today: '2026-10-05',
     paidThrough: '2026-09',
     days: [2, 12, 28],
     to: '2026-11-03',
-    sunday: '2026-11-08',
-    outside: 11,
   },
   {
     today: '2026-10-31',
     paidThrough: '2026-09',
     days: [8, 20, 31],
     to: '2026-11-29',
-    sunday: '2026-11-29',
-    outside: 5,
   },
   {
     today: '2026-03-01',
     paidThrough: '2026-02',
     days: [1, 15, 28],
     to: '2026-03-30',
-    sunday: '2026-04-05',
-    outside: 12,
   },
 ])
-  test(`on ${today}, the days listed add up to the total, nothing before today counts in it, and the calendar shows whole weeks`, async ({
+  test(`on ${today}, the days listed add up to the total, nothing before today counts in it, and the calendar shows just the 30 days`, async ({
     page,
     bankData,
   }) => {
@@ -104,13 +98,9 @@ for (const {today, paidThrough, days, to, sunday, outside} of [
     const total = await figureOf(page).locator('.figure').first().textContent();
     expect(centsIn(total!)).toBe(inWindow);
     const shown = calendar(page).getByRole('button');
-    expect((await shown.count()) % 7).toBe(0);
-    await expect(shown.first()).toHaveAccessibleName(/Monday/);
-    await expect(shown.last()).toHaveAttribute('data-day', sunday);
-    await expect(calendarDay(page, to)).not.toHaveAccessibleName(/not in the next 30 days/);
-    const grey = shown.filter({hasText: 'not in the next 30 days'});
-    await expect(grey.last()).toBeDisabled();
-    await expect(grey).toHaveCount(outside);
+    await expect(shown).toHaveCount(30);
+    await expect(shown.first()).toHaveAttribute('data-day', today);
+    await expect(shown.last()).toHaveAttribute('data-day', to);
   });
 
 const PHONE = 'Example Phone';

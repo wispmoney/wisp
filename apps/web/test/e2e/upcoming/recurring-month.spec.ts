@@ -99,7 +99,7 @@ for (const viewport of [
       await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
       await expect(doneThisMonth(page)).toHaveText('Paid in October€29.99');
       await expect(calendarDay(page, '2026-10-12')).toHaveAccessibleName(
-        'Monday 12 October, 1 payment, €77.00, late',
+        'Monday 12 October, 1 bill, about €77, late',
       );
       await expect(calendarDay(page, '2026-10-15')).toHaveAccessibleName(
         'Today, Thursday 15 October, no payments',
@@ -107,10 +107,10 @@ for (const viewport of [
       await expect(calendarDay(page, '2026-10-15')).toBeDisabled();
       await expect(calendar(page).getByRole('button').last()).toHaveAttribute(
         'data-day',
-        '2026-11-15',
+        '2026-11-13',
       );
       for (const day of ['2026-10-14', '2026-11-14'])
-        await expect(calendarDay(page, day)).toHaveAccessibleName(/, not in the next 30 days$/);
+        await expect(calendarDay(page, day)).toHaveCount(0);
     });
 
     test('lists late payments first, then day by day, and folds the later and the paid ones', async ({
@@ -205,6 +205,8 @@ for (const viewport of [
       await page.goto('/upcoming');
       await expect(calendarDay(page, '2026-10-20')).toBeEnabled();
       await calendarDay(page, '2026-10-20').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(calendarDay(page, '2026-10-25')).toBeFocused();
       await page.keyboard.press('ArrowRight');
       await expect(calendarDay(page, '2026-11-03')).toBeFocused();
       await page.keyboard.press('ArrowUp');
@@ -379,21 +381,41 @@ for (const viewport of [
   });
 }
 
-test('pointing at a day marks its payments, and pointing at a payment marks its day', async ({
+test('pointing at a day or focusing it marks all its payments, and a payment marks only itself and its day', async ({
   page,
+  bankData,
 }) => {
+  await bankData({
+    accounts: [
+      {
+        transactions: [GYM, 'Example Pool'].flatMap((name) =>
+          MONTHS.map((month) => payment(`${month}-03`, '-29.99', name, 'HEALTH')),
+        ),
+      },
+    ],
+  });
   await page.setViewportSize({width: 1280, height: 800});
   await page.goto('/upcoming');
   const day = calendarDay(page, '2026-11-03');
-  const payment = row(section(page, 'Tuesday 3 November'), GYM);
-  await expect(payment).toBeVisible();
+  const group = section(page, 'Tuesday 3 November');
+  const gym = row(group, GYM);
+  const marked = group.locator('[data-highlighted]');
+  await expect(gym).toBeVisible();
   await day.hover();
-  await expect(payment.locator('[data-highlighted]')).toHaveCount(1);
-  await payment.hover();
+  await expect(marked).toHaveCount(2);
+  await gym.hover();
+  await expect(marked).toHaveCount(1);
+  await expect(gym.locator('[data-highlighted]')).toHaveCount(1);
   await expect(day).toHaveAttribute('data-lit', 'true');
   await expect(calendar(page).locator('[data-lit]')).toHaveCount(1);
   await page.getByRole('heading', {level: 1}).hover();
   await expect(calendar(page).locator('[data-lit]')).toHaveCount(0);
+  await day.focus();
+  await page.keyboard.press('Home');
+  await expect(marked).toHaveCount(2);
+  await gym.getByRole('button').focus();
+  await expect(marked).toHaveCount(1);
+  await expect(day).toHaveAttribute('data-lit', 'true');
 });
 
 test('the calendar stands still while a payment opens beside it on a wide screen', async ({

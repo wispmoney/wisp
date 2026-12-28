@@ -1,11 +1,11 @@
 import type {Locator, Page, Request} from '@playwright/test';
-import type {ErrorTrackingConfig, RecurringSeries} from '@wisp/contracts';
+import type {ErrorTrackingConfig} from '@wisp/contracts';
 
+import {DUE_BILL_TODAY as TODAY, dueBill as bill} from '../../data/due-bill.data';
 import {
   SLOW_BANK,
   mockRecurringPage,
   recurringLists,
-  recurringSeries,
   worstCaseRecurring,
 } from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
@@ -18,6 +18,7 @@ import {
   outsideService,
   rateLimited,
 } from '../../utils/api-mocks';
+import {rowHeights} from '../../utils/calendar-rows';
 import {documentRequests} from '../../utils/documents';
 import {
   animationsSettled,
@@ -50,35 +51,8 @@ test.use({
   storageState: {cookies: [], origins: []},
 });
 
-const TODAY = '2026-10-15';
 const LISTS = '**/recurring-series?**';
 const PAYMENTS = '**/bank-transactions?**';
-
-const bill = (
-  index: number,
-  name: string,
-  date: string,
-  overrides: Partial<RecurringSeries> & {amount?: string | null} = {},
-) => {
-  const {amount = '30.00', ...rest} = overrides;
-  const late = date < TODAY;
-  const due = {paid: [], due: [{date, amount, late}]};
-  const none = {paid: [], due: []};
-  const isThisMonth = date < '2026-11-01';
-  return recurringSeries({
-    key: index.toString(16).padStart(32, 'd'),
-    name,
-    nextExpectedDate: date,
-    anchorDay: Number(date.slice(8)),
-    typicalAmount: amount ?? '30.00',
-    latestAmount: amount ?? '30.00',
-    monthlyEquivalent: amount,
-    flags: late ? ['LATE'] : [],
-    thisMonth: isThisMonth ? due : none,
-    nextMonth: isThisMonth ? none : due,
-    ...rest,
-  });
-};
 
 const PHONE = bill(1, 'Example Phone', '2026-10-20');
 const ENERGY = bill(2, 'Example Energy', '2026-09-24');
@@ -149,8 +123,9 @@ for (const {width, height, today, weeks} of [
     await page.goto('/upcoming');
     const late = section(page, 'Late');
     const days = calendar(page).getByRole('button');
-    await expect(days).toHaveCount(weeks * 7);
-    await expect(days.first()).toHaveAttribute('data-day', '2026-10-12');
+    await expect(days).toHaveCount(30);
+    await expect(days.first()).toHaveAttribute('data-day', today);
+    await expect.poll(async () => (await rowHeights(page)).length).toBe(weeks);
     await expect(page.locator('main section[aria-label]:has(> ul)').first()).toHaveAccessibleName(
       'Late',
     );
@@ -284,53 +259,6 @@ for (const width of [320, 390, 1000])
     });
   });
 
-for (const width of [320, 390, 1000, 1440])
-  test(`at ${width}px every day's box has one size, whatever it holds`, async ({page}) => {
-    await page.setViewportSize({width, height: 900});
-    const sameDay = [31, 32, 33].map((index) =>
-      bill(index, `Example Bill ${index}`, '2026-10-20', {amount: '1234.56'}),
-    );
-    await mockRecurringPage(page, recurringLists([ENERGY, WATER, PHONE, ...sameDay]));
-    const release = await holdRequests(page, LISTS, {times: 1});
-    await page.goto('/upcoming');
-    const sizes = async () => {
-      const all = await calendar(page)
-        .getByRole('button', {includeHidden: true})
-        .evaluateAll((days) => days.map((day) => day.getBoundingClientRect().toJSON() as DOMRect));
-      const [first] = all;
-      const others = all.filter(
-        (day) =>
-          Math.abs(day.width - first.width) > 0.2 || Math.abs(day.height - first.height) > 0.2,
-      );
-      return {height: Math.round(first.height), others};
-    };
-    let waiting;
-    try {
-      await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
-      await expect(calendar(page)).toBeVisible();
-      waiting = await sizes();
-      expect(waiting.others).toEqual([]);
-    } finally {
-      release();
-    }
-    const busiest = calendarDay(page, '2026-10-20');
-    await expect(busiest).toBeEnabled();
-    expect(await sizes()).toEqual(waiting);
-    await busiest.click();
-    await expect(busiest).toHaveAttribute('aria-pressed', 'true');
-    await expect(section(page, 'Tuesday 20 October').locator('[data-group-heading]')).toHaveText(
-      'Tuesday 20 October€3,733.68All dates',
-    );
-    await expect.poll(sizes).toEqual(waiting);
-    await atLargeText(page, async () => {
-      const large = await sizes();
-      expect(large.others).toEqual([]);
-      await page.getByText('Income', {exact: true}).click();
-      await expect(busiest).toBeDisabled();
-      expect(await sizes()).toEqual(large);
-    });
-  });
-
 test('after a refresh, a bill just paid moves to Paid, and a failed refresh leaves it where it was', async ({
   page,
 }) => {
@@ -428,9 +356,7 @@ for (const [currency, rate] of [
         });
       }
     await expect(calendarDay(page, '2026-11-12')).toHaveAccessibleName(
-      new RegExp(
-        `Thursday 12 November, 1 payment, .*${(123456.78 * rate).toLocaleString('en-US')}`,
-      ),
+      new RegExp(`Thursday 12 November, 1 bill, .*${(123456.78 * rate).toLocaleString('en-US')}`),
     );
   });
 
