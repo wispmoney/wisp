@@ -87,7 +87,7 @@ test.describe('the answers about possible duplicates, against a mocked API', () 
       /^Example Payee 3.*Not answered$/,
       /^Example Payee 4.*Not answered$/,
     ]);
-    await expect(root.getByRole('alert')).toContainText(
+    await expect(addDataPage(page).alert).toContainText(
       'The match is gone. Answer this one again.',
     );
     await expect(review.save).toBeDisabled();

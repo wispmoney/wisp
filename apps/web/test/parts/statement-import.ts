@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import {type Locator, type Page, expect} from '@playwright/test';
 
 import {addDataPage} from './add-data-page';
 import {sidebar} from './sidebar';
@@ -21,7 +21,7 @@ export function statementImport(page: Page) {
     importButton,
     importing: sheet.getByRole('button', {name: 'Importing…'}),
     done: sheet.getByRole('button', {name: /^(Go to Home|Back to .+)$/}),
-    alert: sheet.getByRole('alert'),
+    alert: addData.alert,
     fileRows: sheet.getByRole('button', {name: /^Transactions in th(is file|ese files)/}),
     importedRows: sheet.getByRole('button', {name: /^Imported transactions/}),
     rowList: {
@@ -70,6 +70,15 @@ export function statementImport(page: Page) {
           );
         return data;
       }, files);
+      const takesFiles = () =>
+        target.evaluate((element) => {
+          const over = new DragEvent('dragover', {bubbles: true, cancelable: true});
+          const dataTransfer = {types: ['Files'], dropEffect: 'none'};
+          Object.defineProperty(over, 'dataTransfer', {value: dataTransfer});
+          element.dispatchEvent(over);
+          return dataTransfer.dropEffect;
+        });
+      await expect.poll(takesFiles).toBe('copy');
       await target.dispatchEvent('dragenter', {dataTransfer: transfer});
       await page.getByText('Drop to import').waitFor();
       await target.dispatchEvent('dragover', {dataTransfer: transfer});

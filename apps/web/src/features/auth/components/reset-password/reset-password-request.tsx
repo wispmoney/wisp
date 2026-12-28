@@ -20,7 +20,7 @@ const REQUEST_FAILED = "Couldn't send the link. Try again.";
 
 export function ResetPasswordRequest() {
   const typedEmail = useTypedEmail();
-  const {requestPasswordReset, isPending} = usePasswordResetRequest();
+  const {mutate: requestPasswordReset, isPending} = usePasswordResetRequest();
   const [sentTo, setSentTo] = useState<string>();
   const [message, setMessage] = useState<FormMessageContent | null>(null);
   const {

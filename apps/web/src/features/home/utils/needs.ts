@@ -57,3 +57,7 @@ export function needsOf({
   if (install) needs.push({kind: 'install'});
   return needs;
 }
+
+export const needKey = (need: Need) => ('id' in need ? need.id : need.kind);
+
+export const firstQuestion = (needs: Need[]) => needs.find(({kind}) => kind !== 'reminder');

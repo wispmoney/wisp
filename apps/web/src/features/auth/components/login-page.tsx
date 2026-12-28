@@ -12,7 +12,7 @@ import type {SourceTagSearch} from '@/utils/source-tag';
 import {useLogIn} from '../api/use-login';
 import {useAccessForm} from '../hooks/use-access-form';
 import {useTypedEmail} from '../hooks/use-typed-email';
-import {type LogInDto, logInDtoSchema} from '../types/login.dto';
+import {type Credentials, credentialsSchema} from '../types/credentials.dto';
 import {accessFailure, asFailure} from '../utils/access-failure';
 import {AccessPage} from './access-page';
 import {EmailField} from './email-field';
@@ -38,7 +38,7 @@ export function LogInPage({search}: LogInPageProps) {
     handleSubmit,
     getValues,
     formState: {errors},
-  } = useAccessForm(logInDtoSchema, {
+  } = useAccessForm(credentialsSchema, {
     defaultValues: {email: typedEmail.typed ?? email},
     onTyped: () => {
       setFailure(null);
@@ -46,7 +46,7 @@ export function LogInPage({search}: LogInPageProps) {
     },
   });
 
-  const sendPair = (pair: LogInDto) => {
+  const sendPair = (pair: Credentials) => {
     setFailure(null);
     logIn(pair, {
       onError: (error) => {

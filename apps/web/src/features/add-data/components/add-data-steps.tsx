@@ -27,6 +27,7 @@ import {useFailureReport} from '@/hooks/use-failure-report';
 import {SetupVisit, useSaveSetup} from '@/hooks/use-first-setup';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {type ConnectingBank, type Origin, connectingBank} from '@/utils/connecting-bank';
+import {keepFirstHome} from '@/utils/first-home';
 import {entryKey} from '@/utils/page-scroller';
 import {placeName} from '@/utils/place-name';
 
@@ -46,6 +47,7 @@ import {YourData} from './your-data';
 export type StepsHandle = {answer: (ask: AddDataAsk) => void};
 
 const START: AddDataSearch = {};
+const AT_HOME = {index: null, href: '/'};
 const BANKS = addressKey({step: 'bank'});
 const CONNECT_STEPS: readonly unknown[] = ['connect', 'returned'];
 const BANK_SYNC_STEPS: readonly unknown[] = ['find', ...CONNECT_STEPS];
@@ -121,7 +123,7 @@ export function AddDataSteps({
   const connect = async (bank: ConnectingBank) => {
     const reportFailure = startFailure.attempt();
     try {
-      await onConnect(bank, from);
+      await onConnect(bank, isInSetup ? {...(from ?? AT_HOME), firstRun: true} : from);
     } catch (error) {
       reportFailure(error);
     }
@@ -164,6 +166,7 @@ export function AddDataSteps({
           return importDropped(ask.files);
         case 'returned': {
           const {bank, from: origin = null} = ask.connecting ?? {};
+          if (ask.result === 'connected' && origin?.firstRun && accountId) keepFirstHome(accountId);
           if (entryKey(router.state.location) !== ask.entry)
             return tellReturned(ask.result, bank ?? null);
           return go(
@@ -173,7 +176,7 @@ export function AddDataSteps({
         }
       }
     },
-    [go, importDropped, openConnect, openNew, router, show],
+    [accountId, go, importDropped, openConnect, openNew, router, show],
   );
   useImperativeHandle(ref, () => ({answer}), [answer]);
 

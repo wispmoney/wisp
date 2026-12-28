@@ -93,7 +93,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const held = new Promise<void>((resolve) => (answer = resolve));
     const {api, dialog} = await dropUnknownLayout(page, {held});
 
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(alert.getByText("This file's layout isn't known yet")).toBeVisible();
     await expect(alert).toContainText('export-example.csv');
     await expect(alert).toContainText(
@@ -277,7 +277,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('transactions.csv')]);
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(
       alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
     ).toBeVisible();
@@ -355,12 +355,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     test(`Looks right when ${reason} says so with the files, and imports nothing`, async ({
       page,
     }) => {
-      const {api, dialog, check} = await workOutColumns(page, {
+      const {api, check} = await workOutColumns(page, {
         confirmRefusals: [refused({code, file: null})],
       });
       await check.confirm.click();
 
-      const alert = dialog.getByRole('alert');
+      const {alert} = addDataPage(page);
       await expect(alert.getByText(title)).toBeVisible();
       await expect(alert).toContainText('export-example.csv');
       expect(api.confirms).toHaveLength(1);
@@ -433,9 +433,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Cancel'}).click();
 
     await expect(
-      dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
+      addDataPage(page).alert.getByText("This file's layout isn't known yet"),
     ).toBeVisible();
-    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
+    await expect(addDataPage(page).alert).toContainText('transactions.csv');
     try {
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
       await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
@@ -510,12 +510,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await input.setInputFiles([statement('transactions.csv')]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(alert.getByText("Can't work out columns right now")).toBeVisible();
     await expect(alert).toContainText(
       'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
-    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
+    await expect(addDataPage(page).alert).toContainText('transactions.csv');
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
     await expect(alert.getByText("Couldn't work out this file's columns")).toBeVisible();
