@@ -98,7 +98,7 @@ function withoutAugust() {
   };
 }
 
-test('a period after the data or in a gap between accounts says why there is none and names the nearest one with data', async ({
+test('a period after the data or in a gap between accounts says why there is none and names one with data', async ({
   page,
   bankData,
 }) => {

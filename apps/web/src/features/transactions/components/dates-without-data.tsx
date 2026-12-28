@@ -6,6 +6,7 @@ import {StateBlock} from '@/components/core/state-block';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {emptyPeriod} from '@/features/banking/utils/empty-period';
+import {shownPeriod} from '@/features/banking/utils/shown-period';
 
 type Dates = {from?: string; to?: string};
 
@@ -26,16 +27,16 @@ export function DatesWithoutData({
 }: DatesWithoutDataProps) {
   const calendar = useCalendar();
   const {today} = calendar;
-  const {pace, fetchStatus} = useSpendingReading(today, {
-    accounts,
-    period: {interval: 'month', period: today},
-  });
+  const until = to ?? today;
+  const asked = shownPeriod({interval: 'custom', period: from || until, to: until}, calendar);
+  const {pace, fetchStatus} = useSpendingReading(today, {accounts, period: asked.query});
   if (!pace && fetchStatus === 'fetching') return null;
-  const {firstDate = null, lastCoveredDay = null} = pace ?? {};
-  const isKnown = !lastCoveredDay || from <= lastCoveredDay;
+  if (!pace) return otherwise;
+  const isAfter = pace.lastCoveredDay !== null && from > pace.lastCoveredDay;
+  const isMissing = asked.start === from && pace.spending === null;
   const empty = emptyPeriod(
-    {firstDate, lastCoveredDay, isKnown},
-    {start: from, end: to ?? today, interval: 'custom'},
+    {...pace, isKnown: !isAfter && !isMissing},
+    {start: from, end: until, interval: 'custom'},
     calendar,
     {isAwaited: false},
   );
