@@ -18,6 +18,7 @@ import {ACCOUNT_DELETED_EMAIL_SUBJECT} from '@modules/account/account-deletion.s
 import {accountRedisKeys} from '@modules/account/account-redis-keys';
 import {Account} from '@modules/account/account.entity';
 import {signupCodeKey} from '@modules/account/auth-secret-keys';
+import {AfterAnswerService} from '@modules/auth/services/after-answer.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -397,6 +398,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 				.set('Origin', webOrigin())
 				.send({email})
 				.expect(204);
+			await app.get(AfterAnswerService).settled();
 			expect((await emailQueue.getWaiting()).map(({data}) => data.to)).toEqual([email]);
 
 			await agent.delete('/accounts/me').send({password}).expect(204);

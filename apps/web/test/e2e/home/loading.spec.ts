@@ -92,7 +92,7 @@ const STAGGER: [string, number][] = [
   ['**/bank-connections/aspsps', 1800],
 ];
 
-const MONTH = ['Stands out this month', 'Coming up'];
+const MONTH = ['Stands out this month', 'Upcoming'];
 
 async function settledShifts(page: Page, staggered: {pending: number}) {
   await expect.poll(() => staggered.pending, {timeout: 10_000}).toBe(0);
@@ -143,7 +143,7 @@ for (const {width, text} of [
     await setTextSize(page, text);
     await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
     await page.goto('/');
-    await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+    await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
     await expectLoaded(page.getByRole('main'));
 
     const staggered = await staggerHome(page, STAGGER);
@@ -172,7 +172,7 @@ for (const {width, text} of [
       ...(width >= 1000 ? wide : ['By category', ...MONTH, 'Latest transactions']),
     ]);
     await expect(home(page).figure).toHaveText('€2,940.50');
-    await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+    await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
     await expectLoaded(page.getByRole('main'));
     await expect(page.getByTestId('account-bank-logo').locator('img[src^="data:"]')).toHaveCount(
       width >= 1000 ? 1 : 0,
@@ -252,7 +252,7 @@ for (const {accounts, width} of [
       staggered.release();
     }
     await expect(home(page).balance.getByRole('listitem')).toHaveCount(Math.min(accounts, 5));
-    await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+    await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
     await expectLoaded(page.getByRole('main'));
     expect(await movedPlaces(page)).toEqual([]);
   });
@@ -268,7 +268,7 @@ test('a reload of a chosen period, and going back to it, loads with the rows it 
   await expectLoaded(page.getByRole('main'));
   const places = async () =>
     Promise.all(
-      ['By category', 'Stands out this month', 'Coming up'].map((name) => boxOf(section(name))),
+      ['By category', 'Stands out this month', 'Upcoming'].map((name) => boxOf(section(name))),
     );
   const loaded = await places();
   const returns = async () => {
@@ -286,7 +286,7 @@ test('a reload of a chosen period, and going back to it, loads with the rows it 
       await open();
       await expect(section('By category').locator('[aria-busy="true"]')).toBeVisible();
       await expect(section('Stands out this month')).toContainText('€');
-      await expect(section('Coming up')).toContainText('Example Mobile');
+      await expect(section('Upcoming')).toContainText('Example Mobile');
       expect(layoutShifts(loaded, await places())).toEqual([]);
     } finally {
       reads();
@@ -316,7 +316,7 @@ test('a repeat visit to Home shows each section as soon as its own data arrives'
     await expect(home(page).balance).toContainText('€24,300.00');
     for (const [name, loading] of [
       ['Stands out this month', 'Loading stands out this month'],
-      ['Coming up', 'Loading coming up'],
+      ['Upcoming', 'Loading upcoming'],
       ['Latest transactions', 'Loading latest transactions'],
     ])
       await expect(home(page).section(name).locator('[aria-busy="true"]')).toContainText(loading);
@@ -326,7 +326,7 @@ test('a repeat visit to Home shows each section as soon as its own data arrives'
   }
 
   await expect(home(page).section('Stands out this month')).toContainText('Example Gym');
-  await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+  await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
   await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
 });
 
@@ -335,7 +335,7 @@ const SECTIONS = {
   'Total balance': '€24,300.00',
   'By category': 'Shopping',
   'Stands out this month': 'Example Mobile went up',
-  'Coming up': 'Example Mobile',
+  Upcoming: 'Example Mobile',
   'Latest transactions': 'Example Furniture',
 } as const;
 
@@ -364,8 +364,8 @@ for (const {read, url, section, failed, loaded} of [
   {
     read: 'what is coming up',
     url: '**/recurring-series?**',
-    section: 'Coming up',
-    failed: "Couldn't load what's coming up",
+    section: 'Upcoming',
+    failed: "Couldn't load upcoming payments and income",
     loaded: 'Example Mobile',
   },
   {
@@ -464,7 +464,7 @@ for (const width of [390, 1440])
 for (const {url, name} of [
   {url: '**/bank-connections', name: 'Total balance'},
   {url: '**/bank-transactions/stands-out?**', name: 'Stands out this month'},
-  {url: '**/recurring-series?**', name: 'Coming up'},
+  {url: '**/recurring-series?**', name: 'Upcoming'},
 ])
   for (const width of [390, 1000])
     test(`at ${width}px and 150% text, when ${name} fails on a first visit, what follows keeps its place after Try again`, async ({
@@ -555,7 +555,7 @@ test('at 320px and 150% text, a late heading typeface moves nothing below Stands
   await expect
     .poll(() => page.evaluate(() => document.fonts.check('1em "Newsreader Variable"')))
     .toBe(true);
-  const isBelow = (what: string) => /^(Coming up|Latest transactions): h2/.test(what);
+  const isBelow = (what: string) => /^(Upcoming|Latest transactions): h2/.test(what);
   expect((await movedPlaces(page)).filter(isBelow)).toEqual([]);
 });
 

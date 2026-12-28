@@ -82,7 +82,9 @@ export const FitsOrGone = ({children}: {children: ReactNode}) => (
   </span>
 );
 
-function FirstTagName({tags: [first, ...rest]}: Pick<Signed, 'tags'>) {
+function FirstTagName({tags}: Pick<Signed, 'tags'>) {
+  const [first, ...rest] = tags;
+  if (!first) return null;
   return (
     <span className='flex h-lh min-w-0 flex-wrap content-end overflow-hidden'>
       <span
@@ -100,7 +102,7 @@ function FirstTagName({tags: [first, ...rest]}: Pick<Signed, 'tags'>) {
       </span>
       <span className='flex w-0 grow'>
         <FitsOrGone>
-          <TagCount tags={[first, ...rest]} />
+          <TagCount tags={tags} />
         </FitsOrGone>
       </span>
     </span>
@@ -108,9 +110,11 @@ function FirstTagName({tags: [first, ...rest]}: Pick<Signed, 'tags'>) {
 }
 
 function TagCount({tags}: Pick<Signed, 'tags'>) {
+  const [first] = tags;
+  if (!first) return null;
   return (
     <span className='flex h-lh shrink-0 items-center gap-1'>
-      <Tag className={cn('text-(--tag)', TAG_COLOR_META[tags[0].color].className)} />
+      <Tag className={cn('text-(--tag)', TAG_COLOR_META[first.color].className)} />
       {tags.length > 1 && <span className='text-tag-row tabular-nums'>{tags.length}</span>}
     </span>
   );

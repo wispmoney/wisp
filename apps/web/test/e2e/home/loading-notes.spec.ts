@@ -145,7 +145,7 @@ test('on a first visit whose figures come last, the notes come into room already
   await openRecorded(page, {answers: {[PACE]: 1300}});
   await expect(home(page).heldBack).toBeVisible();
   const placed = await placedOn(page);
-  const heading = placed.find(({what}) => what === 'Coming up: h2 Coming up')!;
+  const heading = placed.find(({what}) => what === 'Upcoming: h2 Upcoming')!;
   const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
   expect(heading.frame).toBeLessThanOrEqual(figure.frame);
   expect(await movedPlaces(page)).toEqual([]);

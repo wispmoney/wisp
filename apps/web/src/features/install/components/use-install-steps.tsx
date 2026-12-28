@@ -29,7 +29,7 @@ export function useInstallSteps(way: InstallWay) {
   const steps = (way === 'steps' || open) && (
     <Layer
       open={open}
-      title='Add Wisp to your Home Screen'
+      title='Add Wisp to your home screen'
       opener={opener}
       onClose={() => setOpen(false)}
     >

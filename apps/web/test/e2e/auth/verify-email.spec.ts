@@ -515,7 +515,7 @@ test.describe('Email Verification', () => {
     });
   });
 
-  test('a logged-in tab moves on once the email is confirmed elsewhere', async ({
+  test('a tab logged in before the email is confirmed elsewhere goes to login, and logging in opens Home', async ({
     page,
     request,
   }) => {
@@ -542,8 +542,9 @@ test.describe('Email Verification', () => {
       document.dispatchEvent(new Event('visibilitychange', {bubbles: true})),
     );
 
-    await addDataPage(page).setupArrived();
-    await addDataPage(page).skip.click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(loginForm(page).heading).toBeVisible();
+    await loginForm(page).submitWith(email, PASSWORD);
     await home(page).arrived();
     await sidebar(page).settings.click();
     await expect(page).toHaveURL(/\/settings\/profile$/);

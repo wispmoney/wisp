@@ -1,15 +1,14 @@
 import argon2 from 'argon2';
-import {Request} from 'express';
 
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
-import {LocalStrategy} from './local.strategy';
+import {LogInCheckService} from './log-in-check.service';
 
-describe('LocalStrategy', () => {
+describe('LogInCheckService', () => {
 	const password = 'synthetic-password';
-	const loginRequest = {body: {}} as Request;
+	const email = 'user@example.test';
 
 	async function build(account: Account | null) {
 		const accountService = {
@@ -19,7 +18,7 @@ describe('LocalStrategy', () => {
 		};
 		const twoFactorService = {checkCode: jest.fn().mockResolvedValue(undefined)};
 		return {
-			strategy: new LocalStrategy(
+			service: new LogInCheckService(
 				accountService as unknown as AccountService,
 				twoFactorService as unknown as TwoFactorService,
 			),
@@ -29,9 +28,9 @@ describe('LocalStrategy', () => {
 
 	it('returns the account for the right password', async () => {
 		const account = {id: 'account-id', password: await argon2.hash(password)} as Account;
-		const {strategy} = await build(account);
+		const {service} = await build(account);
 
-		await expect(strategy.validate(loginRequest, 'user@example.test', password)).resolves.toBe(account);
+		await expect(service.check({email, password})).resolves.toBe(account);
 	});
 
 	it.each([
@@ -39,13 +38,9 @@ describe('LocalStrategy', () => {
 		['an unknown email', false],
 	])('refuses %s after one password check with the same answer', async (_description, accountExists) => {
 		const account = accountExists ? ({id: 'account-id', password: await argon2.hash(password)} as Account) : null;
-		const {strategy, accountService} = await build(account);
+		const {service, accountService} = await build(account);
 
-		const refusal = strategy.validate(
-			loginRequest,
-			'user@example.test',
-			accountExists ? 'other-password' : password,
-		);
+		const refusal = service.check({email, password: accountExists ? 'other-password' : password});
 
 		await expect(refusal).rejects.toMatchObject({status: 401, code: 'invalid_credentials'});
 		expect(accountService.isPasswordValid).toHaveBeenCalledTimes(1);

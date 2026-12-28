@@ -14,10 +14,6 @@ export function formatMonth(month: string, pattern = 'MMMM yyyy') {
   return format(parseMonth(month), pattern);
 }
 
-export function currentMonth(now = new Date()) {
-  return format(now, 'yyyy-MM');
-}
-
 export function localDate(now = new Date()) {
   return format(now, 'yyyy-MM-dd');
 }

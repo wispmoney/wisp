@@ -1,7 +1,11 @@
 import {Injectable, Logger} from '@nestjs/common';
-import type {EmailVerifyRequest, PasswordChangeRequest, SignUpRequest} from '@wisp/contracts';
+import type {EmailVerifyRequest, LogInRequest, PasswordChangeRequest, SignUpRequest} from '@wisp/contracts';
 import {Request} from 'express';
 
+import {settleAll} from '@core/async/settle-all';
+import {safeErrorName} from '@core/errors/safe-error-name';
+import {authError} from '@core/errors/wisp.error';
+import {AuthenticatedSession} from '@core/session/authenticated-session.interface';
 import {SessionService} from '@core/session/session.service';
 import {APP_TIME_ZONE, supportedTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
@@ -12,7 +16,11 @@ import {PushNotificationService} from '@modules/notifications/push-notification.
 
 import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {sourceTag} from '../sign-up/source-tag';
-import {EmailVerifierService, verificationCodeInvalid} from './email-verifier.service';
+import {AfterAnswerService} from './after-answer.service';
+import {EmailLimitsService} from './email-limits.service';
+import {EmailVerifierService} from './email-verifier.service';
+import {LogInCheckService} from './log-in-check.service';
+import {LogInTriesService} from './log-in-tries.service';
 import {PasswordResetService} from './password-reset.service';
 
 @Injectable()
@@ -28,15 +36,21 @@ export class AuthService {
 		private readonly twoFactorService: TwoFactorService,
 		private readonly securityEmailService: SecurityEmailService,
 		private readonly signUpLimitsService: SignUpLimitsService,
+		private readonly emailLimits: EmailLimitsService,
+		private readonly logInCheck: LogInCheckService,
+		private readonly logInTries: LogInTriesService,
+		private readonly afterAnswer: AfterAnswerService,
 	) {}
 
 	async signUp({email, password, timeZone, ref, referrer}: SignUpRequest): Promise<void> {
 		this.signUpLimitsService.ensureNotDisposable(email);
+		await this.signUpLimitsService.ensureNotPaused();
+		const giveBackPlace = await this.emailLimits.takeSignUp(email);
 
 		const hash = await this.accountService.hashPassword(password);
 		let existing = await this.accountService.findByEmail(email);
 		if (!existing) {
-			await this.signUpLimitsService.takeDailySlot();
+			await this.takeDailySlotOr(giveBackPlace);
 			try {
 				const account = await this.accountService.save({
 					email,
@@ -44,7 +58,7 @@ export class AuthService {
 					timeZone: supportedTimeZone(timeZone) ?? APP_TIME_ZONE,
 					...sourceTag(ref, referrer),
 				});
-				await this.emailVerifierService.sendWelcomeEmail(account);
+				this.afterAnswer.run('the sign-up email', () => this.emailVerifierService.sendWelcomeEmail(account));
 				return;
 			} catch (error) {
 				if (!isUniqueViolation(error)) throw error;
@@ -52,44 +66,56 @@ export class AuthService {
 				existing = await this.accountService.findByEmail(email);
 				if (!existing) throw error;
 			}
-		} else {
-			await this.signUpLimitsService.ensureNotPaused();
 		}
 
-		// apps/api/docs/sign-up.md, "Sign-up": the code goes first, and the ended sessions are deleted after the reply.
+		// apps/api/docs/sign-up.md, "Sign-up": the code goes first, and what differs by address comes after the reply.
 		if (!existing.isEmailVerified) await this.emailVerifierService.discardSignUpCode(existing.id);
 		if (await this.accountService.replaceUnconfirmedPassword(existing.id, hash)) {
-			await this.sessionService.endAllSessions(existing.id, null);
-			void this.sessionService
-				.revokeEndedCredentials(existing.id)
-				.catch((error: unknown) => this.logger.error('Failed to end sessions after a repeat sign-up.', error));
-			await this.passwordResetService.revokeForAccount(existing.id);
-			await this.emailVerifierService.sendWelcomeEmail(existing);
+			this.afterAnswer.run('a repeat sign-up', async () => {
+				await settleAll([
+					this.sessionService.revokeAllCredentials(existing.id, null),
+					this.passwordResetService.revokeForAccount(existing.id),
+				]);
+				await this.emailVerifierService.sendWelcomeEmail(existing);
+			});
 		} else {
-			await this.emailVerifierService.sendAddressInUseNotice(existing, 'sign-up');
+			this.afterAnswer.run('the notice about a sign-up', () =>
+				this.emailVerifierService.sendAddressInUseNotice(existing, 'sign-up'),
+			);
+		}
+	}
+
+	private async takeDailySlotOr(giveBackPlace: () => Promise<void>): Promise<void> {
+		try {
+			await this.signUpLimitsService.takeDailySlot();
+		} catch (error) {
+			await giveBackPlace().catch((failure: unknown) =>
+				this.logger.warn(`Failed to give back the place of a refused sign-up: ${safeErrorName(failure)}`),
+			);
+			throw error;
 		}
 	}
 
 	async confirmSignUp({code, email, password}: EmailVerifyRequest, request: Request) {
-		const {account, generation} = await this.checkCredentials(
-			email,
-			() => this.emailVerifierService.verifySignup(code, email, password),
-			verificationCodeInvalid(),
-		);
+		const {account, generation} = await this.emailVerifierService.verifySignup(code, email, password);
 		await this.logIn(account, request, generation);
 		return account;
 	}
 
-	async checkCredentials(
-		email: Account['email'] | undefined,
-		check: () => Promise<Account>,
-		refusal: Error,
-	): Promise<{account: Account; generation: number}> {
-		const found = email === undefined ? null : await this.accountService.findByEmail(email);
+	async logInWithPassword(credentials: LogInRequest, request: Request): Promise<Account> {
+		const {account, generation} = await this.logInTries.spendOneOn(credentials.email, () =>
+			this.checkCredentials(credentials),
+		);
+		await this.logIn(account, request, generation, {twoFactorPassed: this.twoFactorService.isEnabled(account)});
+		return account;
+	}
+
+	private async checkCredentials(credentials: LogInRequest): Promise<{account: Account; generation: number}> {
+		const found = await this.accountService.findByEmail(credentials.email);
 		const generation = await this.sessionService.readGeneration(found?.id);
-		const account = await check();
+		const account = await this.logInCheck.check(credentials);
 		// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": a check whose address moved to another account between its reads is refused.
-		if (account.id !== found?.id) throw refusal;
+		if (account.id !== found?.id) throw authError(401, 'invalid_credentials');
 		return {account, generation};
 	}
 
@@ -105,10 +131,16 @@ export class AuthService {
 		});
 	}
 
-	private async logIn(account: Account, request: Request, generation: number): Promise<void> {
+	private async logIn(
+		account: Account,
+		request: Request,
+		generation: number,
+		{twoFactorPassed = false} = {},
+	): Promise<void> {
 		await new Promise<void>((resolve, reject) => {
 			request.logIn(account, (error?: Error) => (error ? reject(error) : resolve()));
 		});
+		if (twoFactorPassed) (request.session as AuthenticatedSession).twoFactorPassed = true;
 		await this.sessionService.startSession(request, generation);
 	}
 
@@ -122,8 +154,10 @@ export class AuthService {
 
 		const hash = await this.accountService.hashPassword(dto.newPassword);
 		await this.accountService.updateFields(account.id, {password: hash, passwordChangedAt: new Date()});
-		await this.passwordResetService.revokeForAccount(account.id);
-		await this.sessionService.revokeAllCredentials(account.id, currentSession);
-		await this.securityEmailService.passwordChanged(account, userAgent);
+		await settleAll([
+			this.sessionService.revokeAllCredentials(account.id, currentSession),
+			this.passwordResetService.revokeForAccount(account.id),
+			this.securityEmailService.passwordChanged(account, userAgent),
+		]);
 	}
 }

@@ -318,7 +318,7 @@ export function HomeSections({
   const failedTitles: Record<HomeSectionKey, string> = {
     categories: '',
     standsOut: "Couldn't load what stands out",
-    coming: "Couldn't load what's coming up",
+    coming: "Couldn't load upcoming payments and income",
     latest: "Couldn't load your latest transactions",
   };
   const heights: Partial<Record<HomeSectionKey, number>> = {

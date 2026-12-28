@@ -23,7 +23,7 @@ const ANDROID_EDGE =
 const SAMSUNG_INTERNET =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36';
 
-const STEPS = 'Add Wisp to your Home Screen';
+const STEPS = 'Add Wisp to your home screen';
 
 async function expectStepsWhole(page: Page, steps: Locator) {
   for (const width of [320, 390]) {
@@ -59,7 +59,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await open();
     await expect(rows.first()).toContainText('3 uncategorized');
     const card = rows.nth(1);
-    await expect(card).toContainText('Add Wisp to your Home Screen');
+    await expect(card).toContainText('Add Wisp to your home screen');
     await card.getByRole('button', {name: 'Add', exact: true}).click();
     const steps = page.getByRole('dialog', {name: STEPS});
     await expect(steps.getByRole('listitem')).toHaveText([
@@ -73,7 +73,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(steps).toBeHidden();
     await expect(button).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(card).toContainText('Add Wisp to your Home Screen');
+    await expect(card).toContainText('Add Wisp to your home screen');
 
     const saved = page.waitForResponse('**/closed-tasks');
     await card.getByRole('button', {name: /^Close task: /}).press('Enter');
@@ -203,7 +203,7 @@ test.describe('Installing Wisp on Android', () => {
 
     await toDo(page).open();
     const card = toDo(page).rows.nth(1);
-    await expect(card).toContainText('Add Wisp to your Home Screen');
+    await expect(card).toContainText('Add Wisp to your home screen');
     await card.getByRole('button', {name: 'Add', exact: true}).click();
     await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     // Chrome: its prompt opens once per event.

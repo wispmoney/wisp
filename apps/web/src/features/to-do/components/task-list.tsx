@@ -181,7 +181,7 @@ function TaskWords({
         <TaskRow
           {...row}
           icon={<Smartphone />}
-          title='Add Wisp to your Home Screen'
+          title='Add Wisp to your home screen'
           detail={
             installGuide()?.mayBeShortcut
               ? 'Opens from its own icon'

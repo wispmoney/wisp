@@ -320,7 +320,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(standsOut).not.toContainText('Example Gym');
     await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
     await expect(toDo(page).button).toHaveAccessibleName('To do, 1 open');
-    await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+    await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
     await expect(home(page).section('Latest transactions')).toContainText('Example Gym');
   });
 
