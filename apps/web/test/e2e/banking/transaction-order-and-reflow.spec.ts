@@ -647,7 +647,7 @@ test.describe('an account without bank sync', () => {
     const {title, search, more} = transactionList(page);
     await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
     await expect(title).toBeVisible();
-    await expect(more).toBeVisible();
+    await expect(more).toHaveCount(0);
     await expect(search).toHaveCount(0);
     await expect(
       page.getByText('Add a statement file from your bank to see every payment here, day by day.'),

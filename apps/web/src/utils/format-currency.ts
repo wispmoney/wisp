@@ -13,6 +13,11 @@ export function getCurrencyFormatter(currency: string) {
   return formatter;
 }
 
+export const currencySign = (currency: string) =>
+  getCurrencyFormatter(currency)
+    .formatToParts(0)
+    .find(({type}) => type === 'currency')!.value;
+
 export function amountRoundsToZero(amount: number, currency: string) {
   const digits = getCurrencyFormatter(currency).resolvedOptions().maximumFractionDigits ?? 2;
   return Number(amount.toFixed(digits)) === 0;
