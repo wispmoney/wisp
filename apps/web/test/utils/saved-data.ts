@@ -6,7 +6,7 @@ export const SAVED_DATA_KEY = 'wisp-offline-cache';
 
 export type SavedData = {
   timestamp: number;
-  clientState: {queries: {queryKey: string[]; state: {dataUpdatedAt: number}}[]};
+  clientState: {queries: {queryKey: string[]; state: {dataUpdatedAt: number; data?: unknown}}[]};
 };
 
 export const readSavedData = (page: Page) =>
