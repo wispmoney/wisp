@@ -320,6 +320,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/transactions');
         await expectTheme(page, theme);
         await expect(placeholders.first()).toBeVisible();
+        await expect(list.waitingNote).toBeVisible();
         await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
         placeholder = Math.round((await boxOf(placeholders.first())).height);
