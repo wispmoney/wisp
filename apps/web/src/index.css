@@ -754,7 +754,7 @@
   --spacing-dialog: 400px;
   --spacing-tall-dialog: 460px;
   --spacing-tall-dialog-height: min(730px, 100dvh - 32px);
-  --spacing-roomy-layer: 29rem;
+  --spacing-roomy-layer: 31.5rem;
   --spacing-roomy-dialog: min(var(--spacing-roomy-layer), var(--spacing-tall-dialog-height));
   --spacing-search-top: 64px;
   --spacing-search-height: min(730px, 100dvh - var(--spacing-search-top) - 16px);

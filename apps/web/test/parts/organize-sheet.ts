@@ -22,7 +22,7 @@ export function organizeSheet(page: Page) {
     rows: root.getByRole('listitem').filter({has: page.locator('[data-tag-label]')}),
     firstRow: root.getByRole('listitem').first(),
     newTag: button('New tag'),
-    edit: (name: string) => button(new RegExp(`^Edit ${name}, [\\d,]+ transactions?$`)),
+    edit: (name: string) => button(new RegExp(`^Edit ${name} with [\\d,]+ transactions?$`)),
     transactions: root.getByRole('link', {name: /^See [\d,]+ transactions?$/}),
     name: root.getByRole('textbox', {name: 'Name', exact: true}),
     color: (label: string) => root.getByRole('radio', {name: label, exact: true}),

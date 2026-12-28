@@ -62,7 +62,7 @@ test('Tags starts with New tag, and a tag opens Edit tag, whose link lists its t
   await sheet.openTags();
   await expect(sheet.firstRow).toHaveText('New tag');
   const tag = sheet.edit('Example trip');
-  await expect(tag).toHaveAccessibleName('Edit Example trip, 4 transactions');
+  await expect(tag).toHaveAccessibleName('Edit Example trip with 4 transactions');
   await expect(tag.locator('[data-tag-label]')).toHaveText('Example trip');
   await expectAccessible(page);
 
@@ -103,7 +103,7 @@ for (const viewport of [
     const sheet = organizeSheet(page);
     await sheet.openTags();
     const tag = sheet.edit('Tag 23');
-    await expect(tag).toHaveAccessibleName('Edit Tag 23, 1 transaction');
+    await expect(tag).toHaveAccessibleName('Edit Tag 23 with 1 transaction');
     await animationsSettled(sheet.root);
     await sheet.rows.first().hover();
     await page.mouse.wheel(0, 9000);
@@ -158,7 +158,7 @@ test('the count of a tag follows a transaction that gets it', async ({page, bank
   const sheet = organizeSheet(page);
   await sheet.openTags();
   await expect(sheet.edit('Example trip')).toHaveAccessibleName(
-    'Edit Example trip, 4 transactions',
+    'Edit Example trip with 4 transactions',
   );
   await sheet.close.click();
   await expect(sheet.root).toHaveCount(0);
@@ -172,7 +172,7 @@ test('the count of a tag follows a transaction that gets it', async ({page, bank
   await details.close.click();
   await sheet.openTags();
   await expect(sheet.edit('Example trip')).toHaveAccessibleName(
-    'Edit Example trip, 5 transactions',
+    'Edit Example trip with 5 transactions',
   );
 });
 

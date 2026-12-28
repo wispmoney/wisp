@@ -10,7 +10,6 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {cn} from '@/utils/cn';
 
-import {transactionCount} from '../../utils/lines';
 import {useOrganizeForm} from './organize-form';
 
 const PURPOSE = 'Group transactions that belong together, such as a trip or a renovation.';
@@ -79,10 +78,18 @@ function TagRow({tag}: {tag: TagWithCount}) {
       <Row
         look='wrapped'
         data-opens={tag.id}
-        aria-label={`Edit ${tag.name}, ${transactionCount(count)}`}
-        title={<TagLabel tag={tag} size='choice' />}
+        title={
+          <>
+            <span className='sr-only'>Edit </span>
+            <TagLabel tag={tag} size='choice' />
+          </>
+        }
         value={
-          <span className={cn(count === 0 && 'text-ink-quiet')}>{count.toLocaleString()}</span>
+          <span className={cn(count === 0 && 'text-ink-quiet')}>
+            <span className='sr-only'>with </span>
+            {count.toLocaleString()}
+            <span className='sr-only'> {count === 1 ? 'transaction' : 'transactions'}</span>
+          </span>
         }
         onClick={() => goTo({step: 'edit-tag', tag: tag.id})}
       />

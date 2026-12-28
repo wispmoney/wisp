@@ -144,7 +144,7 @@ test('a new tag opens ready to type with the next unused colour, says at the fie
   await expect(sheet.step('Tags')).toBeVisible();
   await expect(sheet.newTag).toBeFocused();
   await expect(sheet.edit('Example trip')).toHaveAccessibleName(
-    'Edit Example trip, 0 transactions',
+    'Edit Example trip with 0 transactions',
   );
   expect((await tagNamed(page, 'Example trip')).color).toBe('green');
   await expectAccessible(page);
@@ -435,7 +435,7 @@ test('Merge offers every other tag, counts a payment with both once, and the lis
   await page.unroute(MERGE);
   await sheet.commit.click();
   await expect(sheet.step('Tags')).toContainText('Merged Rome trip into Italy');
-  await expect(sheet.edit('Italy')).toHaveAccessibleName('Edit Italy, 3 transactions');
+  await expect(sheet.edit('Italy')).toHaveAccessibleName('Edit Italy with 3 transactions');
   await expect(sheet.edit('Rome trip')).toHaveCount(0);
   await sheet.close.click();
   await expect(filterChip(page, 'Italy')).toBeVisible();
@@ -587,7 +587,7 @@ test('a merge whose answer got lost ends as merged, without a second one', async
   const merges = await loseReplies(page, MERGE, {method: 'POST'});
   await sheet.commit.click();
   await expect(sheet.step('Tags')).toContainText('Merged Rome trip into Italy');
-  await expect(sheet.edit('Italy')).toHaveAccessibleName('Edit Italy, 3 transactions');
+  await expect(sheet.edit('Italy')).toHaveAccessibleName('Edit Italy with 3 transactions');
   expect(merges).toHaveLength(1);
 });
 

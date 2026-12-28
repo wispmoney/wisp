@@ -77,17 +77,17 @@ async function expectWholeNamesBesideCounts(sheet: Locator) {
 }
 
 async function expectCirclesFromEdgeToEdge(sheet: ReturnType<typeof organizeSheet>, line: number) {
-  const field = await boxOf(sheet.name);
+  const edge = await boxOf(sheet.commit);
   const circles = await Promise.all(
     (await sheet.root.getByRole('radio').all()).map((color) => boxOf(color.locator('> span'))),
   );
   expect(circles.filter(({y}) => y === circles[0].y)).toHaveLength(line);
   const ends = [circles[0], circles[line - 1]];
-  expect(ends[0].x).toBeCloseTo(field.x, 0);
-  expect(ends[1].x + ends[1].width).toBeCloseTo(field.x + field.width, 0);
+  expect(ends[0].x).toBeCloseTo(edge.x, 0);
+  expect(ends[1].x + ends[1].width).toBeCloseTo(edge.x + edge.width, 0);
   const gap = (ends[1].x - ends[0].x) / (line - 1);
   for (const [index, {x}] of circles.entries())
-    expect(x).toBeCloseTo(field.x + (index % line) * gap, 0);
+    expect(x).toBeCloseTo(edge.x + (index % line) * gap, 0);
 }
 
 for (const {width, theme, text, line} of [
