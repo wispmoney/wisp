@@ -54,15 +54,6 @@ test('a chosen day shows the month it makes, and Home and Trends then count that
     'Months of spending and income run from this day.',
   );
   await expect(sheet).toContainText('1 – 31 Oct');
-  await page.setViewportSize({width: 320, height: 900});
-  await atLargeText(page, async () => {
-    await animationsSettled(sheet);
-    const largeBefore = await boxOf(sheet);
-    await day('31st').click();
-    expect(layoutShifts(largeBefore, await boxOf(sheet))).toEqual([]);
-    await day('1st').click();
-  });
-  await page.setViewportSize({width: 1280, height: 900});
   await animationsSettled(sheet);
   const saveBefore = await boxOf(save);
   await day('31st').click();
@@ -95,6 +86,12 @@ for (const width of [320, 1440])
     await page.goto('/settings/profile');
     const {row, sheet, day, save, submit} = monthStart(page);
     await row.click();
+    await atLargeText(page, async () => {
+      await animationsSettled(sheet);
+      const large = await boxOf(sheet);
+      await day('31st').click();
+      expect(layoutShifts(large, await boxOf(sheet))).toEqual([]);
+    });
     await day('10th').click();
     await animationsSettled(sheet);
     const places = async () => ({
