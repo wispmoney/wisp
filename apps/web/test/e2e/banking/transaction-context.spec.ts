@@ -22,7 +22,6 @@ import {
   expectTextInside,
   layoutShifts,
   setTextSize,
-  wheelIntoView,
 } from '../../utils/layout';
 import {chooseCategory} from '../../utils/transaction-details';
 
@@ -404,7 +403,7 @@ test('at 320px and 150% text, a review of seven categories shows every large amo
           [`2026-10-1${index}`, '-12.00'],
         ]),
       ),
-      ...payments('Example Shop', 'GROCERIES', [['2026-10-09', '-50.00']]),
+      ...payments('Example Shop', 'TRANSPORTATION', [['2026-10-09', '-50.00']]),
     ]),
   );
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
@@ -414,9 +413,8 @@ test('at 320px and 150% text, a review of seven categories shows every large amo
   await expect(details.effect).toContainText('Eating out€0.00 becomes €1,234,567.89');
   await animationsSettled(details.root);
   await expectTextInside(details.effect);
-  await expect(details.effect).not.toContainText('Groceries');
-  const all = details.similar.getByRole('checkbox', {name: 'All 2 in Groceries'});
-  await wheelIntoView(page, all);
+  await expect(details.effect).not.toContainText('Transportation');
+  const all = details.similar.getByRole('checkbox', {name: 'All 2 in Transportation'});
   await expect(all).toHaveAccessibleName(/€1,234,629\.89 in October$/);
   await expectTextInside(details.similar);
   const places = () => Promise.all([all, details.update, details.effect].map(boxOf));
