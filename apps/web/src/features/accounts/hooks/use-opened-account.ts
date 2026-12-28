@@ -4,7 +4,7 @@ import {useCallback, useEffect, useRef} from 'react';
 import {useHistoryStepBack} from '@/hooks/use-history-step-back';
 import {useListedRow} from '@/hooks/use-listed-row';
 import {withoutOpener} from '@/hooks/use-shown-entry';
-import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
+import {holdPageScroll, isPartlyInView, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -55,7 +55,9 @@ export function useOpenedAccount({accountId, range, day}: View) {
       router.subscribe('onBeforeLoad', ({fromLocation, toLocation, pathChanged}) => {
         const closing = accountIn(fromLocation);
         if (pathChanged || !closing || accountIn(toLocation)) return;
-        keepRowInView(ROWS, rowOrNearest(accountRow(closing)));
+        const row = rowOrNearest(accountRow(closing));
+        if (row && isPartlyInView(row)) row.scrollIntoView({block: 'nearest'});
+        keepRowInView(ROWS, row);
         holdPageScroll();
       }),
     [router, rowOrNearest],
