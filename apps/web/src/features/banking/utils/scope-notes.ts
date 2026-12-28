@@ -221,7 +221,7 @@ export function leaveOutWords(
 ): {label: string; spoken?: string} {
   if (behind.length > 1) return {label: 'Leave them out'};
   const name = names(behind[0].bankAccountId);
-  if (!name) return {label: 'Leave it out'};
+  if (name === undefined) return {label: 'Leave it out'};
   return name.length > LONG_NAME
     ? {label: 'Leave it out', spoken: `Leave it out, ${name}`}
     : {label: `Leave out ${name}`};

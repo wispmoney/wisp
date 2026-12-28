@@ -21,7 +21,7 @@ const entry = (day: string, amount: string) => ({day, amount, info: 'Example Mar
 async function importWithMissingDays(page: Page, names = ['Daily', 'Shared']) {
   const late = camt053({
     iban: THIRD_IBAN,
-    entries: [entry('2026-09-01', '1.00'), entry('2026-10-08', '-20.00')],
+    entries: [entry('2026-01-01', '1.00'), entry('2026-10-08', '-20.00')],
   });
   await importStatements(page.request, [statementFile('late.xml', late)]);
   await nameNewAccounts(page.request, ['Savings']);
@@ -34,7 +34,7 @@ async function importWithMissingDays(page: Page, names = ['Daily', 'Shared']) {
       iban,
       opening: '4000.00',
       closing: '3960.00',
-      entries: [entry('2026-09-01', '1.00'), entry(lastDay, '-41.00')],
+      entries: [entry('2026-01-01', '1.00'), entry(lastDay, '-41.00')],
     });
     const after = camt053({
       iban,
@@ -54,7 +54,7 @@ async function importWithMissingDays(page: Page, names = ['Daily', 'Shared']) {
 const listOf = (page: Page) => page.getByRole('dialog', {name: WORDS}).getByRole('listitem');
 const LONG_NAMES = ['first', 'second'].map(
   (end) =>
-    `Mammoth Community Household Maintenance Membership Women Warehouse Commemoration, ${end}`,
+    `Mammoth Community Household Maintenance Membership Women Warehouse Commemoration Management, ${end}`,
 );
 const cutTexts = (rows: Locator) =>
   rows.locator('span').evaluateAll((texts) =>

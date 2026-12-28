@@ -1,9 +1,9 @@
 import type {BankAccount} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {accountNames, accountSubline} from '../../src/features/banking/utils/bank-account-name';
+import {accountSubline, realAccountNames} from '../../src/features/banking/utils/bank-account-name';
 
-type Named = Parameters<typeof accountNames>[0][number];
+type Named = Parameters<typeof realAccountNames>[0][number];
 
 const account = (id: string, fields: Partial<BankAccount> = {}): Named => ({
   id,
@@ -17,7 +17,7 @@ const account = (id: string, fields: Partial<BankAccount> = {}): Named => ({
   ...fields,
 });
 
-const names = (...accounts: Named[]) => [...accountNames(accounts).values()];
+const names = (...accounts: Named[]) => [...realAccountNames(accounts).values()];
 
 test('an account keeps its plain name while no other account has it, whatever else they share', () => {
   expect(
@@ -28,6 +28,18 @@ test('an account keeps its plain name while no other account has it, whatever el
       account('d', {name: null, cashAccountType: null, bankName: null}),
     ),
   ).toEqual(['Daily', 'A. Example', 'Current account', 'Bank account']);
+});
+
+test('a source with only spaces gives way to the next one, down to the type and "Bank account"', () => {
+  const blank = {alias: ' ', details: '  '};
+  const none = {...blank, name: ' '};
+  expect(
+    names(
+      account('a', {...blank, name: ' A. Example '}),
+      account('b', none),
+      account('c', {...none, cashAccountType: ' '}),
+    ),
+  ).toEqual(['A. Example', 'Current account', 'Bank account']);
 });
 
 test('accounts with one name are told apart by the first details that differ, and by no others', () => {

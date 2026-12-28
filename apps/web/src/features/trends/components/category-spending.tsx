@@ -157,7 +157,7 @@ export function CategorySpending({
           link: linkFrom(key, linkOf({key, tick, name, state, cents, period})),
         },
   );
-  const last = bars[bars.length - 1];
+  const [first, last] = [bars[0], bars[bars.length - 1]];
   const joined = joinedAccounts(scope);
   const {missingDays} = scope;
   return (
@@ -190,10 +190,10 @@ export function CategorySpending({
           </p>
         )}
       </Head>
-      {last && (
+      {first && last && (
         <div className={ABOVE_BARS}>
           <PeriodBars
-            label={`Spent per ${by}, ${bars[0].name} to ${last.name}`}
+            label={`Spent per ${by}, ${first.name} to ${last.name}`}
             bars={drawn}
             series={[{...SPENT, colour: categoryColour(category)}]}
             usual={

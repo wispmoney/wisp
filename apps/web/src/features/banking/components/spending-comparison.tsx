@@ -7,6 +7,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
 import {longDayLabel} from '@/utils/day-labels';
+import {areAmountsHidden, unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
@@ -96,18 +97,11 @@ export function DeltaRoom({
   ];
   return (
     <HoldRoom
-      room={[
-        ...widest.map((one, i) => (
-          <div key={i} className={DELTA}>
-            <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
-          </div>
-        )),
-        ...distinctRuns(missingRooms.flat()).map(([key, run]) => (
-          <div key={key} className={DELTA}>
-            <MissingDays days={[run]} names={names} />
-          </div>
-        )),
-      ]}
+      room={widest.map((one, i) => (
+        <div key={i} className={DELTA}>
+          <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
+        </div>
+      ))}
     >
       <p {...data} className={DELTA}>
         {children}
@@ -153,10 +147,6 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
     </DeltaRoom>
   );
 }
-
-const distinctRuns = (runs: MissingRuns) => [
-  ...new Map(runs.map((run) => [Object.values(run).join(' '), run])),
-];
 
 const distinct = (accounts: AccountStarts) => [
   ...new Map(accounts.map((account) => [account.bankAccountId, account])).values(),
@@ -240,7 +230,10 @@ export function Comparison({
               <MoneyWords size='delta'>
                 {difference === 0
                   ? same
-                  : `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`}
+                  : unlessHidden(
+                      `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`,
+                      more ? 'More' : 'Less',
+                    )}
               </MoneyWords>
             </b>
           </span>
@@ -250,11 +243,13 @@ export function Comparison({
           {after}
         </span>
       </span>{' '}
-      {isCompared && (
+      {isCompared && (isDrawn || !areAmountsHidden()) && (
         <span className='inline-flex items-center gap-1.5'>
           {isDrawn && <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />}
           <span>
-            <MoneyWords size='delta'>{`${title} ${centsMoney(compared, currency)}`}</MoneyWords>
+            <MoneyWords size='delta'>
+              {unlessHidden(`${title} ${centsMoney(compared, currency)}`, title)}
+            </MoneyWords>
           </span>
         </span>
       )}

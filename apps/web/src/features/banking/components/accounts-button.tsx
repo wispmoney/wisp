@@ -56,7 +56,7 @@ function AccountGroups({
   const listNames = useListNames(names);
   const listed = groups(listNames);
   const accounts = listed.flatMap((group) => group.accounts);
-  if (accounts.some(({name}) => !name)) return <NameBones count={accounts.length} />;
+  if (accounts.some(({name}) => name === undefined)) return <NameBones count={accounts.length} />;
   return listed.map((group, i) => <AccountGroup key={i} {...group} onLeave={onLeave} />);
 }
 

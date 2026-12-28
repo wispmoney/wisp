@@ -5,6 +5,7 @@ import type {FittingTexts} from '@/components/core/fitting-text';
 import {formatEstimate, signed} from '@/features/banking/utils/recurring-format';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
 import {countLabel} from '@/utils/count-label';
+import {spokenAmount} from '@/utils/hidden-amounts';
 import {formatMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
@@ -82,9 +83,10 @@ function spokenKind(
   currency: string | null,
 ) {
   const uncounted = items.filter(({cents}) => cents === null).length;
+  const amount = exactAmount(items, direction, currency);
   return [
     kindCount(items.length, direction),
-    exactAmount(items, direction, currency),
+    amount && spokenAmount(amount),
     uncounted > 0 && `${uncounted} not counted yet`,
     items.some(({kind}) => kind === 'late') && 'late',
   ]

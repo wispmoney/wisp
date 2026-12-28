@@ -1,5 +1,3 @@
-import {getFormatter} from '@/utils/money';
-
 const STEPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
 export function axisTicks(minCents: number, maxCents: number) {
@@ -20,14 +18,6 @@ export function axisTicks(minCents: number, maxCents: number) {
     }
   const {first, last, step} = best!;
   return Array.from({length: last - first + 1}, (_, index) => (first + index) * step);
-}
-
-export function axisFormatter(currency: string | null) {
-  return getFormatter(`axis:${currency ?? ''}`, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-    ...(currency ? {style: 'currency', currency, currencyDisplay: 'narrowSymbol'} : {}),
-  });
 }
 
 const LABEL_GAP = 8;
