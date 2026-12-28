@@ -61,6 +61,18 @@ export class EmailUtils {
     return this.extractCode(message?.Text);
   }
 
+  static async getComputerLink(recipientEmail: string) {
+    for (let tries = 0; tries < 20; tries++) {
+      const message = await this.findEmailByRecipient(recipientEmail);
+      const link = message?.Text.match(
+        /https?:\/\/[^\s"'<>)]*\/add-data\?step=file[^\s"'<>)]*/,
+      )?.[0];
+      if (link) return link;
+      await this._sleep();
+    }
+    return '';
+  }
+
   static extractOnboardingVerifyEmailLink(body?: string) {
     if (!body) return '';
     const linkRegex =

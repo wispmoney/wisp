@@ -10,6 +10,7 @@ export function addDataPage(page: Page) {
     heading,
     showing: (title: string) =>
       root.filter({has: page.getByRole('heading', {name: title, exact: true, level: 1})}),
+    alert: root.getByRole('alert').filter({hasText: /./}),
     start: heading('Add data'),
     setup: heading('Your accounts in one place'),
     skip: root.getByRole('button', {name: 'Skip for now', exact: true}),

@@ -149,9 +149,7 @@ test.describe('the monthly reminder on an import, against a mocked API', () => {
 
     await day.click();
     await page.getByRole('button', {name: 'Day 17', exact: true}).click();
-    await expect(files.sheet.getByRole('alert')).toContainText([
-      "Couldn't save the reminder. Try again.",
-    ]);
+    await expect(files.alert).toContainText(["Couldn't save the reminder. Try again."]);
     await expect(day).toHaveAccessibleName(/Day 17$/);
     await expect(files.reminder).toBeChecked();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);

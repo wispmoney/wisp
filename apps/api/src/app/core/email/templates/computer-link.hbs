@@ -1,0 +1,8 @@
+{{#> layout
+    subject=subject
+    preheader=preheader
+}}
+  <h1>Add your {{file}} on your computer</h1>
+  <p>You asked Wisp for this link. Open this email on your computer and use the button to add your file. You may have to log in first.</p>
+  {{> button url=fileStepUrl text=(concat "Add your " file) }}
+{{/layout}}

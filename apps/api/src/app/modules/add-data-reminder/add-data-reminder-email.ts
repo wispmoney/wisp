@@ -1,9 +1,9 @@
 import {BANK_LIST, bankShortName} from '@wisp/contracts';
 
 import {createWebUrl} from '@core/config/web-url';
+import {fileStepUrl} from '@modules/account/file-step-url';
 
 const MOST_STEPS = 4;
-const FILE_STEP_PATH = '/add-data';
 const CHOOSE_BANK_PATH = '/import';
 
 export function addDataReminderEmail(statementBankId: string | null, webBaseUrl: string) {
@@ -26,7 +26,7 @@ export function addDataReminderEmail(statementBankId: string | null, webBaseUrl:
 		steps: steps.slice(0, MOST_STEPS),
 		hasMoreSteps: steps.length > MOST_STEPS,
 		onlyOnWebsite: !elsewhere,
-		addDataUrl: createWebUrl(FILE_STEP_PATH, webBaseUrl, {step: 'file', bank: bank.id}),
+		addDataUrl: fileStepUrl(bank.id, webBaseUrl),
 		addDataText: `Add your ${bankName} file`,
 	};
 }
