@@ -29,6 +29,7 @@ import type {useCategories} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import type {TrendsSearch} from '../types/trends-search';
+import {readingRoom} from '../utils/reading-room';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
 import {BalanceReading} from './balance-reading';
@@ -247,6 +248,7 @@ function PeriodSpending(figures: ReadingProps) {
       pickedDay={pickedDay}
       isRoomKnown={figures.isRoomKnown}
       noData={`No data for ${period.name} yet`}
+      lineRoom={readingRoom(today)}
       against={flowAgainst(figures)}
       figureRoom={<LeftOverRoom {...figures} />}
       reasonRoom={useMissingRateRooms(figures).map(noTotal)}

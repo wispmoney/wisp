@@ -6,7 +6,7 @@ import {Comparison, DeltaBone} from '@/features/banking/components/spending-comp
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {withoutRate} from '@/features/banking/utils/known-accounts';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
-import {type ReadingDay, sampleDay} from '@/features/banking/utils/reading-days';
+import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -18,16 +18,12 @@ import {useSettledOnce} from '../hooks/use-settled-once';
 import {areOfOneMoment, balanceComparison} from '../utils/balance-comparison';
 import {balanceDays, balanceInterval} from '../utils/balance-days';
 import type {KnownBalance} from '../utils/known-balances';
+import {TABLES, readingRoom, transactionsIn} from '../utils/reading-room';
 import {LeftOverRoom} from './in-and-out';
 import {balanceAgainstOf} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps} from './report-frame';
 
 const FAILED = "Couldn't load your balance";
-const LONGEST_SPANS = [
-  sampleDay('2025-01-03', {from: '2024-12-28'}),
-  sampleDay('2025-09-28', {from: '2025-09-20'}),
-];
-const TABLES = {day: 'Day by day', week: 'Week by week', month: 'Month by month'} as const;
 
 export function BalanceReading(figures: ReadingProps) {
   const {today, period, choice, round, fallbackCurrency, pickedDay, isRoomKnown} = figures;
@@ -82,8 +78,6 @@ export function BalanceReading(figures: ReadingProps) {
   const compared = comparison.is === 'known' ? comparison.cents : null;
   const reading = known && balanceDays(known, period, {compared, today});
   const currency = known?.baseCurrency ?? null;
-  const spanOf = ({from, date}: ReadingDay) =>
-    from && from !== date ? datedRangeLabel(from, date, today) : dayLabel(date);
   const nameOf =
     interval === 'day' ? dayLabel : (date: string) => datedRangeLabel(date, date, today);
 
@@ -138,9 +132,8 @@ export function BalanceReading(figures: ReadingProps) {
         chart: `Balance at the end of the ${interval}`,
         spoken: (amount) => `balance ${amount}`,
         compared: against.name,
-        only: (day) => `Transactions, ${spanOf(day)}`,
-        longest: LONGEST_SPANS,
-        tableTitles: Object.values(TABLES),
+        only: transactionsIn(today),
+        ...readingRoom(today),
         table: {
           title: TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
           caption: `Balance at the end of each ${interval}`,

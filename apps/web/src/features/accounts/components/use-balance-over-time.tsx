@@ -122,12 +122,16 @@ export function useBalanceOverTime({
   );
 
   const longestIn = (year: string) => sampleDay(`${year}-09-28`, {from: `${year}-09-20`});
+  const only = (day: ReadingDay) => `Transactions, ${spanOf(day)}`;
   const words: LineWords = {
     chart: `${subject} at the end of each ${interval}`,
     spoken: (amount) => `${subject.toLowerCase()} ${amount}`,
     compared: since ? `on ${dateLabel(since)}` : '',
-    only: (day) => `Transactions, ${spanOf(day)}`,
-    longest: [longestIn('2025'), {...longestIn(today.slice(0, 4)), isRunning: true}],
+    only,
+    longest: [
+      {day: longestIn('2025'), only},
+      {day: {...longestIn(today.slice(0, 4)), isRunning: true}, only},
+    ],
     row: (day) => dateLabel(day.date) + soFar(day),
     tableTitles: ['Day by day', 'Month by month'],
     noChart: account && 'No balance known yet',

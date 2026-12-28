@@ -20,6 +20,7 @@ import {summaryQuery} from '../api/report-reads';
 import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import {useSettledOnce} from '../hooks/use-settled-once';
 import {type Flow, flowDays} from '../utils/flow-days';
+import {readingRoom} from '../utils/reading-room';
 import {LeftOverRoom, LeftOverSoFar} from './in-and-out';
 import {comparedOnceEnded, flowAgainst} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps, UnfinishedNote} from './report-frame';
@@ -177,6 +178,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
       words={{
         ...view.words,
         compared: against.name,
+        ...readingRoom(figures.today),
         table: {
           title: 'Day by day',
           caption: view.caption,

@@ -21,17 +21,21 @@ import {type ReadingDay, sampleDay} from '../utils/reading-days';
 import {ROOM_CENTS} from '../utils/spending-days';
 import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
 
+export type LongestLink = {day: ReadingDay; only?: (day: ReadingDay) => string};
+
 export type LineWords = {
   chart: string;
   spoken: (amount: string) => string;
   compared: string;
   only?: (day: ReadingDay) => string;
-  longest?: ReadingDay[];
+  longest?: LongestLink[];
   row?: (day: ReadingDay) => string;
   noChart?: string;
   tableTitles?: string[];
   table: DayNames;
 };
+
+export type LineRoom = Pick<LineWords, 'longest' | 'tableTitles'>;
 
 type ReadingLineProps = {
   name: `${string}-chart`;
@@ -56,7 +60,7 @@ type ReadingLineProps = {
 
 const NO_ROOM: ReadingDay[] = [];
 const NO_TITLES: string[] = [];
-const LONGEST_DAY = [sampleDay('2025-09-28', {only: ROOM_CENTS})];
+export const LONGEST_DAY: LongestLink[] = [{day: sampleDay('2025-09-28', {only: ROOM_CENTS})}];
 
 export function ReadingLine({
   name,
@@ -143,9 +147,9 @@ export function ReadingLine({
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
           <div className='min-w-0 grow'>
             <HoldRoom
-              room={(words.longest ?? LONGEST_DAY).map((longest, i) => (
+              room={(words.longest ?? LONGEST_DAY).map(({day, only}, i) => (
                 <span key={i} className={cn('inline-flex items-center', TEXT_LOOK, TEXT_ROOM)}>
-                  <OnlyDay day={longest} currency={currency ?? fallbackCurrency} words={words} />
+                  <OnlyDay day={day} currency={currency ?? fallbackCurrency} only={only} />
                 </span>
               ))}
             >
@@ -156,7 +160,7 @@ export function ReadingLine({
                     {...linkFrom('only', {to: '/transactions', search: links.only})}
                     data-testid='only-day-link'
                   >
-                    <OnlyDay day={day} currency={currency} words={words} />
+                    <OnlyDay day={day} currency={currency} only={words.only} />
                   </TextLink>
                 )}
               </div>
@@ -220,12 +224,12 @@ export function ReadingLine({
   );
 }
 
-function OnlyDay({day, currency, words}: {day: ReadingDay; currency: string; words: LineWords}) {
+function OnlyDay({day, currency, only}: LongestLink & {currency: string}) {
   const end = <ChevronRight aria-hidden />;
-  if (words.only || day.only === null)
+  if (only || day.only === null)
     return (
       <span>
-        {words.only?.(day)}
+        {only?.(day)}
         <LinkEnd icon={end}>{'\u2060'}</LinkEnd>
       </span>
     );

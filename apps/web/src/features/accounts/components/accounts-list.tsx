@@ -128,6 +128,7 @@ export function AccountsList({
   onImport,
   candidates,
   onReview,
+  awaitsCoverage,
   covered,
   line,
   totalRef,
@@ -148,6 +149,7 @@ export function AccountsList({
   onImport?: (event: MouseEvent<HTMLElement>) => void;
   candidates: BankAccountJoinCandidate[];
   onReview: (connectionId: string) => void;
+  awaitsCoverage: boolean;
   covered?: DataCoverageAccount[];
   line: LineOfTotal;
   totalRef?: Ref<HTMLDivElement>;
@@ -188,15 +190,23 @@ export function AccountsList({
     (group) => group.connection && connectionProblem(group.connection, now, bankSync),
   );
 
+  const frame = {
+    sweeps: recalculating,
+    connections,
+    total: recalculating ? (total ?? undefined) : total,
+    figureRef: totalRef,
+    covered,
+    ...line,
+  };
+  if (awaitsCoverage)
+    return (
+      <AccountsFrame {...frame}>
+        <AccountsSkeleton />
+      </AccountsFrame>
+    );
+
   return (
-    <AccountsFrame
-      sweeps={recalculating}
-      connections={connections}
-      total={recalculating ? (total ?? undefined) : total}
-      figureRef={totalRef}
-      covered={covered}
-      {...line}
-    >
+    <AccountsFrame {...frame}>
       {failure && <div className='mt-6'>{failure}</div>}
       {asksToReconnect && (
         <Alert className='mt-6' data-testid='accounts-reconnect-all'>

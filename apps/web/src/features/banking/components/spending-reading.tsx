@@ -8,6 +8,7 @@ import type {ReadingDay} from '../utils/reading-days';
 import type {ShownPeriod} from '../utils/shown-period';
 import {flowLinks, spendingDays} from '../utils/spending-days';
 import {PeriodReading} from './period-reading';
+import type {LineRoom} from './reading-line';
 import {type NewAccounts, SpendingDelta} from './spending-comparison';
 
 type SpendingReadingProps = {
@@ -31,6 +32,7 @@ type SpendingReadingProps = {
   above?: (picked: ReadingDay | null) => ReactNode;
   figureRoom?: ReactNode;
   reasonRoom?: string[];
+  lineRoom?: LineRoom;
   children?: (day: ReadingDay | undefined) => ReactNode;
 };
 
@@ -45,6 +47,7 @@ export function SpendingReading({
   noData,
   against,
   deltaRoom = (delta) => delta,
+  lineRoom,
   ...frame
 }: SpendingReadingProps) {
   const compares = {against: against.value, today};
@@ -64,6 +67,7 @@ export function SpendingReading({
         figure: (day) => `Spending up to and including ${day}`,
         spoken: (amount) => `${amount} spent`,
         compared: against.name,
+        ...lineRoom,
         table: {
           title: 'Day by day',
           caption: 'Spending by day, with links to its transactions',
