@@ -2,7 +2,7 @@ import {type ReactNode, use, useLayoutEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
-import {PageStatus, pageHeading} from './page-status';
+import {PageStatus} from './page-status';
 
 export function MessagePlace({className, children}: {className?: string; children: ReactNode}) {
   const {takeLeft, placeForFocus} = use(PageStatus)!;
@@ -11,7 +11,7 @@ export function MessagePlace({className, children}: {className?: string; childre
   useLayoutEffect(() => {
     const left = takeLeft();
     if (!left) return;
-    if (left.hadFocus) (hasMessage ? placeForFocus() : pageHeading())?.focus({preventScroll: true});
+    if (left.hadFocus) queueMicrotask(() => placeForFocus()?.focus({preventScroll: true}));
     if (hasMessage) return;
     const folding = document.createElement('div');
     folding.inert = true;
@@ -57,7 +57,7 @@ function ShownMessage({className, children}: {className?: string; children: Reac
       ref={own}
       className={cn('flow-root', className)}
       onFocus={() => {
-        hadFocus.current = true;
+        hadFocus.current = hasFocus();
       }}
       onBlur={() => {
         hadFocus.current = hasFocus();
