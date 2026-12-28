@@ -12,6 +12,7 @@ import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
 import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {startMonthOn} from '../../utils/trends';
 
 const BANK = 'Example Bank';
 
@@ -371,6 +372,44 @@ test.describe('in a fixed time zone', () => {
     await expect(readLabel(total)).toHaveText('Total balance on 5 Dec');
     await expect(totalFigure).toHaveText('€5,100.00');
     await expect(balanceNote(total)).toContainText('Same as on 31 Jan');
+  });
+
+  test("when the owner's months start on the 15th, the total and an account end their months on the 14th, over a year and over all time", async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1280, height: 900});
+    await page.clock.setFixedTime(new Date('2026-12-20T10:00:00Z'));
+    const {bankAccounts} = await bankData({
+      bankName: BANK,
+      accounts: [
+        {
+          name: 'Example Checking',
+          balance: '900.00',
+          transactionsFetchedThrough: '2026-12-20',
+          transactions: [
+            {amount: '500.00', bookingDate: '2025-06-01'},
+            {amount: '400.00', bookingDate: '2026-12-14'},
+          ],
+        },
+      ],
+    });
+    await startMonthOn(page, 15);
+    await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+    const {total, panel, balanceLine, balanceRange, readLabel} = accountsPage(page);
+    for (const [part, label] of [
+      [total, 'Total balance on 14 Dec'],
+      [panel, 'Balance on 14 Dec'],
+    ] as const) {
+      const line = balanceLine(part);
+      await expect(line).toHaveAttribute('aria-valuemax', '12');
+      await line.focus();
+      await page.keyboard.press('End');
+      await page.keyboard.press('ArrowLeft');
+      await expect(readLabel(part)).toHaveText(label);
+      await balanceRange(part).getByRole('tab', {name: 'All time'}).click();
+      await expect(line).toHaveAttribute('aria-valuemax', '20');
+    }
   });
 
   test("an account's panel draws and reads out its balance line in the account's own currency, over a range of its own and through its own last day", async ({

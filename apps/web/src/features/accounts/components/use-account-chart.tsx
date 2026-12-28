@@ -36,13 +36,16 @@ export function useAccountChart({
   });
   const pickedDay = usePickedDay(saved?.day, (day) => keptWith(range, day));
   const balance = accountBalance(account);
-  const {day, days, label, isPicked, delta, line} = useBalanceOverTime({
+  const {day, days, reading, label, isPicked, delta, line} = useBalanceOverTime({
     part: PART,
     subject: 'Balance',
     range,
     onRange: (next) => void keep(keptWith(next)),
     pickedDay,
-    now: {cents: balance && Math.round(balance.amount * 100), currency: account.currency},
+    now: balance
+      ? {cents: Math.round(balance.amount * 100), currency: balance.currency}
+      : undefined,
+    counted: [{id: account.id, currency: account.currency, amountNow: balance?.amount ?? null}],
     account: {
       id: account.id,
       coveredThrough,
@@ -66,7 +69,7 @@ export function useAccountChart({
     </section>
   );
   return {
-    figure: day && figureOf(day.through),
+    figure: day && figureOf(reading.cents),
     longest: day ? Math.max(...days.map(({through}) => figureOf(through).length)) : 0,
     chart,
   };

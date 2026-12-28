@@ -4,7 +4,7 @@ import type {Ref} from 'react';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Total, TotalBone} from '@/components/core/total';
 import {FigureBesideReset, Reason} from '@/features/banking/components/figure-beside-reset';
-import type {Money} from '@/features/banking/utils/account-groups';
+import {type Money, accountBalance} from '@/features/banking/utils/account-groups';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import {longestFigure} from '@/features/banking/utils/reading-days';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -40,7 +40,7 @@ export function TotalSection({
   const {
     day,
     days,
-    currency,
+    reading,
     label,
     isPicked,
     isLoading: isLineLoading,
@@ -53,7 +53,11 @@ export function TotalSection({
     onRange,
     pickedDay,
     now: total ? {cents: Math.round(total.amount * 100), currency: total.currency} : undefined,
-    shown: shown.map(({account}) => account),
+    counted: shown.map(({account}) => ({
+      id: account.id,
+      currency: account.currency,
+      amountNow: accountBalance(account)?.amount ?? null,
+    })),
     isWaiting: isLoading,
   });
   const currenciesOf = (ids: string[]) =>
@@ -68,12 +72,12 @@ export function TotalSection({
     if (why) return <Reason>{why}</Reason>;
     return (
       <Total
-        amount={day ? day.through && day.through / 100 : total!.amount}
-        currency={day ? currency! : total!.currency}
+        amount={reading.cents === null ? null : reading.cents / 100}
+        currency={reading.currency!}
         longest={
           day &&
           longestOf([
-            longestFigure(currency, days),
+            longestFigure(reading.currency, days),
             ...(total ? [smallCents(total.amount, total.currency)] : []),
           ])
         }
