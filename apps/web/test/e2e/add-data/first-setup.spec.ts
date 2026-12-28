@@ -267,9 +267,7 @@ test.describe('an open setup', () => {
 
       await rateLimited(page, COMPUTER_LINK, {times: 1});
       await linkButton(page).click();
-      await expect(linkButton(page)).toBeEnabled();
-
-      await linkButton(page).click();
+      await root.getByRole('button', {name: 'Try again'}).click();
       await expect(root.getByText(`Link sent to ${freshAccount.email}`)).toBeVisible();
       await expect(linkButton(page)).toHaveCount(0);
 

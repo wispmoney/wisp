@@ -541,9 +541,9 @@ test.describe('First run on an iPhone', () => {
     });
     expect(sentForm(sent.held[0]).fields).toMatchObject({bankId: 'abn-amro'});
 
-    await page.getByRole('link', {name: 'Transactions', exact: true}).click();
+    await sidebar(page).item('Transactions').click();
     await expect(page).toHaveURL(/\/transactions/);
-    await page.getByRole('link', {name: 'Home', exact: true}).click();
+    await sidebar(page).item('Home').click();
     await expect(needRows(page)).toHaveText([
       /^1 uncategorized transaction/,
       /^Set an import reminder/,
