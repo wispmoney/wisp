@@ -48,7 +48,7 @@ test.describe('What the first import brought', () => {
     await aiReply(page, REVIEW_COUNTS, (route) =>
       fulfillJson<BankTransactionReviewCounts>(route, counts),
     );
-    const asked = await sortedRows(page, 2);
+    const asked = await sortedRows(page, {placed: 2, unplaced: 1});
     const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
     await page.goto('/');
     await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();

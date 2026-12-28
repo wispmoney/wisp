@@ -522,7 +522,7 @@ test.describe('First run on an iPhone', () => {
     await aiReply(page, '**/bank-transactions/review-counts', (route) =>
       fulfillJson<BankTransactionReviewCounts>(route, {...EMPTY_REVIEW_COUNTS, uncategorized: 1}),
     );
-    await sortedRows(page, 2);
+    await sortedRows(page, {placed: 2, unplaced: 1});
     const sent = await holdRequests(page, IMPORTS, {method: 'POST'});
     await openHome(page);
     await expect(home(page).emptyStateTitle).toBeVisible();
