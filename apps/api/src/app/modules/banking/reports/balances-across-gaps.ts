@@ -178,9 +178,14 @@ export function heldPending(part: CoveredPeriod, payments: Payments): HeldPendin
 function provenPending(part: CoveredPeriod, payments: Payments): HeldPending | null {
 	const {from, opening, stated} = part;
 	if (opening === null || !stated) return null;
+	const {day, amount} = stated;
 	const after = coversFirstDay(part) ? addDays(from, -1) : from;
-	const booked = toUnits(opening) + payments.between(after, stated.day, []);
-	return payments.pendingWithSum(after, stated.day, toUnits(stated.amount) - booked);
+	const paid = toUnits(amount) - toUnits(opening);
+	const booked = payments.pendingBookedBy(day);
+	if (payments.bookedBetween(after, day) === paid) return booked;
+	return payments.between(after, day, 'all') === paid
+		? [...new Set([...booked, ...payments.pendingMadeBetween(after, day)])]
+		: null;
 }
 
 function lastStatedBalances({through, parts}: CoveredBlock, payments: Payments): StatedBalance[] {

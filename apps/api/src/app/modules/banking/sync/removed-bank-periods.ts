@@ -2,7 +2,7 @@ import {calendarDate} from '@wisp/contracts';
 
 import type {HeldPending} from '../transactions/imported-row-records';
 
-export type StoredBalance = {amount: string; holds: HeldPending};
+export type StoredBalance = {amount: string; holds: HeldPending; kind: 'booked' | 'available'};
 
 export type RemovedBankPeriod = {
 	from: string | null;
@@ -58,8 +58,10 @@ function periodKey({from, through, shown, settled, removedAt}: RemovedBankPeriod
 }
 
 function readBalance(stored: unknown): StoredBalance | null {
-	const {amount, holds} = asRecord(stored);
-	return isAmount(amount) && isHeldPending(holds) ? {amount, holds} : null;
+	const {amount, holds, kind} = asRecord(stored);
+	return isAmount(amount) && isHeldPending(holds) && (kind === 'booked' || kind === 'available')
+		? {amount, holds, kind}
+		: null;
 }
 
 function isHeldPending(value: unknown): value is HeldPending {

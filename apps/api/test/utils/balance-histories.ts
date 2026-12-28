@@ -6,7 +6,7 @@ import {type AccountHistory, balanceOn, periodsOnceRemoved} from '@modules/banki
 import type {RemovedBankPeriod} from '@modules/banking/sync/removed-bank-periods';
 import type {CoveredPeriod} from '@modules/banking/transactions/imported-row-records';
 
-type Payment = {day: string; units: bigint; isStored: boolean};
+type Payment = {day: string; units: bigint; isStored: boolean; storedAt?: string};
 type BankDays = {from: string; through: string; booked: bigint | null; shown: bigint; hasOtherKind?: boolean};
 type SyncedBank = BankDays & {before: BankDays | null; shownOn?: string};
 export type SmallHistory = {
@@ -35,7 +35,9 @@ const sum = (payments: readonly Payment[], after: string, through: string) =>
 
 function storedPayments(payments: readonly Payment[]) {
 	return paymentsOf(
-		payments.filter(({isStored}) => isStored).map(({day: on, units}) => ({day: on, units, pendingId: null})),
+		payments
+			.filter(({isStored}) => isStored)
+			.map(({day: on, units, storedAt = ''}) => ({day: on, units, pending: null, storedAt})),
 	);
 }
 
@@ -113,7 +115,11 @@ function broughtBefore({from, through, booked, shown, hasOtherKind}: BankDays): 
 const ownPeriod = ({from, through, booked, shown}: BankDays) => ({
 	from,
 	through,
-	settled: {amount: formatUnits(booked ?? shown), holds: booked === null ? ('all' as const) : []},
+	settled: {
+		amount: formatUnits(booked ?? shown),
+		holds: [],
+		kind: booked === null ? ('available' as const) : ('booked' as const),
+	},
 });
 
 function storedPeriod(bank: BankDays): RemovedBankPeriod {
@@ -279,7 +285,7 @@ export function secondLinks(history: SmallHistory): SecondLink[] {
 export function connectedStates(history: SmallHistory): Array<{later: LaterState; asLinked: AccountHistory}> {
 	const linked = whileLinked(history);
 	const account = onceRemoved(history);
-	const late: Payment = {day: history.bank.through, units: toUnits('-20'), isStored: true};
+	const late: Payment = {day: history.bank.through, units: toUnits('-20'), isStored: true, storedAt: IMPORTED_LATER};
 	const payments = [...history.payments, late, NOVEMBER_PAYMENT];
 	const held = (on: string) => OPENING + sum(payments, '', on);
 	const opening = held(day(20));

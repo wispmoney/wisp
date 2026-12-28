@@ -41,7 +41,7 @@ describe('What a removed bank leaves on an account that is kept', () => {
 	};
 
 	const MARCH_JUST_REMOVED = {...MARCH_PERIOD, holdsCurrent: true};
-	const inStore = (amount: string): StoredBalance => ({amount, holds: []});
+	const inStore = (amount: string): StoredBalance => ({amount, holds: [], kind: 'booked'});
 
 	async function balancesOn(agent: TestAgent, days: string[], asOf = '2026-10-18') {
 		const found: Record<string, string | null> = {};
@@ -431,7 +431,7 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		{
 			name: 'CSV file with its own balance',
 			file: rabobankCsv('2020-09-30', '+20,00', '+910,00'),
-			expected: {'2020-06-15': null, '2020-09-29': '880.00', '2020-09-30': '910.00'},
+			expected: {'2020-06-15': '850.00', '2020-09-29': '900.00', '2020-09-30': '910.00'},
 		},
 	])(
 		'takes the balance of a $name to the bank’s last day that arrives after the removal, in the chart and as the current one',
@@ -694,6 +694,10 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		const second = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
 		for (const on of Array.from({length: 10}, (_, index) => addDays('2020-09-01', index)))
 			await second.sync({on, payments: [[on, '-5.00']], brings: 'an unreadable payment too'});
+		await bankingRepositories().transactionRows.update(
+			{bankAccountId: second.bankAccountId},
+			{createdAt: () => '"bookingDate"'},
+		);
 		await second.sync({on: '2020-09-11', payments: [['2020-09-11', '-5.00']]});
 
 		await joinOffered(agent);

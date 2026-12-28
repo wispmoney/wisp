@@ -47,34 +47,35 @@ An account's balance on an earlier day is its newest minus everything booked sin
 
 One statement ends on 31 December at €900. The next runs from 1 March at €2,400 to 31 October at €2,500.
 
-- From 31 October back, Wisp counts from €2,500 to €2,400 on 1 March. Counting on would give €2,400 for 31 December, but the first statement says €900, so January and February have no balance.
-- From 31 December back, Wisp counts from the €900. At €2,400, every day would keep one.
+- Back from €2,500, Wisp reaches €2,400 on 1 March. The first statement says €900, so January and February have no balance.
+- Days up to 31 December count from the €900.
 
 - Covered days are booking days: a statement's, from its opening day or first payment to its closing day, and those bank sync covers. Without a closing balance a statement covers none. Statements sharing a day are one stretch.
 - The stated balance asked for is the last before uncovered days: a statement's closing balance, the bank's from the account's last sync before the latest break (`bank-sync-and-alerts.md`, "The last sync of an account"), or a removed bank's (below). Except in a booked balance, a bank counts payments by the day made, however late booked.
 - It also agrees when the later statement opens at that amount plus known payments between.
-- Only a proven balance restarts the count: a booked one from before a break, or a statement's when its opening balance plus the payments since gives its closing balance. An import leaves a pending payment it matches pending, so the proof takes the pending payments making up the difference, and the balance holds those. Statements that follow on are one, except after one without an opening balance. An opening day without a payment is left out.
-- The exception: before uncovered days, an unproven balance restarts it too, or all earlier days would go blank. That is a statement failing that check or without an opening one, or an available bank balance. The cost: a payment the statement lacks, or a pending payment or overdraft in that balance, shifts earlier days. Beside a booked one, an available one only confirms.
+- Only a proven balance restarts the count: a booked one from before a break, or a statement's when its opening balance plus the payments since gives its closing balance. A payment the bank left pending is booked on the day a file lists it (the import or the owner's answer records it), and statement balances from then on hold it. Without a record, the proof tries all those made in the statement's days. Statements that follow on are one, except after one without an opening balance. An opening day without a payment is left out.
+- Before uncovered days an unproven balance restarts it too, or all earlier days would go blank: a statement failing that check or without an opening one, or an available balance. A payment the statement lacks, or a pending one or overdraft in that balance, then shifts earlier days. Beside a booked one, an available one only confirms.
 - Without one before uncovered days, no earlier day has a balance.
-- A typed balance covers no days. On or after the last covered day it leaves the days before to the last statement that proves itself, or to the removed bank (below).
+- A typed balance covers no days. On or after the last covered day it leaves the days before to the last statement that proves itself, or the removed bank.
 
 ### What a removed bank leaves
 
-Removing a bank deletes its syncs and balances. Kept accounts store in `removedBankPeriods` the days the bank covered, before and after its latest break: the balance shown on the last of them, the bank's own (`settled`: booked, else available, else the shown one if from those days), the pending payments each holds, and the removal time. A newer balance without payments is an entry of one day (no `from`). Balances in another currency are left out.
+Removing a bank deletes its syncs and balances. Kept accounts store in `removedBankPeriods` the days the bank covered, before and after its latest break: the balance shown on the last of them, the bank's own (`settled`: booked, else available, else the shown one if from those days, without pending payments), each one's kind and pending payments, and the removal time. A newer balance without payments is an entry of one day (no `from`). Other currencies are left out.
 
 The rule (`accountStretches` in `src/app/modules/banking/reports/removed-bank-balances.ts`):
 
-- **One balance per stretch.** Days a bank or a proven statement covers count back from one balance: the linked bank's, else that of the latest day, and of one day the last to arrive. A settled available balance, which can hold an overdraft, only decides without a booked one or a statement. While the shown balance stands, no statement from before the removal beats it.
-- **Shown, then settled.** The shown balance stands while it is the account's newest (`holdsCurrent`). A typed balance, the next removal, a file's balance or a later proven statement in the stretch replaces it with the settled one. Taking a file back returns to it.
-- **Balances of one day** hold for that day only: a sync without payments, then a typed balance from its day on. They end gaps but never move covered days.
+- **The nearest balance after a day decides it.** A proven statement decides its own days, the bank or statement before it the earlier ones. Of two ending on one day, the last to arrive decides. A linked bank's balance or the one shown decides its whole stretch.
+- **Overdraft.** An available balance may hold one; a surer balance of a covered day shows it. If pending payments no file lists leave that open, days before the last have no balance.
+- **Shown, then settled.** The shown balance stands while it is the account's newest (`holdsCurrent`). A typed balance, the next removal, a file's balance or a later proven statement in the stretch replaces it with the settled one. Taking a file back restores it.
+- **Balances of one day** (a sync without payments, a typed balance from its day on) end gaps but never move covered days.
 
 So a removal changes no known balance. A file imported later for the removal's day gives the current balance, unless one was typed.
 
 - A period without a balance gets the bank's own, unless that moves the days before it.
 - An account without a balance today counts in no total, but is listed every day.
 - Periods start at the first payment or complete sync.
-- Joining adds them to the bank's account, undoing takes them off once. The bank's sync coverage stays: a sync decides by it which imported payments to remove.
-- A bank removed before the column existed has no entry: its stated balance counts if its day is covered.
+- Joining adds them to the bank's account, undoing takes them off once. The bank's sync coverage stays: syncs use it to remove imported payments.
+- A bank removed before the column existed has none: its stated balance counts on a covered day.
 
 ## Stands out
 

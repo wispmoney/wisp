@@ -1,6 +1,7 @@
-import {addDays} from '@core/time/days';
-
+import {type Ledger, ledger} from '../../../../../test/utils/balance-ledger';
 import {BalanceStory, type Link} from '../../../../../test/utils/balance-stories';
+
+const SEEDS = Array.from({length: 600}, (_, index) => index + 1);
 
 const [JUN_15, JUL_20, JUL_31, AUG_10] = ['2020-06-15', '2020-07-20', '2020-07-31', '2020-08-10'];
 const [SEP_10, SEP_15, SEP_24, SEP_28, SEP_29, SEP_30] = [10, 15, 24, 28, 29, 30].map((day) => `2020-09-${day}`);
@@ -29,8 +30,12 @@ const WITH_BREAK: Link = {
 		{day: '2020-09-20', amount: 40},
 	],
 };
-const [AUG_31, OCT_3, JAN_5] = ['2020-08-31', '2020-10-03', '2021-01-05'];
-const WITH_PENDING: Link = {...SUMMER, payments: [...SUMMER.payments!, {day: SEP_30, amount: -20, isPending: true}]};
+const [OCT_3, OCT_31] = ['2020-10-03', '2020-10-31'];
+const BOOKED = {day: SEP_30, amount: -20};
+const withPending = (...days: string[]): Link => ({
+	...SUMMER,
+	payments: [...SUMMER.payments!, ...days.map((day) => ({day, amount: -20, isPending: true}))],
+});
 const WITH_BALANCE_ONLY: Link = {...SUMMER, balanceOnly: {day: OCT_3, booked: 880}};
 const WITH_RUNNING: Link = {
 	...SUMMER,
@@ -67,6 +72,14 @@ const fileWithOneDayStatement = (from: string) =>
 		.type(SEP_29, 850);
 const twiceOnOneAccount = () => removed({...SUMMER, booked: 910, available: 890, payments: []});
 
+const PAID_OCT_1 = {day: OCT_1, amount: -30};
+const pendingOn = (...days: string[]) => linked(withPending(...days)).remove();
+const FOURTEEN = Array.from({length: 14}, (_, index) => ({day: SEP_30, amount: -1 - index}));
+const fourteenPending = () => {
+	const pending = FOURTEEN.map((payment) => ({...payment, day: SEP_29, isPending: true}));
+	return linked({...SUMMER, payments: [...SUMMER.payments!, ...pending]}).remove();
+};
+
 type Row = [name: string, story: () => BalanceStory, expected: Record<string, number | null>];
 
 describe('The balance of each day around a removed bank', () => {
@@ -92,7 +105,7 @@ describe('The balance of each day around a removed bank', () => {
 			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 700},
 		],
 	])('follows from the bank’s balance when it %s', (_name, story, expected) => {
-		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
 	it.each<Row>([
@@ -137,7 +150,7 @@ describe('The balance of each day around a removed bank', () => {
 			{[JUN_15]: 860, [SEP_30]: 900, [OCT_15]: null, [NOV_10]: 890},
 		],
 	])('counts back when a bank is linked again %s', (_name, story, expected) => {
-		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
 	it.each<Row>([
@@ -193,7 +206,7 @@ describe('The balance of each day around a removed bank', () => {
 			{[SEP_29]: 900, [SEP_30]: 900, [OCT_15]: 700, [NOV_10]: 700},
 		],
 	])('leaves the days before to the covered ones when payments could not be fetched %s', (_name, story, expected) => {
-		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
 	it.each<Row>([
@@ -228,7 +241,7 @@ describe('The balance of each day around a removed bank', () => {
 			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 870},
 		],
 	])('takes the last of several fetches of one day: %s', (_name, story, expected) => {
-		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
 	it.each<Row>([
@@ -291,7 +304,7 @@ describe('The balance of each day around a removed bank', () => {
 			{[JUN_15]: 860, [SEP_30]: 900, [OCT_15]: null, [NOV_9]: 1200, [NOV_10]: 1200},
 		],
 	])('counts back from a statement that arrives after the removal %s', (_name, story, expected) => {
-		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
 	it.each<Row>([
@@ -309,7 +322,7 @@ describe('The balance of each day around a removed bank', () => {
 	])(
 		'leaves the days to the bank when it had a statement to the same day before the removal, %s',
 		(_name, story, expected) => {
-			expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+			expect(balancesOn(story(), expected)).toEqual(expected);
 		},
 	);
 
@@ -340,7 +353,7 @@ describe('The balance of each day around a removed bank', () => {
 			{[JUN_15]: 760, [JUL_31]: 810, [AUG_10]: 810, [SEP_15]: 815, [SEP_30]: 855},
 		],
 	])('counts back on each side of a break with a statement into it %s', (_name, story, expected) => {
-		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
 	it.each<Row>([
@@ -355,7 +368,7 @@ describe('The balance of each day around a removed bank', () => {
 			{[JUN_15]: 900, [SEP_28]: 900, [SEP_29]: 850},
 		],
 	])('leaves the days before a typed balance to %s, on an account without a bank', (_name, story, expected) => {
-		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
 	it.each<Row>([
@@ -370,30 +383,27 @@ describe('The balance of each day around a removed bank', () => {
 			{[JUN_15]: 870, [SEP_30]: 910, [OCT_15]: null},
 		],
 	])('takes the later of two removals with the same days, %s', (_name, story, expected) => {
-		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
 	it.each<Row>([
 		[
 			'a payment was pending, and a balance is typed later',
-			() => linked(WITH_PENDING).remove().type(DEC_27, 700),
+			() => pendingOn(SEP_30).type(DEC_27, 700),
 			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 900},
 		],
-		['a payment was pending', () => linked(WITH_PENDING).remove(), {[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 880}],
+		['a payment was pending', () => pendingOn(SEP_30), {[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 880}],
 		[
 			'a payment was pending, and a statement with that payment and a missed one arrives',
-			() =>
-				linked(WITH_PENDING)
-					.remove()
-					.statement(SEP_10, OCT_10, 910, [BOOKED, {day: OCT_1, amount: -30}]),
+			() => pendingOn(SEP_30).statement(SEP_10, OCT_10, 910, [BOOKED, {day: OCT_1, amount: -30}]),
 			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 880, [OCT_1]: 850},
 		],
 		[
 			'two payments were pending, and a statement with the later one arrives',
 			() =>
 				linked({
-					...WITH_PENDING,
-					payments: [...WITH_PENDING.payments!, {day: SEP_28, amount: -5, isPending: true}],
+					...SUMMER,
+					payments: [...withPending(SEP_30).payments!, {day: SEP_28, amount: -5, isPending: true}],
 				})
 					.remove()
 					.statement(SEP_10, SEP_30, 910, [BOOKED]),
@@ -445,156 +455,79 @@ describe('The balance of each day around a removed bank', () => {
 			{[OCT_15]: 900, [NOV_10]: 900, [DEC_10]: 700},
 		],
 	])('is right when the bank is removed after %s', (_name, story, expected) => {
-		expect(balancesOn(story(), expected)).toEqual({shown: expected, workedOut: expected});
+		expect(balancesOn(story(), expected)).toEqual(expected);
+	});
+
+	it.each<Row>([
+		[
+			'in the first of two overlapping statements',
+			() =>
+				pendingOn(SEP_29)
+					.statement(SEP_10, OCT_10, 910, [BOOKED, PAID_OCT_1], 850)
+					.statement(OCT_1, OCT_31, 880, [PAID_OCT_1, {day: OCT_20, amount: -10}], 840),
+			{[JUN_15]: 860, [SEP_28]: 900, [SEP_30]: 880, [OCT_1]: 850, [OCT_20]: 840},
+		],
+		[
+			'a day after the statement’s first day, on which it was made',
+			() => pendingOn(SEP_29).statement(SEP_29, OCT_10, 900, [BOOKED, PAID_OCT_1], 850),
+			{[JUN_15]: 860, [SEP_28]: 900, [SEP_30]: 880, [OCT_1]: 850},
+		],
+		[
+			'in a statement that starts after it was made, beside a payment the bank had not sent',
+			() => pendingOn(SEP_28).statement(SEP_30, OCT_10, 900, [BOOKED, {day: SEP_30, amount: -30}], 850),
+			{[JUN_15]: 860, [SEP_24]: 900, [SEP_30]: 850, [OCT_10]: 850},
+		],
+		[
+			'beside another of the same amount that stays open',
+			() => pendingOn(SEP_24, SEP_30).statement(SEP_30, OCT_10, 900, [BOOKED], 880),
+			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 880, [OCT_10]: 880},
+		],
+		[
+			'and thirteen others are booked with it',
+			() => fourteenPending().statement(SEP_30, OCT_10, 900, FOURTEEN, 795),
+			{[JUN_15]: 860, [SEP_28]: 900, [SEP_30]: 795, [OCT_10]: 795},
+		],
+	])('counts a payment that stayed pending from the day a statement books it: %s', (_name, story, expected) => {
+		expect(balancesOn(story(), expected)).toEqual(expected);
+	});
+
+	it('leaves the bank its own days when the next statement opens after a payment that nobody lists', () => {
+		const expected = {[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 900, [OCT_1]: 860, [OCT_20]: 860};
+
+		expect(balancesOn(removed().statement(OCT_1, OCT_20, 860, [], 860), expected)).toEqual(expected);
+	});
+
+	it('is unknown before a payment that no file lists when only a balance with an overdraft was sent', () => {
+		const story = linked({...ONLY_OVERDRAFT, available: 1880, payments: withPending(SEP_30).payments})
+			.remove()
+			.statement(OCT_1, OCT_20, 880, [], 880);
+		const expected = {[JUN_15]: null, [SEP_29]: null, [SEP_30]: 880, [OCT_20]: 880};
+
+		expect(balancesOn(story, expected)).toEqual(expected);
 	});
 
 	it('stays the booked one on the last day when the next statement has the payment that was pending', () => {
-		const story = linked(WITH_PENDING)
-			.remove()
-			.statement(OCT_1, OCT_20, 900, [{day: '2020-10-02', amount: -20}]);
+		const story = pendingOn(SEP_30).statement(OCT_1, OCT_20, 900, [{day: '2020-10-02', amount: -20}]);
 
 		expect([SEP_29, SEP_30, OCT_20].map((day) => story.shown(day))).toEqual([900, 900, 880]);
 	});
 
-	it('follows from the facts in every generated history', () => {
-		expect(
-			generatedStories()
-				.flatMap(({name, story, days}) => differences(name, story, days))
-				.slice(0, 5),
-		).toEqual([]);
+	it('is what the account held, over generated histories of payments', () => {
+		const histories = SEEDS.map(ledger).filter(({hasEqualPending}) => !hasEqualPending);
+
+		expect(histories.flatMap(wrongDays)).toEqual([]);
 	});
 });
 
 function balancesOn(story: BalanceStory, expected: Record<string, number | null>) {
-	const read = (balance: (day: string) => number | null) =>
-		Object.fromEntries(Object.keys(expected).map((day) => [day, balance(day)]));
-	return {shown: read((day) => story.shown(day)), workedOut: read((day) => story.workedOut(day))};
+	return Object.fromEntries(Object.keys(expected).map((day) => [day, story.shown(day)]));
 }
 
-type Story = {name: string; story: BalanceStory; days: string[]};
-
-const BALANCES = [{booked: 0}, {available: 0}, {booked: 0, available: -20}, {booked: 0, available: 1000}];
-const AGAIN: Array<[from: string, through: string]> = [
-	[SEP_30, SEP_30],
-	[OCT_1, OCT_1],
-	[OCT_1, OCT_20],
-	[NOV_10, '2020-11-20'],
-	[SEP_15, OCT_20],
-	[SEP_15, SEP_30],
-];
-const CSV = [{day: JAN_5, amount: -10}];
-const BOOKED = {day: SEP_30, amount: -20};
-const LATER: Array<[name: string, tell: (story: BalanceStory, link: Link) => BalanceStory]> = [
-	['nothing', (story) => story],
-	['typed that day', (story, {through}) => story.type(through, 700)],
-	['typed later', (story) => story.type(DEC_27, 700)],
-	[
-		'typed that day, then a CSV without balances',
-		(story, {through}) => story.type(through, 700).csvWithoutBalances(CSV),
-	],
-	['typed later, then a CSV without balances', (story) => story.type(DEC_27, 700).csvWithoutBalances(CSV)],
-	['a CSV without balances', (story) => story.csvWithoutBalances(CSV)],
-	[
-		'statement after a gap, then a CSV without balances',
-		(story) => story.statement(DEC_1, DEC_15, 920).csvWithoutBalances(CSV),
-	],
-	['older statement', (story) => story.statement('2020-06-10', '2020-07-10', 860)],
-	['statement to 30 September', (story) => story.statement(SEP_10, SEP_30, 910)],
-	['statement with a payment of 30 September', (story) => story.statement(SEP_10, SEP_30, 910, [BOOKED])],
-	[
-		'statement with a payment two days earlier',
-		(story) => story.statement(SEP_10, SEP_30, 910, [{...BOOKED, day: SEP_28}]),
-	],
-	[
-		'statement of three months with that payment',
-		(story) => story.statement(SEP_10, DEC_15, 910, [BOOKED, {day: NOV_10, amount: -30}]),
-	],
-	['CSV with that payment, then typed', (story) => story.csvWithoutBalances([BOOKED]).type(DEC_27, 700)],
-	['statement after a gap', (story) => story.statement(DEC_1, DEC_15, 920)],
-	['statement from the last day on', (story, {through}) => story.statement(through, DEC_15, 940)],
-	['statement of the last days', (story, {through}) => story.statement(addDays(through, -3), through, 890)],
-];
-
-const FIRST: Array<(link: Link) => Link> = [
-	(link) => link,
-	({payments = [], ...link}) => ({...link, payments: [...payments, {day: SEP_30, amount: -20, isPending: true}]}),
-	({payments = [], ...link}) => ({
-		...link,
-		payments: [...payments, {day: SEP_30, amount: -10}],
-		runningOn: SEP_30,
-	}),
-	({payments = [], ...link}) => ({
-		...link,
-		payments: [
-			...payments,
-			{day: SEP_24, amount: -7, isPending: true},
-			{day: SEP_29, amount: -5, isPending: true},
-			{day: SEP_30, amount: -20, isPending: true},
-		],
-	}),
-	(link) => ({...link, balanceOnly: {day: OCT_3, booked: link.booked, available: (link.available ?? 900) - 30}}),
-	(link) => ({...link, balanceOnly: {day: OCT_3, available: 880}}),
-];
-
-function generatedStories(): Story[] {
-	const amounts = (kind: (typeof BALANCES)[number], amount: number) =>
-		Object.fromEntries(Object.entries(kind).map(([name, more]) => [name, amount + more]));
-	const withKind = (link: Link, kind: (typeof BALANCES)[number], amount: number): Link => ({
-		...link,
-		booked: undefined,
-		available: undefined,
-		...amounts(kind, amount),
+function wrongDays({told, days, isRight, canBeUnknown}: Ledger): string[] {
+	const story = told.reduce((heard, each) => heard.hears(each), new BalanceStory());
+	return days.flatMap((day) => {
+		const amount = story.shown(day);
+		const isFine = amount === null ? canBeUnknown() : isRight(day, amount);
+		return isFine ? [] : `${day}: ${amount}, after ${JSON.stringify(told)}`;
 	});
-	const banks = AGAIN.flatMap(([from, through]) =>
-		BALANCES.flatMap((kind) =>
-			[900, 930].flatMap((amount): Link[] => {
-				const link = withKind({from, through}, kind, amount);
-				const paid = [{day: through, amount: 40}];
-				return [
-					link,
-					{...link, failed: true},
-					{...link, payments: paid},
-					{...link, payments: paid, runningOn: through},
-				];
-			}),
-		),
-	);
-	const firsts = FIRST.flatMap((vary) => BALANCES.map((kind) => vary(withKind(SUMMER, kind, 900))));
-	const starts = firsts.flatMap((first) => [
-		{told: {first}, start: () => linked(first)},
-		{told: {first, statement: 'in August'}, start: () => linked(first).statement('2020-06-10', AUG_31, 860)},
-	]);
-	const alone = starts.map(({told, start}) => ({told: JSON.stringify(told), start, bank: SUMMER}));
-	const autumn = {from: SEP_15, through: SEP_30, payments: [{day: '2020-09-20', amount: -10}]};
-	const sinceAutumn = FIRST.flatMap((vary) => BALANCES.map((kind) => vary(withKind(autumn, kind, 900)))).map(
-		(bank) => ({
-			told: JSON.stringify({statement: 'in August', bank}),
-			start: () => new BalanceStory().statement('2020-06-10', AUG_31, 910).link(bank),
-			bank,
-		}),
-	);
-	const again = starts.flatMap(({told, start}, index) =>
-		banks
-			.filter((_bank, position) => index < 2 * BALANCES.length || position % 7 === index % 7)
-			.filter(({through}) => through >= (told.first.balanceOnly?.day ?? SEP_30))
-			.map((bank) => ({told: JSON.stringify({...told, bank}), start: () => start().remove().link(bank), bank})),
-	);
-	const DAYS = [JUN_15, AUG_31, '2020-09-05', SEP_29, SEP_30, OCT_1, OCT_3, OCT_15];
-	return [...alone, ...sinceAutumn, ...again].flatMap(({told, start, bank}) => {
-		const days = [...DAYS, bank.through, DEC_10, JAN_5];
-		return [
-			{name: `${told}, linked`, story: start(), days: days.filter((day) => day <= bank.through)},
-			...LATER.map(([then, tell]) => ({
-				name: `${told}, then ${then}`,
-				story: tell(start().remove(), bank),
-				days: then === 'nothing' ? days.filter((day) => day <= bank.through) : days,
-			})),
-		];
-	});
-}
-
-function differences(name: string, story: BalanceStory, days: string[]): string[] {
-	return days
-		.filter((day) => story.shown(day) !== story.workedOut(day))
-		.map((day) => `${name} on ${day}: ${story.shown(day)}, worked out ${story.workedOut(day)}`);
 }

@@ -4,7 +4,7 @@ import {EXAMPLE_IBAN, type Stated, camt053, statementOf} from '../../fixtures/st
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {storedBankAccount} from '../../utils/account-history';
 import {daysOf, trendOf} from '../../utils/balance-orders';
-import {setBalance} from '../../utils/bank-import-data';
+import {doubtfulRowsOf, removeImport, resolveRow, setBalance} from '../../utils/bank-import-data';
 import {type Sync, connectedBank} from '../../utils/bank-syncs';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {importFile} from '../../utils/import-utils';
@@ -77,6 +77,72 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		expect(await balancesOn(agent, ['2020-06-15', '2020-09-28', '2020-09-30', '2020-10-02'])).toEqual({
 			'2020-06-15': '850.00',
 			'2020-09-28': '900.00',
+			'2020-09-30': '880.00',
+			'2020-10-02': '850.00',
+		});
+	});
+
+	it('keeps the payment that was pending on the day a statement books it when a later one overlaps, and goes back once both are removed', async () => {
+		const {agent} = await removedAfter({...SUMMER, available: '880.00', pending: [['2020-09-29', '-20.00']]});
+		const days = ['2020-06-15', '2020-09-28', '2020-09-30', '2020-10-02', '2020-10-20'];
+		const before = await balancesOn(agent, days);
+
+		const first = await importStatement(agent, {
+			opens: ['2020-09-29', '900.00'],
+			closes: ['2020-10-10', '850.00'],
+			rows: [
+				['2020-09-30', '-20.00'],
+				['2020-10-02', '-30.00'],
+			],
+		});
+		const second = await importStatement(agent, {
+			opens: ['2020-10-01', '880.00'],
+			closes: ['2020-10-31', '840.00'],
+			rows: [
+				['2020-10-02', '-30.00'],
+				['2020-10-20', '-10.00'],
+			],
+		});
+
+		expect(await balancesOn(agent, days)).toEqual({
+			'2020-06-15': '850.00',
+			'2020-09-28': '900.00',
+			'2020-09-30': '880.00',
+			'2020-10-02': '850.00',
+			'2020-10-20': '840.00',
+		});
+
+		for (const {body} of [second, first]) await removeImport(agent, body.id);
+
+		expect(await balancesOn(agent, days)).toEqual(before);
+	});
+
+	it('books the pending payment the owner picks when a statement could mean either of two', async () => {
+		const {agent} = await removedAfter({
+			...SUMMER,
+			pending: [
+				['2020-09-28', '-20.00'],
+				['2020-09-29', '-20.00'],
+			],
+		});
+		const {body: imported} = await importStatement(agent, {
+			opens: ['2020-09-30', '900.00'],
+			closes: ['2020-10-10', '850.00'],
+			rows: [
+				['2020-09-30', '-20.00'],
+				['2020-10-02', '-30.00'],
+			],
+		});
+		const [question] = await doubtfulRowsOf(agent, imported.id);
+
+		const [picked] = question.candidates;
+		await resolveRow(agent, imported.id, question.id, {decision: 'duplicate', transactionId: picked.id}).expect(
+			200,
+		);
+
+		expect(await balancesOn(agent, ['2020-06-15', '2020-09-27', '2020-09-30', '2020-10-02'])).toEqual({
+			'2020-06-15': '850.00',
+			'2020-09-27': '900.00',
 			'2020-09-30': '880.00',
 			'2020-10-02': '850.00',
 		});

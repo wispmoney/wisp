@@ -3,8 +3,8 @@ import {readRemovedBankPeriods, settledPeriods, withoutPeriods} from './removed-
 const JUNE = {
 	from: '2025-06-01',
 	through: '2025-06-30',
-	shown: {amount: '880.00', holds: 'all' as const},
-	settled: {amount: '900.00', holds: []},
+	shown: {amount: '880.00', holds: 'all' as const, kind: 'available' as const},
+	settled: {amount: '900.00', holds: [], kind: 'booked' as const},
 	removedAt: '2025-07-02T10:00:00.000Z',
 	holdsCurrent: true,
 };
@@ -28,8 +28,13 @@ describe('readRemovedBankPeriods', () => {
 		{name: 'a period without a balance', stored: [WITHOUT_BALANCE], read: [WITHOUT_BALANCE]},
 		{
 			name: 'balances that are no number',
-			stored: [{...JUNE, shown: {amount: 'many', holds: 'all' as const}, settled: 900}],
+			stored: [{...JUNE, shown: {...JUNE.shown, amount: 'many'}, settled: 900}],
 			read: [WITHOUT_BALANCE],
+		},
+		{
+			name: 'a balance that says neither booked nor available',
+			stored: [{...JUNE, settled: {amount: '900.00', holds: []}}],
+			read: [{...JUNE, settled: null}],
 		},
 		{
 			name: 'an entry that does not say whether it holds the current balance',
@@ -51,7 +56,7 @@ describe('withoutPeriods', () => {
 	});
 
 	it('leaves periods of the same days with another shown balance or another removal', () => {
-		const others = [{...JUNE, shown: {amount: '870.00', holds: 'all' as const}}, LATER_REMOVAL];
+		const others = [{...JUNE, shown: {...JUNE.shown, amount: '870.00'}}, LATER_REMOVAL];
 
 		expect(withoutPeriods(others, [JUNE])).toEqual(others);
 	});

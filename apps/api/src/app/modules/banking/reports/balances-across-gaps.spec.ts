@@ -23,7 +23,7 @@ const ROWS = [
 ];
 
 const storedPayments = (rows: typeof ROWS) =>
-	paymentsOf(rows.map(({day, amount}) => ({day, units: toUnits(amount), pendingId: null})));
+	paymentsOf(rows.map(({day, amount}) => ({day, units: toUnits(amount), pending: null, storedAt: ''})));
 
 function countBack(
 	statements: Statement[],
@@ -158,9 +158,9 @@ describe('countBackOverCoveredDays', () => {
 		const march = covered({from: '2026-03-01', through: '2026-03-31', opening: '420.00', closing: '400.00'});
 		const april = covered({...APRIL, closing: '495.00'});
 		const payments = paymentsOf([
-			{day: '2026-03-10', units: toUnits('-20.00'), pendingId: 'march'},
-			{day: '2026-04-10', units: toUnits('100.00'), pendingId: null},
-			{day: '2026-04-12', units: toUnits('-5.00'), pendingId: 'april'},
+			{day: '2026-03-10', units: toUnits('-20.00'), pending: {id: 'march', bookedOn: null}, storedAt: ''},
+			{day: '2026-04-10', units: toUnits('100.00'), pending: null, storedAt: ''},
+			{day: '2026-04-12', units: toUnits('-5.00'), pending: {id: 'april', bookedOn: null}, storedAt: ''},
 		]);
 		const blocks = joinCoveredDays([
 			{...march, stated: {...march.stated!, holds: ['march']}},

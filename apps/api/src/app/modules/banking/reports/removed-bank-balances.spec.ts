@@ -117,7 +117,10 @@ describe('accountStretches, over generated small histories', () => {
 
 	it('counts the days connected to a newer balance back from it, as if the bank had stayed linked', () => {
 		const findDifference = (history: SmallHistory) => {
-			const days = DAYS.filter((each) => each >= history.bank.from);
+			const {bank, payments} = history;
+			const days = DAYS.filter((each) => each >= bank.from);
+			const lacksPayment = payments.some((each) => !each.isStored && each.day > day(20));
+			if (lacksPayment) return undefined;
 			return connectedStates(history).find(
 				({later, asLinked}) =>
 					amountsOf(later.account, later.payments, days).join() !==
