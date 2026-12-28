@@ -10,14 +10,14 @@ import {useLogOut} from '@/hooks/use-logout';
 import type {HttpError} from '@/utils/api';
 
 import {useResendVerificationEmail} from '../../api/use-resend-verification-email';
-import {useContinueVerified, useVerifyEmail} from '../../api/use-verify-email';
+import {firstPageOf, useContinueVerified, useVerifyEmail} from '../../api/use-verify-email';
 import type {EmailVerifySearchParams} from '../../types/email-verify.dto';
 import {signUpFailure} from '../../utils/access-failure';
 import {AccessPage, Address, Paragraphs} from '../access-page';
 import {ResendLinks} from '../resend-links';
 import {VerifyEmailForm} from './verify-email-form';
 
-const RESEND_FAILED = "Couldn't send a new verification email. Try again.";
+const RESEND_FAILED = "Couldn't send a new confirmation email. Try again.";
 const VERIFIED_CHECK_INTERVAL_MS = 5000;
 
 function useContinueWhenVerifiedElsewhere(enabled: boolean) {
@@ -55,7 +55,7 @@ export function VerifyEmailPage({search, asksOtherTab}: VerifyEmailPageProps) {
   if (confirmation.isLeftBehind)
     return (
       <AccessPage title='Your email is confirmed' intro='You can close this tab.'>
-        <ButtonLink to='/' reloadDocument>
+        <ButtonLink to={firstPageOf(currentAccount)} reloadDocument>
           Continue here
         </ButtonLink>
       </AccessPage>

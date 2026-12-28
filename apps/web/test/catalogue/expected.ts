@@ -3854,6 +3854,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {
+      sample: 'step-page-setup',
+      opener: 'step-page-setup-open',
+      part: 'header > :last-child',
+      both: {height: 44},
+      wide: {height: 34},
+    },
+    {
+      sample: 'step-page-setup',
+      opener: 'step-page-setup-open',
+      part: '.step-ribbon svg',
+      both: {height: 132.6},
+      wide: {height: 162},
+    },
+    {
       sample: 'step-page-roomy',
       opener: 'step-page-roomy-open',
       part: '.step-lead > div:last-child > :last-child',

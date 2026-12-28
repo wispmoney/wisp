@@ -1099,6 +1099,15 @@ function PageStates() {
           />
         </div>
       </Specimen>
+      <Specimen state='A filled action that wraps in large text'>
+        <div data-sample='empty-filled-long'>
+          <StateBlock
+            icon={<Inbox />}
+            title='No transactions yet'
+            action={<Button width='content'>Import a statement file</Button>}
+          />
+        </div>
+      </Specimen>
       <Specimen state='A whole page, with a small line'>
         <div data-sample='page-state'>
           <StateBlock
