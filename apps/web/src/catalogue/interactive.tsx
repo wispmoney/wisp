@@ -325,6 +325,36 @@ function CentredDemo() {
   );
 }
 
+function SearchLayerDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='search-layer-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Search everything
+      </Button>
+      <Layer
+        tall
+        centred
+        open={open}
+        title='Search everything'
+        opener={opener}
+        onClose={() => setOpen(false)}
+        search={<SearchField label='Search everything' />}
+      >
+        <p className='text-copy text-ink-soft'>What was found</p>
+      </Layer>
+    </>
+  );
+}
+
 function HeldLayersDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState<'waiting' | 'shown'>();
@@ -1776,6 +1806,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Held open until an answer arrives; what is shown once stays through a press outside'>
             <HeldLayersDemo />
+          </Specimen>
+          <Specimen state='A search field in place of the title, always a dialog'>
+            <SearchLayerDemo />
           </Specimen>
           <Specimen state='Lines that unfold in place'>
             <UnfoldDemo />

@@ -31,6 +31,11 @@
     @slot;
   }
 }
+@custom-variant tight-header {
+  @container header (width < 14rem) {
+    @slot;
+  }
+}
 @custom-variant folded-row {
   @container rows (width < --theme(--container-phone)) {
     @slot;
@@ -748,6 +753,8 @@
   --spacing-dialog: 400px;
   --spacing-tall-dialog: 460px;
   --spacing-tall-dialog-height: min(730px, 100dvh - 32px);
+  --spacing-search-top: 64px;
+  --spacing-search-height: min(730px, 100dvh - var(--spacing-search-top) - 16px);
   --spacing-figure-line: var(--text-figure);
   --spacing-key: 20px;
   --spacing-slim-bar: 44px;
@@ -2222,7 +2229,7 @@
 
 /* Chromium: a date input keeps focus in its inner fields, so only :focus-within matches it. */
 @utility field-ring {
-  &:has(:focus-visible, input[type='date']:focus-within) {
+  &:has(input:focus-visible, input[type='date']:focus-within) {
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }

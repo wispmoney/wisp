@@ -5,7 +5,6 @@ import {type ComponentProps, type ReactNode, type Ref, useRef, useState} from 'r
 import {cn} from '@/utils/cn';
 
 import {FittingText, type FittingTexts} from './fitting-text';
-import {WordBone} from './line-bone';
 import {CELLS_ROW, COLUMNS, LEAD_COLUMNS, NARROW, ROW_ROOM, WAY_ROOM} from './row-columns';
 import {useMeasured, widthOf} from './use-measured';
 
@@ -522,15 +521,4 @@ export function RowLink({look = 'wrapped', selected = false, ...props}: RowLinkP
 export function RowShape({look = 'list', ...parts}: Drawing & {look?: 'list' | 'wrapped'}) {
   const {className, children} = look === 'list' ? drawList(parts) : drawFree({look, ...parts});
   return <div className={cn('**:text-transparent', className)}>{children}</div>;
-}
-
-export function RuledRowBones() {
-  return (
-    <div className={cn(FREE, FREE_LOOKS.ruled, FREE_GAPS.ruled)}>
-      <span>
-        <WordBone className='w-32' />
-        <WordBone className='mt-0.5 w-40 text-detail' />
-      </span>
-    </div>
-  );
 }

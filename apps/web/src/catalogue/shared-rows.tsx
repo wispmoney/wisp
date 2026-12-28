@@ -38,7 +38,7 @@ import {
   PropertyRow,
   SteadyPropertyRow,
 } from '@/components/core/property-row';
-import {Row, RowLine, RowLink, RuledRowBones} from '@/components/core/row';
+import {Row, RowLine, RowLink} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {Select} from '@/components/core/select';
 import {StateBlock} from '@/components/core/state-block';
@@ -141,6 +141,14 @@ function PropertyRows() {
             label='Category'
             mark={<Mark size='cell' icon={<ShoppingBasket />} />}
             value='Groceries'
+            onClick={nothing}
+          />
+          <PropertyRow
+            data-sample='property-reason'
+            label='Category'
+            mark={<Mark size='cell' icon={<ShoppingBasket />} />}
+            value='Groceries'
+            detail='Suggested by AI'
             onClick={nothing}
           />
           <PropertyRow
@@ -635,9 +643,6 @@ function LinkRows() {
           detail='All accounts'
           onClick={nothing}
         />
-        <div data-sample='row-ruled-loading'>
-          <RuledRowBones />
-        </div>
         <div data-sample='row-ruled-line'>
           <RowLine
             look='ruled'
@@ -654,7 +659,7 @@ function LinkRows() {
               <FailedLoad
                 size='line'
                 isInRow
-                title="Couldn't load recurring details"
+                title="Couldn't load this recurring payment"
                 failure={{error: REFUSED, retry: waits}}
               />
             }

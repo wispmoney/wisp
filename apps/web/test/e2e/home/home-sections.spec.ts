@@ -15,15 +15,7 @@ import {
   standingOutHome,
   toCategorize,
 } from '../../data/home-bank-data.data';
-import {
-  API_URL,
-  APP_ORIGIN_HEADERS,
-  expect,
-  home,
-  paymentDetails,
-  sidebar,
-  test,
-} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {bankProvider, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
@@ -685,7 +677,7 @@ test('Coming up lists each late payment, then the waiting and coming bills in th
   ]);
   await expect(coming.getByRole('link', {name: '6 more'})).toBeVisible();
   await coming.getByRole('link', {name: /^Example Late/}).click();
-  await expect(paymentDetails(page).heading('Example Late')).toBeVisible();
+  await expect(detail(page).getByRole('heading', {name: 'Example Late'})).toBeVisible();
 });
 
 for (const {name, bills, coming} of [
