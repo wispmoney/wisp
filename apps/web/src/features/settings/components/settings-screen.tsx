@@ -9,6 +9,7 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import {SupportBanner} from '@/features/support/components/support-banner';
 import {useEscape} from '@/hooks/use-escape';
 import {useIsWide} from '@/hooks/use-is-wide';
+import {pinsWhereItStarts} from '@/utils/pins-where-it-starts';
 import {placeName} from '@/utils/place-name';
 
 import {sectionAt} from '../sections';
@@ -88,11 +89,14 @@ export function SettingsScreen() {
             <>
               {back}
               <div className='mt-3 grid grid-cols-[minmax(--spacing(58),--spacing(70))_minmax(0,1fr)] items-start'>
-                <div className='sticky top-page-top -ml-3 short:static'>
+                <div
+                  ref={pinsWhereItStarts}
+                  className='sticky top-(--pinned-start) -ml-3 [--pinned-end:--spacing(10)] short:static'
+                >
                   <ScrollArea
                     label='Settings'
                     isBesidePage
-                    className='max-h-side-height short:max-h-none'
+                    className='not-short:pinned-height'
                     viewportClassName='pr-columns pl-3'
                   >
                     <PageTitle ref={title} tabIndex={-1}>
