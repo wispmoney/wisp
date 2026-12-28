@@ -102,10 +102,9 @@ for (const width of [390, 1440])
       await page.goto('/upcoming');
       await showAllRecurring(page);
       const all = allRecurring(page);
-      await wheelTo(all, all.getByRole('button', {name: '6 ended'}), 150);
       await all.getByRole('button', {name: '6 ended'}).click();
       const ended = row(all, LAST_ENDED).getByRole('button');
-      await wheelTo(all, ended, 150);
+      await wheelTo(all, ended);
       await ended.hover();
       const place = await boxOf(ended);
       for (const back of [() => backToAll(page), () => page.goBack()]) {
