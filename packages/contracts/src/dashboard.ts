@@ -474,7 +474,7 @@ export type ReportScope = {
 	from: string | null;
 	/**
 	 * The last day counted: the period's own last, or the last day the accounts all cover when that is earlier. Null when
-	 * the period starts after that day. A total is null then, and also for a period with neither a covered day nor a
+	 * the period starts after that day. With `outOfDate=carryOn` an out-of-date account goes on through the last day asked for. A total is null then, and also for a period with neither a covered day nor a
 	 * transaction of any kind in the accounts counted: unknown, not zero. Such a period is in no usual figure either.
 	 */
 	through: string | null;
@@ -482,7 +482,7 @@ export type ReportScope = {
 	heldBackBy: Array<{bankAccountId: string; coveredThrough: string}>;
 	/**
 	 * The accounts too far behind to hold the count back; their transactions count. When every account is, the newest of
-	 * their covered days ends the count. `coveredThrough` is null for an account without data.
+	 * their covered days ends the count, unless a balance trend carries one on (`outOfDate=carryOn`). `coveredThrough` is null for an account without data.
 	 */
 	outOfDate: Array<{bankAccountId: string; coveredThrough: string | null}>;
 	/** The accounts whose first covered day is in the period, or between it and the start of the oldest one compared with. */
@@ -620,7 +620,7 @@ export type ScopedPeriodSpending = Omit<PeriodSpending, 'total'> & {
 
 /**
  * `GET /bank-transactions/balance-trend`: the balances of the accounts counted, each period ending at its last counted
- * day. No period starts after that day. An account named alone has its own balances, hidden or not; one whose
+ * day. No period starts after that day. An account named alone has its own balances; a hidden one's are only in `accounts`, never in `total`; one whose
  * transactions were never fetched completely covers through its newest transaction or, when later, its balance's day.
  */
 export type ScopedBankBalanceTrend = BankBalanceTrend & {scope: ReportScope};

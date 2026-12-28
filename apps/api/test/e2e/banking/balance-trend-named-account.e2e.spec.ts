@@ -52,9 +52,9 @@ describe('Balance trend of one named account', () => {
 			const trend = await trendOf(agent, hidden.toUpperCase());
 
 			expect(linesOf(trend)).toEqual([
-				['2026-08-31', '500.00', '500.00'],
-				['2026-09-30', '500.00', '500.00'],
-				['2026-10-15', '300.00', '300.00'],
+				['2026-08-31', null, '500.00'],
+				['2026-09-30', null, '500.00'],
+				['2026-10-15', null, '300.00'],
 			]);
 			expect(trend.scope).toEqual({
 				bankAccountIds: [hidden],
@@ -149,7 +149,7 @@ describe('Balance trend of one named account', () => {
 		const {periods, scope} = await trendOf(agent, account.id);
 
 		expect(periods.map(({end, accounts}) => [end, accounts[0].ownBalance, accounts[0].unknown])).toEqual([
-			['2026-08-31', null, true],
+			['2026-08-31', null, false],
 			['2026-09-30', '55.00', false],
 			['2026-10-15', '60.00', false],
 		]);
@@ -179,7 +179,7 @@ describe('Balance trend of one named account', () => {
 		const [older, newer, hidden] = bankData[0].bankAccounts.map(({id}) => id);
 		const query = {interval: 'month', from: '2026-08-01', to: AS_OF, asOf: AS_OF};
 		const endsOf = ({periods, scope}: ScopedBankBalanceTrend) => ({
-			ends: periods.map(({end, total}) => [end, total]),
+			ends: periods.map(({end, total, accounts}) => [end, total ?? accounts[0].ownBalance]),
 			through: scope.through,
 			outOfDate: Object.fromEntries(scope.outOfDate.map((one) => [one.bankAccountId, one.coveredThrough])),
 		});
@@ -229,5 +229,40 @@ describe('Balance trend of one named account', () => {
 		const {client, call} = await connectMcpClient(token);
 		expect(endsOf(await call('balance_trend', query))).toEqual(together);
 		await client.close();
+	});
+
+	it('carries on the balance of the last covered day unchanged, whatever was booked or reported after it', async () => {
+		const {agent, bankData} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							balance: '100.00',
+							transactionsFetchedThrough: '2026-08-01',
+							transactions: [bankRow('2026-07-20', '30.00'), bankRow('2026-08-05', '-20.00')],
+						},
+					],
+				},
+			],
+		});
+		const [{id}] = bankData[0].bankAccounts;
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request can date a balance.
+		await bankingRepositories().accountRows.update(id, {balanceUpdatedAt: new Date('2026-08-06T10:00:00.000Z')});
+		const carried = async (interval: string, from: string) => {
+			const {body} = await agent
+				.get(BALANCE_TREND)
+				.query({interval, from, to: AS_OF, asOf: AS_OF, ...scopeTo(id), outOfDate: 'carryOn'})
+				.expect(200);
+			return linesOf(body as ScopedBankBalanceTrend);
+		};
+
+		const [first, ...later] = await carried('day', '2026-08-01');
+		expect(first).toEqual(['2026-08-01', '120.00', '120.00']);
+		expect(later).toHaveLength(78);
+		expect(new Set(later.map(([, total, own]) => `${total} ${own}`))).toEqual(new Set(['120.00 120.00']));
+		expect(await carried('month', '2026-09-01')).toEqual([
+			['2026-09-30', '120.00', '120.00'],
+			[AS_OF, '120.00', '120.00'],
+		]);
 	});
 });

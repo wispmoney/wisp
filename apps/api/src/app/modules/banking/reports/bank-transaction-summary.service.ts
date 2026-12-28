@@ -36,7 +36,7 @@ import {Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
-import {addDays} from '@core/time/days';
+import {addDays, earlierDate} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {convertAmountSql, newestRatePairSql} from '../amount-conversion/bank-transaction-amount-conversion.utils';
@@ -558,19 +558,23 @@ export class BankTransactionSummaryService {
 		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 
-		const report = await this.reportScopeService.balances(owner, scope, asOf, {
-			carriesOn: query.outOfDate === 'carryOn',
-		});
+		const carriesOn = query.outOfDate === 'carryOn';
+		const report = await this.reportScopeService.balances(owner, scope, asOf, {carriesOn});
 		const firstDay = first ?? starts[0];
 		const description = report.describe({start: firstDay, end: to});
-		const {through} = description;
+		const {through, outOfDate} = description;
+		const lastKnownDay = carriesOn ? outOfDate[0]?.coveredThrough : undefined;
 		const trend = through
 			? await this.buildBalanceTrend(
 					owner,
 					{interval, asOf},
 					starts.filter((start) => start <= through),
 					through,
-					{calendar, bankAccountIds: scope?.bankAccountIds ? report.bankAccountIds : undefined},
+					{
+						calendar,
+						bankAccountIds: scope?.bankAccountIds ? report.bankAccountIds : undefined,
+						lastKnownDay: lastKnownDay ?? through,
+					},
 				)
 			: {baseCurrency: totalsCurrency(owner), interval, periods: []};
 		return {
@@ -585,13 +589,14 @@ export class BankTransactionSummaryService {
 		{interval, asOf}: Pick<BankBalanceTrendQuery, 'interval' | 'asOf'>,
 		starts: readonly string[],
 		lastDay: string,
-		{bankAccountIds, calendar}: Pick<Report, 'bankAccountIds' | 'calendar'>,
+		{bankAccountIds, calendar, lastKnownDay}: Pick<Report, 'bankAccountIds' | 'calendar'> & {lastKnownDay: string},
 	): Promise<BankBalanceTrend> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const windows = starts.map((start) => {
 			const last = periodEnd(start, interval, calendar);
-			return {start, last, end: last < lastDay ? last : lastDay};
+			const end = earlierDate(last, lastDay);
+			return {start, last, end, balanceDay: earlierDate(end, lastKnownDay)};
 		});
 		const {manager} = this.bankTransactionRepository;
 		const stretches = await this.balanceStretchService.find(manager, owner);
@@ -608,7 +613,7 @@ export class BankTransactionSummaryService {
 			manager,
 			`
 			WITH accounts AS (
-				SELECT a."id", a."currency", $6::uuid[] IS NULL AND ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
+				SELECT a."id", a."currency", ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
 					${sqlBalanceDay({bankAccount: 'a', connection: 'c', timeZone: 'o."timeZone"'})} AS "reported",
 					LEAST(
 						$5::date,
@@ -657,7 +662,7 @@ export class BankTransactionSummaryService {
 			[
 				accountId,
 				[BANK_CONNECTION_STATUSES.AUTHORIZED, BANK_CONNECTION_STATUSES.EXPIRED],
-				windows.map(({end}) => end),
+				[...new Set(windows.map(({balanceDay}) => balanceDay))],
 				baseCurrency,
 				asOf,
 				bankAccountIds ?? null,
@@ -672,8 +677,8 @@ export class BankTransactionSummaryService {
 			else byEnd.set(row.end, [row]);
 		}
 		const periods: BankBalanceTrendPeriod[] = [];
-		for (const {start, last, end} of windows) {
-			const accounts = byEnd.get(end) ?? [];
+		for (const {start, last, end, balanceDay} of windows) {
+			const accounts = byEnd.get(balanceDay) ?? [];
 			if (!accounts.some((row) => row.included)) continue;
 			const counted = accounts.filter((row) => row.included && !row.hidden);
 			periods.push({

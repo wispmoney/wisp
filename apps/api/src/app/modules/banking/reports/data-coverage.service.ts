@@ -77,9 +77,8 @@ export class DataCoverageService {
 		owner: CoverageOwner,
 		bankAccountId: string,
 		asOf: string,
-		manager: EntityManager = this.dataSource.manager,
 	): Promise<AccountCoverage | undefined> {
-		return (await this.findAccountCoverage(owner, asOf, manager, bankAccountId)).at(0);
+		return (await this.findAccountCoverage(owner, asOf, this.dataSource.manager, bankAccountId)).at(0);
 	}
 
 	private async findAccountCoverage(
