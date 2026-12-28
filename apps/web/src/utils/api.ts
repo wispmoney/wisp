@@ -244,7 +244,7 @@ export function beginLogout() {
   sessionController.abort();
   if (!writeStorage('local', PENDING_LOGOUT_KEY, 'true')) {
     unpersistedLogout = true;
-    notice.warning('Keep Wisp open for a moment', {
+    notice.warning("Keep Wisp open until you're logged out", {
       description: "Logging out isn't finished yet.",
       outlivesSession: true,
     });

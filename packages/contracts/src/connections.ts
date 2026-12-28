@@ -111,7 +111,7 @@ export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, str
 	synced_account_removal: 'To remove a synced account, remove its bank connection.',
 	join_unavailable: 'These accounts can no longer be joined. Reload and try again.',
 	bank_sync_unavailable: "Bank sync isn't available. Add a statement instead.",
-	bank_unavailable: "Can't connect this bank. Choose another one.",
+	bank_unavailable: "Can't connect to this bank right now. Add a statement instead.",
 	browser_details_needed:
 		'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.',
 	connection_not_authorized: "This bank connection isn't active. Reconnect the bank.",

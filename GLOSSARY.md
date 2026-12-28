@@ -45,7 +45,7 @@ An account's permission to connect banks and have them **synced**. An account wi
 _Avoid_: live sync tier, banking enabled, integration
 
 **Bill**:
-A **recurring payment** that takes money out. One that brings money in is recurring income.
+A **recurring payment**, in the lists and totals of what is still to pay. Recurring income is never a bill.
 _Avoid_: subscription, expense
 
 **Cancelled bill**:
@@ -197,7 +197,7 @@ A bill whose price went up or down in a month, or a new **recurring payment** fi
 _Avoid_: price alert, subscription change
 
 **Recurring payment**:
-A series of payments to or from one **merchant** that Wisp finds repeating on a rhythm, such as monthly or yearly. One that stopped is ended. Code and the API call it a recurring series.
+A series of payments to one **merchant** that Wisp finds repeating on a rhythm, such as monthly or yearly. One that brings money in is recurring income, and the word for both together is "Recurring". One that stopped is ended. Code and the API call each a recurring series.
 _Avoid_: subscription, standing order
 
 **Report scope**:

@@ -17,10 +17,10 @@ const SECTIONS: DocumentSection[] = [
             money. It uses them for nothing else.
           </li>
           <li>
-            To sort transactions into categories, Wisp sends their text to Anthropic, an AI
-            provider. Wisp removes email addresses, IBANs and card numbers first. Anthropic
-            processes the text partly in the United States and doesn&apos;t train its models on it.
-            You can turn this off.
+            To sort transactions into categories, Wisp sends their text to Anthropic, an AI service.
+            Wisp removes email addresses, IBANs and card numbers first. Anthropic processes the text
+            partly in the United States and doesn&apos;t train its models on it. You can turn this
+            off.
           </li>
           <li>
             Your data stays until you delete your account, or until your account has gone unused for
@@ -66,9 +66,9 @@ const SECTIONS: DocumentSection[] = [
           </li>
           <li>
             Your money: the transactions, accounts and balances you import or sync, with their
-            descriptions, payment references, and counterparty names and IBANs. Also the categories,
-            notes and tags you add, the recurring payments and merchants Wisp finds, and the bank
-            names you type.
+            descriptions, payment references, and the other party&apos;s name and IBAN. Also the
+            categories, notes and tags you add, the recurring payments and merchants Wisp finds, and
+            the bank names you type.
           </li>
           <li>
             Your imports: the rows read from each file, a fingerprint of the file, its dates and
@@ -137,12 +137,12 @@ const SECTIONS: DocumentSection[] = [
         </p>
         <ul>
           <li>
-            Categorizing sends each new transaction&apos;s date, amount, currency, description,
-            counterparty name and payment reference, with the bank&apos;s name and country, the
-            categories you chose before for the same merchant and earlier payments to the same
-            payee. Email addresses, web addresses, IBANs, phone and card numbers are removed from
-            the text first. Wisp never adds your own name, email address or IBAN. If the text of a
-            payment contains your name, it is sent with that text.
+            Categorizing sends each new transaction&apos;s date, amount, currency, description, the
+            other party&apos;s name and the payment reference, with the bank&apos;s name and
+            country, the categories you chose before for the same merchant and earlier payments to
+            the same payee. Email addresses, web addresses, IBANs, phone and card numbers are
+            removed from the text first. Wisp never adds your own name, email address or IBAN. If
+            the text of a payment contains your name, it is sent with that text.
           </li>
           <li>
             Finding merchants and their logos sends the merchant names and locations from your
@@ -268,7 +268,7 @@ const SECTIONS: DocumentSection[] = [
           </li>
           <li>
             Your browser remembers choices for this device: the theme, vibration, notifications and
-            whether you closed the install card.
+            which notes you closed.
           </li>
           <li>The app&apos;s own files are saved so it opens fast. They hold no data of yours.</li>
         </ul>

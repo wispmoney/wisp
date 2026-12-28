@@ -200,7 +200,7 @@ test('logout clears private data even when its pending marker cannot be stored',
   await expect(page).toHaveURL(/\/login$/);
   await expect(toasts(page)).toContainText("Couldn't finish logging out");
   await toasts(page).getByRole('button', {name: 'Close'}).click();
-  await expect(toasts(page)).toContainText('Keep Wisp open for a moment');
+  await expect(toasts(page)).toContainText("Keep Wisp open until you're logged out");
   await context.setOffline(false);
   await expect.poll(() => serverSessionStatus(page), {timeout: 20_000}).toBe(401);
 });
