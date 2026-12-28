@@ -40,7 +40,8 @@ Components use the named roles only. A missing role is added there first, for bo
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Loading, missing, empty and failed states take its room.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
-- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and is readable; small flaws are fine.
+- A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself. Search lines and day headings scroll up first.
+- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and reads; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float over the page: the dock, selection bar, search line and day headings scroll with it, and a sheet's header, search and buttons with its content. A popover scrolls whole wherever its own room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
 
@@ -124,24 +125,24 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 ## States
 
-Every component and screen handles loading, refreshing, empty, no matches, failed, offline and long content.
+Every component and screen handles the states below and long content.
 
 - **Loading** has the shape, places and sizes of what comes, in one grey. A count or total that comes later has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; Home's lower sections, words beside its total and Trends' tabs, 2 seconds. A first visit's page waits for the main currency's answer. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data** is the page without answers under one message. Real headings and dates stay; no amount is made up. _Nothing yet_, or no main currency: thin, still lines, open circles. _On its way_: grey shapes with one slow sweep; after a bank's silent day, a clock and still lines. _Recalculating_: only waiting amounts are grey. Only the message is read aloud and in the Tab order; dead choosers are dimmed. When data comes the message folds away. A failed bank is named.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **A message in a page** stands open, never in a box (a drop area's failure keeps its frame): an icon, title, what to do. A failure or warning about someone's money, bank or action colours icon and title; a section that couldn't load stays quiet.
-- **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the control that failed, in the same place and size. A line in a row of fixed height only names what failed.
+- **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the failed control, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
-- **Failed in a page's form:** a field's problem takes its label's place, and one about the whole form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. Nothing else moves the page. What doesn't fit beside a label goes below the field.
-- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there can be pressed. For a field it is the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button it is the explaining line above it, and the button becomes "Try again". The longer text's room is always kept. It has the negative colour and an icon, and gives way on the next try, a change to what failed, or when the sheet reopens. If the sheet closed first, it is a message.
-- **Unclear** (the connection dropped during a change): a screen that can find out whether the change arrived does so first; otherwise the line says to check, and the button may say "Try again".
+- **Failed in a page's form:** a field's problem takes its label's place, and one about the form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. What doesn't fit beside a label goes below the field.
+- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there works. For a field it is the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button it is the line above it, and the button becomes "Try again". The longer text's room is always kept. It has the negative colour and an icon, and gives way on the next try, a change to what failed, or reopening the sheet. If the sheet closed first, it is a message.
+- **Unclear** (the connection dropped during a change): a screen that can check whether the change arrived does; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
-- **The state line** says that figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or in the top bar against the profile button.
+- **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the profile button.
 - **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle.
 
 ## Motion, vibration and sound
 
-Motion explains where something came from or that a press was felt. It is short and uses the named timings. With reduced motion nothing moves, and a press only dims. Figures don't count up. Vibration is off until the person turns it on, then marks only a saved change. There is no sound.
+Motion explains where something came from or that a press was felt. It is short, in the named timings. With reduced motion nothing moves, and a press only dims. Figures don't count up. Vibration is off until turned on, then marks only a saved change. No sound.
 
 ## Words
 
@@ -149,8 +150,8 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 
 ## Logo and icons
 
-- The logo files copy the approved masters. Never redraw, recolour or decorate them, and keep a quarter of the mark's height clear around it. The full name and the symbol never stand together.
-- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Icons that mean something have a text equivalent. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
+- The logo files copy the approved masters. Never redraw, recolour or decorate them; keep a quarter of the mark's height clear around it. The full name and symbol never stand together.
+- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have a text equivalent. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
 
 ## Enforcement
 
