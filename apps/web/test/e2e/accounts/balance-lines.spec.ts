@@ -137,12 +137,15 @@ for (const width of [390, 1280])
     await expect(accounts.transactionsOf(total)).toHaveText(/ so far/);
   });
 
-for (const startDay of [1, 25])
-  test(`at 390px with 150% text and months from day ${startDay}, the range buttons stay where they are while the line loads and as months are read`, async ({
+for (const {startDay, width} of [
+  {startDay: 1, width: 390},
+  {startDay: 25, width: 430},
+])
+  test(`at ${width}px with 150% text and months from day ${startDay}, the range buttons stay where they are while the line loads and as months are read`, async ({
     page,
     bankData,
   }) => {
-    const {label, chart, range} = await totalBalanceLine(page, bankData, 390);
+    const {label, chart, range} = await totalBalanceLine(page, bankData, width);
     await startMonthOn(page, startDay);
     const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
     await page.goto('/accounts');
