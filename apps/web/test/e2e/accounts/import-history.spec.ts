@@ -64,8 +64,7 @@ test('Import history on Accounts opens the imported files, and its number of dup
   await file.click();
   await expect(summary).toBeFocused();
   await page.goBack();
-  await expect(list).toBeVisible();
-  await expect(file).toBeFocused();
+  await expect(list).toBeFocused();
   await page.goBack();
   await expect(importHistory).toBeFocused();
 

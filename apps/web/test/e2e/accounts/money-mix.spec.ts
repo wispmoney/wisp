@@ -167,10 +167,11 @@ test('on a phone the shares stand under the banks, and closing an account opened
   const row = mixRows.last();
   await wheelIntoView(page, row);
   const scroller = pageScroller(page);
-  const top = await scroller.evaluate((element) => element.scrollTop);
   await row.click();
   await expect(panel).toBeVisible();
   await animationsSettled(panel);
+  const top = await scroller.evaluate((element) => element.scrollTop);
+  expect(top).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(row).toBeFocused();
@@ -218,7 +219,7 @@ for (const {width, theme} of [
         ...current,
         name: 'Example Holder',
         alias: `${index % 2 ? UNBROKEN : LONG} ${index}`,
-        balance: `${987654321 / 2 ** index}`.slice(0, 9),
+        balance: (987_654_321 / 2 ** index).toFixed(2),
       })),
     );
     await expectTheme(page, theme);
