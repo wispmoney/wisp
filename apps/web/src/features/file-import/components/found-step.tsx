@@ -60,6 +60,7 @@ export function FoundStep({
   }, []);
   return (
     <ImportFrame
+      setupStep={3}
       title={FOUND_TITLE}
       art={<ImportBankMark large bank={pickedBank(step.bankId)} />}
       description={

@@ -157,6 +157,8 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['patch', '/notifications/preferences'],
 	['put', '/notifications/subscriptions'],
 	['delete', '/notifications/subscriptions'],
+	['put', '/accounts/me/add-data-reminder'],
+	['delete', '/accounts/me/add-data-reminder'],
 	['get', '/import-reminders'],
 	['put', `/import-reminders/${RESOURCE_ID}`],
 ];

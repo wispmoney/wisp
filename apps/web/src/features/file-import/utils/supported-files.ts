@@ -1,6 +1,4 @@
-import {BANK_LIST} from '@wisp/contracts';
-
-import {bankShortName} from '@/features/banking/utils/listed-banks';
+import {BANK_LIST, bankShortName} from '@wisp/contracts';
 
 export const SUPPORTED_FILES = 'Which files can Wisp read?';
 export const STANDARD_FORMATS = ['CAMT.053', 'MT940', 'OFX and QFX'] as const;
