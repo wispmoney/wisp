@@ -1,20 +1,18 @@
-import {useIsMutating, useQuery} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
 import {useNavigate} from '@tanstack/react-router';
 import type {Account} from '@wisp/contracts';
 import {useEffect, useRef} from 'react';
 
-import {Button, InlineLink} from '@/components/core/button';
+import {Button, ButtonLink, InlineLink} from '@/components/core/button';
 import {StepLinks} from '@/components/core/step-form';
 import {currentAccountQuery, useCurrentAccount} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
-import {signIn} from '@/query-client';
-import {type HttpError, api} from '@/utils/api';
+import type {HttpError} from '@/utils/api';
 
 import {useResendVerificationEmail} from '../../api/use-resend-verification-email';
-import {VERIFY_EMAIL_MUTATION_KEY, useContinueVerified} from '../../api/use-verify-email';
+import {useContinueVerified, useVerifyEmail} from '../../api/use-verify-email';
 import type {EmailVerifySearchParams} from '../../types/email-verify.dto';
 import {signUpFailure} from '../../utils/access-failure';
-import {signUpPasswordFor} from '../../utils/sign-up-password';
 import {AccessPage, Address, Paragraphs} from '../access-page';
 import {ResendLinks} from '../resend-links';
 import {VerifyEmailForm} from './verify-email-form';
@@ -22,9 +20,7 @@ import {VerifyEmailForm} from './verify-email-form';
 const RESEND_FAILED = "Couldn't send a new verification email. Try again.";
 const VERIFIED_CHECK_INTERVAL_MS = 5000;
 
-function useContinueWhenVerifiedElsewhere(isWaiting: boolean) {
-  const isVerifyingHere = useIsMutating({mutationKey: VERIFY_EMAIL_MUTATION_KEY}) > 0;
-  const enabled = isWaiting && !isVerifyingHere;
+function useContinueWhenVerifiedElsewhere(enabled: boolean) {
   const continueVerified = useContinueVerified();
   const hasContinued = useRef(false);
   const {data} = useQuery<Account, HttpError>({
@@ -43,33 +39,9 @@ function useContinueWhenVerifiedElsewhere(isWaiting: boolean) {
   }, [isVerified, continueVerified]);
 }
 
-function useContinueWhenConfirmedInAnotherTab(isSignedOut: boolean) {
-  const isVerifyingHere = useIsMutating({mutationKey: VERIFY_EMAIL_MUTATION_KEY}) > 0;
-  const continueVerified = useContinueVerified();
+type VerifyEmailPageProps = {search: EmailVerifySearchParams; asksOtherTab: boolean};
 
-  useEffect(() => {
-    if (!isSignedOut || isVerifyingHere) return;
-    let cancelled = false;
-    const check = async () => {
-      if (document.visibilityState !== 'visible') return;
-      const account = await api
-        .get<Account>('/accounts/me', {expectUnauthorized: true, quiet: true})
-        .catch(() => null);
-      if (cancelled || !account?.isEmailVerified) return;
-      cancelled = true;
-      signIn(account);
-      await continueVerified();
-    };
-    const onVisibilityChange = () => void check();
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      cancelled = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [isSignedOut, isVerifyingHere, continueVerified]);
-}
-
-export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
+export function VerifyEmailPage({search, asksOtherTab}: VerifyEmailPageProps) {
   const {currentAccount, isAuthenticated} = useCurrentAccount({skipFetch: true});
   const {logOut, isPending: isLoggingOut} = useLogOut();
   const {resendVerificationEmail, isPending: isResending} = useResendVerificationEmail();
@@ -77,8 +49,20 @@ export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
 
   const email = search.email ?? currentAccount?.email;
   const linkCode = search.code ? String(search.code) : undefined;
-  useContinueWhenVerifiedElsewhere(isAuthenticated);
-  useContinueWhenConfirmedInAnotherTab(!isAuthenticated);
+  const confirmation = useVerifyEmail({email, linkCode, asksOtherTab});
+  useContinueWhenVerifiedElsewhere(isAuthenticated && confirmation.canBeConfirmedElsewhere);
+
+  if (confirmation.isLeftBehind)
+    return (
+      <AccessPage title='Your email is confirmed' intro='You can close this tab.'>
+        <ButtonLink to='/' reloadDocument>
+          Continue here
+        </ButtonLink>
+      </AccessPage>
+    );
+
+  if (confirmation.isAskingOtherTab)
+    return <AccessPage title='Confirming your email' intro='This takes a moment.' />;
 
   const signUpAgain = (
     <p>
@@ -121,7 +105,7 @@ export function VerifyEmailPage({search}: {search: EmailVerifySearchParams}) {
           key={`${email}-${linkCode}`}
           email={email}
           linkCode={linkCode}
-          rememberedPassword={signUpPasswordFor(email)}
+          confirmation={confirmation}
         />
       )}
       {email ? (
