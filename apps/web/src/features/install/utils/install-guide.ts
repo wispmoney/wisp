@@ -14,14 +14,17 @@ type Row<T> = {is: RegExp; from?: number; shows: T};
 
 const SCROLL_TO_ADD = 'Scroll and tap {Add to Home Screen}.';
 const ADD_OR_VIEW_MORE = "Tap {Add to Home Screen}. If it isn't there, tap {View More}.";
-const KEEP_WEB_APP = 'Keep {Open as Web App} on and tap Add.';
+const KEEP_WEB_APP = 'Keep {Open as Web App} on and tap {Add}.';
 
 const IOS_ADD: Record<IosRelease, string[]> = {
-  'before 16.4': [SCROLL_TO_ADD, 'Tap Add.'],
-  'before 26': [SCROLL_TO_ADD, 'Tap Add.'],
+  'before 16.4': [SCROLL_TO_ADD, 'Tap {Add}.'],
+  'before 26': [SCROLL_TO_ADD, 'Tap {Add}.'],
   '26': [ADD_OR_VIEW_MORE, KEEP_WEB_APP],
   '27': [ADD_OR_VIEW_MORE, KEEP_WEB_APP],
-  unknown: ["Tap {Add to Home Screen}. If it isn't there, scroll or tap {View More}.", 'Tap Add.'],
+  unknown: [
+    "Tap {Add to Home Screen}. If it isn't there, scroll or tap {View More}.",
+    'Tap {Add}.',
+  ],
 };
 
 const IPHONE_SAFARI_SHARE: Record<IosRelease, string> = {
@@ -66,7 +69,7 @@ const ANDROID_MENU = "Open the browser's menu {⋮}.";
 const CHROME = /like Gecko\) Chrome\/(\d+)\S* (?:Mobile )?Safari\/[\d.]+$/;
 const ANY_ANDROID_BROWSER = [
   "Open the browser's menu.",
-  'Tap {Add to Home screen} or {Install}. It may be under More.',
+  'Tap {Add to Home screen} or {Install}. It may be under {More}.',
 ];
 
 const ANDROID_BROWSERS: Row<InstallGuide>[] = [
@@ -98,9 +101,9 @@ const ANDROID_BROWSERS: Row<InstallGuide>[] = [
   {
     is: CHROME,
     from: 150,
-    shows: {steps: [ANDROID_MENU, 'Tap {Install and create shortcut}.', 'Tap Install.']},
+    shows: {steps: [ANDROID_MENU, 'Tap {Install and create shortcut}.', 'Tap {Install}.']},
   },
-  {is: CHROME, shows: {steps: [ANDROID_MENU, 'Tap {Add to Home screen}.', 'Tap Install.']}},
+  {is: CHROME, shows: {steps: [ANDROID_MENU, 'Tap {Add to Home screen}.', 'Tap {Install}.']}},
   {is: /(?:)/, shows: {steps: ANY_ANDROID_BROWSER, mayBeShortcut: true}},
 ];
 
