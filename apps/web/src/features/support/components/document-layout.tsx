@@ -10,6 +10,7 @@ import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {cn} from '@/utils/cn';
 import {opensNewTab} from '@/utils/opens-new-tab';
+import {pinsWhereItStarts} from '@/utils/pins-where-it-starts';
 import {SUPPORT_EMAIL} from '@/utils/support-email';
 
 import {useKeptPlace} from '../hooks/use-kept-place';
@@ -71,8 +72,12 @@ export function DocumentLayout({
         <div className='mt-4 wide:mt-8 wide:grid wide:grid-cols-[minmax(--spacing(52),1fr)_minmax(0,--spacing(170))_minmax(0,1fr)] wide:gap-columns'>
           <div className='max-wide:hidden'>
             <nav
+              ref={pinsWhereItStarts}
               aria-label={CONTENTS}
-              className='flex flex-col not-short:sticky not-short:top-0 not-short:-my-page-top not-short:max-h-below-chrome not-short:py-page-top'
+              className={cn(
+                'flex flex-col [--pinned-end:--spacing(6)] not-short:sticky not-short:top-(--pinned-start) not-short:pinned-height',
+                !isInApp && '[--pinned-window:100dvh]',
+              )}
             >
               <p className='text-group text-ink-quiet'>{CONTENTS}</p>
               <ScrollArea
