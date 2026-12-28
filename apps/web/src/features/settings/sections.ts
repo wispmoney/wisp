@@ -63,13 +63,7 @@ export const SETTINGS_GROUPS: readonly {label: string; sections: readonly Settin
   {
     label: 'App',
     sections: [
-      section('appearance', 'Appearance', SunMoon, [
-        'Theme',
-        'Dark mode',
-        'Hide amounts',
-        'Vibration',
-        'Home screen',
-      ]),
+      section('appearance', 'Appearance', SunMoon, ['Theme', 'Dark mode', 'Hide amounts']),
       section('notifications', 'Notifications', Bell),
       section('categorization', 'Categorization', Layers, ['Categories', 'AI']),
       section('integrations', 'Integrations', Plug, [
