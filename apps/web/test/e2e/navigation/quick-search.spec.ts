@@ -142,6 +142,38 @@ test.describe('quick search', () => {
     await expect(page.getByRole('main')).toContainText('7 transactions');
   });
 
+  test('Enter opens the first result once no transaction matches, and Transactions while that is unknown or failed', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    const {field, status, transactions} = await openWithSlash(page);
+    await field.fill('trends');
+    await expect(status).toHaveText('1 page');
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/trends$/);
+
+    const release = await holdRequests(page, LIST, {when: searches('upcoming')});
+    try {
+      await openWithSlash(page);
+      await field.fill('upcoming');
+      await expect.poll(() => release.held.length).toBe(1);
+      await field.press('Enter');
+      await expect(page).toHaveURL(/\/transactions\?search=upcoming$/);
+    } finally {
+      release();
+    }
+
+    await errorReply(page, LIST, {when: searches('accounts')});
+    await page.goto('/');
+    await expectLoaded(page);
+    await openWithSlash(page);
+    await field.fill('accounts');
+    await expect(transactions).toContainText("Couldn't load transactions.");
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/transactions\?search=accounts$/);
+  });
+
   test('Escape closes it, returns focus and keeps the text nowhere', async ({page}) => {
     await page.goto('/');
     await expectLoaded(page);

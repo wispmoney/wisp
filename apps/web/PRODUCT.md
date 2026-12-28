@@ -59,6 +59,8 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Removing an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. Only the API can undo a join, for an hour, if nothing changed since.
 
+**Quick search.** Opens over any page but adding data, which can hold unfinished input. It finds transactions as Transactions does, so its count is the count there, and merchants and pages by name. What was typed is never in the address or saved on the device.
+
 **Settings.** Includes read-only, revocable access for AI tools, which expires unless people choose otherwise. It has no clean-up controls.
 
 ## Rules for figures

@@ -60,11 +60,11 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
 - **A step's buttons** stay in view and end right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
-- Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
+- Login, sign-up, their follow-up pages and adding data share one frame with a fixed start, so changing page moves no title or field; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title.
-- Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
+- Every short text is balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. The second press of a double click that opened a step does nothing. A sheet never opens another.
-- **A searchable list** marks the row Enter would take only once the keyboard is used.
+- **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search has its field instead of a title.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
