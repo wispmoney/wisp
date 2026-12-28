@@ -23,12 +23,11 @@ export const closedTaskSchema = z.discriminatedUnion('kind', [
 		bankConnectionId: z.uuidv4(),
 		lastSuccessfulSyncAt: instant().nullable(),
 	}),
-	/** An imported-files account needs a newer statement; `holdsBack` when it holds the totals back. */
+	/** An imported-files account needs a newer statement; `coveredThrough` is the last day it has. */
 	z.strictObject({
 		kind: z.literal('statement'),
 		bankAccountId: z.uuidv4(),
 		coveredThrough: calendarDate().nullable(),
-		holdsBack: z.boolean(),
 	}),
 	/** Categories to choose; `newestAt` is `BankTransactionReviewCounts.uncategorizedNewestAt`. */
 	z.strictObject({kind: z.literal('uncategorized'), newestAt: instant()}),

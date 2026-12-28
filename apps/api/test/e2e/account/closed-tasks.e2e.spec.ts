@@ -40,7 +40,7 @@ describe('Closed tasks', () => {
 		const tasks: ClosedTaskRequest[] = [
 			{kind: 'bankAccess', bankConnectionId, status: 'ending', until: UNTIL},
 			{kind: 'homeScreen'},
-			{kind: 'statement', bankAccountId, coveredThrough: '2026-11-20', holdsBack: false},
+			{kind: 'statement', bankAccountId, coveredThrough: '2026-11-20'},
 			{kind: 'syncFailing', bankConnectionId, lastSuccessfulSyncAt: null},
 			{kind: 'uncategorized', newestAt: '2027-01-03T08:00:00.000Z'},
 			{kind: 'waiting', last: '2027-01-12'},
@@ -74,7 +74,7 @@ describe('Closed tasks', () => {
 			expect((await close(agent, task).expect(404)).body).toEqual(refusal('connection_not_found'));
 		}
 		for (const bankAccountId of [owner.bankAccountId, randomUUID()]) {
-			const task = {kind: 'statement', bankAccountId, coveredThrough: null, holdsBack: true};
+			const task = {kind: 'statement', bankAccountId, coveredThrough: null};
 			expect((await close(agent, task).expect(404)).body).toEqual(refusal('bank_account_not_found'));
 		}
 		expect(await closedOf(agent)).toEqual([]);
@@ -84,7 +84,7 @@ describe('Closed tasks', () => {
 	it('forgets the closed tasks of a bank and its accounts when the bank is removed', async () => {
 		const {agent, bankConnectionId, bankAccountId} = await ownerWithBank();
 		await close(agent, {kind: 'syncFailing', bankConnectionId, lastSuccessfulSyncAt: null}).expect(200);
-		await close(agent, {kind: 'statement', bankAccountId, coveredThrough: null, holdsBack: false}).expect(200);
+		await close(agent, {kind: 'statement', bankAccountId, coveredThrough: null}).expect(200);
 		await close(agent, {kind: 'homeScreen'}).expect(200);
 
 		await agent.delete(`/bank-connections/${bankConnectionId}`).send({confirmation: 'DELETE'}).expect(204);

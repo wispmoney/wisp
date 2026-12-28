@@ -25,10 +25,8 @@ function showsAgain(open: OpenTask, closed: ClosedTask, now: number): boolean {
     return open.status !== closed.status || open.until !== closed.until;
   if (open.kind === 'syncFailing' && closed.kind === 'syncFailing')
     return open.lastSuccessfulSyncAt !== closed.lastSuccessfulSyncAt && restedMs >= SYNC_REST_MS;
-  if (open.kind === 'statement' && closed.kind === 'statement') {
-    const hasNewerDays = (open.coveredThrough ?? '') > (closed.coveredThrough ?? '');
-    return hasNewerDays || (open.holdsBack && !closed.holdsBack);
-  }
+  if (open.kind === 'statement' && closed.kind === 'statement')
+    return (open.coveredThrough ?? '') > (closed.coveredThrough ?? '');
   if (open.kind === 'uncategorized' && closed.kind === 'uncategorized')
     return open.newestAt > closed.newestAt && restedMs >= SUGGESTION_REST_MS;
   if (open.kind === 'waiting' && closed.kind === 'waiting')
