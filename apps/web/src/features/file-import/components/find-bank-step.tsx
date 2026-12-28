@@ -42,31 +42,35 @@ export function FindBankStep(props: FindBankStepProps) {
 }
 
 function YourBanks({onPick}: Pick<FindBankStepProps, 'onPick'>) {
-  const {own, room} = useOwnBanks();
+  const {own, room, ref, content, minHeight} = useOwnBanks();
   if (room === 0) return null;
   const rest = room - (own?.length ?? 0);
   return (
     <section
+      ref={ref}
       aria-label='Your banks'
       aria-busy={own === undefined || undefined}
-      className={cn('pb-3.5', own?.length === 0 && 'invisible')}
+      className={cn(own?.length === 0 && 'invisible')}
+      style={{minHeight}}
     >
-      <h2 className='font-text text-detail text-ink-quiet'>Your banks</h2>
-      <div>
-        {own?.map(({bank, importedAt}) => (
-          <Row
-            key={bank.id}
-            look='way'
-            leading={<ImportBankMark large bank={bank} />}
-            title={bankShortName(bank)}
-            detail={`Last imported ${format(parseISO(importedAt), 'd MMM yyyy')}`}
-            onClick={() => onPick(bank.id)}
-          />
-        ))}
-        <div className={cn(own && 'invisible')}>
-          {Array.from({length: rest}, (_, index) => (
-            <WayBone key={index} />
+      <div ref={content} className='pb-3.5'>
+        <h2 className='font-text text-detail text-ink-quiet'>Your banks</h2>
+        <div>
+          {own?.map(({bank, importedAt}) => (
+            <Row
+              key={bank.id}
+              look='way'
+              leading={<ImportBankMark large bank={bank} />}
+              title={bankShortName(bank)}
+              detail={`Last imported ${format(parseISO(importedAt), 'd MMM yyyy')}`}
+              onClick={() => onPick(bank.id)}
+            />
           ))}
+          <div className={cn(own && 'invisible')}>
+            {Array.from({length: rest}, (_, index) => (
+              <WayBone key={index} />
+            ))}
+          </div>
         </div>
       </div>
     </section>

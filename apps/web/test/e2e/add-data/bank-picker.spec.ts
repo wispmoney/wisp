@@ -18,7 +18,7 @@ import {
 import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {CHECKING, importSummary, mockFileImport, refused, sentForm} from '../../utils/file-import';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts, setTextSize} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
   camt053,
@@ -180,8 +180,8 @@ test.describe('the bank picker in Add data', () => {
     await expect(sheet.locator('[role=option][data-highlighted]')).toBeInViewport({ratio: 1});
 
     await page.setViewportSize({width: 1280, height: 420});
-    await expect.poll(pageMoves).toBe(true);
-    expect(await list.evaluate((box) => getComputedStyle(box).overflowY)).toBe('visible');
+    await expect(list).toHaveCSS('overflow-y', 'visible');
+    expect(await pageMoves()).toBe(true);
   });
 
   test('puts the banks imported before first, with the day, and folds their steps', async ({
@@ -225,8 +225,9 @@ test.describe('the bank picker in Add data', () => {
     );
   });
 
-  const ownBanks = (count: number) =>
-    BANK_LIST.slice(0, count).map((bank, index) =>
+  const LONGEST_NAMES = [...BANK_LIST].sort((a, b) => b.name.length - a.name.length);
+  const ownBanks = (count: number, from: readonly {id: string}[] = BANK_LIST) =>
+    from.slice(0, count).map((bank, index) =>
       importSummary({
         id: `00000000-0000-4000-8000-00000000060${index}`,
         bankId: bank.id,
@@ -234,8 +235,13 @@ test.describe('the bank picker in Add data', () => {
       }),
     );
 
-  async function openAfter(page: Page, known: number | null, arriving: number, fails = false) {
-    await mockFileImport(page, {imports: ownBanks(arriving)});
+  async function openAfter(
+    page: Page,
+    known: number | null,
+    arriving: number,
+    {fails = false, named = BANK_LIST} = {},
+  ) {
+    await mockFileImport(page, {imports: ownBanks(arriving, named)});
     await page.goto('/accounts');
     await page.evaluate(
       (sizes) => localStorage.setItem('wisp-known-sizes', JSON.stringify(sizes)),
@@ -300,13 +306,45 @@ test.describe('the bank picker in Add data', () => {
         await expect(own).toHaveCount(arriving);
       });
 
+  for (const [width, text] of [
+    [320, '150%'],
+    [390, '100%'],
+  ] as const)
+    test(`at ${width}px and ${text} text, your banks with names over several lines keep the height they had on the last visit while they load again`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await setTextSize(page, text);
+      const {own, release: arrive} = await openAfter(page, 2, 2, {named: LONGEST_NAMES});
+      const {bankSearch} = addDataPage(page);
+      try {
+        await expect(bankSearch).toBeVisible();
+      } finally {
+        arrive();
+      }
+      await expect(own).toHaveCount(2);
+      const release = await holdRequests(page, `${API_URL}/bank-imports`);
+      let before: number;
+      try {
+        await page.reload();
+        await expect(bankSearch).toBeVisible();
+        before = (await boxOf(bankSearch)).y;
+        await expect(own).toHaveCount(0);
+      } finally {
+        release();
+      }
+      await expect(own).toHaveCount(2);
+      expect((await boxOf(bankSearch)).y).toBeCloseTo(before, 0);
+    });
+
   test('your banks keep their room when the list of imports fails, and the next visit has it too', async ({
     page,
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.clock.install();
-    const {section, own, places, release} = await openAfter(page, 2, 2, true);
+    const {section, own, places, release} = await openAfter(page, 2, 2, {fails: true});
     let before: number[];
     try {
       before = await places();
