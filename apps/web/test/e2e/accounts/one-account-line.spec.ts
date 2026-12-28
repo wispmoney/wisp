@@ -3,7 +3,7 @@ import {format, parseISO, subDays} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {mockBankRefresh} from '../../utils/api-mocks';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const daysAgo = (days: number) => format(subDays(new Date(), days), 'yyyy-MM-dd');
@@ -117,13 +117,13 @@ test('the details of a hidden account show the days missing between two statemen
 
   const {panel, ...parts} = accountsPage(page);
   await page.goto(`/accounts?accountId=${id}`);
-  await parts.balanceRange(panel).getByRole('tab', {name: '3 months'}).click();
   const chart = parts.balanceLine(panel);
-  await expect(chart).toHaveAccessibleName('Balance at the end of each day');
   await animationsSettled(chart);
+  await parts.balanceRange(panel).getByRole('tab', {name: '3 months'}).click();
+  await expect(chart).toHaveAccessibleName('Balance at the end of each day');
   await expect(chart.locator('[data-chart-missing]')).toHaveCount(1);
-  const box = await boxOf(chart);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await chart.focus();
+  await page.keyboard.press('Home');
   await expect(parts.balanceNote(panel)).toHaveText(/^No balance known for \d/);
   await parts.openTable(panel).click();
   await expect(parts.balanceTable.getByText('Not known').first()).toBeVisible();
