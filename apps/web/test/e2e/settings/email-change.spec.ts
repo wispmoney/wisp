@@ -8,6 +8,7 @@ import {
   loginForm,
   profileSettings,
   settingsDialog,
+  sidebar,
   test,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
@@ -44,12 +45,19 @@ test.describe('Account Settings: Email change', () => {
     page,
     freshAccount,
   }) => {
-    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
+    const newEmail = `z${EmailUtils.uniqueAddress().toLowerCase()}`;
+    const settingsButton = sidebar(page).settings;
+    const profile = settingsDialog(page).section('Profile');
+    const oldLetter = freshAccount.email.charAt(0).toUpperCase();
+    expect(oldLetter).not.toBe('Z');
     await profileSettings(page).requestEmailChange(newEmail, freshAccount.password);
     await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
     await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
     await expect(emailForm(page)).toBeHidden();
     await expect(profileSettings(page).email).toContainText(freshAccount.email);
+
+    await expect(settingsButton).toHaveText(oldLetter);
+    await expect(profile).toContainText(`${oldLetter}${freshAccount.email}`);
 
     const message = await EmailUtils.findEmailByRecipient(newEmail);
     await page.goto(EmailUtils.extractEmailChangeLink(message?.Text));
@@ -57,6 +65,8 @@ test.describe('Account Settings: Email change', () => {
     await page.waitForURL('/settings/profile');
     await expect(page.getByText('Email changed', {exact: true})).toBeVisible();
     await expect(profileSettings(page).email).toContainText(newEmail);
+    await expect(settingsButton).toHaveText('Z');
+    await expect(profile).toContainText(`Z${newEmail}`);
   });
 
   test('a change finished or cancelled in another tab shows on returning to this one', async ({

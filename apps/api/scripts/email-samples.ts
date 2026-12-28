@@ -7,7 +7,6 @@ const RESET_TOKEN = '3f2b8c1e-7a54-4d0b-9c66-1e8f0a5d2b47';
 const REMINDER_TOKEN = 'x'.repeat(43);
 const EMAIL = 'alex@example.test';
 const LONG_EMAIL = 'maximiliana-alexandrina.featherstonehaugh.household.accounts@mail.department.example.test';
-const LONG_NAME = 'Maximiliana Wolfeschlegelsteinhausenbergerdorff';
 const LONG_BANK = 'Example Landesgenossenschaftszentralbank of Upper and Lower Exampleshire';
 
 const linkWith = (path: string, params: Record<string, string>) => `${APP}${path}?${new URLSearchParams(params)}`;
@@ -45,8 +44,7 @@ const inactive = (email: string, deleteOn: string, last: boolean) => ({
 	last,
 });
 
-const reset = (name: string, email: string) => ({
-	name,
+const reset = (email: string) => ({
 	resetUrl: linkWith('/reset-password', {email, token: RESET_TOKEN}),
 	expiration: '1 hour',
 });
@@ -113,7 +111,7 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 		typical: {email: EMAIL, ...moment},
 		long: {email: LONG_EMAIL, ...longMoment},
 	},
-	'reset-password': {typical: reset('Alex', EMAIL), long: reset(LONG_NAME, LONG_EMAIL)},
+	'reset-password': {typical: reset(EMAIL), long: reset(LONG_EMAIL)},
 	'sign-up-attempt': {
 		typical: {email: EMAIL, loginUrl: `${APP}/login`},
 		long: {email: LONG_EMAIL, loginUrl: `${APP}/login`},

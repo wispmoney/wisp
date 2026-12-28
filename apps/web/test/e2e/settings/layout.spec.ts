@@ -112,7 +112,6 @@ const demo: Shown = {
 
 const worstCase = {
   account: createAccount({
-    name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
     email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
     timeZone: 'America/Argentina/Buenos_Aires',
   }),
@@ -229,7 +228,7 @@ async function expectDesktopColumns(settings: Locator, width: number) {
   const section = await boxOf(settings.getByRole('heading', {level: 2, name: 'Profile'}));
   expect(section.x).toBeGreaterThan(list.x + list.width);
   expect(section.y).toBeCloseTo(title.y, 0);
-  const values = await boxOf(settings.getByRole('button', {name: /^Name /}));
+  const values = await boxOf(settings.getByRole('button', {name: /^Email /}));
   expect(values.x + values.width - section.x).toBeLessThanOrEqual(620);
 }
 
@@ -264,13 +263,13 @@ async function expectSettingsScreensFit(
 
   await page.goto('/settings/profile');
   await expectTheme(page, theme);
-  await expect(profile.changeName).toBeVisible();
+  await expect(profile.changeEmail).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await animationsSettled(settings);
   await capture(page, `profile-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
   const actions = [];
-  for (const action of [profile.changeName, profile.changeEmail]) {
+  for (const action of [profile.changeEmail, profile.timeZone]) {
     const button = await boxOf(action);
     actions.push({width: Math.round(button.width), right: Math.round(button.x + button.width)});
   }
@@ -281,20 +280,14 @@ async function expectSettingsScreensFit(
 
   await atLargeText(page, async () => {
     await expectSettingsFits(settings);
-    for (const {button, view, title} of [
-      {button: profile.changeName, view: 'edit-name', title: 'Change name'},
-      {button: profile.changeEmail, view: 'change-email', title: 'Change email'},
-    ]) {
-      await button.click();
-      const form = page.getByRole('dialog', {name: title, exact: true});
-      await expect(form).toBeVisible();
-      await animationsSettled(form);
-      await capture(page, `${view}-form-${name}-${theme}-${width}`);
-      await expectSettingsFits(form);
-      expect.soft(await smallTargetsOnPhone(form, width), title).toEqual([]);
-      await settingsDialog(page).closeForm.click();
-      await expect(form).toBeHidden();
-    }
+    await profile.changeEmail.click();
+    await expect(profile.emailForm).toBeVisible();
+    await animationsSettled(profile.emailForm);
+    await capture(page, `change-email-form-${name}-${theme}-${width}`);
+    await expectSettingsFits(profile.emailForm);
+    expect.soft(await smallTargetsOnPhone(profile.emailForm, width)).toEqual([]);
+    await settingsDialog(page).closeForm.click();
+    await expect(profile.emailForm).toBeHidden();
     for (const {view, title} of [
       {view: 'edit-time-zone', title: 'Time zone'},
       {view: 'edit-reporting-currency', title: 'Main currency'},

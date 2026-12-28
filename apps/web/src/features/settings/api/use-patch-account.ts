@@ -3,10 +3,8 @@ import type {Account, AccountUpdateRequest} from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
-import {toastRequest} from '@/utils/toast-request';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
-const NAME_KEY = ['account', 'name'];
 const TIME_ZONE_KEY = ['account', 'time-zone'];
 const MONTH_START_KEY = ['account', 'month-start'];
 
@@ -34,21 +32,9 @@ const useAccountMutation = ({
   });
 };
 
-export const NAME_SAVE_FAILED = "Couldn't save your name. Try again.";
 export const MONTH_START_SAVE_FAILED = "Couldn't save when your months start. Try again.";
 export const SETTING_SAVE_FAILED = "Couldn't save the setting. Try again.";
 export const TIME_ZONE_SAVE_FAILED = "Couldn't save your time zone. Try again.";
-
-export const usePatchAccount = () => {
-  const {mutateAsync} = useAccountMutation({mutationKey: NAME_KEY, failsInPlace: true});
-  const isPending = useIsMutating({mutationKey: NAME_KEY}) > 0;
-
-  const patchAccount = (dto: AccountUpdateRequest) => {
-    return toastRequest(mutateAsync(dto), {loading: 'Saving name…', success: 'Name saved.'});
-  };
-
-  return {patchAccount, isPending};
-};
 
 export const useUpdateTimeZone = () => {
   const {mutateAsync} = useAccountMutation({mutationKey: TIME_ZONE_KEY});

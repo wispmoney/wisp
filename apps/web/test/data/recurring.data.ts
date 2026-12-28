@@ -360,7 +360,6 @@ export async function mockRecurringPage(
     '**/accounts/me',
     createAccount({
       id: '00000000-0000-4000-8000-000000000302',
-      name: 'Alex Example',
       email: 'user@example.com',
     }),
   );

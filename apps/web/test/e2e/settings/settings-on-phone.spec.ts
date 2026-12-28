@@ -1,8 +1,7 @@
-import type {Page} from '@playwright/test';
 import {type Session} from '@wisp/contracts';
 
-import {expect, profileSettings, securitySettings, settingsDialog, test} from '../../fixtures';
-import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {expect, securitySettings, settingsDialog, test} from '../../fixtures';
+import {mockApi} from '../../utils/api-mocks';
 import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 
@@ -11,8 +10,6 @@ test.use({
   hasTouch: true,
   isMobile: true,
 });
-
-const holdNameSave = (page: Page) => holdRequests(page, '**/accounts/me', {method: 'PATCH'});
 
 test('a logged-in device and its log-out confirmation wrap long IPv6 and location values on a phone', async ({
   page,
@@ -63,51 +60,6 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   await expect(dialog).toBeHidden();
   await expect(settingsDialog(page).root).toBeVisible();
   await expect(logOut).toBeFocused();
-});
-
-test('a pending name save keeps running when its form is left, and the form opened again waits for it', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  const release = await holdNameSave(page);
-  const profile = profileSettings(page);
-  await page.goto('/settings/profile');
-  const settings = settingsDialog(page).root;
-  await expect(profile.changeName).toBeVisible();
-  await animationsSettled(settings);
-  expect((await profile.changeName.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await profile.changeName.tap();
-  await expect(profile.nameForm).toBeVisible();
-  await profile.nameInput.fill('Another Example');
-  expect((await profile.saveName.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  const saving = profile.nameForm.getByRole('button', {name: 'Saving…'});
-  try {
-    await profile.saveName.tap();
-    await settingsDialog(page).closeForm.tap();
-    await expect(profile.nameForm).toBeHidden();
-    await profile.changeName.tap();
-    await expect(saving).toBeDisabled();
-  } finally {
-    release();
-  }
-  await expect(profile.saveName).toBeEnabled();
-  await expect(profile.nameInput).toHaveValue('Another Example');
-  await settingsDialog(page).closeForm.tap();
-  await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
-  await expect(profile.name).toContainText('Another Example');
-  await expect(profile.changeName).toBeFocused();
-});
-
-test('a successful name save returns keyboard focus to Change name', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  const profile = profileSettings(page);
-  await page.goto('/settings/profile');
-  await profile.rename('Another Example');
-  await expect(profile.nameForm).toBeHidden();
-  await expect(profile.changeName).toBeFocused();
-  await expect(profile.name).toContainText('Another Example');
 });
 
 for (const theme of ['light', 'dark'] as const) {

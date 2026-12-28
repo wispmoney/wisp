@@ -9,7 +9,7 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
-  profileSettings,
+  monthStart,
   securitySettings,
   settingsDialog,
   test,
@@ -71,50 +71,51 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await expect(securitySettings(page).twoFactor).toHaveAccessibleName('Two-factor On');
 });
 
-test('a name whose answer got lost shows, and the old name can be saved again', async ({
-  page,
-  freshAccount,
-}) => {
-  await page.goto('/settings/profile');
-  const {changeName, nameForm, nameInput, saveName, name} = profileSettings(page);
-  await changeName.click();
-  await nameInput.fill('Example Name');
-  await sendAndLose(page, nameForm, 'Save', `${API_URL}/accounts/me`, 'PATCH');
-  await expect(page.getByText('Example Name', {exact: true}).first()).toBeVisible();
-
-  await nameInput.fill(freshAccount.name);
-  await saveName.click();
-  await expect(nameForm).toBeHidden();
-  await expect(name).toContainText(freshAccount.name);
-  const account = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
-  expect(account.name).toBe(freshAccount.name);
-});
-
-test('a name read after a lost answer, and slower than the next save, leaves the newly saved name', async ({
+test('a month start whose answer got lost is kept, and the old day can be saved again', async ({
   page,
   freshAccount: _account,
 }) => {
   await page.goto('/settings/profile');
-  const {changeName, nameForm, nameInput, saveName, name} = profileSettings(page);
+  const {row, sheet, day, save} = monthStart(page);
+  const savedDay = async () =>
+    ((await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account).monthStartDay;
+  await row.click();
+  await day('10th').click();
+  await sendAndLose(page, sheet, 'Save', `${API_URL}/accounts/me`, 'PATCH');
+  expect(await savedDay()).toBe(10);
+
+  await day('1st').click();
+  await save.click();
+  await expect(sheet).toBeHidden();
+  await expect(row).toContainText('1st');
+  expect(await savedDay()).toBe(1);
+});
+
+test('a month start read after a lost answer, and slower than the next save, leaves the newly saved day', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.goto('/settings/profile');
+  const {row, sheet, day, save} = monthStart(page);
   const reads = `${API_URL}/accounts/me*`;
   const release = await holdRequests(page, reads, {method: 'GET', serverFirst: true, times: 1});
   try {
-    await changeName.click();
-    await nameInput.fill('Example Name');
-    await sendAndLose(page, nameForm, 'Save', `${API_URL}/accounts/me`, 'PATCH');
+    await row.click();
+    await day('10th').click();
+    await sendAndLose(page, sheet, 'Save', `${API_URL}/accounts/me`, 'PATCH');
     await expect.poll(() => release.held.length).toBe(1);
-    await nameInput.fill('Example Second');
-    await saveName.click();
-    await expect(nameForm).toBeHidden();
+    await day('25th').click();
+    await save.click();
+    await expect(sheet).toBeHidden();
   } finally {
     release();
   }
   await release.held[0].response();
 
-  await changeName.click();
-  await expect(nameInput).toHaveValue('Example Second');
-  await button(nameForm, 'Cancel').click();
-  await expect(name).toContainText('Example Second');
+  await row.click();
+  await expect(day('25th')).toBeChecked();
+  await button(sheet, 'Cancel').click();
+  await expect(row).toContainText('25th');
 });
 
 test('a new password whose answer got lost takes the other devices off the list', async ({

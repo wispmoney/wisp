@@ -119,7 +119,7 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
     const url = new URL(route.request().url());
     if (url.origin === new URL(baseURL!).origin) return route.continue();
     if (url.origin === API_URL && url.pathname === '/accounts/me') {
-      return fulfillJson<Account>(route, createAccount({name: 'Example User'}));
+      return fulfillJson<Account>(route, createAccount());
     }
     if (url.origin === API_URL && url.pathname === '/bank-connections/aspsps')
       return fulfillJson<BankConnectionAspsp[]>(route, []);

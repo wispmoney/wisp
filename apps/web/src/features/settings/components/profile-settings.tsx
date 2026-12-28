@@ -30,11 +30,6 @@ export function ProfileSettings() {
     <div ref={rows}>
       <PropertyGroup>
         <PropertyRow
-          label='Name'
-          value={currentAccount.name || 'Not set'}
-          onClick={({currentTarget}) => openForm({form: 'change-name'}, currentTarget)}
-        />
-        <PropertyRow
           data-setting='email'
           label='Email'
           value={currentAccount.email}

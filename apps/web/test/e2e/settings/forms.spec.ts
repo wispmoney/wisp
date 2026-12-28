@@ -1,7 +1,15 @@
 import type {Locator, Page, Route} from '@playwright/test';
 import type {ErrorResponse} from '@wisp/contracts';
 
-import {API_URL, expect, securitySettings, settingsDialog, sidebar, test} from '../../fixtures';
+import {
+  API_URL,
+  expect,
+  monthStart,
+  securitySettings,
+  settingsDialog,
+  sidebar,
+  test,
+} from '../../fixtures';
 import {TOO_MANY_REQUESTS, fulfillError, fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {watchSteps} from '../../utils/steps';
@@ -91,42 +99,30 @@ test('a form closed with Escape and opened again with Forward closes with Close,
   await expect(page).toHaveURL(/\/help$/);
 });
 
-for (const {what, path, open, title, name, submit, url, method, said} of [
-  {
-    what: 'name',
-    path: '/settings/profile',
-    open: /^Name /,
-    title: 'Change name',
-    name: 'Example Name',
-    submit: 'Save',
-    url: '/accounts/me',
+test('a month start that fails to save while its form moves away is reported once, as a message', async ({
+  page,
+}) => {
+  await page.goto('/settings/profile');
+  const {row, sheet, day, save} = monthStart(page);
+  await row.click();
+  await day('10th').click();
+  const release = await holdRequests(page, `${API_URL}/accounts/me`, {
     method: 'PATCH',
-    said: "Couldn't save your name. Try again.",
-  },
-])
-  test(`a ${what} that fails to save while its form moves away is reported once, as a message`, async ({
-    page,
-  }) => {
-    await page.goto(path);
-    await settingsDialog(page).root.getByRole('button', {name: open, exact: true}).click();
-    const form = settingsDialog(page).form(title);
-    await form.getByLabel('Name', {exact: true}).fill(name);
-    const release = await holdRequests(page, `${API_URL}${url}`, {
-      method,
-      then: (route) => fulfillError(route, 500),
-    });
-    try {
-      await form.getByRole('button', {name: submit, exact: true}).click();
-      await expect(form.getByRole('button', {name: 'Close', exact: true})).toHaveCount(2);
-      await slowSheets(page);
-      await page.keyboard.press('Escape');
-      await expect(closingSheet(page)).toBeVisible();
-    } finally {
-      release();
-    }
-    await expect(toasts(page).filter({hasText: said})).toBeVisible();
-    expect(await countAfterToasts(page, page.getByText(said))).toBe(1);
+    then: (route) => fulfillError(route, 500),
   });
+  try {
+    await save.click();
+    await expect(sheet.getByRole('button', {name: 'Close', exact: true})).toHaveCount(2);
+    await slowSheets(page);
+    await page.keyboard.press('Escape');
+    await expect(closingSheet(page)).toBeVisible();
+  } finally {
+    release();
+  }
+  const said = "Couldn't save when your months start. Try again.";
+  await expect(toasts(page).filter({hasText: said})).toBeVisible();
+  expect(await countAfterToasts(page, page.getByText(said))).toBe(1);
+});
 
 const press = (name: string | RegExp) => (page: Page) =>
   page.getByRole('button', {name, exact: true}).click();
@@ -231,20 +227,6 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     method: 'POST',
     said: "Couldn't create your token. Try again.",
     whyOff: /^Offline\s· Connect to create$/,
-  },
-  {
-    title: 'Change name',
-    path: '/settings/profile',
-    open: press(/^Name /),
-    field: labelled('Name'),
-    typed: 'Example',
-    more: nothingMore,
-    submit: 'Save',
-    busy: 'Saving…',
-    url: `${API_URL}/accounts/me`,
-    method: 'PATCH',
-    said: "Couldn't save your name. Try again.",
-    whyOff: OFFLINE,
   },
   {
     title: 'Change email',
