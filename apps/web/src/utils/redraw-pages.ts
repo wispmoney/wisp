@@ -8,7 +8,8 @@ function redrawnWithAmounts(Page: RouteComponent): RouteComponent {
     useAmountsHidden();
     return createElement(Page);
   };
-  return Object.assign(Redrawn, {preload: Page.preload});
+  // TanStack Router: a page drops its preload once its code has loaded; while it has one, every navigation waits for it.
+  return Object.defineProperty(Redrawn, 'preload', {get: () => Page.preload});
 }
 
 // apps/web/docs/frontend-conventions.md, "Hidden amounts": a page draws again in place when the choice changes.
