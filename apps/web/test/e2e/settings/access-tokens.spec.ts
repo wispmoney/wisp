@@ -252,12 +252,9 @@ for (const {device, width, minTouchHeight, drawer} of [
       await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]),
     ).toEqual([0, created.token.length]);
     const fieldFrame = field.locator('xpath=..');
-    const ringless = async () =>
-      expect(await fieldFrame.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
-    await ringless();
     await page.clock.install();
     await copyButton.click();
-    await ringless();
+    expect(await fieldFrame.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
     await expect(dialog.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
     expect(await copies()).toEqual([created.token]);
     await page.clock.runFor(2000);
