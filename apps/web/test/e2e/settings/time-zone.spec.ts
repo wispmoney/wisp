@@ -55,9 +55,11 @@ test.describe('Account Settings: Time zone', () => {
       await timeZone.click();
       const list = timeZoneList(page);
       await expect(list).toHaveAttribute('data-layer', 'popover');
-      await expect(list).toContainText(
-        'Reminders, notifications and the times in emails follow this time zone.',
-      );
+      const follows = 'Reminders, notifications and the times in emails follow this time zone.';
+      await expect(list).toHaveAccessibleDescription(follows);
+      await expect(list.getByRole('paragraph').filter({hasText: follows})).toBeInViewport({
+        ratio: 1,
+      });
       await expect(list.getByRole('option', {name: 'Europe/Amsterdam'})).toBeInViewport({ratio: 1});
       await expect(list.getByRole('option', {selected: true})).toHaveText(/^Europe\/Amsterdam/);
     });
