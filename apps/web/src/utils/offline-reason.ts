@@ -8,6 +8,8 @@ type OfflineAction =
   | 'export'
   | 'download'
   | 'log out'
+  | 'create'
+  | 'revoke'
   | 'delete';
 
 export const offlineReason = (action: OfflineAction) => `Offline\u00a0· Connect to ${action}`;
