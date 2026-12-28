@@ -12,11 +12,7 @@ import {ACCOUNT_CLEANUP_QUEUE, DELETE_UNCONFIRMED_ACCOUNTS_JOB} from '@modules/a
 import {Account} from '@modules/account/account.entity';
 import {SIGNUP_CODE_MAX_ATTEMPTS, SIGN_UP_ATTEMPT_SUBJECT} from '@modules/auth/services/email-verifier.service';
 
-import {
-	UNVERIFIED_ACCOUNT_EMAIL,
-	UNVERIFIED_ACCOUNT_NAME,
-	VERIFIED_ACCOUNT_EMAIL,
-} from '../../../scripts/seed-data/seed.constants';
+import {UNVERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_EMAIL} from '../../../scripts/seed-data/seed.constants';
 import {
 	EMAIL_FROM_E2E,
 	EMAIL_REPLY_TO_E2E,
@@ -78,7 +74,7 @@ describe('AuthController - Signup', () => {
 		await EmailUtils.clearEmails(mailpitApiUrl);
 	});
 
-	async function expectWelcomeEmail(email: string, name: string) {
+	async function expectWelcomeEmail(email: string) {
 		const welcomeEmail = await EmailUtils.findEmailByRecipient(email, mailpitApiUrl);
 		expect(welcomeEmail).toBeDefined();
 
@@ -95,7 +91,7 @@ describe('AuthController - Signup', () => {
 		expect(images[0]).toContain('alt="Wisp"');
 		expect(images[0]).toMatch(/width="\d+"[^>]*height="\d+"|height="\d+"[^>]*width="\d+"/);
 		expect(welcomeEmail?.HTML).toContain(`href="${webUrl}/help#official-addresses"`);
-		expect(body).toEqual(EmailUtils.getWelcomeEmailBody(email, name, webUrl, code, emailVerificationExpiration));
+		expect(body).toEqual(EmailUtils.getWelcomeEmailBody(email, webUrl, code, emailVerificationExpiration));
 	}
 
 	describe('POST /auth/signup', () => {
@@ -176,13 +172,12 @@ describe('AuthController - Signup', () => {
 			await signUp(signUpDto).expect(204);
 
 			const account = await storedAccount(signUpDto.email);
-			expect(account.name).toBe('');
 			expect(account.isEmailVerified).toBe(false);
 			expect(account.baseCurrency).toBeNull();
 			expect(account.timeZone).toBe('Europe/Lisbon');
 			expect(account.passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(signedUpFrom);
 			expect(account.bankSyncEnabled).toBe(true);
-			await expectWelcomeEmail(signUpDto.email, '');
+			await expectWelcomeEmail(signUpDto.email);
 		});
 
 		it.each<[string, unknown, string]>([
@@ -265,7 +260,7 @@ describe('AuthController - Signup', () => {
 				expect(reply.headers['set-cookie']).toBeUndefined();
 			}
 
-			await expectWelcomeEmail(UNVERIFIED_ACCOUNT_EMAIL, UNVERIFIED_ACCOUNT_NAME);
+			await expectWelcomeEmail(UNVERIFIED_ACCOUNT_EMAIL);
 			expect(await EmailUtils.findEmailByRecipient(VERIFIED_ACCOUNT_EMAIL, mailpitApiUrl)).toBeUndefined();
 			expect(await EmailUtils.findEmailByRecipient(stranger, mailpitApiUrl)).toBeUndefined();
 		});
@@ -506,8 +501,8 @@ describe('AuthController - Signup', () => {
 
 	describe('POST /auth/signup/verify validation', () => {
 		it.each([
-			['malformed code (too short)', {code: '12345'}, /code: Verification code must be 6 digits/],
-			['malformed code (non-digit)', {code: 'abcdef'}, /code: Verification code must be 6 digits/],
+			['malformed code (too short)', {code: '12345'}, /code: Must be six digits/],
+			['malformed code (non-digit)', {code: 'abcdef'}, /code: Must be six digits/],
 			['missing code', {}, /code: Invalid input: expected string, received undefined/],
 			['missing email', {code: '123456'}, /email: Invalid input: expected string, received undefined/],
 			['invalid email format', {code: '123456', email: 'not-an-email'}, /email: Must be an email address/],

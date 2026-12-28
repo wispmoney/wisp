@@ -90,7 +90,7 @@ export type TwoFactorDisableRequest = PasswordReauthRequest;
 
 /** `POST /auth/signup/verify`: confirms the address and signs in, answering with the account. */
 export const emailVerifyRequestSchema = z.object({
-	code: z.string().regex(/^[0-9]{6}$/, 'Verification code must be 6 digits.'),
+	code: z.string().regex(/^[0-9]{6}$/, 'Must be six digits.'),
 	email: emailAddress(),
 	/** The password chosen at sign-up; a wrong one fails like a wrong code. */
 	password: characterText(1, 255),
@@ -179,19 +179,19 @@ export function verificationCodeInvalidMessage({asksPassword}: {asksPassword: bo
 
 export const AUTH_ERROR_COPY = {
 	email_not_verified: {
-		title: "Your email isn't verified yet",
-		description: 'Verify it to continue.',
+		title: "Your email isn't confirmed yet",
+		description: 'Confirm it to continue.',
 	},
 	invalid_token: {
 		title: "This link doesn't work or has expired",
 		description: 'Ask for a new password reset link to choose another password.',
 	},
 	session_expired: {
-		title: 'Your session has expired',
+		title: 'You were logged out',
 		description: 'Log in again to continue.',
 	},
 	email_change_link_invalid: {
-		title: "This verification link doesn't work or has expired",
+		title: "This link doesn't work or has expired",
 		description: 'Change your email again in Settings › Profile to get a new link.',
 	},
 	session_not_found: {
@@ -210,7 +210,7 @@ export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	password_unchanged: 'This is your current password. Choose a new one.',
 	invalid_credentials: 'The email or password is wrong.',
 	verification_code_invalid: verificationCodeInvalidMessage({asksPassword: true}),
-	email_already_verified: 'Your email is already verified.',
+	email_already_verified: 'Your email is already confirmed.',
 	two_factor_already_on: 'Two-factor authentication is already on.',
 	two_factor_setup_expired: 'This setup expired. Start again to get a new QR code.',
 	two_factor_setup_code_invalid: "That code didn't work. Enter a new code from your authenticator app.",

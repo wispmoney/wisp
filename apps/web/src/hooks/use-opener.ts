@@ -14,7 +14,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-export type PageLink = Pick<LinkProps, 'to' | 'params' | 'search'>;
+export type PageLink = Pick<LinkProps, 'to' | 'params' | 'search' | 'state'>;
 
 export type OpenerLink = PageLink & {
   'data-report-opener': string;
@@ -41,6 +41,21 @@ export function useOpenerLinks(part: string) {
   });
 }
 
+export function useOpenersIn(part: string) {
+  const leave = useLeavePage();
+  return {
+    'data-opener-part': part,
+    onClickCapture: (event: MouseEvent<HTMLElement>) => {
+      const link = (event.target as Element).closest('a');
+      const href = link?.getAttribute('href');
+      if (!href?.startsWith('/') || !event.currentTarget.contains(link)) return;
+      if (link?.dataset.reportOpener || opensNewTab(event)) return;
+      event.preventDefault();
+      leave({part, name: href}, {href});
+    },
+  };
+}
+
 const shownIn = (part: string, selector: string) =>
   [
     ...document.querySelectorAll<HTMLElement>(
@@ -61,6 +76,7 @@ export function useFocusOpener() {
     if (!opener || isRestored.current) return;
     const target =
       shownIn(opener.part, `[data-report-opener='${CSS.escape(opener.name)}']`) ??
+      shownIn(opener.part, `[href='${CSS.escape(opener.name)}']`) ??
       shownIn(opener.part, '[data-retry]');
     if (!target) return;
     isRestored.current = true;

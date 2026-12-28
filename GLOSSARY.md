@@ -18,11 +18,15 @@ _Avoid_: active user, onboarded
 
 **AI allowance**:
 How many of an account's transactions the AI may categorize: it holds a maximum and refills a little each day. Transactions past it **wait**.
-_Avoid_: quota, credits
+_Avoid_: quota, credits, AI limit
 
 **AI categorization**:
 The owner's switch for sending new transactions to the AI to be categorized. With it off, they stay **uncategorized**.
 _Avoid_: AI switch, smart categories
+
+**AI service**:
+The outside company whose AI sorts transactions, finds merchants and reads unknown files. Only the privacy notice names it.
+_Avoid_: AI provider
 
 **AI usage record**:
 What one billed model call cost: its account, kind, model, token counts and price, with no transaction, merchant or file content.
@@ -39,6 +43,10 @@ _Avoid_: institution key, bank code
 **Bank sync**:
 An account's permission to connect banks and have them **synced**. An account without it imports statement files.
 _Avoid_: live sync tier, banking enabled, integration
+
+**Bill**:
+A **recurring payment**, in the lists and totals of what is still to pay. Recurring income is never a bill.
+_Avoid_: subscription, expense
 
 **Cancelled bill**:
 A bill the owner said they cancelled, with "I cancelled this".
@@ -77,7 +85,7 @@ A bank account the owner took out of their account lists and every total, withou
 _Avoid_: archived, closed, inactive
 
 **Import reminder**:
-A monthly email an owner can turn on, which asks them to import a newer statement for an **imported account**.
+A monthly email an owner can turn on, which asks them to add a newer statement for an **imported account**.
 _Avoid_: statement reminder, nudge, digest
 
 **Imported account**:
@@ -93,8 +101,8 @@ An account unused for 24 months, with no visit and no request with an access tok
 _Avoid_: dormant, abandoned, expired
 
 **Internal movement**:
-An **own transfer** or a currency exchange: money that moves between an owner's own accounts or currencies, which counts in no spending or income total.
-_Avoid_: own transfer (for the pair), money movement
+An **own transfer** or a currency exchange: money that moves between an owner's own accounts or currencies, which counts in no spending or income total. The app calls the pair "Own transfers and exchanges".
+_Avoid_: own transfer (for the pair), money movement; internal movement (in the UI)
 
 **Join**:
 Moving an **imported account** into the **synced account** it is the same as, after the owner connects that bank.
@@ -189,7 +197,7 @@ A bill whose price went up or down in a month, or a new **recurring payment** fi
 _Avoid_: price alert, subscription change
 
 **Recurring payment**:
-A series of payments to or from one **merchant** that Wisp finds repeating on a rhythm, such as monthly or yearly. One that stopped is ended. Code and the API call it a recurring series.
+A series of payments to one **merchant** that Wisp finds repeating on a rhythm, such as monthly or yearly. One that brings money in is recurring income, and the word for both together is "Recurring". One that stopped is ended. Code and the API call each a recurring series.
 _Avoid_: subscription, standing order
 
 **Report scope**:

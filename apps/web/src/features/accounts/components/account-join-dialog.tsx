@@ -2,6 +2,7 @@ import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {ArrowDown, Link2} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
+import {Button as CoreButton} from '@/components/core/button';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Badge} from '@/components/ui/badge';
@@ -29,7 +30,7 @@ import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
-import {BankLine, BankLineButton} from './bank-line';
+import {BankLine} from './bank-line';
 
 function dayRange(from: string | null, through: string | null) {
   if (!from || !through) return null;
@@ -40,12 +41,14 @@ export function JoinReviewLine({count, onReview}: {count: number; onReview: () =
   return (
     <BankLine
       data-testid='join-review-line'
-      icon={<Link2 aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />}
-      action={<BankLineButton onClick={onReview}>Review</BankLineButton>}
+      icon={<Link2 />}
+      action={
+        <CoreButton variant='text' onClick={onReview}>
+          Review
+        </CoreButton>
+      }
     >
-      <span className='text-muted-foreground'>
-        You may already import {count} of these accounts
-      </span>
+      You may already import {count} of these accounts
     </BankLine>
   );
 }

@@ -1,5 +1,4 @@
 import {INestApplication} from '@nestjs/common';
-import type {AccountUpdateRequest} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
@@ -8,7 +7,7 @@ import {supportedTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {createAccountCredentials, expectValidationMessage, uniqueName} from '../../utils/auth-utils';
+import {createAccountCredentials, expectValidationMessage} from '../../utils/auth-utils';
 import {createOwner} from '../../utils/owner';
 
 describe('Account controller - /me', () => {
@@ -23,15 +22,12 @@ describe('Account controller - /me', () => {
 	describe('GET /accounts/me', () => {
 		it('should return the current VERIFIED authenticated account', async () => {
 			const {agent, credentials} = await createOwner({signup: {timeZone: 'Europe/Lisbon'}});
-			await agent.patch('/accounts/me').send({name: 'Example Name'}).expect(200);
-
 			const response = await agent.get('/accounts/me').expect(200);
 
 			const account: Account = response.body;
 			expect(account).toBeDefined();
 			expect(account.id).toBeDefined();
 			expect(account.email).toEqual(credentials.email);
-			expect(account.name).toEqual('Example Name');
 			expect(account.isEmailVerified).toBe(true);
 			expect(account.timeZone).toBe('Europe/Lisbon');
 			expect(account.bankSyncEnabled).toBe(true);
@@ -50,7 +46,6 @@ describe('Account controller - /me', () => {
 			expect(account).toBeDefined();
 			expect(account.id).toBeDefined();
 			expect(account.email).toEqual(credentials.email);
-			expect(account.name).toBe('');
 			expect(account.isEmailVerified).toBe(false);
 			expect(account.createdAt).toBeDefined();
 			expect(account.password).toBeUndefined();
@@ -58,50 +53,52 @@ describe('Account controller - /me', () => {
 	});
 
 	describe('PATCH /accounts/me', () => {
-		it('should update the name for an authenticated VERIFIED account', async () => {
-			const {agent, credentials} = await createOwner();
-			const newName = uniqueName();
-			const updateDto: AccountUpdateRequest = {name: newName};
+		it('ignores a sent name, and answers an empty one even while another is stored', async () => {
+			const {id, agent, credentials} = await createOwner();
+			const storeName = 'UPDATE "accounts" SET "name" = $1 WHERE "id" = $2';
+			await app.get(DataSource).query(storeName, ['Example Name', id]);
 
-			const patchResponse = await agent.patch('/accounts/me').send(updateDto).expect(200);
+			const {body: before} = await agent.get('/accounts/me').expect(200);
+			const {body: nameAlone} = await agent.patch('/accounts/me').send({name: 'Another Name'}).expect(200);
+			const {body: withDay} = await agent
+				.patch('/accounts/me')
+				.send({name: 'Another Name', monthStartDay: 25})
+				.expect(200);
 
-			const updatedAccount: Account = patchResponse.body;
-			expect(updatedAccount).toBeDefined();
-			expect(updatedAccount.name).toEqual(newName);
-			expect(updatedAccount.email).toEqual(credentials.email);
-			expect(updatedAccount.isEmailVerified).toBe(true);
-			expect(updatedAccount.password).toBeUndefined();
-
-			const getResponse = await agent.get('/accounts/me').expect(200);
-			expect(getResponse.body.name).toEqual(newName);
+			expect(before).toMatchObject({name: '', email: credentials.email, monthStartDay: 1});
+			expect(nameAlone).toEqual(before);
+			expect(withDay).toEqual({...before, monthStartDay: 25, updatedAt: expect.any(String)});
+			expect(await app.get(DataSource).query('SELECT "name" FROM "accounts" WHERE "id" = $1', [id])).toEqual([
+				{name: 'Example Name'},
+			]);
 		});
 
-		it('should strip disallowed fields and update the name for an authenticated VERIFIED account', async () => {
+		it('should strip disallowed fields and update the rest', async () => {
 			const {agent, credentials} = await createOwner();
 			await agent
 				.patch('/accounts/me')
-				.send({name: 'Valid name Again', email: 'takeover@example.test', isEmailVerified: false})
+				.send({monthStartDay: 25, email: 'takeover@example.test', isEmailVerified: false})
 				.expect(200)
 				.expect((res) => {
-					expect(res.body.name).toEqual('Valid name Again');
+					expect(res.body.monthStartDay).toBe(25);
 					expect(res.body.email).toEqual(credentials.email);
 					expect(res.body.isEmailVerified).toBe(true);
 				});
 		});
 
-		it('should update the time zone alone, keeping the name', async () => {
+		it('should update the time zone alone, keeping the month start day', async () => {
 			const owner = await createOwner();
-			await owner.agent.patch('/accounts/me').send({name: 'Example Name'}).expect(200);
+			await owner.agent.patch('/accounts/me').send({monthStartDay: 25}).expect(200);
 
 			const {body: updated} = await owner.agent
 				.patch('/accounts/me')
 				.send({timeZone: 'Europe/Helsinki'})
 				.expect(200);
-			expect(updated).toMatchObject({name: 'Example Name', timeZone: 'Europe/Helsinki'});
+			expect(updated).toMatchObject({monthStartDay: 25, timeZone: 'Europe/Helsinki'});
 
 			await owner.agent.patch('/accounts/me').send({timeZone: 'europe/lisbon'}).expect(200);
 			const {body: read} = await owner.agent.get('/accounts/me').expect(200);
-			expect(read).toMatchObject({name: 'Example Name', timeZone: 'Europe/Lisbon'});
+			expect(read).toMatchObject({monthStartDay: 25, timeZone: 'Europe/Lisbon'});
 
 			const {body: savedAsOldName} = await owner.agent
 				.patch('/accounts/me')
@@ -164,16 +161,5 @@ describe('Account controller - /me', () => {
 				expect((await owner.agent.get('/accounts/me').expect(200)).body.monthStartDay).toBe(25);
 			},
 		);
-
-		it.each([
-			['name is null', {name: null}, /name: Invalid input: expected string/],
-			['name is empty', {name: ''}, /name: Must contain 1 to 100 characters/],
-			['name is too long', {name: 'a'.repeat(101)}, /name: Must contain 1 to 100 characters/],
-			['name is not a string', {name: 12345}, /name: Invalid input: expected string/],
-		])('should return 400 Bad Request if %s', async (_case, body, message) => {
-			const {agent} = await createOwner();
-			const response = await agent.patch('/accounts/me').send(body).expect(400);
-			expectValidationMessage(response, message);
-		});
 	});
 });

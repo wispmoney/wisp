@@ -77,7 +77,7 @@ export function Fold({
           )}
         />
       </button>
-      <div id={contentId} hidden={!open}>
+      <div id={contentId} data-fold hidden={!open}>
         {open && children}
       </div>
     </>

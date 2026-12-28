@@ -20,7 +20,7 @@ export function roomToStay(area: HTMLElement | null) {
 
 const sideScroller = () =>
   document.querySelector<HTMLElement>(
-    '[data-side-scroller][role=group], [data-side-scroller] > [role=group]',
+    '[data-side-scroller]:is([role=group], [data-radix-scroll-area-viewport]), [data-side-scroller] > [role=group]',
   );
 
 let stopKeeping: (() => void) | null = null;
@@ -44,24 +44,41 @@ export function keepInPlace(row: HTMLElement) {
   observer.observe(pageScroller()?.firstElementChild ?? document.body);
 }
 
+export function isPartlyInView(part: HTMLElement) {
+  const {top, bottom} = part.getBoundingClientRect();
+  return bottom > 0 && top < window.innerHeight;
+}
+
 export function keepRowInView(rows: string, opened?: HTMLElement | null) {
-  const inView = (row: HTMLElement) => {
-    const {top, bottom} = row.getBoundingClientRect();
-    return bottom > 0 && top < window.innerHeight;
-  };
-  const row =
-    opened?.isConnected && inView(opened)
-      ? opened
-      : [...document.querySelectorAll<HTMLElement>(rows)].find(inView);
+  if (opened?.isConnected && isPartlyInView(opened)) {
+    if (opened.closest(rows)) opened.scrollIntoView({block: 'nearest'});
+    return keepInPlace(opened);
+  }
+  const row = [...document.querySelectorAll<HTMLElement>(rows)].find(isPartlyInView);
   if (row) keepInPlace(row);
 }
 
 type Tops = {page: number | undefined; side?: number};
 const scrollTops = new Map<string, Tops>();
 let heldTops: Tops | undefined;
+let stopFollowing: (() => void) | null = null;
 
 export function holdPageScroll() {
-  heldTops = {page: pageScroller()?.scrollTop};
+  stopFollowing?.();
+  const scroller = pageScroller();
+  const held: Tops = {page: scroller?.scrollTop};
+  heldTops = held;
+  let isReaders = false;
+  const follow = () => {
+    if (isReaders) held.page = scroller?.scrollTop;
+  };
+  const stopListening = onReaderInput(() => (isReaders = true));
+  scroller?.addEventListener('scroll', follow);
+  stopFollowing = () => {
+    stopListening();
+    scroller?.removeEventListener('scroll', follow);
+    stopFollowing = null;
+  };
 }
 
 function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
@@ -131,6 +148,7 @@ export function keepPageScrollForBack(router: {
     const tops = held ?? (traversed ? scrollTops.get(entryKey(toLocation)) : undefined);
     traversed = false;
     heldTops = undefined;
+    stopFollowing?.();
     releaseRoom?.();
     if (pathChanged && tops?.page !== undefined) openAt(tops.page);
     else scrollTo(pageScroller(), tops?.page);

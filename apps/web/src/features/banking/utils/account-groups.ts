@@ -14,12 +14,7 @@ export type BankGroup = {
   total: Money | null;
 };
 
-export function groupAccounts(
-  connections: BankConnection[],
-  now: number,
-  bankSync: boolean,
-  {showHidden = false}: {showHidden?: boolean} = {},
-) {
+export function groupAccounts(connections: BankConnection[], now: number, bankSync: boolean) {
   const all = connections.flatMap((connection) =>
     connection.bankAccounts.map((account) => ({account, connection})),
   );
@@ -45,7 +40,7 @@ export function groupAccounts(
     (a, b) => Number(isFileConnection(a.connection)) - Number(isFileConnection(b.connection)),
   );
   for (const entry of syncedFirst) {
-    if (entry.account.isHidden && !showHidden) continue;
+    if (entry.account.isHidden) continue;
     const group = isFileConnection(entry.connection)
       ? importedGroup(banks, unknown, entry.account)
       : banks.find(({key}) => key === entry.connection.id)!;
@@ -106,9 +101,7 @@ export function accountBalance(account: BankAccount): Money | null {
 const cents = (value: number) => Math.round(value * 100);
 
 function oneCurrencyTotal(entries: AccountEntry[]): Money | null {
-  const balances = entries
-    .filter(({account}) => !account.isHidden)
-    .flatMap(({account}) => accountBalance(account) ?? []);
+  const balances = entries.flatMap(({account}) => accountBalance(account) ?? []);
   if (balances.length === 0) return null;
   const [{currency}] = balances;
   if (balances.some((balance) => balance.currency !== currency)) return null;

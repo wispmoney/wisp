@@ -2,12 +2,12 @@ import {z} from 'zod';
 
 import type {PasswordReauthRequest} from './auth.js';
 import {isPickableBankId} from './banks.js';
-import {characterText} from './request-fields.js';
 
 /** `GET /accounts/me`, also returned by signup, login and `PATCH /accounts/me`. */
 export type Account = {
 	id: string;
-	name: string;
+	/** Always empty: an app opened before names were removed fails without it. It goes with the database column. */
+	name?: '';
 	email: string;
 	isEmailVerified: boolean;
 	/** The reporting currency (`GET /reporting-currency`); null until one is set. */
@@ -99,7 +99,6 @@ export const timeZoneName = () =>
 		return z.NEVER;
 	});
 
-export const ACCOUNT_NAME_MAX_LENGTH = 100;
 export const MONTH_START_DAY_MIN = 1;
 export const MONTH_START_DAY_MAX = 31;
 
@@ -107,7 +106,6 @@ const pickableBankId = () => z.string().refine(isPickableBankId, 'Must be a bank
 
 /** `PATCH /accounts/me`: the fields to change. */
 export const accountUpdateRequestSchema = z.object({
-	name: characterText(1, ACCOUNT_NAME_MAX_LENGTH).optional(),
 	/** An IANA name the API supports, or `UTC`, stored as its current name; anything else is a 400. */
 	timeZone: timeZoneName().optional(),
 	aiCategorizationEnabled: z.boolean().optional(),

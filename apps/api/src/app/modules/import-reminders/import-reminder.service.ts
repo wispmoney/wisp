@@ -30,7 +30,7 @@ import {
 	SEND_IMPORT_REMINDERS_JOB,
 } from './import-reminder-queue.constants';
 
-export const IMPORT_REMINDER_SUBJECT = 'Time to import your bank statement';
+export const IMPORT_REMINDER_SUBJECT = 'Time to add your bank statement';
 const reminderError = WispError.family(IMPORT_REMINDER_ERROR_MESSAGES);
 const IMPORT_PATH = '/import';
 const REMINDER_OFF_PATH = '/reminder-off';

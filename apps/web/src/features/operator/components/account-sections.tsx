@@ -197,7 +197,7 @@ export function SourcesSection({read, place}: {read: StatsRead; place: SectionPl
     <ReadSection
       part='sources'
       title='By source'
-      description="An account's source is the name in its sign-up link, else the site that sent it, else direct."
+      description="An account's source is the name in its sign-up link. Without one, it is the site that sent it, or else direct."
       what='the stats'
       read={read}
       place={place}
