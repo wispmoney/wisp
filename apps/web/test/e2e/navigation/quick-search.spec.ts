@@ -103,7 +103,6 @@ const rowsTooWideOrOver = (group: Locator) =>
     });
   });
 
-/** Stops the page's timers, so what waits for one stays as it is. */
 const stopTimers = async (page: Page) =>
   page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 
