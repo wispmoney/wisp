@@ -1,12 +1,14 @@
 import {type BankImportPreviewRow, searchedAmount, searchedDay} from '@wisp/contracts';
 
+import {realText} from '@/utils/account-numbers';
+
 export type SearchableRow = Pick<BankImportPreviewRow, 'date' | 'name' | 'amount' | 'account'>;
 
 export function searchableRows(rows: readonly SearchableRow[], accountNames: readonly string[]) {
-  return rows.map(({date, name, amount, account}) => ({
+  return rows.map(({date, amount, account, ...row}) => ({
     date,
     amount: Math.abs(Number(amount)),
-    text: [name, accountNames.length > 1 && accountNames[account]]
+    text: [realText(row.name), accountNames.length > 1 && accountNames[account]]
       .filter(Boolean)
       .join('\n')
       .toLowerCase(),
