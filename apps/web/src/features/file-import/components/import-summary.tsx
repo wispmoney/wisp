@@ -17,8 +17,6 @@ import {RowsWay} from './rows-page';
 import {StatementGaps} from './statement-gaps';
 import type {SummaryReads} from './use-summary-reads';
 
-const SECTION = 'py-3.5 first:pt-0';
-
 export function ImportSummaryBody({
   summary,
   known,
@@ -51,28 +49,32 @@ export function ImportSummaryBody({
 
   return (
     <div data-testid='bank-import-summary'>
+      {(summary.rowsDoubtful > 0 || asked) && (
+        <div className='divide-y divide-rule'>
+          {summary.rowsDoubtful > 0 && (
+            <div>
+              <Row
+                look='way'
+                leading={<Mark size='way' tone='var(--color-action)' icon={<CopyCheck />} />}
+                title={possibleDuplicates(summary.rowsDoubtful)}
+                detail='They may already be in Wisp'
+                onClick={onReview}
+              />
+            </div>
+          )}
+          {asked && (
+            <div className='py-3.5 first:pt-0'>
+              <BalanceQuestion asked={asked} known={known} />
+            </div>
+          )}
+        </div>
+      )}
+      {summary.statementGaps.length > 0 && (
+        <div className='py-3.5 first:pt-0'>
+          <StatementGaps summary={summary} known={known} onImport={onImport} />
+        </div>
+      )}
       <div className='divide-y divide-rule'>
-        {summary.rowsDoubtful > 0 && (
-          <div>
-            <Row
-              look='way'
-              leading={<Mark size='way' tone='var(--color-action)' icon={<CopyCheck />} />}
-              title={possibleDuplicates(summary.rowsDoubtful)}
-              detail='They may already be in Wisp'
-              onClick={onReview}
-            />
-          </div>
-        )}
-        {asked && (
-          <div className={SECTION}>
-            <BalanceQuestion asked={asked} known={known} />
-          </div>
-        )}
-        {summary.statementGaps.length > 0 && (
-          <div className={SECTION}>
-            <StatementGaps summary={summary} known={known} onImport={onImport} />
-          </div>
-        )}
         {hasReminder && <MonthlyReminder reminders={reminders} accountIds={reminderAccountIds} />}
         {summary.accounts.length > 0 && (
           <ImportAccounts accounts={summary.accounts} known={known} />

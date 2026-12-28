@@ -8,6 +8,7 @@ const FRAMED = [
   'page-message-action',
   'page-message-closable',
   'page-message-long',
+  'page-message-list',
   'message-line',
 ];
 

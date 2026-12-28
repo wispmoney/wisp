@@ -1030,6 +1030,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '12px'},
       ...paint('backgroundColor', TRANSPARENT),
     },
+    {sample: 'page-message-list', both: {paddingLeft: 14, paddingTop: 14, paddingBottom: 14}},
     {
       sample: 'page-message-closable',
       both: {paddingLeft: 14, paddingTop: 14, paddingRight: 52},

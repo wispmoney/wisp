@@ -1457,6 +1457,21 @@ export function Catalogue() {
               onClose={() => undefined}
             />
           </Specimen>
+          <Specimen state='With a list'>
+            <OpenMessage
+              data-sample='page-message-list'
+              icon={<Clock3 aria-hidden />}
+              title='No statement for some days'
+              detail='Their transactions are missing.'
+              action={<Button variant='text'>Import a statement</Button>}
+            >
+              <ul>
+                <li>
+                  <RowLine look='wrapped' title='2 Mar – 10 Mar 2026' value='-€75.00' />
+                </li>
+              </ul>
+            </OpenMessage>
+          </Specimen>
           <Specimen state='Frames'>
             <div className='flex flex-col gap-3'>
               <MessageFrame

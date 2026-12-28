@@ -11,6 +11,7 @@ type OpenMessageProps = Omit<ComponentProps<'section'>, 'title'> & {
   title: ReactNode;
   titleRef?: Ref<HTMLHeadingElement>;
   detail?: ReactNode;
+  children?: ReactNode;
   action?: ReactNode;
   onClose?: () => void;
 };
@@ -21,12 +22,14 @@ export function OpenMessage({
   title,
   titleRef,
   detail,
+  children,
   action,
   onClose,
   className,
   ...props
 }: OpenMessageProps) {
   const {icon: Icon, tone, titleTone} = MESSAGE_KINDS[kind];
+  const isBeside = Boolean(action) && !children;
   const mark = (
     <span
       className={cn('flex h-lh shrink-0 items-center [&_svg]:size-4.5 [&_svg]:icon-stroke', tone)}
@@ -35,7 +38,7 @@ export function OpenMessage({
     </span>
   );
   const words = (
-    <div className={cn('min-w-0', action ? 'grow basis-3/5 wide:basis-auto' : 'flex-1')}>
+    <div className={cn('min-w-0', isBeside ? 'grow basis-3/5 wide:basis-auto' : 'flex-1')}>
       <h3
         ref={titleRef}
         tabIndex={titleRef ? -1 : undefined}
@@ -58,8 +61,14 @@ export function OpenMessage({
   return (
     <MessageFrame kind={kind} onClose={onClose} className={className} {...props}>
       {mark}
-      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2'>
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 gap-x-6 gap-y-2',
+          children ? 'flex-col' : 'flex-wrap items-center',
+        )}
+      >
         {words}
+        {children}
         {action && <div className='message-actions'>{action}</div>}
       </div>
     </MessageFrame>
