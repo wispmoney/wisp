@@ -11,7 +11,7 @@ import {addMonths, differenceInCalendarDays, format, subDays, subMonths} from 'd
 
 import {bankImport} from '../../data/bank-import.data';
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
-import {mockApi, mockBankRefresh} from '../../utils/api-mocks';
+import {holdRequests, mockApi, mockBankRefresh} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -22,6 +22,7 @@ import {
   expectTheme,
   fieldTextStart,
   pageScroller,
+  setTextSize,
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
@@ -600,6 +601,43 @@ for (const width of [1440, 1024]) {
     await expectNoHorizontalOverflow(page);
   });
 }
+
+for (const {width, text, isCounted} of [
+  {width: 390, text: 100, isCounted: true},
+  {width: 390, text: 200, isCounted: false},
+  {width: 320, text: 100, isCounted: true},
+  {width: 320, text: 150, isCounted: false},
+  {width: 1024, text: 100, isCounted: true},
+])
+  test(`at ${width}px with ${text}% text, the attention sign ${isCounted ? 'and its count join' : 'joins'} the title, and nothing in its row or below moves`, async ({
+    page,
+    bankData,
+  }) => {
+    for (const bankName of ['Example Bank', 'Example Second Bank'])
+      await bankData({bankName, consentValidUntil: ago(1), accounts: [{name: 'Example Checking'}]});
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, `${text}%`);
+    const {attention, total, account} = accountsPage(page);
+    const places = async () => ({
+      title: await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1})),
+      add: await boxOf(page.getByRole('button', {name: 'Add data'})),
+      top: (await boxOf(total)).y,
+    });
+    const banks = await holdRequests(page, `${API_URL}/bank-connections`);
+    await page.goto('/accounts');
+    await expect(total).toBeVisible();
+    const before = await places();
+    banks();
+    await expect(account('Example Checking').first()).toBeVisible();
+    await expect(attention).toHaveAccessibleName('2 banks need attention');
+    expect(await places()).toEqual(before);
+    const count = await boxOf(attention.getByText('2', {exact: true}));
+    expect(count.width > 1).toBe(isCounted);
+    const sign = await boxOf(attention.locator('svg'));
+    expect(sign.x - (before.title.x + before.title.width)).toBeGreaterThanOrEqual(7.5);
+    expect(sign.x + sign.width).toBeLessThanOrEqual(before.add.x);
+    await expectNoHorizontalOverflow(page);
+  });
 
 const monthStarts = (months: number) =>
   Array.from({length: months + 1}, (_, index) => ({

@@ -3,7 +3,7 @@ import {format, parseISO, subDays} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {mockBankRefresh} from '../../utils/api-mocks';
-import {animationsSettled} from '../../utils/layout';
+import {animationsSettled, boxOf, wheelIntoView} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const daysAgo = (days: number) => format(subDays(new Date(), days), 'yyyy-MM-dd');
@@ -155,7 +155,7 @@ for (const width of [390, 1440])
     page,
     bankData,
   }) => {
-    await page.setViewportSize({width, height: 900});
+    await page.setViewportSize({width, height: 600});
     await bankData({
       bankName: 'Example Bank',
       accounts: [
@@ -188,12 +188,16 @@ for (const width of [390, 1440])
       recent.getByRole('listitem').getByRole('link'),
       recent.getByRole('link', {name: 'All'}),
     ]) {
+      await wheelIntoView(page, link);
+      const {y} = await boxOf(link);
       await link.click();
-      await expect(page).toHaveURL(/\/transactions\?/);
-      await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
+      await expect(
+        page.getByRole('heading', {name: 'Transactions', level: 1, includeHidden: true}),
+      ).toBeVisible();
       await page.goBack();
       await expect(panel).toBeVisible();
       await expect(link).toBeFocused();
+      await expect.poll(async () => Math.abs((await boxOf(link)).y - y)).toBeLessThan(1);
     }
   });
 

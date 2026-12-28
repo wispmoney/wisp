@@ -48,23 +48,27 @@ export function AccountsTitle({
   return (
     <>
       {!wide && <BackToHome />}
-      <PageTitle tabIndex={-1} data-details-fallback>
-        Accounts
-      </PageTitle>
-      {attention > 0 && (
-        <Button
-          variant='text'
-          tone='ink'
-          icon={<CircleAlert aria-hidden className='text-attention' />}
-          onClick={showAttention}
-        >
-          {attention}
-          <span className='max-wide:sr-only'>
-            {attention === 1 ? ' bank needs attention' : ' banks need attention'}
-          </span>
-        </Button>
-      )}
-      <div className='-mr-1.5 ml-auto flex items-center gap-3'>
+      <div className='min-w-0 max-wide:@container max-wide:flex-1'>
+        <div className='flex items-center gap-row-gap max-wide:[--text-title-fit:min(var(--text-title),(100cqi-1rem-var(--spacing-row-gap))/3.95)]'>
+          <PageTitle tabIndex={-1} data-details-fallback>
+            Accounts
+          </PageTitle>
+          {attention > 0 && (
+            <Button
+              variant='text'
+              tone='ink'
+              icon={<CircleAlert aria-hidden className='text-attention' />}
+              onClick={showAttention}
+            >
+              <span className='@max-[11rem]:sr-only'>{attention}</span>
+              <span className='max-wide:sr-only'>
+                {attention === 1 ? ' bank needs attention' : ' banks need attention'}
+              </span>
+            </Button>
+          )}
+        </div>
+      </div>
+      <div className='-mr-1.5 ml-auto flex shrink-0 items-center gap-3'>
         {wide && total && (
           <span
             aria-hidden
