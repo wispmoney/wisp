@@ -130,11 +130,10 @@ function Recurring({
   }, [lists, recalculating, areListsAccepted]);
   const schedule = useMemo(() => shownLists && scheduleOf(shownLists, today), [shownLists, today]);
 
-  const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';
   const isDayGone =
     schedule !== undefined &&
     search.day !== undefined &&
-    itemsOn(schedule[direction], search.day).length === 0;
+    itemsOn(schedule, search.day).length === 0;
   const dropsDay = isSettled && isDayGone;
   useEffect(() => {
     if (dropsDay) change({day: undefined});
