@@ -1,6 +1,6 @@
 import type {LinkComponentProps} from '@tanstack/react-router';
 import {X} from 'lucide-react';
-import type {ComponentProps, MouseEventHandler, ReactNode} from 'react';
+import type {ComponentProps, MouseEventHandler, ReactNode, Ref} from 'react';
 
 import {Button, TextLink} from './button';
 import {IconButton} from './icon-button';
@@ -23,9 +23,18 @@ type TaskRowProps = {
   detail?: ReactNode;
   action?: TaskAction;
   onClose?: MouseEventHandler<HTMLButtonElement>;
+  closeRef?: Ref<HTMLButtonElement>;
 };
 
-export function TaskRow({icon, urgent = false, title, detail, action, onClose}: TaskRowProps) {
+export function TaskRow({
+  icon,
+  urgent = false,
+  title,
+  detail,
+  action,
+  onClose,
+  closeRef,
+}: TaskRowProps) {
   return (
     <div className='flex min-h-row items-center gap-x-row-gap py-2 font-text text-row text-ink'>
       <Mark icon={icon} tone={urgent ? 'var(--color-attention)' : undefined} />
@@ -42,7 +51,13 @@ export function TaskRow({icon, urgent = false, title, detail, action, onClose}: 
           <div className='ml-auto flex items-center gap-4'>
             {action && <Action {...action} />}
             {onClose && (
-              <IconButton label='Close' icon={<X />} className='-mr-2.5' onClick={onClose} />
+              <IconButton
+                ref={closeRef}
+                label='Close'
+                icon={<X />}
+                className='-mr-2.5'
+                onClick={onClose}
+              />
             )}
           </div>
         )}

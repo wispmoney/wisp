@@ -3,7 +3,7 @@ import {type MouseEvent, useState} from 'react';
 import {Layer} from '@/components/core/layer';
 import {promptInstall} from '@/utils/installed-app';
 
-import type {InstallWay} from '../use-install';
+import {type InstallWay, offersInstall} from '../use-install';
 import {HomeScreenSteps} from './home-screen-steps';
 
 export type InstallPress = {
@@ -16,7 +16,7 @@ export function useInstallSteps(way: InstallWay) {
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const press: InstallPress | undefined =
-    way === 'steps' || way === 'prompt' || open
+    offersInstall(way) || open
       ? {
           onClick: (event) => {
             if (way === 'prompt') return void promptInstall();

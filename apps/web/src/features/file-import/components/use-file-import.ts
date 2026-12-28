@@ -33,6 +33,7 @@ import {
   isReportedElsewhere,
   wasToasted,
 } from '@/utils/api';
+import {firstHomeOf, keepFirstHome} from '@/utils/first-home';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -324,6 +325,7 @@ export function useFileImport(place: ImportPlace) {
   const [bankId, setBankIdState] = useState<PickedBankId>(null);
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const {currentAccount} = useCurrentAccount({skipFetch: true});
+  const ownerId = currentAccount?.id;
   const [chosenCountry, setPickerCountry] = useState<string | null>(null);
   const pickerCountry = chosenCountry ?? likelyPickerCountry(currentAccount?.timeZone);
   const setBankId = useCallback((next: PickedBankId) => {
@@ -531,6 +533,9 @@ export function useFileImport(place: ImportPlace) {
           importId,
           mayHaveArrived: found.failure?.kind === 'failed' && found.failure.mayHaveArrived,
         });
+        const isFirst = importing.fillsHome || firstHomeOf(ownerId) !== null;
+        if (isFirst && ownerId && summary.rowsAdded + summary.rowsDoubtful > 0)
+          keepFirstHome(ownerId, summary.id);
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
         if (buildingHome(importing, firstRunRef.current))
@@ -564,6 +569,7 @@ export function useFileImport(place: ImportPlace) {
       currentAccount,
       mapper,
       nameAccounts,
+      ownerId,
       putCurrent,
       queryClient,
       reopen,

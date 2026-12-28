@@ -71,11 +71,13 @@ for (const {width, text} of [
       await page.addInitScript(() => localStorage.clear());
       await recordPlaces(page, {outsideRegions: true});
       await page.clock.install({time: HOME_NOW});
-      const everyTransaction = page.getByRole('link', {name: /^Every transaction/});
+      const breakdown = page.getByRole('region', {
+        name: /^(By category|From whom|In and out|By account)$/,
+      });
       const reports = ['', '&interval=year&period=2026-01-01'].flatMap((span) =>
         ['', '&view=income', '&view=left-over', '&view=balance'].map((view) => ({
           address: `/trends?compare=previous${span}${view}`,
-          shown: everyTransaction,
+          shown: breakdown,
         })),
       );
       const category = {
@@ -268,12 +270,12 @@ test('with one account chosen, the total of every account that comes 2 seconds a
   await recordPlaces(page, {outsideRegions: true});
   await page.clock.install({time: OCTOBER_NOW});
   const release = await holdRequests(page, EVERY_ACCOUNT);
-  const everyTransaction = page.getByRole('link', {name: /^Every transaction/});
+  const {amount} = spent(page);
   try {
     await page.goto(`/trends?compare=previous&${chosenAddress([bankAccounts[0].id])}`);
     await expect.poll(() => release.held.length).toBeGreaterThan(1);
     await page.clock.runFor(5_000);
-    await expect(everyTransaction).toBeVisible();
+    await expect(amount).toBeVisible();
     await expectLoaded(page.getByRole('main'));
     await arriveAfter(page, TOTAL, release);
   } finally {
@@ -528,18 +530,18 @@ test('when the dates of the data fail once, Trends shows the total as soon as it
   await errorReply(page, COVERAGE);
   const failed = page.waitForResponse(COVERAGE);
   const release = await holdRequests(page, TOTAL);
-  const everyTransaction = page.getByRole('link', {name: /^Every transaction/});
+  const {amount} = spent(page);
   try {
     await page.goto('/trends?compare=previous');
     await (await failed).finished();
     await expect.poll(() => release.held.length).toBe(1);
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2_500));
-    await expect(everyTransaction).toHaveCount(0);
+    await expect(amount).toHaveCount(0);
     const answered = page.waitForResponse(TOTAL);
     release();
     await (await answered).finished();
     for (let step = 0; step < 10; step++) await page.clock.runFor(100);
-    await expect(everyTransaction).toBeVisible();
+    await expect(amount).toBeVisible();
   } finally {
     release();
   }

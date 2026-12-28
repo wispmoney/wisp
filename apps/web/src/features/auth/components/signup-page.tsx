@@ -12,7 +12,7 @@ import type {SourceTagSearch} from '@/utils/source-tag';
 import {useSignUp} from '../api/use-signup';
 import {useAccessForm} from '../hooks/use-access-form';
 import {useTypedEmail} from '../hooks/use-typed-email';
-import {type SignUpDto, signUpDtoSchema} from '../types/signup.dto';
+import {type Credentials, credentialsSchema} from '../types/credentials.dto';
 import {signUpFailure} from '../utils/access-failure';
 import {AccessPage} from './access-page';
 import {EmailField} from './email-field';
@@ -31,12 +31,12 @@ export function SignUpPage({search}: {search: SourceTagSearch}) {
     getValues,
     setError,
     formState: {errors},
-  } = useAccessForm(signUpDtoSchema, {
+  } = useAccessForm(credentialsSchema, {
     defaultValues: {email: typedEmail.typed},
     onTyped: () => setMessage(null),
   });
 
-  const onSubmit = (account: SignUpDto) => {
+  const onSubmit = (account: Credentials) => {
     setMessage(null);
     signUp(account, {
       onError: (error) => {
