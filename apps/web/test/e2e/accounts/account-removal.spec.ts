@@ -520,7 +520,7 @@ test('a hidden account opens under Hidden accounts, and closing it focuses its r
   await expect(accounts.hiddenAccounts).toBeFocused();
 });
 
-test('closing an account that was hidden from its details focuses the row now in its old place, and the page stays where it is', async ({
+test('closing an account that was hidden from its details focuses the row now in its old place without moving the page, and after Forward the folded list it is in', async ({
   page,
   bankData,
 }) => {
@@ -544,6 +544,14 @@ test('closing an account that was hidden from its details focuses the row now in
   await expect(next).toBeFocused();
   await expect(next).toBeInViewport({ratio: 1});
   expect(Math.abs((await boxOf(next)).y - y)).toBeLessThan(1);
+
+  await page.goForward();
+  await expect(accounts.panel.getByRole('heading', {name: names[0]})).toBeVisible();
+  await expect(accounts.hiddenList).toBeVisible();
+  await accounts.hiddenAccounts.click();
+  await expect(accounts.hiddenList).toHaveCount(0);
+  await accounts.closePanel.click();
+  await expect(accounts.hiddenAccounts).toBeFocused();
 });
 
 test('removes an imported-files account after a plain confirmation of what goes, or hides it instead', async ({
