@@ -1,6 +1,7 @@
 import {useState} from 'react';
 
 import {DayGrid} from '@/components/core/day-grid';
+import {HoldRoom} from '@/components/core/hold-room';
 import {LayerIntro} from '@/components/core/layer-intro';
 import {periodAround} from '@/features/banking/utils/report-period';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -54,8 +55,10 @@ export function MonthStartForm({saved}: {saved: number}) {
         busy={isPending}
         onValueChange={setDay}
       />
-      <p role='status' className='min-h-lh text-center font-text text-copy text-ink-soft'>
-        {day > DAYS_IN_EVERY_MONTH && SHORTER_MONTH}
+      <p role='status' className='text-center font-text text-copy text-ink-soft'>
+        <HoldRoom as='text' room={[SHORTER_MONTH]}>
+          {day > DAYS_IN_EVERY_MONTH && SHORTER_MONTH}
+        </HoldRoom>
       </p>
       <FormButtons failure={failure.inPlace} busy={isPending} busyLabel='Saving…' submit='Save' />
     </form>

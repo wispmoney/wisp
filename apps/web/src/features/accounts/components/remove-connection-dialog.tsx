@@ -1,8 +1,8 @@
 import type {BankConnection, BankConnectionRemoveRequest} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
+import {FailingLine} from '@/components/core/gives-way';
 import {notice} from '@/components/core/notice';
-import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {
@@ -155,58 +155,58 @@ function RemoveStep({
           void remove();
         }}
       >
-        {(choosing || failure.failed || (blocked && !isPending)) && (
-          <ResponsiveDialogBody className='grid grid-cols-1 items-start gap-4'>
-            {choosing && (
-              <fieldset className='grid min-w-0 gap-2' disabled={isPending}>
-                <legend className='sr-only'>What happens to the accounts</legend>
-                <div className='divide-y overflow-hidden rounded-md border'>
-                  {choices.map((choice) => {
-                    const checked = keeping === choice.keep;
-                    return (
-                      <label
-                        key={choice.title}
+        <ResponsiveDialogBody className='grid grid-cols-1 items-start gap-4'>
+          {choosing && (
+            <fieldset className='grid min-w-0 gap-2' disabled={isPending}>
+              <legend className='sr-only'>What happens to the accounts</legend>
+              <div className='divide-y overflow-hidden rounded-md border'>
+                {choices.map((choice) => {
+                  const checked = keeping === choice.keep;
+                  return (
+                    <label
+                      key={choice.title}
+                      className={cn(
+                        'grid min-h-15 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-3 py-3 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring',
+                        checked && 'wash-selection hover:wash-selection-hover',
+                      )}
+                    >
+                      <input
+                        type='radio'
+                        name={`remove-bank-choice-${connection.id}`}
+                        checked={checked}
+                        onChange={() => setKeepAccounts(choice.keep)}
+                        className='sr-only'
+                      />
+                      <span
+                        aria-hidden='true'
                         className={cn(
-                          'grid min-h-15 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-3 py-3 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring',
-                          checked && 'wash-selection hover:wash-selection-hover',
+                          'mt-0.5 grid size-4 place-items-center rounded-full border border-muted-foreground',
+                          checked && 'border-primary',
                         )}
                       >
-                        <input
-                          type='radio'
-                          name={`remove-bank-choice-${connection.id}`}
-                          checked={checked}
-                          onChange={() => setKeepAccounts(choice.keep)}
-                          className='sr-only'
-                        />
-                        <span
-                          aria-hidden='true'
-                          className={cn(
-                            'mt-0.5 grid size-4 place-items-center rounded-full border border-muted-foreground',
-                            checked && 'border-primary',
-                          )}
-                        >
-                          {checked && <span className='size-2 rounded-full bg-primary' />}
+                        {checked && <span className='size-2 rounded-full bg-primary' />}
+                      </span>
+                      <span className='min-w-0'>
+                        <span className='block text-body font-medium'>{choice.title}</span>
+                        <span className='block text-body-small text-muted-foreground'>
+                          {choice.detail}
                         </span>
-                        <span className='min-w-0'>
-                          <span className='block text-body font-medium'>{choice.title}</span>
-                          <span className='block text-body-small text-muted-foreground'>
-                            {choice.detail}
-                          </span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            )}
-            {failure.failed && <FailureAlert>{failure.inPlace.text!}</FailureAlert>}
-            {blocked && !isPending && (
-              <p role='status' className='text-body-small text-muted-foreground'>
-                {SYNC_IN_PROGRESS_REMOVAL}
-              </p>
-            )}
-          </ResponsiveDialogBody>
-        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+          {blocked && !isPending && (
+            <p role='status' className='text-body-small text-muted-foreground'>
+              {SYNC_IN_PROGRESS_REMOVAL}
+            </p>
+          )}
+          <div className='text-copy'>
+            <FailingLine failure={failure.inPlace}>{null}</FailingLine>
+          </div>
+        </ResponsiveDialogBody>
         <ResponsiveDialogFooter className='gap-2'>
           <Button
             type='submit'
