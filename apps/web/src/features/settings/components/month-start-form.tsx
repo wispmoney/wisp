@@ -59,8 +59,6 @@ export function MonthStartForm({saved}: {saved: number}) {
         busy={isPending}
         busyLabel='Saving…'
         submit='Save'
-        leave={isPending ? 'Close' : 'Cancel'}
-        onLeave={close}
       />
     </form>
   );

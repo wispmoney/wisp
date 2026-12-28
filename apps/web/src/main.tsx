@@ -20,11 +20,12 @@ import './index.css';
 import {queryClient, signOutHere} from './query-client';
 import {router} from './router';
 import {HttpError, finishLogoutOnRestoredPage, leavePage} from './utils/api';
+import {ignoreDoublePresses} from './utils/double-press';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {clearSavedCopies, createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
-import {startFont, withinPageWait} from './utils/start-font';
+import {startFont, withinPageWait, withinTitleWait} from './utils/start-font';
 import './utils/zod-messages';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
@@ -57,6 +58,7 @@ window.addEventListener('pageshow', (event) => {
   location.reload();
 });
 
+ignoreDoublePresses();
 drawUnderAndroidGestureBar();
 
 const PAGES_WITHOUT_INTER = [
@@ -70,6 +72,9 @@ const PAGES_WITHOUT_INTER = [
   '/privacy',
   '/terms',
 ];
+
+const isSavedOnDevice = () =>
+  'serviceWorker' in navigator && navigator.serviceWorker.controller !== null;
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
@@ -111,7 +116,13 @@ if (!('locks' in navigator)) {
     return Promise.all([
       ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),
       withinPageWait(startFont('Geist Variable')),
-    ]).catch(() => undefined);
+    ])
+      .then(() =>
+        pathname !== '/' && isSavedOnDevice()
+          ? withinTitleWait(startFont('Newsreader Variable'))
+          : undefined,
+      )
+      .catch(() => undefined);
   };
   const loadInitialPageAndCheckSessionAgain = async () => {
     queryClient.removeQueries({queryKey: CURRENT_ACCOUNT_KEY, exact: true});

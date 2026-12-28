@@ -149,7 +149,7 @@ function RemoveStep({
           type='button'
           disabled={isPending || isHiding || account.isHidden}
           onClick={() => void hideInstead()}
-          className='md:order-1 md:mr-auto'
+          className='md:order-1 md:flex-none'
         >
           {isHiding ? <PendingLabel>Hiding…</PendingLabel> : 'Hide it instead'}
         </Button>

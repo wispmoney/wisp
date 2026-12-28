@@ -302,6 +302,5 @@ function ProblemActions({
 
 const cannotReadBank = (failure: Refused, bankId: PickedBankId) =>
   failure.code === 'layout_not_mappable' ||
-  failure.code === 'layout_discarded' ||
   (failure.code === 'layout_unknown' && failure.mapFile === null) ||
   (READ_BY_OTHER_FORMATS.includes(failure.code) && pickedBank(bankId)?.status !== 'verified');
