@@ -175,7 +175,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     const {bars, reading} = details;
     await expect(bars).toHaveCount(12);
     await expect(reading).toHaveText(/^October 2026, so far\s*€30\.40$/);
-    await wheelTo(details.root, details.openTable, 200);
+    await wheelTo(details.root, details.showTransactions, 200);
     const place = await boxOf(details.chart);
     const {x, y} = await boxOf(bars.nth(9));
     await page.mouse.move(x + 1, y + 1);
