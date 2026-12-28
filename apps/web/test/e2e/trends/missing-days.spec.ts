@@ -127,20 +127,32 @@ for (const {report, path} of [
     await expect(line).toBeFocused();
   });
 
-for (const {report, path} of [
-  {report: 'Spending', path: '/trends?'},
-  {report: 'Income', path: '/trends?view=income&'},
+const openTrends = (view: string) => async (page: Page, accounts: string[]) => {
+  await page.goto(
+    `/trends?${view}period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(accounts))}`,
+  );
+};
+
+for (const {report, open} of [
+  {
+    report: 'Home',
+    open: async (page: Page) => {
+      await page.goto('/');
+      await home(page).heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
+      await expect(home(page).delta).toContainText(WORDS);
+    },
+  },
+  {report: 'Spending', open: openTrends('')},
+  {report: 'Income', open: openTrends('view=income&')},
 ])
-  test(`in ${report} at 320px and 150% text, a day without data names its one account or counts more and opens their names, and moves nothing`, async ({
+  test(`on ${report} at 320px and 150% text, a day without data names its one account or counts more and opens their names, and moves nothing`, async ({
     page,
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 320, height: 1000});
     const accounts = await importWithMissingDays(page, LONG_NAMES);
     await page.clock.setFixedTime(OCTOBER_NOW);
-    await page.goto(
-      `${path}period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(accounts))}`,
-    );
+    await open(page, accounts);
     await setTextSize(page, '150%');
     const chart = page.getByRole('main').getByRole('slider');
     await chart.press('Home');
