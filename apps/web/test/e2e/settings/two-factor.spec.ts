@@ -213,6 +213,8 @@ test.describe('Settings: two-factor authentication', () => {
       return words.y >= code.y + code.height;
     };
     expect(await isBelowCode()).toBe(false);
+    const label = await boxOf(setup.getByText('Or enter this key', {exact: true}));
+    expect((await boxOf(key)).y - label.y - label.height).toBeLessThan(8);
     await atLargeText(page, async () => expect(await isBelowCode()).toBe(true));
     await page.setViewportSize({width: 320, height: 800});
     await setup.getByRole('button', {name: 'Copy key', exact: true}).click();
@@ -332,7 +334,7 @@ test.describe('Settings: two-factor authentication', () => {
     });
   });
 
-  test('a key or backup codes the browser refuses to copy ask to be selected', async ({
+  test('a key or backup codes the browser refuses to copy say so where they stand', async ({
     page,
     freshAccount,
   }) => {
@@ -340,7 +342,7 @@ test.describe('Settings: two-factor authentication', () => {
     const {setup} = await startSetup(page, freshAccount.password);
     const said = setup.getByRole('alert').filter({hasText: /./});
     await setup.getByRole('button', {name: 'Copy key', exact: true}).click();
-    await expect(said).toHaveText("Couldn't copy. Select the key and copy it.");
+    await expect(said).toHaveText("Couldn't copy it.");
     await enterAuthenticatorCode(setup);
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     await setup.getByRole('button', {name: 'Copy codes', exact: true}).click();

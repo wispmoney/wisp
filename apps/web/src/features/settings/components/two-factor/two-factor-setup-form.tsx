@@ -172,7 +172,7 @@ function AuthenticatorStep({
       <CopyRow
         label={wide ? 'Or enter this key' : 'Or enter this key in the app'}
         value={secret}
-        refused="Couldn't copy. Select the key and copy it."
+        refused="Couldn't copy it."
         copyLabel='Copy key'
         shown={
           <p
