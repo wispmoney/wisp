@@ -80,7 +80,9 @@ export function Switch({
   const loadingLine = waitsFor && (
     <>
       <span className='sr-only'>{waitsFor}</span>
-      <LineBone className='h-[1lh] w-40' />
+      <span className='block w-0 min-w-full'>
+        <LineBone className='h-[1lh] w-40' />
+      </span>
     </>
   );
   const line = (
