@@ -23,6 +23,25 @@ const WholeCount = ({count}: {count: number}) => (
   <span className='whitespace-nowrap'>{countLabel(count)}</span>
 );
 
+function Result({
+  isCounting,
+  count,
+  most,
+}: {
+  isCounting: boolean;
+  count: number | undefined;
+  most: number;
+}) {
+  return (
+    <span className='whitespace-nowrap'>
+      <HoldRoom as='text' room={[countLabel(most)]}>
+        {isCounting && <WordBone words={countLabel(most)} />}
+        {!isCounting && (count === undefined ? 'Not counted' : countLabel(count))}
+      </HoldRoom>
+    </span>
+  );
+}
+
 export function ChooseMergeTarget({tag}: {tag: TagWithCount}) {
   const {goTo, toTags} = useOrganizeForm();
   const {options, answer} = useTagOptions();
@@ -75,11 +94,6 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
   const both = useTransactionsWithBoth(hasTransactions ? [tag, target] : null);
   const count = mergedCount(tag, target, both.count);
 
-  const result = () => {
-    if (both.isLoading) return <WordBone className='w-28' />;
-    return count === undefined ? 'Not counted' : <WholeCount count={count} />;
-  };
-
   return (
     <>
       <div className='pt-1 pb-3'>
@@ -91,7 +105,16 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
           label={<TagLabel tag={target} size='choice' />}
           value={<WholeCount count={target.transactionCount} />}
         />
-        <PropertyRow label='After merging' value={result()} />
+        <PropertyRow
+          label='After merging'
+          value={
+            <Result
+              isCounting={both.isLoading}
+              count={count}
+              most={tag.transactionCount + target.transactionCount}
+            />
+          }
+        />
         {hasTransactions && (
           <HoldRoom room={[<FailedLineRoom key='failed' title={BOTH_FAILED} />]}>
             <Shared {...both} />

@@ -298,8 +298,8 @@ test.describe('Your data', () => {
       waiting: 2000,
     });
     await page.setViewportSize({width: 320, height: 852});
-    await page.goto('/settings/categorization');
     await setTextSize(page, '150%');
+    await page.goto('/settings/categorization');
     const settings = settingsDialog(page).root;
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     const waiting = settings.getByRole('link', {name: '2,000 waiting'});
@@ -324,7 +324,6 @@ test.describe('Your data', () => {
       await page.evaluate(() => localStorage.clear());
       await page.clock.install({time: Date.now() + 25 * 60 * 60 * 1000});
       await page.reload();
-      await setTextSize(page, '150%');
       await expect(settings.getByText('Loading your allowance')).toHaveCount(1);
       await expect(waiting).toBeVisible();
       expect(await boxOf(waiting)).toEqual(loaded);

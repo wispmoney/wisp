@@ -161,8 +161,8 @@ for (const {width, text} of [
     }));
     await bankData({accounts: [{transactions: rows}]});
     await page.setViewportSize({width, height: 844});
-    await page.goto('/transactions?organize=tags');
     await setTextSize(page, text);
+    await page.goto('/transactions?organize=tags');
     const sheet = organizeSheet(page);
     await sheet.edit('Example trip').click();
     await animationsSettled(sheet.root);

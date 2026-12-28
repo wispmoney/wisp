@@ -72,7 +72,9 @@ function AiAllowance() {
       {!failure && !data && (
         <>
           <span className='sr-only'>Loading your allowance</span>
-          <WordBone words={ALLOWANCE_ROOM} />
+          <p>
+            <WordBone words={ALLOWANCE_ROOM} />
+          </p>
         </>
       )}
       {data && <p>{allowanceText(data)}</p>}

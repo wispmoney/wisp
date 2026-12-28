@@ -165,7 +165,7 @@ export const useUpdateTransactionTags = () => {
 
 export const tagNameTaken = (error: unknown) => errorCode(error, ['tag_name_taken']);
 
-export const tagIsGone = (error: unknown) => errorCode(error, ['tag_not_found']) !== null;
+export const tagIsGone = (error: unknown) => errorCode(error, ['tag_not_found']) !== undefined;
 
 export function tagSaveFailure(error: unknown, otherFailure: string): string | null {
   const refusal = tagNameTaken(error);

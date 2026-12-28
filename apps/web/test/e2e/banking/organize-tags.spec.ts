@@ -575,7 +575,7 @@ test('no tags yet says how to make one, and while the list loads it holds the ro
     const {x, width} = await boxOf(locator);
     return x + width;
   };
-  const count = sheet.row('Example three').getByText('0', {exact: true});
+  const count = sheet.row('Example three').locator('[data-value]');
   const loaded = {count: await endOf(count), row: await boxOf(sheet.rows.first())};
   await expect.poll(() => page.evaluate(() => localStorage.length)).toBeGreaterThan(0);
   const release = await holdRequests(page, TAGS, {
