@@ -2869,7 +2869,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'property-reason',
-      part: 'span:last-child',
+      part: ':scope > span:last-child',
       both: {fontSize: 12.8, textAlign: 'right', textDecorationLine: 'none'},
       ...paint('color', INK_QUIET),
     },
