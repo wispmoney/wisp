@@ -157,8 +157,7 @@ test.describe('an open setup', () => {
     await expect(setup).toBeVisible();
 
     result = 'connected';
-    await root.getByRole('button', {name: `Resume ${CONNECTING_BANK.name}`}).click();
-    await root.getByRole('button', {name: `Continue to ${CONNECTING_BANK.name}`}).click();
+    await chooseBank();
     await expect(heading(`${CONNECTING_BANK.name} connected`)).toBeVisible();
     await root.getByRole('button', {name: 'Go to Home'}).or(close).first().click();
     await home(page).arrived();
