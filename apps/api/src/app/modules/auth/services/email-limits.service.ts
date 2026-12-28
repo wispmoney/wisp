@@ -1,5 +1,7 @@
 import {Inject, Injectable} from '@nestjs/common';
+import {randomUUID} from 'node:crypto';
 
+import {settleAll} from '@core/async/settle-all';
 import {ConfigurationService} from '@core/config/config.service';
 import {keyedHash} from '@core/crypto/keyed-hash';
 import {WispError} from '@core/errors/wisp.error';
@@ -24,8 +26,8 @@ export class EmailLimitsService {
 		this.secret = config.get('SESSION_SECRET');
 	}
 
-	async takeSignUp(email: Account['email']): Promise<void> {
-		await this.take([this.count('sign-up-recipient', email, [FIVE_A_DAY])]);
+	async takeSignUp(email: Account['email']): Promise<() => Promise<void>> {
+		return this.take([this.count('sign-up-recipient', email, [FIVE_A_DAY])]);
 	}
 
 	async takeCodeResend(email: Account['email']): Promise<void> {
@@ -47,9 +49,11 @@ export class EmailLimitsService {
 		return {key: `{${keyedHash(this.secret, `${name}-${counted}`)}:${name}}:taken`, windows};
 	}
 
-	private async take(counts: LimitedCount[]): Promise<void> {
-		if (!this.limitsEnabled()) return;
-		const waitMs = await this.limiter.takeAllOrGetWait(counts);
+	private async take(counts: LimitedCount[]): Promise<() => Promise<void>> {
+		if (!this.limitsEnabled()) return () => Promise.resolve();
+		const entry = randomUUID();
+		const waitMs = await this.limiter.takeAllOrGetWait(counts, entry);
 		if (waitMs > 0) throw WispError.tooManyRequests(Math.ceil(waitMs / 1000));
+		return () => settleAll(counts.map(({key}) => this.limiter.giveBack(key, entry)));
 	}
 }

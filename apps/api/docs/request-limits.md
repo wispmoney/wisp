@@ -25,7 +25,7 @@ How the API limits how often a request may be sent. The windows are in `src/app/
 
 ## Emails
 
-Password resets, new codes, sign-ups and email changes count for the address the email goes to, as login reads it. A place is taken only when an email is about to be sent: after the body is checked and, for an email change, the session and the current password. It is taken before the address is looked up, so addresses with and without an account get the same answer, count and timing.
+Password resets, new codes, sign-ups and email changes count for the address the email goes to, as login reads it. A place is taken only when an email is about to be sent: after the body is checked and, for an email change, the session and the current password. It is taken before the address is looked up, so addresses with and without an account get the same answer and count. What the reply may wait for is in `docs/sign-up.md`. A sign-up refused because the day is full gives its place back.
 
 With valid requests a stranger can still use up an address's places, five a day for each of the four. Each of them sends its owner an email, or would if the address had no account yet. Until the places free, nobody can ask for that kind of email to that address: the owner can't sign up, get a new code or a reset link, or change another account to that address. An email change also counts for the account that asks, so it takes a logged-in account.
 

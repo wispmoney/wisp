@@ -5,6 +5,7 @@ import * as geoip from 'fast-geoip';
 import Redis from 'ioredis';
 import ms from 'ms';
 
+import {settleAll} from '@core/async/settle-all';
 import {ConfigurationService} from '@core/config/config.service';
 import {authError} from '@core/errors/wisp.error';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
@@ -95,18 +96,11 @@ export class SessionService {
 	}
 
 	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
-		await this.tokens.revokeAll(accountId);
-		await this.endAllSessions(accountId, currentSession);
-		await this._deleteEndedSessions(accountId);
+		await settleAll([this.tokens.revokeAll(accountId), this.revokeAllOtherSessions(accountId, currentSession)]);
 	}
 
-	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession): Promise<void> {
+	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
 		await this.endAllSessions(accountId, currentSession);
-		await this._deleteEndedSessions(accountId);
-	}
-
-	async revokeEndedCredentials(accountId: Account['id']): Promise<void> {
-		await this.tokens.revokeAll(accountId);
 		await this._deleteEndedSessions(accountId);
 	}
 

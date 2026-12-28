@@ -2,8 +2,10 @@ import {AUTH_ERROR_MESSAGES, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} 
 import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
+import {DataSource} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {LogInTriesService} from '@modules/auth/services/log-in-tries.service';
 
@@ -80,6 +82,16 @@ describe('AuthController - Login', () => {
 				message: AUTH_ERROR_MESSAGES.invalid_credentials,
 			});
 			expect(response.headers['set-cookie']).toBeUndefined();
+		});
+
+		it('counts as a visit on its own', async () => {
+			const {id, credentials} = await createOwner();
+			const accounts = getApp().get(DataSource).getRepository(Account);
+			await accounts.update({id}, {lastVisitOn: '2026-01-05'});
+
+			await loginAgent(httpServer, credentials.email, credentials.password);
+
+			expect((await accounts.findOneByOrFail({id})).lastVisitOn).toBe(dateInAppTimeZone(new Date()));
 		});
 
 		it('reads no credentials from the web address: right or wrong, it refuses them alike, also while login is paused', async () => {

@@ -2,6 +2,8 @@ import {Injectable, Logger} from '@nestjs/common';
 import type {EmailVerifyRequest, LogInRequest, PasswordChangeRequest, SignUpRequest} from '@wisp/contracts';
 import {Request} from 'express';
 
+import {settleAll} from '@core/async/settle-all';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {authError} from '@core/errors/wisp.error';
 import {AuthenticatedSession} from '@core/session/authenticated-session.interface';
 import {SessionService} from '@core/session/session.service';
@@ -14,6 +16,7 @@ import {PushNotificationService} from '@modules/notifications/push-notification.
 
 import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {sourceTag} from '../sign-up/source-tag';
+import {AfterAnswerService} from './after-answer.service';
 import {EmailLimitsService} from './email-limits.service';
 import {EmailVerifierService, verificationCodeInvalid} from './email-verifier.service';
 import {LogInCheckService} from './log-in-check.service';
@@ -36,17 +39,18 @@ export class AuthService {
 		private readonly emailLimits: EmailLimitsService,
 		private readonly logInCheck: LogInCheckService,
 		private readonly logInTries: LogInTriesService,
+		private readonly afterAnswer: AfterAnswerService,
 	) {}
 
 	async signUp({email, password, timeZone, ref, referrer}: SignUpRequest): Promise<void> {
 		this.signUpLimitsService.ensureNotDisposable(email);
 		await this.signUpLimitsService.ensureNotPaused();
-		await this.emailLimits.takeSignUp(email);
+		const giveBackPlace = await this.emailLimits.takeSignUp(email);
 
 		const hash = await this.accountService.hashPassword(password);
 		let existing = await this.accountService.findByEmail(email);
 		if (!existing) {
-			await this.signUpLimitsService.takeDailySlot();
+			await this.takeDailySlotOr(giveBackPlace);
 			try {
 				const account = await this.accountService.save({
 					email,
@@ -54,7 +58,7 @@ export class AuthService {
 					timeZone: supportedTimeZone(timeZone) ?? APP_TIME_ZONE,
 					...sourceTag(ref, referrer),
 				});
-				await this.emailVerifierService.sendWelcomeEmail(account);
+				this.afterAnswer.run('the sign-up email', () => this.emailVerifierService.sendWelcomeEmail(account));
 				return;
 			} catch (error) {
 				if (!isUniqueViolation(error)) throw error;
@@ -64,17 +68,31 @@ export class AuthService {
 			}
 		}
 
-		// apps/api/docs/sign-up.md, "Sign-up": the code goes first, and the ended sessions are deleted after the reply.
+		// apps/api/docs/sign-up.md, "Sign-up": the code goes first, and what differs by address comes after the reply.
 		if (!existing.isEmailVerified) await this.emailVerifierService.discardSignUpCode(existing.id);
 		if (await this.accountService.replaceUnconfirmedPassword(existing.id, hash)) {
-			await this.sessionService.endAllSessions(existing.id, null);
-			void this.sessionService
-				.revokeEndedCredentials(existing.id)
-				.catch((error: unknown) => this.logger.error('Failed to end sessions after a repeat sign-up.', error));
-			await this.passwordResetService.revokeForAccount(existing.id);
-			await this.emailVerifierService.sendWelcomeEmail(existing);
+			this.afterAnswer.run('a repeat sign-up', () =>
+				settleAll([
+					this.sessionService.revokeAllCredentials(existing.id, null),
+					this.passwordResetService.revokeForAccount(existing.id),
+					this.emailVerifierService.sendWelcomeEmail(existing),
+				]),
+			);
 		} else {
-			await this.emailVerifierService.sendAddressInUseNotice(existing, 'sign-up');
+			this.afterAnswer.run('the notice about a sign-up', () =>
+				this.emailVerifierService.sendAddressInUseNotice(existing, 'sign-up'),
+			);
+		}
+	}
+
+	private async takeDailySlotOr(giveBackPlace: () => Promise<void>): Promise<void> {
+		try {
+			await this.signUpLimitsService.takeDailySlot();
+		} catch (error) {
+			await giveBackPlace().catch((failure: unknown) =>
+				this.logger.warn(`Failed to give back the place of a refused sign-up: ${safeErrorName(failure)}`),
+			);
+			throw error;
 		}
 	}
 
@@ -148,8 +166,10 @@ export class AuthService {
 
 		const hash = await this.accountService.hashPassword(dto.newPassword);
 		await this.accountService.updateFields(account.id, {password: hash, passwordChangedAt: new Date()});
-		await this.sessionService.revokeAllCredentials(account.id, currentSession);
-		await this.passwordResetService.revokeForAccount(account.id);
-		await this.securityEmailService.passwordChanged(account, userAgent);
+		await settleAll([
+			this.sessionService.revokeAllCredentials(account.id, currentSession),
+			this.passwordResetService.revokeForAccount(account.id),
+			this.securityEmailService.passwordChanged(account, userAgent),
+		]);
 	}
 }

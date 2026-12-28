@@ -106,6 +106,21 @@ describe('Sign-up limits', () => {
 		});
 	});
 
+	it('gives the place of an email address back when the day fills up during its sign-up', async () => {
+		clockOffsetMs = 3 * 24 * HOUR_MS;
+		await setDailyThreshold(1);
+		await withRequestLimitsE2e(async () => {
+			const both = [createAccountCredentials(), createAccountCredentials()];
+			const answers = await Promise.all(both.map((credentials) => signUp(credentials)));
+			expect(answers.map(({status}) => status).sort()).toEqual([204, 503]);
+			const refused = both[answers.findIndex(({status}) => status === 503)];
+
+			await setDailyThreshold(100);
+			await endRequestWindowsE2e(DEFAULT_WINDOW);
+			for (let sent = 0; sent < 5; sent++) await signUp(refused).expect(204);
+		});
+	});
+
 	it('refuses an eleventh sign-up from one address within an hour and a fifty-first within a day, counting the address only under a keyed hash', () =>
 		withRequestLimitsE2e(async () => {
 			await signUpTimesEachMinute(10);

@@ -16,6 +16,7 @@ import {AuthController} from './api/auth.controller';
 import {PersonalAccessTokenController} from './api/personal-access-token.controller';
 import {TwoFactorController} from './api/two-factor.controller';
 import {AuthGuard} from './guards/auth.guard';
+import {AfterAnswerService} from './services/after-answer.service';
 import {AuthService} from './services/auth.service';
 import {EmailLimitsService} from './services/email-limits.service';
 import {EmailVerifierService} from './services/email-verifier.service';
@@ -47,6 +48,7 @@ import {SignUpLimitsService} from './sign-up/sign-up-limits.service';
 		LogInCheckService,
 		SignUpLimitsService,
 		LogInTriesService,
+		AfterAnswerService,
 		EmailLimitsService,
 		{provide: APP_GUARD, useClass: AuthGuard},
 	],

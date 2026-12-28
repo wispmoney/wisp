@@ -21,6 +21,7 @@ import {getApp, loginAgent, webOrigin, withRequestLimitsE2e} from '../../setup/e
 import {UUID_REGEX} from '../../types/regex.constants';
 import {expectValidationMessage, stopListening, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, FIREFOX_ON_LINUX, MAILPIT_API_URL, SECURITY_EMAIL_TIME_ZONE} from '../../utils/email-utils';
+import {holdEmails} from '../../utils/held-emails';
 import {listenOnLoopback} from '../../utils/http-server';
 import {TestOwner, createOwner} from '../../utils/owner';
 import {holdRedisCommand} from '../../utils/redis-hold';
@@ -191,6 +192,17 @@ describe('AuthController - Change email', () => {
 				await requestChange(owners[1], {newEmail}).expect(429);
 				await requestChange(owners[1], {newEmail: uniqueEmail()}).expect(204);
 			}));
+
+		it('answers a free and a taken address alike, without waiting for the email', async () => {
+			const owner = await createOwner();
+			const taken = (await createOwner()).credentials.email;
+			const emails = holdEmails();
+			try {
+				for (const newEmail of [uniqueEmail(), taken]) await requestChange(owner, {newEmail}).expect(204);
+			} finally {
+				emails.fail();
+			}
+		});
 
 		it('should refuse a wrong password with 401 before sending email', async () => {
 			const owner = await createOwner();

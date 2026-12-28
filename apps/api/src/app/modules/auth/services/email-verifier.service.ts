@@ -4,6 +4,7 @@ import Redis from 'ioredis';
 import ms from 'ms';
 import crypto from 'node:crypto';
 
+import {settleAll} from '@core/async/settle-all';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EmailService} from '@core/email/email.service';
@@ -16,6 +17,7 @@ import {addressInUseNoticesKey, emailChangeKey, hashSecret, signupCodeKey} from 
 import {SecurityEmailService} from '@modules/account/security-email.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
+import {AfterAnswerService} from './after-answer.service';
 import {EmailLimitsService} from './email-limits.service';
 import {PasswordResetService} from './password-reset.service';
 
@@ -66,6 +68,7 @@ export class EmailVerifierService {
 		private readonly twoFactorService: TwoFactorService,
 		private readonly securityEmailService: SecurityEmailService,
 		private readonly emailLimits: EmailLimitsService,
+		private readonly afterAnswer: AfterAnswerService,
 	) {
 		const expirationMs = ms(this.configService.get('EMAIL_VERIFICATION_EXPIRATION') as ms.StringValue);
 		this.EXPIRATION_SECONDS = Math.floor(expirationMs / 1000);
@@ -100,8 +103,10 @@ export class EmailVerifierService {
 
 	async resendWelcomeEmail(email: Account['email']): Promise<void> {
 		await this.emailLimits.takeCodeResend(email);
-		const account = await this.accountService.findByEmail(email);
-		if (account && !account.isEmailVerified) await this.sendWelcomeEmail(account);
+		this.afterAnswer.run('a new sign-up code', async () => {
+			const account = await this.accountService.findByEmail(email);
+			if (account && !account.isEmailVerified) await this.sendWelcomeEmail(account);
+		});
 	}
 
 	async sendWelcomeEmail(account: Account): Promise<void> {
@@ -154,7 +159,10 @@ export class EmailVerifierService {
 		await this.emailLimits.takeEmailChange(account.id, newEmail);
 		const owner = await this.accountService.findByEmail(newEmail);
 		if (owner) {
-			if (owner.id !== account.id) await this.sendAddressInUseNotice(owner, 'email-change');
+			if (owner.id !== account.id)
+				this.afterAnswer.run('the notice about an email change', () =>
+					this.sendAddressInUseNotice(owner, 'email-change'),
+				);
 			return;
 		}
 
@@ -163,14 +171,16 @@ export class EmailVerifierService {
 		);
 		const verificationUrl = this._createUrl('/verify-email-change', {email: newEmail, token});
 
-		await this.emailService.send(
-			{
-				to: newEmail,
-				subject: EMAIL_CHANGE_VERIFICATION_SUBJECT,
-				template: 'verify-new-email',
-				context: {name: account.name, verificationUrl, expiration: this.EXPIRATION_TEXT},
-			},
-			account.id,
+		this.afterAnswer.run('the link that confirms a new email', () =>
+			this.emailService.send(
+				{
+					to: newEmail,
+					subject: EMAIL_CHANGE_VERIFICATION_SUBJECT,
+					template: 'verify-new-email',
+					context: {name: account.name, verificationUrl, expiration: this.EXPIRATION_TEXT},
+				},
+				account.id,
+			),
 		);
 	}
 
@@ -200,9 +210,10 @@ export class EmailVerifierService {
 			return current;
 		});
 
-		await this.passwordResetService.revokeForAccount(account.id);
-
-		await this.securityEmailService.emailChanged(previousAccount, newEmail, userAgent);
+		await settleAll([
+			this.passwordResetService.revokeForAccount(account.id),
+			this.securityEmailService.emailChanged(previousAccount, newEmail, userAgent),
+		]);
 	}
 
 	async findPendingEmailChange(accountId: Account['id']): Promise<PendingEmailChangeResponse> {

@@ -38,6 +38,7 @@ import {
 	uniquePassword,
 } from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {holdEmails} from '../../utils/held-emails';
 import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
@@ -490,6 +491,19 @@ describe('AuthController - Signup', () => {
 				await resend(credentials.email).expect(204);
 				expect(await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl)).toMatch(/^\d{6}$/);
 			}));
+
+		it('answers a sign-up and a new code alike for new, unconfirmed and confirmed addresses, without waiting for the email', async () => {
+			const confirmed = (await createOwner()).credentials.email;
+			const emails = holdEmails();
+			try {
+				for (const email of [uniqueEmail(), credentials.email, confirmed]) {
+					await signUp({email, password: uniquePassword()}).expect(204);
+					await resend(email).expect(204);
+				}
+			} finally {
+				emails.fail();
+			}
+		});
 
 		it("tells a confirmed address's owner of sign-up attempts at most once an hour and three times a day", async () => {
 			const confirmed = await createOwner();

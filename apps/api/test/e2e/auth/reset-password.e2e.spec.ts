@@ -27,6 +27,7 @@ import {
 	MAILPIT_API_URL,
 	SECURITY_EMAIL_TIME_ZONE,
 } from '../../utils/email-utils';
+import {holdEmails} from '../../utils/held-emails';
 import {listenOnLoopback} from '../../utils/http-server';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
@@ -143,6 +144,25 @@ describe('AuthController - Reset Password', () => {
 				await requestReset(stranger).expect(204);
 			}));
 
+		it('answers alike, without waiting for the email, whether or not there is an account', async () => {
+			const {credentials} = await createOwner();
+			const emails = holdEmails();
+			try {
+				for (const email of [credentials.email, uniqueEmail()]) await requestReset(email).expect(204);
+			} finally {
+				emails.fail();
+			}
+
+			const prefix = getApp().get(ConfigurationService).get('PASSWORD_RESET_REDIS_KEY');
+			const other = await createOwner();
+			const redis = failRedisWrites((written) => written.startsWith(`${prefix}:`));
+			try {
+				await requestReset(other.credentials.email).expect(204);
+			} finally {
+				redis.restore();
+			}
+		});
+
 		it.each([
 			['email format is invalid', {email: 'not-a-valid-email'}, /email: Must be an email address/],
 			['email is missing', {}, /email: Invalid input: expected string, received undefined/],
@@ -184,8 +204,8 @@ describe('AuthController - Reset Password', () => {
 			await login(email, newPassword).expect(200);
 		});
 
-		it('ends the sessions also when the last link cannot be revoked', async () => {
-			const {agent, id, token} = await ownerWithResetLink();
+		it('ends the sessions and tells the owner also when the last link cannot be revoked', async () => {
+			const {agent, id, credentials, token} = await ownerWithResetLink();
 			const prefix = getApp().get(ConfigurationService).get('PASSWORD_RESET_REDIS_KEY');
 
 			const redis = failRedisWrites((written) => written === passwordResetAccountKey(prefix, id));
@@ -196,6 +216,9 @@ describe('AuthController - Reset Password', () => {
 			}
 
 			await agent.get('/accounts/me').expect(401);
+			expect(
+				await EmailUtils.findEmailByRecipient(credentials.email, MAILPIT_API_URL, PASSWORD_CHANGED_SUBJECT),
+			).toBeDefined();
 		});
 
 		it('refuses the current password and keeps the link usable for a new one', async () => {
