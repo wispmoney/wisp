@@ -17,6 +17,7 @@ import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useOutOfSight} from '@/hooks/use-out-of-sight';
+import {withoutIbans} from '@/utils/account-numbers';
 import {offlineReason} from '@/utils/offline-reason';
 import {scrollerOf} from '@/utils/scroller-of';
 
@@ -180,7 +181,8 @@ export function Step({
     onTicked(on ? [...ticked, id] : ticked.filter((other) => other !== id));
   };
   const count = changing.length === 0 && ticked.length > 0 ? ticked.length : changing.length;
-  const bankText = !payment.merchantGroupId && payment.description !== title && payment.description;
+  const description = withoutIbans(payment.description ?? '');
+  const bankText = !payment.merchantGroupId && description !== title && description;
 
   return (
     <div className='[--above-search:calc(var(--spacing-slim-bar)+var(--spacing-search-gap)-var(--under-lid))]'>

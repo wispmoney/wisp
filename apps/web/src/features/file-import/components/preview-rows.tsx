@@ -5,6 +5,7 @@ import {PreviewRow} from '@/components/core/preview-row';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {withoutAccountNumbers, withoutIbans} from '@/utils/account-numbers';
 import {formatCount} from '@/utils/count';
 import {signedAmount} from '@/utils/format-currency';
 import {formatMoney} from '@/utils/money';
@@ -58,7 +59,7 @@ function PreviewLine({row, currency}: {row: BankImportLayoutPreviewRow; currency
       title={previewRowTitle(row)}
       detail={[
         formatBankTransactionCompactDate(row.date),
-        row.description && row.counterparty,
+        row.description && row.counterparty && withoutIbans(row.counterparty),
         row.balanceAfter !== null && `Balance ${formatMoney(row.balanceAfter, currency)}`,
       ]
         .filter(Boolean)
@@ -127,7 +128,7 @@ export function PreviewTotals({
         {accounts.length > 0 && (
           <PropertyRow
             label={accounts.length === 1 ? 'Account' : 'Accounts'}
-            value={accounts.join(', ')}
+            value={accounts.map(withoutAccountNumbers).join(', ')}
           />
         )}
       </PropertyGroup>

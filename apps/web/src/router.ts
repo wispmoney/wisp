@@ -3,6 +3,7 @@ import {type ParsedLocation, createRouter} from '@tanstack/react-router';
 import {BrokenPage} from './components/shared/layout/broken-page';
 import {NotFound} from './components/shared/layout/not-found';
 import {routeTree} from './routeTree.gen';
+import {followAmountsInOtherTabs} from './utils/hidden-amounts';
 import {PAGE_SCROLLER, keepPageScrollForBack} from './utils/page-scroller';
 import {redrawPagesWithAmounts} from './utils/redraw-pages';
 
@@ -21,6 +22,7 @@ export const router = createRouter({
 });
 
 keepPageScrollForBack(router);
+followAmountsInOtherTabs();
 redrawPagesWithAmounts(router);
 
 declare module '@tanstack/react-router' {

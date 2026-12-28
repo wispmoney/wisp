@@ -1,13 +1,13 @@
 import type {BankImportPreview, BankImportPreviewAccount, BankImportSummary} from '@wisp/contracts';
 
-import {accountName} from '@/features/banking/utils/bank-account-name';
+import {realAccountName} from '@/features/banking/utils/bank-account-name';
 
 export function typedAlias(
   account: BankImportPreviewAccount,
   typed: string,
 ): string | null | undefined {
   const name = typed.trim();
-  const next = name === '' || name === accountName({...account, alias: null}) ? null : name;
+  const next = name === '' || name === realAccountName({...account, alias: null}) ? null : name;
   return next === account.alias ? undefined : next;
 }
 
@@ -48,4 +48,4 @@ export const namesIn = ({
 }: {
   names?: readonly string[];
   preview: Pick<BankImportPreview, 'accounts'>;
-}) => names ?? preview.accounts.map((account) => accountName(account));
+}) => names ?? preview.accounts.map((account) => realAccountName(account));

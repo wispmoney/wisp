@@ -7,8 +7,8 @@ import {changeRow} from '../../src/features/upcoming/utils/change-row';
 import {chartSummary} from '../../src/features/upcoming/utils/payment-points';
 import {priceHint} from '../../src/features/upcoming/utils/price-hint';
 import {spokenPayments} from '../../src/features/upcoming/utils/words';
-import {hideAmounts} from '../../src/utils/hidden-amounts';
 import {recurringSeries} from '../data/recurring.data';
+import {hideAmounts} from './amounts-switch';
 
 afterEach(() => hideAmounts(false));
 

@@ -1,11 +1,21 @@
 import type {Page} from '@playwright/test';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {expect, test, transactionDetails} from '../../fixtures';
+import {
+  API_URL,
+  accountsPage,
+  expect,
+  statementImport,
+  test,
+  transactionDetails,
+} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {expectNoAmounts, setAmountsHidden} from '../../utils/hidden-amounts';
 import {expectLoaded} from '../../utils/layout';
+import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {detail, openSeries} from '../../utils/upcoming';
 
+const NUMBER = '0417164300';
 const WRITTEN = /[€$£]\s?\d/;
 
 const recordAmounts = (page: Page) =>
@@ -24,13 +34,16 @@ test('hiding amounts changes another open tab where it stands, and a reload neve
   context,
   bankData,
 }) => {
-  await bankData(homeBankData());
+  const bank = homeBankData();
+  const [account, ...rest] = bank.accounts;
+  await bankData({...bank, accounts: [{...account, alias: NUMBER}, ...rest]});
   await context.clock.setFixedTime(HOME_NOW);
   const other = await context.newPage();
   await other.setViewportSize({width: 1000, height: 500});
   await other.goto('/');
   const main = other.getByRole('main');
   await expect(main).toContainText(WRITTEN);
+  await expect(main).toContainText(NUMBER);
   await expectLoaded(other);
   await other.mouse.move(400, 400);
   await other.mouse.wheel(0, 200);
@@ -45,6 +58,8 @@ test('hiding amounts changes another open tab where it stands, and a reload neve
   await expect(hide).toBeChecked();
 
   await expect(main).toContainText('€••••');
+  await expect(main).toContainText('••4300');
+  await expect(main).not.toContainText(NUMBER);
   await expectNoAmounts(other);
   expect(await scrolled()).toBe(200);
 
@@ -85,4 +100,103 @@ test('no amount shows in what opens over a page while amounts are hidden', async
   await expect(details).toBeVisible();
   await expectLoaded(details);
   await expectNoAmounts(page);
+});
+
+test('a tab that is still starting follows a choice made in another tab', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  await bankData(homeBankData());
+  await context.clock.setFixedTime(HOME_NOW);
+  await page.goto('/settings/appearance');
+  const hide = page.getByRole('switch', {name: 'Hide amounts'});
+  await expect(hide).not.toBeChecked();
+  const starting = await context.newPage();
+  const release = await holdRequests(starting, `${API_URL}/accounts/me`);
+  try {
+    const asked = starting.waitForRequest(`${API_URL}/accounts/me`);
+    await starting.goto('/');
+    await asked;
+    await hide.click();
+    await expect(hide).toBeChecked();
+  } finally {
+    release();
+  }
+  await expect(starting.getByRole('main')).toContainText('€••••');
+  await expectNoAmounts(starting);
+});
+
+test('an account named after its number keeps that name while amounts are hidden: its field shows it only while edited, and an import renames nothing', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({
+    bankName: 'Example Bank',
+    accounts: [{alias: NUMBER, iban: EXAMPLE_IBAN, balance: '100.00'}],
+  });
+  await setAmountsHidden(page);
+  const renames: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') renames.push(request.postDataJSON());
+  });
+  await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+  const {panel} = accountsPage(page);
+  const name = panel.getByRole('textbox', {name: 'Name'});
+  await expect(name).toHaveValue('••4300');
+  await name.click();
+  await expect(name).toHaveValue(NUMBER);
+  await name.press('Tab');
+  await expect(name).toHaveValue('••4300');
+
+  await page.goto('/accounts');
+  const files = statementImport(page);
+  await files.open();
+  await files.fileInput.setInputFiles(
+    statementFile(
+      'statement.xml',
+      camt053({entries: [{amount: '-12.50', day: '2026-10-02', info: 'Example Shop'}]}),
+    ),
+  );
+  const found = files.foundAccounts.getByRole('textbox', {name: 'Account name'});
+  await expect(found).toHaveValue('••4300');
+  await found.click();
+  await expect(found).toHaveValue(NUMBER);
+  await files.confirm();
+  await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
+  await expectNoAmounts(page);
+  await files.done.click();
+  await expect(files.sheet).toBeHidden();
+  expect(renames).toEqual([]);
+});
+
+test('a saved balance is hidden again, and typing starts a new one', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await setAmountsHidden(page);
+  await page.goto('/accounts');
+  const files = statementImport(page);
+  await files.open();
+  await files.fileInput.setInputFiles(
+    statementFile(
+      'statement.xml',
+      camt053({entries: [{amount: '-12.50', day: '2026-10-02', info: 'Example Shop'}]}),
+    ),
+  );
+  await files.confirm();
+  const field = files.balance.getByRole('textbox');
+  await field.fill('1250.40');
+  await expect(field).toHaveValue('1250.40');
+  await field.press('Enter');
+  await expect(files.balance.getByRole('status')).toHaveText('Saved');
+  await expect(field).toHaveValue('');
+  await expect(field).toHaveAttribute('placeholder', '••••');
+  await expectNoAmounts(page);
+
+  await field.press('Backspace');
+  await field.pressSequentially('123');
+  await expect(field).toHaveValue('123');
+  await field.press('Enter');
+  await expect(files.balance.getByRole('status')).toHaveText('Saved');
 });

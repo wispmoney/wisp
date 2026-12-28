@@ -7,6 +7,7 @@ import {PreviewRow} from '@/components/core/preview-row';
 import {Switch} from '@/components/core/switch';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {signedAmount} from '@/utils/format-currency';
 
@@ -73,7 +74,7 @@ export function BulkReviewStep({
               <li key={row.id}>
                 <PreviewRow
                   leading={<CategoryChoiceMark category={row.category} size='preview' />}
-                  title={row.displayDescription}
+                  title={withoutIbans(row.displayDescription)}
                   detail={[
                     shortDate(row.date, true),
                     row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized',

@@ -17,13 +17,14 @@ import {
   bankConnectionsQueryOptions,
   readBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
-import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
+import {realAccountName, realAccountNames} from '@/features/banking/utils/bank-account-name';
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
 import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {isInSetup, useCurrentAccount} from '@/hooks/use-current-account';
 import {useSaveSetup} from '@/hooks/use-first-setup';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
+import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {
   HttpError,
   NetworkError,
@@ -496,7 +497,7 @@ export function useFileImport(place: ImportPlace) {
       } catch (error) {
         if (isReportedElsewhere(error)) return;
       }
-      const known = accountNames(connections.flatMap(({bankAccounts}) => bankAccounts));
+      const known = realAccountNames(connections.flatMap(({bankAccounts}) => bankAccounts));
       await Promise.all(
         renames.map(async ({account, accountId, alias}) => {
           const connection = connections.find(({bankAccounts}) =>
@@ -507,7 +508,7 @@ export function useFileImport(place: ImportPlace) {
             await updateBankAccount({connectionId: connection.id, accountId, alias});
           } catch (error) {
             if (error instanceof SessionChangedError || wasToasted(error)) return;
-            const name = known.get(accountId) ?? accountName(account);
+            const name = withoutAccountNumbers(known.get(accountId) ?? realAccountName(account));
             notice.failure(`Couldn't rename ${name}`, {
               description: 'The import is done. Rename the account on Accounts.',
               id: `bank-import-rename-${accountId}`,

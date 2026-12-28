@@ -11,6 +11,7 @@ import {describeFailure} from '@/components/shared/load-failure';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {withoutIbans} from '@/utils/account-numbers';
 import {formatCount} from '@/utils/count';
 
 import {useImportedTransactions} from '../api/use-imported-transactions';
@@ -111,7 +112,7 @@ export function ImportedRowsStep({
         <li key={row.id}>
           <PaymentPreview
             payment={row}
-            title={row.displayDescription}
+            title={withoutIbans(row.displayDescription)}
             detail={[
               formatBankTransactionCompactDate(row.date),
               names.size > 1 && names.get(row.bankAccountId),

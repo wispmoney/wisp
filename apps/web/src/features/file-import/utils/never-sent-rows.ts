@@ -4,6 +4,8 @@ import type {
   BankImportSummary,
 } from '@wisp/contracts';
 
+import {withoutIbans} from '@/utils/account-numbers';
+
 import {plural} from './import-format';
 
 export type NeverSentGroup = {key: string; label: string; rows: BankImportNeverSentRow[]};
@@ -60,17 +62,19 @@ export function neverSentCount(summary: BankImportSummary, kind: BankImportNever
 }
 
 const groupLabel = ({row}: BankImportNeverSentRow) =>
-  row.counterpartyName?.trim() ||
-  row.description?.trim() ||
-  row.remittanceInformation?.trim() ||
-  'No description';
+  withoutIbans(
+    row.counterpartyName?.trim() ||
+      row.description?.trim() ||
+      row.remittanceInformation?.trim() ||
+      'No description',
+  );
 
 export function neverSentRowTitle(row: BankImportNeverSentRow) {
-  return (
+  return withoutIbans(
     row.row.description?.trim() ||
-    row.row.remittanceInformation?.trim() ||
-    row.row.counterpartyName?.trim() ||
-    'Transaction'
+      row.row.remittanceInformation?.trim() ||
+      row.row.counterpartyName?.trim() ||
+      'Transaction',
   );
 }
 

@@ -1,4 +1,4 @@
-import {formatCurrency, maskedBy} from './format-currency';
+import {formatAmountInFile, formatCurrency, maskedBy} from './format-currency';
 import {areAmountsHidden} from './hidden-amounts';
 
 const formatters = new Map<string, Intl.NumberFormat>();
@@ -23,12 +23,21 @@ export const centsToDecimal = (cents: number) => (cents / 100).toFixed(2);
 const shown = (formatter: Intl.NumberFormat, amount: number) =>
   areAmountsHidden() ? maskedBy(formatter) : formatter.format(amount);
 
-export function formatWholeMoney(value: string | number, currency: string | null) {
-  const formatter = getFormatter(`whole:${currency ?? ''}`, {
+const wholeFormatter = (currency: string | null) =>
+  getFormatter(`whole:${currency ?? ''}`, {
     maximumFractionDigits: 0,
     ...(currency ? {style: 'currency', currency} : {}),
   });
-  return shown(formatter, Number(value));
+
+const plainFormatter = () =>
+  getFormatter('plain', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+export const formatWholeMoney = (value: string | number, currency: string | null) =>
+  shown(wholeFormatter(currency), Number(value));
+
+export function formatTypedAmount(value: number, currency: string | null) {
+  if (Number.isInteger(value)) return wholeFormatter(currency).format(value);
+  return currency ? formatAmountInFile(value, currency) : plainFormatter().format(value);
 }
 
 export const formatCompactMoney = (
@@ -47,9 +56,7 @@ export const formatCompactMoney = (
 
 export function formatMoney(value: string | number, currency: string | null) {
   const amount = typeof value === 'number' ? value : Number(value);
-  return currency
-    ? formatCurrency(amount, currency)
-    : shown(getFormatter('plain', {minimumFractionDigits: 2, maximumFractionDigits: 2}), amount);
+  return currency ? formatCurrency(amount, currency) : shown(plainFormatter(), amount);
 }
 
 export const formatMoneyWithCode = (value: string | number, code: string) =>

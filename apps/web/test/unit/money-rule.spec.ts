@@ -1,6 +1,6 @@
 import tsParser from '@typescript-eslint/parser';
-import {RuleTester} from 'eslint';
-import {describe, test} from 'vitest';
+import {ESLint, RuleTester} from 'eslint';
+import {describe, expect, test} from 'vitest';
 
 import money from '../../eslint-rules/money.js';
 
@@ -21,6 +21,7 @@ ruleTester.run('money/formatters', money.rules.formatters, {
       code: `new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(5);`,
     },
     {name: 'a style of an element', code: `const a = <p style={{color: 'currentColor'}} />;`},
+    {name: 'an amount to send', code: `send({amount: centsToDecimal(cents)});`},
     {name: 'a size with one decimal', code: `megabytes.toFixed(1);`},
   ],
   invalid: [
@@ -34,6 +35,31 @@ ruleTester.run('money/formatters', money.rules.formatters, {
       code: `amount.toLocaleString('en', {style: 'currency', currency: 'EUR'});`,
       errors,
     },
+    {
+      name: 'an amount to send, written in a text',
+      code: '`${centsToDecimal(cents)} ${currency}`;',
+      errors,
+    },
+    {
+      name: 'an amount to send, drawn',
+      code: `const a = <p>{centsToDecimal(cents)}</p>;`,
+      errors,
+    },
     {name: 'two decimals beside a currency', code: '`${amount.toFixed(2)} ${currency}`;', errors},
   ],
+});
+
+test('the rule covers the source, except the formatters and the sample data', async () => {
+  const eslint = new ESLint();
+  const ruleIn = async (path: string) => {
+    const {rules} = (await eslint.calculateConfigForFile(path)) as {rules: Record<string, unknown>};
+    return rules['money/formatters'];
+  };
+  expect(await ruleIn('src/features/home/utils/stands-out.ts')).toEqual([2]);
+  for (const path of [
+    'src/utils/money.ts',
+    'src/utils/format-currency.ts',
+    'src/catalogue/recurring-parts.tsx',
+  ])
+    expect(await ruleIn(path)).toBeUndefined();
 });

@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {Button} from '@/components/core/button';
 import {AmountField} from '@/components/core/field';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {HIDDEN_DIGITS, unlessHidden} from '@/utils/hidden-amounts';
+import {HIDDEN_DIGITS, areAmountsHidden} from '@/utils/hidden-amounts';
 import {saveFailureTexts} from '@/utils/save-failure';
 
 import {useSetAccountBalance} from '../api/use-set-account-balance';
@@ -34,6 +34,7 @@ export function BalanceQuestion({
   const failure = useFailureInPlace(BALANCE_SAVE_FAILED);
   const {setAccountBalance, isPending} = useSetAccountBalance({failsInPlace: true});
   const isSaved = saved !== undefined && saved === value;
+  const isMasked = isSaved && areAmountsHidden();
 
   const save = async () => {
     const amount = parseBalanceAmount(value);
@@ -67,7 +68,8 @@ export function BalanceQuestion({
           isNamed ? balanceLabel(importAccountName(account, known)) : "What's your balance today?"
         }
         currency={account.currency}
-        value={isSaved ? unlessHidden(value, HIDDEN_DIGITS) : value}
+        value={isMasked ? '' : value}
+        {...(isMasked && {placeholder: HIDDEN_DIGITS})}
         busy={isPending}
         refused={kind === 'wrong'}
         hint={BALANCE_HELP}
@@ -76,7 +78,7 @@ export function BalanceQuestion({
           room: [WRONG_BALANCE, ...ROOM],
         }}
         onChange={(event) => {
-          setValue(event.target.value.replace(HIDDEN_DIGITS, ''));
+          setValue(event.target.value);
           setKind(undefined);
           failure.giveWay();
         }}

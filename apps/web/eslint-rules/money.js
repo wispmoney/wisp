@@ -19,6 +19,11 @@ const formatters = {
     "CallExpression[callee.property.name='toFixed'][arguments.0.value=2]"(node) {
       context.report({node, messageId: 'formatter'});
     },
+    "TemplateLiteral > CallExpression[callee.name='centsToDecimal'], JSXExpressionContainer > CallExpression[callee.name='centsToDecimal']"(
+      node,
+    ) {
+      context.report({node, messageId: 'formatter'});
+    },
   }),
 };
 

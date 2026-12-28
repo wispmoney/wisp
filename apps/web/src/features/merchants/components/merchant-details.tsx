@@ -33,7 +33,7 @@ import {merchantQueryOptions} from '../api/use-get-merchant';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
 import {type MerchantPeriodsRead, useMerchantPeriods} from '../hooks/use-merchant-periods';
 import {useLeaveMerchant, useMerchantPlace} from '../hooks/use-merchant-place';
-import {FIRST_FACTS, merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
+import {firstFacts, merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
 import {countLabel} from '../utils/merchant-format';
 import type {MerchantInterval} from '../utils/merchant-periods';
 import {MerchantOverTime, MerchantPeriodsTable, OverTimeBones} from './merchant-over-time';
@@ -228,7 +228,7 @@ function MerchantBones(chart: ComponentProps<typeof OverTimeBones>) {
       <div aria-hidden>
         <SteadyIdentityBones />
         <PropertyGroup>
-          {Object.entries(FIRST_FACTS).map(([label, longest]) => (
+          {Object.entries(firstFacts()).map(([label, longest]) => (
             <SteadyPropertyRow
               key={label}
               loading

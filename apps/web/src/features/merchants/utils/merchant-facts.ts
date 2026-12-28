@@ -1,6 +1,7 @@
 import type {MerchantGroup} from '@wisp/contracts';
 
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
+import {withoutIbans} from '@/utils/account-numbers';
 import {withSign} from '@/utils/format-currency';
 import {formatMoney, toCents} from '@/utils/money';
 
@@ -9,13 +10,12 @@ import {countLabel, formatFrequency, merchantSummary} from './merchant-format';
 const FEWEST_FOR_CHART = 3;
 
 const LONGEST_DATE = formatBankTransactionDate('2026-09-30');
-export const FIRST_FACTS = {
+export const firstFacts = (): Record<string, string> => ({
   Average: formatMoney('8888.88', 'EUR'),
   'How often': 'About 8× a month',
   'First payment': LONGEST_DATE,
   'Latest payment': LONGEST_DATE,
-};
-const LONGEST: Record<string, string> = FIRST_FACTS;
+});
 
 export type MerchantFact = {
   label: string;
@@ -80,9 +80,10 @@ export function merchantFacts(merchant: MerchantGroup): MerchantFact[] {
         value: `${countLabel(notInTotals, 'transaction')}${isOnlyUnconverted ? ' without a converted amount' : ''}`,
       },
   ];
+  const longest = firstFacts();
   return facts
     .filter((fact) => fact !== false)
-    .map((fact) => ({...fact, longest: LONGEST[fact.label]}));
+    .map((fact) => ({...fact, longest: longest[fact.label]}));
 }
 
 export function statementNames(merchant: MerchantGroup) {
@@ -98,7 +99,14 @@ export function statementNames(merchant: MerchantGroup) {
       const text = isIncome
         ? withSign('+', formatMoney(amount.replace('-', ''), baseCurrency))
         : formatMoney(amount, baseCurrency);
-      return {key, name, count, lastDate, isIncome, amount: counted > 0 ? text : null};
+      return {
+        key,
+        name: withoutIbans(name),
+        count,
+        lastDate,
+        isIncome,
+        amount: counted > 0 ? text : null,
+      };
     });
 }
 

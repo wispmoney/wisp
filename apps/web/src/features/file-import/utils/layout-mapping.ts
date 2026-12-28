@@ -8,6 +8,8 @@ import {
   bankNameKey,
 } from '@wisp/contracts';
 
+import {withoutIbans} from '@/utils/account-numbers';
+
 import {formatDateRange, plural} from './import-format';
 
 const FIELD_NAMES: Record<BankImportLayoutField, string> = {
@@ -74,7 +76,7 @@ export const previewWords = ({rowCount, dateFrom, dateTo}: BankImportLayoutPrevi
   [plural(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)].filter(Boolean).join(' · ');
 
 export function previewRowTitle(row: BankImportLayoutPreviewRow) {
-  return row.description || row.counterparty || 'Transaction';
+  return withoutIbans(row.description || row.counterparty || 'Transaction');
 }
 
 export const PREVIEW_COPY =

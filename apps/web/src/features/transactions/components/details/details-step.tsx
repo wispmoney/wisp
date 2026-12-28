@@ -33,6 +33,7 @@ import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {withoutIbans} from '@/utils/account-numbers';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {signedAmount} from '@/utils/format-currency';
@@ -384,14 +385,14 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
   const withScheme = (value: string | null, scheme: string | null) =>
     value && (scheme ? `${value} · ${scheme}` : value);
   const facts: [string, string | null][] = [
-    ['Original description', transaction.description || 'Not provided by your bank'],
+    ['Original description', withoutIbans(transaction.description || 'Not provided by your bank')],
     [
       'Transaction date',
       transaction.transactionDate && formatBankTransactionDate(transaction.transactionDate),
     ],
     ['Booking date', transaction.bookingDate && formatBankTransactionDate(transaction.bookingDate)],
     ['Value date', transaction.valueDate && formatBankTransactionDate(transaction.valueDate)],
-    ['Other party', transaction.counterpartyName],
+    ['Other party', withoutIbans(transaction.counterpartyName ?? '')],
     ['Transaction type', formatBankTransactionType(transaction.transactionType)],
     ['Account', accountNameOf(transaction)],
     ['Bank', [transaction.bankName, transaction.bankCountry].filter(Boolean).join(' · ')],

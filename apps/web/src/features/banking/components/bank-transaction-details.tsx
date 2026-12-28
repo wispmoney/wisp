@@ -10,9 +10,11 @@ import {Bone, TextBone} from '@/components/shared/loading';
 import {PROPERTY_VALUE_HEIGHT, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
+import {withoutIbans} from '@/utils/account-numbers';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
+import {spokenAmount} from '@/utils/hidden-amounts';
 import {formatMoneyWithCode} from '@/utils/money';
 import {toastRequest} from '@/utils/toast-request';
 
@@ -106,7 +108,7 @@ export function BankTransactionDetails({
               <div>
                 <p className='text-label text-muted-foreground'>Original description</p>
                 <p className='mt-2 text-body leading-relaxed wrap-anywhere'>
-                  {transaction.description || 'Not provided by your bank'}
+                  {withoutIbans(transaction.description || 'Not provided by your bank')}
                 </p>
               </div>
               <dl className='grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-2'>
@@ -132,7 +134,10 @@ export function BankTransactionDetails({
                     transaction.valueDate ? formatBankTransactionDate(transaction.valueDate) : null
                   }
                 />
-                <Detail label='Other party' value={transaction.counterpartyName} />
+                <Detail
+                  label='Other party'
+                  value={withoutIbans(transaction.counterpartyName ?? '')}
+                />
                 <Detail
                   label='Transaction type'
                   value={formatBankTransactionType(transaction.transactionType)}
@@ -324,7 +329,7 @@ function treatmentLabel(treatment: BankTransaction['cashFlowTreatment']) {
 }
 
 function counterpartLabel(counterpart: BankTransactionCounterpart, account: string) {
-  return `${account}, ${formatCurrency(Number(counterpart.amount), counterpart.currency)}`;
+  return `${account}, ${spokenAmount(formatCurrency(Number(counterpart.amount), counterpart.currency))}`;
 }
 
 type MovementAccountParts = {

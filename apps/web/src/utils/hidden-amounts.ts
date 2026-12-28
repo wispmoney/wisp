@@ -19,23 +19,21 @@ export const HIDDEN_AMOUNT = 'amount hidden';
 export const spokenAmount = (amount: string) => unlessHidden(amount, HIDDEN_AMOUNT);
 
 export function hideAmounts(next: boolean) {
+  if (!writeStorage('local', KEY, next ? 'on' : null)) return;
   hidden = next;
-  writeStorage('local', KEY, next ? 'on' : null);
   listeners.forEach((listener) => listener());
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  const onStorage = ({key}: StorageEvent) => {
+  return () => void listeners.delete(listener);
+}
+
+export const followAmountsInOtherTabs = () =>
+  window.addEventListener('storage', ({key}) => {
     if (key !== KEY && key !== null) return;
     hidden = isStored();
-    listener();
-  };
-  window.addEventListener('storage', onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
-  };
-}
+    listeners.forEach((listener) => listener());
+  });
 
 export const useAmountsHidden = () => useSyncExternalStore(subscribe, areAmountsHidden);

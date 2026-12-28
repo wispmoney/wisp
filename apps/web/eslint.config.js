@@ -82,7 +82,6 @@ const MONEY_WRITTEN_ELSEWHERE = {
   'src/utils/money.ts': 'the formatters',
   'src/utils/format-currency.ts': 'the formatters',
   'src/catalogue/**': 'sample data in the shape the API sends',
-  'src/features/operator/components/operator-panels.tsx': 'the layout shift of a page',
 };
 const TEST_CALL = /^(test|it|describe)$/;
 const NO_STILL_TEST_NAME = {

@@ -10,12 +10,18 @@ import {RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {StepPage} from '@/components/core/step-page';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
-import {accountNames, besideName, lastDigits} from '@/features/banking/utils/bank-account-name';
+import {
+  accountNames,
+  besideName,
+  lastDigits,
+  realAccountNames,
+} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import type {ConnectingBank} from '@/utils/connecting-bank';
 import {formatCurrency} from '@/utils/format-currency';
+import {areAmountsHidden} from '@/utils/hidden-amounts';
 
 import {CONNECTED_INTRO} from '../utils/returned-words';
 import {BankMarkOf, Joined, type StartProps} from './connect-steps';
@@ -245,7 +251,7 @@ function StageBones() {
 }
 
 function accountRows({bankAccounts}: BankConnection) {
-  const names = accountNames(bankAccounts);
+  const names = accountNames(realAccountNames(bankAccounts), areAmountsHidden());
   return bankAccounts.map((account) => ({
     id: account.id,
     title: names.get(account.id),

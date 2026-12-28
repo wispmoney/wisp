@@ -211,8 +211,13 @@ function BankTable({
   );
 }
 
+const layoutShift = new Intl.NumberFormat('en', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 const formatVital = (metric: WebVitalMetric, value: number) =>
-  metric === 'CLS' ? value.toFixed(2) : `${Math.round(value).toLocaleString('en')} ms`;
+  metric === 'CLS' ? layoutShift.format(value) : `${Math.round(value).toLocaleString('en')} ms`;
 
 export function SpeedSection({
   read,

@@ -23,8 +23,10 @@ import {
 import {ignoreReportedError} from '@/features/banking/utils/ignore-reported-error';
 import {useLayerStep} from '@/hooks/use-layer-step';
 import {useNativeScroll} from '@/hooks/use-native-scroll';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
+import {spokenAmount} from '@/utils/hidden-amounts';
 
 type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
 
@@ -126,7 +128,7 @@ function RowFacts({
       />
       <span className='min-w-0'>
         <span className='flex flex-wrap items-baseline justify-between gap-x-3 text-body'>
-          <span className='min-w-0 wrap-anywhere'>{row.displayDescription}</span>
+          <span className='min-w-0 wrap-anywhere'>{withoutIbans(row.displayDescription)}</span>
           <span className='max-w-full min-w-0 [&>span]:wrap-anywhere [&>span]:whitespace-normal'>
             <CurrencyAmount amount={Number(row.amount)} currency={row.currency} />
           </span>
@@ -157,7 +159,7 @@ function TickRow({
         <Checkbox
           checked={ticked}
           onCheckedChange={(on) => onToggle([row.id], on === true)}
-          aria-label={`${row.displayDescription}, ${rowDate(row)}, ${formatCurrency(Number(row.amount), row.currency)}`}
+          aria-label={`${withoutIbans(row.displayDescription)}, ${rowDate(row)}, ${spokenAmount(formatCurrency(Number(row.amount), row.currency))}`}
         />
         <RowFacts row={row} logoUrl={logoUrl} />
       </label>
@@ -328,7 +330,7 @@ export function BankTransactionCategoryImpactStep({
   const applied = impact.category ?? category;
   const target = formatBankTransactionCategory(applied);
   const sameName = rows.every((row) => row.displayDescription === transaction.displayDescription);
-  const name = sameName ? transaction.displayDescription : 'matching';
+  const name = sameName ? withoutIbans(transaction.displayDescription) : 'matching';
   const word = rows.every((row) => Number(row.amount) < 0) ? 'payment' : 'transaction';
   const noun = (count: number) => (count === 1 ? word : `${word}s`);
   const shown = rows.length;

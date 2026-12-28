@@ -2,7 +2,9 @@ import {useQuery} from '@tanstack/react-query';
 import type {BankAccount} from '@wisp/contracts';
 import {useCallback, useMemo} from 'react';
 
-import {accountName, accountNames} from '../utils/bank-account-name';
+import {areAmountsHidden} from '@/utils/hidden-amounts';
+
+import {accountName, accountNames, realAccountNames} from '../utils/bank-account-name';
 import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 
 export function useAccountNames() {
@@ -10,10 +12,12 @@ export function useAccountNames() {
     ...bankConnectionsQueryOptions,
     refetchOnMount: false,
   });
-  return useMemo(
-    () => accountNames((bankConnections ?? []).flatMap(({bankAccounts}) => bankAccounts)),
+  const areHidden = areAmountsHidden();
+  const names = useMemo(
+    () => realAccountNames((bankConnections ?? []).flatMap(({bankAccounts}) => bankAccounts)),
     [bankConnections],
   );
+  return useMemo(() => accountNames(names, areHidden), [names, areHidden]);
 }
 
 export function useAccountName() {

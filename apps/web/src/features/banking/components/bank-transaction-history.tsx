@@ -33,6 +33,7 @@ import {
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -288,7 +289,7 @@ function MerchantRow({
       <NavRowContent
         icon={Store}
         kind='Merchant'
-        title={merchant?.name ?? transaction.displayDescription}
+        title={merchant?.name ?? withoutIbans(transaction.displayDescription)}
         detail={detail()}
       />
     </button>

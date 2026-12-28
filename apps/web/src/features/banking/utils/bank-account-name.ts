@@ -1,26 +1,21 @@
 import type {BankAccount, BankTransaction} from '@wisp/contracts';
 
-import {areAmountsHidden} from '@/utils/hidden-amounts';
+import {endOfNumber, withoutAccountNumbers} from '@/utils/account-numbers';
 
 import {formatBankingWords} from './formatters';
 
-const ACCOUNT_NUMBER = /^(?=(?:\D*\d){6})[\dA-Z .-]{8,42}$/i;
-
-const withoutNumber = (name: string) =>
-  areAmountsHidden() && ACCOUNT_NUMBER.test(name) ? endOf(name) : name;
+type NameSources = Pick<BankAccount, 'alias' | 'details' | 'name' | 'cashAccountType'>;
 
 // Enable Banking: an account's name from the bank is often just the holder's name.
-export function accountName(
-  account: Pick<BankAccount, 'alias' | 'details' | 'name' | 'cashAccountType'>,
-) {
-  return withoutNumber(
-    account.alias ||
-      account.details ||
-      account.name ||
-      formatAccountType(account.cashAccountType) ||
-      'Bank account',
-  );
-}
+export const realAccountName = (account: NameSources) =>
+  account.alias ||
+  account.details ||
+  account.name ||
+  formatAccountType(account.cashAccountType) ||
+  'Bank account';
+
+export const accountName = (account: NameSources) =>
+  withoutAccountNumbers(realAccountName(account));
 
 const SEPARATOR = ' · ';
 
@@ -39,12 +34,12 @@ type NamedAccount = Pick<
 const bankOf = ({bankName}: NamedAccount) => bankName?.trim();
 const typeOf = (account: Omit<NamedAccount, 'id' | 'bankName' | 'currency'>) => {
   const type = formatAccountType(account.cashAccountType);
-  return type === accountName(account) ? null : type;
+  return type === realAccountName(account) ? null : type;
 };
 const DETAILS = [bankOf, ({currency}: NamedAccount) => currency, typeOf, lastDigits];
-const nameKey = (account: NamedAccount) => accountName(account).trim().toLowerCase();
+const nameKey = (account: NamedAccount) => realAccountName(account).trim().toLowerCase();
 
-export function accountNames(accounts: readonly NamedAccount[]) {
+export function realAccountNames(accounts: readonly NamedAccount[]) {
   const tellApart = (account: NamedAccount) => {
     let alike = accounts.filter((other) => nameKey(other) === nameKey(account));
     const needed = DETAILS.filter((detail) => {
@@ -56,7 +51,7 @@ export function accountNames(accounts: readonly NamedAccount[]) {
     const shown = (detail: (typeof DETAILS)[number]) => needed.includes(detail) && detail(account);
     return [
       shown(bankOf),
-      accountName(account).trim(),
+      realAccountName(account).trim(),
       ...DETAILS.filter((detail) => detail !== bankOf).map(shown),
     ]
       .filter(Boolean)
@@ -64,6 +59,11 @@ export function accountNames(accounts: readonly NamedAccount[]) {
   };
   return new Map(accounts.map((account) => [account.id, tellApart(account)]));
 }
+
+export const accountNames = (names: ReadonlyMap<string, string>, areHidden: boolean) =>
+  areHidden
+    ? new Map([...names].map(([id, name]) => [id, withoutAccountNumbers(name)] as const))
+    : names;
 
 export function transactionAccountName(
   transaction: Pick<
@@ -92,10 +92,10 @@ export function besideName(name: string, details: readonly (string | null | unde
 }
 
 export function lastDigits({maskedIdentifier}: Pick<BankAccount, 'maskedIdentifier'>) {
-  return maskedIdentifier && /[0-9A-Za-z]/.test(maskedIdentifier) ? endOf(maskedIdentifier) : null;
+  return maskedIdentifier && /[0-9A-Za-z]/.test(maskedIdentifier)
+    ? endOfNumber(maskedIdentifier)
+    : null;
 }
-
-const endOf = (number: string) => `••${number.replace(/[^0-9A-Za-z]/g, '').slice(-4)}`;
 
 export function formatAccountType(value: string | null) {
   if (!value) return null;

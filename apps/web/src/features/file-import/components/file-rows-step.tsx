@@ -4,6 +4,7 @@ import {useDeferredValue, useMemo, useState} from 'react';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
+import {withoutAccountNumbers} from '@/utils/account-numbers';
 
 import {rowSearch, searchableRows} from '../utils/file-row-search';
 import {namesIn} from '../utils/found-accounts';
@@ -86,7 +87,7 @@ export function FileRowsStep({
             title={row.name}
             detail={[
               formatBankTransactionCompactDate(row.date),
-              accounts.length > 1 && names[row.account],
+              accounts.length > 1 && withoutAccountNumbers(names[row.account] ?? ''),
               OUTCOME_WORDS[row.outcome],
             ]
               .filter(Boolean)

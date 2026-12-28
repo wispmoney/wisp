@@ -1,7 +1,7 @@
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, expect, test, vi} from 'vitest';
 
 import {axisLabels} from '../../src/components/charts/value-scale';
-import {accountName} from '../../src/features/banking/utils/bank-account-name';
+import {amountFilterLabel} from '../../src/features/banking/utils/amount-filter';
 import {smallCents} from '../../src/utils/figure-text';
 import {
   amountParts,
@@ -9,7 +9,7 @@ import {
   signedAmount,
   signedAmountInFile,
 } from '../../src/utils/format-currency';
-import {hideAmounts} from '../../src/utils/hidden-amounts';
+import {areAmountsHidden} from '../../src/utils/hidden-amounts';
 import {
   formatAxisMoney,
   formatCompactMoney,
@@ -17,6 +17,7 @@ import {
   formatMoneyWithCode,
   formatWholeMoney,
 } from '../../src/utils/money';
+import {hideAmounts} from './amounts-switch';
 
 afterEach(() => hideAmounts(false));
 
@@ -49,13 +50,17 @@ test('a chart hides its amounts and keeps its counts', () => {
   expect(axisLabels([0, 500, 1000], null, false)).toEqual(['0', '500', '1k']);
 });
 
-test('an account named after its number shows only the last four characters while amounts are hidden', () => {
-  const named = (alias: string) =>
-    accountName({alias, details: null, name: null, cashAccountType: null});
+test('the amount filter names the bound the person typed', () => {
   hideAmounts(true);
-  expect(named('NL91 ABNA 0417 1643 00')).toBe('••4300');
-  expect(named('0417164300')).toBe('••4300');
-  expect(named('Holiday 2026')).toBe('Holiday 2026');
-  hideAmounts(false);
-  expect(named('NL91 ABNA 0417 1643 00')).toBe('NL91 ABNA 0417 1643 00');
+  expect(amountFilterLabel({min: '50'}, 'EUR')).toBe('At least €50');
+  expect(amountFilterLabel({min: '1250.50', max: '2000'}, null)).toBe('1,250.50 – 2,000');
+});
+
+test('a refused write leaves the choice as it was', () => {
+  const refused = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+    throw new Error('Refused');
+  });
+  hideAmounts(true);
+  expect(areAmountsHidden()).toBe(false);
+  refused.mockRestore();
 });

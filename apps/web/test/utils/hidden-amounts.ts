@@ -30,6 +30,9 @@ const wordsOn = (page: Page) =>
       );
       if (isLine) words.push(element.textContent ?? '');
       for (const name of attributes) spoken.push(element.getAttribute(name) ?? '');
+      if (element instanceof HTMLInputElement) words.push(element.value, element.placeholder);
+      const now = Number(element.getAttribute('aria-valuenow') ?? 0);
+      if (!Number.isInteger(now)) spoken.push(now.toFixed(2));
     }
     return {words, spoken};
   }, SAID_IN);
