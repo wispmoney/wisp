@@ -98,6 +98,7 @@ export function CategoryReport({
     reachable,
     isRoomKnown,
     areAnswersIn,
+    areDatesKnown,
     names,
   } = useSpendingNotes({
     today,
@@ -151,9 +152,13 @@ export function CategoryReport({
     return noData({...pace, through: months.scope.through}, period, {isAwaited});
   };
   const missing = missingIn();
-  const isTogether = useWaitsForNotes({
+  const {isTogether, keepsRoom} = useWaitsForNotes({
     isRoomKnown,
-    isAnswered: areAnswersIn && (months ?? failed) !== undefined,
+    hasTotal: reading.pace !== undefined && history.data !== undefined,
+    hasFigures: months !== undefined,
+    hasFailed: failed !== undefined,
+    areAnswersIn,
+    areDatesKnown,
   });
 
   const closeMerchant = () => {
@@ -270,7 +275,7 @@ export function CategoryReport({
                   <SpendingNotes
                     part={PART}
                     counted={failed ? undefined : counted}
-                    reachable={failed ? [] : reachable}
+                    reachable={failed || !keepsRoom ? [] : reachable}
                     chosen={accounts}
                     names={names}
                   />

@@ -123,6 +123,10 @@ export function useSpendingNotes({
   const isReading =
     [reading, all, coverage].some(({fetchStatus}) => fetchStatus === 'fetching') ||
     (needsNames && !areNamesRead);
+  const isAwaited =
+    [reading, all].some(({fetchStatus}) => fetchStatus === 'fetching') ||
+    (coverage.fetchStatus === 'fetching' && coverage.failureCount === 0) ||
+    (needsNames && !areNamesRead);
   const isRoundInTime = useIsInTime(isReading ? scopeKey : null);
   useEffect(() => {
     if (isReading) readRest(queryClient);
@@ -159,7 +163,8 @@ export function useSpendingNotes({
     coverage,
     hasNotes,
     isRoomKnown,
-    areAnswersIn: !isReading,
+    areAnswersIn: !isAwaited,
+    areDatesKnown: covered !== undefined,
     isFailureSettled: !expectsNotes || !isInTime || hasNotesOfFailure,
     pace: hasFigures && set.pace && isAccepted(set.pace) ? set.pace : undefined,
     shown: set.isDrawn && isCurrencyKnown ? set.pace : undefined,

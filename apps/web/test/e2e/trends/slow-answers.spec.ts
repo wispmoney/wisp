@@ -1,8 +1,9 @@
 import type {Page} from '@playwright/test';
+import type {TestBankDataRequest} from '@wisp/contracts';
 
-import {HOME_NOW, paid} from '../../data/home-bank-data.data';
+import {HOME_NOW, OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {expectLoaded, setTextSize} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
@@ -11,8 +12,21 @@ import {categorySpent, openReport} from '../../utils/trends';
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
 const TOTAL = /\/bank-transactions\/spending-pace\?/;
+const COVERAGE = /\/bank-connections\/coverage\?/;
 const DATES = /\/bank-connections(\/coverage\?.*)?$/;
 const REST = /\/bank-transactions\/(?!spending-pace)/;
+
+const OLD_CARD = {
+  statementFiles: true,
+  accounts: [
+    {
+      alias: 'Example Old Card',
+      transactionsFetchedThrough: '2026-08-31',
+      importedAt: '2026-08-31T09:00:00.000Z',
+      transactions: [paid('2026-08-31', '-10.00', 'Example Cinema', 'ENTERTAINMENT')],
+    },
+  ],
+} satisfies TestBankDataRequest;
 
 async function arriveAfter(page: Page, url: RegExp, letGo: () => void) {
   const answered = page.waitForResponse(url);
@@ -37,17 +51,7 @@ for (const {width, text} of [
     }) => {
       test.setTimeout(40_000);
       await page.setViewportSize({width, height: 1000});
-      await bankData({
-        statementFiles: true,
-        accounts: [
-          {
-            alias: 'Example Old Card',
-            transactionsFetchedThrough: '2026-08-31',
-            importedAt: '2026-08-31T09:00:00.000Z',
-            transactions: [paid('2026-08-31', '-10.00', 'Example Cinema', 'ENTERTAINMENT')],
-          },
-        ],
-      });
+      await bankData(OLD_CARD);
       await openReport(page, bankData, 'compare=previous');
       await setTextSize(page, text);
       await page.addInitScript(() => localStorage.clear());
@@ -81,3 +85,100 @@ for (const {width, text} of [
         expect.soft(await movedPlaces(page), address).toEqual([]);
       }
     });
+
+for (const {name, address, words} of [
+  {name: 'Trends', address: '/trends?compare=previous', words: "Couldn't load your spending"},
+  {
+    name: "a category's page",
+    address: '/trends/categories/GROCERIES',
+    words: "Couldn't load this category",
+  },
+])
+  test(`in ${name}, a total that fails says so before the dates of the data are in, which then move nothing, and Try again fills it in with its notes`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 1000});
+    await bankData(OLD_CARD);
+    await openReport(page, bankData, 'compare=previous');
+    await page.addInitScript(() => localStorage.clear());
+    await recordPlaces(page, {outsideRegions: true});
+    let failing = true;
+    await rateLimited(page, '**/bank-transactions/spending-pace?**', {when: () => failing});
+    const release = await holdRequests(page, DATES);
+    const spending = page.getByRole('region', {name: /^Spending/});
+    try {
+      await page.goto(address);
+      await expect(spending.getByRole('alert')).toContainText(words);
+      expect(release.held.length).toBeGreaterThan(0);
+      await arriveAfter(page, DATES, release);
+    } finally {
+      release();
+    }
+    await expectLoaded(page.getByRole('main'));
+    expect(await movedPlaces(page)).toEqual([]);
+    failing = false;
+    await spending.getByRole('button', {name: 'Try again'}).click();
+    await expect(page.getByText(/^Example Old Card has no data after/)).toBeVisible();
+    await expect(spending.getByRole('alert')).toHaveCount(0);
+    await expectLoaded(page.getByRole('main'));
+  });
+
+for (const {name, address} of [
+  {name: 'Trends', address: '/trends?compare=previous'},
+  {name: "a category's page", address: '/trends/categories/GROCERIES'},
+])
+  test(`in ${name}, the total and its notes show 2 seconds after the total, and dates that come later move nothing`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 1000});
+    const [current, savings] = lateSavingsHome();
+    current.accounts[0].alias = 'Example Household Account for Rent, Groceries and Energy';
+    for (const bank of [current, savings]) await bankData(bank);
+    await recordPlaces(page, {outsideRegions: true});
+    await page.clock.install({time: OCTOBER_NOW});
+    const release = await holdRequests(page, COVERAGE);
+    const figure = page
+      .getByRole('region', {name: /^Spending/})
+      .getByText(/^€[\d,.]+$/)
+      .first();
+    try {
+      await page.goto(address);
+      await expect.poll(() => release.held.length).toBe(1);
+      await page.clock.runFor(5_000);
+      await expect(figure).toBeVisible();
+      await expect(page.getByText(/^Savings has no data after/)).toBeVisible();
+      await expectLoaded(page.getByRole('main'));
+      await arriveAfter(page, COVERAGE, release);
+    } finally {
+      release();
+    }
+    expect(await movedPlaces(page)).toEqual([]);
+  });
+
+test('when the dates of the data fail once, Trends shows the total as soon as it is in', async ({
+  page,
+  bankData,
+}) => {
+  for (const bank of lateSavingsHome()) await bankData(bank);
+  await page.clock.install({time: OCTOBER_NOW});
+  await errorReply(page, COVERAGE);
+  const failed = page.waitForResponse(COVERAGE);
+  const release = await holdRequests(page, TOTAL);
+  const everyTransaction = page.getByRole('link', {name: /^Every transaction/});
+  try {
+    await page.goto('/trends?compare=previous');
+    await (await failed).finished();
+    await expect.poll(() => release.held.length).toBe(1);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2_500));
+    await expect(everyTransaction).toHaveCount(0);
+    const answered = page.waitForResponse(TOTAL);
+    release();
+    await (await answered).finished();
+    for (let step = 0; step < 10; step++) await page.clock.runFor(100);
+    await expect(everyTransaction).toBeVisible();
+  } finally {
+    release();
+  }
+});
