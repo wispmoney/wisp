@@ -63,6 +63,27 @@ test.describe('Opening Wisp signed out', () => {
       expect(await pageColour(page)).toBe(first);
     });
   }
+
+  test('has the background of a dark device without an error when the browser denies storage', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', ({message}) => errors.push(message));
+    await page.emulateMedia({colorScheme: 'dark'});
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get: () => {
+          throw new DOMException('Denied', 'SecurityError');
+        },
+      });
+    });
+    await holdRequests(page, '**/assets/*.js');
+
+    await page.goto('/login', {waitUntil: 'commit'});
+
+    await expectTheme(page, 'dark');
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('Theme Switcher', () => {

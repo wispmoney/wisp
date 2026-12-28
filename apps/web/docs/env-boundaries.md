@@ -24,7 +24,7 @@ The `browserslist` list in `package.json` names a fixed minimum version per brow
 
 ## The first frame
 
-`public/first-theme.js` gives the page its theme (the one chosen in Wisp, else the device's) before the first paint, so a slow start isn't white in dark theme. It blocks the paint, so keep it tiny. It is a file because the content security policy allows no inline script, and it reads the storage key that `src/providers/theme.provider.tsx` writes.
+`public/first-theme.js` gives the page its theme (the one chosen in Wisp, else the device's) before the first paint, so a slow start isn't white in dark theme. It blocks the paint, so keep it tiny. It needs to run in supported browsers only: an older one gets its message, in the device's theme, from `public/browser-check.js`. It is a file because the content security policy allows no inline script, and it reads the storage key that `src/providers/theme.provider.tsx` writes.
 
 ## `NODE_ENV` changes the build
 
