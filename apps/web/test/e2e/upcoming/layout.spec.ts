@@ -358,6 +358,7 @@ async function expectUpdatingInPlace(
     expect.soft(await places()).toEqual(still);
   };
   await openWith(known);
+  await openWith(known);
   await remember();
   await atLargeText(page, remember);
   await openWith(updating);
