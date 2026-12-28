@@ -76,7 +76,7 @@ export function useFocusOpener() {
     if (!opener || isRestored.current) return;
     const target =
       shownIn(opener.part, `[data-report-opener='${CSS.escape(opener.name)}']`) ??
-      shownIn(opener.part, `a[href='${CSS.escape(opener.name)}']`) ??
+      shownIn(opener.part, `[href='${CSS.escape(opener.name)}']`) ??
       shownIn(opener.part, '[data-retry]');
     if (!target) return;
     isRestored.current = true;

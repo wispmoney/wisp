@@ -477,7 +477,9 @@ async function expectPhoneShell(
     width: width - 2 * side,
     height: 58,
   });
-  expect(title.x).toBe(16);
+  const back = await boxOf(page.getByRole('link', {name: 'Back to Home'}));
+  expect(back.x).toBe(16);
+  expect(title.x).toBeGreaterThan(back.x + back.width);
   expect.soft(await smallTargets(header)).toEqual([]);
   expect.soft(await smallTargets(navigation)).toEqual([]);
   const transactions = item('Transactions, ');
