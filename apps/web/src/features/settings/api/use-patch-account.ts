@@ -1,9 +1,8 @@
 import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {Account, AccountUpdateRequest} from '@wisp/contracts';
 
-import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {api} from '@/utils/api';
 import {toastRequest} from '@/utils/toast-request';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
@@ -14,11 +13,9 @@ const MONTH_START_KEY = ['account', 'month-start'];
 const useAccountMutation = ({
   mutationKey,
   failsInPlace,
-  onError,
 }: {
   mutationKey?: string[];
   failsInPlace?: boolean;
-  onError?: (error: HttpError) => void;
 } = {}) => {
   const queryClient = useQueryClient();
   const writes = useWritesTo<Account>([{queryKey: CURRENT_ACCOUNT_KEY}], {
@@ -34,15 +31,12 @@ const useAccountMutation = ({
     mutationFn: async (dto: AccountUpdateRequest) => {
       return await api.patch<Account>('/accounts/me', dto, {failsInPlace});
     },
-    onError: (error: HttpError, sent, before) => {
-      writes.onError(error, sent, before);
-      onError?.(error);
-    },
   });
 };
 
 export const NAME_SAVE_FAILED = "Couldn't save your name. Try again.";
 export const MONTH_START_SAVE_FAILED = "Couldn't save when your months start. Try again.";
+export const SETTING_SAVE_FAILED = "Couldn't save the setting. Try again.";
 export const TIME_ZONE_SAVE_FAILED = "Couldn't save your time zone. Try again.";
 
 export const usePatchAccount = () => {
@@ -78,14 +72,10 @@ export const useUpdateMonthStart = () => {
 };
 
 export const useUpdateAiCategorization = () => {
-  const {mutate, isPending} = useAccountMutation({
-    onError: (error) => {
-      if (!wasToasted(error)) notice.failure("Couldn't save the setting. Try again.");
-    },
-  });
+  const {mutateAsync, isPending} = useAccountMutation({failsInPlace: true});
 
   const updateAiCategorization = (aiCategorizationEnabled: boolean) =>
-    mutate({aiCategorizationEnabled});
+    mutateAsync({aiCategorizationEnabled});
 
   return {updateAiCategorization, isPending};
 };

@@ -65,7 +65,7 @@ export function BankTransactionHistory({
   onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
 }) {
   const asOf = useLocalDate();
-  const recurring = useGetBankTransactionRecurring(transaction.id, asOf);
+  const recurring = useGetBankTransactionRecurring(transaction, asOf);
   const {merchantGroupId} = transaction;
 
   const nearbyScope = (): NearbyScope | null => {

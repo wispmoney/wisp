@@ -4,9 +4,11 @@ import {CalendarDays, CircleAlert} from 'lucide-react';
 import {Button} from '@/components/core/button';
 import {FittingText} from '@/components/core/fitting-text';
 import {Fold} from '@/components/core/fold';
+import {WordBone} from '@/components/core/line-bone';
 import type {RowDetail} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {GroupBones} from '@/components/shared/group-bones';
+import {useIsOutline} from '@/components/shared/use-outline';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
@@ -15,7 +17,7 @@ import {formatMoney} from '@/utils/money';
 
 import {paidSinceAmount, paidSinceDetail} from '../utils/cancelling';
 import {type Hint, priceHint} from '../utils/price-hint';
-import {type KindSchedule, groupBy, itemsOn} from '../utils/schedule';
+import {type Schedule, groupBy, itemsOn} from '../utils/schedule';
 import {
   dayName,
   lateDetail,
@@ -37,22 +39,27 @@ const DONE = {EXPENSE: 'Paid', INCOME: 'Received'} as const;
 const ONE_PAYMENT = [1];
 const NOT_COUNTED: Hint = {text: 'Not counted yet'};
 
+const isOneKind = ([first, ...others]: readonly MonthItem[]) =>
+  others.every(({series}) => series.direction === first.series.direction);
+
 type PaymentListProps = {
   direction: RecurringSeriesDirection;
-  schedule: KindSchedule;
+  schedule: Schedule;
   today: string;
   currency: string | null;
   day: string | undefined;
   onAllDates: () => void;
   awaited: (item: MonthItem) => string[];
   rows: SeriesRows;
-  lit: string | undefined;
-  onLight: (date: string | undefined) => void;
+  isLit: (item: MonthItem) => boolean;
+  onLight: (by: 'pointer' | 'focus', item: MonthItem | undefined) => void;
+  recalculating?: boolean;
 };
 
 export function ListBones({counts}: {counts: readonly number[]}) {
+  const loads = !useIsOutline();
   return (
-    <div role='status' aria-label='Loading recurring payments' aria-busy>
+    <div role='status' aria-label='Loading recurring payments' aria-busy={loads || undefined}>
       <GroupBones counts={counts} />
     </div>
   );
@@ -67,12 +74,15 @@ export function PaymentList({
   onAllDates,
   awaited,
   rows,
-  lit,
+  isLit,
   onLight,
+  recalculating = false,
 }: PaymentListProps) {
-  const {paidSince, waiting, coming, later, paid, unconverted, isUpdating} = schedule;
-  const late = schedule.late.filter(({date}) => date !== day);
+  const own = schedule[direction];
+  const {paidSince, waiting, coming, later, paid, unconverted, isUpdating} = own;
+  const late = own.late.filter(({date}) => date !== day);
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
+  const isPaidTotalKnown = !recalculating || paid.every(({cents}) => cents !== null);
   const detailOf = (item: MonthItem): RowDetail => {
     if (item.kind === 'late') return {wholeDetail: lateDetail(item.date, today)};
     const banks = awaited(item);
@@ -80,7 +90,7 @@ export function PaymentList({
     return {detail: RECURRING_CADENCE_LABELS[item.series.cadence]};
   };
   const itemRow = (item: MonthItem) => {
-    const {series, date, cents} = item;
+    const {series, cents} = item;
     return (
       <SeriesRow
         key={item.id}
@@ -88,11 +98,12 @@ export function PaymentList({
         series={series}
         {...detailOf(item)}
         amount={itemAmount(item, currency)}
-        hint={cents === null ? NOT_COUNTED : priceHint(series)}
-        lit={lit === date}
+        hint={cents === null && !recalculating ? NOT_COUNTED : priceHint(series)}
+        lit={isLit(item)}
+        onLight={(by, isOn) => onLight(by, isOn ? item : undefined)}
         action={
           item.kind === 'late' &&
-          direction === 'EXPENSE' && <SayCancelled series={series} asOf={today} />
+          series.direction === 'EXPENSE' && <SayCancelled series={series} asOf={today} />
         }
       />
     );
@@ -134,7 +145,11 @@ export function PaymentList({
       {day ? (
         <PaymentGroup
           title={dayName(day, today)}
-          value={onDay.length > 1 && total(onDay)}
+          value={
+            onDay.length > 1 &&
+            isOneKind(onDay) &&
+            signedTotal(onDay, onDay[0].series.direction, currency)
+          }
           action={
             <Button variant='text' onClick={onAllDates}>
               All dates
@@ -150,7 +165,6 @@ export function PaymentList({
               key={date}
               title={dayName(date, today)}
               value={items.length > 1 && total(items)}
-              onLight={(isLit) => onLight(isLit ? date : undefined)}
             >
               {items.map(itemRow)}
             </PaymentGroup>
@@ -193,7 +207,11 @@ export function PaymentList({
                                   ? itemAmount(item, currency)
                                   : signed(series, formatAmount(series))
                               }
-                              hint={isCounted && item.cents === null ? NOT_COUNTED : each}
+                              hint={
+                                isCounted && item.cents === null && !recalculating
+                                  ? NOT_COUNTED
+                                  : each
+                              }
                             />
                           );
                         })}
@@ -203,7 +221,18 @@ export function PaymentList({
                 </Fold>
               )}
               {paid.length > 0 && (
-                <Fold title={`${done} in ${month}`} value={total(paid)}>
+                <Fold
+                  title={`${done} in ${month}`}
+                  value={
+                    isPaidTotalKnown ? (
+                      total(paid)
+                    ) : (
+                      <span data-sweeps>
+                        <WordBone words='€1,000.00' />
+                      </span>
+                    )
+                  }
+                >
                   <ul className='flex flex-col pb-4'>
                     {paid.map((item) => (
                       <SeriesRow
@@ -212,7 +241,7 @@ export function PaymentList({
                         series={item.series}
                         detail={`${done} ${shortDay(item.date, today)}`}
                         amount={itemAmount(item, currency)}
-                        hint={item.cents === null ? NOT_COUNTED : null}
+                        hint={item.cents === null && !recalculating ? NOT_COUNTED : null}
                         look='paid'
                       />
                     ))}

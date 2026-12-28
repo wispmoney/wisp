@@ -8,9 +8,11 @@ import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {barLabels} from './bar-labels';
-import {barPath, barPlaces} from './bar-shapes';
+import {Bar} from './bar-marks';
+import {barPlaces} from './bar-shapes';
 import {BarsFrame} from './bars-frame';
 import type {ChartLink} from './chart-link';
+import {ChartPin} from './chart-pin';
 import {
   type BarSeries,
   type BarsLook,
@@ -18,9 +20,6 @@ import {
   type FiguresOfBar,
   PERIODS,
   type PeriodBar,
-  TONE,
-  barLook,
-  edgeOf,
   figuresOf,
   isKnown,
   nameOf,
@@ -30,6 +29,7 @@ import {
 import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {DetailedName, ReportTable} from './report-table';
+import {usePin} from './use-pin';
 import {useRowPlaces} from './use-row-places';
 import {PLOT_HEIGHT, paymentScale, valueScale} from './value-scale';
 
@@ -81,12 +81,16 @@ export function PeriodBars({
         bars={bars}
         at={shown}
         isLoading={!bars}
-        soFar={known.some(({state}) => state === 'so-far')}
         linkRef={link}
         onTable={bars && bars.length > 0 ? openTable : undefined}
       >
         {bars ? (
-          <PlotFrame ticks={scale.ticks} y={scale.y} currency={currency}>
+          <PlotFrame
+            ticks={scale.ticks}
+            y={scale.y}
+            currency={currency}
+            above={usual && usual.cents !== null && <UsualName>{usual.label}</UsualName>}
+          >
             <BarsPlot
               {...reading}
               {...scale}
@@ -97,7 +101,7 @@ export function PeriodBars({
               }}
               bars={bars}
               series={series}
-              usual={usual?.cents ?? null}
+              usual={usual}
               steps={steps}
               namesOnce={by === 'payment'}
               valueText={
@@ -157,7 +161,7 @@ function BarsPlot({
   bars: PeriodBar[];
   shown: number;
   series: readonly BarSeries[];
-  usual: number | null;
+  usual: BarsLook['usual'];
   steps: readonly BesideBars[];
   ticks: number[];
   y: (cents: number) => number;
@@ -170,49 +174,46 @@ function BarsPlot({
     height,
     places: labels,
   } = useRowPlaces(row, bars.map(({tick}) => tick).join('|'), barLabels);
+  const tickAt = (at: number) => bars[labels[at]?.index]?.tick;
   const isNamed = (at: number) =>
-    at >= 0 &&
-    !(namesOnce && at > 0 && bars[labels[at].index]?.tick === bars[labels[at - 1].index]?.tick);
+    at >= 0 && !(namesOnce && [tickAt(at - 1), bars[shown]?.tick].includes(tickAt(at)));
   const down = (cents: number) => (y(cents) / PLOT_HEIGHT) * height;
   const [top, bottom] = [down(ticks[ticks.length - 1]), down(ticks[0])];
   const places = barPlaces(width, bars.length, series.length);
   const slot = width / Math.max(1, bars.length);
   const hatch = `url(#${ids}-hatch)`;
+  const line = usual && usual.cents !== null ? down(usual.cents) : null;
+  const {ref: pin, at: pinAt, covers} = usePin(slot * (shown + 0.5), width);
   const drawn = (
     <div aria-hidden className='absolute inset-0'>
       <svg className='absolute inset-0 size-full overflow-visible'>
         <defs>
           <MissingPattern id={`${ids}-hatch`} />
-          {series.map(({tone}) => (
-            <StripedPattern key={tone} id={`${ids}-${tone}`} colour={TONE[tone]} />
-          ))}
         </defs>
-        {bars.length > 0 && (
-          <g data-chart-read=''>
-            <rect
-              x={slot * shown}
-              width={slot}
-              y={top}
-              height={height - top}
-              rx='4'
-              fill='var(--color-tint)'
-            />
-            <rect x={slot * shown} width={slot} y={height} height='2' fill='var(--color-action)' />
-          </g>
-        )}
         <GridLines ticks={ticks} y={down} width={width} />
         {bars.length === 0 && (
           <rect width={width} y={top} height={bottom - top} fill={hatch} data-bar='no-data' />
         )}
+        {line !== null && (
+          <path
+            data-testid='usual-line'
+            d={`M0 ${line} H${width}`}
+            stroke='var(--color-usual)'
+            strokeWidth='1.6'
+            strokeDasharray='4 4'
+          />
+        )}
         {bars.map((bar, index) =>
           isKnown(bar) ? (
             bar.values.map((cents, i) => (
-              <path
+              <Bar
                 key={`${bar.key}-${series[i].tone}`}
-                data-bar={bar.state}
-                data-tone={series[i].tone}
-                {...barLook(bar.state, series[i].tone, ids)}
-                d={barPath(places[index][i], down(0), down(cents), edgeOf(bar.state))}
+                series={series[i]}
+                state={bar.state}
+                isChosen={index === shown}
+                place={places[index][i]}
+                base={down(0)}
+                end={down(cents)}
               />
             ))
           ) : (
@@ -242,23 +243,6 @@ function BarsPlot({
             </Fragment>
           );
         })}
-        {usual !== null && (
-          <>
-            <path
-              d={`M0 ${down(usual)} H${width}`}
-              stroke='var(--color-paper)'
-              strokeWidth='4'
-              data-usual-edge=''
-            />
-            <path
-              data-testid='usual-line'
-              d={`M0 ${down(usual)} H${width}`}
-              stroke='var(--color-usual)'
-              strokeWidth='1.6'
-              strokeDasharray='4 4'
-            />
-          </>
-        )}
       </svg>
       <div
         ref={row}
@@ -267,7 +251,7 @@ function BarsPlot({
       >
         {bars.map(({key, tick}, index) => {
           const at = labels.findIndex((label) => label.index === index);
-          const placed = isNamed(at) ? labels[at] : undefined;
+          const placed = isNamed(at) && !covers(labels[at]) ? labels[at] : undefined;
           return (
             <span
               key={key}
@@ -279,6 +263,16 @@ function BarsPlot({
           );
         })}
       </div>
+      {bars.length > 0 && (
+        <ChartPin
+          key={bars[shown]?.key}
+          ref={pin}
+          className='top-[calc(100%+var(--spacing-tick-gap)+0.5lh)] -translate-y-1/2'
+          style={{left: pinAt}}
+        >
+          {bars[shown]?.tick}
+        </ChartPin>
+      )}
     </div>
   );
   if (bars.length === 0)
@@ -298,23 +292,19 @@ function BarsPlot({
   );
 }
 
+const UsualName = ({children}: {children: string}) => (
+  <span
+    data-usual-name=''
+    className='flex items-center justify-end gap-1.5 pb-0.5 text-tick text-ink-quiet'
+  >
+    <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />
+    {children}
+  </span>
+);
+
 const STEPS_COLOUR = 'var(--color-ink)';
 const stepsPath = (tops: readonly number[], slot: number) =>
   tops.map((top, index) => `${index === 0 ? 'M0 ' : 'V'}${top} H${slot * (index + 1)}`).join(' ');
-
-function StripedPattern({id, colour}: {id: string; colour: string}) {
-  return (
-    <pattern
-      id={id}
-      width='5'
-      height='5'
-      patternUnits='userSpaceOnUse'
-      patternTransform='rotate(45)'
-    >
-      <rect width='2' height='5' fill={colour} />
-    </pattern>
-  );
-}
 
 export function BarsTable({
   caption,

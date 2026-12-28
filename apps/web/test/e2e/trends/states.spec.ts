@@ -8,7 +8,7 @@ import {
   stackSetting,
   transformBankConnections,
 } from '../../utils/api-mocks';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {expectNoHorizontalOverflow, visibleText} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
@@ -24,18 +24,14 @@ test('Trends asks for a statement file before there is any data, at 320px', asyn
   });
   await page.goto('/trends');
 
-  await expect(
-    page.getByRole('heading', {name: 'See where your money goes, from one bank statement'}),
-  ).toBeVisible();
-  const fillsIn = page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem');
-  await expect(fillsIn).toHaveCount(3);
-  await expect(fillsIn.first()).toHaveText('Spending by categoryFor any period you choose');
+  await expect(page.getByRole('heading', {name: 'No data yet'})).toBeVisible();
+  await expect(page.locator('[data-outline=still]').first()).toContainText('Spent');
   await expectNoHorizontalOverflow(page);
-  await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+  await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();
   await expect(addDataPage(page).root.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
 });
 
-test('a bank’s first fetch shows a message over still rows until its transactions arrive', async ({
+test('a bank’s first fetch shows a message over a sweeping outline until its transactions arrive', async ({
   page,
   bankData,
 }) => {
@@ -53,10 +49,10 @@ test('a bank’s first fetch shows a message over still rows until its transacti
   );
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/trends');
-  await expect(page.getByRole('region', {name: 'Your data is on its way'})).toContainText(
-    'Example Bank is sending your transactions.',
-  );
-  await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
+  await expect(
+    page.getByRole('region', {name: 'Example Bank is sending your transactions'}),
+  ).toBeVisible();
+  await expect(page.locator('[data-outline=sweep]').filter({hasText: 'By category'})).toBeVisible();
   await expect(page.getByRole('region', {name: 'Spent in November 2026'})).toHaveCount(0);
 
   await bankData(homeBankData());
@@ -113,5 +109,60 @@ for (const {state, data, answer, says} of [
       release();
     }
     await expect(page.getByRole('heading', {name: says})).toBeVisible();
-    await expect(page.getByRole('main')).not.toContainText(/€\d/);
+    expect(await visibleText(page.getByRole('main'))).not.toMatch(/€\d/);
   });
+
+test('accounts without payments and accounts without recent ones get one line each on Home and every Trends view, which open the list of them', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(homeBankData());
+  await bankData({
+    bankName: 'Example Second Bank',
+    accounts: ['Savings', 'Holiday', 'Shared'].map((name) => ({name: `Example ${name}`})),
+  });
+  await bankData({
+    statementFiles: true,
+    accounts: [
+      ['Example Old Card', '2026-08-31'],
+      ['Example Joint', '2025-08-20'],
+    ].map(([alias, day]) => ({
+      alias,
+      transactionsFetchedThrough: day,
+      importedAt: `${day}T09:00:00.000Z`,
+      transactions: [paid(day, '-10.00', 'Example Cinema', 'ENTERTAINMENT')],
+    })),
+  });
+  await page.clock.setFixedTime(HOME_NOW);
+  const line = page.getByRole('button', {name: '3 accounts have no data yet.'});
+  const oldLine = page.getByRole('button', {name: '2 accounts have no recent data.'});
+  for (const path of [
+    '/',
+    '/trends',
+    '/trends?view=income',
+    '/trends?view=left-over',
+    '/trends?view=balance',
+  ]) {
+    await page.goto(path);
+    await expect(line).toBeVisible();
+    await expect(
+      page.getByText(/recent data\. Their transactions still count\.$/).filter({visible: true}),
+    ).toHaveCount(1);
+    await expect(page.getByText(/^Example .+ has no data/)).toHaveCount(0);
+  }
+  await oldLine.click();
+  await expect(
+    page.getByRole('dialog', {name: '2 accounts have no recent data'}).getByRole('listitem'),
+  ).toHaveText(['Example JointNo data after 20 Aug 2025', 'Example Old CardNo data after 31 Aug']);
+  await page.keyboard.press('Escape');
+  await expect(oldLine).toBeFocused();
+  await line.click();
+  const list = page.getByRole('dialog', {name: '3 accounts have no data yet'});
+  await expect(list.getByRole('listitem')).toHaveText([
+    'Example Holiday',
+    'Example Savings',
+    'Example Shared',
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(line).toBeFocused();
+});

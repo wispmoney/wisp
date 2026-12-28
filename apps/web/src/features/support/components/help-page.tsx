@@ -23,9 +23,9 @@ const ANSWERS: Answer[] = [
     question: 'How do I get my transactions in?',
     answer: (
       <>
-        Download a statement file from your bank&apos;s website, then choose{' '}
-        <Name>Import a file</Name> on <Name>Accounts</Name>. Choose your bank first to see where its
-        website keeps the export.
+        Download a statement file from your bank&apos;s website, then press the plus on{' '}
+        <Name>Accounts</Name> and choose <Name>Import statements</Name>. Choose your bank first to
+        see where its website keeps the export.
       </>
     ),
     link: {label: 'Open Accounts', to: '/accounts'},
@@ -101,12 +101,12 @@ const ANSWERS: Answer[] = [
     question: 'How do I stop the AI from categorizing my transactions?',
     answer: (
       <>
-        In <Name>Categories</Name>, turn off <Name>Categorize with AI</Name>. Transactions you
+        In <Name>Categorization</Name>, turn off <Name>Categorize with AI</Name>. Transactions you
         import afterwards stay uncategorized until you choose their category, and the categories you
         already have stay.
       </>
     ),
-    link: {label: 'Open Categories', to: '/settings/categories'},
+    link: {label: 'Open Categorization', to: '/settings/categorization'},
   },
   {
     question: 'How do I get a copy of my data?',

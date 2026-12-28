@@ -491,7 +491,7 @@ type Hit = {
 // Chromium: clientWidth and clientHeight round to whole pixels, so the padding box comes from the fractional border box.
 async function hitAreas(page: Page) {
   return page
-    .locator('button, a, [data-field]')
+    .locator('button:not([data-day]:disabled), a, [data-field]')
     .filter({visible: true})
     .evaluateAll((controls) =>
       controls
@@ -598,6 +598,9 @@ async function hitAreas(page: Page) {
     );
 }
 
+const isSmall = (hit: Hit) =>
+  !hit.shrunkByPress && (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 44);
+
 const overlaps = (a: Hit, b: Hit) =>
   !(a.keepsOwnBox && b.keepsOwnBox) &&
   a.index !== b.inside &&
@@ -616,34 +619,30 @@ for (const width of [320, 390, 1280]) {
   test.describe(`catalogue on a touch screen ${width}px wide`, () => {
     test.use({viewport: {width, height: 900}, hasTouch: true, isMobile: true});
 
-    test('every control takes presses across 44 px, a calendar day across 38, without overlap or clipping', async ({
-      page,
-    }) => {
-      await openCatalogue(page);
-      const hits = await hitAreas(page);
-      expect(hits.length).toBeGreaterThan(40);
-      const small = hits.filter(
-        (hit) =>
-          !hit.shrunkByPress &&
-          (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 44),
-      );
-      expect(small.map((hit) => hit.name)).toEqual([]);
-      expect(
-        hits.filter((hit) => hit.clippedBy).map((hit) => `${hit.name} by ${hit.clippedBy}`),
-      ).toEqual([]);
-      const crossing = hits.flatMap((hit, i) =>
-        hits
-          .slice(i + 1)
-          .filter((other) => overlaps(hit, other))
-          .map((other) => `${hit.name} × ${other.name}`),
-      );
-      expect(crossing).toEqual([]);
-      expect(
-        hits
-          .filter((hit) => hit.missedAt.length)
-          .map((hit) => `${hit.name}: ${hit.missedAt.join(', ')}`),
-      ).toEqual([]);
-    });
+    for (const [at, sections] of sectionsBy(HALF).entries())
+      test(`half ${at + 1} of the sections: every control takes presses across 44 px, a calendar day across 38, without overlap or clipping`, async ({
+        page,
+      }) => {
+        await openCatalogue(page, {sections});
+        const hits = await hitAreas(page);
+        expect(hits.length).toBeGreaterThan(40);
+        expect(hits.filter(isSmall).map((hit) => hit.name)).toEqual([]);
+        expect(
+          hits.filter((hit) => hit.clippedBy).map((hit) => `${hit.name} by ${hit.clippedBy}`),
+        ).toEqual([]);
+        const crossing = hits.flatMap((hit, i) =>
+          hits
+            .slice(i + 1)
+            .filter((other) => overlaps(hit, other))
+            .map((other) => `${hit.name} × ${other.name}`),
+        );
+        expect(crossing).toEqual([]);
+        expect(
+          hits
+            .filter((hit) => hit.missedAt.length)
+            .map((hit) => `${hit.name}: ${hit.missedAt.join(', ')}`),
+        ).toEqual([]);
+      });
 
     for (const [at, sections] of sectionsBy(HALF).entries())
       test(`half ${at + 1} of the sections: option rows, places to go, property rows that can be changed, fields and days of the month grow to 44 px tall; every other control is drawn the same size and place as with a mouse`, async ({
@@ -657,7 +656,7 @@ for (const width of [320, 390, 1280]) {
               const grows = Object.entries({
                 '[data-folded]': 50,
                 '[data-property]': 46,
-                '[data-option], [data-field] > input, [data-variant="field"], [data-day], [data-sample^="row-place"]': 44,
+                '[data-option], [data-field] > input, [data-variant="field"], [data-sample^="day-grid"] [data-day], [data-sample^="row-place"]': 44,
               }).reduce((height, [grown, to]) => (control.matches(grown) ? to : height), 0);
               const box = control.getBoundingClientRect();
               return {

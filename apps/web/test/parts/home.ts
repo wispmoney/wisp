@@ -36,15 +36,14 @@ export function home(page: Page) {
     onlyDay: spending.getByRole('link', {name: /^Only /}),
     dayByDay: spending.getByRole('button', {name: 'Day by day'}),
     dayTable: page.getByRole('table', {name: /^Spending by day/}),
-    heldBack: line(/ha(s|ve) no data after .+Leave out /),
+    heldBack: line(/ has no data after .+Leave out |^\d+ accounts have no data after /),
     outOfDate: line(/Its transactions still count\.$/),
     scopeBand: spending.getByRole('paragraph').filter({has: showAll}),
     showAll,
     balance: section('Total balance').or(phoneBalance).filter({visible: true}),
     phoneBalance,
-    emptyStateTitle: main.getByRole('heading', {
-      name: 'See where your money goes, from one bank statement',
-    }),
+    emptyStateTitle: main.getByRole('heading', {name: 'No data yet'}),
+    outline: main.locator('[data-outline]').first(),
     // WebKit: aborts Home's code import when the page is left before it loads, and the router's reload of Home then
     // cancels the next `page.goto`.
     async arrived() {

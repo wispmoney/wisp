@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react';
+import {type ReactNode, useRef, useState} from 'react';
 
 import {Button, InlineAnchor, InlineLink} from '@/components/core/button';
 import {Layer} from '@/components/core/layer';
@@ -23,14 +23,16 @@ const POINTS = [
   ],
 ] as const;
 
-export function YourData() {
+export function YourData({children}: {children: (button: ReactNode) => ReactNode}) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <Button ref={opener} variant='text' tone='quiet' onClick={() => setOpen(true)}>
-        {TITLE}
-      </Button>
+      {children(
+        <Button ref={opener} variant='text' tone='quiet' onClick={() => setOpen(true)}>
+          {TITLE}
+        </Button>,
+      )}
       <Layer open={open} title={TITLE} opener={() => opener.current} onClose={() => setOpen(false)}>
         <dl className='divide-y divide-rule font-text text-copy text-balance text-ink-soft [&_dd]:mt-1 [&_dt]:text-nav-title [&_dt]:text-ink [&>div]:py-3.25'>
           {POINTS.map(([title, text]) => (

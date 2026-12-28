@@ -12,7 +12,7 @@ import {DataTable, TableBones} from '@/components/core/data-table';
 import {Meter, ShareBar} from '@/components/core/meter';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
-import {CoverageNotes, ReportNotes} from '@/features/banking/components/report-notes';
+import {ReportNotes} from '@/features/banking/components/report-notes';
 import type {ReportAccount} from '@/features/banking/utils/report-account';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {HttpError} from '@/utils/api';
@@ -242,8 +242,16 @@ const BARS: {
   beside?: BarsProps['beside'];
   currency?: null;
 }[] = [
-  {state: 'Every state', bars: EVERY_STATE, usual: {label: 'Average month', cents: 103_500}},
-  {state: 'Loading', bars: undefined, usual: {label: 'Average month', cents: null}},
+  {
+    state: 'Every state',
+    bars: EVERY_STATE,
+    usual: {label: 'Average month', cents: 103_500},
+  },
+  {
+    state: 'Loading',
+    bars: undefined,
+    usual: {label: 'Average month', cents: null},
+  },
   {
     state: 'Long names of months',
     bars: named(['25 Dec 2025 – 24 Jan 2026', '25 Jan – 24 Feb', '25 Feb – 24 Mar'], 'month'),
@@ -285,6 +293,12 @@ const BARS: {
     usual: {label: 'Average month', cents: 214_000},
   },
   {
+    state: 'Sixty months in a category, the last one nearly zero',
+    bars: monthBars([...amounts(59, 31_000, 24_000), [400]]),
+    series: [{...OUT, colour: 'var(--color-category-groceries)'}],
+    usual: {label: 'Average month', cents: 31_000},
+  },
+  {
     state: 'Payments, two in one month',
     bars: PAYMENTS,
     series: [{label: 'Paid', tone: 'out'}],
@@ -308,6 +322,24 @@ const BARS: {
       };
     }),
     by: 'year',
+  },
+  {
+    state: 'A long first year with missing days',
+    bars: ['1 – 31 Dec 2019', '2020', '2021', '2022'].map((name, index) => ({
+      key: name,
+      tick: name.slice(-4),
+      name,
+      state: index === 0 ? 'partly-covered' : 'complete',
+      values: [31_000 + index * 42_000],
+      link,
+    })),
+    by: 'year',
+  },
+  {
+    state: 'A nearly empty month with missing days',
+    bars: monthBars([[400], [98_000], [84_000]]).map((bar, index): PeriodBar =>
+      index === 0 && bar.state !== 'no-data' ? {...bar, state: 'partly-covered'} : bar,
+    ),
   },
   {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
   {
@@ -425,6 +457,18 @@ const NOTES: {state: string; notes: ScopeNotes}[] = [
       behind: ['savings'],
       others: ['daily'],
       outOfDate: [{bankAccountId: 'long', coveredThrough: '2026-08-28'}],
+    },
+  },
+  {
+    state: 'Several accounts of each kind',
+    notes: {
+      ...NO_NOTES,
+      behind: ['savings', 'daily'],
+      others: ['long'],
+      outOfDate: [
+        {bankAccountId: 'long', coveredThrough: '2025-08-28'},
+        {bankAccountId: 'daily', coveredThrough: null},
+      ],
     },
   },
   {
@@ -671,13 +715,6 @@ export function ReportParts() {
               </div>
             </Specimen>
           ))}
-          <Specimen state='Days without data, and a new account'>
-            <CoverageNotes
-              names={nameOf}
-              missingDays={[{bankAccountId: 'savings', from: '2026-10-03', to: '2026-10-09'}]}
-              newAccounts={[{bankAccountId: 'daily', coveredFrom: '2026-10-05'}]}
-            />
-          </Specimen>
         </Specimens>
       </Chapter>
     </>

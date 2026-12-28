@@ -9,6 +9,7 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import {SectionHeading} from '@/components/core/section-heading';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingTogether} from '@/components/shared/list-section';
+import {OutlinePlace} from '@/components/shared/outline';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {Comparison, DELTA, DeltaRoom} from '@/features/banking/components/spending-comparison';
@@ -44,6 +45,7 @@ export type ReportFigures = {
   fallbackCurrency: string;
   isRoomKnown: boolean;
   isTogether: boolean;
+  isPeriodKnown: boolean;
   failure: Failure | undefined;
   compare: TrendsSearch['compare'];
   onCompare: (value: SpendingComparison) => void;
@@ -181,7 +183,15 @@ export function BreakdownPlace({columns, label, isTogether, count, children}: Br
     ) : (
       children
     );
-  return columns && createPortal(<SideColumn label={label}>{children}</SideColumn>, columns);
+  return (
+    columns &&
+    createPortal(
+      <SideColumn label={label}>
+        <OutlinePlace>{children}</OutlinePlace>
+      </SideColumn>,
+      columns,
+    )
+  );
 }
 
 type BreakdownSectionProps = {

@@ -225,7 +225,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     await details.interval('Year').click();
     await expect(details.reading).toHaveText(/^2026, so far\s*€70\.40$/);
     await details.chart.press('Home');
-    await expect(details.reading).toHaveText(/^2025\b.*€20\.00$/);
+    await expect(details.reading).toHaveText(/^2025\s*€20\.00\s*some days missing$/);
     await details.interval('Week').click();
     await expect(details.reading).toHaveText(/^12 – 18 Oct, so far\s*€18\.00$/);
     await details.chart.press('Home');
@@ -470,7 +470,7 @@ test('a merchant without payments in the last year says so in place of its chart
   await expect(details.chart).toHaveCount(0);
   await details.interval('Year').click();
   await details.chart.press('ArrowLeft');
-  await expect(details.reading).toHaveText(/^2025\b.*€24\.00$/);
+  await expect(details.reading).toHaveText(/^2025\s*€24\.00\s*some days missing$/);
 });
 
 test('a merchant without transactions shows not found', async ({page, bankData}) => {

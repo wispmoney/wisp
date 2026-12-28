@@ -1,5 +1,4 @@
 import {
-  RECURRING_UPCOMING_DAYS,
   type RecurringSeries,
   type RecurringSeriesDirection,
   type RecurringSeriesList,
@@ -19,13 +18,10 @@ import {daysAfter} from '@/utils/day-labels';
 import {shiftMonth} from '@/utils/month';
 
 import {paidSince} from './cancelling';
+import type {PaymentDays} from './payment-days';
+import {windowOf} from './window';
 
 const MONTHS_AHEAD = 12;
-
-export const windowOf = (today: string) => ({
-  from: today,
-  to: daysAfter(today, RECURRING_UPCOMING_DAYS - 1),
-});
 
 export type LaterMonth = {month: string; items: MonthItem[]; cents: number | null};
 
@@ -41,9 +37,9 @@ export type KindSchedule = {
   isUpdating: boolean;
 };
 
-export type Schedule = Record<RecurringSeriesDirection, KindSchedule> & {
-  firstDay: string;
-};
+export type Schedule = Record<RecurringSeriesDirection, KindSchedule>;
+
+export const KINDS = ['EXPENSE', 'INCOME'] as const satisfies readonly RecurringSeriesDirection[];
 
 export const sumCents = (items: readonly MonthItem[]) =>
   items.reduce((total, {cents}) => total + (cents ?? 0), 0);
@@ -116,13 +112,28 @@ export function scheduleOf(lists: RecurringSeriesLists, today: string): Schedule
     };
   };
 
-  const EXPENSE = kindOf('EXPENSE', lists.expenses);
-  const INCOME = kindOf('INCOME', lists.income);
-  const firstDay = [EXPENSE, INCOME]
-    .flatMap(({late, waiting}) => [...late, ...waiting])
-    .reduce((first, {date}) => (date < first ? date : first), today);
-  return {EXPENSE, INCOME, firstDay};
+  return {EXPENSE: kindOf('EXPENSE', lists.expenses), INCOME: kindOf('INCOME', lists.income)};
 }
 
-export const itemsOn = ({late, waiting, coming}: KindSchedule, day: string) =>
-  [...late, ...waiting, ...coming].filter(({date}) => date === day);
+export const shownItems = (schedule: Schedule) =>
+  KINDS.flatMap((kind) => {
+    const {late, waiting, coming} = schedule[kind];
+    return [...late, ...waiting, ...coming];
+  });
+
+export const byKind = (items: readonly MonthItem[]) =>
+  KINDS.map((kind) => ({kind, own: items.filter(({series}) => series.direction === kind)})).filter(
+    ({own}) => own.length > 0,
+  );
+
+export const itemsOn = (schedule: Schedule, day: string) =>
+  shownItems(schedule).filter(({date}) => date === day);
+
+export function paymentDaysOf(schedule: Schedule, today: string): PaymentDays {
+  const later = KINDS.flatMap((kind) => schedule[kind].later.flatMap(({items}) => items));
+  const due = [...new Set([...shownItems(schedule), ...later].map(({date}) => date))].sort();
+  const {to} = windowOf(today);
+  const endOfNextMonth = daysAfter(`${shiftMonth(today.slice(0, 7), 2)}-01`, -1);
+  const knownTo = endOfNextMonth > to ? endOfNextMonth : to;
+  return {late: due.filter((date) => date < today), due, knownTo};
+}

@@ -5,17 +5,15 @@ import type {
 import {type ReactNode, useState} from 'react';
 
 import {LoadingBars} from '@/components/charts/bars-frame';
-import type {BarsLook, PeriodBar} from '@/components/charts/period-bar';
+import type {BarSeries, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
+import {NewAccounts} from '@/features/banking/components/new-accounts';
 import {DELTA} from '@/features/banking/components/spending-comparison';
-import {
-  joinedAccounts,
-  missingDaysNote,
-  newAccountNote,
-} from '@/features/banking/utils/scope-notes';
+import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
+import {joinedAccounts, missingDaysNote} from '@/features/banking/utils/scope-notes';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
@@ -30,7 +28,7 @@ import {PART, ReadingLabel} from './report-frame';
 import {UncountedLink} from './uncounted-note';
 
 const ABOVE_BARS = 'pt-5';
-const SERIES: BarsLook['series'] = [{label: 'Spent', tone: 'out'}];
+const SPENT: BarSeries = {label: 'Spent', tone: 'out'};
 const AVERAGE = 'Average month';
 const BAR_BONES = 12;
 
@@ -73,8 +71,7 @@ export function LoadingCategorySpending({
         <div className={ABOVE_BARS}>
           <LoadingBars
             count={BAR_BONES}
-            series={SERIES}
-            usual={{label: AVERAGE, cents: null}}
+            series={[SPENT]}
             currency={currency}
             linkLabel='Open in Trends'
             by='month'
@@ -135,10 +132,8 @@ export function CategorySpending({
         },
   );
   const last = bars[bars.length - 1];
-  const notes = [
-    ...joinedAccounts(scope).map((account) => newAccountNote(account, names, today)),
-    ...scope.missingDays.map((run) => missingDaysNote(run, names, today)),
-  ].join('. ');
+  const joined = joinedAccounts(scope);
+  const missingDays = scope.missingDays.map((run) => missingDaysNote(run, names, today)).join('. ');
   return (
     <>
       <Head
@@ -161,14 +156,20 @@ export function CategorySpending({
             </span>
           </p>
         )}
-        {notes && <p className='basis-full text-balance'>{notes}</p>}
+        {(joined.length > 0 || missingDays) && (
+          <p className='basis-full text-balance'>
+            {joined.length > 0 && <NewAccounts accounts={joined} names={names} today={today} />}
+            {joined.length > 0 && missingDays && '. '}
+            {missingDays}
+          </p>
+        )}
       </Head>
       {last && (
         <div className={ABOVE_BARS}>
           <PeriodBars
             label={`Spent per ${by}, ${bars[0].name} to ${last.name}`}
             bars={drawn}
-            series={SERIES}
+            series={[{...SPENT, colour: categoryColour(category)}]}
             usual={
               by === 'month' && average !== null ? {label: AVERAGE, cents: average} : undefined
             }

@@ -11,6 +11,7 @@ import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
+import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
 import {type DataWords, noData, noPaceData} from '@/features/banking/utils/no-data';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
@@ -117,6 +118,7 @@ export function PeriodReport({
   const reporting = useReportingCurrency();
   const accepted = useFiguresAccepted();
   const connections = useGetAllBankConnections();
+  const isAwaited = awaitsTransactions(connections.bankConnections);
   const isVisitInTime = useIsInTime('visit');
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});
@@ -151,9 +153,11 @@ export function PeriodReport({
   const failure = pace ? undefined : totalFailure;
   const [waitsForTotal] = useState(!isRoomKnown);
   const isTogether = waitsForTotal && isVisitInTime && !(pace ?? totalFailure);
-  const missing = spending
-    ? noData(spending, period, words)
-    : pace && noPaceData(pace, period, words);
+  const notCovered = spending
+    ? noData(spending, period, {words, isAwaited})
+    : pace && noPaceData(pace, period, {words, isAwaited});
+  const isPeriodKnown = !isTogether || notCovered === null;
+  const missing = isTogether ? null : notCovered;
   const notesAbove = (
     <SpendingNotes
       part={PART}
@@ -187,6 +191,7 @@ export function PeriodReport({
     fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
     isRoomKnown: isRoomKnown || !isVisitInTime,
     isTogether,
+    isPeriodKnown,
     failure,
     compare: search.compare,
     onCompare: (next) => onChange({compare: next === 'usual' ? undefined : next}),
@@ -212,7 +217,8 @@ export function PeriodReport({
       )}
       {breakdown?.({figures, columns}) ?? (
         <SpendingBreakdown
-          {...{figures, columns, room, search, isVisitInTime, spending, categoriesFailure}}
+          {...{figures, columns, room, search, isVisitInTime, categoriesFailure}}
+          spending={isPeriodKnown ? spending : undefined}
           onGroup={(by) => onChange({by})}
           merchantPanel={{ref: merchantRef, isOpen: isMerchantOpen}}
         />
@@ -233,6 +239,7 @@ function PeriodSpending(figures: ReadingProps) {
   return (
     <SpendingReading
       part={PART}
+      period={period}
       today={today}
       pace={pace}
       unscoped={notes.unscoped}
