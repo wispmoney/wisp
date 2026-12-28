@@ -43,7 +43,7 @@ import {convertAmountSql, newestRatePairSql} from '../amount-conversion/bank-tra
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
-import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES} from '../banking-sync.constants';
+import {BANK_CONNECTION_STATUSES} from '../banking-sync.constants';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {
@@ -66,6 +66,7 @@ import {
 	findFirstTransactionDate,
 	selectPeriodStart,
 } from '../transactions/bank-transaction-filters';
+import {sqlBalanceDay} from './balance-day-sql';
 import {BalanceStretchService} from './balance-stretch.service';
 import {
 	addTo,
@@ -557,7 +558,9 @@ export class BankTransactionSummaryService {
 		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
+		const report = await this.reportScopeService.balances(owner, scope, asOf, {
+			carriesOn: query.outOfDate === 'carryOn',
+		});
 		const firstDay = first ?? starts[0];
 		const description = report.describe({start: firstDay, end: to});
 		const {through} = description;
@@ -605,10 +608,8 @@ export class BankTransactionSummaryService {
 			manager,
 			`
 			WITH accounts AS (
-				SELECT a."id", a."currency", ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
-					-- A bank reports an instant, taken on the owner's day; an imported balance stores its day at midnight UTC.
-					(a."balanceUpdatedAt" AT TIME ZONE CASE WHEN c."provider" = $6 THEN 'UTC' ELSE o."timeZone" END)::date
-						AS "reported",
+				SELECT a."id", a."currency", $6::uuid[] IS NULL AND ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
+					${sqlBalanceDay({bankAccount: 'a', connection: 'c', timeZone: 'o."timeZone"'})} AS "reported",
 					LEAST(
 						$5::date,
 						(a."createdAt" AT TIME ZONE o."timeZone")::date,
@@ -618,9 +619,9 @@ export class BankTransactionSummaryService {
 				JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 				JOIN "accounts" o ON o."id" = $1
 				WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
-					AND a."currentBalanceAmount" IS NOT NULL AND ($7::uuid[] IS NULL OR a."id" = ANY($7::uuid[]))
+					AND a."currentBalanceAmount" IS NOT NULL AND ($6::uuid[] IS NULL OR a."id" = ANY($6::uuid[]))
 			), stretches AS (
-				SELECT * FROM jsonb_to_recordset($8::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric)
+				SELECT * FROM jsonb_to_recordset($7::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric)
 			), native AS (
 				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
 					stretch."through" IS NULL OR stretch."amount" IS NOT NULL AS "known",
@@ -659,7 +660,6 @@ export class BankTransactionSummaryService {
 				windows.map(({end}) => end),
 				baseCurrency,
 				asOf,
-				BANK_CONNECTION_PROVIDERS.FILE,
 				bankAccountIds ?? null,
 				JSON.stringify(stretches),
 			],
