@@ -490,7 +490,7 @@ test('a flat line and a day alone have ink, and a value carried on has a fainter
   const carried = 'Carried on after the last day with data';
   const chart = slider(line(page, carried));
   await chart.press('End');
-  await expect(chart).toHaveAttribute('aria-valuetext', /^31 Oct, €[\d,.]+, no data after 21 Oct$/);
+  await expect(chart).toHaveAttribute('aria-valuetext', '31 Oct, no data after 21 Oct');
   await atFirstDay(carried);
   expect(await strongestInk(chart, [0.4, 0.6], 8)).toBeGreaterThan(150);
   const faint = await strongestInk(chart, [0.7, 0.95], 8);
