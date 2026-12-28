@@ -3,7 +3,10 @@ import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
-import type {BankTransactionSearchParams} from '@/features/banking/types/bank-transaction';
+import type {
+  BankTransactionSearchParams,
+  OrganizeStep,
+} from '@/features/banking/types/bank-transaction';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {type Organizing, organizingIn, stepBefore, useOrganize} from '../../hooks/use-organize';
@@ -85,7 +88,7 @@ export function Organize({
   const {run} = visit;
   const organize = useOrganize(asked);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
-  const [said, setSaid] = useState<string | null>(null);
+  const [said, setSaid] = useState<{words: string; on: OrganizeStep} | null>(null);
   const left = useRef<Left | null>(null);
   const latest = useRef({run, open});
   useEffect(() => {
@@ -115,15 +118,18 @@ export function Organize({
         <OrganizeContext
           value={{
             foot,
-            said,
+            said: said?.on === shown.step ? said.words : null,
             isLive: () => latest.current.open && latest.current.run === run,
-            back: organize.back,
+            backToTargets: (words) => {
+              setSaid({words, on: 'merge-tag'});
+              organize.back();
+            },
             goTo: (to) => {
               setSaid(null);
               organize.goTo(to);
             },
             toTags: (words) => {
-              setSaid(words ?? null);
+              setSaid(words === undefined ? null : {words, on: 'tags'});
               organize.toTags();
             },
             leaveBy: (row) => {

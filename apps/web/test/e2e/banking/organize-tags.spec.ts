@@ -264,7 +264,7 @@ test('Merge tag follows both tags, and goes back to Merge into when the other on
   await expect(sheet.root).toContainText('Rome 2026 will be deleted.');
   await deleteElsewhere(page, italy);
   await refocus(page);
-  await expect(sheet.step('Merge into')).toBeVisible();
+  await expect(sheet.step('Merge into')).toContainText("Couldn't find this tag.");
   await expect(sheet.root.getByRole('option')).toHaveText(['Lisbon']);
 });
 
@@ -277,7 +277,7 @@ test('Merge tag opened for a tag that is gone offers the other tags to merge int
   await deleteElsewhere(page, italy);
   await page.goto(`/transactions?organize=merge-tag&tag=${rome.id}&into=${italy.id}`);
   const sheet = organizeSheet(page);
-  await expect(sheet.step('Merge into')).toBeVisible();
+  await expect(sheet.step('Merge into')).toContainText("Couldn't find this tag.");
   await expect(sheet.root.getByRole('option')).toHaveText(['Lisbon']);
 });
 

@@ -44,13 +44,14 @@ function Result({
 }
 
 export function ChooseMergeTarget({tag}: {tag: TagWithCount}) {
-  const {goTo, toTags} = useOrganizeForm();
+  const {goTo, toTags, said} = useOrganizeForm();
   const {options, answer} = useTagOptions();
   useWhenGone(tag.id, () => toTags(NOT_FOUND));
   return (
     <SearchList
       leadsOn
       label='Find tag'
+      line={said && <span role='status'>{said}</span>}
       items={options.filter(({value}) => value !== tag.id)}
       empty='No matching tag'
       answer={answer}
@@ -80,7 +81,7 @@ function Shared({
 }
 
 export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount}) {
-  const {back, isLive} = useOrganizeForm();
+  const {backToTargets, isLive} = useOrganizeForm();
   const {mergeTag, unconfirmed} = useMergeTag();
   const failure = useFormFailure(MERGE_FAILED, target.id, {isLive, textOf});
   const {send, isWriting, busy, waits} = useTagWrite({
@@ -90,7 +91,7 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
     said: `Merged ${tag.name} into ${target.name}`,
     mayBeDone: () => unconfirmed !== undefined,
   });
-  useWhenGone(target.id, back, {waits});
+  useWhenGone(target.id, () => backToTargets(NOT_FOUND), {waits});
   const hasTransactions = tag.transactionCount > 0;
   const both = useTransactionsWithBoth(hasTransactions ? [tag, target] : null);
   const count = mergedCount(tag, target, both.count);
