@@ -1,6 +1,7 @@
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
 import * as React from 'react';
 
+import {EdgeFades} from '@/components/core/edge-fades';
 import {cn} from '@/utils/cn';
 
 // Radix: ScrollArea hides the native scrollbar on every device and draws its own, which a touch screen can't drag.
@@ -18,6 +19,9 @@ type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive
   nested?: boolean;
 };
 
+const isPage = (viewport: ScrollAreaProps['viewportProps']) =>
+  viewport?.['data-page-scroller'] !== undefined;
+
 const NESTED_BAR =
   '[[data-scroll-outer]:has(>[data-orientation=vertical][data-state=visible])_&]:right-2.5!';
 
@@ -25,6 +29,7 @@ const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
   ScrollAreaProps
 >(({className, children, viewportProps, scrollbarProps, nested, ...props}, ref) => {
+  const view = React.useRef<HTMLDivElement>(null);
   if (COARSE_POINTER)
     return (
       <NativeScrollArea ref={ref} className={className} viewportProps={viewportProps} {...props}>
@@ -38,11 +43,13 @@ const ScrollArea = React.forwardRef<
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
+        ref={view}
         {...viewportProps}
         className={cn('h-full w-full rounded-[inherit]', viewportProps?.className)}
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
+      {!isPage(viewportProps) && <EdgeFades scroller={view} />}
       <ScrollBar
         {...scrollbarProps}
         className={cn(nested && NESTED_BAR, scrollbarProps?.className)}
@@ -68,10 +75,12 @@ const NativeScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
     },
     ref,
   ) => {
+    const view = React.useRef<HTMLDivElement>(null);
     const [horizontal, setHorizontal] = React.useState(false);
     return (
       <div ref={ref} dir={dir} className={cn('relative overflow-hidden', className)} {...props}>
         <div
+          ref={view}
           data-radix-scroll-area-viewport=''
           {...viewportProps}
           className={cn('h-full w-full rounded-[inherit]', viewportProps?.className)}
@@ -85,6 +94,7 @@ const NativeScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
             <div>{children}</div>
           </NativeScrollContext.Provider>
         </div>
+        {!isPage(viewportProps) && <EdgeFades scroller={view} />}
       </div>
     );
   },

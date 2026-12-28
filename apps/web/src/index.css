@@ -696,6 +696,7 @@
   --spacing-sheet-foot: min(var(--spacing) * 3, var(--spacing-edge));
   --spacing-focus-room: 0.75rem;
   --spacing-fade: 24px;
+  --spacing-fade-room: calc(var(--spacing-fade) + 4px);
   --spacing-past-fade: calc(var(--spacing-fade) + 4px - var(--spacing-focus-room));
   --spacing-bleed: min(
     0.75rem,
@@ -1002,6 +1003,7 @@
   --icon-stroke-current: 2;
   --icon-stroke-small: 2.1;
   --under-lid: 0px;
+  --surface: var(--color-paper);
   --focus-width: 2.5px;
   --press-scale: 0.97;
   --dock-small: 0.9;
@@ -1360,7 +1362,7 @@
   }
   &[data-fills-page] .list-room-view {
     padding-inline: var(--spacing-past-pinned);
-    scroll-padding-block: var(--spacing-focus-room);
+    scroll-padding-block: var(--spacing-fade-room);
   }
 }
 
@@ -1803,16 +1805,18 @@
   transform-origin: top;
   pointer-events: none;
   background-image: linear-gradient(
-    var(--color-paper),
-    var(--color-fade-near) 30%,
-    var(--color-fade-far) 64%,
+    var(--surface),
+    color-mix(in srgb, var(--surface) 74%, transparent) 30%,
+    color-mix(in srgb, var(--surface) 30%, transparent) 64%,
     transparent
   );
   &:not([data-on]) {
     visibility: hidden;
   }
-  @media (width >= 1000px) {
-    display: none;
+  &:not(.also-wide) {
+    @media (width >= 1000px) {
+      display: none;
+    }
   }
   @media (forced-colors: active) or (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
     z-index: 32 !important;
@@ -1821,7 +1825,85 @@
     background: none;
     scale: 1 !important;
   }
+  @media print {
+    display: none;
+  }
   @variant short {
+    display: none;
+  }
+}
+
+/* Safari: inherits Base UI's overflow lengths, so each scrolled pixel restyles every row. */
+@utility overflow-lengths-stay {
+  & > * {
+    --scroll-area-overflow-x-start: 0px;
+    --scroll-area-overflow-x-end: 0px;
+    --scroll-area-overflow-y-start: 0px;
+    --scroll-area-overflow-y-end: 0px;
+  }
+}
+
+@utility edge-fade {
+  --fade-near: color-mix(in srgb, var(--surface) 74%, transparent);
+  --fade-far: color-mix(in srgb, var(--surface) 30%, transparent);
+  position: absolute;
+  z-index: 19;
+  pointer-events: none;
+  background-image: linear-gradient(
+    var(--fade-to),
+    var(--surface),
+    var(--fade-near) 30%,
+    var(--fade-far) 64%,
+    transparent
+  );
+  &:not([data-on]) {
+    visibility: hidden;
+  }
+  &:is([data-edge-fade='top'], [data-edge-fade='bottom']) {
+    inset-inline: 0;
+    height: var(--spacing-fade);
+    scale: 1 var(--fade-part, 0);
+  }
+  &:is([data-edge-fade='left'], [data-edge-fade='right']) {
+    inset-block: 0;
+    width: var(--spacing-fade);
+    scale: var(--fade-part, 0) 1;
+  }
+  &[data-edge-fade='top'] {
+    --fade-to: to bottom;
+    top: var(--under-lid);
+    transform-origin: top;
+  }
+  &[data-edge-fade='bottom'] {
+    --fade-to: to top;
+    bottom: 0;
+    transform-origin: bottom;
+  }
+  &[data-edge-fade='left'] {
+    --fade-to: to right;
+    left: var(--pinned-column, 0px);
+    transform-origin: left;
+  }
+  &[data-edge-fade='right'] {
+    --fade-to: to left;
+    right: 0;
+    transform-origin: right;
+  }
+  @media (forced-colors: active) or (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+    scale: 1;
+    background: var(--color-rule);
+    &:is([data-edge-fade='top'], [data-edge-fade='bottom']) {
+      height: var(--spacing-hairline);
+    }
+    &:is([data-edge-fade='left'], [data-edge-fade='right']) {
+      width: var(--spacing-hairline);
+    }
+  }
+  @media (forced-colors: active) {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  @media print {
     display: none;
   }
 }

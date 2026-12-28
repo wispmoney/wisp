@@ -4,6 +4,8 @@ import {type ReactNode, useLayoutEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {EdgeFades} from './edge-fades';
+
 type TabsProps = {
   label: string;
   value: string;
@@ -82,11 +84,14 @@ export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
     area.scrollLeft += tab.left + tab.width / 2 - (room.left + room.width / 2);
   }, [value, items.length]);
   return (
-    <div
-      ref={strip}
-      className='scroll-px-edge [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge pointer-coarse:-my-1 pointer-coarse:py-1'
-    >
-      <TabRow scrolls {...props} />
+    <div className='relative max-wide:-mx-edge pointer-coarse:-my-1'>
+      <div
+        ref={strip}
+        className='scroll-px-fade-room [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:px-edge pointer-coarse:py-1'
+      >
+        <TabRow scrolls {...props} />
+      </div>
+      <EdgeFades scroller={strip} />
     </div>
   );
 }

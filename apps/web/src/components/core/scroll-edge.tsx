@@ -84,13 +84,17 @@ function draw(element: HTMLElement | null, {at, depth}: Edge, most: number) {
   element.style.scale = `1 ${depth / most}`;
 }
 
-export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null}) {
+type ScrollEdgeProps = {scrollerOf: () => HTMLElement | null; isAlsoWide?: boolean};
+
+export function ScrollEdge({scrollerOf, isAlsoWide = false}: ScrollEdgeProps) {
   const wide = useWide();
+  const isOff = wide && !isAlsoWide;
+  const look = isAlsoWide ? 'also-wide scroll-edge' : 'scroll-edge';
   const under = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
   const find = useEffectEvent(scrollerOf);
   useEffect(() => {
-    const scroller = wide ? null : find();
+    const scroller = isOff ? null : find();
     if (!scroller) return;
     const isDrawn = () => Boolean(under.current?.offsetParent);
     const most = fadeDepth();
@@ -139,11 +143,11 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
       document.removeEventListener('keydown', keepPressed, {capture: true});
       scroller.removeEventListener('keyup', clearFocusOfFade);
     };
-  }, [wide]);
+  }, [isOff]);
   return (
     <>
-      <div ref={under} aria-hidden data-scroll-edge='under' className='scroll-edge z-5' />
-      <div ref={over} aria-hidden data-scroll-edge='over' className='scroll-edge z-15' />
+      <div ref={under} aria-hidden data-scroll-edge='under' className={`${look} z-5`} />
+      <div ref={over} aria-hidden data-scroll-edge='over' className={`${look} z-15`} />
     </>
   );
 }
