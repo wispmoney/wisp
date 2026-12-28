@@ -3,6 +3,7 @@ import {ArrowLeftRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {LogoMark, Mark, type MarkSize} from '@/components/core/mark';
+import {realText} from '@/utils/account-numbers';
 import {writeStorage} from '@/utils/storage';
 
 import {categoryMark} from '../utils/bank-transaction-category-meta';
@@ -78,15 +79,10 @@ export function SeriesMark({
   );
 }
 
-export function MerchantMark({
-  merchant: {name, logoUrl, mainCategory},
-  size = 'row',
-}: {
-  merchant: Merchant;
-  size?: MarkSize;
-}) {
+export function MerchantMark({merchant, size = 'row'}: {merchant: Merchant; size?: MarkSize}) {
+  const {logoUrl, mainCategory} = merchant;
   const {icon: Icon, tone} = categoryMark(toBankTransactionCategory(mainCategory));
-  const letter = markLetter(name);
+  const letter = markLetter(realText(merchant.name));
   return (
     <LogoOr logoUrl={logoUrl} size={size}>
       <Mark

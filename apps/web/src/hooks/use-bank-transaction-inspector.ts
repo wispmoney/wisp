@@ -1,5 +1,5 @@
 import {hashKey} from '@tanstack/react-query';
-import {type HistoryState, useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
+import {useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
 import {useEffect, useRef} from 'react';
 
 import {canTakeFocusBack} from '@/utils/is-shown';
@@ -17,12 +17,6 @@ declare module '@tanstack/react-router' {
 export const OPENED_BY_ADDRESS = 0;
 
 type Shown = {index: number; view: string};
-
-export const besideList = (transactionId: string) => ({
-  search: <Search extends object>(prev: Search) => ({...prev, transactionId}),
-  state: (prev: HistoryState) => ({transactionOpenedAt: prev.transactionOpenedAt}),
-  resetScroll: false,
-});
 
 const ROWS = 'main [data-testid^="bank-transaction-row-"]';
 

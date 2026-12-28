@@ -4,6 +4,7 @@ import {ReportTable} from '@/components/charts/report-table';
 import {Layer} from '@/components/core/layer';
 import {longDayLabel} from '@/utils/day-labels';
 import {longestOf} from '@/utils/figure-text';
+import {withSign} from '@/utils/format-currency';
 import {centsMoney} from '@/utils/money';
 
 import {type ReadingDay, changesOf} from '../utils/reading-days';
@@ -60,7 +61,7 @@ function DayTable({
   const money = (cents: number) => centsMoney(cents, currency);
   const changes = changesOf(days);
   const changeCell = (cents: number | undefined) =>
-    cents === undefined ? null : {text: `${cents > 0 ? '+' : ''}${money(cents)}`};
+    cents === undefined ? null : {text: withSign(cents > 0 ? '+' : '', money(cents))};
   const longest = longestOf(
     days.flatMap(({date, through, compared, only}) => [
       ...[through, compared, only].map((cents) => ({text: money(cents ?? 0)})),
