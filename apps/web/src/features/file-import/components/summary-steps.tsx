@@ -67,7 +67,7 @@ export function SummaryStep({
           <>
             <Button onClick={onClose}>{doneWords(originName)}</Button>
             <Button variant='text' onClick={() => onStep({kind: 'remove', summary})}>
-              Remove import
+              Delete import
             </Button>
           </>
         )
@@ -103,18 +103,18 @@ export function RemoveStep({
 
   return (
     <ImportFrame
-      title='Remove this import?'
+      title='Delete this import?'
       description={describe(summary)}
       body={
         accounts.length > 0 && (
           <>
-            <ul aria-label='Removed too' className='divide-y divide-rule'>
+            <ul aria-label='Deleted too' className='divide-y divide-rule'>
               {accounts.map(({id, name}) => (
                 <li key={id}>
                   <RowLine
                     look='wrapped'
                     title={name}
-                    value={<span className='text-detail text-ink-soft'>Removed too</span>}
+                    value={<span className='text-detail text-ink-soft'>Deleted too</span>}
                   />
                 </li>
               ))}
@@ -127,11 +127,11 @@ export function RemoveStep({
           <Button
             variant='negative'
             busy={isPending}
-            busyLabel='Removing…'
+            busyLabel='Deleting…'
             failed={failure.failed}
             onClick={() => void confirm()}
           >
-            Remove import
+            Delete import
           </Button>
           <div className='w-full text-center text-detail text-balance text-ink-quiet'>
             <FailingLine failure={failure.inPlace}>

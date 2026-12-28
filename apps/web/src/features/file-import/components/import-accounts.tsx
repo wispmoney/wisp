@@ -35,7 +35,7 @@ export function ImportAccounts({
           !nameEndsWithCurrency(name, account.currency) && account.currency,
           match && (bank ?? UNKNOWN_BANK),
         ]);
-        const leading = <BankMark round name={bank} artwork={artwork(bank)} />;
+        const leading = <BankMark name={bank} artwork={artwork(bank)} />;
         return (
           <li key={account.id}>
             {match ? (

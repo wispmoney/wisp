@@ -361,8 +361,8 @@ test.describe('Add data', () => {
       await expect(root.getByText(LONG_ACCOUNT).first()).toBeVisible();
       await expectWhole(page);
       await back.click();
-      await root.getByRole('button', {name: 'Remove import'}).click();
-      await expect(root.getByRole('heading', {level: 1})).toContainText('Remove');
+      await root.getByRole('button', {name: 'Delete import'}).click();
+      await expect(root.getByRole('heading', {level: 1})).toContainText('Delete');
       await expectWhole(page);
     });
 
