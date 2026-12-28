@@ -284,7 +284,12 @@ test('an out-of-date account counts without holding the reading back, a new acco
   await expect(spentSummary(page)).toContainText('€1,020.40');
 });
 
-for (const width of [390, 1280])
+const LATE = '2 accounts have no data after 2 Oct';
+
+for (const {width, presses} of [
+  {width: 390, presses: [LATE, 'Leave them out']},
+  {width: 1280, presses: ['Leave them out']},
+])
   test(`at ${width}px several late accounts and several old ones get one line each, and leaving the late ones out moves nothing`, async ({
     page,
     bankData,
@@ -308,7 +313,6 @@ for (const width of [390, 1280])
     const isPhone = width === 390;
     const dialog = (name: string) => page.getByRole('dialog', {name});
     const titled = (name: string) => page.getByRole('button', {name});
-    const LATE = '2 accounts have no data after 2 Oct';
     const OLD = '2 accounts have no recent data';
     const EFFECT = 'Their transactions still count.';
     await expect(titled(LATE)).toBeVisible();
@@ -328,8 +332,7 @@ for (const width of [390, 1280])
     await expect(isPhone ? dialog(OLD) : spending).toContainText(EFFECT);
     await page.keyboard.press('Escape');
 
-    for (const name of isPhone ? [LATE, 'Leave them out'] : ['Leave them out'])
-      await titled(name).click();
+    for (const name of presses) await titled(name).click();
     await expect(scopeBand).toHaveText(/^3 accounts chosen\s*Show all accounts$/);
     await expect(showAll).toBeFocused();
     const heights = await boxOf(chart);
@@ -342,7 +345,7 @@ for (const width of [390, 1280])
     ]);
     await page.keyboard.press('Escape');
     await page.goBack();
-    await expect(titled(isPhone ? LATE : 'Leave them out')).toBeFocused();
+    await expect(titled(presses[0])).toBeFocused();
   });
 
 test('several accounts that joined later get one line on Home and in a category, which opens the list of their first days', async ({
