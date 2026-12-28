@@ -1,0 +1,78 @@
+import {afterEach, expect, test} from 'vitest';
+
+import {accountName, realAccountName} from '../../src/features/banking/utils/bank-account-name';
+import {resolveBankTransactionDisplayTitle} from '../../src/features/banking/utils/formatters';
+import {withoutAccountNumbers, withoutIbans} from '../../src/utils/account-numbers';
+import {hideAmounts} from './amounts-switch';
+
+afterEach(() => hideAmounts(false));
+
+const NAMES = [
+  ['NL91ABNA0417164300', '••4300'],
+  ['NL91 ABNA 0417 1643 00', '••4300'],
+  ['nl91abna0417164300', '••4300'],
+  ['NL91\u00a0ABNA\u00a00417\u00a01643\u00a000', '••4300'],
+  ['NL91\u2009ABNA\u20090417\u20091643\u200900', '••4300'],
+  ['NL91\u202fABNA\u202f0417\u202f1643\u202f00', '••4300'],
+  ['NL91-ABNA-0417-1643-00', '••4300'],
+  ['NL91  ABNA  0417  1643  00', '••4300'],
+  ['NL91 ABNA 0417\r\n  1643 00', '••4300'],
+  ['NL91 - ABNA - 0417 - 1643 - 00', '••4300'],
+  ['0417  164  300', '••4300'],
+  ['NL91.ABNA.0417.1643.00', '••4300'],
+  ['0417\u00a0164\u2009300', '••4300'],
+  ['Rekening: NL91ABNA0417164300', 'Rekening: ••4300'],
+  ['NL91 ABNA 0417 1643 00 Savings', '••4300 Savings'],
+  ['GB29 NWBK 6016 1331 9268 19 and DE89370400440532013000', '••6819 and ••3000'],
+  ['FR1420041010050500013M02606', '••2606'],
+  ['1234567', '••4567'],
+  ['0417164300', '••4300'],
+  ['Current 04.17.16.43.00', 'Current ••4300'],
+  ['12-34-56 12345678', '••5678'],
+  ['Holiday 2026 0417164300', 'Holiday ••4300'],
+];
+
+const ORDINARY = [
+  'Savings 2024-2025',
+  'Savings 2024 2025 2026',
+  'Holiday 01.01.2027',
+  'Holiday 1-1-2027',
+  'Trip 2027-01-31',
+  'From 01.01.2027  -  31.01.2027',
+  'From 01.01.2027 - 31.01.2027',
+  'House 123456',
+  'Credit card ••4242',
+  'NL** **** **** 1180',
+  'Current account · EUR',
+];
+
+test('an account number in a name gives way to its last four while amounts are hidden', () => {
+  hideAmounts(true);
+  for (const [name, shown] of NAMES) expect(withoutAccountNumbers(name)).toBe(shown);
+  for (const name of ORDINARY) expect(withoutAccountNumbers(name)).toBe(name);
+  hideAmounts(false);
+  for (const [name] of NAMES) expect(withoutAccountNumbers(name)).toBe(name);
+});
+
+test("the bank's own text loses only a valid IBAN", () => {
+  hideAmounts(true);
+  expect(withoutIbans('To NL91ABNA0417164300 ref 1234567890')).toBe('To ••4300 ref 1234567890');
+  expect(withoutIbans('To NL91\u00a0ABNA\u00a00417\u00a01643\u00a000')).toBe('To ••4300');
+  expect(withoutIbans('To NL92ABNA0417164300')).toBe('To NL92ABNA0417164300');
+  expect(
+    resolveBankTransactionDisplayTitle({description: 'SEPA NL91ABNA0417164300 Example Shop'}),
+  ).toBe('SEPA ••4300 Example Shop');
+});
+
+test('a text of 10,000 characters that looks like account numbers loses the real one', () => {
+  hideAmounts(true);
+  const text = 'NL00 '.repeat(2000);
+  expect(withoutAccountNumbers(`${text}NL91ABNA0417164300`)).toMatch(/ ••4300$/);
+});
+
+test('the name to edit or send is the real one, also while the shown one is masked', () => {
+  const account = {alias: '0417164300', details: null, name: null, cashAccountType: null};
+  hideAmounts(true);
+  expect(accountName(account)).toBe('••4300');
+  expect(realAccountName(account)).toBe('0417164300');
+});

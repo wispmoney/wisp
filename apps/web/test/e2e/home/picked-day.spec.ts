@@ -506,7 +506,7 @@ for (const width of [390, 1440])
     await expect(home(page).latest).toHaveAccessibleName('Latest transactions');
     await expectLoaded(page.getByRole('main'));
     const steady = () =>
-      Promise.all([balance, section('Coming up')].map((part) => part.textContent()));
+      Promise.all([balance, section('Upcoming')].map((part) => part.textContent()));
     const before = await steady();
     const more = section('By category').getByRole('link', {name: / more/});
     for (const {choose, spent, range, address, title} of [

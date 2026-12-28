@@ -14,6 +14,7 @@ import {ROWS_AT_ONCE, keptGrownList, useGrownList} from '@/hooks/use-grown-list'
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLeavePage} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
+import {withoutIbans} from '@/utils/account-numbers';
 import {wasToasted} from '@/utils/api';
 import {countLabel} from '@/utils/count-label';
 import {formatMoney, toCents} from '@/utils/money';
@@ -32,7 +33,7 @@ const NAME = 'Top merchants';
 
 const allLabel = (count: number) => `All ${count.toLocaleString()} merchants`;
 
-const FAILED = "Couldn't load them. Try again";
+const FAILED = "Couldn't load more. Try again";
 
 const LineRoom = ({children}: {children: ReactNode}) => (
   <HoldRoom
@@ -184,20 +185,23 @@ export function CategoryMerchants({
       );
     if (merchants.length === 0)
       return (
-        <BreakdownText>No merchants {mayHaveUncounted && 'counted '}in this period.</BreakdownText>
+        <BreakdownText>
+          No merchants {mayHaveUncounted && 'count in totals '}in this period.
+        </BreakdownText>
       );
     return (
       <>
         <ReportRows
           items={merchants}
-          rowOf={({id, name, count, spent, ...merchant}) => {
+          rowOf={(merchant) => {
+            const {id, count, spent} = merchant;
             const link = {to: '.', search: {...search, merchant: id}} as const;
             return {
               key: id,
-              label: name,
+              label: withoutIbans(merchant.name),
               detail: countLabel(count, 'transaction'),
               amount: formatMoney(Number(spent), answer.baseCurrency),
-              mark: <MerchantMark merchant={{name, ...merchant}} />,
+              mark: <MerchantMark merchant={merchant} />,
               link,
               isOpen: search.merchant === id,
               onOpen: () =>

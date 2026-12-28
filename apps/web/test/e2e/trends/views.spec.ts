@@ -258,7 +258,7 @@ test('data that stops inside an ended period says so, and dates the balance', as
   );
 });
 
-test('the balance is compared with the end of the period before or a year before, and an account opens from its row', async ({
+test('the balance is compared with the end of the previous period or the same period last year, and an account opens from its row', async ({
   page,
   bankData,
 }) => {
@@ -269,7 +269,7 @@ test('the balance is compared with the end of the period before or a year before
     '€18,500.00',
     /^€500\.00 less than on 28 Feb 28 Feb €19,000\.00\s*$/,
   ]);
-  await pickComparison(page, 'A year before');
+  await pickComparison(page, 'Same period last year');
   await expect(balance.delta).toHaveText(
     '€14,500.00 more than on 31 Mar 2025 31 Mar 2025 €4,000.00',
   );
@@ -546,7 +546,7 @@ test('days between two statements have no balance and break the line, balances o
 
 for (const {view, choice, against, before} of [
   {view: 'income', choice: 'Same month last year', against: 'March 2025', before: 'as usual'},
-  {view: 'balance', choice: 'A year before', against: '31 Mar 2025', before: 'less than'},
+  {view: 'balance', choice: 'Same period last year', against: '31 Mar 2025', before: 'less than'},
 ] as const)
   test(`offline, ${view} says it cannot be compared with a period that is not saved, compares once online, and the menu keeps the focus`, async ({
     page,

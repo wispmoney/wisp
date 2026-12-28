@@ -22,7 +22,7 @@ export function iosVersion(browser: BrowserIdentity = navigator): number | null 
 }
 
 // Chrome: beforeinstallprompt's `prompt` opens its install dialog, once per event.
-export type InstallPromptEvent = Event & {
+type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{outcome: 'accepted' | 'dismissed'}>;
 };

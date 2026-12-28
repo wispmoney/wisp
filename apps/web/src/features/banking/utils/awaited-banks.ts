@@ -1,6 +1,7 @@
 import type {DataCoverageAccount, ReportScope} from '@wisp/contracts';
 
 import type {FittingTexts} from '@/components/core/fitting-text';
+import {countLabel} from '@/utils/count-label';
 
 import type {MonthItem} from './recurring-month';
 
@@ -37,10 +38,11 @@ const LEAST_OF_NAME = 4;
 export function noDataYet(banks: readonly string[]): FittingTexts {
   const from = (whom: string) => `${NO_DATA_YET} from ${whom}`;
   const short = {text: NO_DATA_YET};
-  const counted = {text: from(`${banks.length} banks`)};
+  const counted = {text: from(countLabel(banks.length, 'bank'))};
   if (banks.length > 2) return [counted, short];
   if (banks.length === 2) return [{text: from(banks.join(' and '))}, counted, short];
   const [bank] = banks;
+  if (!bank) return [short];
   const isLong = bank.length > LEAST_OF_NAME;
   return [
     {text: from(bank), ...(isLong && {cutAt: `${from(bank.slice(0, LEAST_OF_NAME))}…`})},

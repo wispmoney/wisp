@@ -7,7 +7,9 @@ import {ChoiceRows} from '@/components/core/choice-rows';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {StepHint} from '@/components/core/step-page';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
 
 import {
   type DuplicateAnswer,
@@ -18,7 +20,6 @@ import {
   matchDate,
   matchName,
 } from '../utils/duplicate-answers';
-import {formatCount} from '../utils/import-format';
 import {ImportFrame} from './import-frame';
 
 function matchesTitle({candidates, importedTransactionId}: BankImportDoubtfulRow) {
@@ -82,6 +83,7 @@ export function DuplicateQuestion({
   const only = candidates.length === 1 ? candidates[0] : undefined;
   const isInWisp = row.importedTransactionId !== null;
   const name = fileRowName(fileRow);
+  const otherParty = withoutIbans(fileRow.counterpartyName ?? '');
   const date = fileRowDate(fileRow);
   const [choice, setChoice] = useState<{rowId: string; matchId: string}>();
   const chosen = choice?.rowId === row.id ? choice.matchId : answer?.transactionId;
@@ -96,7 +98,7 @@ export function DuplicateQuestion({
   );
   return (
     <ImportFrame
-      title='Is this the same payment?'
+      title='Is this the same transaction?'
       side={
         <div className='border-y border-rule py-4.5 font-text'>
           <h2 className='text-detail text-ink-quiet'>
@@ -106,10 +108,7 @@ export function DuplicateQuestion({
             <Payment
               name={name}
               amount={amountOf(fileRow)}
-              details={[
-                formatBankTransactionCompactDate(date),
-                fileRow.counterpartyName !== name && fileRow.counterpartyName,
-              ]}
+              details={[formatBankTransactionCompactDate(date), otherParty !== name && otherParty]}
             />
           </div>
         </div>
@@ -148,7 +147,7 @@ export function DuplicateQuestion({
           )}
           {candidates.length > 1 && (
             <ChoiceRows
-              label={`Which payment is ${name}?`}
+              label={`Which transaction is ${name}?`}
               value={picked}
               onValueChange={(matchId) => setChoice({rowId: row.id, matchId})}
               rows={candidates.map((candidate) => {
@@ -193,7 +192,7 @@ export function DuplicateQuestion({
                 disabled={picked === null}
                 onClick={() => onAnswer({decision: 'duplicate', transactionId: picked!})}
               >
-                Yes, same payment
+                Yes, the same
               </Button>
             )}
             {separate}

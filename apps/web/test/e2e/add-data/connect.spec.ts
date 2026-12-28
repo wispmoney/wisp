@@ -106,9 +106,7 @@ test.describe('Connect a bank from Add data', () => {
 
     const addData = await backFromBank(page, 'cancelled');
     await expect(addData.heading("You didn't finish at Example Bank")).toBeFocused();
-    const said = addData.root.getByText(
-      "You left Example Bank's website before approving access. Nothing was connected.",
-    );
+    const said = addData.root.getByText('You left before approving access. Nothing was connected.');
     await expect(said).toBeVisible();
 
     await errorReply(page, `${API_URL}/bank-connections/authorize`, {
@@ -128,9 +126,7 @@ test.describe('Connect a bank from Add data', () => {
     await expect(addData.root).toContainText(
       "Couldn't finish the connection. Nothing was connected.",
     );
-    await expect(
-      addData.root.getByRole('button', {name: 'Import a statement instead'}),
-    ).toBeVisible();
+    await expect(addData.root.getByRole('button', {name: 'Add a statement instead'})).toBeVisible();
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
   });
 
@@ -290,7 +286,7 @@ test.describe('Connect a bank from Add data', () => {
     const release = await holdRequests(page, `${API_URL}/bank-imports`);
     const {root, heading} = addDataPage(page);
     const retry = root.getByRole('button', {name: 'Try again'});
-    const importInstead = root.getByRole('button', {name: 'Import a statement instead'});
+    const importInstead = root.getByRole('button', {name: 'Add a statement instead'});
     let before!: Awaited<ReturnType<typeof boxOf>>;
     try {
       await page.goto(

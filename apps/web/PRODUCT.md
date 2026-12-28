@@ -61,7 +61,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Quick search.** From 1000 px, not in Add data. Its text is never stored.
 
-**Settings.** Includes read-only, revocable access for AI tools, which expires unless people choose otherwise. It has no clean-up controls.
+**Settings.** Includes hiding amounts per device, and read-only, revocable AI access, which expires unless chosen otherwise. No clean-up controls.
 
 ## Rules for figures
 

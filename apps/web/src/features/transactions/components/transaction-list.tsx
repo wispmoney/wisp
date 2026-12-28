@@ -6,7 +6,7 @@ import {GroupHeading} from '@/components/core/group-heading';
 import {type ListedTransaction, useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {cn} from '@/utils/cn';
-import {signedAmount} from '@/utils/format-currency';
+import {netAmount} from '@/utils/format-currency';
 
 import {dayName, dayTitle} from '../utils/lines';
 import {DatedRoom} from './dated-room';
@@ -92,7 +92,7 @@ export function TransactionList({
                 totals.count > 1 && (
                   <span data-testid='ledger-day-total'>
                     <span className='sr-only'>Day total </span>
-                    {signedAmount(Number(totals.net), totals.currency)}
+                    {netAmount(Number(totals.net), totals.currency)}
                   </span>
                 )
               }

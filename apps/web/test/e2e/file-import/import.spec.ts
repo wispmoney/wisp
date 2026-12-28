@@ -438,7 +438,7 @@ test.describe('importing statement files', () => {
     });
     expect(drawn).toEqual({frame: '1px', linesBeside: []});
 
-    await gaps.getByRole('button', {name: 'Import a statement'}).click();
+    await gaps.getByRole('button', {name: 'Add a statement'}).click();
     await expect(gaps).toBeHidden();
     await expect(files.fileInput).toBeAttached();
   });

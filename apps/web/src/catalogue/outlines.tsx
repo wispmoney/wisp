@@ -45,7 +45,7 @@ export function Outlines() {
                   title='No data yet'
                   after={<Button width='content'>Add a statement</Button>}
                 >
-                  Add a statement file from your bank.
+                  Add a statement from your bank.
                 </BandMessage>
               </LoneMessage>
             </div>
@@ -67,7 +67,7 @@ export function Outlines() {
           <WaitingPage name='Example'>
             <div data-sample='outline-totals' data-sweeps className='flex flex-col gap-8'>
               <WaitingMessage title='Recalculating totals in EUR'>
-                Converting amounts, which can take a minute.
+                Converting amounts. This can take a minute.
               </WaitingMessage>
               <h3 className='font-display text-heading text-ink'>Spending</h3>
               <TotalBone />

@@ -142,7 +142,7 @@ async function expectResultThenFilledHome(
   await expect(root.getByText('3 transactions', {exact: true})).toBeVisible();
   await expect(root.getByRole('form', {name: 'Balance today'})).toBeVisible();
   await expect(
-    root.getByRole('switch', {name: 'Remind me every month to add the next file'}),
+    root.getByRole('switch', {name: 'Remind me every month to add the next statement'}),
   ).toBeVisible();
   await expect(root.getByRole('button', {name: 'Delete import'})).toBeVisible();
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
@@ -347,7 +347,7 @@ test.describe('First run', () => {
     await expect(page.getByText(dropHint)).toHaveCount(0);
     await addData.click();
     await expect(
-      addDataPage(page).root.getByRole('button', {name: /^Import statements/}),
+      addDataPage(page).root.getByRole('button', {name: /^Add a statement/}),
     ).toBeVisible();
   });
 
@@ -553,7 +553,7 @@ test.describe('First run on an iPhone', () => {
     await expect(needRows(page)).toHaveText([
       /^1 uncategorized transaction/,
       /^Set an import reminder/,
-      /^Add Wisp to your Home Screen/,
+      /^Add Wisp to your home screen/,
     ]);
     await expect(importedLine(page)).toHaveCount(0);
   });
@@ -587,7 +587,7 @@ test.describe('First run without bank sync', () => {
 
     await page.goto('/settings/notifications');
     await expect(page.getByRole('region', {name: 'Emails'})).toContainText(
-      'After you import a statement, you can turn on a reminder for its account here.',
+      'After you add a statement, you can turn on a reminder for its account here.',
     );
     await expectNoHorizontalOverflow(page);
   });
@@ -610,8 +610,8 @@ test.describe('First run without bank sync', () => {
       await connect.click();
       const {root, noBankSync} = addDataPage(page);
       await expect(noBankSync).toBeFocused();
-      await expect(root).toContainText('You can import statement files until then.');
-      await expect(root.getByRole('button', {name: 'Import a statement file'})).toBeVisible();
+      await expect(root).toContainText('You can add statements until then.');
+      await expect(root.getByRole('button', {name: 'Add a statement'})).toBeVisible();
       await page.goBack();
       await expect(connect).toBeFocused();
       expect(bankLists).toEqual([]);
@@ -629,13 +629,13 @@ test.describe('First run without bank sync', () => {
     await expect(connect).toBeVisible();
   });
 
-  test('Import a statement file on that message goes on to its result, also with a file that already waits, and ends on the page Add data was opened from', async ({
+  test('Add a statement on that message goes on to its result, also with a file that already waits, and ends on the page Add data was opened from', async ({
     page,
   }) => {
     await page.goto('/accounts');
     const connect = page.getByRole('main').getByRole('button', {name: 'Connect a bank'});
     await connect.click();
-    const importFile = page.getByRole('button', {name: 'Import a statement file'});
+    const importFile = page.getByRole('button', {name: 'Add a statement'});
     await importFile.click();
     const sheet = addDataPage(page).root;
     await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
@@ -672,7 +672,7 @@ test.describe('First run without bank sync', () => {
     await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
     const {root, noBankSync} = addDataPage(page);
     await expect(noBankSync).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Import a statement file'})).toHaveCount(0);
-    await expect(root.getByText('You can import statement files until then.')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Add a statement'})).toHaveCount(0);
+    await expect(root.getByText('You can add statements until then.')).toHaveCount(0);
   });
 });

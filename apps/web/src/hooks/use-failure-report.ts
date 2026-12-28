@@ -1,7 +1,9 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
+import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {isReportedElsewhere, reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
+import {useAmountsHidden} from '@/utils/hidden-amounts';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 const SHOWN = {};
@@ -15,7 +17,9 @@ export function useFailureReport(
 ) {
   const [message, ...others] = typeof messages === 'string' ? [messages] : messages;
   const openingRef = useRef<object | null>(null);
-  const [text, setText] = useState<string>();
+  const [said, setSaid] = useState<string>();
+  useAmountsHidden();
+  const text = said && withoutAccountNumbers(said);
   useEffect(
     () => () => {
       openingRef.current = null;
@@ -23,11 +27,11 @@ export function useFailureReport(
     [],
   );
 
-  const giveWay = useCallback(() => setText(undefined), []);
+  const giveWay = useCallback(() => setSaid(undefined), []);
 
   const trackOpen = useCallback((open: boolean) => {
     openingRef.current = open ? {} : null;
-    if (open) setText(undefined);
+    if (open) setSaid(undefined);
   }, []);
 
   const trackShown = useCallback((shown: boolean) => {
@@ -37,12 +41,12 @@ export function useFailureReport(
   const attempt = useCallback(
     (expected: string = message) => {
       const opening = openingRef.current;
-      setText(undefined);
-      return (error: unknown, {said = expected, away = toastText}: Known = {}) => {
+      setSaid(undefined);
+      return (error: unknown, {said: words = expected, away = toastText}: Known = {}) => {
         if (wasToasted(error)) return;
-        if (opening && openingRef.current === opening) setText(saveFailureText(error, said));
+        if (opening && openingRef.current === opening) setSaid(saveFailureText(error, words));
         else if (!reportedAsOfflineOrRateLimit(error))
-          notice.failure(away?.title ?? said, {id: toastId, description: away?.description});
+          notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
       };
     },
     [message, toastId, toastText],

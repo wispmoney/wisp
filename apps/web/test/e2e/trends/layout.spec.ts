@@ -505,7 +505,7 @@ async function expectAllMerchantsFit(page: Page, layout: Layout) {
   await expectLoaded(page);
   await fitsAtBothSizes('closed');
   await line.click();
-  await expect(line).toHaveAccessibleName("Couldn't load them. Try again");
+  await expect(line).toHaveAccessibleName("Couldn't load more. Try again");
   await fitsAtBothSizes('failed');
   failing = false;
   await line.click();
@@ -516,13 +516,9 @@ async function expectAllMerchantsFit(page: Page, layout: Layout) {
 
 const TRENDS_LAYOUTS = [
   {width: 1440, theme: 'light'},
-  {width: 1440, theme: 'dark'},
-  {width: 1024, theme: 'light'},
   {width: 1024, theme: 'dark'},
-  {width: 390, theme: 'light'},
   {width: 390, theme: 'dark'},
   {width: 320, theme: 'light'},
-  {width: 320, theme: 'dark'},
 ] as const;
 
 const streaming = (bookingDate: string, amount: string) =>

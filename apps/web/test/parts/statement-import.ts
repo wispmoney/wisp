@@ -41,7 +41,7 @@ export function statementImport(page: Page) {
       .getByRole('listitem')
       .filter({has: page.getByRole('textbox', {name: /^Account name/})}),
     balance: sheet.getByRole('form', {name: 'Balance today'}),
-    reminder: sheet.getByRole('switch', {name: 'Remind me every month to add the next file'}),
+    reminder: sheet.getByRole('switch', {name: 'Remind me every month to add the next statement'}),
     wentTo: sheet.getByRole('list', {name: 'Went to'}).getByRole('listitem'),
     neverSent: (list: 'Rows not added' | 'Removed transactions') => {
       const rows = sheet.getByRole('list', {name: list});

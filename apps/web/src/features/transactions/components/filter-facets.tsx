@@ -42,6 +42,7 @@ import {useReportingCurrency} from '@/features/reporting-currency/api/use-report
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
+import {withoutIbans} from '@/utils/account-numbers';
 import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {currencySign} from '@/utils/format-currency';
@@ -122,7 +123,7 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     : [...(chosenMissing && chosen.merchant ? [chosen.merchant] : []), ...listed];
   const items = shown.map((merchant) => ({
     value: merchant.id,
-    label: merchant.name,
+    label: withoutIbans(merchant.name),
     mark: <MerchantMark merchant={merchant} size='choice' />,
   }));
   const failure = useHeldFailure(waitsForChosen ? {...chosen, data: chosen.merchant} : merchants, {
@@ -267,7 +268,7 @@ export function AccountPane({filters, onChange}: PaneProps) {
           items={accounts.map((account) => ({
             value: account.id,
             label: account.name,
-            keywords: account.bankName ?? undefined,
+            keywords: [account.realName, account.bankName].filter(Boolean).join(' '),
             mark: markOf(account),
           }))}
           empty='No matching account'
