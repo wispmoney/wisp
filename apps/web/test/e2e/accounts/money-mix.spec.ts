@@ -311,6 +311,30 @@ test('an account opened from the shares and closed in a narrower window has its 
   await expect(row).toBeInViewport();
 });
 
+test('an account opened from far down the shares and closed again has its row in view there', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 600});
+  const {mix, mixRows, panel, closePanel} = await openAccounts(
+    page,
+    bankData,
+    Array.from({length: 20}, (_, index) => ({...current, alias: `Example ${index}`})),
+  );
+  await expect(mixRows).toHaveCount(20);
+  const row = mixRows.last();
+  const {x, y, width} = await boxOf(mix);
+  await page.mouse.move(x + width / 2, y + 200);
+  await page.mouse.wheel(0, 5000);
+  await expect(row).toBeInViewport({ratio: 1});
+  await row.click();
+  await expect(panel).toBeVisible();
+  await closePanel.click();
+  await expect(panel).toBeHidden();
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport({ratio: 1});
+});
+
 const LONG = 'Gezamenlijke huishoudrekening voor vaste lasten, boodschappen en vakanties';
 const UNBROKEN = 'NL91ABNA0417164300NL91ABNA0417164300GB82WEST12345698765432';
 

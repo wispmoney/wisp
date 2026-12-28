@@ -40,7 +40,7 @@ export function useOpenedAccount({accountId, range, day}: View) {
     const inMix = isFromMix ? buttonOf(mixRow(id)) : null;
     const row = inMix ?? rowOrNearest(accountRow(id));
     row?.focus({preventScroll: true});
-    if (row && !isPartlyInView(row)) row.scrollIntoView({block: 'nearest'});
+    if (row && (inMix || !isPartlyInView(row))) row.scrollIntoView({block: 'nearest'});
   }, [router, rowOrNearest, buttonOf]);
 
   useEffect(() => {

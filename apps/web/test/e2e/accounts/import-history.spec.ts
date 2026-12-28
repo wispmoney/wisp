@@ -142,35 +142,46 @@ for (const {when, prepare} of [
     await expect(importHistory).toHaveCount(0);
   });
 
-test('on a phone, an import history that is known late comes under the shares and moves nothing', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 390, height: 900});
-  await mockBankRefresh(page);
-  await bankData({
-    accounts: [
-      {name: 'Example Current', balance: '600.00'},
-      {name: 'Example Savings', balance: '1300.00'},
-    ],
+for (const {before, isRemembered} of [
+  {before: 'on a first visit', isRemembered: false},
+  {before: 'after a visit without imports', isRemembered: true},
+])
+  test(`on a phone, an import history that is known late ${before} comes under the shares and moves nothing`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 900});
+    await mockBankRefresh(page);
+    await bankData({
+      accounts: [
+        {name: 'Example Current', balance: '600.00'},
+        {name: 'Example Savings', balance: '1300.00'},
+      ],
+    });
+    const {importHistory, mix, mixRows} = accountsPage(page);
+    if (isRemembered) {
+      await page.goto('/accounts');
+      await expect(mixRows).toHaveCount(2);
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+        .toContain('"bank-imports"');
+    }
+    await importStatements(page.request, [
+      statementFile(
+        'statement.xml',
+        camt053({entries: [{amount: '-23.40', day: '2026-10-01', info: 'Example Grocer'}]}),
+      ),
+    ]);
+    const release = await holdRequests(page, `${API_URL}/bank-imports`);
+    try {
+      await page.goto('/accounts');
+      await expect(mixRows).toHaveCount(3);
+      const before = await boxOf(mix);
+      release();
+      await expect(importHistory).toBeVisible();
+      expect(await boxOf(mix)).toEqual(before);
+      expect((await boxOf(importHistory)).y).toBeGreaterThanOrEqual(before.y + before.height);
+    } finally {
+      release();
+    }
   });
-  await importStatements(page.request, [
-    statementFile(
-      'statement.xml',
-      camt053({entries: [{amount: '-23.40', day: '2026-10-01', info: 'Example Grocer'}]}),
-    ),
-  ]);
-  const release = await holdRequests(page, `${API_URL}/bank-imports`);
-  try {
-    await page.goto('/accounts');
-    const {importHistory, mix} = accountsPage(page);
-    await expect(mix).toBeVisible();
-    const before = await boxOf(mix);
-    release();
-    await expect(importHistory).toBeVisible();
-    expect(await boxOf(mix)).toEqual(before);
-    expect((await boxOf(importHistory)).y).toBeGreaterThanOrEqual(before.y + before.height);
-  } finally {
-    release();
-  }
-});
