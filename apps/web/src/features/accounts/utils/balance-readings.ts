@@ -1,4 +1,4 @@
-import type {BankBalanceTrend, BankBalanceTrendPeriod} from '@wisp/contracts';
+import type {BankBalanceTrendPeriod, ScopedBankBalanceTrend} from '@wisp/contracts';
 
 import {knowsSameAccounts, unknownIn, withoutRate} from '@/features/banking/utils/known-accounts';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
@@ -20,7 +20,11 @@ export type BalanceReading = {
   change?: {cents: number; since: string};
 };
 
-type Point = {day: BalanceLineDay; accounts: BankBalanceTrendPeriod['accounts']};
+type Point = {
+  day: BalanceLineDay;
+  accounts: BankBalanceTrendPeriod['accounts'];
+  hasGap: boolean;
+};
 
 function inOneCurrency(
   periods: BankBalanceTrendPeriod[],
@@ -34,7 +38,7 @@ function inOneCurrency(
 }
 
 function lineCurrency(
-  {periods, baseCurrency}: BankBalanceTrend,
+  {periods, baseCurrency}: ScopedBankBalanceTrend,
   counted: CountedAccount[],
   now: BalanceNow | undefined,
 ) {
@@ -43,9 +47,21 @@ function lineCurrency(
   return {currency: own ?? baseCurrency, isOwn: own !== undefined};
 }
 
-function ownSum({total}: BankBalanceTrendPeriod, accounts: Point['accounts']) {
+function historyStarts({periods, scope}: ScopedBankBalanceTrend) {
+  const isEmpty = (id: string) =>
+    scope.outOfDate.some((one) => one.bankAccountId === id && one.coveredThrough === null);
+  const firstKnown = (id: string) =>
+    periods.find(({accounts}) => accounts.some((one) => one.id === id && one.ownBalance !== null))
+      ?.end;
+  return (id: string) => {
+    if (!scope.bankAccountIds.includes(id) || isEmpty(id)) return firstKnown(id);
+    return scope.newAccounts.find((one) => one.bankAccountId === id)?.coveredFrom ?? '';
+  };
+}
+
+function ownSum({total}: BankBalanceTrendPeriod, accounts: Point['accounts'], hasGap: boolean) {
   const known = accounts.flatMap(({ownBalance}) => ownBalance ?? []);
-  const isPartial = total === null && accounts.some(({unknown}) => unknown);
+  const isPartial = total === null && hasGap;
   return known.length === 0 || isPartial
     ? null
     : known.reduce((sum, amount) => sum + toCents(amount), 0);
@@ -60,7 +76,7 @@ const countsAllOf = (counted: CountedAccount[], {accounts}: Point) =>
 
 // apps/web/docs/frontend-conventions.md, "Balance readings": figure, sentence, label, line and table read one result.
 export function balanceReadings(
-  trend: BankBalanceTrend | undefined,
+  trend: ScopedBankBalanceTrend | undefined,
   {
     counted,
     now,
@@ -70,13 +86,19 @@ export function balanceReadings(
   const {currency, isOwn} = trend
     ? lineCurrency(trend, counted, now)
     : {currency: null, isOwn: false};
+  const startOf = trend && historyStarts(trend);
   const all = (trend?.periods ?? []).map((period): Point => {
     const accounts = period.accounts.filter(({id}) => counted.some((one) => one.id === id));
+    const hasGap = accounts.some(({id, ownBalance}) => {
+      const start = startOf?.(id);
+      return ownBalance === null && start !== undefined && start <= period.end;
+    });
     const converted = period.total === null ? null : toCents(period.total);
-    const cents = isOwn ? ownSum(period, accounts) : converted;
+    const cents = isOwn ? ownSum(period, accounts, hasGap) : converted;
     const lacking = !isOwn && cents === null ? withoutRate(accounts).map(({id}) => id) : [];
     return {
       accounts,
+      hasGap,
       day: {
         from: period.start,
         date: period.end,
@@ -92,7 +114,7 @@ export function balanceReadings(
       },
     };
   });
-  const first = all.findIndex(({day}) => day.known || day.lacksRate);
+  const first = all.findIndex(({day, hasGap}) => day.known || day.lacksRate || hasGap);
   const points = first < 0 ? [] : all.slice(first);
   const known = points.filter(({day}) => day.known);
   const latest = known.pop();
