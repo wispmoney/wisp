@@ -78,7 +78,7 @@ const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide
 const CARD = {light: '#ffffff', dark: '#1a1a1d', lightWide: '#ffffff', darkWide: '#1a1a1d'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
 const RULE = {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'};
-const DAY_LIT = {light: '#e7e3e5', dark: '#2e2c2e', lightWide: '#e7e4e5', darkWide: '#312f32'};
+const DAY_LIT = {light: '#e9e5e7', dark: '#2c2a2c', lightWide: '#e9e6e7', darkWide: '#2f2d30'};
 const ROW_HOVER = {light: '#f6f4f3', dark: '#161516', lightWide: '#f6f5f5', darkWide: '#1b1a1c'};
 const ROW_SELECTED = {light: '#f6e8ed', dark: '#241b20', lightWide: '#f7ecf0', darkWide: '#281e24'};
 
@@ -2618,27 +2618,60 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'payment-calendar',
       part: '[data-day="2026-06-22"]',
-      both: {height: 48, borderRadius: '11px', fontFamily: GEIST},
+      both: {height: 62, borderRadius: '11px', fontFamily: GEIST},
       wide: {height: 87.3},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
     {
       sample: 'payment-calendar',
       part: '[data-day="2026-06-23"]',
-      both: {height: 48},
+      both: {height: 62},
       wide: {height: 87.3},
       ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_SOFT)),
     },
-    ...['2026-06-15', '2026-07-18'].map((day) => ({
-      sample: 'payment-calendar',
-      part: `[data-day="${day}"]`,
-      both: {height: 48},
+    {
+      sample: 'payment-calendar-income',
+      part: '[data-day="2026-06-24"]',
+      ...paints(paint('backgroundColor', PAPER), paint('color', INK_SOFT)),
+    },
+    {
+      sample: 'payment-calendar-income',
+      part: '[data-day="2026-06-25"] > [aria-hidden] > :nth-child(2) > :first-child > * > *',
+      both: {width: 17, height: 17},
+    },
+    {
+      sample: 'payment-calendar-income',
+      part: '[data-day="2026-06-22"] [data-amount]',
+      both: {fontSize: 11.52, fontWeight: '600'},
+      wide: {fontSize: 12.56},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'payment-calendar-income-chosen',
+      part: '[data-day="2026-06-25"]',
+      ...paint('backgroundColor', ACTION),
+    },
+    {
+      sample: 'payment-calendar-income-chosen',
+      part: '[data-day="2026-06-25"] [data-amount="income"]',
+      ...paint('color', PAPER),
+    },
+    {
+      sample: 'payment-calendar-low',
+      part: '[data-day="2026-06-18"]',
+      both: {height: 28.4},
+      wide: {height: 31.68},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'payment-calendar-low',
+      part: '[data-day="2026-06-24"]',
+      both: {height: 62},
       wide: {height: 87.3},
-      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_FAINT)),
-    })),
+    },
     ...['2026-06-22', '2026-07-01'].map((day) => ({
       sample: 'payment-calendar-logos',
-      part: `[data-day="${day}"] > [aria-hidden] > :nth-child(2) > :first-child > *`,
+      part: `[data-day="${day}"] > [aria-hidden] > :nth-child(2) > :first-child > * > *`,
       both: {width: 23, height: 23},
     })),
     {
@@ -2671,13 +2704,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'payment-calendar-waits',
-      part: '[data-day="2026-06-15"] > span:last-child > span:first-child',
-      wide: {paddingLeft: 8.5, paddingRight: 8.5},
-    },
-    {
-      sample: 'payment-calendar-waits',
       part: '[data-day="2026-06-22"]',
-      both: {height: 48},
+      both: {height: 62},
       wide: {height: 87.3},
       ...paint('backgroundColor', SURFACE),
     },

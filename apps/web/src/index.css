@@ -317,7 +317,7 @@
   --color-row-selected-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-row-selected));
   --color-row-selected-press: color-mix(in srgb, var(--color-ink) 8%, var(--color-row-selected));
   --color-label-ground: color-mix(in srgb, var(--color-ink) 7%, var(--color-paper));
-  --color-day-lit: color-mix(in srgb, var(--color-ink) 6%, var(--color-surface));
+  --color-day-lit: color-mix(in srgb, var(--color-ink) 5%, var(--color-surface));
   --color-bone: color-mix(in srgb, var(--color-ink-quiet) 14%, var(--color-paper));
   --color-outline: color-mix(in srgb, var(--color-ink-quiet) 28%, var(--color-paper));
   --color-spending: #c13360;
@@ -344,6 +344,7 @@
   --color-bloom-end: #ad365f;
   --color-bloom-glow: #eea15e;
   --color-positive: #026956;
+  --color-positive-quiet: color-mix(in srgb, var(--color-positive) 65%, var(--color-ink-quiet));
   --color-negative: #98411d;
   --color-attention: #915400;
   --color-action-inverse: #ffa7be;
@@ -563,6 +564,7 @@
   --text-pin--line-height: 1.5;
   --text-pin--letter-spacing: -0.02em;
   --text-pin--font-weight: 600;
+  --leading-day-pair: 1.15;
   --text-stat: 1.32rem;
   --text-stat--line-height: 1.2;
   --text-stat--letter-spacing: -0.045em;
@@ -884,10 +886,13 @@
     48px,
     var(--text-day) * var(--text-day--line-height) + var(--spacing-cell-mark) + 8px
   );
+  --spacing-day-full: calc(2.5rem + 22px);
+  --spacing-day-low: calc(var(--text-day) * var(--text-day--line-height) + 12px);
   --spacing-day-gap: 3px;
   --spacing-day-mark: min(var(--spacing-cell-mark), 6.2vw);
   --spacing-day-late: min(13px, 3.4vw);
-  --spacing-day-late-room: calc((var(--spacing-day-late) + var(--spacing)) / 2);
+  --spacing-pair-mark: 17px;
+  --spacing-pair-glyph: 10px;
   --spacing-tag-list: calc(var(--spacing-field) + --spacing(1.5) + 3 * var(--spacing-choice));
   --spacing-mast: 74px;
   --spacing-chart: clamp(150px, 21dvh, 202px);
@@ -1904,12 +1909,20 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-inset);
   }
+  &[data-lit='true'] {
+    --row-fill: var(--color-row-hover);
+  }
+  @variant tinted-row {
+    &[data-lit='true'] {
+      --row-fill: var(--color-row-selected-hover);
+    }
+  }
   @media (hover: hover) and (pointer: fine) {
-    &:hover:is(:enabled, a):not([aria-disabled='true']) {
+    &:hover:is(:enabled, a):not([aria-disabled='true'], [data-lit]) {
       --row-fill: var(--color-row-hover);
     }
     @variant tinted-row {
-      &:hover:is(:enabled, a):not([aria-disabled='true']) {
+      &:hover:is(:enabled, a):not([aria-disabled='true'], [data-lit]) {
         --row-fill: var(--color-row-selected-hover);
       }
     }
@@ -2085,6 +2098,18 @@
     inset: 2px;
     border-color: var(--color-on-action);
     border-radius: calc(var(--radius-row) - 2px);
+  }
+}
+
+@utility low-day-reach {
+  @media (pointer: coarse) {
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: calc(var(--spacing-touch) + 1px);
+    }
   }
 }
 
@@ -2986,6 +3011,8 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-day-line: var(--spacing-link);
       --spacing-note-line: var(--spacing-link);
       --spacing-day: clamp(74px, 9.7dvh, 94px);
+      --spacing-day-full: max(var(--spacing-day), 3.04rem + 25px);
+      --spacing-day-low: calc(var(--text-chip) * var(--text-chip--line-height) + 12px);
       --spacing-day-gap: 4px;
       --spacing-day-late: 13px;
       --spacing-input: 40px;
