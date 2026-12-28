@@ -935,6 +935,22 @@ function ListDemos() {
           />
         </div>
       </Specimen>
+      <Specimen state='Every row keeps room for the note on the chosen one'>
+        <div data-sample='search-note-room'>
+          <SearchList
+            label='Find or add a tag'
+            empty={NO_MATCHES}
+            items={['Tax', 'Example trip'].map((label) => ({
+              value: label,
+              label,
+              note: label === 'Tax' ? '4 already have this tag' : undefined,
+              noteRoom: ['Some may already have this tag'],
+            }))}
+            value='Tax'
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Saving what was pressed'>
         <div data-sample='search-saving'>
           <SearchList

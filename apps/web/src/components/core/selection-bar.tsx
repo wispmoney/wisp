@@ -131,7 +131,7 @@ export function SelectionBar({
   isFloating = true,
 }: SelectionBarProps) {
   const explained = !sent && reason !== undefined;
-  const instead = sent ?? reason;
+  const statusLine = sent ?? reason;
   const reasonId = useId();
   const all = `All ${matching.toLocaleString()}`;
   const allButton = (props: ComponentProps<'button'>) => (
@@ -176,7 +176,7 @@ export function SelectionBar({
             role='status'
             className='pointer-events-none col-start-1 row-start-1 justify-self-start text-bar-count tabular-nums wide:pr-2'
           >
-            {instead ?? `${selected.toLocaleString()} selected`}
+            {statusLine ?? `${selected.toLocaleString()} selected`}
           </span>
           {widestLine && (
             <span
@@ -189,7 +189,7 @@ export function SelectionBar({
           <div
             className={cn(
               'col-start-1 row-start-1 flex items-center wide:gap-1',
-              instead && 'invisible',
+              statusLine && 'invisible',
             )}
           >
             <span
@@ -200,13 +200,13 @@ export function SelectionBar({
             </span>
             {allButton({onClick: isAll ? onNone : onAll})}
           </div>
-          {instead && (
+          {statusLine && (
             <div className='col-start-1 row-start-1 flex h-touch w-0 min-w-full flex-wrap content-start justify-end overflow-y-clip'>
               <span
                 aria-hidden
                 className='invisible mr-auto h-touch text-bar-count whitespace-nowrap'
               >
-                {instead}
+                {statusLine}
               </span>
               {allButton({disabled: true})}
             </div>

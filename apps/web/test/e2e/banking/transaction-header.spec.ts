@@ -389,21 +389,23 @@ for (const width of [390, 320]) {
   });
 }
 
-const isWhole = (chip: Locator) =>
+const placeInLine = (chip: Locator) =>
   chip.evaluate((element) => {
     const [box, line] = [element, element.closest('.chip-line')!].map((one) =>
       one.getBoundingClientRect(),
     );
-    return box.left >= line.left - 1 && box.right <= line.right + 1;
+    return {start: box.left - line.left, end: box.right - line.left, room: line.width};
   });
 
-const readsFromItsStart = (chip: Locator) =>
-  chip.evaluate((element) => {
-    const [box, line] = [element, element.closest('.chip-line')!].map((one) =>
-      one.getBoundingClientRect(),
-    );
-    return box.left >= line.left - 1 && box.left <= line.left + line.width / 2;
-  });
+const isWhole = async (chip: Locator) => {
+  const {start, end, room} = await placeInLine(chip);
+  return start >= -1 && end <= room + 1;
+};
+
+const readsFromItsStart = async (chip: Locator) => {
+  const {start, room} = await placeInLine(chip);
+  return start >= -1 && start <= room / 2;
+};
 
 for (const width of [390, 320])
   test(`on a phone the filters keep one line, where a new, a changed and a focused one come into view and Clear all stays at ${width}px`, async ({

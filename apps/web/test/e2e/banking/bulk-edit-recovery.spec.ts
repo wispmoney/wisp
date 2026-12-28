@@ -355,7 +355,7 @@ test.describe('failures', () => {
       await expect(bulk.state).toHaveAccessibleName('Saving…');
       expect(layoutShifts(places, await actionPlaces())).toEqual([]);
       await expect(bulk.all).toBeDisabled();
-      expect(await boxOf(bulk.all)).toEqual(all);
+      expect(layoutShifts(all, await boxOf(bulk.all))).toEqual([]);
       await expect(bulk.category).toBeDisabled();
       await expect(bulk.totals).toBeDisabled();
       await expect(bulk.cancel).toBeDisabled();
