@@ -6,7 +6,14 @@ import type {
 } from '@wisp/contracts';
 
 import {fetchedThrough, payments} from '../../data/recurring-bank-data.data';
-import {API_URL, expect, merchantDetails, test, transactionDetails} from '../../fixtures';
+import {
+  API_URL,
+  expect,
+  merchantDetails,
+  test,
+  transactionDetails,
+  transactionRow,
+} from '../../fixtures';
 import {mockApi, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {chooseCategory} from '../../utils/transaction-details';
@@ -55,6 +62,18 @@ for (const {what, transaction, value, reason} of [
     reason: 'Waiting until 3 Dec',
   },
   {
+    what: 'kept while AI categorization is off',
+    transaction: {category: 'GROCERIES', categoryStatus: 'SKIPPED', categorySource: 'AI'},
+    value: 'Groceries',
+    reason: 'Suggested by AI',
+  },
+  {
+    what: 'missing because AI categorization is off',
+    transaction: {category: null, categoryStatus: 'SKIPPED'},
+    value: 'Choose category',
+    reason: '',
+  },
+  {
     what: 'chosen by hand',
     transaction: {category: 'GROCERIES', categorySource: 'MANUAL'},
     value: 'Groceries',
@@ -66,7 +85,10 @@ for (const {what, transaction, value, reason} of [
   value: string;
   reason: string;
 }[])
-  test(`a category ${what} says where it comes from under it`, async ({page, bankData}) => {
+  test(`a category ${what} shows as "${value}" with ${reason ? `"${reason}"` : 'nothing'} under it`, async ({
+    page,
+    bankData,
+  }) => {
     await page.setViewportSize({width: 390, height: 844});
     const {bankAccounts} = await bankData({
       accounts: [
@@ -112,6 +134,11 @@ for (const viewport of [
     await expect(details.amount).toHaveText('-€11.49');
     await expect(details.step).toBeFocused();
     await expect(details.title).toBeInViewport();
+    await page.clock.setFixedTime(new Date('2027-03-15T12:00:00+01:00'));
+    await page.reload();
+    await expect(details.series).toContainText('Monthly · Ended');
+    await details.series.click();
+    await expect(page).toHaveURL(/\/upcoming\?series=[0-9a-f]{32}$/);
   });
 
 test('a one-off shows its merchant’s payments around it without comparing them, and All payments lists them', async ({
@@ -142,7 +169,7 @@ test('the only payment to a merchant says it is the first', async ({page, bankDa
   await expect(details.allAround).toHaveCount(0);
 });
 
-test('six payments to a merchant on one day: the last one listed shows with two others, and All payments counts them all', async ({
+test('six payments to a merchant on one day: the last one listed shows with two others, and the link to them counts them all', async ({
   page,
   bankData,
 }) => {
@@ -162,7 +189,7 @@ test('six payments to a merchant on one day: the last one listed shows with two 
   const details = transactionDetails(page);
   await expect(details.aroundRows).toHaveCount(3);
   await expect(details.aroundRows.last()).toContainText('This payment');
-  await expect(details.allAround).toHaveText('All 6 payments');
+  await expect(details.allAround).toHaveText('All 6 transactions');
 });
 
 test('a payment whose merchant has another one without a date is not called the first', async ({
@@ -179,7 +206,7 @@ test('a payment whose merchant has another one without a date is not called the 
   await mockApi<MerchantGroup>(page, url, {...merchant, count: 2});
   await page.goto(`/transactions?transactionId=${id}`);
   const details = transactionDetails(page);
-  await expect(details.allAround).toHaveText('All 2 payments');
+  await expect(details.allAround).toHaveText('All 2 transactions');
   await expect(details.aroundRows).toHaveCount(1);
   await expect(details.around).not.toContainText('First payment');
 });
@@ -226,7 +253,7 @@ test('recurring details and a merchant that can’t be loaded each say so in the
   await rateLimited(page, /\/bank-transactions\/[^/]+\/recurring/, {when});
   await rateLimited(page, ONE_MERCHANT, {when});
   await page.reload();
-  await expect(root.getByText("Couldn't load recurring details")).toBeVisible();
+  await expect(root.getByText("Couldn't load this recurring payment")).toBeVisible();
   await expect(root.getByText("Couldn't load this merchant")).toBeVisible();
   failing = false;
   const again = root.getByRole('button', {name: 'Try again'});
@@ -234,6 +261,26 @@ test('recurring details and a merchant that can’t be loaded each say so in the
   await expect(series).toBeVisible();
   await again.last().click();
   await expect(merchant).toContainText(MERCHANT);
+});
+
+test('offline, the payments around one say that they need a connection, and come once Wisp is back online', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(fetchedThrough(TODAY, SERIES));
+  await page.goto('/transactions');
+  const {open} = transactionRow(page, MERCHANT);
+  await expect(open.first()).toBeVisible();
+  await context.setOffline(true);
+  await open.first().click();
+  const {around, aroundRows, amount} = transactionDetails(page);
+  await expect(amount).toHaveText('-€12.99');
+  await expect(around.getByText("Couldn't load the payments around this one")).toBeVisible();
+  await expect(around.getByRole('status', {name: 'Loading payments'})).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(aroundRows).toHaveCount(3);
+  await expect(page).toHaveURL(new RegExp(bankAccounts[0].transactionIds[0]));
 });
 
 test('a correction that takes a payment out of its recurring payment shows the merchant’s payments around it', async ({
@@ -265,13 +312,19 @@ test('similar transactions are ticked by their present category in one press, an
         ['2026-10-14', '-13.00'],
       ]),
       ...payments(name, 'SHOPPING', [['2026-10-12', '-14.00']]),
+      ...payments(name, 'NEEDS_REVIEW', [['2026-10-11', '-15.00']]),
+      ...payments(name, 'SHOPPING', [['2026-10-10', '-16.00']], {
+        category: null,
+        categoryStatus: 'FAILED',
+      }),
     ]),
   );
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
   const details = transactionDetails(page);
   await chooseCategory(page, 'Eating out');
   const boxes = details.similar.getByRole('checkbox');
-  await expect(boxes).toHaveCount(5);
+  await expect(boxes).toHaveCount(8);
+  await expect(details.similar.getByRole('checkbox', {name: 'All 2 uncategorized'})).toBeVisible();
   const all = details.similar.getByRole('checkbox', {name: 'All 3 in Groceries'});
   await expect(boxes.and(page.getByRole('checkbox', {checked: true}))).toHaveCount(0);
   await all.click();

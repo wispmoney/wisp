@@ -48,7 +48,7 @@ export function transactionDetails(page: Page) {
     merchant: button(/^Merchant/),
     around: paymentsAround,
     aroundRows: paymentsAround.getByRole('listitem').getByRole('link'),
-    allAround: paymentsAround.getByRole('link', {name: /^All [\d,]+ payments$/}),
+    allAround: paymentsAround.getByRole('link', {name: /^All [\d,]+ (payments|transactions)$/}),
     bankDetails: button('Bank details'),
     bankFact: (label: string) =>
       root.getByRole('term').getByText(label, {exact: true}).locator('xpath=following-sibling::dd'),

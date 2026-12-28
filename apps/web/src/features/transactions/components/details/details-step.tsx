@@ -321,7 +321,7 @@ function RecurringRow({
   const failure = useHeldFailure(read);
   const {data: series} = read;
   if (transaction.recurring && failure)
-    return <RuledFailure title="Couldn't load recurring details" failure={failure} />;
+    return <RuledFailure title="Couldn't load this recurring payment" failure={failure} />;
   if (!series) return transaction.recurring && read.isPending ? <RuledRowBones /> : null;
   return (
     <RowLink

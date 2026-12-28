@@ -21,7 +21,9 @@ import {
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
+import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {centsMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -37,7 +39,9 @@ type PaymentsAroundProps = {
 
 export function PaymentsAround({transaction, onOpen}: PaymentsAroundProps) {
   const {date, merchantGroupId} = transaction;
-  const {data: series, isPending} = useGetBankTransactionRecurring(transaction.id, useLocalDate());
+  const read = useGetBankTransactionRecurring(transaction.id, useLocalDate());
+  const failure = useHeldFailure(read);
+  const {data: series} = read;
   if (date === null) return null;
   if (series)
     return (
@@ -47,10 +51,12 @@ export function PaymentsAround({transaction, onOpen}: PaymentsAroundProps) {
         onOpen={onOpen}
       />
     );
-  if (transaction.recurring && isPending)
+  if (transaction.recurring && (failure || read.isPending))
     return (
       <PropertyGroup title={TITLE}>
-        <PaymentBones />
+        <HoldRoom room={ROOM}>
+          {failure ? <AroundFailure failure={failure} /> : <PaymentBones />}
+        </HoldRoom>
       </PropertyGroup>
     );
   if (!merchantGroupId) return null;
@@ -67,6 +73,10 @@ const PaymentBones = () => (
   <div role='status' aria-label='Loading payments'>
     <RowBones count={SHOWN} />
   </div>
+);
+
+const AroundFailure = ({failure}: {failure: Failure}) => (
+  <FailedLoad titleAs='h3' title="Couldn't load the payments around this one" failure={failure} />
 );
 
 function Nearby({
@@ -97,14 +107,7 @@ function Nearby({
     if (id !== transaction.id) onOpen(id);
   };
   const content = () => {
-    if (failure)
-      return (
-        <FailedLoad
-          titleAs='h3'
-          title="Couldn't load the payments around this one"
-          failure={failure}
-        />
-      );
+    if (failure) return <AroundFailure failure={failure} />;
     if (!nearby || isCounting) return <PaymentBones />;
     if (total === 1)
       return (
@@ -149,7 +152,7 @@ function Nearby({
         nearby &&
         total > nearby.shown.length && (
           <TextLink to='/transactions' search={scope}>
-            All {total.toLocaleString()} payments
+            All {countLabel(total, ofMerchant ? 'transaction' : 'payment')}
           </TextLink>
         )
       }

@@ -6,7 +6,7 @@ import type {
 } from '@wisp/contracts';
 
 import {fetchedThrough, payments} from '../../data/recurring-bank-data.data';
-import {expect, test, transactionDetails, transactionList} from '../../fixtures';
+import {expect, merchantDetails, test, transactionDetails, transactionList} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -163,7 +163,7 @@ for (const width of [390, 1280])
     await expect(row(page, MERCHANT).first().getByRole('button').first()).toBeFocused();
   });
 
-test('the merchant of an opened payment opens as a step, and another of its payments starts at its own first step', async ({
+test('the merchant of an opened payment and its table open as steps that Back and Escape leave one at a time, and another of its payments starts at its own first step', async ({
   page,
   bankData,
 }) => {
@@ -171,6 +171,21 @@ test('the merchant of an opened payment opens as a step, and another of its paym
   const {ids, details} = await openByLink(page, bankData);
   await details.merchant.click();
   await expect(details.step).toHaveText('Merchant');
+  const {openTable, table, rows} = merchantDetails(details.root);
+  for (const leave of [() => details.back.click(), () => page.keyboard.press('Escape')]) {
+    await openTable.click();
+    await expect(table).toBeVisible();
+    await leave();
+    await expect(table).toHaveCount(0);
+    await expect(openTable).toBeFocused();
+  }
+  await page.keyboard.press('Escape');
+  await expect(details.merchant).toBeFocused();
+  await details.merchant.click();
+  await rows.filter({hasText: 'This payment'}).click();
+  await expect(details.step).toHaveText('Transaction');
+  await expect(details.merchant).toBeFocused();
+  await details.merchant.click();
   await details.back.click();
   await expect(details.merchant).toBeFocused();
   await details.merchant.click();

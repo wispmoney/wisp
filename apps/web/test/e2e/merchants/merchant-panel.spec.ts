@@ -215,6 +215,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     await expect(details.table.getByRole('row')).toHaveCount(13);
     await page.keyboard.press('Escape');
     await expect(details.table).toHaveCount(0);
+    await expect(details.openTable).toBeFocused();
     await expect(details.kind).toBeVisible();
     await expect(details.name(BURGER)).toBeVisible();
   });
