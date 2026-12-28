@@ -342,9 +342,9 @@ export function worstCaseRecurring(): ScopedRecurringSeriesLists {
           {amount: '123456.78', from: '2026-07-03', to: '2026-09-03', count: 3},
         ],
         category: 'INCOME',
-        nextExpectedDate: '2026-10-25',
-        anchorDay: 25,
-        thisMonth: {paid: [], due: [{date: '2026-10-25', amount: '123456.78', late: false}]},
+        nextExpectedDate: '2026-10-28',
+        anchorDay: 28,
+        thisMonth: {paid: [], due: [{date: '2026-10-28', amount: '123456.78', late: false}]},
       }),
     ],
   );
