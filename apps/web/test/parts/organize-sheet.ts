@@ -19,11 +19,11 @@ export function organizeSheet(page: Page) {
       await transactionsMenu(page).tags.click();
       await step('Tags').waitFor();
     },
-    rows: root.getByRole('listitem').filter({has: page.getByRole('link')}),
+    rows: root.getByRole('listitem').filter({has: page.locator('[data-tag-label]')}),
     firstRow: root.getByRole('listitem').first(),
-    row: (name: string) => root.getByRole('link', {name: new RegExp(`^${name} [\\d,]+ trans`)}),
     newTag: button('New tag'),
-    edit: (name: string) => button(`Edit ${name}`),
+    edit: (name: string) => button(new RegExp(`^Edit ${name}, [\\d,]+ transactions?$`)),
+    transactions: root.getByRole('link', {name: /^See [\d,]+ transactions?$/}),
     name: root.getByRole('textbox', {name: 'Name', exact: true}),
     color: (label: string) => root.getByRole('radio', {name: label, exact: true}),
     merge: button('Merge into another tag'),

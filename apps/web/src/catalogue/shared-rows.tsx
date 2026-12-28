@@ -2,7 +2,6 @@ import {
   Bell,
   Check,
   CloudOff,
-  Ellipsis,
   FileQuestion,
   Inbox,
   Landmark,
@@ -32,7 +31,6 @@ import {
   SteadyIdentity,
   SteadyIdentityBones,
 } from '@/components/core/identity';
-import {JoinedRow, RowAction} from '@/components/core/joined-row';
 import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
 import {
@@ -257,9 +255,14 @@ function PropertyRows() {
           />
           <PropertyRow data-sample='property-unbroken' label='Reference' value={UNBROKEN} />
           <PropertyRow
-            labelYields
-            data-sample='property-label-yields'
-            label={<TagLabel tag={{name: LONG_NAME, color: 'blue'}} size='choice' />}
+            labelWraps
+            data-sample='property-label-wraps'
+            label={<TagLabel wraps tag={{name: 'Example trip', color: 'blue'}} size='choice' />}
+            value='12 transactions'
+          />
+          <PropertyRow
+            labelWraps
+            label={<TagLabel wraps tag={{name: LONG_NAME, color: 'blue'}} size='choice' />}
             value='12 transactions'
           />
           <PropertyRow label={LONG_NAME} value='−IDR 1,234,567,890.12' />
@@ -441,37 +444,24 @@ const linkRows = (titles: string[]) =>
 function LinkRows() {
   return (
     <Specimens>
-      <Specimen state='A row that adds one, above rows with two buttons'>
+      <Specimen state='A row that adds one, above the ones there are'>
         <Row
           action
           data-sample='row-action'
           leading={<Plus aria-hidden className='-ml-0.75 size-soft-glyph shrink-0 icon-stroke' />}
           title='New tag'
         />
-        <div data-sample='joined-row'>
-          <JoinedRow
-            row={
-              <RowLink
-                to='/'
-                title={<TagLabel size='choice' tag={{name: 'Example trip', color: 'teal'}} />}
-                value='12'
-              />
-            }
-            action={<RowAction label='Edit tag' icon={<Ellipsis />} />}
-          />
-        </div>
-        <div data-sample='joined-row-long'>
-          <JoinedRow
-            row={
-              <RowLink
-                to='/'
-                title={<TagLabel size='choice' tag={{name: LONG_NAME, color: 'teal'}} />}
-                value='12'
-              />
-            }
-            action={<RowAction label='Edit tag' icon={<Ellipsis />} />}
-          />
-        </div>
+        <Row
+          look='wrapped'
+          data-sample='row-tag'
+          title={<TagLabel size='choice' tag={{name: 'Example trip', color: 'teal'}} />}
+          value='12'
+        />
+        <Row
+          look='wrapped'
+          title={<TagLabel size='choice' tag={{name: LONG_NAME, color: 'teal'}} />}
+          value='12'
+        />
       </Specimen>
       <Specimen state='Rows that open a page'>
         <RowLink

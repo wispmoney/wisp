@@ -12,7 +12,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {animationsSettled, boxOf, placeSettled, scrollPlace} from '../../utils/layout';
+import {animationsSettled, placeSettled, scrollPlace} from '../../utils/layout';
 import {filterChip} from '../../utils/transaction-filters';
 
 test.use({serviceWorkers: 'block'});
@@ -52,7 +52,7 @@ const manyTags = Array.from({length: 24}, (_, index) => ({
   color: TAG_COLORS[index % TAG_COLORS.length],
 }));
 
-test('Tags starts with New tag, and pressing a tag filters by it while the dots beside it open Edit tag, a hidden account and a later date counted too', async ({
+test('Tags starts with New tag, and a tag opens Edit tag, whose link lists its transactions, a hidden account and a later date counted too', async ({
   page,
   bankData,
 }) => {
@@ -61,25 +61,23 @@ test('Tags starts with New tag, and pressing a tag filters by it while the dots 
   const sheet = organizeSheet(page);
   await sheet.openTags();
   await expect(sheet.firstRow).toHaveText('New tag');
-  const row = sheet.row('Example trip');
-  await expect(row).toHaveAccessibleName('Example trip 4 transactions');
-  await expect(row.locator('[data-tag-label]')).toHaveText('Example trip');
+  const tag = sheet.edit('Example trip');
+  await expect(tag).toHaveAccessibleName('Edit Example trip, 4 transactions');
+  await expect(tag.locator('[data-tag-label]')).toHaveText('Example trip');
   await expectAccessible(page);
 
-  await animationsSettled(sheet.root);
-  const [tag, dots] = [await boxOf(row), await boxOf(sheet.edit('Example trip'))];
-  expect(dots.x).toBeCloseTo(tag.x + tag.width, 1);
-  expect(dots).toMatchObject({y: tag.y, height: tag.height});
-  await page.mouse.click(dots.x + 1, dots.y + dots.height / 2);
+  await tag.click();
   await expect(sheet.step('Edit tag')).toBeVisible();
-  await sheet.back.click();
-  await expect(sheet.edit('Example trip')).toBeFocused();
-  await animationsSettled(sheet.root);
-
-  await page.mouse.click(dots.x - 1, dots.y + dots.height / 2);
+  await expect(sheet.transactions).toHaveText('See 4 transactions');
+  await expectAccessible(page);
+  await sheet.transactions.click();
   await expect(sheet.root).toHaveCount(0);
   await expect(filterChip(page, 'Example trip')).toBeVisible();
   await expect(transactionList(page).rows).toHaveCount(4);
+
+  await page.goBack();
+  await expect(sheet.step('Edit tag')).toBeVisible();
+  await expect(sheet.transactions).toBeFocused();
 });
 
 for (const viewport of [
@@ -104,8 +102,8 @@ for (const viewport of [
     await page.goto('/transactions?search=Example');
     const sheet = organizeSheet(page);
     await sheet.openTags();
-    const tag = sheet.row('Tag 23');
-    await expect(tag).toHaveAccessibleName('Tag 23 1 transaction');
+    const tag = sheet.edit('Tag 23');
+    await expect(tag).toHaveAccessibleName('Edit Tag 23, 1 transaction');
     await animationsSettled(sheet.root);
     await sheet.rows.first().hover();
     await page.mouse.wheel(0, 9000);
@@ -114,10 +112,8 @@ for (const viewport of [
     const {scrolled} = await scrollPlace(tag);
     expect(scrolled).toBeGreaterThan(0);
     await tag.click();
-    await expect(page).toHaveURL(/\/transactions\?tagIds=/);
-    await expect(transactionList(page).rows).toHaveCount(1);
-
-    await page.goBack();
+    await expect(sheet.transactions).toHaveText('See 1 transaction');
+    await sheet.back.click();
     await expect(tag).toBeFocused();
     await expect.poll(async () => (await scrollPlace(tag)).scrolled).toBe(scrolled);
     await sheet.close.click();
@@ -161,7 +157,9 @@ test('the count of a tag follows a transaction that gets it', async ({page, bank
   await page.goto('/transactions');
   const sheet = organizeSheet(page);
   await sheet.openTags();
-  await expect(sheet.row('Example trip')).toHaveAccessibleName('Example trip 4 transactions');
+  await expect(sheet.edit('Example trip')).toHaveAccessibleName(
+    'Edit Example trip, 4 transactions',
+  );
   await sheet.close.click();
   await expect(sheet.root).toHaveCount(0);
 
@@ -173,7 +171,9 @@ test('the count of a tag follows a transaction that gets it', async ({page, bank
   await expect(details.heading('Transaction')).toBeVisible();
   await details.close.click();
   await sheet.openTags();
-  await expect(sheet.row('Example trip')).toHaveAccessibleName('Example trip 5 transactions');
+  await expect(sheet.edit('Example trip')).toHaveAccessibleName(
+    'Edit Example trip, 5 transactions',
+  );
 });
 
 test('offline, the tags stay and a change says why it is off', async ({page, bankData}) => {
@@ -181,9 +181,9 @@ test('offline, the tags stay and a change says why it is off', async ({page, ban
   await page.goto('/transactions');
   const sheet = organizeSheet(page);
   await sheet.openTags();
-  await expect(sheet.row('Example trip')).toBeVisible();
+  await expect(sheet.edit('Example trip')).toBeVisible();
   await page.context().setOffline(true);
-  await expect(sheet.row('Example trip')).toBeVisible();
+  await expect(sheet.edit('Example trip')).toBeVisible();
   await sheet.edit('Example trip').click();
   await expect(sheet.step('Edit tag')).toBeVisible();
   await expect(sheet.commit).toBeDisabled();

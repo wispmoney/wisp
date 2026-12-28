@@ -20,10 +20,6 @@ const MERGE_FAILED = "Couldn't merge the tags. Try again.";
 const textOf = failureTextOf(MERGE_FAILED);
 const BOTH_FAILED = "Couldn't count the transactions that have both tags. You can still merge";
 
-const WholeCount = ({count}: {count: number}) => (
-  <span className='whitespace-nowrap'>{transactionCount(count)}</span>
-);
-
 function Result({
   isCounting,
   count,
@@ -34,12 +30,10 @@ function Result({
   most: number;
 }) {
   return (
-    <span className='whitespace-nowrap'>
-      <HoldRoom as='text' room={[transactionCount(most)]}>
-        {isCounting && <WordBone words={transactionCount(most)} />}
-        {!isCounting && (count === undefined ? 'Not counted' : transactionCount(count))}
-      </HoldRoom>
-    </span>
+    <HoldRoom as='text' room={[transactionCount(most)]}>
+      {isCounting && <WordBone words={transactionCount(most)} />}
+      {!isCounting && (count === undefined ? 'Not counted' : transactionCount(count))}
+    </HoldRoom>
   );
 }
 
@@ -103,24 +97,19 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
     <>
       <div className='pt-1 pb-3'>
         <PropertyRow
-          labelYields
-          label={<TagLabel tag={shown.tag} size='choice' />}
-          value={
-            <span>
-              <WholeCount count={shown.tag.transactionCount} />
-              <span className='block text-detail text-ink-quiet'>Will be deleted</span>
-            </span>
-          }
+          labelWraps
+          label={<TagLabel tag={shown.tag} size='choice' wraps />}
+          value={transactionCount(shown.tag.transactionCount)}
         />
         <PropertyRow
-          labelYields
-          label={<TagLabel tag={shown.target} size='choice' />}
-          value={<WholeCount count={shown.target.transactionCount} />}
+          labelWraps
+          label={<TagLabel tag={shown.target} size='choice' wraps />}
+          value={transactionCount(shown.target.transactionCount)}
         />
         <PropertyGroup title='After merging'>
           <PropertyRow
-            labelYields
-            label={<TagLabel tag={shown.target} size='choice' />}
+            labelWraps
+            label={<TagLabel tag={shown.target} size='choice' wraps />}
             value={
               <Result
                 isCounting={shown.both.isLoading}

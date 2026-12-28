@@ -18,7 +18,13 @@ import {type Left, OrganizeContext} from './organize-form';
 import {TagList} from './tag-list';
 import {TagOf} from './tag-of';
 
-type Screen = {title: string; place: number; isForm?: boolean; content: ReactNode};
+type Screen = {
+  title: string;
+  place: number;
+  isForm?: boolean;
+  isSearched?: boolean;
+  content: ReactNode;
+};
 
 function screenOf({step, tag, into}: Organizing): Screen {
   switch (step) {
@@ -42,6 +48,7 @@ function screenOf({step, tag, into}: Organizing): Screen {
         return {
           title: 'Merge into',
           place: 2,
+          isSearched: true,
           content: <TagOf id={tag}>{(found) => <ChooseMergeTarget tag={found} />}</TagOf>,
         };
       return {
@@ -103,7 +110,8 @@ export function Organize({
       centred
       open={open}
       alreadyOpen={alreadyOpen}
-      tall={screen !== null && !screen.isForm}
+      tall={screen?.isSearched}
+      roomy
       title={screen?.title ?? ''}
       opener={opener}
       onClose={organize.close}
@@ -129,11 +137,11 @@ export function Organize({
               setSaid(words === undefined ? null : {words, on: 'tags'});
               organize.toTags();
             },
-            leaveBy: (row) => {
+            leaveBy: (link) => {
               left.current = {
                 entry: entry(),
-                top: scrollerOf(row)!.scrollTop,
-                row: row.dataset.opens!,
+                top: scrollerOf(link)!.scrollTop,
+                link: link.dataset.opens!,
               };
             },
             returnedTo: () => (left.current?.entry === entry() ? left.current : null),

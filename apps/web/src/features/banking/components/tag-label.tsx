@@ -13,9 +13,11 @@ const SIZES = {
 export function TagLabel({
   tag: {name, color},
   size = 'details',
+  wraps = false,
 }: {
   tag: Pick<Tag, 'name' | 'color'>;
   size?: keyof typeof SIZES;
+  wraps?: boolean;
 }) {
   const {label, dot} = SIZES[size];
   return (
@@ -24,13 +26,13 @@ export function TagLabel({
       className={cn(
         'inline-flex max-w-full min-w-0 items-center rounded-tag bg-label-ground align-top font-text whitespace-nowrap text-ink-soft',
         label,
+        wraps && 'items-baseline align-baseline whitespace-normal',
       )}
     >
-      <span
-        aria-hidden
-        className={cn('shrink-0 rounded-full bg-(--tag)', TAG_COLOR_META[color].className, dot)}
-      />
-      <bdi className='min-w-0 truncate'>{name}</bdi>
+      <span aria-hidden className='flex h-lh shrink-0 items-center self-start'>
+        <span className={cn('rounded-full bg-(--tag)', TAG_COLOR_META[color].className, dot)} />
+      </span>
+      <bdi className={wraps ? 'min-w-0 wrap-anywhere' : 'min-w-0 truncate'}>{name}</bdi>
     </span>
   );
 }

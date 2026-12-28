@@ -1749,7 +1749,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'tall-panel-open',
-      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 888},
+      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 464},
       wide: {paddingTop: 0, paddingBottom: 0, width: 181.83, height: 75.61},
     },
   ],
@@ -2990,7 +2990,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
-    {sample: 'property-label-yields', both: {height: 46}, wide: {height: 42}},
+    {sample: 'property-label-wraps', both: {height: 46}, wide: {height: 42}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
     {
       sample: 'property-detail',
@@ -3120,8 +3120,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Rows that open a page': [
     {sample: 'row-action', both: {height: 64}, wide: {height: 51}, ...paint('color', ACTION)},
-    {sample: 'joined-row', part: 'a', both: {height: 64}, wide: {height: 51}},
-    {sample: 'joined-row', part: 'button', both: {width: 44, height: 64}, wide: {height: 51}},
+    {sample: 'row-tag', both: {height: 64}, wide: {height: 51}},
     {sample: 'spending-row', part: 'li', both: {height: 64}, wide: {height: 51}},
     {sample: 'spending-row-quiet', part: 'li', both: {height: 64}, wide: {height: 51}},
     {

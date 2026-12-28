@@ -1,11 +1,8 @@
 import type {TagWithCount} from '@wisp/contracts';
-import {Ellipsis, Plus} from 'lucide-react';
-import {useRef} from 'react';
+import {Plus} from 'lucide-react';
 
 import {FailedLoad} from '@/components/core/failed-load';
-import {JoinedRow, RowAction} from '@/components/core/joined-row';
-import {LineBone} from '@/components/core/line-bone';
-import {Row, RowLink} from '@/components/core/row';
+import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {TagLabel} from '@/features/banking/components/tag-label';
@@ -13,8 +10,8 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {cn} from '@/utils/cn';
 
+import {transactionCount} from '../../utils/lines';
 import {useOrganizeForm} from './organize-form';
-import {useReturnToRow} from './use-return-to-row';
 
 const PURPOSE = 'Group transactions that belong together, such as a trip or a renovation.';
 const USUAL_TAGS = 4;
@@ -25,8 +22,6 @@ export function TagList() {
   const failure = useHeldFailure({...read, data: tags});
   const size = useKnownSize('tags', tags?.length) ?? USUAL_TAGS;
   const {goTo, said} = useOrganizeForm();
-  const list = useRef<HTMLDivElement>(null);
-  useReturnToRow(list, tags !== undefined);
 
   const rows = () => {
     if (failure) return <FailedLoad title="Couldn't load your tags" failure={failure} />;
@@ -36,17 +31,7 @@ export function TagList() {
           <span role='status' className='sr-only'>
             Loading tags
           </span>
-          {Array.from({length: Math.max(size, 1)}, (_, index) => (
-            <JoinedRow
-              key={index}
-              row={<RowBones look='wrapped' marked={false} count={1} rows={BONES} />}
-              action={
-                <span aria-hidden className='grid place-items-center'>
-                  <LineBone className='size-glyph' />
-                </span>
-              }
-            />
-          ))}
+          <RowBones look='wrapped' marked={false} count={Math.max(size, 1)} rows={BONES} />
         </>
       );
     return (
@@ -59,7 +44,7 @@ export function TagList() {
   };
 
   return (
-    <div ref={list}>
+    <div>
       <p
         role='status'
         className={cn(
@@ -87,34 +72,19 @@ export function TagList() {
 }
 
 function TagRow({tag}: {tag: TagWithCount}) {
-  const {goTo, leaveBy} = useOrganizeForm();
+  const {goTo} = useOrganizeForm();
   const {transactionCount: count} = tag;
   return (
     <li>
-      <JoinedRow
-        row={
-          <RowLink
-            to='/transactions'
-            search={{tagIds: [tag.id]}}
-            data-opens={tag.id}
-            onClick={({currentTarget}) => leaveBy(currentTarget)}
-            title={<TagLabel tag={tag} size='choice' />}
-            value={
-              <span className={cn(count === 0 && 'text-ink-quiet')}>
-                {count.toLocaleString()}
-                <span className='sr-only'> {count === 1 ? 'transaction' : 'transactions'}</span>
-              </span>
-            }
-          />
+      <Row
+        look='wrapped'
+        data-opens={tag.id}
+        aria-label={`Edit ${tag.name}, ${transactionCount(count)}`}
+        title={<TagLabel tag={tag} size='choice' />}
+        value={
+          <span className={cn(count === 0 && 'text-ink-quiet')}>{count.toLocaleString()}</span>
         }
-        action={
-          <RowAction
-            label={`Edit ${tag.name}`}
-            icon={<Ellipsis />}
-            data-opens={`edit ${tag.id}`}
-            onClick={() => goTo({step: 'edit-tag', tag: tag.id})}
-          />
-        }
+        onClick={() => goTo({step: 'edit-tag', tag: tag.id})}
       />
     </li>
   );

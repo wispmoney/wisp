@@ -8,7 +8,8 @@ import {WordBone} from './line-bone';
 const ROW =
   'flex min-h-property w-full flex-wrap content-center items-center gap-x-2 py-property-room text-left font-text wide:pointer-fine:min-h-property-wide';
 const LABEL = 'max-w-full shrink-0 text-property wrap-anywhere text-ink-quiet';
-const YIELDING_LABEL = 'min-w-0 flex-[1_1_6rem]';
+const BESIDE_LABEL =
+  'grid grid-cols-[minmax(5rem,1fr)_minmax(min-content,max-content)] items-baseline';
 const VALUE =
   'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
 
@@ -47,7 +48,7 @@ type PropertyRowProps = Data & {
         busy?: undefined;
         detail?: ReactNode;
         action?: undefined;
-        labelYields?: undefined;
+        labelWraps?: undefined;
         top?: undefined;
       }
     | {
@@ -58,7 +59,7 @@ type PropertyRowProps = Data & {
         busy?: boolean;
         detail?: ReactNode;
         action?: undefined;
-        labelYields?: undefined;
+        labelWraps?: undefined;
         top?: undefined;
       }
     | {
@@ -69,7 +70,7 @@ type PropertyRowProps = Data & {
         busy?: undefined;
         detail?: undefined;
         action?: ReactNode;
-        labelYields?: boolean;
+        labelWraps?: boolean;
         top?: boolean;
       }
   );
@@ -98,7 +99,7 @@ export function PropertyRow({
   label,
   value,
   mark,
-  labelYields = false,
+  labelWraps = false,
   oneLine = false,
   loading = false,
   onClick,
@@ -150,9 +151,12 @@ export function PropertyRow({
       </button>
     );
   return (
-    <dl className={cn(ROW, action && 'gap-y-property-room', top && TOP)} {...data}>
-      <dt className={cn(LABEL, labelYields && YIELDING_LABEL)}>{label}</dt>
-      <dd className={cn(VALUE, 'text-ink', labelYields && 'ml-auto flex-none')}>
+    <dl
+      className={cn(ROW, labelWraps && BESIDE_LABEL, action && 'gap-y-property-room', top && TOP)}
+      {...data}
+    >
+      <dt className={LABEL}>{label}</dt>
+      <dd className={cn(VALUE, 'text-ink')}>
         {shown}
         {action && (
           <span className={cn('flex shrink-0 pl-1.5', TALL, 'wide:pointer-coarse:-my-0.5')}>

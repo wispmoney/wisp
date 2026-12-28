@@ -16,6 +16,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   expectPressableAcross44px,
+  expectTextInside,
   expectTheme,
   layoutShifts,
   lineCount,
@@ -31,7 +32,8 @@ const BOTH = `${API_URL}/bank-transactions/totals?**`;
 
 const WORST_TAGS: TagWithCount[] = [
   'W'.repeat(TAG_NAME_MAX_LENGTH),
-  'Renovation of the kitchen and bathroom 2026',
+  'Renovation of the kitchen and bathroom 1',
+  'Renovation of the kitchen and bathroom 2',
   'Überweisungen für die Ferienwohnung',
   '日本旅行と東京での出張費用',
   'Gifts',
@@ -53,27 +55,47 @@ async function expectFits(page: Page, sheet: Locator) {
   if (page.viewportSize()!.width < 1000) await expectPressableAcross44px(sheet);
 }
 
-const countsBesideTags = async (sheet: ReturnType<typeof organizeSheet>) => {
-  const tags = await sheet.root.getByRole('term').all();
-  const counts = await sheet.root.getByRole('definition').all();
-  return Promise.all(
-    tags.map(async (tag, index) => {
-      const [name, count] = [await boxOf(tag), await boxOf(counts[index])];
-      return (
-        name.x + name.width <= count.x &&
-        name.y < count.y + count.height &&
-        count.y < name.y + name.height
-      );
-    }),
-  );
-};
+const firstLine = (part: Locator) =>
+  part.evaluate((element) => {
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const {top, bottom} = range.getClientRects()[0];
+    return (top + bottom) / 2;
+  });
 
-for (const {width, theme, text} of [
-  {width: 1280, theme: 'light', text: '100%'},
-  {width: 1000, theme: 'dark', text: '150%'},
-  {width: 390, theme: 'light', text: '100%'},
-  {width: 320, theme: 'light', text: '100%'},
-  {width: 320, theme: 'dark', text: '150%'},
+async function expectWholeNamesBesideCounts(sheet: Locator) {
+  await expect(sheet.getByRole('term')).toHaveCount(3);
+  const names = await sheet.getByRole('term').all();
+  const counts = await sheet.getByRole('definition').all();
+  for (const [index, name] of names.entries()) {
+    await expectTextInside(name);
+    const [label, count] = [await boxOf(name), await boxOf(counts[index])];
+    expect(label.x + label.width).toBeLessThanOrEqual(count.x);
+    expect(Math.abs((await firstLine(name)) - (await firstLine(counts[index])))).toBeLessThan(3);
+  }
+}
+
+async function expectCirclesFromEdgeToEdge(sheet: ReturnType<typeof organizeSheet>, line: number) {
+  const field = await boxOf(sheet.name);
+  const circles = await Promise.all(
+    (await sheet.root.getByRole('radio').all()).map((color) => boxOf(color.locator('> span'))),
+  );
+  expect(circles.filter(({y}) => y === circles[0].y)).toHaveLength(line);
+  const ends = [circles[0], circles[line - 1]];
+  expect(ends[0].x).toBeCloseTo(field.x, 0);
+  expect(ends[1].x + ends[1].width).toBeCloseTo(field.x + field.width, 0);
+  const gap = (ends[1].x - ends[0].x) / (line - 1);
+  for (const [index, {x}] of circles.entries())
+    expect(x).toBeCloseTo(field.x + (index % line) * gap, 0);
+}
+
+for (const {width, theme, text, line} of [
+  {width: 1280, theme: 'light', text: '100%', line: 8},
+  {width: 1000, theme: 'dark', text: '150%', line: 8},
+  {width: 390, theme: 'light', text: '100%', line: 8},
+  {width: 320, theme: 'light', text: '100%', line: 4},
+  {width: 320, theme: 'dark', text: '150%', line: 4},
 ] as const)
   test.describe(`at ${width}px`, () => {
     test.use({hasTouch: width < 1000});
@@ -105,6 +127,9 @@ for (const {width, theme, text} of [
       await sheet.edit(WORST_TAGS[0].name).click();
       await expect(sheet.merge).toBeVisible();
       await expectFits(page, sheet.root);
+      await expectCirclesFromEdgeToEdge(sheet, line);
+      await sheet.back.click();
+      await sheet.edit(WORST_TAGS[1].name).click();
       await sheet.merge.click();
       await expect(sheet.step('Merge into')).toBeVisible();
       await expectFits(page, sheet.root);
@@ -112,11 +137,11 @@ for (const {width, theme, text} of [
       await page.mouse.wheel(0, 9000);
       await expect(sheet.target('Example tag 16')).toBeInViewport({ratio: 1});
       await page.mouse.wheel(0, -9000);
-      await sheet.target(WORST_TAGS[1].name).click();
+      await sheet.target(WORST_TAGS[2].name).click();
       await expect(sheet.merged).toContainText('149,997 transactions');
-      expect(await countsBesideTags(sheet)).toEqual([true, true, true]);
       await expect(sheet.commit).toBeInViewport({ratio: 1});
       await expectFits(page, sheet.root);
+      await expectWholeNamesBesideCounts(sheet.root);
     });
   });
 
@@ -199,6 +224,39 @@ for (const {width, text} of [
     expect(await lineCount(sheet.merged.getByText('10 transactions', {exact: true}))).toBe(1);
   });
 }
+
+for (const viewport of [
+  {width: 390, height: 844},
+  {width: 1480, height: 722},
+])
+  test(`at ${viewport.width}px, Tags is as low as Edit tag while there are few, with title and Close in one place, and fills the window once there are many`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(taggedTwice(3));
+    await page.setViewportSize(viewport);
+    await page.goto('/transactions?organize=tags');
+    const sheet = organizeSheet(page);
+    const places = async () => {
+      await animationsSettled(sheet.root);
+      const {y, height} = await boxOf(sheet.root.getByRole('heading', {level: 2}));
+      return {
+        sheet: await boxOf(sheet.root),
+        title: {y, height},
+        close: await boxOf(sheet.close),
+      };
+    };
+    await expect(sheet.rows).toHaveCount(2);
+    const tags = await places();
+    expect(tags.sheet.height).toBeLessThan(viewport.height * 0.7);
+    await sheet.edit('Example trip').click();
+    await expect(sheet.merge).toBeVisible();
+    expect(layoutShifts(tags, await places())).toEqual([]);
+    await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, WORST_TAGS);
+    await page.goto('/transactions?organize=tags');
+    await expect(sheet.rows).toHaveCount(WORST_TAGS.length);
+    expect((await places()).sheet.height).toBeGreaterThan(viewport.height - 40);
+  });
 
 for (const width of [390, 1280])
   test(`at ${width}px, a tag form keeps its place while it saves and fails, and says why there, or once in a notice when it was closed`, async ({
