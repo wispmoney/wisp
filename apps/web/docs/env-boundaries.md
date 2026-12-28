@@ -22,6 +22,10 @@ When the `webServer` build (route generation and `vite build` without the typech
 
 The `browserslist` list in `package.json` names a fixed minimum version per browser, and `config/browser-targets.ts` turns it into Vite's build target. A browser below it gets a message instead of the app from `public/browser-check.js`. When the list changes, change the features that script tests, the versions its message names, and `SUPPORTED_BROWSERS` in `src/features/support/constants.ts`, which Help and Terms show.
 
+## The first frame
+
+`public/first-theme.js` gives the page its theme (the one chosen in Wisp, else the device's) before the first paint, so a slow start isn't white in dark theme. It blocks the paint, so keep it tiny. It is a file because the content security policy allows no inline script, and it reads the storage key that `src/providers/theme.provider.tsx` writes.
+
 ## `NODE_ENV` changes the build
 
 The build reads the ambient `NODE_ENV`. With `NODE_ENV=test` (or anything other than unset/`production`) during `vite build`:

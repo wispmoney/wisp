@@ -390,7 +390,7 @@ export default [
     },
   },
   {
-    files: ['public/browser-check.js'],
+    files: ['public/*.js'],
     languageOptions: {
       parser: espree,
       ecmaVersion: 5,
