@@ -1254,7 +1254,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Period bars': [
     {
-      sample: '[data-bars="Every state"]',
+      sample: '[data-bars="Long names of months"]',
       part: '[role="slider"]',
       both: {height: 189},
       wide: {height: 216},
