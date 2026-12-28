@@ -176,7 +176,7 @@ export function LayerHeader({
         className={cn(
           'flex shrink-0 items-center gap-2.5 [--lid-past:var(--spacing-past-pinned)]',
           GROUND[ground],
-          HEADER[presentation],
+          HEADER.dialog,
         )}
       >
         <span className='min-w-0 flex-1'>{search}</span>
@@ -293,7 +293,6 @@ export function Layer({
   const wide = useWide();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  const firstFocus = search ? () => headerRef.current!.querySelector('input') : titleRef;
   const [bodyNode] = useState(() => {
     const body = document.createElement('div');
     return body;
@@ -307,7 +306,7 @@ export function Layer({
   useStepFocus(open, title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
-  if (wide && (centred || (tall && panel === undefined))) presentation = 'dialog';
+  if (search || (wide && (centred || (tall && panel === undefined)))) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
     if (hasFocusMovedOn(bodyNode)) return false;
@@ -394,7 +393,7 @@ export function Layer({
               <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
-                  initialFocus={firstFocus}
+                  initialFocus={titleRef}
                   finalFocus={returnFocus}
                   aria-labelledby={undefined}
                   aria-label={title}
@@ -422,7 +421,7 @@ export function Layer({
           <Dialog.Portal>
             <Dialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
             <Dialog.Popup
-              initialFocus={firstFocus}
+              initialFocus={search ? () => headerRef.current!.querySelector('input') : titleRef}
               finalFocus={returnFocus}
               aria-label={title}
               ref={marksLayerOpen}
@@ -453,7 +452,7 @@ export function Layer({
               className='z-40'
             >
               <Popover.Popup
-                initialFocus={firstFocus}
+                initialFocus={titleRef}
                 finalFocus={returnFocus}
                 aria-label={title}
                 ref={marksLayerOpen}

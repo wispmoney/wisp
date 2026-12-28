@@ -10,12 +10,14 @@ import {Layer} from '@/components/core/layer';
 import {RowLink} from '@/components/core/row';
 import {RowBones, type RowWords} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
+import {pageHeading} from '@/components/shared/page-status';
 import {ADD_DATA_PATH} from '@/features/add-data/utils/add-data-address';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {TransactionLinks} from '@/features/transactions/components/transaction-links';
 import {transactionCount} from '@/features/transactions/utils/lines';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {countLabel} from '@/utils/count-label';
+import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {type Found, TRANSACTIONS, isNothing, useFound} from '../api/use-found';
@@ -32,6 +34,8 @@ export type SearchPanelProps = {
 };
 
 const GREY_MERCHANT: RowWords[] = [{title: 'Example Market', detail: '20 transactions'}];
+
+const isHidden = (opener: HTMLElement | null) => !!opener?.isConnected && !isShown(opener);
 
 function spokenMatches({pages, merchants, transactions}: Found) {
   const counts = [
@@ -108,6 +112,7 @@ export function SearchPanel({
         open={open}
         title='Search'
         opener={opener}
+        returnTo={() => (isHidden(opener) ? pageHeading() : opener)}
         onClose={onClose}
         onClosed={onClosed}
         search={

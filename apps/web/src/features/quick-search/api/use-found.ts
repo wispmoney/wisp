@@ -120,7 +120,7 @@ export function useFound(query: string, pages: readonly FoundPage[], isOpen: boo
     merchants: isAsked ? merchants : undefined,
     merchantsFailure: isAsked ? merchantsFailure : undefined,
     areMerchantsLast: stood ? stood.areMerchantsLast : isAnswered && !areMerchantsKnown,
-    greyMerchants: rows ?? last?.greyMerchants ?? 1,
+    greyMerchants: Math.max(1, rows ?? last?.greyMerchants ?? 1),
   };
   if (!last || !isSame(last, found)) setLast(found);
   return found;

@@ -1779,7 +1779,7 @@ export function Interactive() {
           <Specimen state='Held open until an answer arrives; what is shown once stays through a press outside'>
             <HeldLayersDemo />
           </Specimen>
-          <Specimen state='A search field in place of the title'>
+          <Specimen state='A search field in place of the title, always a dialog'>
             <SearchLayerDemo />
           </Specimen>
           <Specimen state='Lines that unfold in place'>

@@ -6,6 +6,7 @@ import {withRows} from '../../data/spending-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {expectAccessible, recordAnnouncements} from '../../utils/accessibility';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {
   animationsSettled,
@@ -403,9 +404,8 @@ test.describe('quick search', () => {
   });
 
   for (const {width, theme} of [
-    {width: 320, theme: 'light'},
-    {width: 390, theme: 'dark'},
-    {width: 1000, theme: 'dark'},
+    {width: 1000, theme: 'light'},
+    {width: 1440, theme: 'dark'},
   ] as const)
     test(`fits at ${width} px in the ${theme} theme, also at large text`, async ({page}) => {
       await page.setViewportSize({width, height: 800});
@@ -542,6 +542,29 @@ test.describe('while an answer is on its way', () => {
     await expect(transactions.getByRole('link')).toHaveCount(5);
   });
 
+  for (const {slow, url} of [
+    {slow: 'Merchants', url: MERCHANTS},
+    {slow: 'Transactions', url: LIST},
+  ])
+    test(`after no match, ${slow} on their way show grey rows when the other group finds nothing`, async ({
+      page,
+    }) => {
+      const {field, layer} = await openWithSlash(page);
+      await field.fill('zzqq');
+      await expect(layer).toContainText('No matches for "zzqq"');
+      const release = await holdRequests(page, url, {when: searches('plumber')});
+      const groups = layer.getByRole('group').filter({has: page.locator('[data-bone-row]')});
+      try {
+        await field.fill('plumber');
+        await expect(layer).not.toContainText('No matches');
+        await expect(groups).toHaveCount(1);
+        await expect(groups).toHaveAccessibleName(slow);
+      } finally {
+        release();
+      }
+      await expect(layer).toContainText('No matches for "plumber"');
+    });
+
   test('Enter opens the page shown once no transaction matches, while merchants are still on their way', async ({
     page,
   }) => {
@@ -638,7 +661,7 @@ for (const [way, leave] of [
     await expect(layer).toHaveCount(1);
   });
 
-for (const width of [320, 1440])
+for (const width of [1000, 1440])
   test(`worst-case names and amounts stay whole and apart at ${width} px, also at large text`, async ({
     page,
     bankData,
@@ -669,41 +692,29 @@ for (const width of [320, 1440])
     await atLargeText(page, check);
   });
 
-for (const width of [320, 390])
-  test(`at ${width} px the magnifying glass in Home's title row opens quick search, beside a balance that stays whole`, async ({
-    page,
-    bankData,
-  }) => {
-    await page.setViewportSize({width, height: 800});
-    await page.clock.setFixedTime(HOME_NOW);
-    await bankData(withWorstNames());
-    await page.goto('/');
-    await expectLoaded(page);
-    const {button, field, layer} = quickSearch(page);
-    const row = page.getByTestId('page-title-row').filter({visible: true});
-    const parts = row.locator('a, button');
-    const check = async () => {
-      await expect(parts).toHaveCount(4);
-      const [balance, ...controls] = await Promise.all((await parts.all()).map(boxOf));
-      expect(new Set(controls.map(({y, height: tall}) => Math.round(y + tall / 2))).size).toBe(1);
-      const [first, second, third] = controls;
-      expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
-      expect(third.x).toBeGreaterThanOrEqual(second.x + second.width);
-      const isBeside = balance.x + balance.width <= first.x;
-      const isAbove = balance.y + balance.height <= first.y;
-      expect(isBeside || isAbove).toBe(true);
-      expect(await brokenAmounts(row)).toEqual([]);
-      await expectNoHorizontalOverflow(page);
-      await button.dblclick();
-      await animationsSettled(layer);
-      await expect(field).toBeFocused();
-      await field.press('Escape');
-      await expect(layer).toHaveCount(0);
-      await expect(button).toBeFocused();
-    };
-    await check();
-    await atLargeText(page, check);
-  });
+test('below 1000 px there is no quick search, and a window made narrower closes it with focus on the page', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1000, height: 800});
+  await page.clock.setFixedTime(HOME_NOW);
+  await bankData(withBooks());
+  await page.goto('/');
+  await expectLoaded(page);
+  const {button, field, layer} = quickSearch(page);
+  await button.click();
+  await field.fill('bookshop');
+  await page.setViewportSize({width: 999, height: 800});
+  await expect(layer).toHaveCount(0);
+  await expect(page.getByRole('heading', {level: 1})).toBeFocused();
+  await expect(button).toHaveCount(0);
+  await page.keyboard.press('/');
+  await nextFrames(page);
+  await expect(layer).toHaveCount(0);
+
+  await page.setViewportSize({width: 1000, height: 800});
+  await openWithSlash(page);
+});
 
 test('without any transaction, quick search leads to Add data', async ({
   page,

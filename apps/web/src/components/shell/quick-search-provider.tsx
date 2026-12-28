@@ -2,6 +2,7 @@ import {useLocation} from '@tanstack/react-router';
 import {type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
+import {useWide} from '@/components/core/use-wide';
 import {QuickSearchContext} from '@/features/quick-search/use-quick-search';
 import {isInClosingLayer, opensWithSlash} from '@/features/quick-search/utils/opens-with-slash';
 
@@ -10,6 +11,7 @@ const loadPanel = () => import('./quick-search');
 type Asked = {open: boolean; opener: HTMLElement | null; visit: number; startText: string};
 
 export function QuickSearchProvider({children}: {children: ReactNode}) {
+  const wide = useWide();
   const [asked, setAsked] = useState<Asked>();
   const [Panel, setPanel] = useState<Awaited<ReturnType<typeof loadPanel>>['QuickSearch']>();
   const entry = useLocation({select: ({state}) => state.__TSR_index});
@@ -18,6 +20,7 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
     setShownEntry(entry);
     if (asked?.open) setAsked({...asked, open: false});
   }
+  if (!wide && asked?.open) setAsked({...asked, open: false});
   const waiting = useRef<{typed: string} | null>(null);
 
   const actions = useMemo(() => {
@@ -61,7 +64,7 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
       opening.typed += event.key;
       return;
     }
-    if (asked?.open || !opensWithSlash(event)) return;
+    if (!wide || asked?.open || !opensWithSlash(event)) return;
     event.preventDefault();
     const {target} = event;
     const isOpener =
@@ -80,7 +83,7 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
   }, []);
   useEffect(() => {
     waiting.current = null;
-  }, [entry]);
+  }, [entry, wide]);
 
   return (
     <QuickSearchContext value={actions}>
