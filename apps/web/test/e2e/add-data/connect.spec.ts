@@ -64,7 +64,7 @@ test.describe('Connect a bank from Add data', () => {
     const authorizations = await mockConnect(page, baseURL, () => 'connected', bankData);
     await page.goto('/trends');
 
-    await page.getByRole('main').getByRole('button', {name: 'Connect a bank instead'}).click();
+    await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
     const addData = await chooseBank(page);
     await addData.root.getByRole('button', {name: 'Continue to Example Bank'}).click();
     await expect(addData.heading('Example Bank connected')).toBeFocused();

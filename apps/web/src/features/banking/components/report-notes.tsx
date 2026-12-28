@@ -1,9 +1,11 @@
 import type {LinkComponentProps} from '@tanstack/react-router';
 import type {ReportScope} from '@wisp/contracts';
 import {Clock3} from 'lucide-react';
+import {useRef, useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
+import {Layer} from '@/components/core/layer';
 import {cn} from '@/utils/cn';
 import {dayLabel} from '@/utils/day-labels';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -84,9 +86,42 @@ function Notes({notes, names, onLeaveOut, showAll, onShowAll, live}: NotesProps 
           </p>
         );
       }
+      case 'no-data':
+        return (
+          <NoDataLine key='no-data' names={[...note.accounts.map(names)].sort()} live={live} />
+        );
     }
   };
   return noteLines(notes).map(line);
+}
+
+function NoDataLine({names, live}: {names: string[]; live: boolean}) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const title = `${names.length} accounts have no data yet`;
+  return (
+    <p data-testid={live ? 'no-data-yet' : undefined} className={LINE}>
+      <Button ref={button} variant='text' aria-haspopup='dialog' onClick={() => setOpen(true)}>
+        {title}.
+      </Button>
+      {live && (
+        <Layer
+          open={open}
+          title={title}
+          onClose={() => setOpen(false)}
+          opener={() => button.current}
+        >
+          <ul className='flex flex-col gap-3 text-copy text-ink-soft'>
+            {names.map((name, index) => (
+              <li key={index} className='wrap-anywhere'>
+                {name}
+              </li>
+            ))}
+          </ul>
+        </Layer>
+      )}
+    </p>
+  );
 }
 
 export function ReportNotes({

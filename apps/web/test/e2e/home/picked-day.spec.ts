@@ -353,7 +353,9 @@ test("a day picked in Home's own month asks for nothing new, stays with its mont
     await expect(page).toHaveURL('/?period=2026-10-01&day=2026-10-08');
   }
   await page.goto('/');
-  await expect(periodButton).toHaveAccessibleName('Period, November 2026');
+  await expect(countedDays).toHaveText('1 – 22 Oct');
+  await expectLoaded(page.getByRole('main'));
+  await expect(periodButton).toHaveAccessibleName('Period, October 2026');
 });
 
 test('a Settings address opened afresh on a wide screen shows its section, and leaving it leads to Home with its figures', async ({

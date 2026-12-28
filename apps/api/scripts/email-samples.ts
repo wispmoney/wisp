@@ -98,7 +98,10 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 		typical: {oldEmail: EMAIL, newEmail: 'alex.new@example.test', ...moment},
 		long: {oldEmail: LONG_EMAIL, newEmail: `new.${LONG_EMAIL}`, ...longMoment},
 	},
-	'add-data-reminder': {typical: addDataReminderEmail('rabobank', APP), long: addDataReminderEmail(null, APP)},
+	'add-data-reminder': {
+		typical: addDataReminderEmail('rabobank', APP),
+		long: addDataReminderEmail('volksbanken-raiffeisenbanken', APP),
+	},
 	'computer-link': {typical: computerLinkEmail('rabobank', APP), long: computerLinkEmail(OTHER_BANK_ID, APP)},
 	'import-reminder': {
 		typical: importReminder('Example Savings', 18),

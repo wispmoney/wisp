@@ -12,7 +12,7 @@ export const useGetBankTransactionCashFlow = (
   to: string,
   asOf: string,
 ) => {
-  const {data, isPending, isPlaceholderData, isError, error, refetch} =
+  const {data, isPending, isPlaceholderData, isError, error, fetchStatus, refetch} =
     useQuery<ScopedBankTransactionCashFlow>({
       queryKey: dashboardQueryKeys.cashFlow(interval, from, to, asOf),
       queryFn: () => {
@@ -27,5 +27,5 @@ export const useGetBankTransactionCashFlow = (
       refetchOnReconnect: 'always',
     });
 
-  return {cashFlow: data, isPending, isPlaceholderData, isError, error, refetch};
+  return {cashFlow: data, isPending, isPlaceholderData, isError, error, fetchStatus, refetch};
 };

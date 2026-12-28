@@ -23,12 +23,20 @@ const POINTS = [
   ],
 ] as const;
 
-export function YourData() {
+export function YourData({onOpen}: {onOpen: () => void}) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <Button ref={opener} variant='text' tone='quiet' onClick={() => setOpen(true)}>
+      <Button
+        ref={opener}
+        variant='text'
+        tone='quiet'
+        onClick={() => {
+          onOpen();
+          setOpen(true);
+        }}
+      >
         {TITLE}
       </Button>
       <Layer open={open} title={TITLE} opener={() => opener.current} onClose={() => setOpen(false)}>

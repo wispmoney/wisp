@@ -601,7 +601,7 @@ for (const {width, at, text} of [
     }
   });
 
-test('an account without transactions says none are here yet once the list has loaded, and points to connecting a bank', async ({
+test('an account without transactions says none are here yet once the list has loaded, and offers a statement or a bank over the outline of the list', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -625,12 +625,14 @@ test('an account without transactions says none are here yet once the list has l
     releaseList();
   }
   await expect(empty).toBeVisible();
-  await expect(page.getByRole('complementary')).toHaveCount(0);
-  await expect(
-    page.getByText('Connect a bank and its transactions appear here after the first sync.'),
-  ).toBeVisible();
-  await page.getByRole('link', {name: 'Connect a bank'}).click();
-  await expect(page).toHaveURL(/\/accounts$/);
+  const main = page.getByRole('main');
+  await expect(page.locator('[data-outline=still]').first()).toBeVisible();
+  await expect(page.locator('[data-outline=still]').filter({hasText: 'In this view'})).toHaveText(
+    'In this viewSpendingIncomeLeft over',
+  );
+  await expect(main.getByRole('button', {name: 'Add a statement'})).toBeVisible();
+  await main.getByRole('button', {name: 'Connect a bank'}).click();
+  await expect(addDataPage(page).heading('Find your bank')).toBeVisible();
 });
 
 test.describe('an account without bank sync', () => {
@@ -645,17 +647,17 @@ test.describe('an account without bank sync', () => {
     const {title, search, more} = transactionList(page);
     await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
     await expect(title).toBeVisible();
-    await expect(more).toBeVisible();
+    await expect(more).toHaveCount(0);
     await expect(search).toHaveCount(0);
     await expect(
-      page.getByText('Import a statement file from your bank and its transactions appear here.'),
+      page.getByText('Add a statement file from your bank to see every payment here, day by day.'),
     ).toBeVisible();
     await expect(page.getByText(/sync/)).toHaveCount(0);
     await expect(
       page.getByRole('main').getByRole('button', {name: 'Connect a bank'}),
     ).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    await page.getByRole('main').getByRole('button', {name: 'Import a file'}).click();
+    await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();
     await expect(
       addDataPage(page).root.getByRole('heading', {name: 'Find your bank'}),
     ).toBeVisible();

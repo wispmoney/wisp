@@ -10,6 +10,7 @@ import {
   CircleAlert,
   CircleQuestionMark,
   CircleSlash2,
+  Clock3,
   House,
   Inbox,
   ReceiptText,
@@ -25,7 +26,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
+import {type ComponentProps, Fragment, useLayoutEffect, useRef, useState} from 'react';
 
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
@@ -34,6 +35,7 @@ import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Button, InlineAction, LinkEnd, ListAnchor, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
+import {ChipLine} from '@/components/core/chip-line';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {FilterChip} from '@/components/core/filter-chip';
@@ -58,7 +60,7 @@ import {Row, RowLine} from '@/components/core/row';
 import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {MessageHeading, SectionHeading} from '@/components/core/section-heading';
-import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
+import {BarAction, SelectionBar} from '@/components/core/selection-bar';
 import {ShareBar, type SharePart} from '@/components/core/share-bar';
 import {SidePlace} from '@/components/core/side-place';
 import {SmallCents, Total, TotalBone} from '@/components/core/total';
@@ -77,6 +79,7 @@ import {CalendarParts, DayGrids} from './calendar-parts';
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {MarkParts} from './marks';
+import {Outlines} from './outlines';
 import {
   Chapter,
   ForcedWithin,
@@ -113,6 +116,30 @@ const BAR = {
 } as const;
 
 const BAR_ACTION = <BarAction icon={<Shapes />}>Category</BarAction>;
+
+const LONG_AMOUNT = '€1,250.50 – €1,234,567.50';
+const CHIPS = ['Last 30 days', 'Groceries +2', LONG_NAME, LONG_AMOUNT, 'Largest in first'];
+const CHIP_SETTINGS = {};
+
+function ChipLineDemo() {
+  const chips = useRef<HTMLDivElement>(null);
+  return (
+    <div data-sample='chip-line'>
+      <ChipLine settings={CHIP_SETTINGS} chipsRef={chips}>
+        {CHIPS.map((label) => (
+          <FilterChip
+            key={label}
+            label={label}
+            name='filter'
+            isWhole={label === LONG_AMOUNT}
+            onEdit={() => undefined}
+            onRemove={() => undefined}
+          />
+        ))}
+      </ChipLine>
+    </div>
+  );
+}
 
 function FloatingBarDemo() {
   const [isShown, setIsShown] = useState(false);
@@ -1341,6 +1368,14 @@ export function Catalogue() {
               action={<Button variant='text'>Install</Button>}
             />
           </Specimen>
+          <Specimen state='With an icon'>
+            <Card
+              data-sample='card-icon'
+              icon={<Clock3 aria-hidden />}
+              title='No transactions from Example Bank yet'
+              detail='Automatic sync is rate-limited. It retries on its own.'
+            />
+          </Specimen>
           <Specimen state='Long text'>
             <Card
               title={LONG_NAME}
@@ -1912,6 +1947,14 @@ export function Catalogue() {
                 onRemove={() => undefined}
               />
               <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
+              <FilterChip
+                isWhole
+                data-sample='chip-whole'
+                label='Over €250'
+                name='amount'
+                onEdit={() => undefined}
+                onRemove={() => undefined}
+              />
               <ForcedWithin data-sample='chip-focus' force='focus' parts='button'>
                 <FilterChip
                   label='Over €100'
@@ -1921,6 +1964,9 @@ export function Catalogue() {
                 />
               </ForcedWithin>
             </div>
+          </Specimen>
+          <Specimen state='Filter chips on a phone, on one line that scrolls'>
+            <ChipLineDemo />
           </Specimen>
           <Specimen state='Filter chip, long text'>
             <FilterChip
@@ -2030,54 +2076,58 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Rows picked while offline'>
             <div data-sample='bar-reason'>
-              <SelectionBar {...BAR} selected={3} reason={'Offline\u00a0· Connect to save'}>
+              <SelectionBar
+                {...BAR}
+                selected={3}
+                reason={'Offline\u00a0· Connect to save'}
+                widestLine={'Offline\u00a0· Connect to check'}
+              >
                 {BAR_ACTION}
               </SelectionBar>
             </div>
           </Specimen>
           <Specimen state='Saving, when Cancel is off'>
             <div data-sample='bar-saving'>
-              <SelectionBar
-                {...BAR}
-                selected={1234567}
-                isCancelDisabled
-                instead={
-                  <BarState icon={<RotateCcw />} busy>
-                    Saving…
-                  </BarState>
-                }
-              >
-                {BAR_ACTION}
+              <SelectionBar {...BAR} selected={1234567} isCancelDisabled sent='1,234,567 selected'>
+                <BarAction disabled icon={<Shapes />}>
+                  Category
+                </BarAction>
+                <BarAction busy icon={<Tag />} now='Saving…'>
+                  Tag
+                </BarAction>
+                <BarAction disabled icon={<CircleSlash2 />}>
+                  Leave out
+                </BarAction>
               </SelectionBar>
             </div>
           </Specimen>
           <Specimen state='Unconfirmed'>
             <div data-sample='bar-unconfirmed'>
-              <SelectionBar
-                {...BAR}
-                selected={3}
-                instead={
-                  <BarState icon={<RotateCcw />} onPress={() => undefined}>
-                    {"Couldn't confirm\u00a0· Check\u00a0again"}
-                  </BarState>
-                }
-              >
-                {BAR_ACTION}
+              <SelectionBar {...BAR} selected={3} sent='3 not confirmed'>
+                <BarAction disabled icon={<Shapes />}>
+                  Category
+                </BarAction>
+                <BarAction icon={<Tag />} now='Check again'>
+                  Tag
+                </BarAction>
+                <BarAction disabled icon={<CircleSlash2 />}>
+                  Leave out
+                </BarAction>
               </SelectionBar>
             </div>
           </Specimen>
           <Specimen state='Unconfirmed while offline'>
             <div data-sample='bar-offline'>
-              <SelectionBar
-                {...BAR}
-                selected={3}
-                instead={
-                  <BarState icon={<RotateCcw />} unavailable>
-                    {'Offline\u00a0· Connect to check'}
-                  </BarState>
-                }
-              >
-                {BAR_ACTION}
+              <SelectionBar {...BAR} selected={3} sent={'Offline\u00a0· Connect to check'}>
+                <BarAction disabled icon={<Shapes />}>
+                  Category
+                </BarAction>
+                <BarAction icon={<Tag />} now='Check again' widest='Checking…' unavailable>
+                  Tag
+                </BarAction>
+                <BarAction disabled icon={<CircleSlash2 />}>
+                  Leave out
+                </BarAction>
               </SelectionBar>
             </div>
           </Specimen>
@@ -2183,6 +2233,8 @@ export function Catalogue() {
           </div>
         </Specimen>
       </Chapter>
+
+      <Outlines />
 
       <ReportParts />
 

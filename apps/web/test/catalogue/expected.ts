@@ -967,6 +967,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {sample: 'card', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
+    {
+      sample: 'card-icon',
+      part: 'svg',
+      both: {width: 18, height: 18},
+      ...paint('color', INK_QUIET),
+    },
   ],
   Row: [
     {sample: 'mark-effect', both: {width: 28, height: 28}},
@@ -1254,7 +1260,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Period bars': [
     {
-      sample: '[data-bars="Every state"]',
+      sample: '[data-bars="Long names of months"]',
       part: '[role="slider"]',
       both: {height: 189},
       wide: {height: 216},
@@ -1277,7 +1283,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 8, height: 12},
     },
     {
-      sample: '[data-bars="Payments, two in one month"]',
+      sample: '[data-bars="One payment"]',
       part: '[role="slider"]',
       both: {height: 189},
       wide: {height: 216},
@@ -1306,7 +1312,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 334},
     })),
     {
-      sample: '[data-bars="Every state"]',
+      sample: '[data-bars="Twelve months, money out and in"]',
       part: 'ul',
       both: {fontFamily: GEIST, fontSize: 12.8},
       ...paint('color', INK_QUIET),
@@ -1415,6 +1421,29 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
   ],
+  'Page before its data': [
+    {sample: 'outline-still', part: '[data-outline] h3', ...paint('color', INK_QUIET)},
+    {
+      sample: 'outline-still',
+      part: '[data-bone-row] .size-mark',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('backgroundColor', TRANSPARENT),
+    },
+    {
+      sample: 'outline-sweep',
+      part: '[data-bone-row] .size-mark',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('backgroundColor', BONE),
+    },
+    {sample: 'outline-totals', part: 'h3.font-display', ...paint('color', INK)},
+    {
+      sample: 'outline-totals',
+      part: 'h3.font-display + * .rounded-full',
+      ...paint('backgroundColor', BONE),
+    },
+  ],
   Loading: [
     {sample: 'bones-unmarked', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
@@ -1510,7 +1539,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontFamily: GEIST, fontSize: 14.4},
       ...paint('color', INK_QUIET),
     },
-    {sample: 'fills-in', part: 'li > div', both: {columnGap: 12}, wide: {columnGap: 11}},
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},
     {sample: 'empty', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'empty', part: 'h2', both: {height: 27.11, fontSize: 22.24}, ...paint('color', INK)},
@@ -1582,6 +1610,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 36, height: 36},
       wide: {borderRadius: '8px'},
       ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: SHEET,
+      opener: 'filters-open',
+      part: 'footer',
+      both: {paddingBottom: 8},
+      wide: {paddingBottom: 2},
     },
     {
       sample: SHEET,
@@ -2545,7 +2580,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'bar',
-      part: 'button:nth-of-type(2)',
+      part: '[role=status] ~ div > button',
       both: {height: 44, fontSize: 14.08, fontWeight: '550'},
       ...paint('color', ACTION),
     },
@@ -2558,22 +2593,22 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'bar-unconfirmed',
-      part: '[role=group] > div:last-child > div:last-child > button',
+      part: '[role=group] > div:last-child > div:last-child > button:nth-child(2)',
       both: {height: 44, fontSize: 14.08},
       ...paint('color', INK),
     },
     {
       sample: 'bar-offline',
-      part: '[role=group] > div:last-child > div:last-child > button',
+      part: '[role=group] > div:last-child > div:last-child > button:nth-child(2)',
       both: {height: 44, fontSize: 14.08},
       ...paint('color', INK_QUIET),
     },
     {sample: 'bar-saving', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
     {
       sample: 'bar-reason',
-      part: '[role=group] p',
-      both: {height: 44, fontSize: 14.08, columnGap: 7},
-      ...paint('color', INK_QUIET),
+      part: '[role=status]',
+      both: {fontSize: 14.4},
+      ...paint('color', INK),
     },
     {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
@@ -3582,7 +3617,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 40, borderRadius: '22px', fontSize: 13.12, fontWeight: '520'},
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
+    {sample: 'chip-whole', both: {height: 40, borderRadius: '22px'}},
     {sample: 'chip', part: 'button', both: {paddingLeft: 14, paddingTop: 6}},
+    {sample: 'chip-line', part: '.chip-line', both: {height: 48}, wide: {height: 136}},
+    {
+      sample: 'chip-line',
+      part: '[data-filter-chip]:nth-child(4) > button > span',
+      both: {overflowX: 'visible'},
+    },
     {
       sample: 'chip-focus',
       part: 'button:first-child::after',

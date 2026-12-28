@@ -6,7 +6,7 @@ import {Button} from '@/components/core/button';
 import {SearchField} from '@/components/core/field';
 import {ListRoom} from '@/components/core/list-room';
 import {Mark} from '@/components/core/mark';
-import {PINNED_SEARCH} from '@/components/core/pinned-search';
+import {BELOW_STEP_TOP, PINNED_SEARCH} from '@/components/core/pinned-search';
 import {Row} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {bringIntoView} from '@/utils/bring-into-view';
@@ -104,8 +104,11 @@ export function RowsPage({
       title={title}
       description={description}
       body={
-        <div className='[--above-search:var(--spacing-step-top)] short:[--above-search:0px]'>
-          <div ref={pinned} className={cn(PINNED_SEARCH, 'pb-1.5', hidesSearch && 'invisible')}>
+        <div className={BELOW_STEP_TOP}>
+          <div
+            ref={pinned}
+            className={cn(PINNED_SEARCH, 'pb-search-gap', hidesSearch && 'invisible')}
+          >
             <SearchField
               label='Merchant, date or amount'
               value={typed}

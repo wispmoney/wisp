@@ -376,7 +376,7 @@ export function BalanceChartSkeleton({className}: {className?: string}) {
         className='flex min-h-0 flex-1'
         style={{margin: `${TOP}px ${RIGHT}px ${X_HEIGHT}px ${Y_PLACEHOLDER}px`}}
       >
-        <Bone className='flex-1 opacity-60' />
+        <Bone className='flex-1 rounded-input opacity-60' />
       </div>
     </div>
   );

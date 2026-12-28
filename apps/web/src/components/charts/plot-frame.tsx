@@ -2,8 +2,10 @@ import type {ReactNode} from 'react';
 
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {useWide} from '@/components/core/use-wide';
+import {cn} from '@/utils/cn';
 
-import {SHARE_OF_SLOT, WIDEST} from './bar-shapes';
+import {CORNER, SHARE_OF_SLOT, WIDEST} from './bar-shapes';
+import {type LabelledPoint, PointLabels} from './point-labels';
 import {PLOT_HEIGHT, PLOT_WIDTH, axisLabels, shareFromTop, valueScale} from './value-scale';
 
 const SMALLEST_AXIS = {cents: 150_000, counts: 100};
@@ -14,6 +16,7 @@ type PlotFrameProps = {
   roomFor?: readonly number[];
   currency: string | null;
   isLoading?: boolean;
+  above?: ReactNode;
   children: ReactNode;
 };
 
@@ -23,6 +26,7 @@ export function PlotFrame({
   roomFor = [],
   currency,
   isLoading = false,
+  above,
   children,
 }: PlotFrameProps) {
   const wide = useWide();
@@ -36,12 +40,20 @@ export function PlotFrame({
   return (
     <div
       data-testid='chart-room'
-      className='mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-chart-gap pr-chart-gap font-text'
+      className={cn(
+        'mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-x-chart-gap pr-chart-gap font-text',
+        above && 'grid-rows-[auto_minmax(0,1fr)]',
+      )}
     >
+      {above && (
+        <div aria-hidden className='col-span-2'>
+          {above}
+        </div>
+      )}
       <div
         aria-hidden
         data-chart-axis=''
-        className='relative text-axis text-ink-quiet tabular-nums'
+        className='relative text-axis text-ink-quiet tabular-nums outline-axis'
       >
         <span className='invisible block h-0 overflow-hidden whitespace-pre-line'>
           {room.join('\n')}
@@ -62,7 +74,8 @@ export function PlotFrame({
 }
 
 type ChartRoomProps =
-  {loadingIn?: undefined; children?: ReactNode} | {loadingIn: string | null; bars?: number};
+  | {loadingIn?: undefined; children?: ReactNode}
+  | {loadingIn: string | null; bars?: number; dates?: LabelledPoint[]};
 
 export function ChartRoom(props: ChartRoomProps) {
   if (props.loadingIn === undefined)
@@ -75,7 +88,7 @@ export function ChartRoom(props: ChartRoomProps) {
       </div>
     );
   return props.bars === undefined ? (
-    <LineBones currency={props.loadingIn} />
+    <LineBones currency={props.loadingIn} dates={props.dates} />
   ) : (
     <BarBones count={props.bars} currency={props.loadingIn} />
   );
@@ -84,7 +97,7 @@ export function ChartRoom(props: ChartRoomProps) {
 const LOADING_SCALE = valueScale([0, 2 * SMALLEST_AXIS.cents], {zero: 'always'});
 const LOADING_DATES = 3;
 
-function LineBones({currency}: {currency: string | null}) {
+function LineBones({currency, dates}: {currency: string | null; dates?: LabelledPoint[]}) {
   const {ticks, y} = LOADING_SCALE;
   return (
     <PlotFrame isLoading ticks={ticks} y={y} currency={currency}>
@@ -96,11 +109,15 @@ function LineBones({currency}: {currency: string | null}) {
         >
           <GridLines ticks={ticks} y={y} />
         </svg>
-        <div className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] flex h-[1lh] justify-between text-tick'>
-          {Array.from({length: LOADING_DATES}, (_, index) => (
-            <WordBone key={index} className='w-9' />
-          ))}
-        </div>
+        {dates ? (
+          <PointLabels points={dates} />
+        ) : (
+          <div className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] flex h-[1lh] justify-between text-tick'>
+            {Array.from({length: LOADING_DATES}, (_, index) => (
+              <WordBone key={index} className='w-9' />
+            ))}
+          </div>
+        )}
       </div>
     </PlotFrame>
   );
@@ -115,10 +132,11 @@ function BarBones({count, currency}: {count: number; currency: string | null}) {
         {Array.from({length: count}, (_, index) => (
           <span key={index} className='flex h-full flex-1 items-end justify-center'>
             <span
-              className='bg-bone motion-safe:animate-breathe'
+              className='outline-shape bg-bone motion-safe:animate-breathe'
               style={{
                 width: `${SHARE_OF_SLOT * 100}%`,
                 maxWidth: WIDEST,
+                borderRadius: `${CORNER}px ${CORNER}px 0 0`,
                 height: `${BONE_HEIGHTS[index % BONE_HEIGHTS.length]}%`,
               }}
             />

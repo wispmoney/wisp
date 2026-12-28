@@ -23,9 +23,9 @@ const ANSWERS: Answer[] = [
     question: 'How do I get my transactions in?',
     answer: (
       <>
-        Download a statement file from your bank&apos;s website, then choose{' '}
-        <Name>Import a file</Name> on <Name>Accounts</Name>. Choose your bank first to see where its
-        website keeps the export.
+        Download a statement file from your bank&apos;s website, then press the plus on{' '}
+        <Name>Accounts</Name> and choose <Name>Import statements</Name>. Choose your bank first to
+        see where its website keeps the export.
       </>
     ),
     link: {label: 'Open Accounts', to: '/accounts'},

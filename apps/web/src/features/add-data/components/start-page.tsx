@@ -16,7 +16,7 @@ import {leftImport} from '../utils/left-import';
 
 type StartPageProps = {
   importStep: ImportStep;
-  importState: 'on' | 'off' | 'waiting';
+  importState: 'on' | 'off' | 'waiting' | 'unknown';
   hasImports: boolean;
   isInSetup: boolean;
   statementBankId: string | null;
@@ -68,6 +68,7 @@ export function StartPage({
             leading={<ImportBankMark large bank={pickedBank(statementBankId)} />}
             title={bankFile.title}
             detail={bankFile.detail}
+            disabled={importState !== 'on'}
             onClick={() => onBankFile(statementBankId)}
           />
         )}
