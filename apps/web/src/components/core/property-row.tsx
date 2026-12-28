@@ -105,7 +105,10 @@ export function PropertyRow({
   ...data
 }: PropertyRowProps) {
   const shown = loading ? (
-    <WordBone className='w-20' />
+    <>
+      {mark}
+      <WordBone className='w-20' />
+    </>
   ) : (
     <>
       {mark}

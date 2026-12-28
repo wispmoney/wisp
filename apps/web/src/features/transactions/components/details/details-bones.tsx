@@ -1,6 +1,7 @@
 import {FoldBones} from '@/components/core/fold';
 import {IdentityBones} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
+import {MarkBone} from '@/components/core/mark';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 
 import {RECURRING_ROOM, USUAL_REASON} from '../../utils/details';
@@ -15,6 +16,7 @@ export function DetailsBones({isRecurring = false}: {isRecurring?: boolean}) {
         <PropertyRow
           loading
           label={<WordBone className='w-16' />}
+          mark={<MarkBone size='cell' />}
           detail={<HeldDetail room={[USUAL_REASON]}>{null}</HeldDetail>}
         />
         {['w-8', 'w-9', 'w-14'].map((width) => (
