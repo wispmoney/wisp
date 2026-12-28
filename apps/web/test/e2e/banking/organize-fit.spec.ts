@@ -1,4 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
+import type {TestBankDataRequest} from '@wisp/contracts';
 import {
   type BankTransactionBreakdown,
   type BankTransactionTotals,
@@ -142,41 +143,59 @@ for (const {width, theme, text} of [
     });
   });
 
+const TRIP_AND_TOWN = [
+  {name: 'Example trip', color: 'blue' as const},
+  {name: 'Example town', color: 'teal' as const},
+];
+const taggedTwice = (count: number): TestBankDataRequest => ({
+  accounts: [
+    {
+      transactions: Array.from({length: count}, (_, index) => ({
+        ...paid(`2026-10-${10 + index}`, '-9.00', 'Example Bar', 'EATING_OUT'),
+        tags: TRIP_AND_TOWN,
+      })),
+    },
+  ],
+});
+
 for (const {width, text} of [
   {width: 390, text: '100%'},
   {width: 1280, text: '100%'},
   {width: 320, text: '150%'},
-])
-  test(`at ${width}px and ${text} text, Merge tag keeps its place while the transactions with both tags are counted, can’t be, and are, and a taken name moves nothing`, async ({
+]) {
+  test(`at ${width}px and ${text} text, a name another tag has moves nothing in Edit tag`, async ({
     page,
     bankData,
   }) => {
-    const tags = [
-      {name: 'Example trip', color: 'blue' as const},
-      {name: 'Example town', color: 'teal' as const},
-    ];
-    const rows = Array.from({length: 10}, (_, index) => ({
-      ...paid(`2026-10-${10 + index}`, '-9.00', 'Example Bar', 'EATING_OUT'),
-      tags,
-    }));
-    await bankData({accounts: [{transactions: rows}]});
+    await bankData(taggedTwice(1));
     await page.setViewportSize({width, height: 844});
     await setTextSize(page, text);
     await page.goto('/transactions?organize=tags');
     const sheet = organizeSheet(page);
     await sheet.edit('Example trip').click();
     await animationsSettled(sheet.root);
-    const nameField = async () => ({
+    const places = async () => ({
       sheet: await boxOf(sheet.root),
       name: await boxOf(sheet.name),
       commit: await boxOf(sheet.commit),
     });
-    const free = await nameField();
+    const before = await places();
     await sheet.name.fill('Example town');
     await sheet.commit.click();
     await expect(sheet.name).toHaveAccessibleDescription('You already have a tag with this name.');
-    expect(layoutShifts(free, await nameField())).toEqual([]);
+    expect(layoutShifts(before, await places())).toEqual([]);
+  });
 
+  test(`at ${width}px and ${text} text, Merge tag keeps its place while the transactions with both tags are counted, can’t be, and are`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(taggedTwice(10));
+    await page.setViewportSize({width, height: 844});
+    await setTextSize(page, text);
+    await page.goto('/transactions?organize=tags');
+    const sheet = organizeSheet(page);
+    await sheet.edit('Example trip').click();
     const release = await holdRequests(page, BOTH, {then: (route) => fulfillError(route, 500)});
     const places = async () => ({
       sheet: await boxOf(sheet.root),
@@ -200,13 +219,14 @@ for (const {width, text} of [
     await sheet.root.getByRole('button', {name: 'Try again'}).click();
     await expect(sheet.root).toContainText('10 transactions have both tags.');
     expect(layoutShifts(counting, await places())).toEqual([]);
-    expect(await lineCount(sheet.merged)).toBe(1);
+    expect(await lineCount(sheet.merged.getByText('10 transactions', {exact: true}))).toBe(1);
 
     await errorReply(page, BOTH);
     await refocus(page);
     await pastTheRetries(page, sheet.failure);
     expect(layoutShifts(counting, await places())).toEqual([]);
   });
+}
 
 for (const width of [390, 1280])
   test(`at ${width}px, a tag form keeps its place while it saves and fails, and says why there, or once in a notice when it was closed`, async ({
