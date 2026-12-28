@@ -22,6 +22,7 @@ const EXCEPTIONS = {
   },
   notAsked: {
     'draws nothing: tells the headings below it where to stop': ['GroupTop'],
+    'draws nothing: tells an explanation which layer it is in': ['IntroPlaceContext'],
     'an amount inside a sentence: Figure is shown in every size': ['MoneyWords'],
     'only keeps the room of the longest label': ['WidestLabel'],
     'measured once a button on the page raises or shows it': ['Notices', 'Tooltip'],

@@ -31,6 +31,7 @@ import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {KeyHint} from '@/components/core/key-hint';
 import {Layer} from '@/components/core/layer';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {Mark} from '@/components/core/mark';
 import {
   Menu,
@@ -319,7 +320,7 @@ function CentredDemo() {
         Change a name
       </Button>
       <Layer centred open={open} title='Change name' opener={opener} onClose={() => setOpen(false)}>
-        <p className='text-copy text-ink-soft'>As high as what is in it</p>
+        <LayerIntro>As high as what is in it</LayerIntro>
       </Layer>
     </>
   );
