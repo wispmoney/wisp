@@ -13,6 +13,15 @@ export type ReadingDay = {
   isRunning?: boolean;
 };
 
+export const sampleDay = (date: string, more: Partial<ReadingDay> = {}): ReadingDay => ({
+  date,
+  known: true,
+  through: 0,
+  only: null,
+  compared: null,
+  ...more,
+});
+
 export const changesOf = (days: Pick<ReadingDay, 'date' | 'through' | 'unknownAccounts'>[]) =>
   new Map(
     days.flatMap(({date, through, unknownAccounts}, i) => {

@@ -6,6 +6,7 @@ import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
 import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
+import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
@@ -14,7 +15,8 @@ import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {ReadDay} from '../hooks/use-read-day';
-import type {ReadingDay} from '../utils/reading-days';
+import {type ReadingDay, sampleDay} from '../utils/reading-days';
+import {ROOM_CENTS} from '../utils/spending-days';
 import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
 
 export type LineWords = {
@@ -22,6 +24,7 @@ export type LineWords = {
   spoken: (amount: string) => string;
   compared: string;
   only?: (day: ReadingDay) => string;
+  longest?: ReadingDay[];
   row?: (day: ReadingDay) => string;
   noChart?: string;
   table: DayNames;
@@ -48,6 +51,7 @@ type ReadingLineProps = {
 };
 
 const NO_ROOM: ReadingDay[] = [];
+const LONGEST_DAY = [sampleDay('2025-09-28', {only: ROOM_CENTS})];
 
 export function ReadingLine({
   name,
@@ -124,15 +128,27 @@ export function ReadingLine({
       )}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
-          {isLoading && <WordBone className='w-40 text-link' />}
-          {links && currency && day?.known && (
-            <TextLink
-              {...linkFrom('only', {to: '/transactions', search: links.only})}
-              data-testid='only-day-link'
+          <div className='min-w-0 grow'>
+            <HoldRoom
+              room={(words.longest ?? LONGEST_DAY).map((longest, i) => (
+                <TextLink key={i} to='.'>
+                  <OnlyDay day={longest} currency={currency ?? fallbackCurrency} words={words} />
+                </TextLink>
+              ))}
             >
-              <OnlyDay day={day} currency={currency} words={words} />
-            </TextLink>
-          )}
+              <div className='flex h-full items-center'>
+                {isLoading && <WordBone className='w-40 text-link' />}
+                {links && currency && day?.known && (
+                  <TextLink
+                    {...linkFrom('only', {to: '/transactions', search: links.only})}
+                    data-testid='only-day-link'
+                  >
+                    <OnlyDay day={day} currency={currency} words={words} />
+                  </TextLink>
+                )}
+              </div>
+            </HoldRoom>
+          </div>
         </div>
         <div className='flex min-h-link shrink-0 items-center'>
           {isLoading && (

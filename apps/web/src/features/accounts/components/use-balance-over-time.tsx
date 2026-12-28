@@ -8,7 +8,7 @@ import {type LineWords, ReadingLine} from '@/features/banking/components/reading
 import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {periodDrill} from '@/features/banking/utils/drill-links';
-import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {type ReadingDay, sampleDay} from '@/features/banking/utils/reading-days';
 import {ROOM_CENTS} from '@/features/banking/utils/spending-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -38,7 +38,7 @@ type BalanceOverTime = {
   onRange: (range: BalanceRange) => void;
   pickedDay: PickedDay;
   now: {cents: number | null; currency: string} | undefined;
-  account?: {id: string; coveredThrough?: string | null};
+  account?: {id: string; coveredThrough?: string | null; isAskedAlone: boolean};
   shown?: {id: string; currency: string}[];
   isWaiting?: boolean;
 };
@@ -57,7 +57,10 @@ export function useBalanceOverTime({
   useFocusOpener();
   const today = useLocalDate();
   const {interval, from} = trendWindow(range, today);
-  const read = useGetBankBalanceTrend(interval, from, today, today, {enabled: !isWaiting});
+  const read = useGetBankBalanceTrend(interval, from, today, today, {
+    enabled: !isWaiting,
+    onlyAccount: account?.isAskedAlone ? account.id : undefined,
+  });
   const accepted = useFiguresCurrencyAccepted();
   const trend = account || accepted(read.data?.baseCurrency) ? read.data : undefined;
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
@@ -126,11 +129,14 @@ export function useBalanceOverTime({
     </HoldRoom>
   );
 
+  const longestIn = (year: string) =>
+    sampleDay(`${year}-09-28`, interval === 'month' ? {from: `${year}-09-20`} : {});
   const words: LineWords = {
     chart: `${subject} at the end of each ${interval}`,
     spoken: (amount) => `${subject.toLowerCase()} ${amount}`,
     compared: line?.comparedWith ? `on ${dateLabel(line.comparedWith.date)}` : '',
     only: (day) => `Transactions, ${spanOf(day)}`,
+    longest: [longestIn('2025'), {...longestIn(today.slice(0, 4)), isRunning: true}],
     row: (day) => dateLabel(day.date) + soFar(day),
     noChart: account && 'No balance known yet',
     table: {
