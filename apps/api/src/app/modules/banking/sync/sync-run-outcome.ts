@@ -30,7 +30,7 @@ export type SyncRunEvidence = {
 	fetchError?: unknown;
 };
 
-export type SyncRateLimit = {
+type SyncRateLimit = {
 	source: 'enable-banking';
 	retryAfterSeconds: number;
 };
