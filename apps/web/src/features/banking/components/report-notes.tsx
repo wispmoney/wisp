@@ -110,7 +110,7 @@ function MissingLine({
   const title = missingDataTitle(missing, names, today);
   const isHeldBack = behind.length > 0;
   const opener = live && isHeldBack && onLeaveOut ? 'leave-out' : undefined;
-  const leaveOut = leaveOutWords(behind, names);
+  const leaveOut = isHeldBack && onLeaveOut && leaveOutWords(behind, names);
   const isOne = behind.length + old.length + empty.length === 1;
   return (
     <p
@@ -134,7 +134,7 @@ function MissingLine({
           />
         )}
       </span>
-      {isOne && isHeldBack && onLeaveOut && (
+      {isOne && leaveOut && (
         <>
           {' '}
           <Button

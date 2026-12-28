@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {OCTOBER_NOW} from '../../data/home-bank-data.data';
+import {OCTOBER_NOW, lateSavingsHome} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {boxOf, expectLoaded, setTextSize} from '../../utils/layout';
 import {
@@ -103,16 +103,19 @@ for (const {width, text, hasTouch} of [
 
 test('beside a wide page, a list of accounts starts where the words of its button start', async ({
   page,
-  freshAccount: _account,
+  bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
-  await importWithMissingDays(page);
-  await page.clock.setFixedTime(OCTOBER_NOW);
-  await page.goto('/trends?view=balance&interval=custom&period=2026-10-12&to=2026-10-14');
-  const words = '2 accounts have no data for 11 Oct';
-  const button = page.getByRole('button', {name: words});
-  await button.click();
+  const [current, savings] = lateSavingsHome();
+  const old = {transactionsFetchedThrough: '2026-08-31', transactions: []};
+  const card = {...savings.accounts[0], ...old, alias: 'Old card'};
+  await bankData(current);
+  await bankData({...savings, accounts: [...savings.accounts, card]});
+  await page.goto('/');
+  const {noRecentData} = home(page);
+  const words = '2 accounts have no recent data';
+  const start = (await boxOf(noRecentData.getByText(words))).x;
+  await noRecentData.click();
   const list = page.getByRole('dialog', {name: words});
-  const start = (await boxOf(button.getByText(words))).x;
   await expect.poll(async () => (await boxOf(list)).x).toBeCloseTo(start, 0);
 });
