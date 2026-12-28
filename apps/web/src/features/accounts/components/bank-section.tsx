@@ -49,7 +49,7 @@ export function BankHeading({
     <GroupHeading
       title={
         <span className='flex items-center gap-row-gap py-1.5'>
-          <span className='grid w-mark shrink-0 place-items-center'>{mark}</span>
+          <span className='-mt-display-top grid w-mark shrink-0 place-items-center'>{mark}</span>
           <span className='min-w-0'>
             <span id={nameId} className='block'>
               {name}

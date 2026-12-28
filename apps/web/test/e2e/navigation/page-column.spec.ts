@@ -83,6 +83,7 @@ for (const width of [1440, 1280]) {
     await expectLoaded(page);
     expect(await scrolls(page)).toBe(true);
     const {shellX} = await column(page);
+    const {x, y} = await title(page);
 
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -94,8 +95,7 @@ for (const width of [1440, 1280]) {
     expect(await scrolls(page)).toBe(false);
     const accounts = await column(page);
     expect(accounts).toMatchObject({shellX});
-    const connections = await title(page);
-    expect(connections).toMatchObject({x: accounts.contentX + 24, y: accounts.top});
+    expect(await title(page)).toMatchObject({x, y});
 
     await sidebar(page).addData.click();
     await expect(addDataPage(page).start).toBeFocused();
