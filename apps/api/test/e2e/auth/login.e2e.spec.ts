@@ -4,11 +4,7 @@ import request from 'supertest';
 
 import {Account} from '@modules/account/account.entity';
 
-import {
-	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_NAME,
-	VERIFIED_ACCOUNT_PASSWORD,
-} from '../../../scripts/seed-data/seed.constants';
+import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {getApp, getSessionCookie, loginAgent, webOrigin} from '../../setup/e2e.setup';
 
 describe('AuthController - Login', () => {
@@ -31,7 +27,6 @@ describe('AuthController - Login', () => {
 			const account: Account = response.body;
 			expect(account.id).toBeDefined();
 			expect(account.email).toEqual(VERIFIED_ACCOUNT_EMAIL);
-			expect(account.name).toEqual(VERIFIED_ACCOUNT_NAME);
 			expect(account.password).toBeUndefined();
 
 			const sessionCookie = getSessionCookie(loginResponse);

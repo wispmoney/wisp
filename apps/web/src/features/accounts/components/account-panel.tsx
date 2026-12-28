@@ -33,6 +33,7 @@ import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
+import {useNameField} from '@/features/banking/hooks/use-name-field';
 import {accountBankName} from '@/features/banking/utils/account-bank-name';
 import {
   type AccountFreshness,
@@ -40,17 +41,21 @@ import {
   shortDate,
 } from '@/features/banking/utils/account-freshness';
 import {type AccountEntry, accountBalance} from '@/features/banking/utils/account-groups';
-import {accountName, formatAccountType} from '@/features/banking/utils/bank-account-name';
+import {formatAccountType, realAccountName} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-settings';
 import {AccountBalanceAction} from '@/features/file-import/components/account-balance';
 import {ImportRow} from '@/features/file-import/components/imports-list';
 import {balanceActionOf} from '@/features/file-import/utils/balance-copy';
+import {useOpenersIn} from '@/hooks/use-opener';
+import {useShownEntry} from '@/hooks/use-shown-entry';
+import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {accountDetail} from '../utils/account-labels';
+import {removalVerb} from '../utils/connection-removal';
 import {AccountBankPicker} from './account-bank-picker';
 import {RemoveAccountDialog} from './remove-account-dialog';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
@@ -81,9 +86,14 @@ export type AccountPanelProps = {
 export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelProps) {
   const headingRef = useRef<HTMLDivElement>(null);
   const id = entry?.account.id;
+  const {opener} = useShownEntry();
+  const shownId = useRef<string | null | undefined>(null);
   useEffect(() => {
-    if (pinClose) headingRef.current?.focus({preventScroll: true});
-  }, [pinClose, id]);
+    if (!pinClose || shownId.current === id) return;
+    shownId.current = id;
+    if (!opener) headingRef.current?.focus({preventScroll: true});
+  }, [pinClose, id, opener]);
+  const openers = useOpenersIn('account');
   const closeButton = (
     <PanelCornerButton
       action='close'
@@ -93,9 +103,14 @@ export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelP
     />
   );
   return (
-    <div className='relative flex min-h-0 flex-1 flex-col' data-testid='account-panel'>
+    <div {...openers} className='relative flex min-h-0 flex-1 flex-col' data-testid='account-panel'>
       {pinClose && closeButton}
-      <ScrollArea key={id} type='auto' className={SCROLL_AREA}>
+      <ScrollArea
+        key={id}
+        type='auto'
+        viewportProps={{'data-side-scroller': ''}}
+        className={SCROLL_AREA}
+      >
         <div
           ref={headingRef}
           tabIndex={-1}
@@ -273,8 +288,9 @@ function BalanceSource({account}: {account: BankAccount}) {
 function NameRow({account, connection}: {account: BankAccount; connection: BankConnection}) {
   const {updateBankAccount, isPending, variables} = useUpdateBankAccount();
   const saving = isPending && variables?.alias !== undefined;
-  const bankName = accountName({...account, alias: null});
-  const [draft, setDraft] = useState(accountName(account));
+  const bankName = realAccountName({...account, alias: null});
+  const [draft, setDraft] = useState(realAccountName(account));
+  const {onBlur, ...field} = useNameField(draft);
   const [saved, setSaved] = useState(false);
   const id = `account-${account.id}-name`;
   const saveState = () => {
@@ -286,7 +302,7 @@ function NameRow({account, connection}: {account: BankAccount; connection: BankC
     const typed = draft.trim();
     const alias = typed === '' || typed === bankName ? null : typed;
     if (alias === account.alias) {
-      setDraft(accountName(account));
+      setDraft(realAccountName(account));
       return;
     }
     try {
@@ -295,7 +311,7 @@ function NameRow({account, connection}: {account: BankAccount; connection: BankC
         accountId: account.id,
         alias,
       });
-      setDraft(accountName(updated));
+      setDraft(realAccountName(updated));
       setSaved(true);
     } catch (error) {
       if (!wasToasted(error))
@@ -310,22 +326,25 @@ function NameRow({account, connection}: {account: BankAccount; connection: BankC
       <div className={cn('relative', PROPERTY_FIELD)}>
         <input
           id={id}
-          value={draft}
+          {...field}
           autoComplete='off'
           maxLength={BANK_ACCOUNT_ALIAS_MAX_LENGTH}
-          placeholder={bankName}
+          placeholder={withoutAccountNumbers(bankName)}
           aria-describedby={`${id}-status`}
           onChange={(event) => {
             setDraft(event.target.value);
             setSaved(false);
           }}
-          onBlur={() => void save()}
+          onBlur={() => {
+            onBlur();
+            void save();
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur();
-            if (event.key === 'Escape' && draft !== accountName(account)) {
+            if (event.key === 'Escape' && draft !== realAccountName(account)) {
               event.preventDefault();
               event.stopPropagation();
-              setDraft(accountName(account));
+              setDraft(realAccountName(account));
             }
           }}
           className={cn(
@@ -402,7 +421,7 @@ function RemoveLine({
     <div className='grid justify-items-start border-b border-border/60 py-1.5'>
       <Button variant='destructiveGhost' className='-ml-3' onClick={() => setRemoving(true)}>
         <Trash2 aria-hidden='true' />
-        {imported ? 'Remove account' : `Remove ${connection.aspspName}`}
+        {imported ? 'Delete account' : `${removalVerb(connection)} ${connection.aspspName}`}
       </Button>
       {imported ? (
         <RemoveAccountDialog

@@ -97,7 +97,6 @@ export function AccountQuestions({
               detail: candidateDetail(candidate, nameOf(candidate)),
               mark: (
                 <BankMark
-                  round
                   name={candidate.bankName}
                   artwork={artwork.get(candidate.bankAccountId)}
                 />

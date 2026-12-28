@@ -7,7 +7,16 @@ const {isAny} = validators;
 export const AMBIGUOUS_NAMES = {
   text: [
     ...['page-title', 'section-title', 'card-title', 'body', 'body-small', 'label', 'caption'],
-    ...['total', 'title', 'title-fit', 'access-title', 'access-intro', 'step-count', 'step-title'],
+    ...[
+      'total',
+      'title',
+      'title-fit',
+      'title-beside-sign',
+      'access-title',
+      'access-intro',
+      'step-count',
+      'step-title',
+    ],
     ...['heading', 'subheading'],
     ...['cents', 'copy', 'row', 'detail', 'message', 'message-bar', 'message-strip', 'amount'],
     ...['link', 'control', 'button', 'button-long', 'button-count', 'sheet-title', 'panel-title'],

@@ -1,2 +1,2 @@
-export {BankTransactionDetailsPanel} from '@/features/banking/components/bank-transaction-details-panel';
+export {TransactionSteps} from '@/features/transactions/components/details/transaction-details';
 export {PaymentChart, PaymentTable} from './payment-chart';

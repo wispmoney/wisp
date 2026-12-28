@@ -68,8 +68,8 @@ test('a refusal names its file, says what became of every file and what is still
     text: 'One import can hold 20 files. Import them in smaller batches. Nothing was imported.',
   });
   expect(said({code: 'too_many_files', file: 1}, ['statements.zip'])).toMatchObject({
-    title: 'This archive holds too many statements',
-    text: 'One archive can hold 500 statements. Split it into smaller archives. Nothing was imported.',
+    title: 'This zip file holds too many statements',
+    text: 'One zip file can hold 500 statements. Split it into smaller ones. Nothing was imported.',
   });
 });
 
@@ -106,7 +106,7 @@ test('a table in no layout Wisp knows is offered to have its columns worked out,
     {mapFile: 2},
   );
   expect(said({code: 'layout_unknown', file: 1}, ['export.csv'], on)).toMatchObject({
-    title: "This file's layout isn't known yet",
+    title: 'This file is new to Wisp',
     text: `Wisp can still work out the columns. ${sends} Nothing was imported.`,
   });
   expect(
@@ -220,13 +220,13 @@ test('the date range names the year once when both dates share it', () => {
 
 test('removing an import says how many transactions go', () => {
   expect(removeDescription({rowsAdded: 212}, {intoSyncedAccount: true})).toBe(
-    'This removes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
+    'This deletes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
   );
   expect(removeDescription({rowsAdded: 1}, {intoSyncedAccount: false})).toBe(
-    'This removes the transaction it added, and any changes you made to it.',
+    'This deletes the transaction it added, and any changes you made to it.',
   );
   expect(removeDescription({rowsAdded: 0}, {intoSyncedAccount: true})).toBe(
-    'It added no transactions, so none are removed.',
+    'It added no transactions, so none are deleted.',
   );
 });
 

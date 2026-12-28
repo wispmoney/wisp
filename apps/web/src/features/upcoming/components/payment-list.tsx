@@ -13,11 +13,12 @@ import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-serie
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
+import {groupBy} from '@/utils/group-by';
 import {formatMoney} from '@/utils/money';
 
 import {paidSinceAmount, paidSinceDetail} from '../utils/cancelling';
 import {type Hint, priceHint} from '../utils/price-hint';
-import {type Schedule, groupBy, itemsOn} from '../utils/schedule';
+import {type Schedule, itemsOn} from '../utils/schedule';
 import {
   dayName,
   lateDetail,

@@ -11,6 +11,7 @@ import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 import {BrokenApp} from '@/components/shared/layout/broken-page';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {AppShell} from '@/components/shell/app-shell';
+import {QuickSearchProvider} from '@/components/shell/quick-search-provider';
 import {SettingsReturnFocus} from '@/components/shell/settings-return-focus';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
@@ -59,14 +60,16 @@ function Root() {
         {isAddingData ? (
           <AddDataDrop />
         ) : (
-          <PhoneFrameProvider>
-            <AppShell>
-              <div data-testid='page-content' className='relative min-w-0'>
-                <AddDataDrop />
-                <Outlet />
-              </div>
-            </AppShell>
-          </PhoneFrameProvider>
+          <QuickSearchProvider>
+            <PhoneFrameProvider>
+              <AppShell>
+                <div data-testid='page-content' className='relative min-w-0'>
+                  <AddDataDrop />
+                  <Outlet />
+                </div>
+              </AppShell>
+            </PhoneFrameProvider>
+          </QuickSearchProvider>
         )}
         <DeviceAlerts />
         <SettingsReturnFocus />

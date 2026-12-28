@@ -61,7 +61,7 @@ for (const width of [1440, 390]) {
         await storeTheme(page, theme);
         await page.goto('/verify-email');
         await expectTheme(page, theme);
-        const code = page.getByRole('textbox', {name: '6-digit verification code'});
+        const code = page.getByRole('textbox', {name: '6-digit code'});
         await code.focus();
         await expectFieldOutline(code);
       });

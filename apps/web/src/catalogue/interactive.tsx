@@ -325,6 +325,36 @@ function CentredDemo() {
   );
 }
 
+function SearchLayerDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='search-layer-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Search everything
+      </Button>
+      <Layer
+        tall
+        centred
+        open={open}
+        title='Search everything'
+        opener={opener}
+        onClose={() => setOpen(false)}
+        search={<SearchField label='Search everything' />}
+      >
+        <p className='text-copy text-ink-soft'>What was found</p>
+      </Layer>
+    </>
+  );
+}
+
 function HeldLayersDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState<'waiting' | 'shown'>();
@@ -1675,7 +1705,7 @@ const NOTICES = [
     state: 'Failure, longest text',
     raise: () =>
       notice.failure(
-        "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
+        "Can't reach Wisp, so the change may not be saved. Check it before you try again.",
         {
           id: 'catalogue-long',
           description: 'Bakery_with_an_unbreakable_name_that_runs_past_the_edge_of_a_narrow_phone',
@@ -1689,7 +1719,7 @@ const NOTICES = [
     raise: () =>
       notice.warning("Can't save data for offline use", {
         id: 'catalogue-stays',
-        description: 'The browser refused to store it. What you open now may not work offline.',
+        description: "Your browser didn't allow it. What you open now may not work offline.",
         stays: true,
       }),
   },
@@ -1747,6 +1777,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Held open until an answer arrives; what is shown once stays through a press outside'>
             <HeldLayersDemo />
+          </Specimen>
+          <Specimen state='A search field in place of the title, always a dialog'>
+            <SearchLayerDemo />
           </Specimen>
           <Specimen state='Lines that unfold in place'>
             <UnfoldDemo />

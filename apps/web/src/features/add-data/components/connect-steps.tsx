@@ -24,7 +24,6 @@ export function BankMarkOf({bank}: {bank: ConnectingBank | null}) {
   );
   return (
     <BankMark
-      round
       large
       name={bank?.name ?? null}
       artwork={listed && {logo: listed.logo, logoUrl: listed.logoUrl}}

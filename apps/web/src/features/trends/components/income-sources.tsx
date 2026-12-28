@@ -7,6 +7,7 @@ import {sourceDrill} from '@/features/banking/utils/drill-links';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {ROWS_AT_ONCE, useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {realText, withoutIbans} from '@/utils/account-numbers';
 import {formatMoney} from '@/utils/money';
 
 import {useSources} from '../api/report-reads';
@@ -55,13 +56,13 @@ export function IncomeSources({
         grown={grown}
         rowOf={({source, cents}) => ({
           key: source.key,
-          label: source.label,
+          label: withoutIbans(source.label),
           amount: formatMoney(cents / 100, data.baseCurrency),
           share: shareText(cents / total),
           mark: (
             <MerchantMark
               merchant={{
-                name: source.label,
+                name: realText(source.label),
                 logoUrl: source.merchantLogoUrl ?? null,
                 mainCategory: source.category ?? null,
               }}

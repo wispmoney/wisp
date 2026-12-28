@@ -1,4 +1,4 @@
-import {formatMoney, formatWholeMoney} from '@/utils/money';
+import {formatTypedAmount} from '@/utils/money';
 
 import {type BankTransactionFilterParams, isAmountBound} from '../types/bank-transaction';
 
@@ -6,12 +6,8 @@ export type AmountRange = NonNullable<BankTransactionFilterParams['amount']>;
 
 type Money = (bound: string) => string;
 
-export function formatAmountBound(bound: string, currency: string | null | undefined) {
-  const value = Number(bound);
-  return Number.isInteger(value)
-    ? formatWholeMoney(value, currency ?? null)
-    : formatMoney(value, currency ?? null);
-}
+export const formatAmountBound = (bound: string, currency: string | null | undefined) =>
+  formatTypedAmount(Number(bound), currency ?? null);
 
 export function toAmountBound(text: string) {
   const typed = text.trim().replace(',', '.');
