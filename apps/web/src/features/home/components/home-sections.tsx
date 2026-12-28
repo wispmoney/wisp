@@ -28,12 +28,12 @@ import type {FirstHome} from '@/utils/first-home';
 
 import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
+import {useFirstQuestion} from '../hooks/use-first-question';
 import {useFirstVisit} from '../hooks/use-first-visit';
 import type {HomePeriod} from '../hooks/use-home-period';
 import {countedDays, periodDays} from '../utils/counted-days';
 import {dueRows, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
-import {firstHomeNeeds} from '../utils/needs';
 import {sectionColumns} from '../utils/section-columns';
 import {
   STANDS_OUT_ROWS,
@@ -117,6 +117,7 @@ export function HomeSections({
     needs: allNeeds,
     failure: needsFailure,
     remindersFailure,
+    isSorting,
   } = useNeeds({
     connections,
     connectionsRead,
@@ -124,7 +125,10 @@ export function HomeSections({
     now,
   });
 
-  const needs = firstHome && allNeeds ? firstHomeNeeds(allNeeds) : allNeeds;
+  const needs = useFirstQuestion(allNeeds, {
+    isFirstHome: firstHome !== null,
+    isWaiting: isSorting && isVisitInTime,
+  });
 
   useFocusOpener();
   const comingFailure = useHeldFailure(recurring);

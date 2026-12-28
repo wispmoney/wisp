@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import {type Locator, type Page, expect} from '@playwright/test';
 
 import {addDataPage} from './add-data-page';
 import {sidebar} from './sidebar';
@@ -70,6 +70,15 @@ export function statementImport(page: Page) {
           );
         return data;
       }, files);
+      const takesFiles = () =>
+        target.evaluate((element) => {
+          const over = new DragEvent('dragover', {bubbles: true, cancelable: true});
+          const dataTransfer = {types: ['Files'], dropEffect: 'none'};
+          Object.defineProperty(over, 'dataTransfer', {value: dataTransfer});
+          element.dispatchEvent(over);
+          return dataTransfer.dropEffect;
+        });
+      await expect.poll(takesFiles).toBe('copy');
       await target.dispatchEvent('dragenter', {dataTransfer: transfer});
       await page.getByText('Drop to import').waitFor();
       await target.dispatchEvent('dragover', {dataTransfer: transfer});

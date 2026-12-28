@@ -339,6 +339,7 @@ test.describe('an open setup', () => {
       freshAccount,
     }) => {
       await page.clock.install();
+      await setTextSize(page, '150%');
       await page.goto('/add-data?step=file&bank=rabobank');
       const {root, heading} = addDataPage(page);
       const link = linkButton(page);
@@ -347,6 +348,14 @@ test.describe('an open setup', () => {
         'data-variant',
         'text',
       );
+      const chooseFile = root.getByRole('button', {name: 'Choose file'});
+      const leading = root.locator('[data-variant="primary"]');
+      const places = async () => {
+        const above = await boxOf(leading.locator('xpath=preceding-sibling::*[1]'));
+        const {y, width, height} = await boxOf(leading);
+        return {line: y - above.y, width, height, below: (await boxOf(chooseFile)).y - y};
+      };
+      const atFirst = await places();
 
       await errorReply(page, COMPUTER_LINK, {times: 1});
       await link.click();
@@ -356,6 +365,7 @@ test.describe('an open setup', () => {
       try {
         await root.getByRole('button', {name: 'Try again'}).click();
         await expect(root.getByRole('button', {name: 'Sending…'})).toBeVisible();
+        expect(await places()).toEqual(atFirst);
       } finally {
         release();
       }
@@ -365,8 +375,10 @@ test.describe('an open setup', () => {
       const sent = root.getByRole('button', {name: 'Link sent', exact: true});
       await expect(sent).toBeFocused();
       await expect(sent).toHaveAttribute('aria-disabled', 'true');
+      expect(await places()).toEqual(atFirst);
       await skipClock(page, '00:04');
       await expect(root.getByRole('button', {name: /^Resend in \d+s$/})).toBeFocused();
+      expect(await places()).toEqual(atFirst);
       await skipClock(page, '01:00');
       const again = page.waitForResponse(COMPUTER_LINK);
       await root.getByRole('button', {name: 'Resend email'}).click();

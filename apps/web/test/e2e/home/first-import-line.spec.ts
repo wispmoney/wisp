@@ -43,6 +43,7 @@ test.describe('What the first import brought', () => {
     page,
     freshAccount: _account,
   }) => {
+    await page.setViewportSize({width: 320, height: 800});
     await page.clock.install();
     let counts = EMPTY_REVIEW_COUNTS;
     await aiReply(page, REVIEW_COUNTS, (route) =>
@@ -72,15 +73,37 @@ test.describe('What the first import brought', () => {
     await nextFrames(page);
     expect(asked).toEqual([]);
 
-    counts = {...EMPTY_REVIEW_COUNTS, uncategorized: 1, categorizing: 2};
+    const waiting = {waiting: 1, waitingUntil: '2030-01-02', waitingLast: '2030-01-02'};
+    counts = {...EMPTY_REVIEW_COUNTS, ...waiting, categorizing: 2};
     countsAfter();
-    await expect(needRows(page)).toHaveText([/^1 uncategorized transaction/]);
+    const question = [/^1 transaction will be categorized/];
+    await expect(needRows(page)).toHaveText(question);
     await expect(line).toHaveText('3 transactions');
     expect(asked).toEqual([]);
 
+    counts = {...EMPTY_REVIEW_COUNTS, ...waiting, uncategorized: 1};
+    const read = page.waitForResponse(REVIEW_COUNTS);
+    await skipClock(page, '02:00');
+    await (await read).finished();
+    await nextFrames(page);
+    await expect(needRows(page)).toHaveText(question);
+    expect(asked).toEqual([]);
+
+    const firstWords = () =>
+      line.evaluate((element) => {
+        const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
+        const range = document.createRange();
+        range.setStart(text, 0);
+        range.setEnd(text, '3 transactions'.length);
+        const {x, y, width, height} = range.getBoundingClientRect();
+        const whole = element.getBoundingClientRect();
+        return {x, y: y - whole.y, width, height, whole: whole.height};
+      });
+    const before = await firstWords();
     counts = {...EMPTY_REVIEW_COUNTS, uncategorized: 1};
     await skipClock(page, '02:00');
     await expect(line).toHaveText('3 transactions, 2 sorted into categories');
+    expect(await firstWords()).toEqual(before);
   });
 
   test('possible duplicates answered in the result count on the first Home, which claims no sorting when nothing was sorted', async ({

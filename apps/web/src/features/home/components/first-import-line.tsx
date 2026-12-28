@@ -6,6 +6,10 @@ import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useSortedRows} from '../api/use-sorted-rows';
 import {isSortingDone, sortedWords, togetherOf} from '../utils/first-import';
 
+const Room = ({words}: {words: string}) => (
+  <span aria-hidden data-words={words} className='invisible after:content-[attr(data-words)]' />
+);
+
 export function FirstImportLine({importIds}: {importIds: readonly string[]}) {
   const {data: imports = []} = useBankImports();
   const {ids, ...added} = togetherOf(imports, importIds);
@@ -17,16 +21,15 @@ export function FirstImportLine({importIds}: {importIds: readonly string[]}) {
   const rows = added.rowsAdded;
   if (rows === 0) return null;
   const words = summaryLine({...added, rowsAlreadyPresent: 0, rowsDoubtful: 0});
+  const known = sortedWords(rows, isDone ? sorted : undefined);
+  const longest = isOn ? sortedWords(rows + 1, rows) : '';
   return (
-    <p className='grid font-text text-copy text-balance text-ink-soft *:col-start-1 *:row-start-1'>
-      {isOn && (
-        <span
-          aria-hidden
-          data-words={words + sortedWords(rows + 1, rows)}
-          className='invisible after:content-[attr(data-words)]'
-        />
-      )}
-      <span>{words + sortedWords(rows, isDone ? sorted : undefined)}</span>
+    <p className='grid font-text text-copy text-ink-soft *:col-start-1 *:row-start-1'>
+      <Room words={words + longest} />
+      <span>
+        {words}
+        {known || <Room words={longest} />}
+      </span>
     </p>
   );
 }

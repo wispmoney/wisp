@@ -28,18 +28,15 @@ export function placeOf(shown: HTMLElement) {
   };
 }
 
-export function useRetry(
-  failed: RefObject<HTMLElement | null>,
-  retry: () => unknown,
-  successorOf: (shown: HTMLElement) => () => HTMLElement | undefined = placeOf,
-) {
-  const [retrying, setRetrying] = useState(false);
-  const [tries, setTries] = useState(0);
+export function useFollowFocus(successorOf: typeof placeOf = placeOf) {
   const onGone = useRef<(() => void) | null>(null);
   const movedOn = useRef(new AbortController());
   useEffect(() => () => onGone.current?.(), []);
 
-  const followFocus = (shown: HTMLElement) => {
+  const followFocus = (
+    shown: HTMLElement,
+    onLanded?: (landed: HTMLElement | undefined) => void,
+  ) => {
     const successor = successorOf(shown);
     movedOn.current.abort();
     const moved = (movedOn.current = new AbortController());
@@ -54,10 +51,23 @@ export function useRetry(
     document.addEventListener('focusin', onFocus, {signal: moved.signal});
     onGone.current = () =>
       requestAnimationFrame(() => {
-        if (!moved.signal.aborted) successor()?.focus({preventScroll: true});
+        const landed = moved.signal.aborted ? undefined : successor();
         moved.abort();
+        landed?.focus({preventScroll: true});
+        onLanded?.(landed);
       });
   };
+  return followFocus;
+}
+
+export function useRetry(
+  failed: RefObject<HTMLElement | null>,
+  retry: () => unknown,
+  successorOf: (shown: HTMLElement) => () => HTMLElement | undefined = placeOf,
+) {
+  const [retrying, setRetrying] = useState(false);
+  const [tries, setTries] = useState(0);
+  const followFocus = useFollowFocus(successorOf);
   const start = async () => {
     followFocus(failed.current!);
     setRetrying(true);

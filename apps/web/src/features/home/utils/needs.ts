@@ -58,5 +58,6 @@ export function needsOf({
   return needs;
 }
 
-export const firstHomeNeeds = (needs: Need[]) =>
-  needs.filter(({kind}) => kind !== 'reminder').slice(0, 1);
+export const needKey = (need: Need) => ('id' in need ? need.id : need.kind);
+
+export const firstQuestion = (needs: Need[]) => needs.find(({kind}) => kind !== 'reminder');

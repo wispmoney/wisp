@@ -222,6 +222,7 @@ test.describe('Add data', () => {
       await root.getByRole('option', {name: LONGEST.name}).click();
       await expect(root.getByRole('heading', {level: 1})).toBeFocused();
       await expectWhole(page);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await expectAccessible(page);
 
       await page.goto('/add-data?step=file&bank=ing-nl');

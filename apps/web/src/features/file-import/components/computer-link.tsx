@@ -46,24 +46,32 @@ export function LeadingComputerLink({
   line: ReactNode;
   children: ReactNode;
 }) {
-  const {send, isPending, failed, failure, sentTo, again} = useComputerLink(bankId);
+  const {send, isPending, failed, failure, sentTo, sentLine, again} = useComputerLink(bankId);
   return (
     <>
       <div
         role='status'
         className='w-full text-center font-text text-detail text-balance wrap-anywhere text-ink-quiet'
       >
-        <FailingLine failure={failure}>{sentTo ?? line}</FailingLine>
+        <FailingLine failure={failure}>
+          <HoldRoom as='text' room={[sentLine]}>
+            {sentTo ?? line}
+          </HoldRoom>
+        </FailingLine>
       </div>
       <Button
-        icon={again.saysSent ? <Check aria-hidden /> : <Mail aria-hidden />}
         busy={isPending}
         busyLabel={COMPUTER_LINK.sending}
         failed={failed}
         locked={locked || again.waits}
         onClick={() => void send()}
       >
-        <SendAgainLabel again={again} first={COMPUTER_LINK.ask} className='justify-items-center' />
+        <SendAgainLabel
+          again={again}
+          first={COMPUTER_LINK.ask}
+          icon={again.saysSent ? <Check aria-hidden /> : <Mail aria-hidden />}
+          className='justify-items-center'
+        />
       </Button>
       {children}
     </>

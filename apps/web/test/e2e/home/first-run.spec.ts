@@ -1,10 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import type {
-  Account,
-  BankImportList,
-  BankTransactionReviewCounts,
-  ErrorResponse,
-} from '@wisp/contracts';
+import type {Account, BankTransactionReviewCounts, ErrorResponse} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -36,7 +31,7 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
-import {camt053, statementFile} from '../../utils/statement-files';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const STATEMENT = [
@@ -422,12 +417,12 @@ test.describe('First run', () => {
       /^Set an import reminder/,
     ]);
     await expect(importedLine(page)).toHaveCount(0);
+  });
 
-    const {imports} = (await (await page.request.get(IMPORTS)).json()) as BankImportList;
-    for (const {id} of imports)
-      expect(
-        (await page.request.delete(`${IMPORTS}/${id}`, {headers: APP_ORIGIN_HEADERS})).ok(),
-      ).toBe(true);
+  test('removing the only import empties every page', async ({page, freshAccount: _account}) => {
+    const {id} = await importStatements(page.request, [statementFile(FILE.name, STATEMENT)]);
+    const removed = await page.request.delete(`${IMPORTS}/${id}`, {headers: APP_ORIGIN_HEADERS});
+    expect(removed.ok()).toBe(true);
     for (const [path, title] of [
       ['/', 'No data yet'],
       ['/transactions', 'No transactions yet'],

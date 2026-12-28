@@ -6,7 +6,7 @@ import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {useSaveAccount} from '@/hooks/use-save-account';
 import {wasToasted} from '@/utils/api';
 
-export function useCloseReminderStep() {
+export function useCloseReminderStep(onFailed: () => void) {
   const queryClient = useQueryClient();
   const show = (importReminderStep: boolean) =>
     queryClient.setQueryData<Account>(
@@ -17,6 +17,7 @@ export function useCloseReminderStep() {
     onSend: () => show(false),
     onError: (error) => {
       show(true);
+      onFailed();
       if (!wasToasted(error)) notice.failure("Couldn't close the reminder. Try again.");
     },
   });

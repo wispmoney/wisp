@@ -299,17 +299,18 @@ test('the question to set a reminder can be closed for good, and a close that fa
   const close = reminder.getByRole('button', {name: 'Close', exact: true});
 
   await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
-  await close.click();
+  await close.press('Enter');
   const failure = page.getByText("Couldn't close the reminder. Try again.");
   await expect(failure).toBeVisible();
   expect(await countAfterToasts(page, failure)).toBe(1);
-  await expect(reminder).toBeVisible();
+  await expect(close).toBeFocused();
 
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'PATCH' && response.ok(),
   );
-  await close.click();
+  await close.press('Enter');
   await expect(needs(page)).toHaveText(outOfDate);
+  await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
   await saved;
   await page.reload();
   await expect(needs(page)).toHaveText(outOfDate);
