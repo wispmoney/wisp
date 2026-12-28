@@ -6,7 +6,13 @@ import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {runClock} from '../../utils/clock';
-import {expectLoaded, setTextSize} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  setTextSize,
+} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {SAVED_DATA_KEY, flushPersistence} from '../../utils/saved-data';
 import {
@@ -250,29 +256,49 @@ for (const {name, address, what, late, width, text, visited, currencies} of [
     expect(await movedPlaces(page)).toEqual([]);
   });
 
-test('in Trends, a list opened before the account names are in stays grey until all of it is known', async ({
-  page,
-  bankData,
-}) => {
-  await page.clock.install({time: OCTOBER_NOW});
-  for (const bank of lateSavingsHome()) await bankData(bank);
-  await bankData({bankName: 'Example Second Bank', accounts: [{name: 'New savings'}]});
-  const release = await holdRequests(page, NAMES);
-  const list = page.getByRole('dialog', {name: '2 accounts have no recent data'});
-  const rows = list.getByRole('listitem');
-  try {
-    await page.goto('/trends?compare=previous');
-    await expect.poll(() => release.held.length).toBeGreaterThan(0);
-    await page.clock.runFor(5_000);
-    await page.getByRole('button', {name: '2 accounts have no recent data'}).click();
-    await expect(list).toHaveText('2 accounts have no recent dataLoading accounts');
-    await expect(list.getByRole('button')).toHaveAccessibleName('Close');
-  } finally {
-    release();
-  }
-  await expect(rows).toHaveText(['SavingsNo data after 2 Oct', 'New savings']);
-  await expect(list.getByRole('button', {name: 'Leave out Savings'})).toBeVisible();
-});
+for (const {width, text} of [
+  {width: 320, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 1440, text: '100%'},
+])
+  test(`in Trends at ${width}px and ${text} text, a list opened before the account names are in has only its names, dates and button grey, which then come without moving it`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 1000});
+    await setTextSize(page, text);
+    await page.clock.install({time: OCTOBER_NOW});
+    for (const bank of lateSavingsHome()) await bankData(bank);
+    await bankData({bankName: 'Example Second Bank', accounts: [{name: 'New savings'}]});
+    const release = await holdRequests(page, NAMES);
+    const list = page.getByRole('dialog', {name: '2 accounts have no recent data'});
+    const places = async () => {
+      await animationsSettled(list);
+      return Promise.all(
+        [list, list.getByText('No data yet'), list.locator('li').last()].map(boxOf),
+      );
+    };
+    let before: Awaited<ReturnType<typeof places>>;
+    try {
+      await page.goto('/trends?compare=previous');
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await page.clock.runFor(5_000);
+      await page.getByRole('button', {name: '2 accounts have no recent data'}).click();
+      await expect(list).toHaveText(
+        '2 accounts have no recent dataYour totals stop at 2 OctLeave it outNo data yetLoading accounts',
+      );
+      await expect(list.getByRole('button')).toHaveAccessibleName('Close');
+      before = await places();
+    } finally {
+      release();
+    }
+    await expect(list.getByRole('listitem')).toHaveText([
+      'SavingsNo data after 2 Oct',
+      'New savings',
+    ]);
+    await expect(list.getByRole('button', {name: 'Leave out Savings'})).toBeVisible();
+    expect(layoutShifts(before, await places())).toEqual([]);
+  });
 
 test('with one account chosen, the total of every account that comes 2 seconds after its own total moves nothing', async ({
   page,

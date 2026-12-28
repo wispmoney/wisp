@@ -2,9 +2,8 @@ import {useId, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Layer} from '@/components/core/layer';
-import {WordBone} from '@/components/core/line-bone';
+import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {RowLine} from '@/components/core/row';
-import {BoneGrid} from '@/components/core/row-bones';
 import {LoadingLabel} from '@/components/shared/loading';
 
 import {useListNames} from '../api/use-account-names';
@@ -55,21 +54,16 @@ function AccountGroups({
 }: Pick<AccountsButtonProps, 'names' | 'groups'> & {onLeave: () => void}) {
   const listNames = useListNames(names);
   const listed = groups(listNames);
-  const accounts = listed.flatMap((group) => group.accounts);
-  if (accounts.some(({name}) => name === undefined)) return <NameBones count={accounts.length} />;
-  return listed.map((group, i) => <AccountGroup key={i} {...group} onLeave={onLeave} />);
+  const isNaming = listed.some(({accounts}) => accounts.some(({name}) => name === undefined));
+  return (
+    <div aria-busy={isNaming || undefined}>
+      {listed.map((group, i) => (
+        <AccountGroup key={i} {...group} isNaming={isNaming} onLeave={onLeave} />
+      ))}
+      {isNaming && <LoadingLabel>Loading accounts</LoadingLabel>}
+    </div>
+  );
 }
-
-const NameBones = ({count}: {count: number}) => (
-  <div aria-busy>
-    <LoadingLabel>Loading accounts</LoadingLabel>
-    <BoneGrid count={count}>
-      {() => (
-        <RowLine look='wrapped' title={<WordBone words={'Example\u00a0Account'} />} value='' />
-      )}
-    </BoneGrid>
-  </div>
-);
 
 const byName = (a: ListedAccount, b: ListedAccount) => (a.name ?? '').localeCompare(b.name ?? '');
 
@@ -78,8 +72,9 @@ function AccountGroup({
   accounts,
   note,
   action,
+  isNaming,
   onLeave,
-}: ListedGroup & {onLeave: () => void}) {
+}: ListedGroup & {isNaming: boolean; onLeave: () => void}) {
   const headingId = useId();
   const listed = [...accounts].sort(byName);
   return (
@@ -89,14 +84,18 @@ function AccountGroup({
           {title}
         </h3>
       )}
-      <ul>
+      <ul aria-hidden={isNaming || undefined}>
         {listed.map(({id, name, detail}) => (
           <li key={id}>
             <RowLine
               look='wrapped'
               wholeTitle
-              title={name}
-              value={<span className='text-detail whitespace-normal text-ink-quiet'>{detail}</span>}
+              title={isNaming ? <WordBone words={'Example\u00a0Account'} /> : name}
+              value={
+                <span className='text-detail whitespace-normal text-ink-quiet'>
+                  {isNaming && detail ? <WordBone words={detail} /> : detail}
+                </span>
+              }
             />
           </li>
         ))}
@@ -104,16 +103,22 @@ function AccountGroup({
       {note && <p className='pt-1 text-detail text-balance text-ink-quiet'>{note}</p>}
       {action && (
         <div className='pt-1'>
-          <Button
-            variant='soft'
-            aria-label={action.spoken}
-            onClick={() => {
-              onLeave();
-              action.onPress();
-            }}
-          >
-            {action.label}
-          </Button>
+          {isNaming ? (
+            <BoneOver>
+              <Button variant='soft'>{action.label}</Button>
+            </BoneOver>
+          ) : (
+            <Button
+              variant='soft'
+              aria-label={action.spoken}
+              onClick={() => {
+                onLeave();
+                action.onPress();
+              }}
+            >
+              {action.label}
+            </Button>
+          )}
         </div>
       )}
     </section>
