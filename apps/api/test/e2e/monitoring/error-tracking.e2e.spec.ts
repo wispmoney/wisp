@@ -135,7 +135,7 @@ describe('Error tracking', () => {
 			.set('Authorization', `Bearer wisp_pat_${'a'.repeat(43)}`)
 			.set('Accept', 'application/json, text/event-stream')
 			.send({jsonrpc: '2.0', id: 1, method: 'ping'})
-			.expect(500, {statusCode: 500, message: 'Internal Server Error'});
+			.expect(500, {statusCode: 500, message: 'Internal error'});
 
 		const {event} = await receivedErrors().eventFrom('POST /mcp');
 		expect(event).toMatchObject({

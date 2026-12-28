@@ -31,6 +31,7 @@ export type SearchItem = {
   group?: string;
   onlyFound?: boolean;
   note?: string;
+  noteRoom?: string[];
 };
 
 type Folded = {
@@ -167,6 +168,7 @@ export function SearchList(props: SearchListProps) {
           checked={checked}
           cut={leadsOn}
           note={item.note}
+          noteRoom={item.noteRoom}
           failure={
             saves && {text: isSaved ? saves.failure.text : undefined, room: saves.failure.room}
           }
@@ -178,7 +180,7 @@ export function SearchList(props: SearchListProps) {
         )}
         {saves && <ChoiceEnd checked={checked} saving={saves.saving && isSaved} />}
         {multiple && <Tick checked={checked} />}
-        {!saves && !multiple && checked && <ChosenCheck />}
+        {!saves && !multiple && (checked || item.noteRoom) && <ChosenCheck shown={checked} />}
       </Combobox.Item>
     );
   };
@@ -259,7 +261,7 @@ export function SearchList(props: SearchListProps) {
           if (key === 'ArrowDown' || key === 'ArrowUp') setMarksRow(true);
         }}
       >
-        <div className={cn(PINNED_SEARCH, 'pb-1.5')}>
+        <div className={cn(PINNED_SEARCH, 'pb-search-gap')}>
           {line && (
             <div
               ref={keepsLineRoom}

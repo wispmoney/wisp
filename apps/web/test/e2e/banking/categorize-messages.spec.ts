@@ -293,7 +293,7 @@ test('a list that fails to load says why and offers Try again, and one that fail
     name: "Couldn't load the transactions to categorize",
   });
   await expect(failed).toBeVisible({timeout: 15_000});
-  await expect(walk.root).toContainText('The server had an error.');
+  await expect(walk.root).toContainText('Something went wrong on our side.');
   failing = false;
   await walk.root.getByRole('button', {name: 'Try again'}).click();
   await walk.onTop(/^Groceries/).click();

@@ -411,7 +411,9 @@ test.describe('saved app', () => {
         "Couldn't load bank accounts",
       );
       await expect(offlineStatus(page)).toBeHidden();
-      expect(await countAfterToasts(page, page.getByText('The server had an error.'))).toBe(1);
+      expect(
+        await countAfterToasts(page, page.getByText('Something went wrong on our side.')),
+      ).toBe(1);
     });
   });
 

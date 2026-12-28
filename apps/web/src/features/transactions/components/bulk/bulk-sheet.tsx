@@ -1,5 +1,5 @@
 import type {BankTransactionBulkCategoryPreview} from '@wisp/contracts';
-import {type RefObject, useEffect, useRef} from 'react';
+import {useEffect, useRef} from 'react';
 
 import {Layer} from '@/components/core/layer';
 import {CommitButton} from '@/components/shared/commit-button';
@@ -59,7 +59,6 @@ export function BulkSheet({
   open,
   opener,
   save,
-  saveState,
   onChange,
   onSave,
   onClose,
@@ -68,7 +67,6 @@ export function BulkSheet({
   open: boolean;
   opener: HTMLElement;
   save: BulkSave;
-  saveState: RefObject<HTMLButtonElement | null>;
   onChange: (change: Partial<BulkDraft>) => void;
   onSave: (edit: BulkEdit) => void;
   onClose: () => void;
@@ -133,7 +131,6 @@ export function BulkSheet({
       above
       title={TITLES[step]}
       opener={opener}
-      returnTo={() => (isLocked ? saveState.current : opener)}
       onClose={onClose}
       onBack={step === 'review' && !isLocked ? () => change({step: 'category'}) : undefined}
       footer={

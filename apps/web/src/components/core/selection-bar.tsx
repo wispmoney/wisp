@@ -1,4 +1,4 @@
-import {CloudOff, LoaderCircle, X} from 'lucide-react';
+import {LoaderCircle, X} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, createContext, use, useId} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -20,16 +20,23 @@ const UNAVAILABLE = 'text-ink-quiet [&_svg]:text-ink-quiet';
 
 const ReasonId = createContext<string | undefined>(undefined);
 
-type BarActionProps = Omit<ComponentProps<'button'>, 'children'> & {
+export type BarActionProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon: ReactNode;
   unavailable?: boolean;
+  busy?: boolean;
+  now?: string;
+  widest?: string;
   children: ReactNode;
 };
 
 export function BarAction({
   icon,
   unavailable = false,
+  busy = false,
+  now,
+  widest,
   disabled,
+  onClick,
   children,
   ...props
 }: BarActionProps) {
@@ -39,45 +46,33 @@ export function BarAction({
       type='button'
       disabled={disabled || reasonId !== undefined}
       aria-describedby={reasonId}
-      aria-disabled={unavailable || undefined}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || unavailable || undefined}
+      onClick={busy ? undefined : onClick}
       className={cn(ACTION, 'flex-1 whitespace-nowrap', unavailable && UNAVAILABLE)}
       {...props}
     >
-      {icon}
-      {children}
-    </button>
-  );
-}
-
-type BarStateProps = {
-  icon: ReactNode;
-  busy?: boolean;
-  unavailable?: boolean;
-  onPress?: () => void;
-  ref?: Ref<HTMLButtonElement>;
-  children: ReactNode;
-};
-
-export function BarState({
-  icon,
-  busy = false,
-  unavailable = false,
-  onPress,
-  ref,
-  children,
-}: BarStateProps) {
-  const isWaiting = busy || unavailable;
-  return (
-    <button
-      ref={ref}
-      type='button'
-      aria-busy={busy || undefined}
-      aria-disabled={isWaiting || undefined}
-      onClick={isWaiting ? undefined : onPress}
-      className={cn(ACTION, 'w-full', unavailable && UNAVAILABLE)}
-    >
-      {busy ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : icon}
-      <span className='text-left'>{children}</span>
+      <span className='grid place-items-center *:col-start-1 *:row-start-1'>
+        {widest && (
+          <span aria-hidden className='invisible -mx-bar-pad flex h-0 items-center gap-bar-gap'>
+            {icon}
+            {widest}
+          </span>
+        )}
+        <span
+          aria-hidden={now ? true : undefined}
+          className={cn('flex items-center gap-bar-gap', now && 'invisible')}
+        >
+          {icon}
+          {children}
+        </span>
+        {now && (
+          <span className='-mx-bar-pad flex items-center gap-bar-gap'>
+            {busy && <LoaderCircle aria-hidden className='motion-safe:animate-spin' />}
+            {now}
+          </span>
+        )}
+      </span>
     </button>
   );
 }
@@ -111,8 +106,9 @@ type SelectionBarProps = {
   onNone: () => void;
   onCancel: () => void;
   isCancelDisabled?: boolean;
-  instead?: ReactNode;
+  sent?: string;
   reason?: string;
+  widestLine?: string;
   children: ReactNode;
   cancelRef?: Ref<HTMLButtonElement>;
   isFloating?: boolean;
@@ -127,16 +123,32 @@ export function SelectionBar({
   onNone,
   onCancel,
   isCancelDisabled = false,
-  instead,
+  sent,
   reason,
+  widestLine,
   children,
   cancelRef,
   isFloating = true,
 }: SelectionBarProps) {
-  const replaced = Boolean(instead);
-  const explained = !replaced && reason !== undefined;
+  const explained = !sent && reason !== undefined;
+  const instead = sent ?? reason;
   const reasonId = useId();
   const all = `All ${matching.toLocaleString()}`;
+  const allButton = (props: ComponentProps<'button'>) => (
+    <button
+      type='button'
+      className={cn(
+        BAR_BUTTON,
+        'px-bar-pad text-bar-more text-action tabular-nums underline-offset-3 [--color-row-hover:transparent] hover:underline wide:mx-1',
+        'disabled:text-ink-quiet disabled:no-underline',
+      )}
+      {...props}
+    >
+      <WidestLabel labels={[all, 'Clear']} className='justify-items-end wide:justify-items-center'>
+        {isAll ? 'Clear' : all}
+      </WidestLabel>
+    </button>
+  );
   return (
     <div
       ref={isFloating ? takeDockPlace : undefined}
@@ -158,48 +170,53 @@ export function SelectionBar({
         >
           <X aria-hidden />
         </button>
-        <span role='status' className='mr-auto text-bar-count tabular-nums'>
-          <WidestLabel labels={[`${Math.max(matching, selected).toLocaleString()} selected`]}>
-            {selected.toLocaleString()} selected
-          </WidestLabel>
-        </span>
-        <button
-          type='button'
-          onClick={isAll ? onNone : onAll}
-          className={cn(
-            BAR_BUTTON,
-            'px-bar-pad text-bar-more text-action tabular-nums underline-offset-3 [--color-row-hover:transparent] hover:underline wide:mx-1',
-            replaced && 'invisible',
-          )}
-        >
-          <WidestLabel
-            labels={[all, 'Clear']}
-            className='justify-items-end wide:justify-items-center'
+        <div className='grid flex-1 items-center'>
+          <span
+            id={reasonId}
+            role='status'
+            className='pointer-events-none col-start-1 row-start-1 justify-self-start text-bar-count tabular-nums wide:pr-2'
           >
-            {isAll ? 'Clear' : all}
-          </WidestLabel>
-        </button>
+            {instead ?? `${selected.toLocaleString()} selected`}
+          </span>
+          {widestLine && (
+            <span
+              aria-hidden
+              className='invisible col-start-1 row-start-1 h-0 text-bar-count max-wide:hidden wide:pr-2'
+            >
+              {widestLine}
+            </span>
+          )}
+          <div
+            className={cn(
+              'col-start-1 row-start-1 flex items-center wide:gap-1',
+              instead && 'invisible',
+            )}
+          >
+            <span
+              aria-hidden
+              className='invisible mr-auto text-bar-count whitespace-nowrap tabular-nums'
+            >
+              {Math.max(matching, selected).toLocaleString()} selected
+            </span>
+            {allButton({onClick: isAll ? onNone : onAll})}
+          </div>
+          {instead && (
+            <div className='col-start-1 row-start-1 flex h-touch w-0 min-w-full flex-wrap content-start justify-end overflow-y-clip'>
+              <span
+                aria-hidden
+                className='invisible mr-auto h-touch text-bar-count whitespace-nowrap'
+              >
+                {instead}
+              </span>
+              {allButton({disabled: true})}
+            </div>
+          )}
+        </div>
       </div>
       <div className='grid border-rule max-wide:border-t max-wide:pt-1 wide:border-l wide:pl-2.5 wide:max-roomy:short:border-t wide:max-roomy:short:border-l-0 wide:max-roomy:short:pt-1 wide:max-roomy:short:pl-0'>
-        <div
-          className={cn(
-            'col-start-1 row-start-1 flex flex-wrap items-center wide:grid wide:auto-cols-fr wide:grid-flow-col wide:gap-1',
-            replaced && 'invisible',
-            explained && 'pointer-events-none opacity-0',
-          )}
-        >
+        <div className='flex flex-wrap items-center wide:grid wide:auto-cols-fr wide:grid-flow-col wide:gap-1'>
           <ReasonId value={explained ? reasonId : undefined}>{children}</ReasonId>
         </div>
-        {explained && (
-          <p
-            id={reasonId}
-            className='col-start-1 row-start-1 flex items-center justify-center gap-bar-gap px-bar-pad text-bar text-ink-quiet'
-          >
-            <CloudOff aria-hidden className='size-bar-glyph shrink-0 icon-stroke' />
-            {reason}
-          </p>
-        )}
-        {replaced && <div className='col-start-1 row-start-1 flex items-center'>{instead}</div>}
       </div>
     </div>
   );

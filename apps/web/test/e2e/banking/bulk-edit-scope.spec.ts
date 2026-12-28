@@ -23,6 +23,7 @@ test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
 
 const TRIP = {name: 'Example trip', color: 'blue'} as const;
 const REFUSED = "Couldn't save · Try again";
+const TAX = {name: 'Tax', color: 'blue'} as const;
 const WORK = {name: 'Example work', color: 'teal'} as const;
 
 const payments = (
@@ -205,7 +206,7 @@ for (const {under, address, matching, already} of [
     const release = await holdRequests(page, /\/bank-transactions\/totals\?.*tagIds/);
     try {
       await bulk.chooseTag(TRIP.name);
-      await expect(bulk.sheet).toContainText(`${matching} matching transactions`);
+      await expect(bulk.save).toHaveAccessibleName(`Tag ${matching} transactions`);
       await expect(bulk.sheet.getByText('Some may already have this tag')).toBeVisible();
     } finally {
       release();
@@ -406,12 +407,18 @@ for (const width of [320, 390, 1000, 1440])
       await page.setViewportSize({width, height: 844});
       await withTransactions(
         bankData,
-        payments(60, 'Example Cafe', (index) => ({tags: index % 2 === 0 ? [TRIP] : []})),
+        payments(60, 'Example Cafe', (index) => ({tags: index % 2 === 0 ? [TAX] : [WORK]})),
       );
       await page.goto('/transactions');
       const bulk = bulkEditing(page);
       const search = page.getByRole('combobox', {name: 'Find or add a tag'});
-      const places = placesIn(bulk.sheet, bulk.save, search);
+      const places = placesIn(
+        bulk.sheet,
+        bulk.save,
+        search,
+        bulk.sheet.getByRole('option').first(),
+        bulk.sheet.getByRole('option').last(),
+      );
       await bulk.start();
       await bulk.all.click();
       await at(page, async () => {
@@ -419,7 +426,7 @@ for (const width of [320, 390, 1000, 1440])
         const choosing = await places();
         const release = await holdRequests(page, /\/bank-transactions\/totals\?.*tagIds/);
         try {
-          await bulk.option(TRIP.name).click();
+          await bulk.option(TAX.name).click();
           await expect(bulk.sheet).toContainText('Some may already have this tag');
           expect(layoutShifts(choosing, await places())).toEqual([]);
         } finally {
@@ -435,9 +442,9 @@ const fromTop = async (sheet: Locator, text: string) => {
   return (await boxOf(sheet.getByText(text).first())).y - (await boxOf(sheet)).y;
 };
 
-for (const {width, category, count, size} of [
-  {width: 390, category: 84, count: 77, size: '14.4px'},
-  {width: 1440, category: 77, count: 75, size: '13.76px'},
+for (const {width, category} of [
+  {width: 390, category: 85},
+  {width: 1440, category: 77},
 ])
   test.describe(`at ${width}px, under the sheet's title`, () => {
     test.use({viewport: {width, height: 900}});
@@ -457,12 +464,20 @@ for (const {width, category, count, size} of [
       expect(Math.abs((await fromTop(bulk.sheet, 'Groceries')) - category)).toBeLessThan(1);
     });
 
-    test('the count to tag starts at its set height, in its set size', async ({page, bankData}) => {
+    test('the search starts at the same height to find a tag as to find a category', async ({
+      page,
+      bankData,
+    }) => {
       const bulk = await selectOne(page, bankData);
+      const searchTop = async (name: string) => {
+        await animationsSettled(bulk.sheet);
+        const search = bulk.sheet.getByRole('combobox', {name});
+        return (await boxOf(search)).y - (await boxOf(bulk.sheet)).y;
+      };
+      await bulk.category.click();
+      const category = await searchTop('Find category');
+      await bulk.closeSheet();
       await bulk.tag.click();
-      const line = '1 selected transaction';
-      expect(Math.abs((await fromTop(bulk.sheet, line)) - count)).toBeLessThan(1);
-      await expect(bulk.sheet.getByText(line)).toHaveCSS('font-weight', '450');
-      await expect(bulk.sheet.getByText(line)).toHaveCSS('font-size', size);
+      expect(Math.abs((await searchTop('Find or add a tag')) - category)).toBeLessThan(1);
     });
   });
