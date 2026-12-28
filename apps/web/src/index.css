@@ -1448,6 +1448,16 @@
   height: var(--spacing-step-ribbon);
 }
 
+@utility step-ribbon-tall {
+  --spacing-step-weave: clamp(94px, min(34vw, 16svh), 158px);
+  --spacing-step-ribbon: calc(
+    var(--spacing-ribbon-above) + var(--spacing-step-weave) + var(--spacing-ribbon-below)
+  );
+  @media (width >= 1000px) {
+    --spacing-step-weave: clamp(108px, 18svh, 186px);
+  }
+}
+
 @utility step-ribbon-gives-way {
   @variant ribbon-away {
     --spacing-step-ribbon: 0px;

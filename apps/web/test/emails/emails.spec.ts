@@ -3,9 +3,8 @@ import {caniemail} from 'caniemail';
 import {HtmlValidate} from 'html-validate';
 
 import {expectAccessible} from '../utils/accessibility';
-import {type Sample, templates, test} from './rendered-emails';
+import {templates, test} from './rendered-emails';
 
-const SAMPLES: Sample[] = ['typical', 'long'];
 const WIDTHS = {phone: 320, desktop: 1280};
 const THEMES = ['light', 'dark', 'outlook dark'] as const;
 const MIN_BUTTON_HEIGHT = 44;
@@ -75,9 +74,13 @@ const brightness = (element: Locator, property: 'color' | 'backgroundColor') =>
   }, property);
 
 for (const template of templates) {
-  test(`${template} is readable and fits at every width and theme`, async ({page, openEmail}) => {
+  test(`${template} is readable and fits at every width and theme`, async ({
+    page,
+    emails,
+    openEmail,
+  }) => {
     const logo = page.getByRole('img', {name: 'Wisp', exact: true});
-    for (const sample of SAMPLES) {
+    for (const sample of emails.samples(template)) {
       await openEmail(template, sample);
       await expect(logo).toBeVisible();
       await expect(page.getByRole('heading', {level: 1})).toBeVisible();
@@ -106,7 +109,7 @@ for (const template of templates) {
   });
 
   test(`${template} is valid HTML that mail apps show in full`, async ({emails}) => {
-    for (const sample of SAMPLES) {
+    for (const sample of emails.samples(template)) {
       const html = emails.html(template, sample);
 
       const report = await htmlValidate.validateString(html);
@@ -157,25 +160,57 @@ for (const template of TEMPLATES_WITH_COPY_LINK) {
   });
 }
 
-test('no title leaves its last word alone on a line on a phone', async ({page, openEmail}) => {
-  await page.setViewportSize({width: WIDTHS.phone, height: 900});
-  for (const template of templates) {
-    await openEmail(template, 'typical');
-    const lines = await page.getByRole('heading', {level: 1}).evaluate((title) => {
-      const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
-      const lineTops: number[] = [];
-      while (walker.nextNode()) {
-        for (const word of walker.currentNode.textContent!.matchAll(/\S+/g)) {
-          const range = document.createRange();
-          range.setStart(walker.currentNode, word.index);
-          range.setEnd(walker.currentNode, word.index + word[0].length);
-          lineTops.push(range.getBoundingClientRect().top);
-        }
+const TITLE_WIDTHS = [320, 390, 900];
+// Email clients: Georgia is wider than the serif this browser draws, so two words must fit with room to spare.
+const WIDER_SERIF = 1.2;
+
+test('no title cuts a word or leaves one alone on a line where two fit', async ({
+  page,
+  emails,
+  openEmail,
+}) => {
+  const bad: string[] = [];
+  for (const template of templates)
+    for (const sample of emails.samples(template))
+      for (const width of TITLE_WIDTHS) {
+        await page.setViewportSize({width, height: 900});
+        await openEmail(template, sample);
+        const badly = await page.getByRole('heading', {level: 1}).evaluate((title, wider) => {
+          const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+          const words: {text: string; lines: number[]; width: number}[] = [];
+          while (walker.nextNode())
+            for (const word of walker.currentNode.textContent!.matchAll(/[^\s\u00a0]+/g)) {
+              const range = document.createRange();
+              range.setStart(walker.currentNode, word.index);
+              range.setEnd(walker.currentNode, word.index + word[0].length);
+              const pieces = [...range.getClientRects()];
+              words.push({
+                text: word[0],
+                lines: [...new Set(pieces.map(({top}) => Math.round(top)))],
+                width: pieces.reduce((sum, {width}) => sum + width, 0),
+              });
+            }
+          const room = title.clientWidth;
+          const wordsBeside = (word?: (typeof words)[number]) =>
+            words.filter(({lines}) => lines.includes(word?.lines[0] ?? NaN)).length;
+          const fits = (one?: (typeof words)[number], next?: (typeof words)[number]) =>
+            one !== undefined && next !== undefined && (one.width + next.width) * wider < room;
+          return words
+            .filter((word, index) => {
+              if (word.lines.length > 1) return word.width < room;
+              const canSpareOne = (other?: (typeof words)[number]) => wordsBeside(other) !== 2;
+              const [before, after] = [words[index - 1], words[index + 1]];
+              return (
+                wordsBeside(word) === 1 &&
+                ((after === undefined && canSpareOne(before) && fits(before, word)) ||
+                  (canSpareOne(after) && fits(word, after)))
+              );
+            })
+            .map(({text}) => text);
+        }, WIDER_SERIF);
+        bad.push(...badly.map((word) => `${template}, ${sample}, ${width}px: ${word}`));
       }
-      return lineTops.slice(-2);
-    });
-    expect(lines[0], template).toBe(lines[1]);
-  }
+  expect(bad).toEqual([]);
 });
 
 test('the sign-up code copies as six digits without a space', async ({page, openEmail}) => {

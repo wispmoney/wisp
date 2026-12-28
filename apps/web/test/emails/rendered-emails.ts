@@ -13,9 +13,12 @@ export const templates = readdirSync(TEMPLATES)
   .filter((file) => file.endsWith('.hbs'))
   .map((file) => file.replace('.hbs', ''));
 
-export type Sample = 'typical' | 'long';
+export type Sample = 'typical' | 'long' | 'bare';
+
+const fileOf = (template: string, sample: Sample) => `${RENDERED}/${template}.${sample}.html`;
 
 type Emails = {
+  samples: (template: string) => Sample[];
   html: (template: string, sample: Sample) => string;
 };
 
@@ -32,8 +35,13 @@ export const test = base.extend<
           stdio: ['ignore', 'ignore', 'inherit'],
         });
       await provide({
+        samples: (template) => [
+          'typical',
+          'long',
+          ...(existsSync(fileOf(template, 'bare')) ? (['bare'] as const) : []),
+        ],
         html: (template, sample) => {
-          const file = `${RENDERED}/${template}${sample === 'long' ? '.long' : ''}.html`;
+          const file = fileOf(template, sample);
           if (!existsSync(file))
             throw new Error(
               `${template} has no sample data: add it to apps/api/scripts/email-samples.ts`,

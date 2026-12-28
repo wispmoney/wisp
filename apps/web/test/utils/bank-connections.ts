@@ -3,6 +3,7 @@ import type {
   Account,
   BankAccountJoinCandidate,
   BankConnectionAspsp,
+  BankConnectionAuthorizationResponse,
   BankSyncRun,
   BankTransactionReviewCounts,
   DataCoverage,
@@ -16,6 +17,7 @@ import type {
   ScopedBankBalanceTrend,
   Session,
   SupportBanner,
+  TestBankDataRequest,
 } from '@wisp/contracts';
 
 import {createAccount} from '../data/account.data';
@@ -26,13 +28,48 @@ import {
   EMPTY_REVIEW_COUNTS,
   FILE_IMPORT_OFF,
   SETTLED_REPORTING_CURRENCY,
+  bankProvider,
   fulfillJson,
+  fulfillRedirect,
+  mockApi,
   mockEmptyHome,
 } from './api-mocks';
 import {themeColour} from './panel-chart';
 
 export const BANK_CONNECTION_LINE =
   "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
+
+export const CONNECTING_BANK = {name: 'Example Bank', country: 'NL'};
+export const AUTHORIZATION_URL = 'https://bank.example.test/authorize';
+
+export async function mockConnect(
+  page: Page,
+  baseURL: string | undefined,
+  result: () => string,
+  bankData: (data: TestBankDataRequest) => Promise<unknown>,
+) {
+  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [CONNECTING_BANK]);
+  const authorizations: unknown[] = [];
+  await bankProvider(page, `${API_URL}/bank-connections/authorize`, (route) => {
+    authorizations.push(route.request().postDataJSON());
+    return fulfillJson<BankConnectionAuthorizationResponse>(
+      route,
+      {authorizationUrl: AUTHORIZATION_URL},
+      201,
+    );
+  });
+  await bankProvider(page, AUTHORIZATION_URL, async (route) => {
+    const answer = result();
+    if (answer === 'connected')
+      await bankData({
+        bankName: CONNECTING_BANK.name,
+        syncStatus: 'SUCCEEDED',
+        accounts: [{name: 'Example Holder', maskedIdentifier: '****4300'}],
+      });
+    return fulfillRedirect(route, new URL(`/accounts?result=${answer}`, baseURL).toString());
+  });
+  return authorizations;
+}
 
 export async function expectBankConnectionLine(scope: Locator) {
   await expect(scope).toContainText(BANK_CONNECTION_LINE);
