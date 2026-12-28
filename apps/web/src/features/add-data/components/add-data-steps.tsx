@@ -224,6 +224,7 @@ export function AddDataSteps({
           onSearch={setBankSearch}
           onPick={({name, country}) => go({step: 'connect', bank: name, country})}
           onImportInstead={importInstead}
+          awaitsImportAnswer={awaitsImportAnswer}
         />
       );
     if (search.result === 'connected' && search.step === 'returned')

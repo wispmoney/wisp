@@ -190,18 +190,16 @@ test.describe('Find your bank', () => {
         await animationsSettled(root);
         const row = loading.locator(':scope > span').nth(1);
         await expect(row.locator('.rounded-full')).toHaveCount(2);
-        await expect(row.locator('svg')).toBeVisible();
-        await expect(importInstead).toHaveCount(0);
-        before = await Promise.all([boxOf(title), boxOf(row)]);
+        await expect(row.locator('svg')).toHaveCount(0);
+        await expect(country).toHaveText('Netherlands');
+        before = await Promise.all([title, search, country, importInstead, row].map(boxOf));
       } finally {
         release();
       }
       await expect(banks).toHaveCount(15);
       await expect(loading).toHaveCount(0);
-      await expect(importInstead).toBeVisible();
-      expect(layoutShifts(before, await Promise.all([boxOf(title), boxOf(banks.first())]))).toEqual(
-        [],
-      );
+      const after = [title, search, country, importInstead, banks.first()];
+      expect(layoutShifts(before, await Promise.all(after.map(boxOf)))).toEqual([]);
       await expect(title).toBeFocused();
       await expect(search).toHaveValue('');
       await expect(country).toHaveText('Netherlands');
@@ -214,6 +212,29 @@ test.describe('Find your bank', () => {
 
   test.describe('in en-NL', () => {
     test.use({locale: 'en-NL', viewport: {width: 390, height: 844}});
+
+    test('a country and a search given while the banks load narrow the list as it arrives', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await mockPickerPage(page);
+      const {root, search, banks, country} = parts(page);
+      const release = await holdRequests(page, '**/bank-connections/aspsps');
+      try {
+        await page.goto('/add-data?step=find');
+        await expect(root.getByText('Loading banks…')).toBeAttached();
+        await expect(country).toHaveText('Netherlands');
+        await chooseCountry(page, /^Austria/);
+        await search.fill('muster');
+      } finally {
+        release();
+      }
+      await expect(banks).toHaveText([/MusterbankAustria$/]);
+      await expect(search).toHaveValue('muster');
+      await expect(search).toBeFocused();
+      await search.fill('');
+      await expect(country).toHaveText('Austria');
+    });
 
     test('finds a bank in every country by its name without accents, and says when none has the name', async ({
       page,

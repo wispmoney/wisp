@@ -1,11 +1,15 @@
 import {useRef} from 'react';
 
+import {ChoiceBones} from '@/components/core/choice';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {SelectField} from '@/components/core/select-field';
 
 import {type BankSearch, searchesEverywhere} from '../utils/bank-search';
 
+const BONES = 9;
+
 type BankFinderProps = {
+  isLoading?: boolean;
   banks: SearchItem[];
   countries: SearchItem[];
   country: string | undefined;
@@ -17,6 +21,7 @@ type BankFinderProps = {
 };
 
 export function BankFinder({
+  isLoading = false,
   banks,
   countries,
   country,
@@ -63,7 +68,9 @@ export function BankFinder({
       ownScroll={{
         startsOverWith: country,
         placeRef,
-        note: (
+        note: isLoading ? (
+          <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
+        ) : (
           <p
             role='status'
             className='font-text text-copy text-balance wrap-anywhere text-ink-quiet'
