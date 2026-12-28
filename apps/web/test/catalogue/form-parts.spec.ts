@@ -309,7 +309,7 @@ for (const [name, viewport, standsAt] of [
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
       await expect(toasts(page)).toHaveText(
-        "Couldn't confirm the change was saved. Check it before you try again.",
+        "Can't reach Wisp, so the change may not be saved. Check it before you try again.",
       );
       await sample(page, 'fails-open').click();
       await sample(page, 'fails-button').click();
@@ -425,6 +425,11 @@ for (const [name, viewport, standsAt] of [
       await sample(page, 'revoke-open').click();
       const revoke = page.getByRole('alertdialog', {name: 'Delete Example token?'});
       await animationsSettled(revoke);
+      const sizeOf = async (name: string) => {
+        const {y, width, height} = await boxOf(revoke.getByRole('button', {name}));
+        return {y, width, height};
+      };
+      expect(await sizeOf('Cancel')).toEqual(await sizeOf('Revoke token'));
       const before = await places(revoke);
       await revoke.getByRole('button', {name: 'Delete token'}).click();
       await expect(revoke.getByRole('button', {name: 'Close'})).toBeVisible();

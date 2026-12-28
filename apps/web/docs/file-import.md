@@ -67,7 +67,7 @@ No copy calls import a fallback or assumes a bank is connected.
   it leaves the list.
 - **Check the columns.** A layout's bank is one of the owner's own banks, or
   **Other** with a "Bank name" input. An answer counts only while the step it was asked from is current.
-  **Not right** ignores a failed discard, since the proposal expires within the hour.
+  A date question's answer is sent as a correction.
 - **Change columns.** The first proposal's
   account line counts whenever no column holds the account.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its

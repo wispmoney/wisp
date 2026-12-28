@@ -109,6 +109,8 @@ test('income names who paid, reads each day, and opens the transactions it count
     '€7,000.00',
     'Only the total is compared with usual',
   ]);
+  await expect(income.region.getByText('No income on 29 Jun', {exact: true})).toBeVisible();
+  await expect(income.dayLink).toHaveCount(0);
   await pickComparison(page, 'Previous month');
   await expect(income.delta).toHaveText('€4,000.00 more than May May €3,000.00');
   await income.region.getByRole('button', {name: 'Day by day'}).click();
@@ -157,6 +159,9 @@ test('a running month leads with what came in and went out, and says what is lef
   await leftOver.chart.press('ArrowLeft');
   await expect(leftOver.label).toHaveText('Left over so far, to 4 Nov');
   await expect(leftOver.amount).toHaveText('-€1,200.00');
+  await expect(
+    leftOver.region.getByText('Nothing in or out on 4 Nov', {exact: true}),
+  ).toBeVisible();
   await leftOver.chart.press('ArrowRight');
   await expect(leftOver.label).toHaveText('Left over so far, to 5 Nov');
   await expect(leftOver.amount).toHaveText('-€1,200.00');

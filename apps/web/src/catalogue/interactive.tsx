@@ -1675,11 +1675,14 @@ const NOTICES = [
     sample: 'notice-long-open',
     state: 'Failure, longest text',
     raise: () =>
-      notice.failure("Couldn't confirm the change was saved. Check it before you try again.", {
-        id: 'catalogue-long',
-        description: 'Bakery_with_an_unbreakable_name_that_runs_past_the_edge_of_a_narrow_phone',
-        action: {label: 'Undo last bulk edit', run: () => undefined},
-      }),
+      notice.failure(
+        "Can't reach Wisp, so the change may not be saved. Check it before you try again.",
+        {
+          id: 'catalogue-long',
+          description: 'Bakery_with_an_unbreakable_name_that_runs_past_the_edge_of_a_narrow_phone',
+          action: {label: 'Undo last bulk edit', run: () => undefined},
+        },
+      ),
   },
   {
     sample: 'notice-stays-open',

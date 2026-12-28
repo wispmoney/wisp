@@ -68,15 +68,21 @@ export function reportRateLimit<E extends HttpError>(error: E): E {
 
 export function reportedAsOfflineOrRateLimit(error: unknown) {
   if (error instanceof NetworkError && error.sent)
-    notice.failure("Couldn't confirm the change was saved. Check it before you try again.", {
-      id: 'change-unconfirmed',
-    });
+    notice.failure(
+      "Can't reach Wisp, so the change may not be saved. Check it before you try again.",
+      {id: 'change-unconfirmed'},
+    );
   else if (error instanceof NetworkError)
     notice.failure("Can't reach Wisp, so changes can't be saved.", {id: 'wisp-unreachable'});
   else if (error instanceof HttpError && error.status === 429) reportRateLimit(error);
   else return false;
   toasted(error);
   return true;
+}
+
+function reportUnreachable(error: NetworkError) {
+  notice.failure("Can't reach Wisp", {id: 'wisp-unreachable'});
+  toasted(error);
 }
 
 function toasted<E extends HttpError>(error: E): E {
@@ -272,6 +278,7 @@ type RequestOptions = RequestInit & {
   quiet?: boolean;
   quietIfUnanswered?: boolean;
   failsInPlace?: boolean;
+  startsByItself?: boolean;
   neededByWholeApp?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
@@ -314,7 +321,8 @@ async function request<T = unknown>(
     if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
     if (!wispAnswers) onlineManager.setOnline(false);
     const unanswered = new NetworkError(wispAnswers, true);
-    if (isWrite && !init?.quiet && !init?.quietIfUnanswered && !init?.failsInPlace)
+    if (init?.startsByItself) reportUnreachable(unanswered);
+    else if (isWrite && !init?.quiet && !init?.quietIfUnanswered && !init?.failsInPlace)
       reportedAsOfflineOrRateLimit(unanswered);
     throw unanswered;
   });

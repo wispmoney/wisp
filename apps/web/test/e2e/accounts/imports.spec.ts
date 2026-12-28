@@ -324,7 +324,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(importRows(page)).toHaveCount(0);
     const imports = page.getByRole('region', {name: 'Imports'});
     await expect(imports).toContainText('No imports yet. Add a statement from your bank.');
-    await settingsDialog(page).root.getByRole('button', {name: 'Import a file'}).click();
+    await settingsDialog(page).root.getByRole('button', {name: 'Add a statement'}).click();
     await expect(addDataPage(page).root).toBeVisible();
   });
 

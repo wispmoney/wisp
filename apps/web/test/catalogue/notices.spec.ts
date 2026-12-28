@@ -116,7 +116,7 @@ for (const [name, viewport] of Object.entries({
       await raise(page, 'notice-failure-open');
       await expect(toasts(page)).toHaveText(FAILURE);
       await raise(page, 'notice-long-open');
-      await expect(toasts(page)).toContainText("Couldn't confirm the change was saved.");
+      await expect(toasts(page)).toContainText("Can't reach Wisp, so the change may not be saved.");
       await page.clock.runFor(6_100);
       await expect(toasts(page)).toHaveText(FAILURE);
       await raise(page, 'notice-plain-open');

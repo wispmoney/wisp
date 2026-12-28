@@ -869,6 +869,7 @@ function TextSelect() {
   );
 }
 
+const REREAD_FAILED = "Couldn't read your file again. Try again.";
 const REMOVAL: ChoiceRow<'keep' | 'delete'>[] = [
   {
     value: 'keep',
@@ -922,6 +923,21 @@ function ChoiceParts() {
             ]}
             value={plain}
             onValueChange={setPlain}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='A line of help'>
+        <div data-sample='choice-rows-hint'>
+          <ChoiceRows
+            label='Is 03/04/2026 3 April or 4 March?'
+            rows={[
+              {value: 'month', title: '3 April 2026'},
+              {value: 'salary', title: '4 March 2026'},
+            ]}
+            value={plain}
+            onValueChange={setPlain}
+            hint="If you're not sure, check your bank's statement."
+            failure={{text: undefined, room: [REREAD_FAILED]}}
           />
         </div>
       </Specimen>

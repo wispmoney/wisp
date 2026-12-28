@@ -205,7 +205,7 @@ test.describe('over a list', () => {
     expect(overDock.filter((room) => room < 0)).toEqual([]);
   });
 
-  test('Tab scrolls the page only for a control that a dock over the page would cover', async ({
+  test('Tab scrolls the page only for a control that the dock, or the fade under what is pinned at the top, would cover', async ({
     page,
   }) => {
     const {navigation} = dockParts(page);
@@ -220,7 +220,12 @@ test.describe('over a list', () => {
       return (await scrollTop(page)) - top;
     };
     const expectDockToMatter = async () => {
-      expect(await tabWithBottomAt('top', 20)).toBe(0);
+      expect(await tabWithBottomAt('top', 400)).toBe(0);
+      expect(await tabWithBottomAt('top', 180)).toBeLessThan(0);
+      const fades = page.locator('main > [data-scroll-edge][data-on]');
+      const faded = await Promise.all((await fades.all()).map(boxOf));
+      const shown = await boxOf(control);
+      expect(shown.y).toBeGreaterThanOrEqual(Math.max(...faded.map((box) => box.y + box.height)));
       expect(await tabWithBottomAt('bottom', 20)).toBeGreaterThan(0);
       const [dock, clear] = [await boxOf(navigation), await boxOf(control)];
       expect(clear.y + clear.height).toBeLessThan(dock.y);

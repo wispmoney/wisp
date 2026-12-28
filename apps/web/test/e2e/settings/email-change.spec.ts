@@ -11,7 +11,7 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
-import {runClock} from '../../utils/clock';
+import {requestsAnswered, runClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
@@ -19,6 +19,11 @@ import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const emailForm = (page: Page) => page.getByRole('dialog', {name: 'Change email', exact: true});
+
+const mockWaiting = (page: Page, email: string | null) =>
+  mockApi<PendingEmailChange>(page, '**/auth/change-email', {
+    pending: email ? {email, expiresAt: new Date(Date.now() + 3_600_000).toISOString()} : null,
+  });
 
 test.describe('Account Settings: Email change', () => {
   test('Change email opens under its title, and Close leaves the email as it was', async ({
@@ -226,11 +231,11 @@ test.describe('Account Settings: Email change', () => {
       expect(await boxOf(waitingEmail)).toEqual(before);
     });
 
-  test('while a first read runs only the rows under Email are grey, and when it fails they appear under a line that says so', async ({
+  test('Profile says nothing about a check for a waiting email change that fails, and the Email form checks again and says when it cannot know', async ({
     page,
     freshAccount,
   }) => {
-    const {email, timeZone} = profileSettings(page);
+    const {email, timeZone, changeEmail, emailForm: form, newEmail} = profileSettings(page);
     const release = await holdRequests(page, '**/auth/change-email', {
       then: (route) => fulfillError(route, 500),
     });
@@ -241,12 +246,87 @@ test.describe('Account Settings: Email change', () => {
     } finally {
       release();
     }
-    const failure = settingsDialog(page).root.getByRole('alert').filter({hasText: /./});
-    await expect(failure).toContainText("Couldn't check for an email change that waits");
     await expect(timeZone).toBeVisible();
+    await expect.poll(() => release.held.length).toBe(2);
+    await expect(settingsDialog(page).root.getByRole('alert').filter({hasText: /./})).toHaveCount(
+      0,
+    );
+
+    await changeEmail.click();
+    const unknown = form.getByText("Couldn't check if an email change is already waiting.");
+    await expect(unknown).toBeVisible();
+    await newEmail.fill('next@example.com');
     await page.unroute('**/auth/change-email');
-    await settingsDialog(page).root.getByRole('button', {name: 'Try again'}).click();
-    await expect(failure).toBeHidden();
+    await form.getByRole('button', {name: 'Try again'}).click();
+    await expect(unknown).toBeHidden();
+    await expect(newEmail).toHaveValue('next@example.com');
+    await page.keyboard.press('Escape');
+    await expect(form).toBeHidden();
+    await expect(timeZone).toBeVisible();
+  });
+
+  test('a check that fails moves nothing in the Email form, and New email fills in the waiting address once it succeeds', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {emailForm: form, newEmail, sendLink} = profileSettings(page);
+    await page.setViewportSize({width: 320, height: 800});
+    const releaseCheck = await holdRequests(page, '**/auth/change-email', {
+      then: (route) => fulfillError(route, 500),
+    });
+    const unknown = form.getByText("Couldn't check if an email change is already waiting.");
+    const places = async () => [await boxOf(newEmail), await boxOf(sendLink)];
+    let before: Awaited<ReturnType<typeof places>>;
+    try {
+      await page.goto('/settings/profile?form=change-email');
+      await expect(newEmail).toBeVisible();
+      await animationsSettled(form);
+      before = await places();
+      await expect(unknown).toBeHidden();
+    } finally {
+      releaseCheck();
+    }
+    await expect(unknown).toBeVisible();
+    expect(await places()).toEqual(before);
+    await expect(newEmail).toBeEmpty();
+
+    await page.unroute('**/auth/change-email');
+    await mockWaiting(page, 'next@example.com');
+    await form.getByRole('button', {name: 'Try again'}).click();
+    await expect(newEmail).toHaveValue('next@example.com');
+  });
+
+  test('New email follows the newest waiting address until someone types', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {newEmail} = profileSettings(page);
+    const readAgain = async () => {
+      const read = page.waitForResponse('**/auth/change-email');
+      await refocus(page);
+      await read;
+      await requestsAnswered(page);
+    };
+    await mockWaiting(page, 'first@example.com');
+    await page.goto('/settings/profile?form=change-email');
+    await expect(newEmail).toHaveValue('first@example.com');
+
+    await mockWaiting(page, 'second@example.com');
+    await readAgain();
+    await expect(newEmail).toHaveValue('second@example.com');
+
+    await mockWaiting(page, null);
+    await readAgain();
+    await expect(newEmail).toHaveValue('');
+    await newEmail.fill('typed@example.com');
+    await mockWaiting(page, 'third@example.com');
+    await readAgain();
+    await expect(newEmail).toHaveValue('typed@example.com');
+
+    await newEmail.fill('');
+    await mockWaiting(page, 'fourth@example.com');
+    await readAgain();
+    await expect(newEmail).toHaveValue('');
   });
 
   for (const {how, goBack} of [
@@ -292,9 +372,6 @@ test.describe('Account Settings: Email change', () => {
     await expect.poll(() => release.held.length).toBe(1);
     try {
       await expect(emailForm(page).getByRole('button', {name: 'Sending…'})).toBeDisabled();
-      await expect(
-        emailForm(page).getByRole('button', {name: 'Cancel', exact: true}),
-      ).toBeDisabled();
       await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await expect(emailForm(page)).toBeVisible();
@@ -318,7 +395,7 @@ test.describe('Account Settings: Email change', () => {
     test.describe(`${name} form actions`, () => {
       test.use({viewport});
 
-      test('puts Cancel then the main action on the right on desktop, and the main action on top, full width, on a phone', async ({
+      test('has one button beside Close, over the full width, and after sending the main action on the right on desktop, on top on a phone', async ({
         page,
         freshAccount,
       }) => {
@@ -326,20 +403,12 @@ test.describe('Account Settings: Email change', () => {
         await profileSettings(page).changeEmail.click();
         await expect(emailForm(page)).toBeVisible();
         await animationsSettled(emailForm(page));
-        const cancelButton = page.getByRole('button', {name: 'Cancel', exact: true});
-        await expect
-          .poll(async () => {
-            const input = await boxOf(profileSettings(page).newEmail.locator('xpath=..'));
-            const primary = await boxOf(profileSettings(page).sendLink);
-            const cancel = await boxOf(cancelButton);
-            return name === 'desktop'
-              ? cancel.x < primary.x &&
-                  Math.abs(primary.y + primary.height / 2 - cancel.y - cancel.height / 2) < 1 &&
-                  Math.abs(primary.x + primary.width - (input.x + input.width)) < 1
-              : primary.y < cancel.y && Math.abs(primary.width - input.width) < 1;
-          })
-          .toBe(true);
+        await expect(emailForm(page).locator('button', {hasText: /./})).toHaveText([
+          /^Send verification link/,
+        ]);
         const input = await boxOf(profileSettings(page).newEmail.locator('xpath=..'));
+        const send = await boxOf(profileSettings(page).sendLink);
+        expect(Math.abs(send.width - input.width)).toBeLessThan(1);
 
         await profileSettings(page).newEmail.fill(`new-${freshAccount.email}`);
         await profileSettings(page).currentPassword.fill(freshAccount.password);

@@ -13,7 +13,7 @@ import {
 } from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
-import {animationsSettled, layoutShifts} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const timeZoneList = (page: Page) => page.getByRole('dialog', {name: 'Time zone'});
@@ -61,6 +61,58 @@ test.describe('Account Settings: Time zone', () => {
       await expect(list.getByRole('option', {name: 'Europe/Amsterdam'})).toBeInViewport({ratio: 1});
       await expect(list.getByRole('option', {selected: true})).toHaveText(/^Europe\/Amsterdam/);
     });
+
+    for (const height of [650, 1000])
+      test(`in a window ${height}px high its list is up to 560 px high inside the window, and stays in place while someone types`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({width: 1480, height});
+        await profileSettings(page).timeZone.click();
+        const list = timeZoneList(page);
+        await animationsSettled(list);
+        const opened = await boxOf(list);
+        expect(opened.height).toBeGreaterThanOrEqual(555);
+        expect(opened.height).toBeLessThanOrEqual(560);
+        expect(opened.y).toBeGreaterThanOrEqual(14);
+        expect(opened.y + opened.height).toBeLessThanOrEqual(height - 14);
+        await timeZoneSearch(page).fill('lisbon');
+        await expect(list.getByRole('option')).toHaveCount(1);
+        const {x, y} = await boxOf(list);
+        expect(layoutShifts({x: opened.x, y: opened.y}, {x, y})).toEqual([]);
+        await list.getByRole('button', {name: 'Close'}).click();
+        await expect(list).toBeHidden();
+        await expect(profileSettings(page).timeZone).toBeFocused();
+      });
+
+    for (const pointer of ['mouse', 'touch'] as const)
+      test.describe(`by ${pointer}`, () => {
+        test.use({hasTouch: pointer === 'touch', viewport: {width: 1480, height: 650}});
+
+        test(`a double press on its button opens the list over it and chooses nothing, by ${pointer}`, async ({
+          page,
+        }) => {
+          const {timeZone} = profileSettings(page);
+          const {x, y, width, height} = await boxOf(timeZone);
+          const [atX, atY] = [x + width / 2, y + height / 2];
+          const pressTwice = {
+            mouse: () => page.mouse.dblclick(atX, atY),
+            touch: async () => {
+              await page.touchscreen.tap(atX, atY);
+              await page.touchscreen.tap(atX, atY);
+            },
+          };
+          await pressTwice[pointer]();
+          const list = timeZoneList(page);
+          await animationsSettled(list);
+          const opened = await boxOf(list);
+          expect(opened.y).toBeLessThan(atY);
+          expect(opened.x).toBeLessThan(atX);
+          await expect(list.getByRole('option', {selected: true})).toHaveText(/^Europe\/Amsterdam/);
+          await list.getByRole('option', {name: /^Europe\/Andorra/}).click();
+          await expect(list).toBeHidden();
+          await expect(timeZone).toContainText('Europe/Andorra');
+        });
+      });
 
     test('a search shows its results from the top, one with no match says so, and Escape clears the search, then closes the list with the zone as it was', async ({
       page,

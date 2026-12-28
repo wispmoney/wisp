@@ -54,10 +54,6 @@ const LOCAL_COPY = {
     title: "Couldn't read that folder",
     description: 'Choose the files inside it instead.',
   },
-  layout_discarded: {
-    title: 'Nothing was imported',
-    description: "This file can't be read yet.",
-  },
 } satisfies Record<string, ErrorCopy>;
 type LocalCode = keyof typeof LOCAL_COPY;
 export type RefusalCode = BankImportErrorCode | LocalCode;
@@ -187,7 +183,6 @@ function lostWords(
     mayHaveArrived,
   }: Pick<Extract<ShownFailure, {kind: 'failed'}>, 'error' | 'mayHaveArrived'>,
   count: number,
-  doing: 'reading' | 'importing',
 ) {
   const files = count === 1 ? 'this file' : 'these files';
   const title = `Couldn't import ${files}`;
@@ -208,16 +203,12 @@ function lostWords(
   if (limit) return {title, cause: limit, next: ''};
   return {
     title,
-    cause:
-      error instanceof NetworkError
-        ? 'The connection was lost.'
-        : `Something went wrong while ${doing} ${files}.`,
+    cause: error instanceof NetworkError ? 'The connection was lost.' : '',
     next: 'Try again in a moment.',
   };
 }
 
 function outcomeOf(failure: ShownFailure, count: number, kept: 'files' | 'names' | null) {
-  if (failure.kind === 'refused' && failure.code === 'layout_discarded') return '';
   const isOneOfSeveral = failure.kind === 'refused' && failure.file !== null && count > 1;
   if (isOneOfSeveral) {
     const none =
@@ -226,10 +217,11 @@ function outcomeOf(failure: ShownFailure, count: number, kept: 'files' | 'names'
     return `${none} You can import the other ${count === 2 ? 'one' : count - 1} without it.`;
   }
   const isKept = failure.kind === 'failed' || failure.retry;
-  if (kept === 'names')
-    return `${failure.kind === 'refused' ? `${BANK_IMPORT_NOTHING_IMPORTED} ` : ''}The account names are still here.`;
-  if (kept === null || !isKept) return BANK_IMPORT_NOTHING_IMPORTED;
-  return `${BANK_IMPORT_NOTHING_IMPORTED} ${count === 1 ? 'Your file is' : 'Your files are'} still chosen.`;
+  if (kept === 'names') return failure.kind === 'refused' ? BANK_IMPORT_NOTHING_IMPORTED : '';
+  const titleSaysIt = failure.kind === 'failed' && !describeFailure(failure.error).offline;
+  const imported = titleSaysIt ? '' : BANK_IMPORT_NOTHING_IMPORTED;
+  if (kept === null || !isKept) return imported;
+  return `${imported} ${count === 1 ? 'Your file is' : 'Your files are'} still chosen.`.trimStart();
 }
 
 export function problemWords(
@@ -244,7 +236,7 @@ export function problemWords(
   const {title, cause, next} =
     failure.kind === 'refused'
       ? {title: failure.title, cause: failure.description, next: ''}
-      : lostWords(failure, names.length, kept === 'names' ? 'importing' : 'reading');
+      : lostWords(failure, names.length);
   return {
     title,
     file: file ?? null,

@@ -85,12 +85,14 @@ test.beforeEach(async ({page, playwright, freshAccount}) => {
   await createToken(page, freshAccount);
 });
 
+const leaveButton = (dialog: Locator) => dialog.getByRole('button', {name: /^(Close|Cancel)$/});
+
 const dismissals = [
   {dismissal: 'Escape', theme: 'light', dismiss: (dialog: Locator) => dialog.press('Escape')},
   {
-    dismissal: 'Cancel',
+    dismissal: 'its button',
     theme: 'dark',
-    dismiss: (dialog: Locator) => dialog.getByRole('button', {name: 'Cancel', exact: true}).click(),
+    dismiss: (dialog: Locator) => leaveButton(dialog).click(),
   },
 ] as const;
 
@@ -152,9 +154,8 @@ for (const drawer of drawers) {
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(320);
     await dialog.hover();
     await page.mouse.wheel(0, 1000);
-    const cancel = dialog.getByRole('button', {name: 'Cancel', exact: true});
-    await expect(cancel).toBeInViewport({ratio: 1});
-    await cancel.click();
+    await expect(leaveButton(dialog)).toBeInViewport({ratio: 1});
+    await leaveButton(dialog).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
   });
@@ -180,7 +181,7 @@ for (const width of [390, 1024]) {
     const dialog = accountDeletion(page).dialog;
     await expect(dialog).toBeVisible();
     expect(still(await motionOf(dialog))).toBe(true);
-    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
   });

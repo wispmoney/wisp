@@ -533,9 +533,9 @@ test.describe('the bank picker in Add data', () => {
     await sheet.getByRole('button', {name: 'Tell us your bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Tell us your bank'})).toBeVisible();
     await expect(
-      sheet.getByText(
-        "Your file isn't sent. Only the bank's name, country and file type are. You won't get a reply.",
-      ),
+      sheet.getByText("Your file isn't sent. Only the bank's name, country and file type are.", {
+        exact: true,
+      }),
     ).toBeVisible();
     const send = sheet.getByRole('button', {name: 'Send'});
     await expect(send).toBeDisabled();

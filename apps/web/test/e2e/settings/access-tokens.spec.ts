@@ -303,7 +303,7 @@ for (const {device, width, minTouchHeight, drawer} of [
     await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
     await expect(dialog.getByRole('button', {name: /^Expiration/})).toHaveText('90 days');
     await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
-    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(createInSection).toBeFocused();
     expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
@@ -408,7 +408,12 @@ for (const {device, width, minTouchHeight, drawer} of [
     const row = tokenRows(page);
     const confirmation = revokeDialog(page);
     await row.getByRole('button', {name: `Delete ${tokenMetadata.name}`}).click();
-    await confirmation.getByRole('button', {name: 'Cancel', exact: true}).click();
+    const cancel = confirmation.getByRole('button', {name: 'Cancel', exact: true});
+    const answer = confirmation.getByRole('button', {name: 'Delete token', exact: true});
+    const widthOf = (button: Locator) =>
+      button.evaluate((element: HTMLElement) => element.offsetWidth);
+    expect(await widthOf(answer)).toBe(await widthOf(cancel));
+    await cancel.click();
     await expect(confirmation).toBeHidden();
     await page.reload();
     await expect(row).toContainText(tokenMetadata.name);
@@ -476,7 +481,10 @@ test('validates names, keeps creation open while pending, and offers manual copy
     await expect(dialog.getByRole('button', {name: 'Creating…', exact: true})).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', {name: 'Cancel', exact: true})).toBeDisabled();
+    await expect(dialog.getByRole('button', {name: 'Close', exact: true})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     release();
     const created = (await (await createdResponse).json()) as CreatedPersonalAccessToken;
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
@@ -493,7 +501,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await trigger.click();
   await expect(name).toHaveValue('');
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveCount(0);
-  await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Close', exact: true}).click();
   expect(release.held).toHaveLength(1);
 });
 
@@ -537,7 +545,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await expect(failureIn(dialog)).toHaveText("Couldn't create your token. Try again.");
   expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(1);
   await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue(tokenMetadata.name);
-  await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Close', exact: true}).click();
   await expect(dialog).toBeHidden();
   await trigger.click();
   await expect(failureIn(dialog)).toHaveCount(0);

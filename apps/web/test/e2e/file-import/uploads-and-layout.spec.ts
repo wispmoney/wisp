@@ -273,9 +273,7 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, failed)).toBe(1);
     await files.reopen();
-    await expect(files.alert).toHaveText(
-      "Couldn't import these files. Something went wrong while importing these files. The account names are still here. Try again in a moment.",
-    );
+    await expect(files.alert).toHaveText("Couldn't import these files. Try again in a moment.");
     await expect(toasts(page)).toBeHidden();
     await expect(files.checkHeading).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');

@@ -318,7 +318,7 @@ test('a repeat visit to Home shows each section as soon as its own data arrives'
     await expect(home(page).balance).toContainText('€24,300.00');
     for (const [name, loading] of [
       ['Stands out this month', 'Loading stands out this month'],
-      ['Upcoming', 'Loading coming up'],
+      ['Upcoming', 'Loading upcoming'],
       ['Latest transactions', 'Loading latest transactions'],
     ])
       await expect(home(page).section(name).locator('[aria-busy="true"]')).toContainText(loading);

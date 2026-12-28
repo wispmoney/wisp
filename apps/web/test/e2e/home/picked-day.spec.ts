@@ -146,7 +146,7 @@ test("pointing at a day reads it with everything in the chart's section, and onl
   await page.mouse.move(...(await across(page, 8)));
   await expect(figure).toHaveText('€1,097.00');
   await expect(dayPin).toHaveText('8 Oct');
-  await expect(onlyDay).toHaveText('Only 8 Oct, €70.00');
+  await expect(onlyDay).toHaveText('On 8 Oct: €70.00');
   await expect(flow('Income')).toHaveText('Income€0.00');
   await expect(flow('Left over')).toHaveText('Left over by then-€1,097.00');
   await nextFrames(page);
@@ -167,7 +167,7 @@ test("pointing at a day reads it with everything in the chart's section, and onl
   await page.mouse.move(...(await across(page, 12)));
   await expect(flow('Income')).toHaveText('Income€2,500.00');
   await onlyDay.hover();
-  await expect(onlyDay).toHaveText('Only 8 Oct, €70.00');
+  await expect(onlyDay).toHaveText('On 8 Oct: €70.00');
 });
 
 test("the transactions follow the picked day: that day's first, with their dates standing out, and a day without any says so", async ({
@@ -194,6 +194,10 @@ test("the transactions follow the picked day: that day's first, with their dates
   await pressKeys(page, 8, 9);
   await expect(home(page).latest).toHaveAccessibleName('Up to 9 Oct');
   await expect(nothingThatDay(page)).toBeVisible();
+  await expect(
+    home(page).spending.getByText('Nothing spent on 9 Oct', {exact: true}),
+  ).toBeVisible();
+  await expect(home(page).onlyDay).toHaveCount(0);
 });
 
 const datesOf = (page: Page) =>

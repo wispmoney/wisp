@@ -62,7 +62,7 @@ By kind of text:
 - Failures read "Couldn't …", not "Unable to" or "could not be …".
 - Say what the person can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported").
 - Say "Try again in a moment." for a short wait, never "later". Name a duration only when the server gives a real one (`formatRetryAfter`).
-- A save without an answer: "Couldn't confirm the change was saved. Check it before you try again."
+- A save without an answer: "Can't reach Wisp, so the change may not be saved. Check it before you try again."
 - No setup snippets that need a local checkout path.
 
 ## API errors: two audiences

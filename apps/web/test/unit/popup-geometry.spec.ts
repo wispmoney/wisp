@@ -6,9 +6,9 @@ import {
   popupGeometry,
 } from '../../src/components/core/popup-geometry';
 
-const PARTS: PopupParts = {header: 50, footer: 53, row: 51, frame: 26};
+const PARTS: PopupParts = {header: 50, footer: 53, row: 51, frame: 26, list: 0};
 const NO_FOOTER = {...PARTS, footer: 0};
-const LARGE = {header: 62, footer: 79, row: 76, frame: 26};
+const LARGE = {header: 62, footer: 79, row: 76, frame: 26, list: 0};
 const whole = (height: number) => ({top: 0, height});
 
 type Case = [
@@ -118,6 +118,41 @@ const CASES: Case[] = [
     PARTS,
     {kept: 'top'},
     {side: 'top', nearEdge: 106, room: 92, whole: true},
+  ],
+  [
+    'over its button by what a long list lacks beside it',
+    {windowHeight: 650, visible: whole(650), hasKeyboard: false, button: {top: 280, bottom: 320}},
+    {...PARTS, list: 900},
+    {kept: 'bottom'},
+    {side: 'bottom', nearEdge: 76, room: 560, gap: -244, whole: false},
+  ],
+  [
+    'over a button near the foot of the window, above it',
+    {windowHeight: 650, visible: whole(650), hasKeyboard: false, button: {top: 400, bottom: 440}},
+    {...PARTS, list: 900},
+    {kept: 'top'},
+    {side: 'top', nearEdge: 574, room: 560, whole: false},
+  ],
+  [
+    'no higher than a long list needs',
+    {windowHeight: 650, visible: whole(650), hasKeyboard: false, button: {top: 280, bottom: 320}},
+    {...PARTS, list: 400},
+    {kept: 'bottom'},
+    {nearEdge: 236, room: 400},
+  ],
+  [
+    'between the edges of a window lower than the list',
+    {windowHeight: 400, visible: whole(400), hasKeyboard: false, button: high},
+    {...PARTS, list: 900},
+    {kept: 'bottom'},
+    {nearEdge: 14, room: 372},
+  ],
+  [
+    'over its button above a keyboard with a long list',
+    {windowHeight: 760, visible: whole(445), hasKeyboard: true, button: high},
+    {...PARTS, list: 900},
+    {kept: 'bottom'},
+    {nearEdge: 14, room: 417, whole: false},
   ],
   [
     'on a step without buttons of its own',

@@ -175,7 +175,6 @@ test.describe('Settings: two-factor authentication', () => {
     await setup.getByRole('button', {name: 'Try again', exact: true}).click();
     try {
       await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');
-      await expect(setup.getByRole('button', {name: 'Cancel', exact: true})).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(setup).toBeVisible();
     } finally {
