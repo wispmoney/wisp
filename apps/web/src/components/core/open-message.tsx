@@ -28,7 +28,7 @@ export function OpenMessage({
     <section className={cn('flex items-center gap-x-2.5 py-2 font-text', className)} {...props}>
       <span
         className={cn(
-          'flex h-lh shrink-0 items-center self-start pt-2 text-row [&_svg]:size-4.5 [&_svg]:icon-stroke',
+          'mt-2 flex h-lh shrink-0 items-center self-start text-row [&_svg]:size-4.5 [&_svg]:icon-stroke',
           tone,
         )}
       >
@@ -47,7 +47,9 @@ export function OpenMessage({
             <p className='mt-1 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>
           )}
         </div>
-        {action && <div className='flex grow items-center justify-between gap-1'>{action}</div>}
+        {action && (
+          <div className='flex grow flex-wrap items-center justify-between gap-x-6'>{action}</div>
+        )}
       </div>
     </section>
   );

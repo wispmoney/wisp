@@ -17,7 +17,7 @@ import {
 } from '../utils/scope-notes';
 import {AccountsButton} from './accounts-button';
 
-const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
+const TEXT_ROW = 'flex flex-wrap items-center gap-x-6 font-text';
 const LINE_IDS = {
   behind: 'held-back',
   'out-of-date': 'out-of-date',
