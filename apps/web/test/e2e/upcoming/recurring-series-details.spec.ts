@@ -707,7 +707,7 @@ test('when the session ends, its messages go and only the expiry is told', async
   await page.context().clearCookies();
   await hideSwitch(page).click();
   await expect(page).toHaveURL('/login');
-  await expect(toasts(page)).toContainText('Your session has expired');
+  await expect(toasts(page)).toContainText('You were logged out');
   await toasts(page).getByRole('button', {name: 'Close'}).click();
   expect(await countAfterToasts(page, page.getByRole('button', {name: 'Undo'}))).toBe(0);
   await expect(toasts(page)).toBeHidden();

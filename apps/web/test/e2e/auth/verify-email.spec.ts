@@ -552,23 +552,23 @@ test.describe('Email Verification', () => {
 
   test.describe('Invalid URL Search Params', () => {
     test.describe('Authenticated + Verified', () => {
-      test('should redirect to Home with "already been verified" toast for valid but incorrect params', async ({
+      test('should redirect to Home with "already confirmed" toast for valid but incorrect params', async ({
         page,
         freshAccount: _account,
       }) => {
         await page.goto(verifyEmailUrl({email: EmailUtils.uniqueAddress(), code: '000000'}));
 
-        await expect(page.getByText('Your email has already been verified')).toBeVisible();
+        await expect(page.getByText('Your email is already confirmed')).toBeVisible();
         await home(page).arrived();
       });
 
       for (const {name, params} of invalidEmailVerifySearchParams) {
-        test(`should redirect to Home with "already been verified" for ${name}`, async ({
+        test(`should redirect to Home with "already confirmed" for ${name}`, async ({
           page,
           freshAccount: _account,
         }) => {
           await page.goto(verifyEmailUrl(params));
-          await expect(page.getByText('Your email has already been verified')).toBeVisible();
+          await expect(page.getByText('Your email is already confirmed')).toBeVisible();
           await home(page).arrived();
         });
       }
@@ -623,16 +623,16 @@ test.describe('Email Verification', () => {
             await expect(verifyEmailForm(page).password).toBeVisible();
           });
         } else {
-          test(`should redirect to Login with "Invalid verification link" for ${name}`, async ({
+          test(`should redirect to Login with "This link doesn't work or has expired" for ${name}`, async ({
             page,
           }) => {
             await page.goto(verifyEmailUrl(params));
             await expect(page).toHaveURL('/login');
             await expect(loginForm(page).email).toBeVisible();
-            await expect(page.getByText('Invalid verification link')).toBeVisible();
-            expect(await countAfterToasts(page, page.getByText('Invalid verification link'))).toBe(
-              1,
-            );
+            await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
+            expect(
+              await countAfterToasts(page, page.getByText("This link doesn't work or has expired")),
+            ).toBe(1);
           });
         }
       }

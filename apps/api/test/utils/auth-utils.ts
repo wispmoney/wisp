@@ -16,7 +16,7 @@ import {listenOnLoopback} from './http-server';
 import {TestOwner, createOwner} from './owner';
 import {holdRedisCommand, sessionKeyPrefix} from './redis-hold';
 
-export {createAccountCredentials, uniqueEmail, uniqueName, uniquePassword} from './owner';
+export {createAccountCredentials, uniqueEmail, uniquePassword} from './owner';
 
 export const ACCESS_TOKEN_REFUSED_BODY = {
 	statusCode: 401,

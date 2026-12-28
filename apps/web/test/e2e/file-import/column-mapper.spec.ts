@@ -94,7 +94,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const {api, dialog} = await dropUnknownLayout(page, {held});
 
     const {alert} = addDataPage(page);
-    await expect(alert.getByText("This file's layout isn't known yet")).toBeVisible();
+    await expect(alert.getByText('This file is new to Wisp')).toBeVisible();
     await expect(alert).toContainText('export-example.csv');
     await expect(alert).toContainText(
       'Wisp can still work out the columns. This sends the column names and a sample of rows, with letters and digits replaced, to an AI service. Neither file was imported.',
@@ -350,7 +350,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
   for (const [reason, code, title] of [
     ['its preview expired', 'layout_proposal_expired', 'This preview has expired'],
-    ['fifty layouts are saved already', 'layout_limit_reached', 'You have 50 saved layouts'],
+    ['fifty layouts are saved already', 'layout_limit_reached', "You've added 50 kinds of files"],
   ] as const) {
     test(`Looks right when ${reason} says so with the files, and imports nothing`, async ({
       page,
@@ -432,9 +432,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await dialog.getByRole('button', {name: 'Cancel'}).click();
 
-    await expect(
-      addDataPage(page).alert.getByText("This file's layout isn't known yet"),
-    ).toBeVisible();
+    await expect(addDataPage(page).alert.getByText('This file is new to Wisp')).toBeVisible();
     await expect(addDataPage(page).alert).toContainText('transactions.csv');
     try {
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
@@ -513,7 +511,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const {alert} = addDataPage(page);
     await expect(alert.getByText("Can't work out columns right now")).toBeVisible();
     await expect(alert).toContainText(
-      'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
+      'Try again in a moment. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
     await expect(addDataPage(page).alert).toContainText('transactions.csv');
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
@@ -536,7 +534,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(alert.getByText("You've reached the limit of 5 tries in 24 hours")).toBeVisible();
     await expect(alert).toContainText(
-      /Every try at working out columns counts, even one that failed or was cancelled\. You can try again today at (16:30|4:30\sPM)\. Nothing was imported\./,
+      /Every try counts, also one that didn't work or that you cancelled\. You can try again today at (16:30|4:30\sPM)\. Nothing was imported\./,
     );
   });
 
