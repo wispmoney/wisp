@@ -21,7 +21,7 @@ export function statementImport(page: Page) {
     importButton,
     importing: sheet.getByRole('button', {name: 'Importing…'}),
     done: sheet.getByRole('button', {name: /^(Go to Home|Back to .+)$/}),
-    alert: sheet.getByRole('alert'),
+    alert: addData.alert,
     fileRows: sheet.getByRole('button', {name: /^Transactions in th(is file|ese files)/}),
     importedRows: sheet.getByRole('button', {name: /^Imported transactions/}),
     rowList: {

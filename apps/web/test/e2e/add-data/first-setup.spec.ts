@@ -359,7 +359,7 @@ test.describe('an open setup', () => {
 
       await errorReply(page, COMPUTER_LINK, {times: 1});
       await link.click();
-      await expect(root.getByRole('alert')).toHaveText("Couldn't send the link. Try again.");
+      await expect(addDataPage(page).alert).toHaveText("Couldn't send the link. Try again.");
 
       const release = await holdRequests(page, COMPUTER_LINK);
       try {
@@ -457,15 +457,14 @@ test.describe('an open setup', () => {
       freshAccount: _account,
     }) => {
       await page.goto('/add-data?step=file&bank=bunq');
-      const {root} = addDataPage(page);
-      const said = root.getByRole('alert').filter({hasText: /./});
+      const {alert} = addDataPage(page);
       await errorReply(page, COMPUTER_LINK, {times: 1});
       await linkButton(page).click();
-      await expect(said).toHaveText("Couldn't send the link. Try again.");
+      await expect(alert).toHaveText("Couldn't send the link. Try again.");
       await statementImport(page).fileInput.setInputFiles([
         statementFile('statement.pdf', 'Example text'),
       ]);
-      await expect(said).toContainText("Can't read this file");
+      await expect(alert).toContainText("Can't read this file");
       await expect(linkButton(page)).toBeEnabled();
     });
   });

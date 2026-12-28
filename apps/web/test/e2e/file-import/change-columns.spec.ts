@@ -59,7 +59,7 @@ const mappingIn = (request: Request) =>
   JSON.parse(sentForm(request).fields.mapping) as CorrectBankImportLayoutProposalRequest;
 
 function columnChanges(page: Page) {
-  const {root} = addDataPage(page);
+  const {root, alert} = addDataPage(page);
   const named = (label: string) => page.getByRole('button', {name: new RegExp(`^${label}, `)});
   const row = (label: string) => root.getByRole('listitem').filter({has: named(label)});
   const choice = (label: string) => row(label).getByRole('button');
@@ -72,7 +72,7 @@ function columnChanges(page: Page) {
     choice,
     word: (direction: 'out' | 'in') =>
       root.getByRole('textbox', {name: `Word in the file for money ${direction}`}),
-    problem: root.getByRole('alert'),
+    problem: alert,
     warning: root.getByRole('status').filter({hasText: /./}),
     show: root.getByRole('button', {name: 'Show transactions'}),
     async choose(label: string, option: string) {
@@ -352,7 +352,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     });
     await changes.choose('Valuta', 'Value date');
     await changes.show.click();
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(alert.getByText('This preview has expired')).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Work out the columns'})).toBeVisible();
     await expect(alert).toContainText('export.csv');

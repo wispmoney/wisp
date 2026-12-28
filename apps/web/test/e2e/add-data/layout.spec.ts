@@ -325,7 +325,7 @@ test.describe('Add data', () => {
       await page.goto('/accounts');
       await expectTheme(page, theme);
       const root = await openImport(page);
-      const {heading, goesOn, back} = addDataPage(page);
+      const {alert, heading, goesOn, back} = addDataPage(page);
       const choose = () =>
         root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
       await choose();
@@ -333,7 +333,7 @@ test.describe('Add data', () => {
       await expect(root.getByRole('button', {name: 'Not right'})).toBeVisible();
       await expectWhole(page);
       await root.getByRole('button', {name: 'Not right'}).click();
-      await expect(root.getByRole('alert')).toContainText('Nothing was imported');
+      await expect(alert).toContainText('Nothing was imported');
       await expectWhole(page);
 
       await choose();
