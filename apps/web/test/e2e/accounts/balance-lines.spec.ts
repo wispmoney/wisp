@@ -201,7 +201,7 @@ test('a failed read of the line says so in its place while the total and the acc
 }) => {
   const {accounts, total, headline, chart, range} = await totalBalanceLine(page, bankData, 390);
   const trend = `${API_URL}/bank-transactions/balance-trend?**`;
-  await errorReply(page, trend);
+  await errorReply(page, trend, {status: 404});
   await page.goto('/accounts');
   await expect(total.getByRole('alert')).toContainText(FAILED);
   await expect(headline).toHaveText('€12,110.00');
@@ -390,6 +390,7 @@ for (const width of [390, 1440])
     ] as const) {
       await page.goto(address);
       await accounts.balanceRange(part).getByRole('tab', {name: '3 months'}).click();
+      await expect(accounts.balanceLine(part)).toHaveAccessibleName(/ at the end of each day$/);
       await animationsSettled(accounts.balanceLine(part));
       const box = await boxOf(accounts.balanceLine(part));
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
