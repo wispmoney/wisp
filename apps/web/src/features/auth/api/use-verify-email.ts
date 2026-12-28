@@ -3,8 +3,8 @@ import {useNavigate, useRouter} from '@tanstack/react-router';
 import type {Account, EmailVerifyRequest} from '@wisp/contracts';
 import {useCallback, useEffect, useEffectEvent, useState} from 'react';
 
-import {pageHeading} from '@/components/shared/page-status';
-import {CURRENT_ACCOUNT_KEY, useCurrentAccount} from '@/hooks/use-current-account';
+import {focusPageHeading} from '@/components/shared/page-status';
+import {CURRENT_ACCOUNT_KEY, isInSetup, useCurrentAccount} from '@/hooks/use-current-account';
 import {signIn} from '@/query-client';
 import {type HttpError, api} from '@/utils/api';
 
@@ -21,7 +21,7 @@ const ASK_AGAIN_MS = 1000;
 const ANSWER_WAIT_MS = {answer: 1000, result: 10_000};
 
 export const firstPageOf = (account: Account | null | undefined) =>
-  account?.setupDoneAt === null ? '/add-data' : '/';
+  isInSetup(account) ? '/add-data' : '/';
 
 export const useContinueVerified = () => {
   const queryClient = useQueryClient();
@@ -35,7 +35,7 @@ export const useContinueVerified = () => {
     await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
     const account = queryClient.getQueryData<Account>(CURRENT_ACCOUNT_KEY);
     await navigate({to: firstPageOf(account), replace: true});
-    requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
+    focusPageHeading();
   }, [navigate, queryClient, router]);
 };
 

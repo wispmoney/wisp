@@ -12,10 +12,13 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
-import {errorReply} from '../../utils/api-mocks';
+import {errorReply, holdRequests, loseConnection} from '../../utils/api-mocks';
 import {CONNECTING_BANK, mockConnect} from '../../utils/bank-connections';
+import {nextFrames} from '../../utils/bank-refresh';
 import {EmailUtils} from '../../utils/email-utils';
+import {boxOf, setTextSize} from '../../utils/layout';
 import {camt053, statementFile} from '../../utils/statement-files';
+import {countAfterToasts} from '../../utils/toasts';
 
 const READ_ONLY = "Wisp can only read your accounts. It can't move money.";
 
@@ -51,7 +54,22 @@ test('a new owner signs up, confirms, imports a first statement and ends on a fi
   ]);
   await expect(files.checkHeading).toBeVisible();
   await expect(root.getByText('Step 3 of 3', {exact: true})).toBeVisible();
-  await files.confirm();
+  const release = await holdRequests(page, `${API_URL}/bank-connections`);
+  try {
+    const setupEnded = page.waitForResponse(
+      async (response) =>
+        response.url() === `${API_URL}/accounts/me` &&
+        response.request().method() === 'GET' &&
+        ((await response.json()) as Account).setupDoneAt !== null,
+    );
+    await files.confirm();
+    await setupEnded;
+    await nextFrames(page);
+    await expect(addDataPage(page).heading('Building your Home')).toBeVisible();
+    await expect(root.getByText('Step 3 of 3', {exact: true})).toBeVisible();
+  } finally {
+    release();
+  }
   await files.done.click();
 
   await home(page).arrived();
@@ -96,6 +114,15 @@ test.describe('an open setup', () => {
       await expect(there.setup).toBeVisible();
       const goesOn = there.root.getByRole('button', {name: /^Continue: add your Rabobank file/});
       await expect(goesOn).toContainText('See how to get it from Rabobank');
+      const imports = await holdRequests(phone, `${API_URL}/bank-imports`);
+      try {
+        await phone.goto('/add-data');
+        await expect(goesOn).toBeVisible();
+        await expect(there.importStatements).toHaveCount(0);
+      } finally {
+        imports();
+      }
+      await expect(there.importStatements).toBeVisible();
       await goesOn.click();
       await expect(there.heading('Get your file from Rabobank')).toBeVisible();
       await there.close.click();
@@ -114,9 +141,44 @@ test.describe('an open setup', () => {
     await page.goto('/add-data');
     const reminder = page.getByRole('button', {name: 'Remind me in 3 days'});
     const undo = page.getByRole('button', {name: 'Undo', exact: true});
-    await addDataPage(page).skip.click();
+    const {skip, setup, start} = addDataPage(page);
+    const failed = page.getByText("Couldn't save your choice. Try again.");
+    await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
+    await skip.click();
+    await home(page).arrived();
+    await expect(failed).toBeVisible();
+    expect(await countAfterToasts(page, failed)).toBe(1);
+    await expect(reminder).toHaveCount(0);
+
+    await page.goto('/add-data');
+    await loseConnection(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
+    await skip.click();
+    await home(page).arrived();
+    await expect(
+      page.getByText("Can't reach Wisp, so your change wasn't confirmed."),
+    ).toBeVisible();
+    await expect(failed).toHaveCount(0);
+
+    await page.goto('/add-data');
+    const saved = await holdRequests(page, `${API_URL}/accounts/me`, {method: 'PATCH'});
+    try {
+      await skip.press('Enter');
+      await expect.poll(() => saved.held.length).toBe(1);
+      await expect(setup).toBeVisible();
+      await expect(start).toHaveCount(0);
+    } finally {
+      saved();
+    }
     await home(page).arrived();
     await expect(home(page).emptyStateTitle).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Home', level: 1})).toBeFocused();
+
+    await page.setViewportSize({width: 390, height: 844});
+    await setTextSize(page, '150%');
+    const list = page.getByRole('region', {name: 'What fills in here'});
+    const {x, width} = await boxOf(reminder);
+    expect(x + width / 2).toBeCloseTo(195, 0);
+    const {y: listAt} = await boxOf(list);
 
     await errorReply(page, `${API_URL}/accounts/me/add-data-reminder`, {times: 1});
     await reminder.click();
@@ -124,10 +186,12 @@ test.describe('an open setup', () => {
 
     await reminder.click();
     const day = format(addDays(new Date(), 3), 'd MMMM');
-    await expect(page.getByText(`You get one email on ${day}.`)).toBeVisible();
+    const asked = page.getByRole('status').filter({hasText: `You get one email on ${day}.`});
+    await expect(asked).toBeVisible();
     await expect(reminder).toHaveCount(0);
+    expect((await boxOf(list)).y).toBeCloseTo(listAt, 0);
     await page.reload();
-    await expect(page.getByText(`You get one email on ${day}.`)).toBeVisible();
+    await expect(asked).toBeVisible();
 
     await undo.click();
     await expect(reminder).toBeVisible();
@@ -145,7 +209,7 @@ test.describe('an open setup', () => {
     let result = 'cancelled';
     await mockConnect(page, baseURL, () => result, bankData);
     await page.goto('/add-data');
-    const {root, connect, close, heading, setup, start} = addDataPage(page);
+    const {root, connect, close, heading, start} = addDataPage(page);
     const chooseBank = async () => {
       await connect.click();
       await root.getByRole('option', {name: CONNECTING_BANK.name}).click();
@@ -153,11 +217,9 @@ test.describe('an open setup', () => {
     };
     await chooseBank();
     await expect(heading(`You didn't finish at ${CONNECTING_BANK.name}`)).toBeVisible();
-    await page.goto('/add-data');
-    await expect(setup).toBeVisible();
 
     result = 'connected';
-    await chooseBank();
+    await root.getByRole('button', {name: 'Try again'}).click();
     await expect(heading(`${CONNECTING_BANK.name} connected`)).toBeVisible();
     await root.getByRole('button', {name: 'Go to Home'}).or(close).first().click();
     await home(page).arrived();

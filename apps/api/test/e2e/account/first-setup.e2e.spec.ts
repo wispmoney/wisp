@@ -4,10 +4,9 @@ import {OTHER_BANK_ID} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import TestAgent from 'supertest/lib/agent';
 
-import {
-	ADD_DATA_REMINDER_QUEUE,
-	SEND_ADD_DATA_REMINDER_JOB,
-} from '@modules/add-data-reminder/add-data-reminder-queue.constants';
+import {EMAIL_QUEUE} from '@core/queue/queue.constants';
+import {AccountService} from '@modules/account/account.service';
+import {ADD_DATA_REMINDER_QUEUE} from '@modules/add-data-reminder/add-data-reminder-queue.constants';
 import type {AddDataReminderJob} from '@modules/add-data-reminder/add-data-reminder.service';
 
 import {EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
@@ -22,8 +21,8 @@ import {
 } from '../../utils/bank-provider';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {importFile} from '../../utils/import-utils';
-import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
+import {waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 
@@ -50,8 +49,21 @@ async function askForReminder(agent: TestAgent): Promise<AddDataReminderJob> {
 	return {accountId: id, at: addDataReminderAt!};
 }
 
+async function plannedReminders(accountId: string) {
+	const queue = getApp().get<Queue<AddDataReminderJob>>(getQueueToken(ADD_DATA_REMINDER_QUEUE));
+	return (await queue.getDelayed()).filter(({data}) => data.accountId === accountId);
+}
+
 async function remindersAfter(job: AddDataReminderJob, email: string) {
-	await runJob({queue: ADD_DATA_REMINDER_QUEUE, job: SEND_ADD_DATA_REMINDER_JOB, data: job});
+	const reminder = (await plannedReminders(job.accountId)).find(({data}) => data.at === job.at);
+	if (reminder) {
+		await reminder.promote();
+		const state = await waitFor(
+			() => reminder.getState(),
+			(current) => ['unknown', 'completed', 'failed'].includes(current),
+		);
+		expect(state).not.toBe('failed');
+	}
 	return (await EmailUtils.findEmailsByRecipient(email, MAILPIT_API_URL)).filter(({Subject}) =>
 		Subject.startsWith('Your reminder'),
 	);
@@ -76,6 +88,18 @@ describe('First setup', () => {
 			setupDoneAt: skipped.setupDoneAt,
 			statementBankId: OTHER_BANK_ID,
 		});
+	});
+
+	it('keeps the time it first ended when two devices end it at once', async () => {
+		const {agent, id} = await createOwner();
+		await agent.patch('/accounts/me').send({setupDone: true}).expect(200);
+		const {setupDoneAt} = await readAccount(agent);
+
+		await getApp()
+			.get(AccountService)
+			.updateSettings(id, {setupDoneAt: new Date(Date.now() + THREE_DAYS_MS)});
+
+		expect(await readAccount(agent)).toMatchObject({setupDoneAt});
 	});
 
 	it('refuses a bank that is not in the list, changing nothing', async () => {
@@ -137,11 +161,10 @@ describe('Reminder to add data', () => {
 		expect(Date.parse(job.at)).toBeGreaterThanOrEqual(before + THREE_DAYS_MS);
 		expect(Date.parse(job.at)).toBeLessThanOrEqual(Date.now() + THREE_DAYS_MS);
 		expect(await askForReminder(agent)).toEqual(job);
-		const waiting = await getApp().get<Queue>(getQueueToken(ADD_DATA_REMINDER_QUEUE)).getDelayed();
-		expect(waiting.filter(({data}) => data.accountId === job.accountId).map(({data}) => data)).toEqual([job]);
+		expect((await plannedReminders(job.accountId)).map(({data}) => data)).toEqual([job]);
 
-		expect(await remindersAfter(job, credentials.email)).toHaveLength(1);
 		const [reminder] = await remindersAfter(job, credentials.email);
+		expect(await askForReminder(agent)).toEqual(job);
 		expect(await remindersAfter(job, credentials.email)).toHaveLength(1);
 		const email = await EmailUtils.findEmailByRecipient(credentials.email, MAILPIT_API_URL, reminder.Subject);
 		expect(email!.Subject).toBe('Your reminder to add your Rabobank transactions');
@@ -168,6 +191,27 @@ describe('Reminder to add data', () => {
 
 		expect(await readAccount(agent)).toMatchObject({addDataReminderAt: null});
 		expect(await remindersAfter(job, credentials.email)).toEqual([]);
+	});
+
+	it('goes out for an account whose only import was removed again', async () => {
+		const {agent, credentials} = await createOwner();
+		const {id} = (await importStatement(agent)).body;
+		await agent.delete(`/bank-imports/${id}`).expect(204);
+
+		expect(await remindersAfter(await askForReminder(agent), credentials.email)).toHaveLength(1);
+	});
+
+	it('is sent by the job that checks it, without waiting for other emails', async () => {
+		const {agent, credentials} = await createOwner();
+		const job = await askForReminder(agent);
+		const emails = getApp().get<Queue>(getQueueToken(EMAIL_QUEUE));
+
+		await emails.pause();
+		try {
+			expect(await remindersAfter(job, credentials.email)).toHaveLength(1);
+		} finally {
+			await emails.resume();
+		}
 	});
 
 	it('sends nothing to an account that already had data when it asked', async () => {

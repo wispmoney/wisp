@@ -21,7 +21,7 @@ import {accountName, accountNames} from '@/features/banking/utils/bank-account-n
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
 import {useAwaitedRead} from '@/hooks/use-awaited-read';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {isInSetup, useCurrentAccount} from '@/hooks/use-current-account';
 import {useSaveSetup} from '@/hooks/use-first-setup';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {
@@ -328,7 +328,6 @@ export function useFileImport(place: ImportPlace) {
   const [bankId, setBankIdState] = useState<PickedBankId>(null);
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const isInSetup = currentAccount?.setupDoneAt === null;
   const [chosenCountry, setPickerCountry] = useState<string | null>(null);
   const pickerCountry = chosenCountry ?? likelyPickerCountry(currentAccount?.timeZone);
   const setBankId = useCallback((next: PickedBankId) => {
@@ -526,7 +525,7 @@ export function useFileImport(place: ImportPlace) {
         kind: 'importing',
         files,
         found: {...found, names, failure: undefined},
-        fillsHome: isInSetup || (connected !== undefined && hasNoData(connected)),
+        fillsHome: isInSetup(currentAccount) || (connected !== undefined && hasNoData(connected)),
       };
       advance(importing);
       try {
@@ -567,7 +566,7 @@ export function useFileImport(place: ImportPlace) {
       advance,
       announceFailure,
       importFiles,
-      isInSetup,
+      currentAccount,
       mapper,
       nameAccounts,
       putCurrent,
@@ -732,7 +731,7 @@ export function useFileImport(place: ImportPlace) {
     setStep({kind: 'choose', files: [], failure: refuseHere('folder_unread')});
   }, [setStep]);
 
-  const saveSetup = useSaveSetup();
+  const {mutate: saveSetup} = useSaveSetup();
   const pickBank = useCallback(
     (id: string) => {
       saveSetup({statementBankId: id});

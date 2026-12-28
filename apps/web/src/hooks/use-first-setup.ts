@@ -1,8 +1,10 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {Account, AccountUpdateRequest} from '@wisp/contracts';
+import {createContext, use} from 'react';
 
+import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {api} from '@/utils/api';
+import {api, isReportedElsewhere, reportedAsOfflineOrRateLimit} from '@/utils/api';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 type SetupChange = Pick<AccountUpdateRequest, 'setupDone' | 'statementBankId'>;
@@ -12,25 +14,18 @@ export function useSaveSetup() {
   const writes = useWritesTo<Account>([{queryKey: CURRENT_ACCOUNT_KEY}], {
     stores: (account) => queryClient.setQueryData(CURRENT_ACCOUNT_KEY, account),
   });
-  const {mutate} = useMutation({
+  return useMutation({
     ...writes,
     scope: {id: 'first-setup'},
     mutationFn: (change: SetupChange) =>
-      api.patch<Account>('/accounts/me', change, {quiet: true, failsInPlace: true}),
-    onMutate: async (change) => {
-      const before = await writes.onMutate();
-      const {setupDone, ...bank} = change;
-      queryClient.setQueryData<Account>(
-        CURRENT_ACCOUNT_KEY,
-        (account) =>
-          account && {
-            ...account,
-            ...bank,
-            setupDoneAt: account.setupDoneAt ?? (setupDone ? new Date().toISOString() : null),
-          },
-      );
-      return before;
+      api.patch<Account>('/accounts/me', change, {failsInPlace: true}),
+    onError: (error, sent, before) => {
+      writes.onError(error, sent, before);
+      if (!isReportedElsewhere(error) && !reportedAsOfflineOrRateLimit(error))
+        notice.failure("Couldn't save your choice. Try again.");
     },
   });
-  return mutate;
 }
+
+export const SetupVisit = createContext(false);
+export const useIsSetupVisit = () => use(SetupVisit);

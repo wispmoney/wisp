@@ -14,6 +14,7 @@ export function useAddDataReminder() {
   });
   return useMutation({
     ...writes,
+    meta: {savesChange: true},
     mutationFn: (wanted: boolean) =>
       wanted
         ? api.put<Account>(PATH, undefined, {failsInPlace: true})
