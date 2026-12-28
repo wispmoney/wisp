@@ -113,12 +113,12 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 ## Charts
 
-- A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past an account's last day with data is a faint solid line.
-- Pointing, dragging, arrow keys, Home and End read a chart. The mouse is a hand: a press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts too, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
+- A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
+- Pointing, dragging, arrow keys, Home and End read a chart. The mouse is a hand: a press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
-- Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end; stripes mean missing days.
+- Bars start at zero, in their category's colour. Beside money received spending keeps its own, because a green category would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
-- Lines and round markers keep their thickness and shape at any size.
+- Lines and markers keep their thickness and shape at any size.
 - A payment calendar shows whole weeks in equal boxes from 38 px wide, below 1000 px without amounts. A pressed day narrows only the list.
 
 ## States
@@ -154,4 +154,4 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Enforcement
 
 - Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, components restyled in use and the older colours, type styles and corners. Only `src/components/ui` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out` for a message's place without the dock, `?section=buttons,tabs` for those sections alone). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out` without the dock, `?section=buttons,tabs`). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

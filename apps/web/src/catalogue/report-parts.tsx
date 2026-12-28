@@ -242,8 +242,16 @@ const BARS: {
   beside?: BarsProps['beside'];
   currency?: null;
 }[] = [
-  {state: 'Every state', bars: EVERY_STATE, usual: {label: 'Average month', cents: 103_500}},
-  {state: 'Loading', bars: undefined, usual: {label: 'Average month', cents: null}},
+  {
+    state: 'Every state',
+    bars: EVERY_STATE,
+    usual: {label: 'Average month', cents: 103_500},
+  },
+  {
+    state: 'Loading',
+    bars: undefined,
+    usual: {label: 'Average month', cents: null},
+  },
   {
     state: 'Long names of months',
     bars: named(['25 Dec 2025 – 24 Jan 2026', '25 Jan – 24 Feb', '25 Feb – 24 Mar'], 'month'),
@@ -285,6 +293,12 @@ const BARS: {
     usual: {label: 'Average month', cents: 214_000},
   },
   {
+    state: 'Sixty months in a category, the last one nearly zero',
+    bars: monthBars([...amounts(59, 31_000, 24_000), [400]]),
+    series: [{...OUT, colour: 'var(--color-category-groceries)'}],
+    usual: {label: 'Average month', cents: 31_000},
+  },
+  {
     state: 'Payments, two in one month',
     bars: PAYMENTS,
     series: [{label: 'Paid', tone: 'out'}],
@@ -308,6 +322,24 @@ const BARS: {
       };
     }),
     by: 'year',
+  },
+  {
+    state: 'A long first year with missing days',
+    bars: ['1 – 31 Dec 2019', '2020', '2021', '2022'].map((name, index) => ({
+      key: name,
+      tick: name.slice(-4),
+      name,
+      state: index === 0 ? 'partly-covered' : 'complete',
+      values: [31_000 + index * 42_000],
+      link,
+    })),
+    by: 'year',
+  },
+  {
+    state: 'A nearly empty month with missing days',
+    bars: monthBars([[400], [98_000], [84_000]]).map((bar, index): PeriodBar =>
+      index === 0 && bar.state !== 'no-data' ? {...bar, state: 'partly-covered'} : bar,
+    ),
   },
   {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
   {
