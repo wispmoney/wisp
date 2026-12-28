@@ -1,4 +1,10 @@
-import {useMutation, useMutationState, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   type CreatedPersonalAccessToken,
   INVALID_PASSWORD_CODE,
@@ -16,12 +22,12 @@ import {TOKENS_QUERY_KEY} from './query-keys';
 
 const RESOURCE = '/personal-access-tokens';
 
-export function usePersonalAccessTokens() {
-  return useQuery({
-    queryKey: TOKENS_QUERY_KEY,
-    queryFn: () => api.get<PersonalAccessToken[]>(RESOURCE),
-  });
-}
+const tokensQueryOptions = queryOptions({
+  queryKey: TOKENS_QUERY_KEY,
+  queryFn: () => api.get<PersonalAccessToken[]>(RESOURCE),
+});
+
+export const usePersonalAccessTokens = () => useQuery(tokensQueryOptions);
 
 export function useCreatePersonalAccessToken(onCreated: (token: string) => void) {
   const writes = useWritesTo<void, PersonalAccessTokenCreateRequest>([

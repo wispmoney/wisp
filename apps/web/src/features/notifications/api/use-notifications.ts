@@ -1,4 +1,4 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {
   NotificationPreferencesUpdate,
   NotificationSettings,
@@ -20,10 +20,21 @@ const SETTINGS_KEY = ['notifications'] as const;
 export const DEVICE_KEY = ['notifications', 'device'] as const;
 export const SUBSCRIPTIONS = '/notifications/subscriptions';
 
+const notificationSettingsQueryOptions = queryOptions({
+  queryKey: SETTINGS_KEY,
+  queryFn: () => api.get<NotificationSettings>('/notifications', {quiet: true}),
+});
+
+const deviceSubscriptionQueryOptions = queryOptions({
+  queryKey: DEVICE_KEY,
+  queryFn: async () => (await getDeviceSubscription())?.endpoint ?? null,
+  networkMode: 'always',
+  gcTime: 0,
+});
+
 export function useNotificationSettings({enabled = true, background = false} = {}) {
   return useQuery({
-    queryKey: SETTINGS_KEY,
-    queryFn: () => api.get<NotificationSettings>('/notifications', {quiet: true}),
+    ...notificationSettingsQueryOptions,
     enabled,
     staleTime: background ? Infinity : undefined,
   });
@@ -58,12 +69,7 @@ export function useUpdateNotificationPreferences({savesChange = true} = {}) {
 }
 
 export function useDeviceSubscription() {
-  return useQuery({
-    queryKey: DEVICE_KEY,
-    queryFn: async () => (await getDeviceSubscription())?.endpoint ?? null,
-    networkMode: 'always',
-    gcTime: 0,
-  });
+  return useQuery(deviceSubscriptionQueryOptions);
 }
 
 export function useAllowNotifications() {
