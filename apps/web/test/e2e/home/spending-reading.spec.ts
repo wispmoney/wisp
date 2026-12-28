@@ -9,18 +9,29 @@ import {
   shortHistoryHome,
 } from '../../data/home-bank-data.data';
 import {withRows} from '../../data/spending-bank-data.data';
-import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
+import {
+  accountsPage,
+  expect,
+  home,
+  sidebar,
+  test,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   atLargeText,
   atUsualText,
   boxOf,
   expectLoaded,
+  expectPressableAcross44px,
   layoutShifts,
+  unevenWords,
   visibleText,
   wordsUnder,
 } from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {spent} from '../../utils/trends';
 
 const spentSummary = (page: Page) => transactionList(page).summary;
 const listed = (page: Page, name: string) => transactionRow(page, name).root;
@@ -380,10 +391,29 @@ test('several accounts that joined later get one line on Home and in a category,
   }
 });
 
+for (const width of [360, 1480])
+  test(`at ${width}px the comparison with its links stands level and in one size on Home, Trends and Accounts`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    for (const bank of severalJoined()) await bankData(bank);
+    for (const [path, line] of [
+      ['/', home(page).delta],
+      ['/trends', spent(page).delta],
+      ['/accounts', accountsPage(page).balanceNote(accountsPage(page).total)],
+    ] as const) {
+      await page.goto(path);
+      await expect(line).toContainText(/ (than|as|with) /);
+      await expectLoaded(page);
+      expect(await unevenWords(line), path).toEqual([]);
+    }
+  });
+
 test.describe('on a touch phone 320 px wide', () => {
   test.use({viewport: {width: 320, height: 800}, hasTouch: true, isMobile: true});
 
-  test('the line on several accounts that joined later takes presses across 44 px without reaching the words above it', async ({
+  test('the line on several accounts that joined later takes presses across 44 px without reaching the words or the choice above it', async ({
     page,
     bankData,
   }) => {
@@ -394,6 +424,17 @@ test.describe('on a touch phone 320 px wide', () => {
       await expect(line).toBeVisible();
       await expectLoaded(page);
       expect(await wordsUnder(line, {within: 42}), path).toEqual([]);
+    }
+    for (const width of [320, 390]) {
+      await page.setViewportSize({width, height: 800});
+      await page.goto('/trends');
+      const {delta} = spent(page);
+      await expect(line).toBeVisible();
+      await expectLoaded(page);
+      await expectPressableAcross44px(delta);
+      const choice = await boxOf(delta.getByRole('button', {name: /^Compared with /}));
+      await page.touchscreen.tap(choice.x + choice.width / 2, choice.y + choice.height / 2 + 18);
+      await expect(page.getByRole('dialog', {name: 'Compare with'})).toBeVisible();
     }
   });
 });

@@ -1,7 +1,11 @@
 import type {Page} from '@playwright/test';
 
 import {HOME_NOW} from '../../data/home-bank-data.data';
-import {periodListsBankData, tagSpendingBankData} from '../../data/spending-bank-data.data';
+import {
+  periodListsBankData,
+  shopsBankData,
+  tagSpendingBankData,
+} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
@@ -186,6 +190,50 @@ for (const {width, height} of [
     }
   });
 }
+
+for (const {step, month, merchants} of [
+  {step: 'Previous month', month: 'September 2026', merchants: 2},
+  {step: 'Next month', month: 'November 2026', merchants: 0},
+])
+  test(`deep in a long list on a phone, the page stays while ${month} with ${merchants} merchants loads, then shows its tabs and ends where its content does`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 700});
+    await openTrends(page, bankData, shopsBankData(), '/trends?period=2026-10-01&by=merchant');
+    const listed = byMerchant(page).getByRole('listitem');
+    await expect(listed).not.toHaveCount(0);
+    await expectLoaded(page);
+    await wheelPage(spent(page).label, 2000);
+    const scroller = pageScroller(page);
+    const scrolled = () => scroller.evaluate(({scrollTop}) => scrollTop);
+    const length = () => scroller.evaluate(({scrollHeight}) => scrollHeight);
+    const deep = await scrolled();
+    expect(deep).toBeGreaterThan(1500);
+
+    const release = await holdRequests(page, '**/merchants/ranking?**');
+    const button = await boxOf(page.getByRole('button', {name: step}));
+    try {
+      await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+      await expect(page.getByText('Loading spending by merchant')).toBeAttached();
+      expect(await scrolled()).toBe(deep);
+    } finally {
+      release();
+    }
+    await expect(listed).toHaveCount(merchants);
+    await expectLoaded(page);
+    await nextFrames(page);
+    const tabs = page.getByRole('tablist', {name: 'Group by'});
+    const header = await boxOf(page.locator('[data-opener-part="header"]'));
+    await expect(tabs).toBeInViewport({ratio: 1});
+    expect((await boxOf(tabs)).y).toBeGreaterThanOrEqual(header.y + header.height);
+    const kept = await length();
+    await page.reload();
+    await expect(listed).toHaveCount(merchants);
+    await expect(tabs).toBeVisible();
+    await expectLoaded(page);
+    expect(kept).toBe(await length());
+  });
 
 test('a grouping that failed turns grey while it is read again, without its old message', async ({
   page,

@@ -541,7 +541,11 @@ export const unevenWords = (line: Locator) =>
     const nodes: Text[] = [];
     while (texts.nextNode())
       if (texts.currentNode.textContent?.trim()) nodes.push(texts.currentNode as Text);
+    const range = document.createRange();
     const pieces = nodes.map((node) => {
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()];
+      const [first, last] = [rects[0], rects[rects.length - 1]];
       const mark = document.createElement('i');
       mark.style.cssText = 'display:inline-block;width:0;height:0';
       node.before(mark);
@@ -550,16 +554,19 @@ export const unevenWords = (line: Locator) =>
       return {
         words: node.data.trim(),
         size: parseFloat(getComputedStyle(node.parentElement!).fontSize),
+        left: first.left,
+        right: last.right,
         baseline,
+        lastBaseline: baseline + last.bottom - first.bottom,
       };
     });
-    const [first] = pieces;
     return pieces
-      .filter(({size, baseline}) =>
-        [size - first.size, ...pieces.map((other) => other.baseline - baseline)].some(
-          (off, at) => Math.abs(off) > 0.6 && (at === 0 || Math.abs(off) < first.size),
-        ),
-      )
+      .filter(({size, left, baseline}, at) => {
+        const before = pieces[Math.max(0, at - 1)];
+        const startsLine = at === 0 || left < before.right - 1;
+        const isOff = !startsLine && Math.abs(baseline - before.lastBaseline) > 0.6;
+        return isOff || Math.abs(size - pieces[0].size) > 0.6;
+      })
       .map(({words, size, baseline}) => `${words}: ${size}px at ${Math.round(baseline * 10) / 10}`);
   });
 

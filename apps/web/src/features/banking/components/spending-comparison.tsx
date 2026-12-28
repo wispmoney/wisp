@@ -177,7 +177,12 @@ export function Comparison({
   const isUnsettled =
     uncompared === 'waiting' || uncompared === 'failed' || uncompared === 'only-the-total';
   const joined = !isUnsettled && newAccounts.length > 0 && (
-    <span className='basis-full'>
+    <span
+      className={cn(
+        'basis-full',
+        choice && newAccounts.length > 1 && 'pointer-coarse:mt-press-gap',
+      )}
+    >
       <NewAccounts accounts={newAccounts} names={names} />
     </span>
   );
