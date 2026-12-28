@@ -46,44 +46,51 @@ const drawers: {
   path: string;
   trigger: (page: Page) => Locator;
   dialog: string;
-  onPaper?: boolean;
+  closeButtons: number;
+  sitsOn?: typeof expectOnPaper;
 }[] = [
   {
     name: 'Delete account',
     path: '/settings/data',
     trigger: (page) => accountDeletion(page).open,
     dialog: 'Delete account',
+    closeButtons: 1,
   },
   {
     name: 'Export all data',
     path: '/settings/data',
     trigger: (page) => page.getByRole('button', {name: 'Export all data'}),
     dialog: 'Export all data',
+    closeButtons: 1,
   },
   {
     name: 'Revoke token',
     path: '/settings/integrations',
     trigger: (page) => page.getByRole('button', {name: `Revoke ${TOKEN}`}),
     dialog: `Revoke ${TOKEN}?`,
+    closeButtons: 0,
+    sitsOn: expectOnCard,
   },
   {
     name: 'Log out other devices',
     path: '/settings/security',
     trigger: (page) => securitySettings(page).logOutOthers,
     dialog: 'Log out other devices',
-    onPaper: true,
+    closeButtons: 0,
   },
   {
     name: 'Log out this device',
     path: '/settings/security',
     trigger: (page) => securitySettings(page).thisDevice.getByRole('button', {name: /^Log out /}),
     dialog: 'Log out this device?',
+    closeButtons: 0,
   },
   {
     name: 'Log out another device',
     path: '/settings/security',
     trigger: (page) => securitySettings(page).otherDevices.getByRole('button', {name: /^Log out /}),
     dialog: `Log out ${OTHER_DEVICE}?`,
+    closeButtons: 0,
   },
 ];
 
@@ -128,9 +135,11 @@ for (const drawer of drawers) {
       const dialog = confirmation(page, drawer.dialog);
       await expect(dialog).toBeVisible();
       expect(await readPlacement()).toEqual(before);
-      await expect(dialog.getByRole('button', {name: 'Close', exact: true})).toHaveCount(0);
+      await expect(dialog.getByRole('button', {name: 'Close', exact: true})).toHaveCount(
+        drawer.closeButtons,
+      );
       await animationsSettled(dialog);
-      await (drawer.onPaper ? expectOnPaper : expectOnCard)(dialog);
+      await (drawer.sitsOn ?? expectOnPaper)(dialog);
 
       await dismiss(dialog);
       expect(await readPlacement()).toEqual(before);
@@ -340,6 +349,8 @@ test('an export that fails to start after Settings was left says so in a toast',
     await dialog.getByLabel('Current password').fill(freshAccount.password);
     await dialog.getByRole('button', {name: 'Export', exact: true}).click();
     await expect(dialog.getByRole('button', {name: 'Starting export…'})).toBeDisabled();
+    await page.goBack();
+    await expect(dialog).toBeHidden();
     await page.goBack();
     await page.goBack();
     await expect(settingsDialog(page).root).toHaveCount(0);

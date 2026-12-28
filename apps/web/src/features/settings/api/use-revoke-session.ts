@@ -1,4 +1,4 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useMutationState, useQueryClient} from '@tanstack/react-query';
 import {AUTH_ERROR_COPY, type Session} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
@@ -7,6 +7,7 @@ import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {SESSIONS_QUERY_KEY} from './query-keys';
 
+const LOG_OUT_DEVICE_KEY = ['sessions', 'log-out'];
 const alreadyGone = (error: unknown) => errorCode(error, ['session_not_found']);
 
 export const useRevokeSession = () => {
@@ -21,11 +22,16 @@ export const useRevokeSession = () => {
     },
   });
 
-  const {mutateAsync, isPending} = useMutation({
+  const running = useMutationState({
+    filters: {mutationKey: LOG_OUT_DEVICE_KEY, status: 'pending'},
+    select: ({state}) => (state.variables as Pick<Session, 'id'>).id,
+  });
+  const {mutateAsync} = useMutation({
     ...writes,
+    mutationKey: LOG_OUT_DEVICE_KEY,
     meta: {savesChange: true},
     mutationFn: async ({id}: Pick<Session, 'id'>) => {
-      await api.delete(`/auth/sessions/${id}`);
+      await api.delete(`/auth/sessions/${id}`, undefined, {failsInPlace: true});
     },
     onError: async (error, sent, before) => {
       const refusal = alreadyGone(error);
@@ -46,5 +52,5 @@ export const useRevokeSession = () => {
     }
   };
 
-  return {revokeSession, isPending};
+  return {revokeSession, isLoggingOut: (id: Session['id']) => running.includes(id)};
 };

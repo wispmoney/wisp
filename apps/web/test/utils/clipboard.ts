@@ -18,3 +18,8 @@ export async function recordCopies(page: Page) {
   });
   return () => page.evaluate(() => (window as unknown as {__copies: string[]}).__copies);
 }
+
+export const refuseCopies = (page: Page) =>
+  page.addInitScript(() => {
+    Clipboard.prototype.writeText = () => Promise.reject(new DOMException('', 'NotAllowedError'));
+  });

@@ -12,6 +12,7 @@ import {
   APP_ORIGIN_HEADERS,
   expect,
   profileSettings,
+  securitySettings,
   settingsDialog,
   test,
 } from '../../fixtures';
@@ -63,7 +64,7 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   freshAccount,
 }) => {
   await page.goto('/settings/security');
-  await button(page, 'Turn on two-factor authentication').click();
+  await securitySettings(page).twoFactor.click();
   const form = settingsDialog(page).form('Two-factor setup');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
@@ -72,14 +73,16 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await sendAndLose(page, form, 'Turn on', `${API_URL}/auth/two-factor/enable`, 'POST');
 
   const isOn = `${AUTH_ERROR_MESSAGES.two_factor_already_on} Without backup codes, turn it off, then on again.`;
-  await button(form, 'Turn on').click();
+  await button(form, 'Try again').click();
   await expect(reason(form)).toHaveText(isOn);
-  await page.keyboard.press('Escape');
+  await button(form, 'Cancel').click();
+  await expect(form).toBeHidden();
+  await page.goForward();
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
   await expect(reason(form)).toHaveText(isOn);
   await button(form, 'Cancel').click();
-  await expect(button(page, 'Turn off two-factor authentication')).toBeVisible();
+  await expect(securitySettings(page).twoFactor).toHaveAccessibleName('Two-factor On');
 });
 
 test('a name whose answer got lost shows, and the old name can be saved again', async ({
@@ -135,9 +138,9 @@ test('a new password whose answer got lost takes the other devices off the list'
 }) => {
   await logInOnOtherDevice(playwright, freshAccount);
   await page.goto('/settings/security');
-  const otherDevice = page.getByText(OTHER_DEVICE, {exact: true});
-  await expect(otherDevice).toBeVisible();
-  await button(page, 'Change password').click();
+  const otherDevice = securitySettings(page).otherDevices.filter({hasText: OTHER_DEVICE});
+  await expect(otherDevice).toHaveCount(1);
+  await securitySettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await form.getByLabel('New password', {exact: true}).fill('another-example-password');
@@ -174,7 +177,7 @@ test('a new password whose answer got lost leaves no ended token in a list first
   });
   try {
     await page.goto('/settings/security');
-    await button(page, 'Change password').click();
+    await securitySettings(page).changePassword.click();
     const settings = settingsDialog(page);
     const form = settings.form('Change password');
     await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);

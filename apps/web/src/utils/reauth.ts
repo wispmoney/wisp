@@ -31,15 +31,3 @@ export const refuseField = <T extends FieldValues>(
   field: Path<T>,
   message: string,
 ) => form.setError(field, {type: REFUSED, message});
-
-export function showReauthFailure<T extends FieldValues>(
-  form: {setError: UseFormSetError<T>},
-  error: unknown,
-  {passwordField = 'password' as Path<T>}: {passwordField?: Path<T>} = {},
-): boolean {
-  const failure = reauthFailure(error);
-  if (!failure) return false;
-  const field = failure.field === 'twoFactorCode' ? ('twoFactorCode' as Path<T>) : passwordField;
-  refuseField(form, field, failure.message);
-  return true;
-}

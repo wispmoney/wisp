@@ -39,7 +39,7 @@ export function WaitingEmailRow({
       <PropertyControl
         label={email}
         detail={
-          <FailingLine failure={inPlace}>
+          <FailingLine failure={online ? inPlace : {...inPlace, text: undefined}}>
             <HoldRoom as='text' room={[waits, OFFLINE]}>
               {online ? waits : OFFLINE}
             </HoldRoom>

@@ -91,7 +91,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 - Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Never add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
-- A long list asks for more rows before its end shows, where a failed page offers another try. One loaded whole uses `LoadedListEnd` with `useGrownList`. A failed first page shows the list's error state. Older lists: `LoadMore`.
+- A long list asks for more rows before its end, where a failed page can be retried. One loaded whole uses `LoadedListEnd` with `useGrownList`; opened lists too. A failed first page shows the error state. Older lists: `LoadMore`.
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.
 - Optional columns keep their grid track, so the next column's x never changes.
 - Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`); its heading and rows pad 16px (`px-4`).
@@ -110,16 +110,16 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Settings
 
-- Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections are registered in `src/features/settings/sections.ts`; link to them with a plain `<Link>`.
+- Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections are registered in `src/features/settings/sections.ts`; link with a plain `<Link>`.
 - On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
-- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back to it. `SettingsFormActions` keeps the failure's room.
-- A yes/no confirmation opens over Settings; Escape and Cancel close only it (`src/features/settings/components/session/confirm-action-dialog.tsx`).
-- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, which blocks every way out. The secret lives only in the form's state, never in a query or mutation cache. Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
-- A managed list comes before its setup steps. The create action sits in the list's heading line, also when empty. Row buttons name their item (`Revoke <name>`).
-- A long list's heading and its action stay in view, except in a short window (`src/components/shared/scrolling-group.tsx`). A loading list keeps the row count it last had on this device (`src/components/shared/list-bones.tsx`).
-- The AI tool logos are Simple Icons (CC0), in `src/assets/icons/ai-tools/`.
+- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back to it. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room.
+- A yes/no confirmation is a core `Dialog`; closed while running, it reports a failure as a message (`src/features/settings/components/session/log-out-dialog.tsx`).
+- A form that shows something once (backup codes, a new token) calls `hold` while its request runs, blocking every way out. The secret lives only in the form's state (requests: "Query caches"). Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
+- A managed list comes before its setup steps. Create sits in the list's heading line. Row buttons name their item (`Revoke <name>`).
+- A long list's heading stays in view, except in a short window (`PropertyGroup pinned`). A loading list keeps its row count (`useKnownSize`).
+- AI tool logos: Simple Icons (CC0), in `src/assets/icons/ai-tools/`.
 
 ## Copy
 
@@ -150,6 +150,7 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
 - `useCurrentAccount` reads only query fields that change with the account: TanStack Query re-renders per field read, so `isFetching` would push the stale account into the router context while navigating.
 - A read that a write waits for runs in its mutation or `useAwaitedRead`: a query pauses offline, a bare request misses an ended session.
+- A finished request, password included, goes after one second (`src/query-client.ts`).
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData` (as in `src/features/transactions/components/transactions-page.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is a `bankTransactionFilterSchema` field, listed by `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); others miss the request, Clear filters and chips. The Filters count includes the dates and leaves out the search and the order.
 
