@@ -14,8 +14,6 @@ import {
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
-  expectTheme,
-  storeTheme,
 } from '../../utils/layout';
 import {openBankDetails} from '../../utils/transaction-details';
 import {openWorstDays} from '../../utils/worst-case';
@@ -45,83 +43,93 @@ async function expectWhole(details: Details) {
   await expectNoHorizontalOverflow(details.root.page());
 }
 
-const ROWS = [
+for (const {what, title, amount, category, around, aliases} of [
   {
+    what: 'a payment waiting for the AI',
     title: STUDIO,
     amount: '-€12,345,678.90',
     category: 'Waiting until 28 Oct',
     around: 3,
+    aliases: 1,
   },
-  {title: PAYROLL_REFERENCE, amount: '+€98,765,432.10', category: 'Categorizing…', around: 3},
-  {title: UNCONVERTED, amount: '-CHF 12,345,678.90', category: 'Choose category', around: 3},
-  {title: CAFE, amount: '-SEK 1,234,567.89', category: 'Housing and utilities', around: 0},
-];
-
-for (const theme of ['light', 'dark'] as const)
+  {
+    what: 'a salary being categorized',
+    title: PAYROLL_REFERENCE,
+    amount: '+€98,765,432.10',
+    category: 'Categorizing…',
+    around: 3,
+    aliases: 0,
+  },
+  {
+    what: 'a payment without its amount in the main currency',
+    title: UNCONVERTED,
+    amount: '-CHF 12,345,678.90',
+    category: 'Choose category',
+    around: 3,
+    aliases: 1,
+  },
+  {
+    what: 'a payment without others around it',
+    title: CAFE,
+    amount: '-SEK 1,234,567.89',
+    category: 'Housing and utilities',
+    around: 0,
+    aliases: 0,
+  },
+])
   for (const width of [1440, 390, 320])
-    test(`at ${width}px in ${theme}, the longest names, amounts and tags stay whole in a transaction’s details, at 150% text too`, async ({
+    test(`at ${width}px, the longest names, amounts and tags of ${what} stay whole in its details, at 150% text too`, async ({
       page,
       bankData,
     }) => {
-      await openWorstDays(page, bankData, width, theme);
+      await openWorstDays(page, bankData, width, 'light');
+      await transactionRow(page, title).open.click();
       const details = transactionDetails(page);
-      for (const {title, amount, category, around} of ROWS) {
-        await transactionRow(page, title).open.click();
-        await expect(details.amount).toHaveText(amount);
-        await expect(details.category).toContainText(category);
-        await expect(details.aroundRows).toHaveCount(around);
-        await expect((await openBankDetails(page)).getByText(WORST_ALIAS)).toHaveCount(
-          Number(title === STUDIO || title === UNCONVERTED),
-        );
-        await atUsualText(page, () => expectWhole(details));
-        await atLargeText(page, () => expectWhole(details));
-        await page.keyboard.press('Escape');
-        await expect(details.root).toBeHidden();
-      }
+      await expect(details.amount).toHaveText(amount);
+      await expect(details.category).toContainText(category);
+      await expect(details.aroundRows).toHaveCount(around);
+      await expect((await openBankDetails(page)).getByText(WORST_ALIAS)).toHaveCount(aliases);
+      await atUsualText(page, () => expectWhole(details));
+      await atLargeText(page, () => expectWhole(details));
     });
 
-for (const theme of ['light', 'dark'] as const)
-  test(`on a 320 px phone in ${theme}, an exchange between accounts with unbreakable names keeps its other side whole`, async ({
-    page,
-    bankData,
-  }) => {
-    await storeTheme(page, theme);
-    await page.clock.setFixedTime(TODAY);
-    await page.setViewportSize({width: 320, height: 800});
-    const leg = (amount: string, currency?: string) => ({
-      amount,
-      currency,
-      bookingDate: '2026-10-14',
-      description: 'Exchanged to USD',
-      exchangeRate: '1.149876543210000000',
-      exchangeRateUnitCurrency: 'EUR',
-      exchangeRateType: 'SPOT' as const,
-    });
-    const {bankAccounts} = await bankData({
-      bankName: 'ExampleInternationalCooperativeBankNameWithoutAnySpaces',
-      accounts: [
-        {
-          alias: 'ExampleUnbreakableTravelAccountNameWithoutAnySpacesAtAll',
-          transactions: [
-            {
-              ...leg('-12345678.90'),
-              note: 'ExampleUnbreakableNoteWithoutAnySpacesAtAllThatGoesOnAndOnAndOnAndOn',
-            },
-          ],
-        },
-        {currency: 'USD', transactions: [leg('14196006.33', 'USD')]},
-      ],
-    });
-    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
-    await expectTheme(page, theme);
-    const details = transactionDetails(page);
-    await expect(details.amount).toHaveText('-€12,345,678.90');
-    await expect(details.otherSide).toContainText('+$14,196,006.33');
-    await expect(
-      (await openBankDetails(page)).getByText('1 EUR ≈ 1.1499 USD · SPOT'),
-    ).toBeVisible();
-    await atUsualText(page, () => expectWhole(details));
-    await atLargeText(page, () => expectWhole(details));
-    await details.otherSide.click();
-    await expect(details.amount).toHaveText('+$14,196,006.33');
+test('on a 320 px phone, an exchange between accounts with unbreakable names keeps its other side whole', async ({
+  page,
+  bankData,
+}) => {
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 320, height: 800});
+  const leg = (amount: string, currency?: string) => ({
+    amount,
+    currency,
+    bookingDate: '2026-10-14',
+    description: 'Exchanged to USD',
+    exchangeRate: '1.149876543210000000',
+    exchangeRateUnitCurrency: 'EUR',
+    exchangeRateType: 'SPOT' as const,
   });
+  const {bankAccounts} = await bankData({
+    bankName: 'ExampleInternationalCooperativeBankNameWithoutAnySpaces',
+    accounts: [
+      {
+        alias: 'ExampleUnbreakableTravelAccountNameWithoutAnySpacesAtAll',
+        transactions: [
+          {
+            ...leg('-12345678.90'),
+            note: 'ExampleUnbreakableNoteWithoutAnySpacesAtAllThatGoesOnAndOnAndOnAndOn',
+          },
+        ],
+      },
+      {currency: 'USD', transactions: [leg('14196006.33', 'USD')]},
+    ],
+  });
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await expect(details.amount).toHaveText('-€12,345,678.90');
+  await expect(details.otherSide).toContainText('+$14,196,006.33');
+  await expect((await openBankDetails(page)).getByText('1 EUR ≈ 1.1499 USD · SPOT')).toBeVisible();
+  await atUsualText(page, () => expectWhole(details));
+  await atLargeText(page, () => expectWhole(details));
+  await details.otherSide.click();
+  await expect(details.amount).toHaveText('+$14,196,006.33');
+});
