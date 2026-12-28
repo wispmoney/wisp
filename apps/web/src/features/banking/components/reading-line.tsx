@@ -4,7 +4,7 @@ import {useMemo, useState} from 'react';
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
-import {Button, LinkEnd, TextLink} from '@/components/core/button';
+import {Button, LinkEnd, TextLink, TextLinkRoom} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
@@ -131,9 +131,9 @@ export function ReadingLine({
           <div className='min-w-0 grow'>
             <HoldRoom
               room={(words.longest ?? LONGEST_DAY).map((longest, i) => (
-                <TextLink key={i} to='.'>
+                <TextLinkRoom key={i}>
                   <OnlyDay day={longest} currency={currency ?? fallbackCurrency} words={words} />
-                </TextLink>
+                </TextLinkRoom>
               ))}
             >
               <div className='flex h-full items-center'>

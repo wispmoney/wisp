@@ -56,10 +56,16 @@ export function useBalanceOverTime({
   useFocusOpener();
   const today = useLocalDate();
   const {interval, from} = trendWindow(range, today, useMonthStartDay());
-  const read = useGetBankBalanceTrend(interval, from, today, today, {
-    enabled: !isWaiting,
-    onlyAccount: account?.isAskedAlone ? account.id : undefined,
+  const asksAlone = account?.isAskedAlone ?? false;
+  const alone = useGetBankBalanceTrend(interval, from, today, today, {
+    enabled: !isWaiting && asksAlone,
+    onlyAccount: account?.id,
   });
+  const isAnsweredAlone = asksAlone && alone.data?.scope.through !== null;
+  const together = useGetBankBalanceTrend(interval, from, today, today, {
+    enabled: !isWaiting && !isAnsweredAlone,
+  });
+  const read = isAnsweredAlone ? alone : together;
   const accepted = useFiguresCurrencyAccepted();
   const trend = account || accepted(read.data?.baseCurrency) ? read.data : undefined;
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
