@@ -72,8 +72,8 @@ const SECTIONS: DocumentSection[] = [
           </li>
           <li>
             Your imports: the rows read from each file, a fingerprint of the file, its dates and
-            totals, and the column layouts you confirm for files Wisp didn&apos;t know. Wisp
-            doesn&apos;t keep the files themselves.
+            totals, and the columns you confirm for files Wisp didn&apos;t know. Wisp doesn&apos;t
+            keep the files themselves.
           </li>
           <li>
             Your bank connections, for accounts with bank sync: the bank&apos;s name and country, an
