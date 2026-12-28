@@ -245,7 +245,7 @@ describe('Cross-account access', () => {
 		await agent.put(`/import-reminders/${fileBankAccountId}`).send({day: 5}).expect(200);
 		await agent
 			.put('/closed-tasks')
-			.send({kind: 'statement', bankAccountId: fileBankAccountId, coveredThrough: null, holdsBack: false})
+			.send({kind: 'statement', bankAccountId: fileBankAccountId, coveredThrough: null})
 			.expect(200);
 		await app
 			.get(DataSource)

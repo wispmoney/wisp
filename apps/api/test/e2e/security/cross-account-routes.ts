@@ -675,7 +675,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 				kind: 'statement',
 				bankAccountId: a.fileBankAccountId,
 				coveredThrough: null,
-				holdsBack: false,
 			},
 		}),
 		status: 404,

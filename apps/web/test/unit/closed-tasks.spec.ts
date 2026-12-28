@@ -13,8 +13,8 @@ const access = (status: 'ending' | 'ended', until: string | null) =>
   ({kind: 'bankAccess', bankConnectionId: BANK, status, until}) as const;
 const failing = (lastSuccessfulSyncAt: string | null, bankConnectionId = BANK) =>
   ({kind: 'syncFailing', bankConnectionId, lastSuccessfulSyncAt}) as const;
-const statement = (coveredThrough: string | null, holdsBack = false) =>
-  ({kind: 'statement', bankAccountId: 'example-account', coveredThrough, holdsBack}) as const;
+const statement = (coveredThrough: string | null) =>
+  ({kind: 'statement', bankAccountId: 'example-account', coveredThrough}) as const;
 const uncategorized = (newestAt: string) => ({kind: 'uncategorized', newestAt}) as const;
 const waiting = (until: string, last = until) => ({kind: 'waiting', until, last}) as const;
 
@@ -32,7 +32,6 @@ describe('a closed task', () => {
     ['a sync that worked since, within a day', failing(BEFORE), failing(AFTER), 0.99],
     ['the same old statement', statement('2026-11-20'), statement('2026-11-20'), 400],
     ['a statement with fewer days', statement('2026-11-20'), statement('2026-10-20'), 4],
-    ['a statement that no longer holds back', statement(null, true), statement(null), 4],
     ['newer rows to categorize before 30 days', uncategorized(BEFORE), uncategorized(AFTER), 29.99],
     ['the same rows to categorize', uncategorized(BEFORE), uncategorized(BEFORE), 400],
     [
@@ -60,7 +59,6 @@ describe('a closed task', () => {
     ['a first sync that worked and then failed', failing(null), failing(AFTER), 3],
     ['a newer statement that is old too', statement('2026-11-20'), statement('2027-01-20'), 50],
     ['a first statement that is old', statement(null), statement('2027-01-20'), 50],
-    ['a statement that starts to hold back', statement(null), statement(null, true), 0],
     ['newer rows to categorize after 30 days', uncategorized(BEFORE), uncategorized(AFTER), 30],
     [
       'others waiting after 30 days',
