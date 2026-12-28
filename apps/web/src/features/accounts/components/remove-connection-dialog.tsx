@@ -134,7 +134,7 @@ function RemoveStep({
     {
       keep: true,
       title: 'Keep accounts and history',
-      detail: `Syncing stops. Your ${accountsPhrase} transactions stay, and you can add statement files.`,
+      detail: `Syncing stops. Your ${accountsPhrase} transactions stay, and you can add statements.`,
     },
     {
       keep: false,

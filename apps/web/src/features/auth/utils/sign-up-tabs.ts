@@ -1,7 +1,8 @@
 import {z} from 'zod';
 
-import {VERIFICATION_CODE} from '../types/email-verify.dto';
 import {normalizeEmail} from '@/utils/normalize-email';
+
+import {VERIFICATION_CODE} from '../types/email-verify.dto';
 
 const askSchema = z.object({
   tab: z.uuid(),

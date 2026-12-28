@@ -118,7 +118,7 @@ const ANSWERS: Answer[] = [
     link: {label: 'Open Your data', to: '/settings/data'},
   },
   {
-    question: 'How do I delete my account?',
+    question: 'How do I delete my Wisp account?',
     answer: (
       <>
         Choose <Name>Delete Wisp account</Name> in <Name>Your data</Name>. This ends your bank

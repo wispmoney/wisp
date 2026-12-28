@@ -71,7 +71,7 @@ export function BankAlerts({settings}: {settings?: NotificationSettings}) {
             title={
               <span className='text-action'>Add Wisp to your home screen to get notifications</span>
             }
-            detail='They work only when you open it from there.'
+            detail='Then open Wisp from there to turn them on.'
           />
         }
       />

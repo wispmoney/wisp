@@ -42,7 +42,7 @@ export function RevokeTokenDialog({
       open={open}
       onOpenChange={(next) => !next && close()}
       title={`Delete ${name}?`}
-      detail='Tools that use it stop working at once.'
+      detail='Tools that use it lose access to Wisp at once.'
       confirm='Delete token'
       whyOff={online ? undefined : offlineReason('delete')}
       busy={isRevoking(id)}

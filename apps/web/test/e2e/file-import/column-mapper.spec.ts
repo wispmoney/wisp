@@ -551,7 +551,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const dialog = await openImport(page);
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
 
-    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't load the files you added"});
+    const failed = dialog
+      .getByRole('alert')
+      .filter({hasText: "Couldn't load the file types you added"});
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     failing = false;

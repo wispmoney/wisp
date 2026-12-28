@@ -414,7 +414,7 @@ test.describe('Account Settings: Email change', () => {
         await expect(emailForm(page)).toBeVisible();
         await animationsSettled(emailForm(page));
         await expect(emailForm(page).locator('button', {hasText: /./})).toHaveText([
-          /^Send verification link/,
+          /^Send confirmation link/,
         ]);
         const input = await boxOf(profileSettings(page).newEmail.locator('xpath=..'));
         const send = await boxOf(profileSettings(page).sendLink);

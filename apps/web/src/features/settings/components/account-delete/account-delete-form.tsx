@@ -7,9 +7,9 @@ export function AccountDeleteForm() {
     <ReauthForm
       negative
       intro="This deletes your Wisp account with all its banks, accounts and transactions. This can't be undone."
-      failure="Couldn't delete your account. Try again."
+      failure="Couldn't delete your Wisp account. Try again."
       submit='Delete Wisp account'
-      busyLabel='Deleting account…'
+      busyLabel='Deleting Wisp account…'
       action='delete'
       isPending={isPending}
       onSubmit={deleteAccount}
