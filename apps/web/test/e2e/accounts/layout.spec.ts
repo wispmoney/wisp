@@ -648,7 +648,10 @@ for (const {width, text} of [
   }) => {
     await bankData({
       bankName: 'Example Bank',
-      accounts: [{name: 'Example Checking'}, {name: 'Example Dollars', currency: 'USD'}],
+      accounts: [
+        {name: 'Example Checking', balance: '200.00'},
+        {name: 'Example Dollars', currency: 'USD', balance: '100.00'},
+      ],
     });
     await page.setViewportSize({width, height: 900});
     await setTextSize(page, `${text}%`);

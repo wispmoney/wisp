@@ -31,8 +31,9 @@ export function useOpenedAccount({accountId, range, day}: View) {
 
   const returnFocus = useCallback(() => {
     const id = lastOpened.current;
-    if (id) rowOrNearest(accountRow(id))?.focus({preventScroll: true});
-  }, [rowOrNearest]);
+    const isOpenAgain = accountIn(router.state.location) !== undefined;
+    if (id && !isOpenAgain) rowOrNearest(accountRow(id))?.focus({preventScroll: true});
+  }, [router, rowOrNearest]);
 
   useEffect(() => {
     const before = shown.current;
