@@ -112,6 +112,12 @@ async function openMerge(page: Page, from: string, into: string) {
   return sheet;
 }
 
+async function openMergeByAddress(page: Page, from: string, into: string) {
+  const [tag, target] = [await tagNamed(page, from), await tagNamed(page, into)];
+  await page.goto(`/transactions?organize=merge-tag&tag=${tag.id}&into=${target.id}`);
+  return organizeSheet(page);
+}
+
 test('a new tag opens ready to type with the next unused colour, says at the field what is wrong with its name, and stands in the list once saved', async ({
   page,
   bankData,
@@ -437,10 +443,9 @@ test('a merge whose result can’t be counted can be counted again or done anywa
   bankData,
 }) => {
   await bankData(travels());
-  await page.goto('/transactions');
   await errorReply(page, BOTH);
   await page.clock.install();
-  const sheet = await openMerge(page, 'Rome trip', 'Italy');
+  const sheet = await openMergeByAddress(page, 'Rome trip', 'Italy');
   await pastTheRetries(page, sheet.failure);
   await expect(sheet.failure).toContainText("Couldn't count");
   await expect(sheet.merged).toContainText('Not counted');
@@ -452,8 +457,7 @@ test('a merge whose result can’t be counted can be counted again or done anywa
 
 test('a merge left behind finishes and says so', async ({page, bankData}) => {
   await bankData(travels());
-  await page.goto('/transactions');
-  const sheet = await openMerge(page, 'Rome trip', 'Italy');
+  const sheet = await openMergeByAddress(page, 'Rome trip', 'Italy');
   const release = await holdRequests(page, MERGE);
   try {
     await sheet.commit.click();
