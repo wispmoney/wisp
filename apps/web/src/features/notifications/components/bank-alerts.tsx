@@ -68,7 +68,8 @@ export function BankAlerts({settings}: {settings?: NotificationSettings}) {
         trigger={
           <Row
             look='wrapped'
-            title={<span className='text-action'>Install Wisp to get notifications</span>}
+            action
+            title='Install Wisp to get notifications'
             detail='Notifications work only in the installed app.'
           />
         }
