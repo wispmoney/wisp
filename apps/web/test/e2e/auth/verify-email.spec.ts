@@ -306,6 +306,49 @@ test.describe('Email Verification', () => {
         expect(confirmations()).toBe(0);
       });
 
+    test('logging out in another tab empties the open form, which then asks for the password', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      const other = await context.newPage();
+      await other.goto('/login');
+      await loginForm(other).logIn(email, PASSWORD);
+      await verifyEmailForm(other).signUpAgain.click();
+      await expect(other).toHaveURL(/\/signup$/);
+
+      const {resend, password, code: codeField, verify, enterPassword} = verifyEmailForm(page);
+      await resend.click();
+      await expectResent(page);
+      await expect(password).toHaveValue('');
+      await codeField.fill(code);
+      await expect(verify).toBeDisabled();
+      await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
+      await codeField.fill(await EmailUtils.getVerificationCode(email));
+      await enterPassword(PASSWORD);
+      await home(page).arrived();
+    });
+
+    test('a session that ended on the server ends the sign-up, so a link asks for the password', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      await page.goto('/login');
+      await loginForm(page).logIn(email, PASSWORD);
+      await page.getByRole('link', {name: 'Help', exact: true}).click();
+      await expect(page).toHaveURL(/\/help$/);
+      const confirmations = countConfirmations(context);
+      await context.clearCookies();
+
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email, code}));
+
+      await expect(verifyEmailForm(linkTab).password).toBeVisible();
+      await expect(page).toHaveURL(/\/login/);
+      expect(confirmations()).toBe(0);
+    });
+
     test('a link with a replaced code asks for the password, and one with the new code waits its turn and goes on', async ({
       page,
       context,
