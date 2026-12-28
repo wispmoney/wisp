@@ -34,6 +34,7 @@ export function AccountsList({
   recalculating,
   bankFailure,
   candidates,
+  awaitsCoverage,
   covered,
   line,
   totalRef,
@@ -45,6 +46,7 @@ export function AccountsList({
   recalculating: boolean;
   bankFailure: ReactNode;
   candidates: BankAccountJoinCandidate[];
+  awaitsCoverage: boolean;
   covered?: DataCoverageAccount[];
   line: LineOfTotal;
   totalRef?: Ref<HTMLDivElement>;
@@ -85,15 +87,23 @@ export function AccountsList({
   );
   const listed = [...groups.flatMap(({accounts}) => accounts), ...hidden];
 
+  const frame = {
+    sweeps: recalculating,
+    connections,
+    total: recalculating ? (total ?? undefined) : total,
+    figureRef: totalRef,
+    covered,
+    ...line,
+  };
+  if (awaitsCoverage)
+    return (
+      <AccountsFrame {...frame}>
+        <BankBones />
+      </AccountsFrame>
+    );
+
   return (
-    <AccountsFrame
-      sweeps={recalculating}
-      connections={connections}
-      total={recalculating ? (total ?? undefined) : total}
-      figureRef={totalRef}
-      covered={covered}
-      {...line}
-    >
+    <AccountsFrame {...frame}>
       {bankFailure && <div className='mt-6'>{bankFailure}</div>}
       {asksToReconnect && (
         <Card

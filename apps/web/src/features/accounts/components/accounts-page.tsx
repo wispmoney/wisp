@@ -223,7 +223,8 @@ function Accounts({search}: AccountsPageProps) {
         recalculating={recalculating}
         bankFailure={bankFailure}
         connections={connections}
-        isPending={waits || awaitsCoverage}
+        isPending={waits}
+        awaitsCoverage={awaitsCoverage}
         covered={coverage?.accounts}
         coveredThrough={coveredThrough}
         bankSync={bankSync}

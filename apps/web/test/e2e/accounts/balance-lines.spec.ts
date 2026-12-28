@@ -185,8 +185,13 @@ test("an import that ends the total's line early is named under it with its last
     ],
   });
   const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
+  const releaseCovered = await holdRequests(page, `${API_URL}/bank-connections/coverage?**`);
   try {
+    const lineAsked = page.waitForRequest(/\/balance-trend\?/);
     await page.goto('/accounts');
+    await lineAsked;
+    await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
+    releaseCovered();
     await expect(accounts.bank(BANK)).toBeVisible();
     const places = () => Promise.all([boxOf(total), boxOf(accounts.bank(BANK))]);
     const loading = await places();
@@ -199,6 +204,7 @@ test("an import that ends the total's line early is named under it with its last
     ).toBeVisible();
     expect(await places()).toEqual(loading);
   } finally {
+    releaseCovered();
     release();
   }
 });
