@@ -155,8 +155,11 @@ test.describe('What a page says before it has data', () => {
       const main = page.getByRole('main');
       const failure = main.getByRole('region', {name: FAILED});
       const waiting = await holdRequests(page, figures);
+      const currency = await holdRequests(page, SETTINGS);
       try {
         await page.goto(path);
+        await others[0];
+        currency();
         await expect.poll(() => waiting.held.length).toBeGreaterThan(0);
         await Promise.all(others);
         await page.clock.runFor(3_000);
@@ -166,6 +169,7 @@ test.describe('What a page says before it has data', () => {
         ).toHaveCount(0);
         await expect(failure).toHaveCount(0);
       } finally {
+        currency();
         waiting();
       }
       await expect(failure).toBeVisible();
@@ -176,6 +180,16 @@ test.describe('What a page says before it has data', () => {
       await page.reload();
       await expect(failure).toBeVisible();
       await expect(main.getByText(/transactions arrive/)).toHaveCount(0);
+
+      const again = await holdRequests(page, figures);
+      try {
+        await reopenTab(page);
+        await expect.poll(() => again.held.length).toBeGreaterThan(0);
+        await nextFrames(page);
+        await expect(failure).toBeVisible();
+      } finally {
+        again();
+      }
     });
 
   test('two banks whose first fetch failed are told apart when one of them has to be reconnected', async ({
@@ -221,7 +235,7 @@ test.describe('What a page says before it has data', () => {
     await expect(main.getByText(/Reconnect|tries/)).toHaveCount(0);
   });
 
-  test('Accounts names a bank whose first fetch failed above the accounts of another bank', async ({
+  test('Accounts names a bank whose first fetch failed above the banks, also beside a question or a wait about totals', async ({
     page,
     bankData,
   }) => {
@@ -230,13 +244,31 @@ test.describe('What a page says before it has data', () => {
     await transformBankConnections(page, (all) =>
       all.map((one) => (one.aspspName === 'Example Bank' ? notSynced('FAILED')(one) : one)),
     );
+    let settings: Partial<ReportingCurrency> = {};
+    await stackSetting(page, SETTINGS, async (route) => {
+      const response = await route.fetch();
+      const answer = (await response.json()) as ReportingCurrency;
+      await fulfillJson<ReportingCurrency>(route, {...answer, ...settings}, response);
+    });
     await page.goto('/accounts');
     const main = page.getByRole('main');
-    await expect(main.getByRole('region', {name: FAILED})).toBeVisible();
-    await expect(main.getByRole('region', {name: FAILED})).toContainText(
-      'Wisp tries again on its own.',
-    );
+    const failure = main.getByRole('region', {name: FAILED});
+    await expect(failure).toContainText('Wisp tries again on its own.');
     await expect(accountsPage(page).accounts).toHaveCount(2);
+
+    for (const {answer, message} of [
+      {
+        answer: {currency: null, setupRequired: true},
+        message: 'Which currency should totals use?',
+      },
+      {answer: {recalculating: true}, message: 'Recalculating totals in EUR'},
+    ]) {
+      settings = answer;
+      await page.reload();
+      await expect(main.getByRole('region', {name: message})).toBeVisible();
+      await expect(failure).toBeVisible();
+      await expect(accountsPage(page).accounts).toHaveCount(2);
+    }
   });
 
   test('Transactions says that Wisp is out of reach while the device is online', async ({
@@ -250,7 +282,7 @@ test.describe('What a page says before it has data', () => {
     await expect(main.getByRole('heading', {name: SENDING})).toBeVisible();
     await loseConnection(page, `${API_URL}/**`);
     await reopenTab(page);
-    await expect(main.getByText("The server can't be reached right now.")).toBeVisible();
+    await expect(main.getByText("Can't reach Wisp right now.")).toBeVisible();
     await expect(main.getByText("You're offline")).toHaveCount(0);
   });
 

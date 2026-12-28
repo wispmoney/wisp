@@ -197,10 +197,15 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
 };
 
+export function categoryColour(key: string | null) {
+  if (key === null || key === 'NEEDS_REVIEW') return undefined;
+  const meta: {color: string} | undefined = BANK_TRANSACTION_CATEGORY_META[key as CategoryKey];
+  return meta?.color as `var(--color-${string})` | undefined;
+}
+
 export function categoryMark(category: BankTransactionCategory | null) {
-  const {icon, color} = BANK_TRANSACTION_CATEGORY_META[category ?? 'NEEDS_REVIEW'];
-  const isGrey = !category || category === 'NEEDS_REVIEW';
-  return {icon, tone: isGrey ? undefined : (color as `var(--color-${string})`)};
+  const {icon} = BANK_TRANSACTION_CATEGORY_META[category ?? 'NEEDS_REVIEW'];
+  return {icon, tone: categoryColour(category)};
 }
 
 type CategoryKey = keyof typeof BANK_TRANSACTION_CATEGORY_META;

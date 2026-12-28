@@ -14,7 +14,7 @@ export function useFiguresAccepted() {
   const isHistoryUnread =
     useIsFetching({
       queryKey: dashboardQueryKeys.cashFlow('month', historyFrom(today), today, today),
-      predicate: ({state}) => state.data === undefined,
+      predicate: ({state}) => state.data === undefined && state.errorUpdateCount === 0,
     }) > 0;
   const accepted = useSettledCurrencyAccepted();
   return ({hasData, currency, hasAmounts = true}: Answer) =>

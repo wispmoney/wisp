@@ -461,15 +461,17 @@ function Ledger({searchParams}: PageProps) {
     <header className='flex'>
       <TitleLine
         tools={
-          <MoreMenu
-            filters={filters}
-            isEmpty={rows.length === 0}
-            canSelect={isListCurrent}
-            disabled={picking || isEmpty}
-            onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
-            sort={sort}
-            onSort={applySort}
-          />
+          !isEmpty && (
+            <MoreMenu
+              filters={filters}
+              isEmpty={rows.length === 0}
+              canSelect={isListCurrent}
+              disabled={picking || isEmpty}
+              onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
+              sort={sort}
+              onSort={applySort}
+            />
+          )
         }
       >
         <PageTitle ref={heading} tabIndex={-1} data-details-fallback>
