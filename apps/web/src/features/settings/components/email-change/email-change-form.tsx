@@ -17,6 +17,7 @@ import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-e
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
 import {FormButtons} from '../form-buttons';
 import {CurrentPasswordField, LoginCodeField} from '../reauth-fields';
+import {SettingsForm} from '../settings-form';
 import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
 import {useReauth} from '../use-reauth';
@@ -105,7 +106,7 @@ export function EmailChangeForm({
   const {errors} = form.formState;
   return (
     <StepMovement step='form' place={0}>
-      <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
         <LayerIntro>
           You get a link at your new address. <span className='text-ink'>{currentEmail}</span> keeps
           working until you open it.
@@ -146,7 +147,7 @@ export function EmailChangeForm({
           submit='Send confirmation link'
           action='send'
         />
-      </form>
+      </SettingsForm>
     </StepMovement>
   );
 }

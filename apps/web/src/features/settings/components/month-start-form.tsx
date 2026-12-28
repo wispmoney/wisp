@@ -9,6 +9,7 @@ import {rangeLabel} from '@/utils/day-labels';
 
 import {MONTH_START_SAVE_FAILED, useUpdateMonthStart} from '../api/use-patch-account';
 import {FormButtons} from './form-buttons';
+import {SettingsForm} from './settings-form';
 import {useFormFailure} from './use-form-failure';
 import {useSettingsForm} from './use-settings-form';
 
@@ -36,8 +37,8 @@ export function MonthStartForm({saved}: {saved: number}) {
 
   const {from, to} = periodAround('month', today, day);
   return (
-    <form
-      className='grid grid-cols-1 gap-3'
+    <SettingsForm
+      className='gap-3'
       onSubmit={(event) => {
         event.preventDefault();
         void save();
@@ -61,6 +62,6 @@ export function MonthStartForm({saved}: {saved: number}) {
         </HoldRoom>
       </p>
       <FormButtons failure={failure.inPlace} busy={isPending} busyLabel='Saving…' submit='Save' />
-    </form>
+    </SettingsForm>
   );
 }

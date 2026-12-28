@@ -29,7 +29,10 @@ type SettingsForm = {
 type OpenForm = (form: OpenedForm, opener?: HTMLElement) => void;
 
 export const OpenFormContext = createContext<OpenForm | null>(null);
+type SettingsFormFoot = {foot: HTMLElement | null; formId: string};
+
 export const SettingsFormContext = createContext<SettingsForm | null>(null);
+export const SettingsFormFootContext = createContext<SettingsFormFoot | null>(null);
 
 export function useOpenSettingsForm() {
   const open = useContext(OpenFormContext);
@@ -41,6 +44,12 @@ export function useSettingsForm() {
   const form = useContext(SettingsFormContext);
   if (!form) throw new Error('useSettingsForm must be used inside a form of Settings');
   return form;
+}
+
+export function useSettingsFormFoot() {
+  const foot = useContext(SettingsFormFootContext);
+  if (!foot) throw new Error('useSettingsFormFoot must be used inside a form of Settings');
+  return foot;
 }
 
 export function useClosesOnceDone(mutationKey: MutationKey) {
