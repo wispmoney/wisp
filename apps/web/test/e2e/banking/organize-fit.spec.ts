@@ -10,12 +10,14 @@ import {
 import {paid} from '../../data/home-bank-data.data';
 import {API_URL, expect, organizeSheet, test} from '../../fixtures';
 import {
+  errorReply,
   fulfillError,
   fulfillJson,
   holdRequests,
   mockApi,
   worstCaseReply,
 } from '../../utils/api-mocks';
+import {pastTheRetries} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -23,13 +25,17 @@ import {
   expectPressableAcross44px,
   expectTheme,
   layoutShifts,
+  lineCount,
   outside,
   setTextSize,
   storeTheme,
 } from '../../utils/layout';
+import {refocus} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.use({serviceWorkers: 'block'});
+
+const BOTH = `${API_URL}/bank-transactions/totals?**`;
 
 const WORST_TAGS: TagWithCount[] = [
   'W'.repeat(TAG_NAME_MAX_LENGTH),
@@ -134,6 +140,72 @@ for (const {width, theme, text} of [
       await expect(sheet.commit).toBeInViewport({ratio: 1});
       await expectFits(page, sheet.root);
     });
+  });
+
+for (const {width, text} of [
+  {width: 390, text: '100%'},
+  {width: 1280, text: '100%'},
+  {width: 320, text: '150%'},
+])
+  test(`at ${width}px and ${text} text, Merge tag keeps its place while the transactions with both tags are counted, can’t be, and are, and a taken name moves nothing`, async ({
+    page,
+    bankData,
+  }) => {
+    const tags = [
+      {name: 'Example trip', color: 'blue' as const},
+      {name: 'Example town', color: 'teal' as const},
+    ];
+    const rows = Array.from({length: 10}, (_, index) => ({
+      ...paid(`2026-10-${10 + index}`, '-9.00', 'Example Bar', 'EATING_OUT'),
+      tags,
+    }));
+    await bankData({accounts: [{transactions: rows}]});
+    await page.setViewportSize({width, height: 844});
+    await setTextSize(page, text);
+    await page.goto('/transactions?organize=tags');
+    const sheet = organizeSheet(page);
+    await sheet.edit('Example trip').click();
+    await animationsSettled(sheet.root);
+    const nameField = async () => ({
+      sheet: await boxOf(sheet.root),
+      name: await boxOf(sheet.name),
+      commit: await boxOf(sheet.commit),
+    });
+    const free = await nameField();
+    await sheet.name.fill('Example town');
+    await sheet.commit.click();
+    await expect(sheet.name).toHaveAccessibleDescription('You already have a tag with this name.');
+    expect(layoutShifts(free, await nameField())).toEqual([]);
+
+    const release = await holdRequests(page, BOTH, {then: (route) => fulfillError(route, 500)});
+    const places = async () => ({
+      sheet: await boxOf(sheet.root),
+      result: await boxOf(sheet.root.getByText('After merging')),
+      commit: await boxOf(sheet.commit),
+    });
+    let counting;
+    try {
+      await sheet.merge.click();
+      await sheet.target('Example town').click();
+      await expect(sheet.step('Merge tag')).toBeVisible();
+      await animationsSettled(sheet.root);
+      counting = await places();
+      await page.clock.install();
+    } finally {
+      release();
+    }
+    await pastTheRetries(page, sheet.failure);
+    expect(layoutShifts(counting, await places())).toEqual([]);
+    await page.unroute(BOTH);
+    await sheet.root.getByRole('button', {name: 'Try again'}).click();
+    await expect(sheet.root).toContainText('10 transactions have both tags.');
+    expect(layoutShifts(counting, await places())).toEqual([]);
+    expect(await lineCount(sheet.merged)).toBe(1);
+
+    await errorReply(page, BOTH);
+    await refocus(page);
+    await expect(sheet.root).toContainText('10 transactions have both tags.');
+    await expect(sheet.root).not.toContainText("Couldn't count");
   });
 
 for (const width of [390, 1280])

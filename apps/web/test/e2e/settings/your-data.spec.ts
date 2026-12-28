@@ -11,9 +11,10 @@ import {
   test,
   transactionsMenu,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
+import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
+import {pastTheRetries} from '../../utils/clock';
 import {chooseByKeyboard} from '../../utils/keyboard';
-import {boxOf} from '../../utils/layout';
+import {boxOf, setTextSize} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
@@ -285,5 +286,53 @@ test.describe('Your data', () => {
     await expect(page.getByRole('switch', {name: /Categorize with AI/})).not.toBeChecked();
     await page.getByRole('switch', {name: /Categorize with AI/}).click();
     await expect(page.getByRole('switch', {name: /Categorize with AI/})).toBeChecked();
+  });
+
+  test('a failed change of the AI categorization switch goes back and says so, offline it says why it is off, and the allowance keeps its room while it loads and can be loaded again', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const ALLOWANCE = `${API_URL}/accounts/me/ai-allowance`;
+    await mockApi<BankTransactionReviewCounts>(page, '**/bank-transactions/review-counts', {
+      ...HOME_REVIEW_COUNTS,
+      waiting: 2000,
+    });
+    await page.setViewportSize({width: 320, height: 852});
+    await setTextSize(page, '150%');
+    await page.goto('/settings/categorization');
+    const settings = settingsDialog(page).root;
+    const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
+    const waiting = settings.getByRole('link', {name: '2,000 waiting'});
+    await expect(settings).toContainText('It refills by 100 a day.');
+    await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH'});
+    await aiSwitch.click();
+    await expect(settings.getByRole('alert').filter({hasText: /./})).toHaveText(
+      "Couldn't save the setting. Try again.",
+    );
+    await expect(aiSwitch).toBeChecked();
+    await page.context().setOffline(true);
+    await expect(aiSwitch).toBeDisabled();
+    await expect(settings).toContainText(/Offline\s· Connect to save/);
+    await page.context().setOffline(false);
+    await expect(aiSwitch).toBeEnabled();
+
+    const loaded = await boxOf(waiting);
+    const release = await holdRequests(page, ALLOWANCE, {
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await page.evaluate(() => localStorage.clear());
+      await page.clock.install({time: Date.now() + 25 * 60 * 60 * 1000});
+      await page.reload();
+      await expect(settings.getByText('Loading your allowance')).toHaveCount(1);
+      await expect(waiting).toBeVisible();
+      expect(await boxOf(waiting)).toEqual(loaded);
+    } finally {
+      release();
+    }
+    await pastTheRetries(page, settings.getByText("Couldn't load your allowance"));
+    await page.unroute(ALLOWANCE);
+    await settings.getByRole('button', {name: 'Try again'}).click();
+    await expect(settings).toContainText('It refills by 100 a day.');
   });
 });

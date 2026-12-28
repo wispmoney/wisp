@@ -4,9 +4,11 @@ import {CalendarDays, CircleAlert} from 'lucide-react';
 import {Button} from '@/components/core/button';
 import {FittingText} from '@/components/core/fitting-text';
 import {Fold} from '@/components/core/fold';
+import {WordBone} from '@/components/core/line-bone';
 import type {RowDetail} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {GroupBones} from '@/components/shared/group-bones';
+import {useIsOutline} from '@/components/shared/use-outline';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
@@ -49,11 +51,13 @@ type PaymentListProps = {
   rows: SeriesRows;
   lit: string | undefined;
   onLight: (date: string | undefined) => void;
+  recalculating?: boolean;
 };
 
 export function ListBones({counts}: {counts: readonly number[]}) {
+  const loads = !useIsOutline();
   return (
-    <div role='status' aria-label='Loading recurring payments' aria-busy>
+    <div role='status' aria-label='Loading recurring payments' aria-busy={loads || undefined}>
       <GroupBones counts={counts} />
     </div>
   );
@@ -70,10 +74,12 @@ export function PaymentList({
   rows,
   lit,
   onLight,
+  recalculating = false,
 }: PaymentListProps) {
   const {paidSince, waiting, coming, later, paid, unconverted, isUpdating} = schedule;
   const late = schedule.late.filter(({date}) => date !== day);
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
+  const isPaidTotalKnown = !recalculating || paid.every(({cents}) => cents !== null);
   const detailOf = (item: MonthItem): RowDetail => {
     if (item.kind === 'late') return {wholeDetail: lateDetail(item.date, today)};
     const banks = awaited(item);
@@ -89,7 +95,7 @@ export function PaymentList({
         series={series}
         {...detailOf(item)}
         amount={itemAmount(item, currency)}
-        hint={cents === null ? NOT_COUNTED : priceHint(series)}
+        hint={cents === null && !recalculating ? NOT_COUNTED : priceHint(series)}
         lit={lit === date}
         action={
           item.kind === 'late' &&
@@ -194,7 +200,11 @@ export function PaymentList({
                                   ? itemAmount(item, currency)
                                   : signed(series, formatAmount(series))
                               }
-                              hint={isCounted && item.cents === null ? NOT_COUNTED : each}
+                              hint={
+                                isCounted && item.cents === null && !recalculating
+                                  ? NOT_COUNTED
+                                  : each
+                              }
                             />
                           );
                         })}
@@ -204,7 +214,18 @@ export function PaymentList({
                 </Fold>
               )}
               {paid.length > 0 && (
-                <Fold title={`${done} in ${month}`} value={total(paid)}>
+                <Fold
+                  title={`${done} in ${month}`}
+                  value={
+                    isPaidTotalKnown ? (
+                      total(paid)
+                    ) : (
+                      <span data-sweeps>
+                        <WordBone words='€1,000.00' />
+                      </span>
+                    )
+                  }
+                >
                   <ul className='flex flex-col pb-4'>
                     {paid.map((item) => (
                       <SeriesRow
@@ -213,7 +234,7 @@ export function PaymentList({
                         series={item.series}
                         detail={`${done} ${shortDay(item.date, today)}`}
                         amount={itemAmount(item, currency)}
-                        hint={item.cents === null ? NOT_COUNTED : null}
+                        hint={item.cents === null && !recalculating ? NOT_COUNTED : null}
                         look='paid'
                       />
                     ))}

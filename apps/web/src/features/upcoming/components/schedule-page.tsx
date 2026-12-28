@@ -5,9 +5,13 @@ import {WordBone} from '@/components/core/line-bone';
 import {PageSwitch} from '@/components/core/page-switch';
 import {ScrollArea} from '@/components/core/scroll-area';
 import type {PanelPlace} from '@/components/core/side-place';
-import {Total} from '@/components/core/total';
+import {Total, TotalBone} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
+import {MessagePlace} from '@/components/shared/message-place';
+import {Outline} from '@/components/shared/outline';
+import type {OutlineLook} from '@/components/shared/use-outline';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
+import {cn} from '@/utils/cn';
 import {longestOf, smallCents} from '@/utils/figure-text';
 import {roomToStay} from '@/utils/page-scroller';
 
@@ -33,6 +37,10 @@ const SUMMARY = {
 const BONES = [1, 2, 1, 1, 2, 1];
 
 export type SchedulePageProps = {
+  outline?: OutlineLook;
+  message?: ReactNode;
+  recalculating?: boolean;
+  waitsForMessage?: boolean;
   schedule: Schedule | undefined;
   currency: string | null;
   today: string;
@@ -71,6 +79,10 @@ function SummaryNote({
 }
 
 export function SchedulePage({
+  outline,
+  message,
+  recalculating = false,
+  waitsForMessage = false,
   schedule,
   currency,
   today,
@@ -121,6 +133,7 @@ export function SchedulePage({
       rows={rows}
       lit={lit}
       onLight={setLit}
+      recalculating={recalculating}
     />
   ) : (
     <ListBones counts={BONES} />
@@ -137,6 +150,9 @@ export function SchedulePage({
     const own = value === direction ? undefined : schedule?.[value];
     return {value, label, alert: own && alertOf(own)};
   });
+  const drawn = (part: ReactNode) => (outline ? <Outline look={outline}>{part}</Outline> : part);
+  const waitsForTotal =
+    outline !== undefined || waitsForMessage || (recalculating && currency === null);
   const onDay = own && day ? itemsOn(own, day) : [];
 
   return (
@@ -145,7 +161,8 @@ export function SchedulePage({
         title={title}
         panel={side}
         side={
-          wide && (
+          wide &&
+          drawn(
             <ScrollArea
               key={`${direction} ${day}`}
               isBesidePage
@@ -154,64 +171,76 @@ export function SchedulePage({
               viewportClassName='px-3'
             >
               {payments}
-            </ScrollArea>
+            </ScrollArea>,
           )
         }
       >
-        <section aria-label={SUMMARY[direction]}>
-          <div className='flex flex-col gap-x-6 wide:flex-row-reverse wide:items-center wide:justify-between'>
-            <div className='wide:w-66 wide:max-w-[47%] wide:shrink-0'>
-              <PageSwitch
-                label='Kind'
-                value={direction}
-                onValueChange={(next) => {
-                  if (next !== direction)
-                    show({kind: next === 'INCOME' ? 'income' : undefined, day: undefined});
-                }}
-                items={kinds}
+        <MessagePlace className='pt-3 pb-8'>{message}</MessagePlace>
+        {drawn(
+          <div
+            data-sweeps={recalculating || undefined}
+            className={cn(waitsForMessage && 'only-bones')}
+          >
+            <section aria-label={SUMMARY[direction]}>
+              <div className='flex flex-col gap-x-6 wide:flex-row-reverse wide:items-center wide:justify-between'>
+                <div className='wide:w-66 wide:max-w-[47%] wide:shrink-0'>
+                  <PageSwitch
+                    label='Kind'
+                    value={direction}
+                    onValueChange={(next) => {
+                      if (next !== direction)
+                        show({kind: next === 'INCOME' ? 'income' : undefined, day: undefined});
+                    }}
+                    items={kinds}
+                  />
+                </div>
+                <div className='min-w-0 flex-1 max-wide:pt-6 max-wide:text-center wide:pt-4'>
+                  <div className='@container min-h-total content-center'>
+                    {waitsForTotal ? (
+                      <TotalBone />
+                    ) : (
+                      <Total
+                        amount={own && !own.isUpdating ? own.totalCents / 100 : null}
+                        currency={currency ?? 'EUR'}
+                        longest={longest}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className='flex min-h-note-line items-center max-wide:justify-center'>
+                <SummaryNote schedule={own} direction={direction} />
+              </div>
+            </section>
+            <div ref={calendar} className='pt-3'>
+              <PaymentsCalendar
+                schedule={schedule}
+                direction={direction}
+                currency={currency}
+                from={answered ?? remembered ?? today}
+                to={to}
+                today={today}
+                chosen={own ? day : search.day}
+                onChoose={(next) => show({day: next})}
+                lit={lit}
+                onLight={setLit}
+                waits={!answered && !outline}
               />
             </div>
-            <div className='min-w-0 flex-1 max-wide:pt-6 max-wide:text-center wide:pt-4'>
-              <div className='@container min-h-total content-center'>
-                <Total
-                  amount={own && !own.isUpdating ? own.totalCents / 100 : null}
-                  currency={currency ?? 'EUR'}
-                  longest={longest}
-                />
+            <p role='status' className='sr-only'>
+              {day && `${dayName(day, today)}: ${dayTotal(onDay, direction, currency)}`}
+            </p>
+            {!wide && (
+              <div
+                ref={list}
+                key={`${direction} ${day}`}
+                className='pt-4'
+                style={{minHeight: room || undefined}}
+              >
+                {payments}
               </div>
-            </div>
-          </div>
-          <div className='flex min-h-note-line items-center max-wide:justify-center'>
-            <SummaryNote schedule={own} direction={direction} />
-          </div>
-        </section>
-        <div ref={calendar} className='pt-3'>
-          <PaymentsCalendar
-            schedule={schedule}
-            direction={direction}
-            currency={currency}
-            from={answered ?? remembered ?? today}
-            to={to}
-            today={today}
-            chosen={own ? day : search.day}
-            onChoose={(next) => show({day: next})}
-            lit={lit}
-            onLight={setLit}
-            waits={!answered}
-          />
-        </div>
-        <p role='status' className='sr-only'>
-          {day && `${dayName(day, today)}: ${dayTotal(onDay, direction, currency)}`}
-        </p>
-        {!wide && (
-          <div
-            ref={list}
-            key={`${direction} ${day}`}
-            className='pt-4'
-            style={{minHeight: room || undefined}}
-          >
-            {payments}
-          </div>
+            )}
+          </div>,
         )}
       </UpcomingFrame>
       {panel}

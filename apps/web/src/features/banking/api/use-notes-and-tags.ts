@@ -20,12 +20,14 @@ import {
 } from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {HttpError, NetworkError, api, errorCode, wasToasted} from '@/utils/api';
+import {loadedThisPage} from '@/utils/saved-data';
 import {isUnconfirmed, useWritesTo} from '@/utils/unconfirmed-write';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {dashboardQueryKeys} from './aggregate-query-keys';
-import {noteMerge, noteTags} from './gone-tags';
+import {noteMerge, noteNewTag, noteTags} from './gone-tags';
 import {bankQueryKeys} from './query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
 import {SIGNED_LISTS} from './signed-lists';
@@ -50,11 +52,13 @@ export const useGetTags = () => {
     isFetched,
     error,
     fetchStatus,
+    dataUpdatedAt,
     refetch,
   } = useQuery(tagsQueryOptions);
+  const isFresh = loadedThisPage(dataUpdatedAt);
   useEffect(() => {
-    if (tags) noteTags(tags);
-  }, [tags]);
+    if (tags && isFresh) noteTags(tags);
+  }, [tags, isFresh]);
   return {tags, isPlaceholderData, isPending, isError, isFetched, error, fetchStatus, refetch};
 };
 
@@ -161,6 +165,8 @@ export const useUpdateTransactionTags = () => {
 
 export const tagNameTaken = (error: unknown) => errorCode(error, ['tag_name_taken']);
 
+export const tagIsGone = (error: unknown) => errorCode(error, ['tag_not_found']) !== undefined;
+
 export function tagSaveFailure(error: unknown, otherFailure: string): string | null {
   const refusal = tagNameTaken(error);
   if (refusal) return TAG_ERROR_MESSAGES[refusal];
@@ -175,11 +181,16 @@ export const useCreateTag = ({
   const {mutateAsync, isPending} = useMutation({
     ...writes,
     meta: {savesChange},
-    mutationFn: (body: TagSaveRequest) => api.post<Tag>('/tags', body, {failsInPlace}),
+    mutationFn: async (body: TagSaveRequest) => {
+      const tag = await api.post<Tag>('/tags', body, {failsInPlace});
+      noteNewTag(tag);
+      return tag;
+    },
   });
   return {createTag: mutateAsync, isPending};
 };
 
+const TAG_WRITE = {waits: true, readsAgainOn: tagIsGone};
 const UPDATE_TAG_KEY = ['tags', 'update'];
 const MERGE_TAG_KEY = ['tags', 'merge'];
 const DELETE_TAG_KEY = ['tags', 'delete'];
@@ -201,7 +212,7 @@ export const useTagChanging = (id: Tag['id'], action?: 'update' | 'merge' | 'del
 
 export const useUpdateTag = () => {
   const queryClient = useQueryClient();
-  const writes = useWritesTo<Tag, TagUpdateRequest & {id: Tag['id']}>(TAGGED, {waits: true});
+  const writes = useWritesTo<Tag, TagUpdateRequest & {id: Tag['id']}>(TAGGED, TAG_WRITE);
   const {mutateAsync} = useMutation({
     ...writes,
     mutationKey: UPDATE_TAG_KEY,
@@ -224,9 +235,7 @@ function asUnsent(error: unknown): never {
 export const useMergeTag = () => {
   const queryClient = useQueryClient();
   const [unconfirmed, setUnconfirmed] = useState<TagWithCount>();
-  const writes = useWritesTo<TagWithCount, {id: Tag['id']; into: TagWithCount}>(TAGGED, {
-    waits: true,
-  });
+  const writes = useWritesTo<TagWithCount, {id: Tag['id']; into: TagWithCount}>(TAGGED, TAG_WRITE);
   const {mutateAsync} = useMutation({
     ...writes,
     mutationKey: MERGE_TAG_KEY,
@@ -237,7 +246,6 @@ export const useMergeTag = () => {
         if (!tags.some((tag) => tag.id === id)) return unconfirmed;
         setUnconfirmed(undefined);
       }
-      noteMerge(id, into.id);
       try {
         await writeTransactions(queryClient, {
           kind: 'tags',
@@ -250,9 +258,13 @@ export const useMergeTag = () => {
             ),
         });
       } catch (error) {
-        if (isUnconfirmed(error)) setUnconfirmed(into);
+        if (isUnconfirmed(error)) {
+          noteMerge(id, into.id);
+          setUnconfirmed(into);
+        }
         throw error;
       }
+      noteMerge(id, into.id);
       return into;
     },
   });
@@ -261,7 +273,7 @@ export const useMergeTag = () => {
 
 export const useDeleteTag = () => {
   const queryClient = useQueryClient();
-  const writes = useWritesTo<void, Tag['id']>(TAGGED, {waits: true});
+  const writes = useWritesTo<void, Tag['id']>(TAGGED, TAG_WRITE);
   const {mutateAsync} = useMutation({
     ...writes,
     mutationKey: DELETE_TAG_KEY,
@@ -281,9 +293,10 @@ export function useTransactionsWithBoth(tags: readonly [TagWithCount, TagWithCou
     ...listTotalsQueryOptions({tagIds: tags ? tags.map(({id}) => id) : []}),
     enabled: !!tags,
   });
+  const failure = useHeldFailure(query);
   const count =
     tags && query.data
       ? Math.max(0, tags[0].transactionCount + tags[1].transactionCount - query.data.count)
       : undefined;
-  return {count, isLoading: query.isLoading, error: query.error, refetch: query.refetch};
+  return {count, isLoading: !!tags && count === undefined && !failure, failure};
 }

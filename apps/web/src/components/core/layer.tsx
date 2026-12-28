@@ -16,7 +16,7 @@ import {createPortal} from 'react-dom';
 
 import {cn} from '@/utils/cn';
 import {isHeldKey} from '@/utils/is-held-key';
-import {canTakeFocusBack} from '@/utils/is-shown';
+import {canTakeFocusBack, hasFocusMovedOn} from '@/utils/is-shown';
 
 import {IconButton} from './icon-button';
 import {announceMovedContent} from './moved-content';
@@ -296,6 +296,7 @@ export function Layer({
   if (wide && (centred || (tall && panel === undefined))) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
+    if (hasFocusMovedOn(bodyNode)) return false;
     const wanted = returnTo?.();
     if (wanted === false) return false;
     const target = wanted ?? openerOf(opener);

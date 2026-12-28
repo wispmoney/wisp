@@ -1,3 +1,4 @@
+import type {AiAllowance as Allowance} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {TextLink} from '@/components/core/button';
@@ -16,6 +17,10 @@ import {SETTING_SAVE_FAILED, useUpdateAiCategorization} from '../api/use-patch-a
 
 const ON = 'The AI chooses a category for new transactions.';
 const OFF = 'Off. New transactions stay uncategorized until you choose their category.';
+
+const allowanceText = ({left, max, dailyRefill}: Pick<Allowance, 'left' | 'max' | 'dailyRefill'>) =>
+  `${left.toLocaleString()} of ${max.toLocaleString()} transactions left. It refills by ${dailyRefill.toLocaleString()} a day.`;
+const ALLOWANCE_ROOM = allowanceText({left: 10_000, max: 10_000, dailyRefill: 100});
 
 export function AiCategorizationSetting() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
@@ -67,14 +72,12 @@ function AiAllowance() {
       {!failure && !data && (
         <>
           <span className='sr-only'>Loading your allowance</span>
-          <WordBone words='10,000 of 10,000 transactions left.' />
+          <p>
+            <WordBone words={ALLOWANCE_ROOM} />
+          </p>
         </>
       )}
-      {data && (
-        <p>
-          {`${data.left.toLocaleString()} of ${data.max.toLocaleString()} transactions left. It refills by ${data.dailyRefill.toLocaleString()} a day.`}
-        </p>
-      )}
+      {data && <p>{allowanceText(data)}</p>}
       {waiting > 0 && (
         <TextLink to='/transactions' search={{waiting: true}}>
           {`${waiting.toLocaleString()} waiting`}

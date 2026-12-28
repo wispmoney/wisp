@@ -1,15 +1,17 @@
 import type {TagWithCount} from '@wisp/contracts';
 import {Ellipsis, Plus} from 'lucide-react';
-import {useRef} from 'react';
+import {type ReactNode, useRef} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {IconButton} from '@/components/core/icon-button';
+import {LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {TagMark} from '@/features/banking/components/tag-mark';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
+import {cn} from '@/utils/cn';
 
 import {CountRow} from './count-row';
 import {ListHead} from './list-head';
@@ -37,7 +39,17 @@ export function TagList() {
           <span role='status' className='sr-only'>
             Loading tags
           </span>
-          <RowBones look='wrapped' count={Math.max(size, 1)} rows={BONES} />
+          {Array.from({length: Math.max(size, 1)}, (_, index) => (
+            <TagRowLook
+              key={index}
+              row={<RowBones look='wrapped' count={1} rows={BONES} />}
+              action={
+                <span aria-hidden className='grid size-control place-items-center'>
+                  <LineBone className='size-glyph' />
+                </span>
+              }
+            />
+          ))}
         </>
       );
     if (tags.length === 0)
@@ -59,7 +71,10 @@ export function TagList() {
     <div ref={list}>
       <p
         role='status'
-        className='pt-1 font-text text-copy text-balance wrap-anywhere text-ink-soft'
+        className={cn(
+          'pt-1 font-text text-copy text-balance wrap-anywhere text-ink-soft',
+          said !== null && 'pinned-paper -top-(--under-lid) z-20 pb-1 short:top-auto',
+        )}
       >
         {said ?? PURPOSE}
       </p>
@@ -82,24 +97,35 @@ export function TagList() {
   );
 }
 
+const TagRowLook = ({row, action}: {row: ReactNode; action: ReactNode}) => (
+  <div className='flex items-center gap-2'>
+    <span className='min-w-0 flex-1'>{row}</span>
+    {action}
+  </div>
+);
+
 function TagRow({tag}: {tag: TagWithCount}) {
   const {goTo} = useOrganizeForm();
   return (
-    <li className='flex items-center gap-2'>
-      <span className='min-w-0 flex-1'>
-        <CountRow
-          mark={<TagMark tag={tag} />}
-          name={tag.name}
-          count={tag.transactionCount}
-          opens={tag.id}
-          filter={{tagIds: [tag.id]}}
-        />
-      </span>
-      <IconButton
-        label={`Edit ${tag.name}`}
-        icon={<Ellipsis />}
-        data-opens={`edit ${tag.id}`}
-        onClick={() => goTo({step: 'edit-tag', tag: tag.id})}
+    <li>
+      <TagRowLook
+        row={
+          <CountRow
+            mark={<TagMark tag={tag} />}
+            name={tag.name}
+            count={tag.transactionCount}
+            opens={tag.id}
+            filter={{tagIds: [tag.id]}}
+          />
+        }
+        action={
+          <IconButton
+            label={`Edit ${tag.name}`}
+            icon={<Ellipsis />}
+            data-opens={`edit ${tag.id}`}
+            onClick={() => goTo({step: 'edit-tag', tag: tag.id})}
+          />
+        }
       />
     </li>
   );

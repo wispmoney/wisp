@@ -3,25 +3,32 @@ import {type Ref, useState} from 'react';
 
 import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
+import {MessagePlace} from '@/components/shared/message-place';
+import {WaitingPage} from '@/components/shared/waiting-message';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
+import {outlineLookOf} from '@/features/banking/utils/page-state';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
+import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {keptGrownList} from '@/hooks/use-grown-list';
 import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {useFocusOpener} from '@/hooks/use-opener';
 import {useIsNextLoading, useShownEntry} from '@/hooks/use-shown-entry';
+import {cn} from '@/utils/cn';
 import {holdScrollOf} from '@/utils/page-scroller';
 
 import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
+import {useTrendsState} from '../hooks/use-trends-state';
 import type {TrendsSearch} from '../types/trends-search';
 import {merchantRow} from '../utils/merchant-row';
 import {PeriodReport} from './period-report';
-import {TrendsGate} from './trends-gate';
-import {TrendsHeader, TrendsTitle} from './trends-header';
+import {TrendsHeader} from './trends-header';
+import {trendsMessage} from './trends-message';
+import {TrendsOutline} from './trends-outline';
 
 export function TrendsPage({search}: {search: TrendsSearch}) {
   const navigate = useNavigate({from: '/trends/'});
@@ -57,9 +64,9 @@ export function TrendsPage({search}: {search: TrendsSearch}) {
   };
   return (
     <PageFrame className='mb-6 wide:mb-page-top'>
-      <TrendsGate title={<TrendsTitle />}>
+      <WaitingPage name='Trends'>
         <TrendsReport search={search} onChange={change} merchantRef={setMerchantPlace} />
-      </TrendsGate>
+      </WaitingPage>
       <MerchantLayer
         id={search.view ? undefined : search.merchant}
         panel={merchantPlace}
@@ -94,9 +101,16 @@ function TrendsReport({
   const [columns, setColumns] = useState<HTMLElement | null>(null);
   const room = useKeptRoom(JSON.stringify([choice, today, search.view]));
 
+  const currency = useCurrencyAnswer();
+  const state = useTrendsState(currency);
+  const message = trendsMessage(state);
+  const isOutline = Boolean(message) && state.is !== 'bankFailed';
+  const report = {columns, room, calendar, period, choice, search, onChange, merchantRef};
+
   const header = (
     <TrendsHeader
       ref={setPinned}
+      hasFigures={!isOutline || state.is === 'recalculating'}
       period={period}
       today={today}
       startDay={startDay}
@@ -118,10 +132,14 @@ function TrendsReport({
           {header}
           <GroupTop below={pinned}>
             <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
-              <PeriodReport
-                {...{columns, room, calendar, period, choice, search, categories}}
-                {...{onChange, merchantRef}}
-              />
+              <MessagePlace className='pt-2 pb-8'>{message}</MessagePlace>
+              {isOutline ? (
+                <TrendsOutline look={outlineLookOf(state)} {...report} />
+              ) : (
+                <div className={cn(!currency.isCurrencyKnown && 'only-bones')}>
+                  <PeriodReport {...report} categories={categories} />
+                </div>
+              )}
             </div>
           </GroupTop>
         </>

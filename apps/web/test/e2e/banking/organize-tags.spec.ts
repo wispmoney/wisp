@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {
   type Tag,
   type TagSaveRequest,
@@ -21,8 +21,9 @@ import {
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply, fulfillError, holdRequests, loseReplies} from '../../utils/api-mocks';
 import {pastTheRetries} from '../../utils/clock';
-import {animationsSettled} from '../../utils/layout';
+import {animationsSettled, boxOf} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
+import {refocus} from '../../utils/saved-data';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
@@ -67,6 +68,15 @@ async function addTags(page: Page, names: string[]) {
     });
 }
 
+const changeElsewhere = async (page: Page, {id}: Tag, change: TagUpdateRequest) =>
+  expect(
+    (await page.request.patch(`${TAGS}/${id}`, {data: change, headers: APP_ORIGIN_HEADERS})).ok(),
+  ).toBe(true);
+const deleteElsewhere = async (page: Page, {id}: Tag) =>
+  expect((await page.request.delete(`${TAGS}/${id}`, {headers: APP_ORIGIN_HEADERS})).ok()).toBe(
+    true,
+  );
+
 async function openTags(page: Page) {
   const sheet = organizeSheet(page);
   await sheet.openTags();
@@ -77,6 +87,13 @@ async function openEdit(page: Page, name: string) {
   const sheet = await openTags(page);
   await sheet.edit(name).click();
   await expect(sheet.step('Edit tag')).toBeVisible();
+  return sheet;
+}
+
+async function openDelete(page: Page, name: string) {
+  const sheet = await openEdit(page, name);
+  await sheet.remove.click();
+  await expect(sheet.step('Delete tag')).toBeVisible();
   return sheet;
 }
 
@@ -137,7 +154,8 @@ test('Edit tag keeps a rename and a colour when saving fails, says why once, sav
   await expect(sheet.color('Teal')).toBeChecked();
   await page.unroute(ONE_TAG);
   await expect(sheet.commit).toHaveAccessibleName('Try again');
-  await sheet.commit.click();
+  await expect(sheet.commit).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(sheet.edit('Rome 2026')).toBeFocused();
   expect((await tagNamed(page, 'Rome 2026')).color).toBe('teal');
 
@@ -180,24 +198,120 @@ test('a tag being saved after its form was closed waits, then shows the saved va
   );
 });
 
-test('a new colour saves under the name another device gave the tag meanwhile', async ({
+test('an open form takes what another device changed, keeps what was typed here, and saves only that', async ({
   page,
   bankData,
 }) => {
   await bankData(travels());
-  const {id} = await tagNamed(page, 'Rome trip');
   await page.goto('/transactions');
+  const rome = await tagNamed(page, 'Rome trip');
   const sheet = await openEdit(page, 'Rome trip');
-  const renamed = await page.request.patch(`${TAGS}/${id}`, {
-    data: {name: 'Rome 2026'} satisfies TagUpdateRequest,
-    headers: APP_ORIGIN_HEADERS,
-  });
-  expect(renamed.ok()).toBe(true);
-  await sheet.color('Green').click();
+  await changeElsewhere(page, rome, {name: 'Rome 2026', color: 'pink'});
+  await refocus(page);
+  await expect(sheet.name).toHaveValue('Rome 2026');
+  await expect(sheet.color('Pink')).toBeChecked();
+  await sheet.name.fill('Rome in May');
+  await changeElsewhere(page, rome, {name: 'Rome 2027', color: 'green'});
+  await refocus(page);
+  await expect(sheet.color('Green')).toBeChecked();
+  await expect(sheet.name).toHaveValue('Rome in May');
+  await changeElsewhere(page, rome, {color: 'violet'});
   await sheet.commit.click();
-  await expect(sheet.row('Rome 2026')).toBeVisible();
-  expect(await tagNamed(page, 'Rome 2026')).toMatchObject({id, color: 'green'});
+  await expect(sheet.row('Rome in May')).toBeVisible();
+  expect(await tagNamed(page, 'Rome in May')).toMatchObject({id: rome.id, color: 'violet'});
 });
+
+for (const {step, open} of [
+  {
+    step: 'Edit tag',
+    open: async (page: Page) => {
+      const sheet = await openEdit(page, 'Rome trip');
+      await sheet.name.fill('Rome 2026');
+      return sheet;
+    },
+  },
+  {step: 'Merge tag', open: (page: Page) => openMerge(page, 'Rome trip', 'Italy')},
+  {step: 'Delete tag', open: (page: Page) => openDelete(page, 'Rome trip')},
+])
+  test(`${step} on a tag that another device deleted goes back to the tags and says it can’t be found`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(travels());
+    await page.goto('/transactions');
+    const rome = await tagNamed(page, 'Rome trip');
+    const sheet = await open(page);
+    await expect(sheet.step(step)).toBeVisible();
+    await expect(sheet.commit).toBeEnabled();
+    await deleteElsewhere(page, rome);
+    await sheet.commit.click();
+    await expect(sheet.step('Tags')).toContainText("Couldn't find this tag.");
+    await expect(sheet.edit('Rome trip')).toHaveCount(0);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
+
+test('Merge tag follows both tags, and goes back to Merge into when the other one is deleted meanwhile', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.goto('/transactions');
+  const [rome, italy] = [await tagNamed(page, 'Rome trip'), await tagNamed(page, 'Italy')];
+  const sheet = await openMerge(page, 'Rome trip', 'Italy');
+  await changeElsewhere(page, rome, {name: 'Rome 2026'});
+  await refocus(page);
+  await expect(sheet.root).toContainText('Rome 2026 will be deleted.');
+  await deleteElsewhere(page, italy);
+  await refocus(page);
+  await expect(sheet.step('Merge into')).toBeVisible();
+  await expect(sheet.root.getByRole('option')).toHaveText(['Lisbon']);
+});
+
+test('a refused merge leaves no trace: the tag deleted afterwards takes its filter away', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.goto(filteredBy(await tagNamed(page, 'Rome trip')));
+  const sheet = await openMerge(page, 'Rome trip', 'Italy');
+  await errorReply(page, MERGE, {status: 400});
+  await sheet.commit.click();
+  await expect(sheet.failure).toHaveText("Couldn't merge the tags. Try again.");
+  await sheet.back.click();
+  await sheet.back.click();
+  await sheet.remove.click();
+  await sheet.commit.click();
+  await expect(sheet.step('Tags')).toContainText('Deleted Rome trip');
+  await sheet.close.click();
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(transactionList(page).rows).toHaveCount(4);
+});
+
+for (const {how, open, chips, rows} of [
+  {
+    how: 'merged',
+    open: (page: Page) => openMerge(page, 'Rome trip', 'Italy'),
+    chips: [/Italy/],
+    rows: 3,
+  },
+  {how: 'deleted', open: (page: Page) => openDelete(page, 'Rome trip'), chips: [], rows: 4},
+])
+  test(`closing the sheet after a reload leaves no filter on a tag ${how} before it`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(travels());
+    await page.goto(filteredBy(await tagNamed(page, 'Rome trip')));
+    const sheet = await open(page);
+    await sheet.commit.click();
+    await expect(sheet.edit('Rome trip')).toHaveCount(0);
+    await expect(sheet.step('Tags')).toBeVisible();
+    await page.reload();
+    await expect(sheet.edit('Italy')).toBeVisible();
+    await sheet.close.click();
+    await expect(transactionList(page).rows).toHaveCount(rows);
+    await expect(transactionList(page).chips).toHaveText(chips);
+  });
 
 test('Merge offers every other tag, counts a payment with both once, and the list, its chip and its address take the kept tag, also after a reload', async ({
   page,
@@ -212,11 +326,13 @@ test('Merge offers every other tag, counts a payment with both once, and the lis
   await expect(sheet.root.getByRole('option')).toHaveText(['Italy', 'Lisbon']);
   await sheet.target('Italy').click();
   await expect(sheet.merged).toContainText('3 transactions');
-  await expect(sheet.root).toContainText('1 transaction has both tags. Rome trip will be deleted.');
+  await expect(sheet.root).toContainText('1 transaction has both tags.');
+  await expect(sheet.root).toContainText('Rome trip will be deleted.');
   await expectAccessible(page);
   await errorReply(page, MERGE);
   await sheet.commit.click();
   await expect(sheet.failure).toHaveText("Couldn't merge the tags. Try again.");
+  await expect(sheet.commit).toBeFocused();
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
   await page.unroute(MERGE);
   await sheet.commit.click();
@@ -282,6 +398,7 @@ test('deleting a tag says what it touches and why it failed, then takes the tag 
   await errorReply(page, ONE_TAG, {method: 'DELETE'});
   await sheet.commit.click();
   await expect(sheet.failure).toHaveText("Couldn't delete the tag. Try again.");
+  await expect(sheet.commit).toBeFocused();
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
   await page.unroute(ONE_TAG);
   await sheet.back.click();
@@ -295,6 +412,21 @@ test('deleting a tag says what it touches and why it failed, then takes the tag 
   await expect(transactionList(page).chips).toHaveCount(0);
   await expect(transactionList(page).rows).toHaveCount(4);
   await expect(transactionRow(page, 'Example Hotel').open).not.toHaveAccessibleName(/Rome/);
+});
+
+test('deleting a tag far down the list says so where it can be seen', async ({page, bankData}) => {
+  await bankData(travels());
+  await addTags(
+    page,
+    Array.from({length: 24}, (_, index) => `Tag ${String(index + 1).padStart(2, '0')}`),
+  );
+  await page.setViewportSize(PHONE);
+  await page.goto('/transactions');
+  const sheet = await openDelete(page, 'Tag 20');
+  await sheet.commit.click();
+  await expect(sheet.edit('Tag 20')).toHaveCount(0);
+  await expect(sheet.edit('Tag 21')).toBeInViewport({ratio: 1});
+  await expect(sheet.root.getByText('Deleted Tag 20')).toBeInViewport({ratio: 1});
 });
 
 test('the only tag offers no merge', async ({page, bankData}) => {
@@ -439,6 +571,12 @@ test('no tags yet says how to make one, and while the list loads it holds the ro
   await addTags(page, ['Example one', 'Example two', 'Example three']);
   await page.reload();
   await expect(sheet.edit('Example three')).toBeVisible();
+  const endOf = async (locator: Locator) => {
+    const {x, width} = await boxOf(locator);
+    return x + width;
+  };
+  const count = sheet.row('Example three').locator('[data-value]');
+  const loaded = {count: await endOf(count), row: await boxOf(sheet.rows.first())};
   await expect.poll(() => page.evaluate(() => localStorage.length)).toBeGreaterThan(0);
   const release = await holdRequests(page, TAGS, {
     method: 'GET',
@@ -449,6 +587,10 @@ test('no tags yet says how to make one, and while the list loads it holds the ro
     await page.reload();
     await expect(sheet.root.getByRole('status').filter({hasText: 'Loading tags'})).toHaveCount(1);
     await expect(sheet.root.locator('[data-bone-row]')).toHaveCount(3);
+    const bones = sheet.root.locator('[data-bone-row]').first();
+    const {x, y, height} = loaded.row;
+    expect(await boxOf(bones)).toMatchObject({x, y, height});
+    expect(await endOf(bones.locator('[data-value]'))).toBeCloseTo(loaded.count, 0);
   } finally {
     release();
   }

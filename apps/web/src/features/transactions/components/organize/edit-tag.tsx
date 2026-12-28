@@ -1,62 +1,51 @@
 import type {TagWithCount} from '@wisp/contracts';
 import {Merge, Trash2} from 'lucide-react';
-import {useEffect, useEffectEvent, useState} from 'react';
+import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {useWide} from '@/components/core/use-wide';
-import {useGetTags, useTagChanging, useUpdateTag} from '@/features/banking/api/use-notes-and-tags';
+import {useTagChanging, useUpdateTag} from '@/features/banking/api/use-notes-and-tags';
 
 import {useOrganizeForm} from './organize-form';
 import {StepFoot} from './step-foot';
 import {type TagDraft, TagFields} from './tag-fields';
 import {useTagFailure} from './use-tag-failure';
+import {useTagWrite} from './use-tag-write';
 
 const SAVE_FAILED = "Couldn't save the tag. Try again.";
 
 const draftOf = ({name, color}: TagWithCount): TagDraft => ({name, color});
 
+function useDraft(tag: TagWithCount, busy: boolean) {
+  const [saved, setSaved] = useState(() => draftOf(tag));
+  const [draft, setDraft] = useState(saved);
+  if (!busy && (tag.name !== saved.name || tag.color !== saved.color)) {
+    setSaved(draftOf(tag));
+    setDraft({
+      name: draft.name === saved.name ? tag.name : draft.name,
+      color: draft.color === saved.color ? tag.color : draft.color,
+    });
+  }
+  return {saved, draft, setDraft};
+}
+
 export function EditTag({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
-  const {goTo, isLive, toTags} = useOrganizeForm();
+  const {goTo, toTags} = useOrganizeForm();
   const wide = useWide();
-  const [draft, setDraft] = useState(() => draftOf(tag));
-  const [base, setBase] = useState(draft);
+  const {saved, draft, setDraft} = useDraft(tag, useTagChanging(tag.id));
   const failure = useTagFailure(SAVE_FAILED, draft);
   const {updateTag} = useUpdateTag();
-  const isSaving = useTagChanging(tag.id, 'update');
-  const busy = useTagChanging(tag.id);
-  const {tags} = useGetTags();
-  const saved = tags?.find(({id}) => id === tag.id);
-  const [waiting, setWaiting] = useState(busy);
-  if (waiting && !busy) {
-    setWaiting(false);
-    if (saved) {
-      setDraft(draftOf(saved));
-      setBase(draftOf(saved));
-    }
-  }
-  const isGone = tags !== undefined && !saved;
-  const leave = useEffectEvent(() => toTags());
-  useEffect(() => {
-    if (isGone) leave();
-  }, [isGone]);
+  const {send, isWriting, busy} = useTagWrite({id: tag.id, action: 'update', failure});
 
   const save = async () => {
     const name = draft.name.trim();
     if (!name) return failure.refuseEmpty();
-    const renamed = failure.mayHaveSaved() || name !== base.name;
-    const recoloured = failure.mayHaveSaved() || draft.color !== base.color;
+    const renamed = failure.mayHaveSaved() || name !== saved.name;
+    const recoloured = failure.mayHaveSaved() || draft.color !== saved.color;
     if (!renamed && !recoloured) return toTags();
-    const reportFailure = failure.attempt();
-    try {
-      await updateTag({
-        id: tag.id,
-        ...(renamed && {name}),
-        ...(recoloured && {color: draft.color}),
-      });
-      if (isLive()) toTags();
-    } catch (error) {
-      reportFailure(error);
-    }
+    await send(() =>
+      updateTag({id: tag.id, ...(renamed && {name}), ...(recoloured && {color: draft.color})}),
+    );
   };
 
   return (
@@ -98,7 +87,7 @@ export function EditTag({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean
       </div>
       <StepFoot
         failure={failure.inPlace}
-        busy={isSaving}
+        busy={isWriting}
         disabled={busy}
         onCommit={() => void save()}
       >

@@ -1,26 +1,47 @@
 import type {Tag} from '@wisp/contracts';
 import {useSyncExternalStore} from 'react';
+import {z} from 'zod';
+
+import {readStorage, writeStorage} from '@/utils/storage';
 
 type TagId = Tag['id'];
 
-const mergedInto = new Map<TagId, TagId>();
-const listeners = new Set<() => void>();
-let listed: readonly TagId[] = [];
-let gone: ReadonlyMap<TagId, TagId | null> = new Map();
+const MERGED_KEY = 'merged-tags';
+const mergedSchema = z.record(z.string(), z.string());
 
-export const noteMerge = (id: TagId, into: TagId) => void mergedInto.set(id, into);
+function savedMerges(): Record<TagId, TagId> {
+  try {
+    return mergedSchema.parse(JSON.parse(readStorage('session', MERGED_KEY) ?? '{}'));
+  } catch {
+    return {};
+  }
+}
+
+let mergedInto = savedMerges();
+let listed: ReadonlySet<TagId> | null = null;
+const listeners = new Set<() => void>();
+
+function keepMerges(merges: Record<TagId, TagId>) {
+  mergedInto = merges;
+  writeStorage('session', MERGED_KEY, JSON.stringify(merges));
+}
+
+export const noteMerge = (id: TagId, into: TagId) => keepMerges({...mergedInto, [id]: into});
+
+function list(ids: ReadonlySet<TagId>) {
+  if (listed?.size === ids.size && [...ids].every((id) => listed!.has(id))) return;
+  listed = ids;
+  for (const listener of listeners) listener();
+}
+
+export const noteNewTag = ({id}: Pick<Tag, 'id'>) => listed && list(new Set([...listed, id]));
 
 export function noteTags(tags: readonly Pick<Tag, 'id'>[]) {
-  const now = new Set(tags.map(({id}) => id));
-  const left = listed.filter((id) => !now.has(id));
-  const isKnown = [...gone.keys()].every((id) => !now.has(id));
-  listed = [...now];
-  if (left.length === 0 && isKnown) return;
-  gone = new Map([
-    ...[...gone].filter(([id]) => !now.has(id)),
-    ...left.map((id) => [id, mergedInto.get(id) ?? null] as const),
-  ]);
-  for (const listener of listeners) listener();
+  const ids = new Set(tags.map(({id}) => id));
+  const merges = Object.entries(mergedInto);
+  const happened = merges.filter(([id]) => !ids.has(id));
+  if (happened.length < merges.length) keepMerges(Object.fromEntries(happened));
+  list(ids);
 }
 
 const subscribe = (listener: () => void) => {
@@ -28,21 +49,19 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-function withoutGone(ids: readonly TagId[], gone: ReadonlyMap<TagId, TagId | null>) {
-  const current = (id: TagId | null, seen: readonly TagId[] = []): TagId | null => {
-    if (id === null || !gone.has(id)) return id;
-    return seen.includes(id) ? null : current(gone.get(id)!, [...seen, id]);
-  };
-  return [...new Set(ids.map((id) => current(id)))].filter((id) => id !== null);
+function current(id: TagId, seen: readonly TagId[] = []): TagId | null {
+  if (!listed || listed.has(id)) return id;
+  const into = mergedInto[id];
+  return into === undefined || seen.includes(id) ? null : current(into, [...seen, id]);
 }
 
 export function currentTagIds(ids: TagId[] | undefined) {
-  if (!ids?.some((id) => gone.has(id))) return ids;
-  const current = withoutGone(ids, gone);
-  return current.length > 0 ? current : undefined;
+  if (!ids || !listed || ids.every((id) => listed!.has(id))) return ids;
+  const kept = [...new Set(ids.map((id) => current(id)))].filter((id) => id !== null);
+  return kept.length > 0 ? kept : undefined;
 }
 
 export function useCurrentTagIds(ids: TagId[] | undefined) {
-  useSyncExternalStore(subscribe, () => gone);
+  useSyncExternalStore(subscribe, () => listed);
   return currentTagIds(ids);
 }

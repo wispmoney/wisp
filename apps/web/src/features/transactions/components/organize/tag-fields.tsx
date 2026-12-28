@@ -4,6 +4,8 @@ import {ColorChoice} from '@/components/core/color-choice';
 import {TextField} from '@/components/core/field';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
 
+import {NAME_PROBLEMS} from './use-tag-failure';
+
 const COLORS = TAG_COLORS.map((value) => ({value, ...TAG_COLOR_META[value]}));
 
 export type TagDraft = {name: string; color: TagColor};
@@ -42,7 +44,7 @@ export function TagFields({
         autoFocus={autoFocus}
         busy={busy}
         refused={problem !== undefined}
-        failure={{text: problem}}
+        failure={{text: problem, room: NAME_PROBLEMS}}
         onChange={(event) => onName(event.target.value)}
       />
       <ColorChoice

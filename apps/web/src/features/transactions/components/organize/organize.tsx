@@ -117,6 +117,7 @@ export function Organize({
             foot,
             said,
             isLive: () => latest.current.open && latest.current.run === run,
+            back: organize.back,
             goTo: (to) => {
               setSaid(null);
               organize.goTo(to);

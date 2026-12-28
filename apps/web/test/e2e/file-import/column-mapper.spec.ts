@@ -61,7 +61,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       confirmRefusals,
     });
     await page.goto('/');
-    await page.getByRole('button', {name: 'Choose your bank'}).click();
+    await page.getByRole('button', {name: 'Add a statement'}).click();
     const dialog = addDataPage(page).root;
     await pickAnotherBank(dialog);
     await dialog
