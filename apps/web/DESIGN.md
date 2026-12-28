@@ -51,8 +51,8 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
-- **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, nearing the top, changing page or keyboard focus in it restores it. Tabs stay 48 px high to press. Distances: `src/components/shell/use-shrink-while-scrolling.ts`.
-- **The highlight slides** to the open page's tab; from a page without a tab, at once.
+- **The dock shrinks** after some scrolling down: names fade, icons move to the middle, counts stay. Scrolling up a little, nearing the top, changing page or keyboard focus in it restores it. Tabs stay 48 px high to press. Distances: `src/components/shell/use-shrink-while-scrolling.ts`.
+- **The highlight slides** to the open page's tab.
 - **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction or merchant opens beside the list, which stays.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
@@ -122,6 +122,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end.
 - A balance's axis holds zero only when near it.
 - Lines and round markers never stretch.
+- A chart that needs a sentence to explain it is wrong.
 - A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Rows are equally high, a first or last week without payments low, for the whole visit. Amounts share one notation, or all go. A pressed day narrows only the list.
 
 ## States
