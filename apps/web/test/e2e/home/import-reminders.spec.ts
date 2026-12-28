@@ -64,6 +64,7 @@ const storedReminders = async (page: Page) =>
     .reminders;
 
 async function expectNextEmail(page: Page, name: string, id: string, day: number, status: string) {
+  await expect(reminderSwitch(page, name)).toHaveAccessibleDescription(/^Next email on /);
   const {nextEmailDate} = (await storedReminders(page)).find((one) => one.bankAccountId === id)!;
   expect(nextEmailDate).toMatch(new RegExp(`-${String(day).padStart(2, '0')}$`));
   const date = new Intl.DateTimeFormat('en-GB', {
@@ -219,9 +220,12 @@ for (const {name, viewport} of [
       await expect(day).toHaveAccessibleName('Send on the 1st');
       await expect(day).toBeDisabled();
 
+      const lastRow = reminderSwitch(page, 'Example Joint Account');
+      const before = await boxOf(lastRow);
       await reminderSwitch(page, 'Example Savings').click();
       await expect(day).toBeEnabled();
       await expectNextEmail(page, 'Example Savings', ids[1], 1, 'Last imported 36 days ago');
+      expect(await boxOf(lastRow)).toEqual(before);
       const release = await holdRequests(page, REMINDER, {method: 'PUT'});
       try {
         await pickDay(page, '12th');

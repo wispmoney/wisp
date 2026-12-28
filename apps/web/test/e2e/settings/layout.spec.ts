@@ -540,12 +540,6 @@ test.describe('against worst-case replies', () => {
         expect.soft(await overflowing(over, 'h2, dd, button')).toEqual([]);
         await over.getByRole('button', {name: 'Cancel', exact: true}).click();
         await expect(over).toBeHidden();
-
-        await settings.getByRole('button', {name: 'Show steps', exact: true}).click();
-        await expect(settings.getByRole('figure', {name: 'Server URL'})).toBeVisible();
-        await capture(page, `connect-steps-${theme}-${width}`);
-        await expectSettingsFits(settings);
-        expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
       });
     });
   }
@@ -757,6 +751,12 @@ test.describe('against worst-case replies', () => {
         expect.soft(await overflowing(over, 'h2, dd, button')).toEqual([]);
         await over.getByRole('button', {name: 'Cancel', exact: true}).click();
         await expect(over).toBeHidden();
+
+        await settings.getByRole('button', {name: 'Show steps', exact: true}).click();
+        await expect(settings.getByRole('figure', {name: 'Server URL'})).toBeVisible();
+        await capture(page, `connect-steps-${theme}-${width}`);
+        await expectSettingsFits(settings);
+        expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
       });
     });
   }

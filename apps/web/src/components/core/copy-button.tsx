@@ -5,18 +5,19 @@ import {WidestLabel} from './widest-label';
 
 export type CopyState = {copied: boolean; refused: boolean; onCopy: () => void};
 
-type CopyButtonProps = Omit<CopyState, 'refused'> & {label?: string; 'aria-label'?: string};
+type CopyButtonProps = Omit<CopyState, 'refused'> & {label?: string; of?: string};
 
-export function CopyButton({copied, onCopy, label = 'Copy', ...name}: CopyButtonProps) {
+export function CopyButton({copied, onCopy, label = 'Copy', of}: CopyButtonProps) {
+  const says = copied ? 'Copied' : label;
   return (
     <span className='-mr-1.5 flex shrink-0'>
-      <Button variant='text' bleeds='start' {...name} onClick={onCopy}>
+      <Button variant='text' bleeds='start' aria-label={of && `${says} ${of}`} onClick={onCopy}>
         <WidestLabel
           labels={[label, 'Copied']}
           icon={copied ? <Check /> : <Copy />}
           className='justify-items-end'
         >
-          {copied ? 'Copied' : label}
+          {says}
         </WidestLabel>
       </Button>
       <span role='status' className='sr-only font-text'>

@@ -121,7 +121,7 @@ for (const {device, width, minTouchHeight} of [
     const copyCommand = connect.getByRole('button', {name: 'Copy Command', exact: true});
     expect((await copyCommand.boundingBox())!.height).toBeGreaterThanOrEqual(minTouchHeight);
     await copyCommand.click();
-    await expect(copyCommand).toHaveText('Copied');
+    await expect(connect.getByRole('button', {name: 'Copied Command'})).toHaveText('Copied');
     expect(await copies()).toEqual([claudeCommand]);
     await expect(copyCommand).toHaveText('Copy', {timeout: 4000});
     expect(requests).not.toContain('POST');

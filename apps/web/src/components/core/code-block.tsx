@@ -21,11 +21,11 @@ export function CodeBlockLook({label, code, refused, ...copy}: CodeBlockProps & 
         <figcaption className='min-w-0 flex-[1_1_8rem] text-detail text-ink-quiet'>
           <GivesWay failure={copyFailure(refused)}>{label}</GivesWay>
         </figcaption>
-        <CopyButton {...copy} aria-label={`Copy ${label}`} />
+        <CopyButton {...copy} of={label} />
       </div>
       <ScrollArea sideways label={label} className='-mx-3' viewportClassName='px-3 pb-3'>
-        <pre className='w-fit font-mono text-detail leading-relaxed text-ink'>
-          <code>{code}</code>
+        <pre className='w-fit text-detail leading-relaxed text-ink'>
+          <code className='font-mono'>{code}</code>
         </pre>
       </ScrollArea>
     </figure>

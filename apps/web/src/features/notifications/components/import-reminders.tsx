@@ -34,6 +34,10 @@ const NO_ACCOUNTS =
   'After you import a statement, you can turn on a reminder for its account here.';
 const SAVE_FAILED = "Couldn't save the import reminder. Try again.";
 const OFFLINE = offlineReason('save');
+const LONGEST_DATE = '2026-09-28';
+
+const nextEmail = (date: string, status: string) =>
+  `Next email on ${longDayLabel(date)} · ${status}`;
 
 export function ImportReminders() {
   const reminders = useImportReminders();
@@ -179,16 +183,13 @@ function ReminderSwitch({
   const failure = useFailureInPlace(SAVE_FAILED);
   const {day, nextEmailDate} = reminder;
   const status = lastImport(reminder);
-  const dated =
-    day !== null && nextEmailDate
-      ? `Next email on ${longDayLabel(nextEmailDate)} · ${status}`
-      : status;
+  const isDated = day !== null && nextEmailDate !== null && !dateIsOld;
   return (
     <Switch
       mark={mark}
       label={name}
-      detail={dateIsOld ? status : dated}
-      lineRoom={dated}
+      detail={isDated ? nextEmail(nextEmailDate, status) : status}
+      lineRoom={nextEmail(LONGEST_DATE, status)}
       checked={day !== null}
       saving={saving}
       disabled={locked}

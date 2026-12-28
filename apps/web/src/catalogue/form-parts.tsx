@@ -354,7 +354,7 @@ function FieldParts() {
       </Specimen>
       <Specimen state='Copy button, before and after'>
         <div data-sample='copy-button'>
-          <CopyButton copied={false} label='Copy token' aria-label='Copy it' onCopy={nothing} />
+          <CopyButton copied={false} label='Copy' of='config.toml' onCopy={nothing} />
         </div>
         <div data-sample='copy-button-copied'>
           <CopyButton copied={true} onCopy={nothing} />
