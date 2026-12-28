@@ -36,8 +36,8 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
-- Phone content fades under pinned parts and behind the dock, with no blur.
-- A phone title's controls share its line or drop together, by width and text size.
+- Phone content fades under pinned parts and the dock, without blur.
+- A phone title's controls share its line or drop together.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Loading, missing, empty and failed states take its room.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none.
