@@ -1,4 +1,5 @@
-import {centsMoney, formatWholeMoney} from '@/utils/money';
+import {formatCount} from '@/utils/count';
+import {centsMoney} from '@/utils/money';
 
 import type {ChartLink} from './chart-link';
 
@@ -56,7 +57,7 @@ export type FiguresOfBar = {
 };
 
 export const wordsOf = (value: number, currency: string | null) =>
-  currency === null ? formatWholeMoney(value, null) : centsMoney(value, currency);
+  currency === null ? formatCount(value) : centsMoney(value, currency);
 
 export function figuresOf(
   bar: PeriodBar | undefined,

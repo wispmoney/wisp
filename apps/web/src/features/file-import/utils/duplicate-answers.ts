@@ -8,6 +8,7 @@ import type {
 import {differenceInCalendarDays, parseISO} from 'date-fns';
 
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -17,12 +18,12 @@ export type DuplicateAnswers = Readonly<Record<string, DuplicateAnswer>>;
 const UNNAMED = 'Transaction';
 
 export const fileRowName = (row: BankImportFileRow) =>
-  row.description || row.counterpartyName || UNNAMED;
+  withoutIbans(row.description || row.counterpartyName || UNNAMED);
 
 export const fileRowDate = (row: BankImportFileRow) => row.bookingDate ?? row.valueDate;
 
 export const matchName = (match: BankImportDoubtfulCandidate) =>
-  match.displayDescription || match.counterpartyName || UNNAMED;
+  withoutIbans(match.displayDescription || match.counterpartyName || UNNAMED);
 
 export const matchDate = (match: BankImportDoubtfulCandidate) =>
   match.transactionDate ?? match.bookingDate ?? match.valueDate;

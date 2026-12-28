@@ -6,6 +6,8 @@ import {useEffect, useRef, useState} from 'react';
 import {api} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
+import {bankInitials} from '../utils/mark-letter';
+
 export type BankArtwork = Pick<BankConnectionAspsp, 'logoUrl' | 'logo'>;
 type BankLogoProps = {
   bank: BankArtwork & {name: string};
@@ -53,8 +55,8 @@ export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}
           onError={() => setFailed(src)}
         />
       );
-    if (bank.name) return <span>{initials(bank.name)}</span>;
-    return <Building2 className='h-4 w-4' />;
+    const initials = bankInitials(bank.name);
+    return initials ? <span>{initials}</span> : <Building2 className='h-4 w-4' />;
   };
   return (
     <span
@@ -69,14 +71,4 @@ export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}
       {artwork()}
     </span>
   );
-}
-
-function initials(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return (
-    words
-      .slice(0, 2)
-      .map((word) => word[0])
-      .join('') || name.slice(0, 2)
-  ).toUpperCase();
 }

@@ -15,6 +15,7 @@ import {WordBone} from '@/components/core/line-bone';
 import {Meter, ShareBar} from '@/components/core/meter';
 import {dayLabel} from '@/utils/day-labels';
 import {formatCurrency} from '@/utils/format-currency';
+import {spokenAmount} from '@/utils/hidden-amounts';
 import {parseCalendarDate} from '@/utils/month';
 
 import {
@@ -90,7 +91,7 @@ function AiSpend({spend}: {spend: OperatorAiSpend}) {
           label='AI spend against the credit'
           value={spentUsd}
           max={creditUsd}
-          valueText={`${usd(spentUsd)} of ${usd(creditUsd)}`}
+          valueText={spokenAmount(`${usd(spentUsd)} of ${usd(creditUsd)}`)}
           tone={spentUsd >= PROBLEM_SHARE * creditUsd ? 'problem' : 'usual'}
         />
         {unpricedCalls > 0 && (
@@ -210,8 +211,13 @@ function BankTable({
   );
 }
 
+const layoutShift = new Intl.NumberFormat('en', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 const formatVital = (metric: WebVitalMetric, value: number) =>
-  metric === 'CLS' ? value.toFixed(2) : `${Math.round(value).toLocaleString('en')} ms`;
+  metric === 'CLS' ? layoutShift.format(value) : `${Math.round(value).toLocaleString('en')} ms`;
 
 export function SpeedSection({
   read,
