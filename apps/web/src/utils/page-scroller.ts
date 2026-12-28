@@ -64,9 +64,24 @@ export function keepRowInView(rows: string, opened?: HTMLElement | null) {
 type Tops = {page: number | undefined; side?: number};
 const scrollTops = new Map<string, Tops>();
 let heldTops: Tops | undefined;
+let stopFollowing: (() => void) | null = null;
 
 export function holdPageScroll() {
-  heldTops = {page: pageScroller()?.scrollTop};
+  stopFollowing?.();
+  const scroller = pageScroller();
+  const held: Tops = {page: scroller?.scrollTop};
+  heldTops = held;
+  let isReaders = false;
+  const follow = () => {
+    if (isReaders) held.page = scroller?.scrollTop;
+  };
+  const stopListening = onReaderInput(() => (isReaders = true));
+  scroller?.addEventListener('scroll', follow);
+  stopFollowing = () => {
+    stopListening();
+    scroller?.removeEventListener('scroll', follow);
+    stopFollowing = null;
+  };
 }
 
 function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
@@ -136,6 +151,7 @@ export function keepPageScrollForBack(router: {
     const tops = held ?? (traversed ? scrollTops.get(entryKey(toLocation)) : undefined);
     traversed = false;
     heldTops = undefined;
+    stopFollowing?.();
     releaseRoom?.();
     if (pathChanged && tops?.page !== undefined) openAt(tops.page);
     else scrollTo(pageScroller(), tops?.page);

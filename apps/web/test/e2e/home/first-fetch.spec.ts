@@ -11,7 +11,7 @@ const SECTION_SPACE = 32;
 const PHONE_HEADER_LINE = 1;
 
 test.describe('Home while a new bank fetches', () => {
-  test.use({timezoneId: 'Europe/Amsterdam', named: false, serviceWorkers: 'block'});
+  test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
   const fetchSecondBank = async (page: Page, bankData: BankData) => {
     await bankData({bankName: 'Example Second Bank', accounts: [{}]});

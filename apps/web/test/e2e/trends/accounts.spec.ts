@@ -64,7 +64,7 @@ for (const width of [390, 1440])
     await listed(() => amount.click());
     await page.goBack();
     await expect(amount).toBeFocused();
-    const missing = page.getByRole('link', {name: "1 transaction isn't included in EUR totals"});
+    const missing = page.getByRole('link', {name: "1 transaction isn't in EUR totals"});
     await listed(() => missing.click());
     await expect(page.getByText('Example Travel Shop')).toBeVisible();
     await page.goBack();

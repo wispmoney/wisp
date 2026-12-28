@@ -10,7 +10,6 @@ const RESET_TOKEN = '3f2b8c1e-7a54-4d0b-9c66-1e8f0a5d2b47';
 const REMINDER_TOKEN = 'x'.repeat(43);
 const EMAIL = 'alex@example.test';
 const LONG_EMAIL = 'maximiliana-alexandrina.featherstonehaugh.household.accounts@mail.department.example.test';
-const LONG_NAME = 'Maximiliana Wolfeschlegelsteinhausenbergerdorff';
 const LONG_BANK = 'Example Landesgenossenschaftszentralbank of Upper and Lower Exampleshire';
 
 const linkWith = (path: string, params: Record<string, string>) => `${APP}${path}?${new URLSearchParams(params)}`;
@@ -35,7 +34,7 @@ const syncBroken = (bankName: string, lastSyncDescription: string) => ({
 	nextStep: 'Open your bank connections to see if you need to reconnect.',
 	subject: `Can't sync ${bankName}`,
 	bankName,
-	reason: 'Recent syncs failed.',
+	reason: "Recent syncs didn't work.",
 	lastSyncDescription,
 	bankConnectionsUrl: `${APP}/accounts`,
 });
@@ -48,27 +47,24 @@ const inactive = (email: string, deleteOn: string, last: boolean) => ({
 	last,
 });
 
-const reset = (name: string, email: string) => ({
-	name,
+const reset = (email: string) => ({
 	resetUrl: linkWith('/reset-password', {email, token: RESET_TOKEN}),
 	expiration: '1 hour',
 });
 
-const newEmail = (name: string, email: string) => ({
-	name,
+const newEmail = (email: string) => ({
 	verificationUrl: linkWith('/verify-email-change', {email, token: RESET_TOKEN}),
 	expiration: '1 hour',
 });
 
-const welcome = (name: string | null, email: string) => ({
-	name,
+const welcome = (email: string) => ({
 	verificationUrl: linkWith('/verify-email', {email, code: '482913'}),
 	code: '482913',
 	expiration: '1 hour',
 });
 
 const importReminder = (account: string, day: number) => ({
-	subject: 'Time to import your bank statement',
+	subject: 'Time to add your bank statement',
 	account,
 	day,
 	importUrl: `${APP}/import`,
@@ -123,7 +119,7 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 		typical: {email: EMAIL, ...moment},
 		long: {email: LONG_EMAIL, ...longMoment},
 	},
-	'reset-password': {typical: reset('Alex', EMAIL), long: reset(LONG_NAME, LONG_EMAIL)},
+	'reset-password': {typical: reset(EMAIL), long: reset(LONG_EMAIL)},
 	'sign-up-attempt': {
 		typical: {email: EMAIL, loginUrl: `${APP}/login`},
 		long: {email: LONG_EMAIL, loginUrl: `${APP}/login`},
@@ -136,6 +132,6 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 		typical: {email: EMAIL, ...moment},
 		long: {email: LONG_EMAIL, ...longMoment},
 	},
-	'verify-new-email': {typical: newEmail('Alex', EMAIL), long: newEmail(LONG_NAME, LONG_EMAIL)},
-	welcome: {typical: welcome('Alex', EMAIL), long: welcome(LONG_NAME, LONG_EMAIL)},
+	'verify-new-email': {typical: newEmail(EMAIL), long: newEmail(LONG_EMAIL)},
+	welcome: {typical: welcome(EMAIL), long: welcome(LONG_EMAIL)},
 };

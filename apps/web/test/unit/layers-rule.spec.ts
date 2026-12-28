@@ -125,7 +125,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
     },
     {
       name: 'bank data reads a component of a screen and of two parts',
-      filename: inSrc('features/banking/components/bank-transaction-details.tsx'),
+      filename: inSrc('features/banking/components/transaction-list-row.tsx'),
       code: [
         `import {RecurringPage} from '@/features/upcoming/components/recurring-page';`,
         `import {ConnectBankSteps} from '@/features/add-data/components/connect-bank-steps';`,

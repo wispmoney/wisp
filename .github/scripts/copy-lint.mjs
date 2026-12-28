@@ -6,7 +6,7 @@ const TERMS = [
   { avoid: /\bre-?authori[sz]/i, use: "reconnect" },
   { avoid: /\bsign(?:ed|ing)?[- ](?:in|out)\b/i, use: "log in or log out" },
   { avoid: /\brate limit exceeded\b/i, use: "Too many requests" },
-  { avoid: /\bmoney movements?\b/i, use: "internal movement" },
+  { avoid: /\bmoney movements?\b/i, use: "own transfers and exchanges" },
   { avoid: /\bcurrency for totals\b/i, use: "main currency" },
   { avoid: /\bbase[- ]currency\b/i, use: "main currency" },
   { avoid: /\btwo-step login\b/i, use: "two-factor authentication" },
@@ -27,6 +27,9 @@ const TERMS = [
       /\b(?:cancell?ed subscription|canceled bill|terminated (?:bill|subscription))s?\b/i,
     use: "cancelled bill",
   },
+  { avoid: /\btry again later\b/i, use: "Try again in a moment" },
+  { avoid: /\boverdue\b/i, use: "late" },
+  { avoid: /\bAI providers?\b/i, use: "AI service" },
 ];
 
 const NON_TEXT_ATTRIBUTE =
@@ -75,7 +78,7 @@ function isCodeOnly(node) {
 const CURLY = /[‘’“”]/;
 // TypeORM: spreads a list parameter written as `(:...name)`.
 const THREE_DOTS = /(?<!\(:)\.\.\./;
-const PLEASE_RETRY = /\bplease,? try again\b/i;
+const PLEASE = /\bplease\b/i;
 const UNABLE = /\bunable to\b/i;
 const WISP_FAILED =
   /\bWisp\s+(?:couldn't|can't|didn't|doesn't|hasn't|isn't|won't)\b/;
@@ -116,11 +119,15 @@ const saysThroughDate = (value) =>
     hasWord(inside, DATE_WORD),
   );
 
-function copyProblems(value, { namesWisp = false, namesServer = false } = {}) {
+function copyProblems(
+  source,
+  { namesWisp = false, namesServer = false } = {},
+) {
+  const value = source.replace(/\s+/g, " ");
   const problems = [];
   if (CURLY.test(value)) problems.push({ messageId: "curly" });
   if (THREE_DOTS.test(value)) problems.push({ messageId: "ellipsis" });
-  if (PLEASE_RETRY.test(value)) problems.push({ messageId: "please" });
+  if (PLEASE.test(value)) problems.push({ messageId: "please" });
   if (UNABLE.test(value)) problems.push({ messageId: "unable" });
   if (saysThroughDate(value)) problems.push({ messageId: "through" });
   if (
@@ -133,7 +140,7 @@ function copyProblems(value, { namesWisp = false, namesServer = false } = {}) {
   if (wispFailed)
     problems.push({
       messageId: "wispFailed",
-      data: { found: wispFailed[0].replace(/\s+/, " ") },
+      data: { found: wispFailed[0] },
     });
   for (const { avoid, use } of TERMS) {
     const found = value.match(avoid);
@@ -164,7 +171,8 @@ const text = {
     messages: {
       curly: "Use straight quotes and apostrophes in UI text.",
       ellipsis: 'Use "…" (one character) instead of "...".',
-      please: 'Retry copy says "Try again", without "Please".',
+      please:
+        'Say it without "Please": "Try again.", "Enter your password." (docs/wording.md).',
       unable: 'A failure reads "Couldn\'t …", not "Unable to".',
       through:
         'Before a date, a label says "to 26 Dec" and a sentence "up to and including 26 December", not "through" (docs/wording.md).',

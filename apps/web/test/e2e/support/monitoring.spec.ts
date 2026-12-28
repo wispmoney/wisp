@@ -128,7 +128,6 @@ test('an error goes to the tracker named by the server, with its code, route tem
       '12.50',
       'cookie-secret-value',
       freshAccount.email,
-      freshAccount.name,
       userAgent,
     ].filter((value) => stored.includes(value)),
   ).toEqual([]);
