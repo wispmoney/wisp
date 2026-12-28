@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 import type {
   Account,
+  BankConnection,
   BankConnectionAspsp,
   ImportReminderList,
   ImportReminderUnsubscribe,
@@ -327,7 +328,14 @@ test('a new day that saves for only some accounts is reported once, the days dif
   await expect(reminderSwitch(page, 'Example Card')).toHaveAccessibleDescription(
     'Last imported 40 days ago',
   );
-  await expect(emailsFailure(page).last()).toContainText("Couldn't refresh import reminders");
+  const unread = emailsFailure(page).filter({hasText: "Couldn't refresh import reminders"});
+  await expect(unread).toBeVisible();
+
+  const readAgain = page.waitForResponse(`${API_URL}/import-reminders`);
+  await reminderSwitch(page, 'Example Joint Account').click();
+  expect((await readAgain).status()).toBe(429);
+  await expect(reminderSwitch(page, 'Example Joint Account')).toBeChecked();
+  await expect(unread).toBeVisible();
 
   listFails = false;
   await emails(page).getByRole('button', {name: 'Try again', exact: true}).click();
@@ -383,6 +391,45 @@ test('when the list of banks fails, the reminders say so, and Try again shows th
   failing = false;
   await emails(page).getByRole('button', {name: 'Try again', exact: true}).click();
   await expect(emails(page).getByRole('switch')).toHaveCount(3);
+});
+
+test('a reminder whose account is not in the list of banks yet is said to be missing when that list fails, and the shared day waits for it', async ({
+  page,
+  bankData,
+}) => {
+  const ids = await statementFiles(bankData);
+  await remindOnThe5th(page, ids);
+  let isKnown = false;
+  let failing = false;
+  await stackSetting(page, `${API_URL}/bank-connections`, async (route) => {
+    const response = await route.fetch();
+    const banks = (await response.json()) as BankConnection[];
+    const listed = banks.map((bank) => ({
+      ...bank,
+      bankAccounts: bank.bankAccounts.filter(({id}) => isKnown || id !== ids[0]),
+    }));
+    await fulfillJson<BankConnection[]>(route, listed, response);
+  });
+  await rateLimited(page, `${API_URL}/bank-connections`, {
+    body: {statusCode: 429, message: 'Too Many Requests'},
+    when: () => failing,
+  });
+  await page.goto('/settings/notifications');
+  const day = sendOn(page).first();
+  await expect(emails(page).getByRole('switch')).toHaveCount(2);
+  await expect(day).toBeEnabled();
+
+  failing = true;
+  await refocus(page);
+  await expect(emailsFailure(page)).toContainText("Couldn't refresh import reminders");
+  await expect(day).toBeDisabled();
+
+  failing = false;
+  isKnown = true;
+  await emails(page).getByRole('button', {name: 'Try again', exact: true}).click();
+  await expect(emails(page).getByRole('switch')).toHaveCount(3);
+  await expect(emailsFailure(page)).toHaveCount(0);
+  await expect(day).toBeEnabled();
 });
 
 test('a stopped reminder says so without a date', async ({page, bankData}) => {

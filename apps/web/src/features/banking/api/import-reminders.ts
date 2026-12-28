@@ -55,12 +55,13 @@ export function useImportReminders({enabled = true} = {}) {
 export function useUpdateImportReminders() {
   const queryClient = useQueryClient();
   const store = async (known: Map<string, Partial<ImportReminder>>) => {
-    const stoppedRead = queryClient.isFetching(LIST) > 0;
+    const read = queryClient.getQueryState(IMPORT_REMINDERS_KEY);
+    const isUnread = read?.status === 'error' || read?.fetchStatus !== 'idle';
     await queryClient.cancelQueries(LIST);
     queryClient.setQueryData<ImportReminder[]>(IMPORT_REMINDERS_KEY, (reminders) =>
       reminders?.map((reminder) => ({...reminder, ...known.get(reminder.bankAccountId)})),
     );
-    return stoppedRead;
+    return isUnread;
   };
   return useMutation({
     mutationKey: SAVE_KEY,
@@ -80,8 +81,8 @@ export function useUpdateImportReminders() {
         }
       };
       await Promise.all(bankAccountIds.map(saveOne));
-      const stoppedRead = await store(known);
-      if (stoppedRead || refusals.length > 0) void queryClient.invalidateQueries(LIST);
+      const isUnread = await store(known);
+      if (isUnread || refusals.length > 0) void queryClient.invalidateQueries(LIST);
       if (refusals.length > 0) throw refusals[0];
     },
   });

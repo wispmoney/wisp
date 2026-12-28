@@ -48,18 +48,28 @@ const nextEmail = (date: string, status: string) =>
 export function ImportReminders() {
   const reminders = useImportReminders();
   const {bankConnections, ...connections} = useGetAllBankConnections();
-  const failure = useHeldFailure(reminders, {
-    countsFailedRefresh: true,
-    section: {missing: !bankConnections, reads: [connections]},
-  });
   const accounts =
     reminders.data && bankConnections && importReminderAccounts(reminders.data, bankConnections);
+  const lacksAccount = accounts !== undefined && accounts.length < reminders.data!.length;
+  const failure = useHeldFailure(reminders, {
+    countsFailedRefresh: true,
+    section: {missing: !bankConnections || lacksAccount, reads: [connections]},
+  });
   const size = useKnownSize('import-reminders', accounts?.length);
 
   if (accounts && accounts.length > 0)
-    return <ReminderGroup accounts={accounts} refreshFailure={failure} />;
+    return (
+      <ReminderGroup
+        accounts={accounts}
+        awaitsAccount={
+          lacksAccount && (failure !== undefined || connections.fetchStatus !== 'idle')
+        }
+        refreshFailure={failure}
+      />
+    );
   const content = () => {
-    if (accounts) return <p className='text-copy text-balance text-ink-quiet'>{NO_ACCOUNTS}</p>;
+    if (accounts && !(failure && lacksAccount))
+      return <p className='text-copy text-balance text-ink-quiet'>{NO_ACCOUNTS}</p>;
     if (failure) return <FailedLoad title="Couldn't load import reminders" failure={failure} />;
     return (
       <div role='status'>
@@ -93,9 +103,11 @@ export function ImportReminders() {
 
 function ReminderGroup({
   accounts,
+  awaitsAccount,
   refreshFailure,
 }: {
   accounts: ImportReminderAccount[];
+  awaitsAccount: boolean;
   refreshFailure: Failure | undefined;
 }) {
   const online = useIsOnline();
@@ -131,7 +143,9 @@ function ReminderGroup({
         <ReminderDay
           day={sameDay ? day : null}
           saving={asked?.isNewDay === true}
-          locked={on.length === 0 || !online || (asked !== undefined && !asked.isNewDay)}
+          locked={
+            on.length === 0 || awaitsAccount || !online || (asked !== undefined && !asked.isNewDay)
+          }
           onChange={(next) =>
             void save(
               {
