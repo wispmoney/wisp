@@ -5,6 +5,7 @@ import {
 } from '@wisp/contracts';
 
 import {TextField} from '@/components/core/field';
+import {withoutAccountNumbers} from '@/utils/account-numbers';
 
 import {nameFromBank, useNameEdit} from '../../hooks/use-name-edit';
 import {EditStep} from './edit-step';
@@ -20,7 +21,7 @@ export function NameStep({
   footer: HTMLElement | null;
   onDone: () => void;
 }) {
-  const {draft, edit, save, isChanged, isPending, failure} = useNameEdit(
+  const {field, edit, save, isChanged, isPending, failure} = useNameEdit(
     account,
     connection,
     onDone,
@@ -36,10 +37,10 @@ export function NameStep({
     >
       <TextField
         label='Account name'
-        value={draft}
+        {...field}
         autoComplete='off'
         maxLength={BANK_ACCOUNT_ALIAS_MAX_LENGTH}
-        placeholder={nameFromBank(account)}
+        placeholder={withoutAccountNumbers(nameFromBank(account))}
         busy={isPending}
         hint='Leave it empty to use the name from your bank.'
         failure={failure.inPlace}

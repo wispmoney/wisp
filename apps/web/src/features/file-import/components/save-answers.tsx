@@ -15,6 +15,8 @@ import {useGrownList} from '@/hooks/use-grown-list';
 import {useMounted} from '@/hooks/use-mounted';
 import {HttpError, NetworkError, SessionChangedError, errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
 
 import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
 import {
@@ -26,7 +28,6 @@ import {
   fileRowDate,
   fileRowName,
 } from '../utils/duplicate-answers';
-import {formatCount, plural} from '../utils/import-format';
 import {ImportFrame} from './import-frame';
 
 const hasNoSuchMatch = (error: unknown) => errorCode(error, ['not_a_candidate']) !== undefined;
@@ -81,7 +82,7 @@ export function SaveAnswers({
   });
   const noticeId = `bank-import-answers-${summary.id}`;
   const failure = useFailureInPlace(
-    [`Couldn't save ${plural(rows.length, 'answer')}. Try again.`, MATCH_GONE],
+    [`Couldn't save ${countLabel(rows.length, 'answer')}. Try again.`, MATCH_GONE],
     {toastId: noticeId},
   );
   const left = rows.filter((row) => !elsewhere.has(row.id)).length - answered.length;
@@ -123,7 +124,7 @@ export function SaveAnswers({
     const missed = answered.filter(
       ({row}) => !done.has(row.id) && !answeredElsewhere.has(row.id),
     ).length;
-    const said = done.size > 0 ? `${plural(done.size, 'answer')} saved` : undefined;
+    const said = done.size > 0 ? `${countLabel(done.size, 'answer')} saved` : undefined;
     const forgetOnceLeft = () =>
       !isHere.current && onSaved(new Set([...done, ...answeredElsewhere]));
     if (missed === 0) {
@@ -139,7 +140,7 @@ export function SaveAnswers({
     setSaving(false);
     setSaved(new Set());
     setFailed(refused);
-    const title = `Couldn't save ${plural(missed, 'answer')}`;
+    const title = `Couldn't save ${countLabel(missed, 'answer')}`;
     report(problem, {
       said: withoutMatch.size === missed ? MATCH_GONE : `${title}. Try again.`,
       away: {title, description: 'Open the import to answer again.'},
@@ -165,7 +166,7 @@ export function SaveAnswers({
 
   const buttonWords = () => {
     if (finished) return 'Back to the import';
-    return answered.length === 0 ? 'Save answers' : `Save ${plural(answered.length, 'answer')}`;
+    return answered.length === 0 ? 'Save answers' : `Save ${countLabel(answered.length, 'answer')}`;
   };
 
   return (
@@ -213,7 +214,7 @@ export function SaveAnswers({
           <p role='status' className='sr-only'>
             {saving && saved.size === 0
               ? 'Saving…'
-              : saved.size > 0 && `${plural(saved.size, 'answer')} saved`}
+              : saved.size > 0 && `${countLabel(saved.size, 'answer')} saved`}
           </p>
           <LoadedListEnd shown={shown} total={rows.length} onMore={showMore} />
         </>

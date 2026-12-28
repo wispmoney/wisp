@@ -16,7 +16,7 @@ import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
 import {refreshTagged} from '@/features/banking/api/use-notes-and-tags';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
 
-import {countLabel} from './lines';
+import {transactionCount} from './lines';
 
 export type BulkEdit = {selection: BankTransactionBulkSelection; selected: number} & (
   | {kind: 'category'; category: BankTransactionCategory; scope: BankTransactionBulkCategoryScope}
@@ -67,7 +67,7 @@ export function bulkRequest(edit: BulkEdit): BulkRequest {
 
 export function bulkOutcome(edit: BulkEdit, updated: number) {
   if (updated === 0) return NO_CHANGES;
-  const changed = countLabel(updated);
+  const changed = transactionCount(updated);
   switch (edit.kind) {
     case 'category':
       return `${changed} changed to ${formatBankTransactionCategory(edit.category)}`;
@@ -83,6 +83,6 @@ export function bulkOutcome(edit: BulkEdit, updated: number) {
 export function undoOutcome({restored, skipped}: BankTransactionUndoResult) {
   if (skipped === 0) return 'Change undone';
   return restored === 0
-    ? `Nothing undone. ${countLabel(skipped)} changed since.`
-    : `Undone, except ${countLabel(skipped)} that changed since.`;
+    ? `Nothing undone. ${transactionCount(skipped)} changed since.`
+    : `Undone, except ${transactionCount(skipped)} that changed since.`;
 }

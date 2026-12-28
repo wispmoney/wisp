@@ -61,13 +61,34 @@ export function keepRowInView(rows: string, opened?: HTMLElement | null) {
 type Tops = {page: number | undefined; side?: number};
 const scrollTops = new Map<string, Tops>();
 let heldTops: Tops | undefined;
+let awaitedSide: number | undefined;
+let stopFollowing: (() => void) | null = null;
 
 export function holdPageScroll() {
-  heldTops = {page: pageScroller()?.scrollTop};
+  stopFollowing?.();
+  const scroller = pageScroller();
+  const held: Tops = {page: scroller?.scrollTop};
+  heldTops = held;
+  let isReaders = false;
+  const follow = () => {
+    if (isReaders) held.page = scroller?.scrollTop;
+  };
+  const stopListening = onReaderInput(() => (isReaders = true));
+  scroller?.addEventListener('scroll', follow);
+  stopFollowing = () => {
+    stopListening();
+    scroller?.removeEventListener('scroll', follow);
+    stopFollowing = null;
+  };
 }
 
 function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
   if (scroller && top !== undefined) scroller.scrollTop = top;
+}
+
+export function placeSideScroll() {
+  scrollTo(sideScroller(), awaitedSide);
+  awaitedSide = undefined;
 }
 
 let releaseRoom: (() => void) | null = null;
@@ -133,9 +154,12 @@ export function keepPageScrollForBack(router: {
     const tops = held ?? (traversed ? scrollTops.get(entryKey(toLocation)) : undefined);
     traversed = false;
     heldTops = undefined;
+    stopFollowing?.();
     releaseRoom?.();
     if (pathChanged && tops?.page !== undefined) openAt(tops.page);
     else scrollTo(pageScroller(), tops?.page);
-    scrollTo(sideScroller(), tops?.side);
+    const side = sideScroller();
+    scrollTo(side, tops?.side);
+    awaitedSide = side ? undefined : tops?.side;
   });
 }

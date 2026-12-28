@@ -19,15 +19,15 @@ The phone comes first: held in one hand, often for ten seconds.
 - **Neutrals** are near-white and near-black with a trace of warmth.
 - **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
 - **Both themes are finished designs**.
-- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
+- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour, never the spending colour.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
 
 ## Type
 
-- **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
-- **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are heavier than body text, to read as pressable.
+- **Newsreader** gives titles, section headings and the few large totals weight without colour or boxes.
+- **Geist** is for everything else, with Inter's letters for Greek, which both lack. Controls and rows are heavier than body text, to read as pressable.
 - Amounts in lists use equal-width figures, lined up right. Screen readers get the full amount.
 - A title's last two words stay together where possible. A short one shrinks up to 15% for one line, else breaks evenly.
 - Named values adapt sizes to the window, never a component. `Figure` fits an amount to its room; amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
@@ -62,11 +62,11 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
 - **A step's buttons** stay in view and end right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
-- Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
+- Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title.
-- Short texts are balanced; a link's words stay together.
+- Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A double press's second press does nothing in what the first opened. A sheet never opens another.
-- **A searchable list** marks the row Enter would take only once the keyboard is used.
+- **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
@@ -129,7 +129,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 Every component and screen handles the states below and long content.
 
-- **Loading** has the shape, places and sizes of what comes, in one grey. A count or total that comes later has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; Home's lower sections, words beside its total and Trends' tabs, 2 seconds. A first visit's page waits for the main currency's answer. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
+- **Loading** has the shape, places and sizes of what comes, in one grey. A later count or total has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; Home's lower sections, words beside its total, Trends' tabs and Transactions' rows, 2 seconds. A first visit's page waits for the main currency's answer. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data** is the page without answers under one message. Real headings and dates stay; no amount is made up. _Nothing yet_, or no main currency: thin, still lines, open circles. _On its way_: grey shapes with one slow sweep; after a bank's silent day, a clock and still lines. _Recalculating_: only waiting amounts are grey. Only the message is read aloud and in the Tab order; dead choosers are dimmed. When data comes the message folds away. A failed bank is named.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **A message in a page** stands open, never in a box (a drop area's failure keeps its frame): an icon, title, what to do. A failure or warning about someone's money, bank or action colours icon and title; a section that couldn't load stays quiet.

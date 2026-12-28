@@ -135,7 +135,7 @@ test.describe('Signup', () => {
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);
       await expect(profileSettings(page).email).toBeVisible();
-      await expect(page.getByText('Your email has already been verified.')).toBeVisible();
+      await expect(page.getByText('Your email is already confirmed.')).toBeVisible();
     });
 
     test('should redirect to login on link click', async ({page}) => {
@@ -230,7 +230,8 @@ test.describe('Signup', () => {
 
     test('should show a required error for each empty field', async ({page}) => {
       await signupForm(page).submit.click();
-      await expect(page.getByText('Required')).toHaveCount(2);
+      await expect(page.getByText('Enter your email address.')).toBeVisible();
+      await expect(page.getByText('Enter your password.')).toBeVisible();
     });
 
     for (const {name, field, value, error} of [
@@ -238,7 +239,7 @@ test.describe('Signup', () => {
         name: 'password too short',
         field: 'password',
         value: '123',
-        error: 'Too short. Must be at least 8 characters.',
+        error: 'Use at least 8 characters.',
       },
       {
         name: 'password too long',
@@ -250,7 +251,7 @@ test.describe('Signup', () => {
         name: 'invalid email format',
         field: 'email',
         value: 'invalid-email',
-        error: 'Please enter a valid email address.',
+        error: 'Enter an email address, such as user@example.com.',
       },
     ] as const) {
       test(`should show error for ${name}`, async ({page}) => {

@@ -11,9 +11,9 @@ import {
   useRemoveBankAccount,
   useUpdateBankAccount,
 } from '@/features/file-import/api/use-bank-account-settings';
-import {plural} from '@/features/file-import/utils/import-format';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {countLabel} from '@/utils/count-label';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {isDeleteTyped} from '../../utils/delete-word';
@@ -79,7 +79,7 @@ export function RemoveAccountDialog({
     }
     notice(
       counts.transactions > 0
-        ? `${name} deleted with its ${plural(counts.transactions, 'transaction')}`
+        ? `${name} deleted with its ${countLabel(counts.transactions, 'transaction')}`
         : `${name} deleted`,
       {id: `account-removed-${account.id}`},
     );

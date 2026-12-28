@@ -248,89 +248,93 @@ test.describe('removing a bank connection', () => {
         accountsPage(page).removal.getByText('Keep accounts and history', {exact: true}).click(),
     },
   ])
-    test(`pages seen before show, without a reload, everything ${label} the bank’s accounts after it is removed with ${choice}`, async ({
-      page,
-      bankData,
-    }) => {
-      const paidMonthly = (name: string, dueIn: number) => [
-        ...[1, 2, 3, 4, 5].map((months) =>
-          paid(day(subMonths(addDays(new Date(), dueIn), months)), '-15.00', name, 'SERVICES'),
-        ),
-        paid(day(new Date()), '-9.00', `${name} Extra`, 'SERVICES'),
-      ];
-      const upToDate = {transactionsFetchedThrough: day(new Date())};
-      await bankData({
-        bankName: BANK,
-        accounts: [
-          {
-            ...checking,
-            ...upToDate,
-            iban: EXAMPLE_IBAN,
-            transactions: paidMonthly('Example Phone', 2),
+    for (const seen of ['Home', 'Transactions', 'Trends', 'Data'] as const)
+      test(`${seen}, seen before, shows without a reload everything ${label} the bank’s accounts after it is removed with ${choice}`, async ({
+        page,
+        bankData,
+      }) => {
+        const paidMonthly = (name: string, dueIn: number) => [
+          ...[1, 2, 3, 4, 5].map((months) =>
+            paid(day(subMonths(addDays(new Date(), dueIn), months)), '-15.00', name, 'SERVICES'),
+          ),
+          paid(day(new Date()), '-9.00', `${name} Extra`, 'SERVICES'),
+        ];
+        const upToDate = {transactionsFetchedThrough: day(new Date())};
+        await bankData({
+          bankName: BANK,
+          accounts: [
+            {
+              ...checking,
+              ...upToDate,
+              iban: EXAMPLE_IBAN,
+              transactions: paidMonthly('Example Phone', 2),
+            },
+          ],
+        });
+        await bankData({
+          bankName: 'Example Second Bank',
+          accounts: [{...savings, ...upToDate, transactions: paidMonthly('Example Gym', 3)}],
+        });
+        await importStatements(page.request, [
+          statementFile(
+            'example.xml',
+            camt053({entries: [{amount: '-4.00', day: daysAgo(9), info: 'Example Import'}]}),
+          ),
+        ]);
+        const main = page.getByRole('main');
+        const go = (name: string) => sidebar(page).item(name).click();
+        const {open, shown, others, gone, leave} = {
+          Home: {
+            open: () => go('Home'),
+            shown: home(page).section('Coming up').getByRole('listitem'),
+            gone: 'Example Phone',
+            others: ['Example Gym'],
+            leave: () => go('Accounts'),
           },
-        ],
-      });
-      await bankData({
-        bankName: 'Example Second Bank',
-        accounts: [{...savings, ...upToDate, transactions: paidMonthly('Example Gym', 3)}],
-      });
-      await importStatements(page.request, [
-        statementFile(
-          'example.xml',
-          camt053({entries: [{amount: '-4.00', day: daysAgo(9), info: 'Example Import'}]}),
-        ),
-      ]);
-      const main = page.getByRole('main');
-      const go = (name: string) => sidebar(page).item(name).click();
-      const places = [
-        {
-          open: () => go('Home'),
-          shown: home(page).section('Coming up').getByRole('listitem'),
-          of: ['Example Phone', 'Example Gym'],
-        },
-        {
-          open: () => go('Transactions'),
-          shown: main.getByRole('listitem'),
-          of: ['Example Phone Extra', 'Example Gym Extra'],
-        },
-        {
-          open: async () => {
-            await go('Trends');
-            await main.getByRole('link', {name: /^Services/}).click();
+          Transactions: {
+            open: () => go('Transactions'),
+            shown: main.getByRole('listitem'),
+            gone: 'Example Phone Extra',
+            others: ['Example Gym Extra'],
+            leave: () => go('Accounts'),
           },
-          shown: page.getByRole('region', {name: 'Top merchants'}).getByRole('listitem'),
-          of: ['Example Phone Extra', 'Example Gym Extra'],
-        },
-        {
-          open: async () => {
-            await settingsDialog(page).open();
-            await settingsDialog(page).section('Data').click();
+          Trends: {
+            open: async () => {
+              await go('Trends');
+              await main.getByRole('link', {name: /^Services \d/}).click();
+            },
+            shown: page.getByRole('region', {name: 'Top merchants'}).getByRole('listitem'),
+            gone: 'Example Phone Extra',
+            others: ['Example Gym Extra'],
+            leave: () => go('Accounts'),
           },
-          shown: page.getByRole('region', {name: 'Imports'}).getByRole('listitem'),
-          of: ['Example Checking'],
-        },
-      ];
-      await page.goto('/');
-      for (const {open, shown, of} of places) {
+          Data: {
+            open: async () => {
+              await settingsDialog(page).open();
+              await settingsDialog(page).section('Data').click();
+            },
+            shown: page.getByRole('region', {name: 'Imports'}).getByRole('listitem'),
+            gone: 'Example Checking',
+            others: [],
+            leave: async () => {
+              await settingsDialog(page).close.click();
+              await go('Accounts');
+            },
+          },
+        }[seen];
+        await page.goto('/');
         await open();
-        for (const name of of) await expect(shown.filter({hasText: name})).toHaveCount(1);
-      }
-      await settingsDialog(page).close.click();
-      await go('Accounts');
-      const accounts = await openRemoval(page, 'Example Checking');
-      await choose(page);
-      await accounts.confirmRemoval.click();
-      await expect(accounts.removal).toHaveCount(0);
-      for (const {
-        open,
-        shown,
-        of: [gone, ...others],
-      } of places) {
+        for (const name of [gone, ...others])
+          await expect(shown.filter({hasText: name})).toHaveCount(1);
+        await leave();
+        const accounts = await openRemoval(page, 'Example Checking');
+        await choose(page);
+        await accounts.confirmRemoval.click();
+        await expect(accounts.removal).toHaveCount(0);
         await open();
         for (const name of others) await expect(shown.filter({hasText: name})).toHaveCount(1);
         await expect(shown.filter({hasText: gone})).toHaveCount(left);
-      }
-    });
+      });
 
   test('removes a bank connection after failed attempts: in the open dialog, rate-limited, and after closing', async ({
     page,
@@ -405,7 +409,7 @@ test.describe('removing a bank connection', () => {
     expect(await countAfterToasts(page, failedToast)).toBe(1);
 
     await reopen();
-    await expect(accounts.removal.getByRole('alert')).toHaveCount(0);
+    await expect(accounts.removal.getByRole('alert')).toBeEmpty();
     await confirm.click();
     await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
     await expect(accounts.removal).toBeHidden();

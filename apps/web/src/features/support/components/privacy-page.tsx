@@ -17,10 +17,10 @@ const SECTIONS: DocumentSection[] = [
             money. It uses them for nothing else.
           </li>
           <li>
-            To sort transactions into categories, Wisp sends their text to Anthropic, an AI
-            provider. Wisp removes email addresses, IBANs and card numbers first. Anthropic
-            processes the text partly in the United States and doesn&apos;t train its models on it.
-            You can turn this off.
+            To sort transactions into categories, Wisp sends their text to Anthropic, an AI service.
+            Wisp removes email addresses, IBANs and card numbers first. Anthropic processes the text
+            partly in the United States and doesn&apos;t train its models on it. You can turn this
+            off.
           </li>
           <li>
             Your data stays until you delete your account, or until your account has gone unused for
@@ -59,21 +59,20 @@ const SECTIONS: DocumentSection[] = [
         </p>
         <ul>
           <li>
-            Your account: your email address, your name if you add one, your password as a one-way
-            hash, your time zone and main currency, and whether your account has bank sync. With
-            two-factor authentication on, its secret is stored encrypted and its backup codes as
-            one-way hashes.
+            Your account: your email address, your password as a one-way hash, your time zone and
+            main currency, and whether your account has bank sync. With two-factor authentication
+            on, its secret is stored encrypted and its backup codes as one-way hashes.
           </li>
           <li>
             Your money: the transactions, accounts and balances you import or sync, with their
-            descriptions, payment references, and counterparty names and IBANs. Also the categories,
-            notes and tags you add, the recurring payments and merchants Wisp finds, and the bank
-            names you type.
+            descriptions, payment references, and the other party&apos;s name and IBAN. Also the
+            categories, notes and tags you add, the recurring payments and merchants Wisp finds, and
+            the bank names you type.
           </li>
           <li>
             Your imports: the rows read from each file, a fingerprint of the file, its dates and
-            totals, and the column layouts you confirm for files Wisp didn&apos;t know. Wisp
-            doesn&apos;t keep the files themselves.
+            totals, and the columns you confirm for files Wisp didn&apos;t know. Wisp doesn&apos;t
+            keep the files themselves.
           </li>
           <li>
             Your bank connections, for accounts with bank sync: the bank&apos;s name and country, an
@@ -85,8 +84,9 @@ const SECTIONS: DocumentSection[] = [
             You see them in <InlineLink to='/settings/security'>Security</InlineLink>.
           </li>
           <li>
-            Your access tokens and alerts: each token&apos;s name, dates and first characters, with
-            the token itself as a one-way hash, and the address your browser gives for alerts.
+            Your access tokens and notifications: each token&apos;s name, dates and first
+            characters, with the token itself as a one-way hash, and the address your browser gives
+            for notifications.
           </li>
           <li>
             Your import reminders: for each imported account you turn one on for, its day of the
@@ -125,7 +125,7 @@ const SECTIONS: DocumentSection[] = [
     ),
   },
   {
-    title: 'What goes to the AI provider',
+    title: 'What goes to the AI service',
     body: (
       <>
         <p>
@@ -136,12 +136,12 @@ const SECTIONS: DocumentSection[] = [
         </p>
         <ul>
           <li>
-            Categorizing sends each new transaction&apos;s date, amount, currency, description,
-            counterparty name and payment reference, with the bank&apos;s name and country, the
-            categories you chose before for the same merchant and earlier payments to the same
-            payee. Email addresses, web addresses, IBANs, phone and card numbers are removed from
-            the text first. Wisp never adds your own name, email address or IBAN. If the text of a
-            payment contains your name, it is sent with that text.
+            Categorizing sends each new transaction&apos;s date, amount, currency, description, the
+            other party&apos;s name and the payment reference, with the bank&apos;s name and
+            country, the categories you chose before for the same merchant and earlier payments to
+            the same payee. Email addresses, web addresses, IBANs, phone and card numbers are
+            removed from the text first. Wisp never adds your own name, email address or IBAN. If
+            the text of a payment contains your name, it is sent with that text.
           </li>
           <li>
             Finding merchants and their logos sends the merchant names and locations from your
@@ -222,12 +222,12 @@ const SECTIONS: DocumentSection[] = [
         </ul>
         <p>
           Accounts with bank sync connect to their bank through Enable Banking, Finland. Your bank
-          receives your IP address and browser when you refresh by hand.
+          receives your IP address and browser when you refresh a bank yourself.
         </p>
         <p>
-          Alerts go through your browser&apos;s push service as encrypted messages that name no bank
-          or amount. To find a merchant&apos;s logo, Wisp sends only the merchant&apos;s web address
-          to logo services and to the merchant&apos;s own website.
+          Notifications go through your browser&apos;s push service as encrypted messages that name
+          no bank or amount. To find a merchant&apos;s logo, Wisp sends only the merchant&apos;s web
+          address to logo services and to the merchant&apos;s own website.
         </p>
         <p>
           Web searches for merchant names go to Brave Software in the United States, from
@@ -266,8 +266,8 @@ const SECTIONS: DocumentSection[] = [
             Logging out clears it.
           </li>
           <li>
-            Your browser remembers display choices for this device: the theme, the logo style, the
-            Home layout, alerts and whether you closed the install card.
+            Your browser remembers choices for this device: the theme, vibration, notifications and
+            which notes you closed.
           </li>
           <li>The app&apos;s own files are saved so it opens fast. They hold no data of yours.</li>
         </ul>

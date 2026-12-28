@@ -54,7 +54,7 @@ export class PasswordResetService {
 				to: account.email,
 				subject: 'Reset your Wisp password',
 				template: 'reset-password',
-				context: {name: account.name, resetUrl, expiration},
+				context: {resetUrl, expiration},
 			},
 			account.id,
 		);

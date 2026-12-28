@@ -20,7 +20,7 @@ test.describe('Account Settings: Delete account', () => {
       if (request.method() === 'DELETE' && request.url().endsWith('/accounts/me')) deleteRequests++;
     });
     await accountDeletion(page).confirm.click();
-    await expect(page.getByText('Please enter your password.')).toBeVisible();
+    await expect(page.getByText('Enter your password.')).toBeVisible();
     await expect(accountDeletion(page).dialog).toBeVisible();
     expect(deleteRequests).toBe(0);
 
@@ -28,7 +28,7 @@ test.describe('Account Settings: Delete account', () => {
     await accountDeletion(page).dialog.getByRole('button', {name: 'Close'}).click();
     await accountDeletion(page).open.click();
     await expect(accountDeletion(page).password).toHaveValue('');
-    await expect(page.getByText('Please enter your password.')).toBeHidden();
+    await expect(page.getByText('Enter your password.')).toBeHidden();
   });
 
   test('says once that a wrong password is wrong, then deletes the account with the right one, which can no longer log in', async ({

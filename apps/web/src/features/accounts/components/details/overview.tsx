@@ -1,6 +1,6 @@
 import {type BankAccount, type BankConnection, type BankImportSummary} from '@wisp/contracts';
 import {format} from 'date-fns';
-import {type MouseEvent, useState} from 'react';
+import {type MouseEvent, useLayoutEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
@@ -26,6 +26,7 @@ import {ADD_BALANCE} from '@/features/file-import/utils/balance-copy';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {offlineReason} from '@/utils/offline-reason';
+import {placeSideScroll} from '@/utils/page-scroller';
 
 import {useAccountTransactions} from '../../api/use-account-transactions';
 import {accountDetail} from '../../utils/account-labels';
@@ -67,6 +68,7 @@ export function Overview({
   onEdit: (part: EditedPart) => void;
   onClose: () => void;
 }) {
+  useLayoutEffect(placeSideScroll, []);
   const {account, connection} = entry;
   const isImported = isFileConnection(connection);
   const freshness = accountFreshness({connection, coveredThrough, now, bankSync, besideSync});

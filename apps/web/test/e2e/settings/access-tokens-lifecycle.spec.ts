@@ -180,7 +180,9 @@ test.describe('on a phone 320 px wide', () => {
     const before = await boxOf(cancel);
 
     await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).tap();
-    await expect(confirmation.getByRole('alert')).toHaveText('Too many requests. Try again later.');
+    await expect(confirmation.getByRole('alert')).toHaveText(
+      'Too many requests. Try again in a moment.',
+    );
     expect(await boxOf(cancel)).toEqual(before);
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 

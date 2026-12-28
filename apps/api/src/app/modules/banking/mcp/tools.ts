@@ -135,7 +135,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'recurring_summary',
-		`Read the monthly totals of recurring bills and income. expenseUnconvertedCount and incomeUnconvertedCount are the number of recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or overdue payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault}`,
+		`Read the monthly totals of recurring bills and income. expenseUnconvertedCount and incomeUnconvertedCount are the number of recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or late payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault}`,
 		z.strictObject({asOf: asOfInput}),
 		({asOf}) => reader.recurringSummary({asOf: asOf ?? today()}),
 	);

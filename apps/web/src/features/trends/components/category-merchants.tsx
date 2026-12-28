@@ -10,12 +10,13 @@ import {RowBones} from '@/components/core/row-bones';
 import {useRetry} from '@/components/core/use-retry';
 import {LoadingRows} from '@/components/shared/list-section';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {ROWS_AT_ONCE, keptGrownList, useGrownList} from '@/hooks/use-grown-list';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLeavePage} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
+import {withoutIbans} from '@/utils/account-numbers';
 import {wasToasted} from '@/utils/api';
+import {countLabel} from '@/utils/count-label';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {
@@ -190,14 +191,15 @@ export function CategoryMerchants({
       <>
         <ReportRows
           items={merchants}
-          rowOf={({id, name, count, spent, ...merchant}) => {
+          rowOf={(merchant) => {
+            const {id, count, spent} = merchant;
             const link = {to: '.', search: {...search, merchant: id}} as const;
             return {
               key: id,
-              label: name,
+              label: withoutIbans(merchant.name),
               detail: countLabel(count, 'transaction'),
               amount: formatMoney(Number(spent), answer.baseCurrency),
-              mark: <MerchantMark merchant={{name, ...merchant}} />,
+              mark: <MerchantMark merchant={merchant} />,
               link,
               isOpen: search.merchant === id,
               onOpen: () =>

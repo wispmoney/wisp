@@ -3,7 +3,6 @@ import {BANK_TRANSACTION_BULK_MAX_IDS, BANK_TRANSACTION_SEARCH_MAX_LENGTH} from 
 import {
   ArrowDownUp,
   CircleCheck,
-  Clock3,
   Download,
   Ellipsis,
   Layers,
@@ -13,12 +12,11 @@ import {
   SlidersHorizontal,
   Tag,
   Undo2,
-  X,
 } from 'lucide-react';
 import {type RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
-import {Button, InlineLink} from '@/components/core/button';
+import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
 import {GroupTop} from '@/components/core/group-top';
@@ -27,7 +25,6 @@ import {Layer} from '@/components/core/layer';
 import {ListEnd} from '@/components/core/list-end';
 import {MenuItem, StepMenu} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
-import {OpenMessage} from '@/components/core/open-message';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
@@ -57,7 +54,6 @@ import {
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
-import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
 import {type PageState, outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
@@ -79,13 +75,14 @@ import {savedDataStatus} from '@/utils/query-status';
 import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
 import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
+import {useNoteWithList} from '../hooks/use-note-with-list';
 import {organizingIn, useOrganize} from '../hooks/use-organize';
 import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {useWithoutGoneTags} from '../hooks/use-without-gone-tags';
 import {type Chip, SORT_BY, chipsOf} from '../utils/chips';
 import type {Sort} from '../utils/drafts';
 import type {Facet} from '../utils/facets';
-import {countLabel, isWithinYear, missingAmountsOf} from '../utils/lines';
+import {isWithinYear, missingAmountsOf, transactionCount} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
@@ -98,6 +95,7 @@ import {ListMeta} from './list-meta';
 import {Organize} from './organize/organize';
 import {TransactionList} from './transaction-list';
 import {MetaSummary, ViewTotals} from './view-summary';
+import {WaitingNote} from './waiting-note';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -272,6 +270,10 @@ function Ledger({searchParams: asked}: PageProps) {
   const showFlow = (cashFlow: 'SPENDING' | 'INCOME') =>
     void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow]})});
 
+  const closeNote = () => {
+    const through = reviewCounts?.waitingLast ?? reviewCounts?.waitingUntil;
+    if (through) dismissWaitingNote(through);
+  };
   const showWaiting = () =>
     void navigate({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
   const showUncategorized = () =>
@@ -293,7 +295,28 @@ function Ledger({searchParams: asked}: PageProps) {
   const currency = useCurrencyAnswer();
   const page = usePageState({...currency, hasData: !isListEmpty});
   const state = isListEmpty ? withoutCurrency(page) : page;
-  const isPending = isListPending || state.is === 'unread';
+  const isUnread = isListPending || state.is === 'unread';
+  const isListIn = !isUnread && !isError && !isListEmpty && (rows.length > 0 || isListCurrent);
+  const areCountsAnswered =
+    reviewCounts !== undefined ||
+    countsRead.failureCount > 0 ||
+    countsRead.fetchStatus === 'paused';
+  const {
+    isTogether,
+    note,
+    room: noteRoom,
+  } = useNoteWithList({
+    round: JSON.stringify({filters, sort}),
+    isListIn,
+    isListCurrent,
+    isAnswered: areCountsAnswered || Boolean(filters.uncategorized),
+    isClosed: waitingClosed,
+    waiting:
+      reviewCounts?.waitingUntil && !filters.uncategorized
+        ? {count: reviewCounts.waiting, until: reviewCounts.waitingUntil}
+        : null,
+  });
+  const isPending = isUnread || isTogether;
   const isEmpty = isListEmpty && state.is !== 'unread';
   const recalculating = state.is === 'recalculating';
   const totalsFailure = recalculating ? undefined : heldTotalsFailure;
@@ -310,7 +333,7 @@ function Ledger({searchParams: asked}: PageProps) {
   const resultsText = () => {
     if (isEmpty) return emptyResult(state);
     if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : NO_MATCHES;
-    return countLabel(total);
+    return transactionCount(total);
   };
   const isFetched = settled && !isError && pages.fetchStatus !== 'fetching';
   if (announced.view !== view) setAnnounced({view, text: null, isChanged: true});
@@ -329,16 +352,17 @@ function Ledger({searchParams: asked}: PageProps) {
 
   const categorizeButton = useRef<HTMLButtonElement>(null);
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
-  const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
+  const counted = filters.waiting ? reviewCounts?.waiting : reviewCounts?.uncategorized;
+  const hasNoneLeft = counted === 0 && !countsRead.isError;
   useLayoutEffect(() => {
-    if (toCategorize === 0 && categorizeButton.current?.matches(':focus'))
+    if (hasNoneLeft && categorizeButton.current?.matches(':focus'))
       heading.current!.focus({preventScroll: true});
-  }, [toCategorize]);
+  }, [hasNoneLeft]);
   const categorize = (filters.uncategorized || filters.waiting) && (
     <Button
       ref={categorizeButton}
       variant='text'
-      className={cn('justify-self-start', toCategorize === 0 && 'invisible')}
+      className={cn('justify-self-start', hasNoneLeft && 'invisible')}
       icon={<Layers />}
       onClick={() =>
         void navigate({
@@ -641,34 +665,12 @@ function Ledger({searchParams: asked}: PageProps) {
             >
               {metaStart()}
             </ListMeta>
-            {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-              <OpenMessage
-                data-testid='waiting-note'
-                icon={<Clock3 aria-hidden />}
-                className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
-                title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
-                detail={
-                  <>
-                    {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
-                    <InlineLink to='/settings/categorization'>AI allowance</InlineLink>
-                  </>
-                }
-                action={
-                  <>
-                    {!filters.waiting && (
-                      <Button variant='soft' onClick={showWaiting}>
-                        Show
-                      </Button>
-                    )}
-                    <IconButton
-                      label='Close'
-                      icon={<X />}
-                      onClick={() =>
-                        dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
-                      }
-                    />
-                  </>
-                }
+            {(note ?? noteRoom) && (
+              <WaitingNote
+                note={note}
+                room={noteRoom}
+                onShow={filters.waiting ? undefined : showWaiting}
+                onClose={closeNote}
               />
             )}
             {bulkEditing}
@@ -686,6 +688,7 @@ function Ledger({searchParams: asked}: PageProps) {
       inactive={picking}
       recalculating={recalculating}
       totals={totalsFailure || isEmpty ? undefined : totals}
+      loading={!totals && !totalsFailure && !isEmpty}
       settling={totalsPlaceholder}
       filters={filters}
       onFlow={showFlow}
@@ -755,7 +758,7 @@ function Ledger({searchParams: asked}: PageProps) {
         open={Boolean(searchParams.oneByOne)}
         list={categorizeList}
         opener={() =>
-          (toCategorize > 0 && categorizeButton.current ? categorizeButton : heading).current
+          (!hasNoneLeft && categorizeButton.current ? categorizeButton : heading).current
         }
         onClose={() =>
           router.history.location.state.oneByOneOpened

@@ -3,12 +3,13 @@ import {
   BankTransaction,
   BankTransactionCashFlowTreatment,
   BankTransactionCategorizationSource,
-  BankTransactionCategorizationStatus,
   BankTransactionCategory,
   BankTransactionFinancialEventType,
   OwnTransferEvidence,
 } from '@wisp/contracts';
 import {format, isThisYear, parseISO} from 'date-fns';
+
+import {withoutIbans} from '@/utils/account-numbers';
 
 import {
   BANK_TRANSACTION_ACTIVITY_LABELS,
@@ -116,7 +117,7 @@ export function resolveBankTransactionDisplayTitle(transaction: {
   displayDescription?: string | null;
   description: string | null;
 }) {
-  return transaction.displayDescription || transaction.description || 'Transaction';
+  return withoutIbans(transaction.displayDescription || transaction.description || 'Transaction');
 }
 
 export function formatBankingWords(value: string) {
@@ -128,7 +129,7 @@ export function formatBankingWords(value: string) {
     .join(' ');
 }
 
-export function isBankTransactionCategory(value: string): value is BankTransactionCategory {
+function isBankTransactionCategory(value: string): value is BankTransactionCategory {
   return (BANK_TRANSACTION_CATEGORIES as readonly string[]).includes(value);
 }
 
@@ -163,18 +164,6 @@ export function formatWaitingNote(count: number, until: string) {
 
 export const formatWaitingMeanwhile = (count: number) =>
   `You can choose ${count === 1 ? 'its category' : 'their categories'} yourself now`;
-
-export function formatBankTransactionCategoryStatus(
-  value: BankTransactionCategorizationStatus | null | undefined,
-) {
-  const normalized = value?.toUpperCase();
-  if (normalized === 'PENDING' || normalized === 'PROCESSING') return 'Categorizing…';
-  if (normalized === 'FAILED') return 'Categorization failed. Choose a category.';
-  if (normalized === 'SKIPPED') return 'AI categorization is off. Choose a category.';
-  if (normalized === 'COMPLETED') return 'Categorized';
-  if (normalized === 'NOT_APPLICABLE') return 'Category not applicable';
-  return BANK_TRANSACTION_UNCATEGORIZED_LABEL;
-}
 
 const CATEGORY_SOURCE_LABELS: Record<BankTransactionCategorizationSource, string> = {
   AI: 'Suggested by AI',

@@ -3,19 +3,21 @@ import type {DataCoverage, ScopedSpendingPace} from '@wisp/contracts';
 import {useEffect, useMemo, useState} from 'react';
 
 import {TOGETHER_FOR_MS, useIsInTime} from '@/hooks/use-is-in-time';
+import {withoutAccountNumbers} from '@/utils/account-numbers';
 
 import {noteLines, reachableNotes, startedInWindow} from '../utils/scope-notes';
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {dataCoverageQueryOptions, lastCoverage} from './data-coverage';
 import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 import type {ReportChoice} from './report-scope';
-import {useAccountNames} from './use-account-names';
+import {useRealAccountNames} from './use-account-names';
 import {lastSpending, type useSpendingReading} from './use-spending-reading';
 
 type Reading = ReturnType<typeof useSpendingReading>;
 export type AccountNames = ReadonlyMap<string, string>;
 
-export const namesFrom = (names: AccountNames) => (id: string) => names.get(id) ?? 'An account';
+export const namesFrom = (realNames: AccountNames) => (id: string) =>
+  withoutAccountNumbers(realNames.get(id) ?? 'An account');
 
 type SpendingSet = {
   scopeKey: string;
@@ -102,7 +104,7 @@ export function useSpendingNotes({
 }) {
   const {accounts, period} = scope;
   const queryClient = useQueryClient();
-  const names = useAccountNames();
+  const names = useRealAccountNames();
   const coverage = useQuery({...dataCoverageQueryOptions(today), ...FRESHNESS});
   const scopeKey = JSON.stringify([today, accounts, period]);
   const [held, setHeld] = useState(() =>

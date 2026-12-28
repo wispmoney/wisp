@@ -12,9 +12,9 @@ import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
-import {plural} from '@/features/file-import/utils/import-format';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {errorCode} from '@/utils/api';
+import {countLabel} from '@/utils/count-label';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
 import {
@@ -106,7 +106,7 @@ function Question({
     }
   };
   const canTryAgain = failure.failed && failure.inPlace.text !== JOIN_UNAVAILABLE;
-  const label = count === 0 ? 'Keep all apart' : `Join ${plural(count, 'account')}`;
+  const label = count === 0 ? 'Keep all apart' : `Join ${countLabel(count, 'account')}`;
 
   const nameOf = (account: BankAccount | undefined, otherwise: string) =>
     account ? accountName(account) : otherwise;
@@ -193,7 +193,7 @@ function Question({
 
 function Imported({name, candidate}: {name: string; candidate: BankAccountJoinCandidate}) {
   const range = dayRange(candidate.importedFrom, candidate.importedThrough);
-  const count = plural(candidate.importedTransactionCount, 'transaction');
+  const count = countLabel(candidate.importedTransactionCount, 'transaction');
   return (
     <span className='block text-ink'>
       <span className='block text-choice wrap-anywhere'>{name}</span>
