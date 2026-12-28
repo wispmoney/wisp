@@ -192,7 +192,7 @@ export const BANK_TRANSACTION_CATEGORY_DEFINITIONS: readonly BankTransactionCate
 export const BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS: readonly BankTransactionCategoryDefinition[] =
 	BANK_TRANSACTION_CATEGORY_DEFINITIONS.map((definition) =>
 		definition.value === 'NEEDS_REVIEW'
-			? {...definition, label: 'Uncategorized', description: 'Transactions the AI could not place in a category.'}
+			? {...definition, label: 'Uncategorized', description: "Transactions the AI couldn't place in a category."}
 			: definition,
 	);
 
@@ -200,5 +200,5 @@ export const BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS: readonly BankTransacti
 export const BANK_TRANSACTION_UNCATEGORIZED_DEFINITION = {
 	value: BANK_TRANSACTION_UNCATEGORIZED,
 	label: 'Uncategorized',
-	description: 'Filter transactions without a category, or that the AI could not place in one.',
+	description: "Filter transactions without a category, or that the AI couldn't place in one.",
 } as const;

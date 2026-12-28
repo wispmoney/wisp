@@ -46,7 +46,6 @@ export class AccountController {
 	async update(
 		@Body(new ZodValidationPipe(accountUpdateRequestSchema))
 		{
-			name,
 			timeZone,
 			aiCategorizationEnabled,
 			monthStartDay,
@@ -57,7 +56,6 @@ export class AccountController {
 		@CurrentAccount() account: Account,
 	): Promise<AccountResponse> {
 		const updates = {
-			...(name !== undefined && {name}),
 			...(timeZone !== undefined && {timeZone}),
 			...(aiCategorizationEnabled !== undefined && {aiCategorizationEnabled}),
 			...(monthStartDay !== undefined && {monthStartDay}),

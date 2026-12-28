@@ -187,6 +187,59 @@ async function joinedPayments(page: Page, bankData: BankData) {
 const joinedSwitch = (page: Page, older: string) =>
   detail(page).getByRole('switch', {name: `Count ${older} as the same payment`});
 
+test('Accounts hides its totals, balances, lines and tables, and a balance below zero shows no minus', async ({
+  page,
+  bankData,
+}) => {
+  const payments = [
+    paid('2026-08-03', '-20.00', 'Example Shop', 'SHOPPING'),
+    paid('2026-10-03', '-30.00', 'Example Shop', 'SHOPPING'),
+  ];
+  const account = {transactionsFetchedThrough: '2026-11-05', transactions: payments};
+  await bankData(
+    withIbans({
+      bankName: 'Example Bank',
+      syncedAt: '2026-11-05T09:00:00.000Z',
+      accounts: [
+        {...account, alias: 'Example Checking', balance: '1000.00'},
+        {...account, alias: 'Example Card', balance: '-250.00'},
+      ],
+    }),
+  );
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/accounts');
+  const {total, panel, ...accounts} = accountsPage(page);
+  const headerTotal = page.getByTestId('accounts-header-total');
+  const card = accounts.account('Example Card');
+  await expect(accounts.totalFigure).toHaveText('€750.00');
+  await expect(headerTotal).toHaveAttribute('data-total', '€750.00');
+  await expect(card).toContainText('-€250.00');
+  await expect(accounts.balanceNote(total)).toHaveText(/^€\d.* less than on /);
+
+  await hideAmountsElsewhere(page);
+  await expect(headerTotal).toHaveAttribute('data-total', '€••••');
+  await expect(card).toHaveText(/Example Card ••4300.*[^-]€••••$/);
+  await expect(accounts.balanceNote(total)).toHaveText(/^Less than on /);
+  await expectNoAmounts(page);
+
+  const line = accounts.balanceLine(total);
+  await line.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(line).toHaveAttribute('aria-valuetext', /, amount hidden$/);
+  await expect(accounts.readLabel(total)).toHaveText(/^Total balance on /);
+  await expectNoAmounts(page);
+  await accounts.openTable(total).click();
+  await expect(accounts.balanceTable).toContainText('€••••');
+  await expectNoAmounts(page);
+  await page.keyboard.press('Escape');
+
+  await card.click();
+  await expect(accounts.panelBalance).toHaveText('€••••');
+  await expect(accounts.balanceNote(panel)).toHaveText(/^Less than on /);
+  await expect(accounts.transactionsOf(panel)).toBeVisible();
+  await expectNoAmounts(page);
+});
+
 test('linking, unlinking and cancelling a recurring payment say only the end of an account number in its names', async ({
   page,
   bankData,

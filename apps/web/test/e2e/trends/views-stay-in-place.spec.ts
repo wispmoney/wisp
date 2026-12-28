@@ -155,7 +155,7 @@ for (const width of [320, 360, 390])
       await openReport(page, bankData, 'view=left-over');
       await atText(page, async () => {
         const region = page.getByRole('region', {name: / in November 2026$/});
-        const note = page.getByRole('link', {name: "3 transactions aren't included in EUR totals"});
+        const note = page.getByRole('link', {name: "3 transactions aren't in EUR totals"});
         await expect(note).toBeVisible();
         const last = await boxOf(breakdownRows(page, 'In and out').last());
         expect((await boxOf(note)).y).toBeGreaterThanOrEqual(last.y + last.height);

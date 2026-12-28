@@ -2,7 +2,7 @@
   "name": "Wisp",
   "short_name": "Wisp",
   "id": "/",
-  "description": "A read-only view of your bank accounts: balances, transactions and where your money goes.",
+  "description": "Your bank accounts in one place: balances, transactions and where your money goes.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

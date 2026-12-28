@@ -47,12 +47,15 @@ import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-
 import {AccountBalanceAction} from '@/features/file-import/components/account-balance';
 import {ImportRow} from '@/features/file-import/components/imports-list';
 import {balanceActionOf} from '@/features/file-import/utils/balance-copy';
+import {useOpenersIn} from '@/hooks/use-opener';
+import {useShownEntry} from '@/hooks/use-shown-entry';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {accountDetail} from '../utils/account-labels';
+import {removalVerb} from '../utils/connection-removal';
 import {AccountBankPicker} from './account-bank-picker';
 import {RemoveAccountDialog} from './remove-account-dialog';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
@@ -83,9 +86,14 @@ export type AccountPanelProps = {
 export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelProps) {
   const headingRef = useRef<HTMLDivElement>(null);
   const id = entry?.account.id;
+  const {opener} = useShownEntry();
+  const shownId = useRef<string | null | undefined>(null);
   useEffect(() => {
-    if (pinClose) headingRef.current?.focus({preventScroll: true});
-  }, [pinClose, id]);
+    if (!pinClose || shownId.current === id) return;
+    shownId.current = id;
+    if (!opener) headingRef.current?.focus({preventScroll: true});
+  }, [pinClose, id, opener]);
+  const openers = useOpenersIn('account');
   const closeButton = (
     <PanelCornerButton
       action='close'
@@ -95,9 +103,14 @@ export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelP
     />
   );
   return (
-    <div className='relative flex min-h-0 flex-1 flex-col' data-testid='account-panel'>
+    <div {...openers} className='relative flex min-h-0 flex-1 flex-col' data-testid='account-panel'>
       {pinClose && closeButton}
-      <ScrollArea key={id} type='auto' className={SCROLL_AREA}>
+      <ScrollArea
+        key={id}
+        type='auto'
+        viewportProps={{'data-side-scroller': ''}}
+        className={SCROLL_AREA}
+      >
         <div
           ref={headingRef}
           tabIndex={-1}
@@ -408,7 +421,7 @@ function RemoveLine({
     <div className='grid justify-items-start border-b border-border/60 py-1.5'>
       <Button variant='destructiveGhost' className='-ml-3' onClick={() => setRemoving(true)}>
         <Trash2 aria-hidden='true' />
-        {imported ? 'Remove account' : `Remove ${connection.aspspName}`}
+        {imported ? 'Delete account' : `${removalVerb(connection)} ${connection.aspspName}`}
       </Button>
       {imported ? (
         <RemoveAccountDialog
