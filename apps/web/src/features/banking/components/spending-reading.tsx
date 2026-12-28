@@ -52,6 +52,7 @@ export function SpendingReading({
 }: SpendingReadingProps) {
   const compares = {against: against.value, today};
   const reading = pace && spendingDays(pace, compares);
+  const rooms = unscoped ? [...room, unscoped] : room;
   const currency = pace?.baseCurrency ?? null;
   return (
     <PeriodReading
@@ -78,7 +79,7 @@ export function SpendingReading({
       delta={(day) =>
         deltaRoom(
           <SpendingDelta
-            {...{today, pace, room, startedAccounts, reading, day, names, against, noData}}
+            {...{today, pace, room: rooms, startedAccounts, reading, day, names, against, noData}}
             currency={currency ?? frame.fallbackCurrency}
           />,
         )
