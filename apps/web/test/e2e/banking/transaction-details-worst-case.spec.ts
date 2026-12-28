@@ -54,7 +54,7 @@ const ROWS = [
   },
   {title: PAYROLL_REFERENCE, amount: '+€98,765,432.10', category: 'Categorizing…', around: 3},
   {title: UNCONVERTED, amount: '-CHF 12,345,678.90', category: 'Choose category', around: 3},
-  {title: CAFE, amount: '-SEK 1,234,567.89', category: 'Housing & utilities', around: 0},
+  {title: CAFE, amount: '-SEK 1,234,567.89', category: 'Housing and utilities', around: 0},
 ];
 
 for (const theme of ['light', 'dark'] as const)
