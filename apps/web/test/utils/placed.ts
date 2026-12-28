@@ -10,8 +10,8 @@ declare global {
   }
 }
 
-export const recordPlaces = (page: Page) =>
-  page.addInitScript(() => {
+export const recordPlaces = (page: Page, {outsideRegions = false} = {}) =>
+  page.addInitScript((isAnywhere) => {
     window.__placed = new Map();
     let frame = 0;
     const look = () => {
@@ -20,7 +20,9 @@ export const recordPlaces = (page: Page) =>
       for (const one of document.querySelectorAll(
         'main :is(h2, p, a, li, button), section[aria-label="Spending"] span',
       )) {
-        const region = one.closest('section[aria-label]')?.getAttribute('aria-label');
+        const region =
+          one.closest('section[aria-label]')?.getAttribute('aria-label') ??
+          (isAnywhere ? 'Page' : undefined);
         if (
           !region ||
           !one.checkVisibility({visibilityProperty: true}) ||
@@ -57,7 +59,7 @@ export const recordPlaces = (page: Page) =>
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
-  });
+  }, outsideRegions);
 
 export async function placedOn(page: Page) {
   await nextFrames(page);
