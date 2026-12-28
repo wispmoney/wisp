@@ -24,7 +24,6 @@ import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
 import {
-  countLabel,
   countedSoFar,
   merchantSummary,
   receivesOnly,
@@ -34,6 +33,7 @@ import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {merchantQueryKeys} from '../api/merchant-query-keys';
