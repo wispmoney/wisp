@@ -13,10 +13,20 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {animationsSettled, atLargeText, boxOf} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const confirmation = (page: Page) => page.getByRole('alertdialog', {name: /^Log out /});
+
+const tokensUrl = `${API_URL}/personal-access-tokens`;
+
+async function untilTokensRead(page: Page, act: () => unknown) {
+  const read = page.waitForResponse(tokensUrl);
+  await act();
+  await read;
+  await nextFrames(page);
+}
 
 const withToken = (expiresAt: string): PersonalAccessToken[] => [
   {
@@ -43,7 +53,7 @@ test.describe('Account Settings: Sessions', () => {
     await expect(page2).toHaveURL(/\/settings\/profile$/);
     await expect(profileSettings(page2).email).toContainText(freshAccount.email);
 
-    await page.goto('/settings/security');
+    await untilTokensRead(page, () => page.goto('/settings/security'));
     await expect(securitySettings(page).devices).toHaveCount(2);
   });
 
@@ -114,7 +124,6 @@ test.describe('Account Settings: Sessions', () => {
     await expect(security.thisDevice.getByRole('button')).toBeFocused();
   });
 
-  const tokensUrl = `${API_URL}/personal-access-tokens`;
   const expiring = (date: string) => (page: Page) =>
     mockApi<PersonalAccessToken[]>(page, tokensUrl, withToken(`${date}T00:00:00.000Z`));
   for (const {tokens, reply, says} of [
@@ -134,12 +143,32 @@ test.describe('Account Settings: Sessions', () => {
       page,
     }) => {
       await reply(page);
-      await page.reload();
+      await untilTokensRead(page, () => page.reload());
       await securitySettings(page).logOutOthers.click();
       await expect(confirmation(page)).toHaveAccessibleDescription(
         `Log out every device except this one?${says}`,
       );
     });
+
+  test('the question before logging out other devices keeps its words while it is open, also when the tokens are read meanwhile', async ({
+    page,
+  }) => {
+    const release = await holdRequests(page, tokensUrl, {
+      then: (route) => fulfillJson(route, withToken('2020-01-01T00:00:00.000Z')),
+    });
+    await page.reload();
+    const {logOutOthers} = securitySettings(page);
+    const question = confirmation(page);
+    await logOutOthers.click();
+    const kept = 'Log out every device except this one? Access tokens keep working.';
+    await expect(question).toHaveAccessibleDescription(kept);
+    await untilTokensRead(page, release);
+    await expect(question).toHaveAccessibleDescription(kept);
+    await page.keyboard.press('Escape');
+    await expect(question).toBeHidden();
+    await logOutOthers.click();
+    await expect(question).toHaveAccessibleDescription('Log out every device except this one?');
+  });
 
   test('logs this device out after its confirmation', async ({page}) => {
     const expectNoSessionWarning = watchSessionWarning(page);
