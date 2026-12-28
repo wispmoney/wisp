@@ -54,9 +54,10 @@ test.beforeEach(async ({page}) => {
 
 async function totalBalanceLine(page: Page, bankData: BankData, width = 1280) {
   await page.setViewportSize({width, height: 900});
-  await bankData({
+  const {bankAccounts} = await bankData({
     bankName: BANK,
     accounts: [
+      {name: 'Example Hidden', balance: '5.00', hidden: true},
       {
         name: 'Example Checking',
         balance: '12110.00',
@@ -69,6 +70,7 @@ async function totalBalanceLine(page: Page, bankData: BankData, width = 1280) {
   const accounts = accountsPage(page);
   const {total} = accounts;
   return {
+    shownId: bankAccounts[1].id,
     accounts,
     total,
     replies,
@@ -124,6 +126,9 @@ for (const width of [390, 1280])
     await expect(page).toHaveURL(new RegExp(`/accounts\\?day=${periods[1].end}$`));
     expect(await places()).toEqual(atRest);
     await page.keyboard.press('End');
+    await expect(label).toHaveText(`Total balance on ${ends[11]}`);
+    await expect(page).toHaveURL(new RegExp(`/accounts\\?day=${periods[11].end}$`));
+    await page.keyboard.press('Escape');
     await expect(label).toHaveText('Total balance');
     await expect(page).toHaveURL(/\/accounts$/);
     expect(await page.evaluate(() => history.length)).toBe(entries);
@@ -135,18 +140,24 @@ test('a read month opens its transactions from the line and from the table, and 
   page,
   bankData,
 }) => {
-  const {accounts, total, label, chart, latest, now} = await totalBalanceLine(page, bankData);
+  const {shownId, accounts, total, label, chart, latest, now} = await totalBalanceLine(
+    page,
+    bankData,
+  );
   await page.goto('/accounts');
   await chart.focus();
   await page.keyboard.press('Home');
   const {periods} = latest().trend;
   const first = shortLabel(periods[0].end, now);
   await expect(label).toHaveText(`Total balance on ${first}`);
-  const opened = () => new URL(page.url()).searchParams.get('date');
+  const opened = () => {
+    const {searchParams} = new URL(page.url());
+    return ['date', 'bankAccountIds'].map((key) => JSON.parse(searchParams.get(key)!) as unknown);
+  };
 
   await accounts.transactionsOf(total).click();
   await expect(page).toHaveURL(/\/transactions\?/);
-  expect(JSON.parse(opened()!)).toEqual({from: periods[0].start, to: periods[0].end});
+  expect(opened()).toEqual([{from: periods[0].start, to: periods[0].end}, [shownId]]);
   await page.goBack();
   await expect(label).toHaveText(`Total balance on ${first}`);
   await expect(accounts.transactionsOf(total)).toBeFocused();
@@ -158,7 +169,7 @@ test('a read month opens its transactions from the line and from the table, and 
   await expect(rows.nth(11)).toContainText('+€10.00');
   await rows.nth(11).getByRole('link').click();
   await expect(page).toHaveURL(/\/transactions\?/);
-  expect(JSON.parse(opened()!)).toEqual({from: periods[1].start, to: periods[1].end});
+  expect(opened()).toEqual([{from: periods[1].start, to: periods[1].end}, [shownId]]);
   await page.goBack();
   await expect(label).toHaveText(`Total balance on ${shortLabel(periods[1].end, now)}`);
   await expect(accounts.openTable(total)).toBeFocused();
@@ -406,7 +417,7 @@ for (const width of [390, 1440])
 test.describe('on a touch phone', () => {
   test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
 
-  test("an imported card's balance line keeps zero in view and runs faint past its last covered day, and a tap reads a point in the headline, with a link to its transactions and a table whose Escape leaves the sheet open", async ({
+  test("an imported card's balance line keeps zero in view and runs faint past its last covered day, and a tap reads a point in the headline, with a link to its transactions a table whose Escape leaves the sheet open, and Back returning to the same day and range", async ({
     page,
     bankData,
   }) => {
@@ -468,14 +479,29 @@ test.describe('on a touch phone', () => {
 
     await accounts.openTable(panel).tap();
     await expect(accounts.balanceTable).toBeVisible();
+    await expect(accounts.balanceTable.getByRole('row').nth(1)).toContainText(
+      `€600.00No data after ${coveredLabel}`,
+    );
     await page.keyboard.press('Escape');
     await expect(accounts.balanceTable).toBeHidden();
     await expect(panel).toBeVisible();
 
+    await accounts.balanceRange(panel).getByRole('tab', {name: '3 months'}).tap();
+    await expect(chart).toHaveAccessibleName('Balance at the end of each day');
+    await animationsSettled(chart);
+    await chart.focus();
+    await page.keyboard.press('Home');
+    const read = accounts.readLabel(panel);
+    await expect(read).toHaveText(/^Balance on \d/);
+    const picked = (await read.textContent())!;
     await accounts.transactionsOf(panel).tap();
     await expect(page).toHaveURL(/\/transactions\?/);
     expect(new URL(page.url()).searchParams.get('bankAccountIds')).toBe(
       JSON.stringify([accountId]),
     );
+    await page.goBack();
+    await expect(read).toHaveText(picked);
+    await expect(chart).toHaveAccessibleName('Balance at the end of each day');
+    await expect(page).toHaveURL(url);
   });
 });

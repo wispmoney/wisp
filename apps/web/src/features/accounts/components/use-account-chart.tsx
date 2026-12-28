@@ -1,15 +1,20 @@
 import type {BankAccount} from '@wisp/contracts';
-import {useState} from 'react';
 
-import {Button} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
+import {ResetButton} from '@/features/banking/components/figure-beside-reset';
 import {accountBalance} from '@/features/banking/utils/account-groups';
-import {useDayOnScreen} from '@/hooks/use-picked-day';
-import {cn} from '@/utils/cn';
+import {usePickedDay} from '@/hooks/use-picked-day';
+import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
 import {formatCurrency} from '@/utils/format-currency';
 
 import type {BalanceRange} from '../utils/balance-range';
 import {useBalanceOverTime} from './use-balance-over-time';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    accountLine?: {accountId: string; range: BalanceRange; day?: string};
+  }
+}
 
 const PART = 'account-balance';
 
@@ -20,14 +25,20 @@ export function useAccountChart({
   account: BankAccount;
   coveredThrough?: string | null;
 }) {
-  const [range, setRange] = useState<BalanceRange>('1y');
-  const pickedDay = useDayOnScreen();
+  const keep = useKeepInEntry();
+  const {accountLine} = useShownEntry();
+  const saved = accountLine?.accountId === account.id ? accountLine : undefined;
+  const range = saved?.range ?? '1y';
+  const keptWith = (range: BalanceRange, day?: string) => ({
+    state: {accountLine: {accountId: account.id, range, day}},
+  });
+  const pickedDay = usePickedDay(saved?.day, (day) => keptWith(range, day));
   const balance = accountBalance(account);
   const {day, days, label, isPicked, delta, line} = useBalanceOverTime({
     part: PART,
     subject: 'Balance',
     range,
-    onRange: setRange,
+    onRange: (next) => void keep(keptWith(next)),
     pickedDay,
     now: {cents: balance && Math.round(balance.amount * 100), currency: account.currency},
     account: {id: account.id, coveredThrough},
@@ -42,13 +53,7 @@ export function useAccountChart({
             {label}
           </HoldRoom>
         </p>
-        <Button
-          variant='text'
-          className={cn('shrink-0', !isPicked && 'invisible')}
-          onClick={pickedDay.reset}
-        >
-          Reset
-        </Button>
+        <ResetButton isPicked={isPicked} onReset={pickedDay.reset} />
       </div>
       {delta}
       {line}
@@ -56,7 +61,7 @@ export function useAccountChart({
   );
   return {
     figure: day && figureOf(day.through),
-    longest: Math.max(0, ...days.map(({through}) => figureOf(through).length)),
+    longest: day ? Math.max(...days.map(({through}) => figureOf(through).length)) : 0,
     chart,
   };
 }

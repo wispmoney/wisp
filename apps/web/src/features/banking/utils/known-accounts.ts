@@ -5,7 +5,7 @@ type AccountBalance = BankBalanceTrendPeriod['accounts'][number];
 export const withoutRate = (accounts: AccountBalance[]) =>
   accounts.filter(({balance, ownBalance}) => balance === null && ownBalance !== null);
 
-const unknownIn = (accounts: AccountBalance[]) =>
+export const unknownIn = (accounts: AccountBalance[]) =>
   accounts
     .flatMap(({id, unknown}) => (unknown ? [id] : []))
     .sort()
