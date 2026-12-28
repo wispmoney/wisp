@@ -7,7 +7,7 @@ import {daysAfter, daysBetween} from '@/utils/day-labels';
 import {parseCalendarDate} from '@/utils/month';
 
 import {type AmountLength, type DayAmount, useAmountLength} from './day-amount';
-import {FittingText} from './fitting-text';
+import {FittingText, type FittingTexts} from './fitting-text';
 import {useWide} from './use-wide';
 
 type LitBy = 'pointer' | 'focus';
@@ -58,7 +58,7 @@ const FILLS = {
 
 const ROOMS = {wide: 'px-0.5 py-1.5', compact: 'px-px py-0.5'} as const;
 const DATES = {
-  wide: 'min-h-lh gap-x-1 text-chip whitespace-nowrap',
+  wide: 'min-h-lh w-full gap-x-1 text-chip whitespace-nowrap',
   compact: 'w-full gap-px text-day',
 } as const;
 const AMOUNTS = {wide: 'text-pin', compact: 'text-axis font-semibold'} as const;
@@ -229,25 +229,18 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     if (waits) fill = 'waits';
     else if (isChosen) fill = 'chosen';
     else if (payment) fill = payment.kinds.every(({quiet}) => quiet) ? 'quiet' : 'due';
-    let named: string | undefined;
-    if (isToday) named = 'Today';
-    else if (isFirst) named = `${number} ${month}`;
-    const words =
-      look === 'wide' ? (
-        <>
-          {isToday && <span>Today</span>}
-          <span>{number}</span>
-          {(isFirst || day < today) && <span>{month}</span>}
-        </>
-      ) : (
-        <span className={cn(!payment?.isLate && 'w-full')}>
-          {named && !payment?.isLate ? (
-            <FittingText texts={[{text: named}, {text: number}]} />
-          ) : (
-            number
-          )}
-        </span>
-      );
+    const dated = `${number} ${month}`;
+    const isWide = look === 'wide';
+    let texts: FittingTexts = [{text: number}];
+    if (isToday && isWide)
+      texts = [
+        {text: `Today ${isFirst ? dated : number}`},
+        {text: `Today ${number}`},
+        {text: 'Today'},
+      ];
+    else if (isToday) texts = [{text: 'Today'}, {text: number}];
+    else if (isFirst) texts = [{text: dated}, {text: number}];
+    const lateDate = isWide ? dated : number;
     return (
       <button
         key={day}
@@ -279,7 +272,13 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         <span aria-hidden className='contents'>
           <span className={cn('flex items-center justify-center', DATES[look], isToday && TODAY)}>
             {payment?.isLate && <LateIcon />}
-            {words}
+            {payment?.isLate ? (
+              <span>{lateDate}</span>
+            ) : (
+              <span className='w-full'>
+                <FittingText texts={texts} />
+              </span>
+            )}
           </span>
           {payment && !isLow && (
             <>
