@@ -469,7 +469,6 @@ function Ledger({searchParams: asked}: PageProps) {
   const header = (
     <header className='flex'>
       <TitleLine
-        serifTitle='Transactions'
         tools={
           !isEmpty && (
             <MoreMenu

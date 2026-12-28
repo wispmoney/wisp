@@ -3,6 +3,7 @@ import {useEffect, useEffectEvent, useRef} from 'react';
 import {useWide} from './use-wide';
 
 const PINNED = 'pinned-paper';
+const PUT_AWAY = 'data-put-away';
 const TOUCHING = 2;
 const FOCUS_RING = 4;
 
@@ -13,10 +14,8 @@ type Edge = {at: number; depth: number};
 type Edges = {under: Edge; over: Edge};
 type Bar = {bar: Element; box: DOMRect; pin: number};
 
-function isPinned({bar}: Bar) {
-  const {position, opacity} = getComputedStyle(bar);
-  return position === 'sticky' && opacity !== '0';
-}
+const isPinned = ({bar}: Bar) =>
+  !bar.hasAttribute(PUT_AWAY) && getComputedStyle(bar).position === 'sticky';
 
 function contentAfter(bar: Element) {
   let next = bar.nextElementSibling;
@@ -115,12 +114,15 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
     };
     const sizes = new ResizeObserver(ask);
     for (const watched of [scroller, ...scroller.children]) sizes.observe(watched);
+    const bars = new MutationObserver(ask);
+    bars.observe(scroller, {subtree: true, attributeFilter: [PUT_AWAY]});
     scroller.addEventListener('scroll', ask, {passive: true});
     scroller.addEventListener('keyup', clearFocusOfFade);
     place();
     return () => {
       cancelAnimationFrame(frame);
       sizes.disconnect();
+      bars.disconnect();
       scroller.removeEventListener('scroll', ask);
       scroller.removeEventListener('keyup', clearFocusOfFade);
     };

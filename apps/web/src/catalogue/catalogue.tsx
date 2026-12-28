@@ -1914,7 +1914,6 @@ export function Catalogue() {
               {(['w-72', 'w-52'] as const).map((width) => (
                 <div key={width} data-sample={`title-line-${width}`} className={cn('flex', width)}>
                   <TitleLine
-                    serifTitle='Trends'
                     lead={<IconButton variant='soft' label='Back' icon={<ArrowLeft />} />}
                     tools={
                       <Button variant='header' onClick={() => undefined}>

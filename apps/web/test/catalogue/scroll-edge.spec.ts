@@ -70,6 +70,21 @@ test('on a phone, a scrolled list fades under what is pinned, and a day pushed o
   expect(next).toMatchObject({under: {at: next.headings[1], depth: DEPTH}, over: null});
 });
 
+test('a pinned bar that is put away without a scroll gives its place to the fade', async ({
+  page,
+}) => {
+  const list = await openList(page);
+  await scrollTo(list, 120);
+  const {headings} = await stateOf(list);
+  await list
+    .locator('[data-group-heading]')
+    .first()
+    .evaluate((bar) => {
+      bar.toggleAttribute('data-put-away', true);
+    });
+  await expect.poll(async () => (await stateOf(list)).under?.at).toBeLessThan(headings[0]);
+});
+
 for (const look of [{forcedColors: 'active'}, {contrast: 'more'}] as const)
   test(`with ${Object.keys(look)[0]}, a thin line stands where the fade would be`, async ({
     page,

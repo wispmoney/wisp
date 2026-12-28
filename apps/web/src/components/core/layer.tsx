@@ -117,10 +117,7 @@ function Body({
           tall && presentation !== 'panel' && 'layer-view',
           BLEED[presentation].area,
         )}
-        viewportClassName={cn(
-          'lid-room scroll-py-focus-room whole:overscroll-auto',
-          presentation === 'sheet' && 'scroll-pt-room-under-fade whole:scroll-pt-focus-room',
-        )}
+        viewportClassName='lid-room scroll-py-focus-room whole:overscroll-auto'
       >
         <div ref={host} className={cn('overflow-x-clip pb-2', BLEED[presentation].content)} />
       </ScrollArea>

@@ -168,6 +168,35 @@ test.describe('on a phone', () => {
     await expect(walk.slimBar).toHaveCSS('border-bottom-width', '0px');
   });
 
+  test('scrolling that stops as the slim bar of Categorize appears leaves the fade below the bar', async ({
+    page,
+  }) => {
+    await page.goto('/transactions?uncategorized=true&oneByOne=true');
+    const walk = categorizeWalk(page);
+    await walk.allCategories.click();
+    await expect(walk.search).toBeVisible();
+    await animationsSettled(walk.root);
+    await walk.slimBar.evaluate(async (bar) => {
+      let scroller = bar.parentElement!;
+      while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
+        scroller = scroller.parentElement!;
+      while (bar.classList.contains('pointer-events-none')) {
+        scroller.scrollTop += 4;
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
+        );
+      }
+    });
+    const {bottom} = await walk.slimBar.evaluate((bar) => bar.getBoundingClientRect());
+    await expect
+      .poll(() =>
+        walk.root
+          .locator('[data-scroll-edge][data-on]')
+          .evaluateAll((all) => Math.max(...all.map((fade) => fade.getBoundingClientRect().top))),
+      )
+      .toBeGreaterThanOrEqual(bottom - 1);
+  });
+
   test('in Add data the page fades under its top row, and the banks under their search once it is pinned below that row', async ({
     page,
   }) => {

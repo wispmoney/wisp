@@ -187,7 +187,7 @@ for (const {width, left, column, firstOnHome, sides} of [
     await page.goto('/transactions');
     const heading = page.getByRole('heading', {name: 'Transactions', level: 1});
     await expect(heading).toBeVisible();
-    const line = await boxOf(heading.locator('xpath=..'));
+    const line = await boxOf(heading.locator('xpath=ancestor::header'));
     expect(line.y).toBe(firstRow.y);
     expect(await sideTops()).toEqual(homeSides);
     for (const box of [spending, line]) {

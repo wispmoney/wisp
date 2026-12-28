@@ -158,7 +158,7 @@ export function SearchList(props: SearchListProps) {
         })}
         className={cn(
           CHOICE,
-          'scroll-mt-[calc(var(--spacing-search-room)+var(--line-room,0px)+var(--above-search,0px))] in-data-fills-page:scroll-mt-0 whole:scroll-mt-0',
+          'scroll-mt-[calc(var(--spacing-search-room)+var(--line-room,0px)+var(--above-search,0px)+var(--past-fade,0px))] in-data-fills-page:scroll-mt-0 max-wide:[--past-fade:var(--spacing-past-fade)] whole:scroll-mt-0',
           (off || locked === 'off') && 'opacity-50',
         )}
       >

@@ -1,7 +1,9 @@
 import {Repeat} from 'lucide-react';
+import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
 import {TitleLine} from '@/components/core/title-line';
+import {useTitleFont} from '@/components/core/use-title-font';
 
 export type TitleProps = {
   onAll?: () => void;
@@ -10,9 +12,10 @@ export type TitleProps = {
 };
 
 export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitleProps) {
+  const title = useRef<HTMLHeadingElement>(null);
+  const font = useTitleFont(title);
   return (
     <TitleLine
-      serifTitle='Upcoming'
       tools={
         onAll && (
           <Button
@@ -29,8 +32,9 @@ export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitlePr
       }
     >
       <h1
+        ref={title}
         tabIndex={-1}
-        className='min-w-0 pt-display-top font-display text-title text-[length:var(--text-title-fit)] text-ink outline-none'
+        className={`${font} min-w-0 pt-display-top text-title text-[length:var(--text-title-fit)] text-ink outline-none`}
       >
         Upcoming
       </h1>

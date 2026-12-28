@@ -298,6 +298,7 @@
 
   --font-text: 'Geist Variable', 'Inter Greek', Arial, sans-serif;
   --font-display: 'Newsreader Variable', 'Inter Greek', Georgia, serif;
+  --font-display-late: 'Inter Greek', Georgia, serif;
   --font-figure: 'Newsreader Figures', 'Newsreader Variable', Georgia, serif;
 
   --color-ink: #211b1f;
@@ -694,7 +695,7 @@
   --spacing-sheet-foot: min(var(--spacing) * 3, var(--spacing-edge));
   --spacing-focus-room: 0.75rem;
   --spacing-fade: 24px;
-  --spacing-room-under-fade: calc(var(--spacing-fade) + 4px);
+  --spacing-past-fade: calc(var(--spacing-fade) + 4px - var(--spacing-focus-room));
   --spacing-bleed: min(
     0.75rem,
     var(--spacing-edge) - var(--focus-width) - var(--spacing-focus-offset)
@@ -1811,7 +1812,10 @@
 @utility dock-fade {
   position: absolute;
   inset: auto 0 0;
-  height: calc(var(--spacing-dock-band) + 12px);
+  height: calc(
+    var(--spacing-dock-band) + var(--spacing-focus-room) - var(--focus-width) -
+      var(--spacing-focus-offset)
+  );
   background-image: linear-gradient(
     transparent,
     var(--color-fade-far) 24px,
@@ -2896,7 +2900,6 @@
   [data-page-scroller] {
     scroll-padding-block: var(--spacing-focus-room);
     @media (width < 1000px) {
-      scroll-padding-top: var(--spacing-room-under-fade);
       scroll-padding-bottom: calc(var(--spacing-dock-band) + var(--spacing-focus-room));
     }
   }
