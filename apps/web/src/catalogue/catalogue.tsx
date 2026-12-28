@@ -1361,15 +1361,22 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Settings button'>
             <div className='flex gap-4'>
-              {(['', 'focus', 'press', 'current'] as const).map((state) => (
+              {(
+                [
+                  ['settings', ''],
+                  ['settings-focus', 'focus'],
+                  ['settings-press', 'press'],
+                  ['settings-current', 'current'],
+                ] as const
+              ).map(([name, state]) => (
                 <IconLink
-                  key={state}
+                  key={name}
                   variant='place'
                   label='Settings'
                   icon={<Settings aria-hidden />}
                   mark={<PlaceMark />}
                   to='/settings'
-                  data-sample={state ? `settings-${state}` : 'settings'}
+                  data-sample={name}
                   data-force={state}
                   aria-current={state === 'current' ? 'page' : undefined}
                 />
