@@ -90,7 +90,7 @@ function AccountGroup({
             <RowLine
               look='wrapped'
               wholeTitle
-              title={isNaming ? <WordBone words={'Example\u00a0Account'} /> : name}
+              title={isNaming ? <WordBone words='Account' /> : name}
               value={
                 <span className='text-detail whitespace-normal text-ink-quiet'>
                   {isNaming && detail ? <WordBone words={detail} /> : detail}
