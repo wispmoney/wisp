@@ -246,7 +246,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
           layoutProposal({
             bankName: null,
             currencyNeeded: true,
-            dateExample: dateExample('03/04/2026', {'DD/MM/YYYY': '2026-04-03'}),
+            dateExample: dateExample('03/04/2026', {
+              'DD/MM/YYYY': '2026-04-03',
+              'MM/DD/YYYY': '2026-03-04',
+            }),
             dateCheck: {written: '03/04/2026', date: '2026-04-03'},
             endCheck: 'lastLine',
             mapping: {
@@ -285,10 +288,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     const check = columnCheck(page);
     const {bankName, confirm, currency} = check;
-    await expect(check.dateCheck).toHaveText(
-      "This date can be read two ways. Check it matches your bank's statement before you continue.",
+    await expect(check.dateQuestion.group).toHaveAccessibleName(
+      'Is 03/04/2026 3 April or 4 March?',
     );
-    await expect(check.dates.getByRole('row').last()).toHaveText('03/04/20263 April 2026');
+    await expect(check.dateQuestion.april).toBeChecked();
     await expect(check.endCheck).toHaveText(
       "The last line of this file isn't read as a transaction. If it should be one, download the file again.",
     );
@@ -408,7 +411,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     expect(api.confirms).toEqual([{bankName: 'ING', version: 'proposed'}]);
   });
 
-  test('Not right discards the proposal and imports nothing; Cancel stops the work and keeps the files, and leaving lets it run on', async ({
+  test('Cancel stops the work and keeps the files, and leaving lets it run on; Back from the columns keeps them to continue and imports nothing', async ({
     page,
   }) => {
     let answer = () => {};
@@ -448,16 +451,11 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       .filter({hasText: 'Check the columns'})
       .getByRole('button', {name: 'Check'})
       .click();
-    await dialog.getByRole('button', {name: 'Not right'}).click();
-
-    const alert = dialog.getByRole('alert');
-    await expect(alert.getByText('Nothing was imported')).toBeVisible();
-    await expect(alert).toContainText("This file's layout isn't supported yet.");
-    await expect(alert.getByRole('button')).toHaveText([
-      /^Choose another file/,
-      'Tell us your bank',
-    ]);
-    expect(api.rejects).toEqual([layoutProposal().id]);
+    await expect(columnCheck(page).heading).toBeFocused();
+    await addDataPage(page).back.click();
+    await expect(addDataPage(page).goesOn).toHaveText(
+      'Continue: transactions.csvCheck the columns',
+    );
     expect(api.confirms).toEqual([]);
     expect(api.previews).toHaveLength(1);
     expect(api.uploads).toHaveLength(0);
@@ -653,10 +651,15 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const proposal = layoutProposal({
       bankName: 'Example Bank With A Long Name For Statements Exported 2026'.slice(0, 60),
       currencyNeeded: true,
+      dateExample: dateExample('03/04/2026', {
+        'DD/MM/YYYY': '2026-04-03',
+        'MM/DD/YYYY': '2026-03-04',
+      }),
       dateCheck: {written: '03/04/2026', date: '2026-04-03'},
       endCheck: 'lastAmount',
       mapping: {
         ...layoutProposal().mapping,
+        dateFormat: 'DD/MM/YYYY',
         columns: layoutProposal().mapping.columns.map((column) => ({...column, header: long})),
       },
       preview: {
@@ -680,7 +683,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(`${long}.csv`)]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     const check = columnCheck(page);
-    await expect(check.dateCheck).toBeVisible();
+    await expect(check.dateQuestion.group).toBeVisible();
     await expect(check.endCheck).toHaveText(
       'This file may stop partway through its last amount. Check that amount below, or download the file again.',
     );
@@ -714,7 +717,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(picker).toBeHidden();
     await expect(check.currency).toHaveText('AED · United Arab Emirates Dirham');
     await expectNoHorizontalOverflow(page);
-    await dialog.getByRole('button', {name: 'Not right'}).click();
+    await addDataPage(page).back.click();
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
     await expect(dialog.getByRole('list', {name: 'Your layouts'})).toBeVisible();
     const remove = dialog.getByRole('button', {name: `Remove ${proposal.bankName}`});

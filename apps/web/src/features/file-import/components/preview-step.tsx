@@ -1,6 +1,6 @@
 import {
   BANK_IMPORT_CURRENCIES,
-  type BankImportLayoutProposal,
+  type BankImportDateFormat,
   type ConfirmBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 import {useId, useState} from 'react';
@@ -20,7 +20,6 @@ import {CURRENCY_SEARCH} from '@/utils/currency-search';
 
 import {readingWords} from '../utils/import-format';
 import {
-  DATE_CHECK_COPY,
   END_CHECK_COPY,
   OTHER_BANK,
   PREVIEW_COPY,
@@ -31,6 +30,7 @@ import {
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
 import {countsDays, readDate} from '../utils/written-dates';
+import {DateQuestion} from './date-question';
 import {DateReadings} from './date-readings';
 import {ChosenFiles, FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
@@ -40,6 +40,7 @@ import {PreviewList, PreviewTotals} from './preview-rows';
 import {COLUMNS_TITLE, type ImportStep} from './use-file-import';
 
 const SAVE_FAILED = "Couldn't save this layout";
+const READ_FAILED = "Couldn't read your file again";
 
 type ColumnsStep = Extract<ImportStep, {kind: 'preview'}>;
 
@@ -50,7 +51,7 @@ export function PreviewStep({
   onTyped,
   onChangeColumns,
   onConfirm,
-  onReject,
+  onDateOrder,
 }: {
   step: ColumnsStep;
   bankId: PickedBankId;
@@ -58,7 +59,7 @@ export function PreviewStep({
   onTyped: (typed: ColumnsStep['typed']) => void;
   onChangeColumns: () => void;
   onConfirm: (request: ConfirmBankImportLayoutProposalRequest) => Promise<void>;
-  onReject: () => void;
+  onDateOrder: (dateFormat: BankImportDateFormat) => Promise<void>;
 }) {
   const formId = useId();
   const listId = useId();
@@ -71,7 +72,12 @@ export function PreviewStep({
     toastId: 'bank-import-layout-confirm-failed',
     toast: {title: SAVE_FAILED, description: 'Try again in a moment.'},
   });
-  const busy = isSaving || isReading;
+  const [isRereading, setIsRereading] = useState(false);
+  const reread = useFailureInPlace(`${READ_FAILED}. Try again.`, {
+    toastId: 'bank-import-columns-failed',
+    toast: {title: READ_FAILED, description: 'Try again in a moment.'},
+  });
+  const busy = isSaving || isReading || isRereading;
   const said = refusal ?? inPlace.text;
   const bankChoice = typed?.bank ?? guessedBankChoice(proposal.bankName, banks);
   const otherBankName = typed?.otherBankName ?? proposal.bankName ?? '';
@@ -86,6 +92,18 @@ export function PreviewStep({
   const change = (part: ColumnsStep['typed']) => {
     clear();
     onTyped({...typed, ...part});
+  };
+
+  const readDatesAs = async (dateFormat: BankImportDateFormat) => {
+    clear();
+    const report = reread.attempt();
+    setIsRereading(true);
+    try {
+      await onDateOrder(dateFormat);
+    } catch (error) {
+      report(error);
+    }
+    setIsRereading(false);
   };
 
   const confirm = async () => {
@@ -114,7 +132,27 @@ export function PreviewStep({
       description={<FileWords files={[files[step.file - 1]]}>{previewWords(preview)}</FileWords>}
       side={
         <>
-          <DatesRead proposal={proposal} />
+          <div className='pb-3'>
+            {proposal.dateCheck ? (
+              <DateQuestion
+                proposal={proposal}
+                busy={busy}
+                isReading={isRereading}
+                failure={reread.inPlace}
+                onAnswer={(dateFormat) => void readDatesAs(dateFormat)}
+              />
+            ) : (
+              <DateReadings
+                reading={readDate(proposal.dateExample, mapping.dateFormat)}
+                counts={countsDays(proposal.dateExample)}
+              />
+            )}
+            {proposal.endCheck && (
+              <div role='note' aria-label='End of file check'>
+                <FormMessage message={{kind: 'warning', text: END_CHECK_COPY[proposal.endCheck]}} />
+              </div>
+            )}
+          </div>
           <PreviewTotals
             preview={preview}
             currency={currencyNeeded ? currency : null}
@@ -134,11 +172,6 @@ export function PreviewStep({
             <Fold title='How this file is read'>
               <FactsList facts={mappingFacts(mapping)} />
             </Fold>
-          </div>
-          <div className='flex'>
-            <Button variant='text' locked={busy} onClick={onChangeColumns}>
-              Change columns
-            </Button>
           </div>
           <form
             id={formId}
@@ -182,42 +215,17 @@ export function PreviewStep({
               form={formId}
               disabled={!bankName}
               busy={busy}
-              busyLabel={isReading ? readingWords(files) : 'Saving…'}
+              busyLabel={isReading || isRereading ? readingWords(files) : 'Saving…'}
             >
               Looks right
             </Button>
           </StepAction>
-          <Button variant='text' locked={busy} onClick={onReject}>
-            Not right
+          <Button variant='text' locked={busy} onClick={onChangeColumns}>
+            Change columns
           </Button>
         </div>
       }
     />
-  );
-}
-
-function DatesRead({
-  proposal: {dateExample, dateCheck, endCheck, mapping},
-}: {
-  proposal: BankImportLayoutProposal;
-}) {
-  return (
-    <div className='pb-3'>
-      <DateReadings
-        reading={readDate(dateExample, mapping.dateFormat)}
-        counts={countsDays(dateExample)}
-      />
-      {dateCheck && (
-        <div role='note' aria-label='Date check'>
-          <FormMessage message={{kind: 'warning', text: DATE_CHECK_COPY}} />
-        </div>
-      )}
-      {endCheck && (
-        <div role='note' aria-label='End of file check'>
-          <FormMessage message={{kind: 'warning', text: END_CHECK_COPY[endCheck]}} />
-        </div>
-      )}
-    </div>
   );
 }
 

@@ -54,10 +54,6 @@ const LOCAL_COPY = {
     title: "Couldn't read that folder",
     description: 'Choose the files inside it instead.',
   },
-  layout_discarded: {
-    title: 'Nothing was imported',
-    description: "This file's layout isn't supported yet.",
-  },
 } satisfies Record<string, ErrorCopy>;
 type LocalCode = keyof typeof LOCAL_COPY;
 export type RefusalCode = BankImportErrorCode | LocalCode;

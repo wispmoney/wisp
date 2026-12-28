@@ -8,10 +8,20 @@ import {format, parseISO} from 'date-fns';
 export type DateReading = {written: string | null; read: string | null; fits: boolean};
 export type DateCell = Pick<BankImportDateExample, 'written' | 'readAs' | 'isDayCount'>;
 
+const inDay = (date: string) => format(parseISO(date), 'd MMMM');
 const inFull = (date: string) => format(parseISO(date), 'd MMMM yyyy');
 
 export const countsDays = ({isDayCount, readAs}: DateCell) =>
   isDayCount || BANK_IMPORT_DATE_FORMATS.every((dateFormat) => readAs[dateFormat]);
+
+const EITHER_WAY = ['DD/MM', 'MM/DD'];
+
+export const bothReadings = ({readAs}: DateCell, dateFormat: BankImportDateFormat) =>
+  BANK_IMPORT_DATE_FORMATS.flatMap((other) => {
+    const isPair = EITHER_WAY.includes(other.slice(0, 5)) && other.slice(5) === dateFormat.slice(5);
+    const date = isPair ? readAs[other] : undefined;
+    return date ? [{dateFormat: other, day: inDay(date), read: inFull(date)}] : [];
+  });
 
 export function readDate(cell: DateCell, dateFormat: BankImportDateFormat): DateReading {
   const date = cell.readAs[dateFormat];
