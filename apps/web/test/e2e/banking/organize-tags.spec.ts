@@ -1,5 +1,6 @@
 import type {Locator, Page} from '@playwright/test';
 import {
+  type BankTransactionTagsUpdate,
   type Tag,
   type TagSaveRequest,
   type TagUpdateRequest,
@@ -19,7 +20,13 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {errorReply, fulfillError, holdRequests, loseReplies} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillError,
+  holdRequests,
+  loseReplies,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {pastTheRetries} from '../../utils/clock';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
@@ -263,8 +270,85 @@ test('Merge tag follows both tags, and goes back to Merge into when the other on
   await expect(sheet.root).toContainText('Rome 2026 will be deleted.');
   await deleteElsewhere(page, italy);
   await refocus(page);
-  await expect(sheet.step('Merge into')).toBeVisible();
+  await expect(sheet.step('Merge into')).toContainText("Couldn't find this tag.");
   await expect(sheet.root.getByRole('option')).toHaveText(['Lisbon']);
+});
+
+test('Merge tag opened for a tag that is gone offers the other tags to merge into', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  const [rome, italy] = [await tagNamed(page, 'Rome trip'), await tagNamed(page, 'Italy')];
+  await deleteElsewhere(page, italy);
+  await page.goto(`/transactions?organize=merge-tag&tag=${rome.id}&into=${italy.id}`);
+  const sheet = organizeSheet(page);
+  await expect(sheet.step('Merge into')).toContainText("Couldn't find this tag.");
+  await expect(sheet.root.getByRole('option')).toHaveText(['Lisbon']);
+});
+
+test('Merge tag says how many transactions have both tags only when they were counted after each tag', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(travels());
+  await page.goto('/transactions');
+  const rome = await tagNamed(page, 'Rome trip');
+  const sheet = await openMerge(page, 'Rome trip', 'Italy');
+  await expect(sheet.merged).toContainText('3 transactions');
+  const museum = `${API_URL}/bank-transactions/${bankAccounts[0].transactionIds[3]}/tags`;
+  const tagged = await page.request.put(museum, {
+    data: {tagIds: [rome.id]} satisfies BankTransactionTagsUpdate,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(tagged.ok()).toBe(true);
+  await errorReply(page, BOTH);
+  await page.clock.install();
+  await refocus(page);
+  await pastTheRetries(page, sheet.failure);
+  await expect(sheet.failure).toContainText("Couldn't count");
+  await expect(sheet.merged).toContainText('Not counted');
+  await page.unroute(BOTH);
+  await sheet.root.getByRole('button', {name: 'Try again'}).click();
+  await expect(sheet.merged).toContainText('4 transactions');
+  await expect(sheet.root).toContainText('1 transaction has both tags.');
+});
+
+test('Merge tag keeps its numbers while it saves', async ({page, bankData}) => {
+  await bankData(travels());
+  await page.goto('/transactions');
+  const sheet = await openMerge(page, 'Rome trip', 'Italy');
+  await expect(sheet.merged).toContainText('3 transactions');
+  const release = await holdRequests(page, BOTH);
+  try {
+    const readAgain = page.waitForResponse(TAGS);
+    await sheet.commit.click();
+    await readAgain;
+    await expect(sheet.commit).toHaveAccessibleName('Merging…');
+    await expect(sheet.root).toContainText('1 transaction has both tags.');
+    await expect(sheet.root.getByRole('definition').nth(1)).toHaveText('2 transactions');
+  } finally {
+    release();
+  }
+  await expect(sheet.step('Tags')).toContainText('Merged Rome trip into Italy');
+});
+
+test('a filter on a merged tag takes the kept tag, also when the tags can only be read again later', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.goto(filteredBy(await tagNamed(page, 'Italy')));
+  const sheet = await openMerge(page, 'Italy', 'Lisbon');
+  await rateLimited(page, TAGS, {method: 'GET'});
+  await sheet.commit.click();
+  await expect(sheet.step('Tags')).toContainText('Merged Italy into Lisbon');
+  await page.unroute(TAGS);
+  await refocus(page);
+  await expect(sheet.edit('Italy')).toHaveCount(0);
+  await sheet.close.click();
+  await expect(transactionList(page).chips).toHaveText([/Lisbon/]);
+  await expect(transactionList(page).rows).toHaveCount(3);
 });
 
 test('a refused merge leaves no trace: the tag deleted afterwards takes its filter away', async ({

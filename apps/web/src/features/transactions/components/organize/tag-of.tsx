@@ -25,14 +25,14 @@ export function TagOf({
   other?: string;
   children: (tag: TagWithCount, found: {hasOthers: boolean; other?: TagWithCount}) => ReactNode;
 }) {
-  const {toTags} = useOrganizeForm();
+  const {backToTargets, toTags} = useOrganizeForm();
   const {tags, ...read} = useGetTags();
   const failure = useHeldFailure({...read, data: tags});
   const tag = useLastSeen(id, tags);
   const target = useLastSeen(other, tags);
   const isFound = tag !== undefined && (other === undefined || target !== undefined);
   const isUnknown = tags !== undefined && !isFound;
-  const leave = useEffectEvent(() => toTags(NOT_FOUND));
+  const leave = useEffectEvent(() => (tag ? backToTargets : toTags)(NOT_FOUND));
   useEffect(() => {
     if (isUnknown) leave();
   }, [isUnknown]);

@@ -1,4 +1,5 @@
 import type {TagWithCount} from '@wisp/contracts';
+import {useState} from 'react';
 
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
@@ -43,13 +44,14 @@ function Result({
 }
 
 export function ChooseMergeTarget({tag}: {tag: TagWithCount}) {
-  const {goTo, toTags} = useOrganizeForm();
+  const {goTo, toTags, said} = useOrganizeForm();
   const {options, answer} = useTagOptions();
   useWhenGone(tag.id, () => toTags(NOT_FOUND));
   return (
     <SearchList
       leadsOn
       label='Find tag'
+      line={said && <span role='status'>{said}</span>}
       items={options.filter(({value}) => value !== tag.id)}
       empty='No matching tag'
       answer={answer}
@@ -79,7 +81,7 @@ function Shared({
 }
 
 export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount}) {
-  const {back, isLive} = useOrganizeForm();
+  const {backToTargets, isLive} = useOrganizeForm();
   const {mergeTag, unconfirmed} = useMergeTag();
   const failure = useFormFailure(MERGE_FAILED, target.id, {isLive, textOf});
   const {send, isWriting, busy, waits} = useTagWrite({
@@ -89,35 +91,38 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
     said: `Merged ${tag.name} into ${target.name}`,
     mayBeDone: () => unconfirmed !== undefined,
   });
-  useWhenGone(target.id, back, {waits});
+  useWhenGone(target.id, () => backToTargets(NOT_FOUND), {waits});
   const hasTransactions = tag.transactionCount > 0;
   const both = useTransactionsWithBoth(hasTransactions ? [tag, target] : null);
   const count = mergedCount(tag, target, both.count);
+  const live = {tag, target, both, count};
+  const [sent, setSent] = useState(live);
+  const shown = waits ? sent : live;
 
   return (
     <>
       <div className='pt-1 pb-3'>
         <PropertyRow
-          label={<TagLabel tag={tag} size='choice' />}
-          value={<WholeCount count={tag.transactionCount} />}
+          label={<TagLabel tag={shown.tag} size='choice' />}
+          value={<WholeCount count={shown.tag.transactionCount} />}
         />
         <PropertyRow
-          label={<TagLabel tag={target} size='choice' />}
-          value={<WholeCount count={target.transactionCount} />}
+          label={<TagLabel tag={shown.target} size='choice' />}
+          value={<WholeCount count={shown.target.transactionCount} />}
         />
         <PropertyRow
           label='After merging'
           value={
             <Result
-              isCounting={both.isLoading}
-              count={count}
-              most={tag.transactionCount + target.transactionCount}
+              isCounting={shown.both.isLoading}
+              count={shown.count}
+              most={shown.tag.transactionCount + shown.target.transactionCount}
             />
           }
         />
-        {hasTransactions && (
+        {shown.tag.transactionCount > 0 && (
           <HoldRoom room={[<FailedLineRoom key='failed' title={BOTH_FAILED} />]}>
-            <Shared {...both} />
+            <Shared {...shown.both} />
           </HoldRoom>
         )}
       </div>
@@ -125,14 +130,17 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
         failure={failure.inPlace}
         busy={isWriting}
         busyLabel='Merging…'
-        disabled={busy || both.isLoading}
+        disabled={busy || both.isFirstCount}
         line={
           <>
             <bdi className='text-ink'>{tag.name}</bdi> will be deleted. This also changes
             transactions in hidden accounts.
           </>
         }
-        onCommit={() => void send(() => mergeTag({id: tag.id, into: target}))}
+        onCommit={() => {
+          setSent(live);
+          void send(() => mergeTag({id: tag.id, into: target}));
+        }}
       >
         Merge tag
       </StepFoot>

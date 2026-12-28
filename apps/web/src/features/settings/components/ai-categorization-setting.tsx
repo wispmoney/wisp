@@ -28,7 +28,8 @@ export function AiCategorizationSetting() {
   const online = useIsOnline();
   const failure = useFailureInPlace(SETTING_SAVE_FAILED);
   const [asked, setAsked] = useState<boolean>();
-  const on = asked ?? currentAccount?.aiCategorizationEnabled !== false;
+  const saved = currentAccount?.aiCategorizationEnabled !== false;
+  const on = asked ?? saved;
 
   const save = async (next: boolean) => {
     const report = failure.attempt();
@@ -54,7 +55,7 @@ export function AiCategorizationSetting() {
         failure={failure.inPlace}
         onCheckedChange={(next) => void save(next)}
       />
-      {on && <AiAllowance />}
+      {saved && <AiAllowance />}
     </>
   );
 }

@@ -304,8 +304,17 @@ test.describe('Your data', () => {
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     const waiting = settings.getByRole('link', {name: '2,000 waiting'});
     await expect(settings).toContainText('It refills by 100 a day.');
-    await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH'});
-    await aiSwitch.click();
+    const refuse = await holdRequests(page, `${API_URL}/accounts/me`, {
+      method: 'PATCH',
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await aiSwitch.click();
+      await expect(aiSwitch).toHaveAccessibleDescription('Saving…');
+      await expect(settings).toContainText('It refills by 100 a day.');
+    } finally {
+      refuse();
+    }
     await expect(settings.getByRole('alert').filter({hasText: /./})).toHaveText(
       "Couldn't save the setting. Try again.",
     );
