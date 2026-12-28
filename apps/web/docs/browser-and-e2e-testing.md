@@ -133,7 +133,7 @@ The API refuses an address with more values than it reads. `qs` alone would drop
 To change the transaction search cap (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`, see `docs/frontend-conventions.md`):
 
 1. The input and the contract's `bankTransactionFilterSchema`, which the API checks requests and the web reads the address with, enforce the cap from that one constant.
-2. Percent-encoded three-byte characters cost nine request-line bytes each, and an id in a list filter about 70. `nginx/wisp.conf` sizes `large_client_header_buffers`, and the API its headers, for the longest search beside the most values the API reads (`apps/api/src/app/core/validation/long-addresses.ts`); `scripts/wisp-web-security-headers-test.sh` sends both through the SPA route and the API proxy. Update all of them with either cap.
+2. One character takes up to 21 percent-encoded bytes: an emoji of two UTF-16 units with a variation selector (🏳️) counts once. An id in a list filter takes about 70. `nginx/wisp.conf` sizes `large_client_header_buffers`, and the API its headers, for the longest search and income source beside the most values the API reads (`apps/api/src/app/core/validation/long-addresses.ts`); `scripts/wisp-web-security-headers-test.sh` sends them through the SPA route and the API proxy. Update all of them with either cap.
 3. In the existing search journey, type exactly the maximum, check it survives request, URL and reload, and that one more character is refused.
 
 ## Cash flow filters

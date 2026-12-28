@@ -4,7 +4,7 @@ import {parse} from 'qs';
 import {invalidRequest} from '@core/errors/wisp.error';
 
 export const MAX_QUERY_VALUES = 300;
-export const MAX_HEADER_BYTES = 48 * 1024;
+const MAX_HEADER_BYTES = 80 * 1024;
 
 export function readLongAddresses(app: NestExpressApplication): void {
 	app.set('query parser', parseWholeQuery);

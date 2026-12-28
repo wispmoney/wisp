@@ -239,7 +239,7 @@ describe('Bank transaction filters', () => {
 		expect(descriptions(multiple)).toEqual(['Groceries', 'Coffee shop']);
 	});
 
-	it('applies as many values as a person can choose, beside the longest search, and refuses more than it reads', async () => {
+	it('applies as many values as a person can choose, beside the longest texts, and refuses more than it reads', async () => {
 		const {agent, bankData} = await ownerWith(
 			...BANK_TRANSACTION_CATEGORIES.map((category) =>
 				bankRow('2026-08-20', '-1.00', {description: category, category}),
@@ -263,10 +263,12 @@ describe('Bank transaction filters', () => {
 		const {body: all} = await read(TOTALS, ...largest).expect(200);
 		expect(all.count).toBe(BANK_TRANSACTION_CATEGORIES.length);
 
+		const longest = '🏳️'.repeat(BANK_TRANSACTION_SEARCH_MAX_LENGTH);
 		const full = [
 			...largest,
-			...params('filter[tagIds][]', others(MAX_QUERY_VALUES - largest.length - 1)),
-			['filter[search]', '€'.repeat(BANK_TRANSACTION_SEARCH_MAX_LENGTH)],
+			...params('filter[tagIds][]', others(MAX_QUERY_VALUES - largest.length - 2)),
+			['filter[search]', longest],
+			['filter[incomeSource]', longest],
 		];
 		for (const path of [LIST, TOTALS]) {
 			await read(path, ...full).expect(200);
