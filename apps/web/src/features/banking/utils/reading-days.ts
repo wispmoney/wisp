@@ -9,7 +9,7 @@ export type ReadingDay = {
   compared: number | null;
   lacksRate?: boolean;
   unknownAccounts?: string;
-  carriedOn?: boolean;
+  carriedFrom?: string;
   isRunning?: boolean;
 };
 

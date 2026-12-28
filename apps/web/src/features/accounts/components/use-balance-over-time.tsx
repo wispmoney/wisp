@@ -89,11 +89,9 @@ export function useBalanceOverTime({
       against={{value: 'previous', name: since, title: since}}
     />
   );
-  const noDataAfter = (day: ReadingDay) =>
-    day.carriedOn ? `No data after ${dateLabel(lastCovered!)}` : undefined;
   const deltaWords = () => {
     if (!trend) return failure ? null : <DeltaBone />;
-    if (day?.carriedOn) return noDataAfter(day);
+    if (reading.noDataAfter) return `No data after ${dateLabel(reading.noDataAfter)}`;
     if (day?.lacksRate) return null;
     if (day && !day.known) return `No balance known for ${dateLabel(day.date)}`;
     const {cents, change} = reading;
@@ -126,7 +124,6 @@ export function useBalanceOverTime({
       caption: `${subject} at the end of each ${interval}`,
       columns: {through: 'Balance', change: 'Change'},
       noData: 'Not known',
-      whyNoChange: noDataAfter,
     },
   };
   const chart = (isLoading: boolean): ReactNode => (

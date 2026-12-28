@@ -654,9 +654,7 @@ test.describe('on a touch phone', () => {
 
     await accounts.openTable(panel).tap();
     await expect(accounts.balanceTable).toBeVisible();
-    await expect(accounts.balanceTable.getByRole('row').nth(1)).toContainText(
-      `€600.00No data after ${coveredLabel}`,
-    );
+    await expect(accounts.balanceTable.getByRole('row').nth(1)).toHaveText(/so farNo data$/);
     await page.keyboard.press('Escape');
     await expect(accounts.balanceTable).toBeHidden();
     await expect(panel).toBeVisible();

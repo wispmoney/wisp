@@ -60,31 +60,46 @@ for (const [name, accounts, lastDay] of [
     await expect(panel.getByText(/ha(s|ve) no data after/)).toHaveCount(0);
   });
 
-test('the details of a hidden account that is far out of date run on faint to today, and its read points name the last covered day', async ({
+test('the details of a hidden account that is far out of date run on faint to today, and no amount stands beside a day after the last covered one', async ({
   page,
   bankData,
 }) => {
-  const lastDay = daysAgo(50);
+  const lastDay = daysAgo(120);
   const {bankAccounts} = await bankData({
     bankName: 'Example Bank',
     accounts: [
-      {...HIDDEN, transactionsFetchedThrough: lastDay, transactions: PAYMENTS.slice(0, 1)},
+      {
+        ...HIDDEN,
+        transactionsFetchedThrough: lastDay,
+        transactions: [{amount: '500.00', bookingDate: daysAgo(200)}],
+      },
     ],
   });
   const {panel, ...parts} = accountsPage(page);
   await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
   const chart = parts.balanceLine(panel);
+  const note = parts.balanceNote(panel);
+  await expect(note).toHaveText(/^Same as on /);
+  await expect(chart.locator('[data-chart-carried]')).toHaveCount(1);
   await parts.balanceRange(panel).getByRole('tab', {name: '3 months'}).click();
   await expect(chart).toHaveAccessibleName('Balance at the end of each day');
-  await expect(chart.locator('[data-chart-carried]')).toHaveCount(1);
+  await expect(note).toHaveText(`No data after ${label(lastDay)}`);
   await chart.focus();
-  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
   await expect(parts.readLabel(panel)).toHaveText(`Balance on ${label(lastDay)}`);
-  await expect(parts.balanceNote(panel)).toHaveText(`No data after ${label(lastDay)}`);
   await expect(parts.panelBalance).toHaveText('€300.00');
+  const spoken = (date: string) => format(parseISO(date), 'd MMMM');
+  await expect(chart).toHaveAttribute(
+    'aria-valuetext',
+    `${spoken(daysAgo(1))}, no data after ${spoken(lastDay)}`,
+  );
+  await expect(chart.getByText(label(lastDay), {exact: true})).toBeVisible();
+  await parts.openTable(panel).click();
+  await expect(parts.balanceTable.getByRole('row').nth(1)).toContainText('No data');
+  await expect(parts.balanceTable).not.toContainText('€');
 });
 
-test('the details of a hidden account show the days missing between two statements when the range starts among them', async ({
+test('the details of a hidden account show the days missing between two statements, inside the range and at its start', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -119,6 +134,8 @@ test('the details of a hidden account show the days missing between two statemen
   await page.goto(`/accounts?accountId=${id}`);
   const chart = parts.balanceLine(panel);
   await animationsSettled(chart);
+  await expect(chart).toHaveAccessibleName('Balance at the end of each month');
+  await expect(chart.locator('[data-chart-missing]')).toHaveCount(1);
   await parts.balanceRange(panel).getByRole('tab', {name: '3 months'}).click();
   await expect(chart).toHaveAccessibleName('Balance at the end of each day');
   await expect(chart.locator('[data-chart-missing]')).toHaveCount(1);
