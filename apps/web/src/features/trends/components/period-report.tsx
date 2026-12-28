@@ -27,6 +27,7 @@ import {dayLabel} from '@/utils/day-labels';
 import type {useCategories} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
+import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
 import {noTotal} from '../utils/missing-rates';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
@@ -122,19 +123,20 @@ export function PeriodReport({
   const isVisitInTime = useIsInTime('visit');
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});
-  const {coverage, pace, shown, hasNotes, reachable, isRoomKnown, ...notes} = useSpendingNotes({
-    today,
-    scope: choice,
-    periodEnd: period.end,
-    reading,
-    all,
-    isCurrencyKnown: reportingCurrencyKnown(reporting),
-    isAccepted: ({lastCoveredDay, baseCurrency}) =>
-      accepted({hasData: lastCoveredDay !== null, currency: baseCurrency}),
-    hadNotes: remembered.hasNotes > 0,
-    areNamesRead: connections.fetchStatus !== 'fetching',
-    isInTime: isVisitInTime,
-  });
+  const {coverage, pace, shown, hasNotes, reachable, isRoomKnown, areAnswersIn, ...notes} =
+    useSpendingNotes({
+      today,
+      scope: choice,
+      periodEnd: period.end,
+      reading,
+      all,
+      isCurrencyKnown: reportingCurrencyKnown(reporting),
+      isAccepted: ({lastCoveredDay, baseCurrency}) =>
+        accepted({hasData: lastCoveredDay !== null, currency: baseCurrency}),
+      hadNotes: remembered.hasNotes > 0,
+      areNamesRead: connections.fetchStatus !== 'fetching',
+      isInTime: isVisitInTime,
+    });
   useEffect(() => {
     if (hasNotes !== undefined) rememberTrendsRows({hasNotes: Number(hasNotes)});
   }, [hasNotes]);
@@ -151,12 +153,17 @@ export function PeriodReport({
   usePageContent(pace !== undefined && spending !== undefined);
 
   const failure = pace ? undefined : totalFailure;
-  const [waitsForTotal] = useState(!isRoomKnown);
-  const isTogether = waitsForTotal && isVisitInTime && !(pace ?? totalFailure);
-  const missing = spending
-    ? noData(spending, period, {words, isAwaited})
-    : pace && noPaceData(pace, period, {words, isAwaited});
-  const notesAbove = (
+  const isTogether = useWaitsForNotes({
+    isRoomKnown,
+    isAnswered: areAnswersIn && (pace ?? totalFailure) !== undefined,
+  });
+  const missingIn = () => {
+    if (isTogether) return null;
+    if (spending) return noData(spending, period, {words, isAwaited});
+    return pace && noPaceData(pace, period, {words, isAwaited});
+  };
+  const missing = missingIn();
+  const notesAbove = !isTogether && (
     <SpendingNotes
       part={PART}
       counted={failure ? undefined : shown}
@@ -184,10 +191,10 @@ export function PeriodReport({
     period,
     choice,
     round,
-    pace,
+    pace: isTogether ? undefined : pace,
     notes,
     fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
-    isRoomKnown: isRoomKnown || !isVisitInTime,
+    isRoomKnown: !isTogether && (isRoomKnown || !isVisitInTime),
     isTogether,
     failure,
     compare: search.compare,

@@ -25,9 +25,11 @@ const FAILED = "Couldn't load your balance";
 const TABLES = {day: 'Day by day', week: 'Week by week', month: 'Month by month'} as const;
 
 export function BalanceReading(figures: ReadingProps) {
-  const {today, period, choice, round, fallbackCurrency, pickedDay, isRoomKnown} = figures;
+  const {today, period, choice, round, fallbackCurrency, pickedDay} = figures;
+  const {isRoomKnown, isTogether} = figures;
   const interval = balanceInterval(period);
-  const {data: known, read} = useBalance(today, choice, interval);
+  const {data: answer, read} = useBalance(today, choice, interval);
+  const known = isTogether ? undefined : answer;
   const latest = known?.latest;
   const lastDay = period.end < today ? period.end : today;
   const against = balanceAgainstOf(figures, latest?.date ?? lastDay);
@@ -141,7 +143,7 @@ export function BalanceReading(figures: ReadingProps) {
           noData: 'Not known',
         },
       }}
-      failed={!known && failure && <FailedLoad title={FAILED} failure={failure} />}
+      failed={!known && !isTogether && failure && <FailedLoad title={FAILED} failure={failure} />}
       above={(picked) => <ReadingLabel>{labelOf(picked)}</ReadingLabel>}
       figureRoom={<LeftOverRoom {...figures} />}
       reasonRoom={useMissingRateRooms(figures).map(noTotal)}

@@ -159,6 +159,7 @@ export function useSpendingNotes({
     coverage,
     hasNotes,
     isRoomKnown,
+    areAnswersIn: !isReading,
     isFailureSettled: !expectsNotes || !isInTime || hasNotesOfFailure,
     pace: hasFigures && set.pace && isAccepted(set.pace) ? set.pace : undefined,
     shown: set.isDrawn && isCurrencyKnown ? set.pace : undefined,
