@@ -54,6 +54,8 @@ describe('Closed tasks', () => {
 		now.mockReturnValue(LATER);
 		const ended = {kind: 'bankAccess', bankConnectionId, status: 'ended', until: UNTIL};
 		await Promise.all([close(agent, ended).expect(200), close(other, ended).expect(200)]);
+		const inCapitals = {...ended, bankConnectionId: bankConnectionId.toUpperCase()};
+		expect((await close(agent, inCapitals).expect(200)).body).toEqual({...ended, closedAt: LATER.toISOString()});
 
 		expect(await closedOf(agent)).toEqual([
 			...tasks.slice(1).map((task) => ({...task, closedAt})),

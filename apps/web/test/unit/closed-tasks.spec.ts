@@ -27,6 +27,18 @@ describe('a closed task', () => {
   test.each<[string, ClosedTaskRequest, OpenTask, number]>([
     ['access that ends at the same time', access('ending', JANUARY), access('ending', JANUARY), 4],
     ['access that ended at the same time', access('ended', JANUARY), access('ended', JANUARY), 400],
+    [
+      'access that ends at the same time, written without a fraction',
+      access('ending', '2027-01-09T12:00:00Z'),
+      access('ending', JANUARY),
+      4,
+    ],
+    [
+      'a sync failing since the same success, written without a fraction',
+      failing('2027-01-02T08:00:00Z'),
+      failing(BEFORE),
+      400,
+    ],
     ['a sync failing since the same success', failing(BEFORE), failing(BEFORE), 400],
     ['a sync that never worked', failing(null), failing(null), 400],
     ['a sync that worked since, within a day', failing(BEFORE), failing(AFTER), 0.99],
@@ -60,6 +72,12 @@ describe('a closed task', () => {
     ['a newer statement that is old too', statement('2026-11-20'), statement('2027-01-20'), 50],
     ['a first statement that is old', statement(null), statement('2027-01-20'), 50],
     ['newer rows to categorize after 30 days', uncategorized(BEFORE), uncategorized(AFTER), 30],
+    [
+      'rows to categorize newer by a fraction of a second',
+      uncategorized('2027-01-02T08:00:00Z'),
+      uncategorized('2027-01-02T08:00:00.500Z'),
+      30,
+    ],
     [
       'others waiting after 30 days',
       {kind: 'waiting', last: '2027-01-12'},
