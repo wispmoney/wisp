@@ -49,8 +49,8 @@ export function AccountsTitle({
     <>
       {!wide && <BackToHome />}
       <div className='min-w-0 max-wide:@container max-wide:flex-1'>
-        <div className='flex items-center gap-row-gap max-wide:[--text-title-fit:min(var(--text-title),(100cqi-1rem-var(--spacing-row-gap))/3.95)]'>
-          <PageTitle tabIndex={-1} data-details-fallback>
+        <div className='flex items-center gap-row-gap'>
+          <PageTitle besideSign tabIndex={-1} data-details-fallback>
             Accounts
           </PageTitle>
           {attention > 0 && (
@@ -60,7 +60,7 @@ export function AccountsTitle({
               icon={<CircleAlert aria-hidden className='text-attention' />}
               onClick={showAttention}
             >
-              <span className='@max-[11rem]:sr-only'>{attention}</span>
+              <span className='@max-sign-count:sr-only'>{attention}</span>
               <span className='max-wide:sr-only'>
                 {attention === 1 ? ' bank needs attention' : ' banks need attention'}
               </span>

@@ -294,6 +294,7 @@
   --container-day-line: 13.5rem;
   --container-stat: 19rem;
   --container-notice-text: 9rem;
+  --container-sign-count: 11rem;
   --breakpoint-wide: 1000px;
   --breakpoint-roomy: 1211px;
 
@@ -375,6 +376,7 @@
   --text-total--font-weight: 485;
   --text-title: 1.94rem;
   --text-title-fit: min(var(--text-title), (100vw - 2 * var(--spacing-edge)) / 5.4);
+  --text-title-beside-sign: min(var(--text-title), (100cqi - 1rem - var(--spacing-row-gap)) / 3.95);
   --text-title--line-height: 1.23;
   --text-title--letter-spacing: -0.042em;
   --text-title--font-weight: 485;
