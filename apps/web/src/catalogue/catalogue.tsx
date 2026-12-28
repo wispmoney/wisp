@@ -54,7 +54,7 @@ import {
   TitleRow,
   UnderTitleRow,
 } from '@/components/core/page-columns';
-import {PageTitle} from '@/components/core/page-title';
+import {LongPageTitle, PageTitle} from '@/components/core/page-title';
 import {PreviewRow, PreviewRowBones} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
 import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
@@ -620,6 +620,9 @@ export function Catalogue() {
             </div>
             <div data-sample='page-title-second'>
               <PageTitle as='h2'>Security</PageTitle>
+            </div>
+            <div data-sample='page-title-long' className='flex w-56'>
+              <LongPageTitle>Housing and utilities</LongPageTitle>
             </div>
           </Specimen>
           <Specimen state='Section heading'>
