@@ -1,3 +1,4 @@
+import type {Locator} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {paid} from '../../data/home-bank-data.data';
@@ -9,7 +10,9 @@ import {
   transactionDetails,
   transactionList,
   transactionRow,
+  transactionsMenu,
 } from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {pastTheRetries} from '../../utils/clock';
 import {animationsSettled, boxOf, placeSettled, scrollPlace} from '../../utils/layout';
@@ -18,6 +21,7 @@ import {filterChip} from '../../utils/transaction-filters';
 test.use({serviceWorkers: 'block'});
 
 const BREAKDOWN = `${API_URL}/bank-transactions/breakdown?**`;
+const LAST_DAY_OF_NEXT_YEAR = `${new Date().getFullYear() + 1}-12-31`;
 const TRIP = [{name: 'Example trip', color: 'teal' as const}];
 
 const someOfEach = (): TestBankDataRequest => ({
@@ -29,6 +33,7 @@ const someOfEach = (): TestBankDataRequest => ({
         {...paid('2024-02-03', '-20.00', 'Example Market', 'GROCERIES'), tags: TRIP},
         paid('2025-05-04', '-21.00', 'Example Market', 'GROCERIES'),
         paid('2026-10-05', '-22.00', 'Example Market', 'GROCERIES'),
+        paid(LAST_DAY_OF_NEXT_YEAR, '-25.00', 'Example Market', 'GROCERIES'),
         {...paid('2026-10-06', '-23.00', 'Example Store', 'SHOPPING'), tags: TRIP},
         paid('2026-10-07', '2400.00', 'Example Employer', 'INCOME'),
         paid('2026-10-08', '-24.00', 'Example Unknown', 'NEEDS_REVIEW'),
@@ -46,7 +51,7 @@ const someOfEach = (): TestBankDataRequest => ({
   ],
 });
 
-test('Categories lists every category under its group, and each count is what its row opens, a tag’s too, next to a hidden account', async ({
+test('Categories lists every category under its group, and each count is what its row opens, a tag’s too, next to a hidden account and a later date', async ({
   page,
   bankData,
 }) => {
@@ -60,10 +65,11 @@ test('Categories lists every category under its group, and each count is what it
   await expect(sheet.group('Transfers')).toHaveText([/^Transfer in/, /^Transfer out/]);
   await expect(sheet.group('Other')).toHaveText([/^Uncategorized/]);
   await expect(sheet.row('Education')).toHaveAccessibleName('Education 0 transactions');
+  await expectAccessible(page);
 
   const {rows} = transactionList(page);
   for (const [name, count] of [
-    ['Groceries', 4],
+    ['Groceries', 5],
     ['Uncategorized', 2],
   ] as const) {
     await expect(sheet.row(name)).toHaveAccessibleName(`${name} ${count} transactions`);
@@ -122,6 +128,37 @@ for (const viewport of [
     await expect(page).toHaveURL(/\/transactions\?search=Example$/);
   });
 
+for (const {width, by, choose} of [
+  {width: 390, by: 'a press', choose: (item: Locator) => item.click()},
+  {width: 1280, by: 'a key', choose: (item: Locator) => item.press('Enter')},
+])
+  test(`at ${width}px, a sheet opened from the More menu by ${by} keeps the focus once the menu is gone`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(someOfEach());
+    await page.setViewportSize({width, height: 844});
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await page.goto('/transactions');
+    const sheet = organizeSheet(page);
+    const menu = transactionsMenu(page);
+    for (const [item, title] of [
+      [menu.categories, 'Categories'],
+      [menu.tags, 'Tags'],
+    ] as const) {
+      await menu.open();
+      await choose(item);
+      await expect(sheet.step(title)).toBeVisible();
+      await expect(page.locator('[data-layer]')).toHaveCount(1);
+      await animationsSettled(sheet.root);
+      await page.keyboard.press('Tab');
+      await expect(sheet.root.locator(':focus')).toHaveCount(1);
+      await sheet.close.click();
+      await expect(sheet.root).toHaveCount(0);
+      await expect(transactionList(page).more).toBeFocused();
+    }
+  });
+
 test('the rows stand still while the transactions are counted, open without a count when that fails, and Try again counts them', async ({
   page,
   bankData,
@@ -143,6 +180,7 @@ test('the rows stand still while the transactions are counted, open without a co
   }
   await expect(groceries).toHaveAccessibleName(/^Groceries \d+ transactions$/);
   expect(await boxOf(groceries)).toEqual(counting);
+  const drawings = await groceries.locator('svg').count();
 
   await page.unroute(BREAKDOWN);
   await errorReply(page, BREAKDOWN);
@@ -151,6 +189,7 @@ test('the rows stand still while the transactions are counted, open without a co
   await page.reload();
   await pastTheRetries(page, sheet.root.getByText("Couldn't count the transactions"));
   await expect(groceries).toHaveAccessibleName('Groceries');
+  await expect(groceries.locator('svg')).toHaveCount(drawings);
   await page.unroute(BREAKDOWN);
   await sheet.root.getByRole('button', {name: 'Try again'}).click();
   await expect(groceries).toHaveAccessibleName(/^Groceries \d+ transactions$/);

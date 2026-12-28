@@ -59,6 +59,11 @@ const FOCUS_TRAP = '[role="dialog"]:not([data-layer])';
 const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
 
+const isFocusInAnotherLayer = (body: HTMLElement, returnsTo: Opener | undefined) =>
+  [...document.querySelectorAll('[data-layer]:focus-within')].some(
+    (layer) => !layer.contains(body) && !layer.contains(returnsTo ?? null),
+  );
+
 const MEANT_TO_CLOSE = new Set(['close-press', 'escape-key']);
 
 type ChangeDetails = {reason: string; event: Event; cancel: () => void};
@@ -280,6 +285,7 @@ export function Layer({
     const wanted = returnTo?.();
     if (wanted === false) return false;
     const target = wanted ?? openerOf(opener);
+    if (isFocusInAnotherLayer(bodyNode, target)) return false;
     return canTakeFocusBack(target) ? target : true;
   };
   const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
