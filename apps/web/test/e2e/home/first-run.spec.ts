@@ -28,7 +28,7 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
-import {camt053, statementFile} from '../../utils/statement-files';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const STATEMENT = [
@@ -405,7 +405,13 @@ test.describe('First run', () => {
 
     await page.reload();
     await expectImportedRows(page);
+  });
 
+  test('once every import is deleted, each page says it has no data and shows its outline', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [FILE]);
     const {imports} = (await (await page.request.get(IMPORTS)).json()) as BankImportList;
     for (const {id} of imports)
       expect(
