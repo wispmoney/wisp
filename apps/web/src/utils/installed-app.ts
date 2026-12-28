@@ -5,16 +5,19 @@ export function isStandalone() {
   );
 }
 
+export type BrowserIdentity = Pick<Navigator, 'userAgent' | 'maxTouchPoints'>;
+
 // iPadOS: reports a Mac user agent.
-export function isAppleMobile() {
-  const ua = navigator.userAgent;
-  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+export function isAppleMobile({userAgent, maxTouchPoints}: BrowserIdentity = navigator) {
+  return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
 }
 
-export function iosVersion(): number | null {
-  const ua = navigator.userAgent;
-  if (!isAppleMobile()) return null;
-  const match = /OS (\d+)[_.](\d+)/.exec(ua) ?? /Version\/(\d+)\.(\d+)/.exec(ua);
+export const SAFARI = /like Gecko\) Version\/(\d+)\.(\d+)\S* (?:Mobile\/\S+ )?Safari\/[\d.]+$/;
+
+export function iosVersion(browser: BrowserIdentity = navigator): number | null {
+  if (!isAppleMobile(browser)) return null;
+  const {userAgent} = browser;
+  const match = /OS (\d+)[_.](\d+)/.exec(userAgent) ?? SAFARI.exec(userAgent);
   return match ? Number(match[1]) * 100 + Number(match[2]) : null;
 }
 
@@ -57,4 +60,7 @@ export async function promptInstall() {
   installPrompt = null;
   changed();
   await event.prompt();
+  if ((await event.userChoice).outcome !== 'accepted') return;
+  installedHere = true;
+  changed();
 }

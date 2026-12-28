@@ -37,9 +37,13 @@ A request that gets no answer takes the app offline only if the health check fai
 
 ## Installing
 
-`src/utils/installed-app.ts` keeps Chrome's `beforeinstallprompt` event from start-up, so the browser shows no banner and Wisp's Install buttons open its dialog; the event is spent once opened. On iPhone and iPad no page can install, so the buttons show the browser's Share › Add to Home Screen steps instead, pointing to Safari before iOS 16.4, the only browser that could add to the Home Screen there (`src/features/install/`). Neither shows while Wisp runs installed (`display-mode: standalone` or `navigator.standalone`).
+`src/utils/installed-app.ts` keeps Chrome's `beforeinstallprompt` event from start-up, so the browser shows no banner and Wisp's Install buttons open its dialog; the event is spent once opened. Without that event the buttons show steps for the phone and browser in use. `src/features/install/utils/install-guide.ts` holds every step, note and exception as rows; a name in braces is drawn as the control people see. Nothing shows while Wisp runs installed (`display-mode: standalone` or `navigator.standalone`).
 
-- Home's Needs you offers the install on phones once there is data, as its last row, after the first Home. Its Close counts for that device only.
+- Safari reports iOS 18.6 or 18.7 from iOS 26 on, so only the version of Safari itself tells the releases apart. Other browsers there may do the same: their steps then hold for every release.
+- A page can't read how Safari's toolbar is laid out, nor whether it runs in Safari's panel inside another app. The steps name Share first and the button that hides it second.
+- Samsung Internet makes the offer, but Android may block what it installs, so Wisp points to Chrome there instead.
+- Firefox and DuckDuckGo on Android may add only a shortcut, and Samsung Internet's install may be blocked, so Settings › Notifications points to Chrome there, also after the browser reports an install. Opened from the home screen as an app, Firefox keeps the switch: push arrives there (Mozilla bug 1880000). Wisp promises an app without the address bar only where the browser is known to make one.
+- Home's Needs you offers the install on phones once there is data, as its last row, after the first Home. Its Close hides it for good on this device.
 - Settings › Appearance offers it as its App row. Settings › Notifications offers it in place of the Bank connections switch where notifications need the installed app.
 
 ## Push alerts and the app badge

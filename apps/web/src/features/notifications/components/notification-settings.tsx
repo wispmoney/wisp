@@ -8,6 +8,7 @@ import {SwitchRow} from '@/components/shared/switch-row';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallWay} from '@/features/install/use-install';
+import {installGuide} from '@/features/install/utils/install-guide';
 import {useBankSync} from '@/hooks/use-current-account';
 import {NotificationPermissionError, type PushSupport, getPushSupport} from '@/utils/push-device';
 
@@ -20,15 +21,10 @@ import {
 import {ImportReminders} from './import-reminders';
 
 const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
-  'ios-add-to-home-screen':
-    'Add Wisp to your Home Screen first. Tap Share, then Add to Home Screen, and open Wisp from there.',
+  'needs-install': 'Open Wisp from your home screen to turn on notifications.',
   'ios-update': 'Notifications need iOS 16.4 or later. Update this device to turn them on.',
-  'android-install':
-    'Install Wisp first. Open the browser menu, choose Install app, and open Wisp from your home screen.',
   unsupported: "This browser can't show notifications.",
 };
-
-const NEEDS_INSTALL: PushSupport[] = ['ios-add-to-home-screen', 'android-install'];
 
 const LABEL = 'Bank connections';
 const STATUS = 'When a bank stops syncing or is about to';
@@ -57,8 +53,10 @@ function BankAlerts({settings}: {settings?: Settings}) {
   const publicKey = settings?.publicKey;
   if (settings && !publicKey) return deviceNote("Notifications aren't available yet.");
   if (support !== 'supported') {
+    const noNotifications = support === 'needs-install' && installGuide()?.noNotifications;
+    if (noNotifications) return deviceNote(noNotifications);
     const canInstall =
-      NEEDS_INSTALL.includes(support) && (installWay === 'steps' || installWay === 'prompt');
+      support === 'needs-install' && (installWay === 'steps' || installWay === 'prompt');
     return canInstall ? (
       <InstallButton
         way={installWay}
