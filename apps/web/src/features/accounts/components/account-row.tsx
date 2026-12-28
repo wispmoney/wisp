@@ -1,5 +1,5 @@
 import {Figure} from '@/components/core/figure';
-import {Mark, MarkColumn} from '@/components/core/mark';
+import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {AccountTypeIcon} from '@/features/banking/components/account-tiles';
@@ -12,6 +12,7 @@ import type {AccountEntry} from '@/features/banking/utils/account-groups';
 import {accountRow} from '../hooks/use-opened-account';
 import {accountDetail} from '../utils/account-labels';
 import {balanceText, convertedText} from '../utils/row-balance';
+import {MarkColumn} from './mark-column';
 
 export function AccountRow({
   entry,

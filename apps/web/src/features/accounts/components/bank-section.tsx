@@ -4,7 +4,6 @@ import {type MouseEvent, type ReactNode, useId} from 'react';
 
 import {Button} from '@/components/core/button';
 import {GroupHeading} from '@/components/core/group-heading';
-import {MarkColumn} from '@/components/core/mark';
 import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import type {BankArtworkLookup} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
@@ -21,6 +20,7 @@ import {formatMoney} from '@/utils/money';
 import {JoinReviewLine} from './account-join-dialog';
 import {AccountRow} from './account-row';
 import {BankLine} from './bank-line';
+import {MarkColumn} from './mark-column';
 
 export type ListProps = {
   artwork: BankArtworkLookup;

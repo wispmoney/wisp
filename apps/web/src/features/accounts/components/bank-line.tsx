@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 
-import {MarkColumn} from '@/components/core/mark';
+import {MarkColumn} from './mark-column';
 
 export function BankLine({
   icon,
