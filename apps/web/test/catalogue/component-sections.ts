@@ -11,7 +11,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   Navigation: ['navigation', 'wordmark'],
   Symbol: ['wordmark'],
   'Line for old figures': ['state-lines'],
-  Card: ['cards'],
+  'Message in a page': ['page-messages'],
   Marks: ['marks'],
   Row: ['rows', 'lists'],
   'Totals and headings': ['total'],

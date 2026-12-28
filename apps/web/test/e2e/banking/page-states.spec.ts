@@ -210,6 +210,7 @@ test.describe('What a page says before it has data', () => {
     for (const [path, place] of [
       ['/', 'in Accounts'],
       ['/transactions', 'in Accounts'],
+      ['/upcoming', 'in Accounts'],
       ['/accounts', 'below'],
     ]) {
       await page.goto(path);

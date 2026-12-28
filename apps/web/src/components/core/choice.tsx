@@ -72,12 +72,6 @@ export function ChoiceBones({
               <span className='flex h-lh min-w-0 items-center'>
                 <LineBone className='h-3 w-28' />
               </span>
-              {leadsOn && (
-                <ChevronRight
-                  aria-hidden
-                  className='ml-auto size-4 shrink-0 icon-stroke text-ink-quiet'
-                />
-              )}
             </>
           )}
         </span>

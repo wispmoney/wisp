@@ -1,16 +1,17 @@
 import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts';
-import {Clock, FileQuestion} from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {CircleSlash2, Clock, EyeOff, FileQuestion} from 'lucide-react';
+import {type ReactNode, useEffect, useState} from 'react';
 
 import {InlineAction} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
 import {Fold, FoldBones} from '@/components/core/fold';
+import {HoldRoom} from '@/components/core/hold-room';
 import {IDENTITY_MARK, Identity, IdentityBones, MarkRoom} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
-import {Row, RowLink, RuledRowBones} from '@/components/core/row';
+import {Row, RowLine, RowLink, RuledRowBones} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
@@ -30,7 +31,7 @@ import {PENDING_SIGN} from '@/features/banking/utils/spoken-signs';
 import {categoryOf} from '@/features/banking/utils/transaction-lines';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
-import type {Failure} from '@/hooks/use-held-failure';
+import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -100,6 +101,12 @@ function PinnedMessage({
       </div>
     </div>
   );
+}
+
+function notCountedMark({bankAccountHidden, leftOutOfTotals}: BankTransaction) {
+  if (bankAccountHidden) return <EyeOff aria-hidden className='size-4 shrink-0 icon-stroke' />;
+  if (leftOutOfTotals) return <CircleSlash2 aria-hidden className='size-4 shrink-0 icon-stroke' />;
+  return undefined;
 }
 
 export function DetailsStep({
@@ -226,7 +233,12 @@ export function DetailsStep({
             onClick={() => onStep('note')}
           />
           {saysMoreInTotals(transaction) && (
-            <PropertyRow label='In totals' value={inTotalsLabel(transaction)} {...totals} />
+            <PropertyRow
+              label='In totals'
+              mark={notCountedMark(transaction)}
+              value={inTotalsLabel(transaction)}
+              {...totals}
+            />
           )}
         </PropertyGroup>
         {!movement && <RecurringRow transaction={transaction} />}
@@ -280,24 +292,63 @@ function OtherSide({
   );
 }
 
+const RECURRING_TITLE = 'Recurring payment';
+const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
+  formatBankTransactionDate(`2026-${String(month + 1).padStart(2, '0')}-28`),
+);
+const LONGEST_RHYTHMS = EVERY_MONTH.map((date) => `Every 4 weeks · Next expected ${date}`);
+
+const rhythmDetail = (rhythm: ReactNode) => (
+  <HoldRoom as='text' room={LONGEST_RHYTHMS}>
+    {rhythm}
+  </HoldRoom>
+);
+
 function RecurringRow({transaction}: {transaction: BankTransaction}) {
   const asOf = useLocalDate();
-  const {data: series} = useGetBankTransactionRecurring(transaction.id, asOf);
-  if (!series) return null;
+  const reading = useGetBankTransactionRecurring(transaction, asOf);
+  const failure = useHeldFailure(reading);
+  const {data: series} = reading;
+  if (series)
+    return (
+      <RowLink
+        look='ruled'
+        to='/upcoming'
+        search={{series: series.key}}
+        data-testid='recurring-series'
+        title={RECURRING_TITLE}
+        detail={rhythmDetail(
+          [
+            RECURRING_CADENCE_LABELS[series.cadence],
+            series.status === 'ENDED'
+              ? 'Ended'
+              : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`,
+          ].join(' · '),
+        )}
+      />
+    );
+  if (series === null || !transaction.recurring) return null;
+  const room = rhythmDetail(<WordBone words='Monthly · Next expected 28 Sep 2026' />);
+  if (failure)
+    return (
+      <RowLine
+        look='ruled'
+        title={RECURRING_TITLE}
+        detail={room}
+        over={
+          <FailedLoad
+            size='line'
+            isInRow
+            title="Couldn't load recurring details"
+            failure={failure}
+          />
+        }
+      />
+    );
   return (
-    <RowLink
-      look='ruled'
-      to='/upcoming'
-      search={{series: series.key}}
-      data-testid='recurring-series'
-      title='Recurring payment'
-      detail={[
-        RECURRING_CADENCE_LABELS[series.cadence],
-        series.status === 'ENDED'
-          ? 'Ended'
-          : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`,
-      ].join(' · ')}
-    />
+    <div role='status' aria-label='Loading recurring payment'>
+      <RowLine look='ruled' title={RECURRING_TITLE} detail={room} />
+    </div>
   );
 }
 

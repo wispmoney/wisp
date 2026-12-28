@@ -238,6 +238,22 @@ describe('Recurring detection snapshot', () => {
 		expect(await snapshots().findOneByOrFail({accountId: owner.id})).toEqual(stored);
 	});
 
+	it('says no row belongs to a recurring payment before a detection is stored or when other rules made it, and says so for a row in the answer that takes it out of the totals', async () => {
+		const owner = await createRecurringOwner(monthly('16', '-7.00', 'Example Cache Bill'));
+		expect(await owner.recurringRows()).toEqual([]);
+		await owner.expenses();
+		expect(await owner.recurringRows()).toEqual([...owner.ids].sort());
+
+		const correct = async (change: string, body: object) =>
+			(await owner.agent.patch(`/bank-transactions/${owner.ids[0]}/${change}`).send(body).expect(200)).body;
+		expect(await correct('left-out-of-totals', {leftOutOfTotals: true})).toMatchObject({recurring: false});
+		expect(await correct('left-out-of-totals', {leftOutOfTotals: false})).toMatchObject({recurring: true});
+		expect(await correct('own-transfer', {override: 'MARKED'})).toMatchObject({recurring: false});
+
+		await snapshots().update({accountId: owner.id}, {rulesVersion: 'other rules'});
+		expect(await owner.recurringRows()).toEqual([]);
+	});
+
 	it('detects again when a payment arrives or changes category, not when a series is read, opened or hidden', async () => {
 		const owner = await createSyncedRecurringOwner(monthly('16', '-7.00', 'Example Cache Bill').slice(0, 5));
 		const before = await owner.lists();

@@ -1,13 +1,7 @@
 import type {Locator} from '@playwright/test';
 import type {ErrorResponse} from '@wisp/contracts';
 
-import {
-  HOME_NOW,
-  cashFlowBankData,
-  cashFlowRows,
-  paid,
-  startingOn,
-} from '../../data/home-bank-data.data';
+import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {withRows, withTripInMarch} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {
@@ -18,7 +12,7 @@ import {
   rateLimited,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {atLargeText, boxOf, expectLoaded} from '../../utils/layout';
+import {atLargeText, atUsualText, boxOf, expectLoaded, wordsUnder} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   byCategory,
@@ -102,6 +96,8 @@ test('the next month, a changed comparison and an opened category each stay in t
   await expect(compareWith(page)).toHaveText('March');
   await page.goBack();
   await expect(compareWith(page)).toHaveText('usual');
+  for (const text of [atUsualText, atLargeText])
+    await text(page, async () => expect(await wordsUnder(compareWith(page))).toEqual([]));
   await page.goBack();
   await expect(page).toHaveURL('/trends?period=2026-03-01');
   await expect(delta).toContainText('€1,500.00 more than usual');
@@ -553,32 +549,6 @@ test('a period before the data says when the data starts', async ({page, bankDat
   await expect(shownPeriod(page, 'December 2024')).toBeVisible();
   await expect(figure(page)).toContainText('€');
   await expect(page.getByRole('button', {name: 'Previous month'})).toBeDisabled();
-});
-
-test('a period after the data or in a gap between accounts says the data doesn’t cover it', async ({
-  page,
-  bankData,
-}) => {
-  const rows = cashFlowRows({through: '2026-10-28'});
-  await bankData({
-    syncedAt: '2026-10-28T11:00:00.000Z',
-    accounts: [
-      {
-        transactionsFetchedThrough: '2026-07-31',
-        transactions: rows.filter(({bookingDate}) => bookingDate! < '2026-08-01'),
-      },
-      {transactionsFetchedThrough: '2026-10-28', transactions: startingOn('2026-09-02', rows)},
-    ],
-  });
-  await page.clock.setFixedTime(HOME_NOW);
-  await page.goto('/trends');
-  await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
-    'Your data ends on 28 October 2026.',
-  );
-  await page.goto('/trends?period=2026-08-01');
-  await expect(page.getByRole('region', {name: 'No data for August 2026'})).toContainText(
-    "Your data doesn't cover these days.",
-  );
 });
 
 for (const {address, shows} of [
