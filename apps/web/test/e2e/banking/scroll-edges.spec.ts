@@ -101,8 +101,14 @@ async function fadeAt(inside: Locator, fades: Locator, to: number | 'near the en
     let scroller = element.parentElement!;
     while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
       scroller = scroller.parentElement!;
+    const from = scroller.scrollTop;
+    // WebKit: sends the scroll event several frames after the position changes.
+    const told = new Promise((resolve) =>
+      scroller.addEventListener('scroll', resolve, {once: true}),
+    );
     scroller.scrollTop =
       to === 'near the end' ? scroller.scrollHeight - scroller.clientHeight - 40 : to;
+    if (scroller.scrollTop !== from) await told;
     await new Promise((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
     );
