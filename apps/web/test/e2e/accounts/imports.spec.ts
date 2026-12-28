@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator, Page, Request} from '@playwright/test';
 import type {
   BankConnection,
   SetBankAccountBalanceRequest,
@@ -478,6 +478,11 @@ test.describe('imports in Settings and on Accounts', () => {
     const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
       method: 'PATCH',
     });
+    const reads = new Set<Request>();
+    page.on('request', (request) => reads.add(request));
+    const ended = (request: Request) => reads.delete(request);
+    page.on('requestfinished', ended);
+    page.on('requestfailed', ended);
     await page.goto(`/accounts?accountId=${wallet.accountId}`);
     const accounts = accountsPage(page);
     try {
@@ -492,7 +497,10 @@ test.describe('imports in Settings and on Accounts', () => {
       release();
     }
     await expect(accounts.account('Example Purse')).toBeVisible();
+    await expect.poll(() => reads.size).toBe(0);
     await expect(accounts.balanceToday).toHaveValue('12.34');
+    await accounts.balanceToday.press('Enter');
+    await expect(accounts.panelBalance).toHaveText('€12.34');
   });
 
   test('shows imported-files accounts with no consent, sync or reconnecting', async ({

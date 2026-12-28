@@ -36,7 +36,7 @@ import {
 } from './api-mocks';
 import {themeColour} from './panel-chart';
 
-export const BANK_CONNECTION_LINE =
+const BANK_CONNECTION_LINE =
   "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
 
 export const CONNECTING_BANK = {name: 'Example Bank', country: 'NL'};

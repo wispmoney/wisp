@@ -21,7 +21,7 @@
   },
   "src/components/shared/loading.tsx": {
     "design/values": {
-      "count": 6
+      "count": 1
     }
   },
   "src/components/shared/note-line.tsx": {
@@ -90,11 +90,6 @@
     },
     "queries/shared-options": {
       "count": 1
-    }
-  },
-  "src/features/banking/components/bank-transaction-category-icon.tsx": {
-    "design/values": {
-      "count": 2
     }
   },
   "src/features/banking/components/bank-wordmark.tsx": {

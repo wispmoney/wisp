@@ -352,6 +352,7 @@ async function expectPanelsWhole(page: Page, width: number, accountIds: string[]
     ['Bank', accounts.findBank],
   ] as const) {
     await accounts.back.click();
+    await animationsSettled(accounts.panel);
     await accounts.edit(part).click();
     await expect(field).toBeVisible();
     await expectPanelWhole(page, width, part);
