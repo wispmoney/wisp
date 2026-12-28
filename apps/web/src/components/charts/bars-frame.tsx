@@ -23,9 +23,7 @@ import {
   figuresOf,
   hasMissingDays,
   isKnown,
-  longestFigures,
   nameBesideFigures,
-  namesByWidth,
 } from './period-bar';
 import {ChartRoom} from './plot-frame';
 
@@ -60,7 +58,7 @@ export function BarsFrame({
   onTable,
   children,
 }: BarsFrameProps) {
-  const line = {series, currency, linkLabel};
+  const line = {series, currency};
   const values = bars.filter(isKnown).flatMap((bar) => bar.values);
   const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
   const hasLegend = series.length + steps.length > 1;
@@ -74,7 +72,6 @@ export function BarsFrame({
     name: by !== 'payment' && currency !== null ? LONGEST_WEEK : LONGEST_NAME,
     state: 'partly-covered',
     values: series.map(() => roomFor(values)),
-    link: linkLabel ? {to: '/'} : undefined,
   };
   const openTable = (
     <Button variant='text' disabled={!onTable} onClick={onTable}>
@@ -89,7 +86,7 @@ export function BarsFrame({
         room={[
           <BarReading
             key='widest'
-            bars={[widest]}
+            bar={widest}
             beside={beside.map((one) => ({...one, values: [roomFor(one.values)]}))}
             at={0}
             {...line}
@@ -102,20 +99,23 @@ export function BarsFrame({
           </span>
         ) : (
           <div data-chart-reading=''>
-            <BarReading bars={bars} beside={beside} at={at} linkRef={linkRef} {...line} />
+            <BarReading bar={bars[at]} beside={beside} at={at} {...line} />
           </div>
         )}
       </HoldRoom>
       {children}
+      {hasLegend && (
+        <div className='flex min-h-link items-center'>
+          <HoldRoom room={[<Legend key='full' series={series} steps={steps} />]}>
+            {isGrey ? <LineBone className='h-3 w-24' /> : <Legend series={series} steps={steps} />}
+          </HoldRoom>
+        </div>
+      )}
       <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 wide:pointer-coarse:pb-1.25'>
-        <HoldRoom room={[<Legend key='full' series={series} steps={steps} />]}>
-          {isGrey && hasLegend ? (
-            <LineBone className='h-3 w-24' />
-          ) : (
-            <Legend series={series} steps={steps} />
-          )}
-        </HoldRoom>
-        {isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}
+        {linkLabel && (isLoading || bars.some((bar) => isKnown(bar) && bar.link)) && (
+          <BarLink bar={bars[at]} label={linkLabel} linkRef={linkRef} />
+        )}
+        <span className='ml-auto'>{isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}</span>
       </div>
     </div>
   );
@@ -131,80 +131,55 @@ export function LoadingBars({count, ...look}: LoadingBarsProps) {
   );
 }
 
-function BarReading({
-  bars,
-  linkLabel,
+function BarReading({bar, ...shown}: FiguresOfBar & {bar: PeriodBar | undefined}) {
+  const figures = figuresOf(bar, shown);
+  return (
+    <p className='flex min-h-control flex-wrap content-center items-center gap-x-3 pb-1.5 text-control text-ink-quiet tabular-nums'>
+      {bar && <span>{nameBesideFigures(bar)}</span>}
+      {figures.map(({label, words}) => (
+        <span key={label}>
+          {figures.length > 1 && `${label} `}
+          <b className='font-semibold text-ink'>
+            <MoneyWords size='control'>{words}</MoneyWords>
+          </b>
+        </span>
+      ))}
+      {bar && figures.length === 0 && <span>No data</span>}
+      {bar && hasMissingDays(bar) && <span>{MISSING_DAYS}</span>}
+    </p>
+  );
+}
+
+function BarLink({
+  bar,
+  label,
   linkRef,
-  ...shown
-}: FiguresOfBar & {
-  bars: readonly PeriodBar[];
-  linkLabel?: LinkLabel;
+}: {
+  bar: PeriodBar | undefined;
+  label: LinkLabel;
   linkRef?: RefObject<HTMLAnchorElement | null>;
 }) {
-  const bar = bars[shown.at];
-  const known = bars.filter(isKnown);
-  const figures = figuresOf(bar, shown);
   const chosen = bar && isKnown(bar) ? bar : undefined;
   const chevron = <ChevronRight aria-hidden />;
   return (
-    <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
-      <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
-        <WidestLabel labels={namesByWidth(bars)} holdsHeight className='items-start'>
-          {bar && nameBesideFigures(bar)}
-        </WidestLabel>{' '}
-        {longestFigures(known, shown).map(({label, longest}, i, {length}) => (
-          <span key={label} className='grid *:col-start-1 *:row-start-1'>
-            {longest.map((words) => (
-              <span
-                key={words}
-                aria-hidden
-                data-label={length > 1 ? `${label} ` : ''}
-                className='invisible before:content-[attr(data-label)]'
-              >
-                <span
-                  data-label={words}
-                  className='font-semibold after:content-[attr(data-label)]'
-                />
-              </span>
-            ))}
-            {figures[i] && (
-              <span>
-                {length > 1 && `${label} `}
-                <b className='font-semibold text-ink'>
-                  <MoneyWords size='control'>{figures[i].words}</MoneyWords>
-                </b>
-              </span>
-            )}
-            {!figures[i] && i === 0 && <span>No data</span>}
-          </span>
-        ))}
-        {bars.some(hasMissingDays) && (
-          <WidestLabel labels={[MISSING_DAYS]} holdsHeight>
-            {bar && hasMissingDays(bar) && MISSING_DAYS}
-          </WidestLabel>
-        )}
-      </p>
-      {linkLabel && known.some((one) => one.link) && (
-        <span className='ml-auto grid justify-items-end *:col-start-1 *:row-start-1'>
-          {(typeof linkLabel === 'string' ? [linkLabel] : linkLabel.room).map((words) => (
-            <span
-              key={words}
-              aria-hidden
-              className={cn(TEXT_LOOK, TEXT_ROOM, 'invisible inline-flex items-center font-text')}
-            >
-              <span data-label={words} className='after:content-[attr(data-label)]' />
-              {chevron}
-            </span>
-          ))}
-          {chosen?.link && (
-            <TextLink ref={linkRef} {...chosen.link}>
-              {typeof linkLabel === 'string' ? linkLabel : linkLabel.of(chosen)}
-              {chevron}
-            </TextLink>
-          )}
+    <span className='grid justify-items-start *:col-start-1 *:row-start-1'>
+      {(typeof label === 'string' ? [label] : label.room).map((words) => (
+        <span
+          key={words}
+          aria-hidden
+          className={cn(TEXT_LOOK, TEXT_ROOM, 'invisible inline-flex items-center font-text')}
+        >
+          <span data-label={words} className='after:content-[attr(data-label)]' />
+          {chevron}
         </span>
+      ))}
+      {chosen?.link && (
+        <TextLink ref={linkRef} {...chosen.link}>
+          {typeof label === 'string' ? label : label.of(chosen)}
+          {chevron}
+        </TextLink>
       )}
-    </div>
+    </span>
   );
 }
 

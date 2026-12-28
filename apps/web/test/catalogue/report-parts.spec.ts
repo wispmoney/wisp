@@ -69,7 +69,8 @@ const placesIn = (part: Locator) =>
   );
 
 const readingPlaces = (part: Locator) =>
-  part.locator('[data-chart-reading]').evaluate(async (reading) => {
+  part.evaluate(async (chart) => {
+    const reading = chart.querySelector('[data-chart-reading]')!;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const startOf = (element: Element) => {
       const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -83,7 +84,7 @@ const readingPlaces = (part: Locator) =>
       `reading ${[x, y, width, height].map(Math.round).join()}`,
       `name ${startOf(reading.querySelector('p > span')!)}`,
       ...[...reading.querySelectorAll('b')].map((amount, i) => `amount ${i}: ${startOf(amount)}`),
-      ...[...reading.querySelectorAll('a')].map((link) => `link ${startOf(link)}`),
+      ...[...chart.querySelectorAll('a')].map((link) => `link ${startOf(link)}`),
     ];
   });
 
@@ -265,13 +266,13 @@ test.describe('reading a chart', () => {
     ['usual text', atUsualText],
     ['150% text', atLargeText],
   ] as const)
-    for (const [state, figures, widths] of [
-      ['Every state', 1, [300, 480]],
-      ['Twelve months, money out and in', 2, [480]],
-      ['Twenty-six weeks', 1, [480]],
-      ['A long first year with missing days', 1, [300, 480]],
+    for (const [state, widths] of [
+      ['Every state', [300, 480]],
+      ['Twelve months, money out and in', [480]],
+      ['Twenty-six weeks', [480]],
+      ['A long first year with missing days', [300, 480]],
     ] as const)
-      test(`pointing along the bars moves no name, amount or link above them, at ${text}: ${state}`, async ({
+      test(`pointing along the bars moves neither the line above them nor the link under them, at ${text}: ${state}`, async ({
         page,
       }) => {
         await page.setViewportSize({width: 1000, height: 722});
@@ -286,9 +287,10 @@ test.describe('reading a chart', () => {
             const places = new Set<string>();
             for (let bar = 0; bar < count; bar++) {
               await page.mouse.move(at((bar + 0.5) / count).x, at(0).y);
-              for (const place of await readingPlaces(part)) places.add(place);
+              for (const place of await readingPlaces(part))
+                places.add(place.replace(/^amount .*/, 'amount'));
             }
-            expect([...places].sort(), `${width} px`).toHaveLength(figures + 3);
+            expect([...places].sort(), `${width} px`).toHaveLength(4);
           }
         });
       });

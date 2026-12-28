@@ -222,16 +222,27 @@ test.describe('a merchant opened from its category on a phone', () => {
     await expect(details.name(BURGER)).toBeVisible();
   });
 
-  test('its chart shows ten years and thirteen weeks', async ({page}) => {
+  test('its chart shows ten years and thirteen weeks, with its line above and its link under the chart in one place', async ({
+    page,
+  }) => {
     const {details, periods} = await openBurger(page);
+    const places = async () => {
+      const tab = await boxOf(details.interval('Week'));
+      const [chart, link] = await Promise.all([details.chart, details.showTransactions].map(boxOf));
+      return {chart: chart.y - tab.y, end: chart.y + chart.height - tab.y, link: link.y - tab.y};
+    };
+    const months = await places();
+    expect(months.link).toBeGreaterThan(months.end);
     await details.interval('Year').click();
     await expect(details.reading).toHaveText(/^2026, so far\s*€70\.40$/);
     await details.chart.press('Home');
     await expect(details.reading).toHaveText(/^2025\s*€20\.00\s*some days missing$/);
+    expect(await places()).toEqual(months);
     await details.interval('Week').click();
     await expect(details.reading).toHaveText(/^12 – 18 Oct, so far\s*€18\.00$/);
     await details.chart.press('Home');
     await expect(details.reading).toHaveText(/^20 – 26 Jul\s*€0\.00$/);
+    expect(await places()).toEqual(months);
     await expectNoHorizontalOverflow(page);
     expect(
       periods.some(
