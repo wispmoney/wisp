@@ -42,10 +42,6 @@ function startPress(press: PointerEvent) {
   ignoresPress = undefined;
 }
 
-export function keepOpenForSecondPress(outsidePress: Event) {
-  if (isSuspect) outsidePress.preventDefault();
-}
-
 function swallowSecond(event: MouseEvent) {
   if (ignoresPress === undefined) {
     ignoresPress = isSuspect && (!isByMouse || event.detail > 1);

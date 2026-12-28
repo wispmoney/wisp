@@ -23,7 +23,7 @@ export function DateQuestion({
   const readings = bothReadings(dateExample, mapping.dateFormat);
   return (
     <ChoiceRows
-      label={`Is ${dateExample.written} ${readings.map(({day}) => day).join(' or ')}?`}
+      label={`Is ${dateExample.written.replace(/ /g, '\u00a0')} ${readings.map(({day}) => day).join(' or ')}?`}
       hint={
         <span role='status'>
           {isReading

@@ -453,8 +453,11 @@ for (const {press, hasTouch, viewport, pressAt} of [
     press: 'click',
     hasTouch: false,
     viewport: {width: 1280, height: 800},
-    pressAt: (page: Page, x: number, y: number, clickCount: number) =>
-      page.mouse.click(x, y, {clickCount}),
+    pressAt: async (page: Page, x: number, y: number, clickCount: number) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down({clickCount});
+      await page.mouse.up({clickCount});
+    },
   },
 ])
   test.describe(`by ${press}`, () => {
@@ -478,8 +481,8 @@ for (const {press, hasTouch, viewport, pressAt} of [
       await page.clock.runFor(150);
       await expect(confirmation).toHaveAttribute('data-state', 'open');
       await pressIt(2);
-      await expect(confirmation).toHaveAttribute('data-state', 'open');
       await page.clock.runFor(1_000);
+      await expect(confirmation).toHaveAttribute('data-state', 'open');
       await pressIt(1);
       await page.clock.resume();
       await expect(confirmation).toBeHidden();

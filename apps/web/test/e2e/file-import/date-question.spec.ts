@@ -71,6 +71,7 @@ test.describe('a date of a file that reads two ways, against a mocked column map
     const check = columnCheck(page);
     const {april, march, group} = check.dateQuestion;
     await expect(group).toHaveAccessibleName('Is 03/04/2026 3 April or 4 March?');
+    await expect(page.getByText(/^Is 03/)).toHaveText(/ 3\u00a0April or 4\u00a0March\?$/);
     await expect(april).toBeChecked();
     await expect(dialog.getByRole('button', {name: 'Change columns'})).toBeInViewport({ratio: 1});
     await animationsSettled(dialog);

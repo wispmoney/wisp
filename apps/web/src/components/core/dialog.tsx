@@ -91,6 +91,20 @@ export function Dialog({
   const isOff = blocked || whyOff !== undefined;
   const working = busy || other?.busy === true;
   const locked = staysWhileBusy && working;
+  const eitherLabel = (shown: string) => (
+    <WidestLabel
+      labels={[
+        ...new Set(
+          [cancel, cancelWhileBusy, confirm, busyLabel, whyOff, failure && 'Try again'].filter(
+            (label) => label !== undefined,
+          ),
+        ),
+      ]}
+      className='justify-items-center'
+    >
+      {shown}
+    </WidestLabel>
+  );
   const change = (next: boolean) => {
     if (next || !locked) onOpenChange(next);
   };
@@ -154,12 +168,7 @@ export function Dialog({
                 <BaseDialog.Close
                   render={
                     <Button variant='quiet' aria-disabled={locked || undefined}>
-                      <WidestLabel
-                        labels={[...new Set([cancel, cancelWhileBusy])]}
-                        className='justify-items-center'
-                      >
-                        {busy ? cancelWhileBusy : cancel}
-                      </WidestLabel>
+                      {eitherLabel(busy ? cancelWhileBusy : cancel)}
                     </Button>
                   }
                 />
@@ -173,7 +182,7 @@ export function Dialog({
                   disabled={blocked}
                   aria-disabled={working || undefined}
                 >
-                  {confirm}
+                  {eitherLabel(confirm)}
                 </Button>
               </div>
               {other && (

@@ -8,7 +8,7 @@ import {format, parseISO} from 'date-fns';
 export type DateReading = {written: string | null; read: string | null; fits: boolean};
 export type DateCell = Pick<BankImportDateExample, 'written' | 'readAs' | 'isDayCount'>;
 
-const inDay = (date: string) => format(parseISO(date), 'd MMMM');
+const inDay = (date: string) => format(parseISO(date), 'd\u00a0MMMM');
 const inFull = (date: string) => format(parseISO(date), 'd MMMM yyyy');
 
 export const countsDays = ({isDayCount, readAs}: DateCell) =>
