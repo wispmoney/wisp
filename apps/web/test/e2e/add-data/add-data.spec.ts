@@ -610,8 +610,7 @@ test.describe('Add data', () => {
       {name: 'holiday-photo.heic', content: 'not a statement'},
     ]);
 
-    const sheet = addDataPage(page).root;
-    const alert = sheet.getByRole('alert');
+    const {root: sheet, alert} = addDataPage(page);
     await expect(alert).toContainText("Can't read this file");
     await expect(alert).toContainText('Nothing was imported.');
     await sheet.getByRole('button', {name: 'Trends'}).click();

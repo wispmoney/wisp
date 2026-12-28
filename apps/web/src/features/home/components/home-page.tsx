@@ -32,8 +32,10 @@ import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import type {FirstHome} from '@/utils/first-home';
 import {writeStorage} from '@/utils/storage';
 
+import {useFirstHome} from '../hooks/use-first-home';
 import {useHomePeriod} from '../hooks/use-home-period';
 import {BalanceButton} from './balance-summary';
 import {HomeOutline} from './home-outline';
@@ -47,6 +49,7 @@ export function HomePage() {
   const profile = useOpenerLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
   const start = useHomeStart();
+  const firstHome = useFirstHome();
   const banks = bankConnections?.filter(isConnectedBank);
   const isArrivingFirst = banks?.some(isArriving) && banks.every(isArriving);
   useForgetSectionLayout();
@@ -73,7 +76,7 @@ export function HomePage() {
     >
       <h1 className='sr-only'>Home</h1>
       <WaitingPage name='Home'>
-        <HomeBody start={start} />
+        <HomeBody start={start} firstHome={firstHome} />
       </WaitingPage>
     </PageFrame>
   );
@@ -148,7 +151,7 @@ function wholeMessage(state: PageState) {
   }
 }
 
-function HomeBody({start}: {start: Start}) {
+function HomeBody({start, firstHome}: {start: Start; firstHome: FirstHome | null}) {
   const now = useNow();
   const search = route.useSearch();
   const note = useCurrencyNote();
@@ -183,6 +186,7 @@ function HomeBody({start}: {start: Start}) {
       search={search}
       chosen={chosen}
       mayBeEmpty={start.mayBeEmpty}
+      firstHome={firstHome}
     />
   );
 }

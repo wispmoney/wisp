@@ -95,7 +95,13 @@ export class AccountService {
 		updates: Partial<
 			Pick<
 				Account,
-				'name' | 'timeZone' | 'aiCategorizationEnabled' | 'monthStartDay' | 'setupDoneAt' | 'statementBankId'
+				| 'name'
+				| 'timeZone'
+				| 'aiCategorizationEnabled'
+				| 'monthStartDay'
+				| 'setupDoneAt'
+				| 'statementBankId'
+				| 'importReminderStep'
 			>
 		>,
 	): Promise<{account: Account; turnedOnAiCategorization: boolean}> {

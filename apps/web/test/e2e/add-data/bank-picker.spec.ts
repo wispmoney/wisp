@@ -526,7 +526,7 @@ test.describe('the bank picker in Add data', () => {
       statementFile('export.csv', UNKNOWN_TABLE),
     ]);
     await sheet.getByRole('button', {name: 'Work out the columns'}).click();
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't work out this file's columns");
+    await expect(addDataPage(page).alert).toContainText("Couldn't work out this file's columns");
     expect(sentForm(await preview).fields).toEqual({bankId: 'other'});
     expect(proposals).toEqual(['other']);
 
@@ -552,7 +552,7 @@ test.describe('the bank picker in Add data', () => {
 
     const name = sheet.getByLabel('Bank name');
     await name.press('Enter');
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't send this");
+    await expect(addDataPage(page).alert).toContainText("Couldn't send this");
     await expect(name).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();

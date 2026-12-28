@@ -44,7 +44,7 @@ type VerifyEmailPageProps = {search: EmailVerifySearchParams; asksOtherTab: bool
 export function VerifyEmailPage({search, asksOtherTab}: VerifyEmailPageProps) {
   const {currentAccount, isAuthenticated} = useCurrentAccount({skipFetch: true});
   const {logOut, isPending: isLoggingOut} = useLogOut();
-  const {resendVerificationEmail, isPending: isResending} = useResendVerificationEmail();
+  const {mutate: resendVerificationEmail, isPending: isResending} = useResendVerificationEmail();
   const navigate = useNavigate();
 
   const email = search.email ?? currentAccount?.email;
