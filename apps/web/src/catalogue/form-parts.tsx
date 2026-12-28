@@ -1217,7 +1217,7 @@ function FailingSheet({title, sample, error}: {title: string; sample: string; er
   );
 }
 
-const REMOVE_FAILED = "Couldn't remove Everyday account. Try again.";
+const REMOVE_FAILED = "Couldn't delete Everyday account. Try again.";
 const HIDE_INSTEAD_FAILED = "Couldn't hide Everyday account. Try again.";
 
 function RemovalContent({
@@ -1273,7 +1273,7 @@ function ConfirmationDemo() {
           changeOpen(true);
         }}
       >
-        Remove account
+        Delete account
       </Button>
       <p data-sample='confirm-sent' className='pt-2 font-text text-detail text-ink-quiet'>
         {`Sent ${sent} times`}
@@ -1283,19 +1283,19 @@ function ConfirmationDemo() {
         onOpenChange={changeOpen}
         returnTo={() => opener}
         negative
-        title='Remove Everyday account?'
+        title='Delete Everyday account?'
         detail='Choose what happens to its transactions.'
         note='Shared imports stay.'
-        confirm='Remove account'
+        confirm='Delete account'
         busy={remove.busy}
-        busyLabel='Removing…'
+        busyLabel='Deleting…'
         failure={remove.inPlace}
         onConfirm={async () => {
           hide.giveWay();
           setSent(sent + 1);
           if (!(await remove.run())) return;
           setOpen(false);
-          notice('Everyday account removed');
+          notice('Everyday account deleted');
         }}
         other={{
           label: 'Hide it instead',
@@ -1442,16 +1442,16 @@ function FailedConfirmation() {
   return (
     <>
       <Button data-sample='failed-confirm-open' variant='soft' onClick={() => setOpen(true)}>
-        Remove savings
+        Delete savings
       </Button>
       <Dialog
         open={open}
         onOpenChange={setOpen}
         negative
-        title='Remove Savings account?'
+        title='Delete Savings account?'
         detail='Syncing stops.'
         note='You can hide it instead.'
-        confirm='Remove account'
+        confirm='Delete account'
         failure={refusal(SAVE_FAILED, true)}
         onConfirm={nothing}
         other={{label: 'Hide it instead', busyLabel: 'Hiding…', busy: false, onSelect: nothing}}

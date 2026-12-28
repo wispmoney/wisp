@@ -294,6 +294,7 @@
   --container-day-line: 13.5rem;
   --container-stat: 19rem;
   --container-notice-text: 9rem;
+  --container-sign-count: 11rem;
   --breakpoint-wide: 1000px;
   --breakpoint-roomy: 1211px;
 
@@ -377,6 +378,7 @@
   --text-total--font-weight: 485;
   --text-title: 1.94rem;
   --text-title-fit: min(var(--text-title), (100vw - 2 * var(--spacing-edge)) / 5.4);
+  --text-title-beside-sign: min(var(--text-title), (100cqi - 1rem - var(--spacing-row-gap)) / 3.95);
   --text-title--line-height: 1.23;
   --text-title--letter-spacing: -0.042em;
   --text-title--font-weight: 485;
@@ -2928,20 +2930,6 @@
   @media (width >= --theme(--breakpoint-lg)) and (height >= 40rem) {
     [data-page-scroller]:has([data-pinned-band]) {
       scroll-padding-top: 13rem;
-    }
-  }
-  [data-page-scroller]:has([data-pinned-list]) {
-    scroll-padding-top: 2rem;
-  }
-  [data-page-scroller]:has([data-pinned-list='bank']) {
-    scroll-padding-top: 2.75rem;
-  }
-  @media (width >= --theme(--breakpoint-lg)) {
-    [data-page-scroller]:has([data-pinned-list]) {
-      scroll-padding-top: 5rem;
-    }
-    [data-page-scroller]:has([data-pinned-list='bank']) {
-      scroll-padding-top: 5.75rem;
     }
   }
   body {

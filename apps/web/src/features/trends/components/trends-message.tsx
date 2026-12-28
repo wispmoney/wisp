@@ -20,7 +20,7 @@ export function trendsMessage(state: PageState): ReactNode {
     case 'firstFetch':
       return <FirstFetchMessage connections={state.connections} />;
     case 'bankFailed':
-      return <FirstFetchFailedMessage connections={state.connections} />;
+      return <FirstFetchFailedMessage page='trends' connections={state.connections} />;
     case 'unread':
     case 'failed':
     case 'offline':

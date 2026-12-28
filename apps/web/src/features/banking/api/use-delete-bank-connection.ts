@@ -1,4 +1,4 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useMutationState, useQueryClient} from '@tanstack/react-query';
 import type {BankConnectionRemoveRequest} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
@@ -9,14 +9,18 @@ import {bankQueryKeys} from './query-keys';
 
 export const DELETE_BANK_CONNECTION_KEY = ['delete-bank-connection'];
 
+type BankRemoval = {connectionId: string} & BankConnectionRemoveRequest;
+
+export const useRunningBankRemoval = (connectionId: string) =>
+  useMutationState({
+    filters: {mutationKey: DELETE_BANK_CONNECTION_KEY, status: 'pending'},
+    select: ({state}) => state.variables as BankRemoval | undefined,
+  }).find((removal) => removal?.connectionId === connectionId);
+
 export const useDeleteBankConnection = () => {
   const queryClient = useQueryClient();
 
-  const {mutateAsync: deleteMutation, isPending} = useMutation<
-    void,
-    HttpError,
-    {connectionId: string} & BankConnectionRemoveRequest
-  >({
+  const {mutateAsync: deleteMutation, isPending} = useMutation<void, HttpError, BankRemoval>({
     mutationKey: DELETE_BANK_CONNECTION_KEY,
     meta: {savesChange: true},
     mutationFn: async ({connectionId, ...body}) => {

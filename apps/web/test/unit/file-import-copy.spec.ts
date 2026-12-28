@@ -220,13 +220,13 @@ test('the date range names the year once when both dates share it', () => {
 
 test('removing an import says how many transactions go', () => {
   expect(removeDescription({rowsAdded: 212}, {intoSyncedAccount: true})).toBe(
-    'This removes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
+    'This deletes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
   );
   expect(removeDescription({rowsAdded: 1}, {intoSyncedAccount: false})).toBe(
-    'This removes the transaction it added, and any changes you made to it.',
+    'This deletes the transaction it added, and any changes you made to it.',
   );
   expect(removeDescription({rowsAdded: 0}, {intoSyncedAccount: true})).toBe(
-    'It added no transactions, so none are removed.',
+    'It added no transactions, so none are deleted.',
   );
 });
 
