@@ -62,6 +62,14 @@ describe('a period without data', () => {
     });
   });
 
+  test('with transactions but no day known to be complete waits for the rest of them', () => {
+    for (const isAwaited of [true, false])
+      expect(emptyPeriod({...READ, lastCoveredDay: null}, week, CALENDAR, {isAwaited})).toEqual({
+        title: 'No data yet',
+        detail: 'Your spending appears here once all your transactions have arrived.',
+      });
+  });
+
   test('with known figures is not empty, also when nothing was spent', () => {
     expect(emptyPeriod({...READ, isKnown: true}, week, CALENDAR, NOW)).toBeNull();
   });

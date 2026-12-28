@@ -25,6 +25,11 @@ export function emptyPeriod(
       goTo: around(firstDate),
     };
   if (isKnown) return null;
+  if (firstDate !== null && lastCoveredDay === null)
+    return {
+      title: 'No data yet',
+      detail: `${appears} here once all your transactions have arrived.`,
+    };
   if (lastCoveredDay === null)
     return isAwaited
       ? {title: 'No data yet', detail: `${appears} here once your transactions arrive.`}
