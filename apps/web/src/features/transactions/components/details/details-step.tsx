@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts';
-import {Clock, FileQuestion} from 'lucide-react';
+import {CircleSlash2, Clock, EyeOff, FileQuestion} from 'lucide-react';
 import {useEffect, useState} from 'react';
 
 import {InlineAction} from '@/components/core/button';
@@ -112,6 +112,12 @@ function PinnedMessage({
       </div>
     </div>
   );
+}
+
+function notCountedMark({bankAccountHidden, leftOutOfTotals}: BankTransaction) {
+  if (bankAccountHidden) return <EyeOff aria-hidden className='size-4 shrink-0 icon-stroke' />;
+  if (leftOutOfTotals) return <CircleSlash2 aria-hidden className='size-4 shrink-0 icon-stroke' />;
+  return undefined;
 }
 
 export function DetailsStep({
@@ -250,7 +256,12 @@ export function DetailsStep({
             onClick={() => onStep('note')}
           />
           {saysMoreInTotals(transaction) && (
-            <PropertyRow label='In totals' value={inTotalsLabel(transaction)} {...totals} />
+            <PropertyRow
+              label='In totals'
+              mark={notCountedMark(transaction)}
+              value={inTotalsLabel(transaction)}
+              {...totals}
+            />
           )}
         </PropertyGroup>
         {!movement && <RecurringRow transaction={transaction} inView={seriesInView} />}

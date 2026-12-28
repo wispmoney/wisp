@@ -179,6 +179,13 @@ async function expectFitsAtLargeText(page: Page, width: number, theme: string) {
   });
 }
 
+const widerThanItself = (list: Locator) =>
+  list.evaluate((element) =>
+    [element, ...element.querySelectorAll('*')].some(
+      ({scrollWidth, clientWidth}) => clientWidth > 0 && scrollWidth > clientWidth + 1,
+    ),
+  );
+
 const brokenOnHome = async (page: Page) => ({
   amounts: await brokenAmounts(page),
   outside: await outside(page.getByRole('main'), 'a, button, li, h2, svg'),
@@ -285,6 +292,9 @@ test.describe('with worst-case data', () => {
     });
   }
 
+  const pressesToLeaveOut = (width: number) =>
+    width < 1000 ? [/accounts have no data after/, 'Leave them out'] : ['Leave them out'];
+
   for (const {width, theme} of layouts)
     test(`Home’s notes about late, out-of-date and new accounts fit worst-case names at ${width}px in ${theme}`, async ({
       page,
@@ -300,7 +310,12 @@ test.describe('with worst-case data', () => {
       await expectLoaded(page);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'account notes').toEqual({amounts: [], outside: []});
-      await heldBack.getByRole('button').click();
+      await heldBack.getByRole('button', {name: /accounts have no data/}).click();
+      const behind = page.getByRole('dialog', {name: /accounts have no data/});
+      await expect(behind.getByRole('listitem')).toHaveCount(2);
+      expect.soft(await widerThanItself(behind), 'the list of accounts').toBe(false);
+      await page.keyboard.press('Escape');
+      for (const name of pressesToLeaveOut(width)) await page.getByRole('button', {name}).click();
       await expect(scopeBand).toBeVisible();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'scope band').toEqual({amounts: [], outside: []});

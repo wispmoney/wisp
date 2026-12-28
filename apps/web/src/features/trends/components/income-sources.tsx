@@ -26,8 +26,9 @@ export function IncomeSources({
   figures: ReportFigures;
   columns: HTMLElement | null;
 }) {
-  const {today, period, choice, round, isTogether} = figures;
-  const {data, read} = useSources(today, choice, sourcesInterval(period));
+  const {today, period, choice, round, isTogether, isPeriodKnown} = figures;
+  const {data: answer, read} = useSources(today, choice, sourcesInterval(period));
+  const data = isPeriodKnown ? answer : undefined;
   const failure = useHeldFailure(read, {scope: round, section: {missing: !data, reads: []}});
   const grown = useGrownList('sources', `${round}`);
   const [{sources: remembered}] = useState(trendsRows);

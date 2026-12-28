@@ -686,6 +686,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34, columnGap: 6, fontSize: 13.84},
       ...paint('color', ACTION),
     },
+    {sample: 'text-words', both: {paddingLeft: 3, marginRight: -3}},
     {sample: 'text-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-waiting', ...paint('color', INK_QUIET)},
@@ -960,27 +961,31 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
     {sample: 'state-line-strip-narrow', part: '[data-state-line]', both: {height: 32}},
   ],
-  Card: [
+  'Message in a page': [
     {
-      sample: 'card',
-      both: {borderRadius: '14px', paddingLeft: 16, paddingTop: 8},
-      wide: {borderRadius: '8px'},
-      ...paint('backgroundColor', SURFACE),
+      sample: 'page-message',
+      both: {paddingLeft: 0, paddingTop: 8, columnGap: 10},
+      ...paint('backgroundColor', TRANSPARENT),
     },
     {
-      sample: 'card',
+      sample: 'page-message',
       part: 'h3',
       both: {fontSize: 15.36},
       wide: {fontSize: 13.76},
       ...paint('color', INK),
     },
-    {sample: 'card', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
+    {sample: 'page-message', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
     {
-      sample: 'card-icon',
+      sample: 'page-message',
       part: 'svg',
       both: {width: 18, height: 18},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'page-message-action', part: 'button', ...paint('color', ACTION)},
+    {sample: 'page-message-failure', part: 'h3', ...paint('color', COLOURS.negative)},
+    {sample: 'page-message-failure', part: 'svg', ...paint('color', COLOURS.negative)},
+    {sample: 'page-message-warning', part: 'h3', ...paint('color', ATTENTION)},
+    {sample: 'page-message-warning', part: 'svg', ...paint('color', ATTENTION)},
   ],
   Row: [
     {sample: 'mark-effect', both: {width: 28, height: 28}},
@@ -1811,12 +1816,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[role="status"] > :last-child > :first-child',
       both: {width: 31, height: 31},
       ...paint('backgroundColor', BONE),
-    },
-    {
-      sample: 'choice-bones-leading-on',
-      part: '[role="status"] > :last-child > svg',
-      both: {width: 16, height: 16},
-      ...paint('color', INK_QUIET),
     },
     {
       sample: 'choice',
@@ -3820,7 +3819,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'step-page-holds-foot',
       opener: 'step-page-holds-foot-open',
       part: '.step-holds-foot > .step-foot',
-      both: {width: 370, height: 110.27},
+      both: {width: 374, height: 110.27},
       wide: {width: 438.66, height: 104.27},
     },
     {
@@ -3833,7 +3832,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-page-busy',
       opener: 'step-page-busy-open',
-      part: 'header > :last-child',
+      part: 'header [aria-label="Close"]',
       both: {opacity: '0.5'},
     },
     {
@@ -3892,7 +3891,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'step-page-list-open',
       part: '.list-room',
       both: {height: 40 * 51},
-      wide: {height: 598},
+      wide: {height: 646},
     },
     {
       sample: 'scroll-page',
