@@ -36,7 +36,10 @@ export function ScrollArea({
     isBesidePage && 'overscroll-auto data-has-overflow-y:overscroll-contain',
     sideways && 'overscroll-x-contain overscroll-y-auto',
   );
-  const page = isPage ? {'data-page-scroller': '', onKeyUp: keepFocusClear} : {};
+  const page = {
+    ...(isPage && {'data-page-scroller': ''}),
+    ...(!sideways && {onKeyUp: keepFocusClear}),
+  };
   if (COARSE_POINTER)
     return (
       <TouchScroller

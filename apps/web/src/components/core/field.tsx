@@ -32,7 +32,7 @@ const FIELD_BOX = cn(
   'focus-inside field-ring flex min-h-field w-full items-center gap-2.5 font-text text-ink-quiet has-disabled:opacity-50 [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
 );
 const FIELD_INPUT =
-  'h-field min-w-0 flex-1 bg-transparent text-field text-ink outline-none placeholder:text-ink-quiet [&::-webkit-search-cancel-button]:appearance-auto';
+  'h-field min-w-0 flex-1 bg-transparent text-field text-ink text-ellipsis outline-none placeholder:text-ink-quiet [&::-webkit-search-cancel-button]:appearance-auto';
 
 const focusInput = (event: MouseEvent<HTMLElement>) => {
   if (event.target !== event.currentTarget) return;
