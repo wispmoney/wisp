@@ -459,6 +459,7 @@ test.describe('against worst-case replies', () => {
         twoFactorEnabled: true,
       });
       await mockApi<Session[]>(page, '**/auth/sessions', worstSessions);
+      await mockApi<PersonalAccessToken[]>(page, `${API_URL}/personal-access-tokens`, []);
       const settings = settingsDialog(page).root;
       await page.goto('/settings/security');
       await expectTheme(page, theme);
