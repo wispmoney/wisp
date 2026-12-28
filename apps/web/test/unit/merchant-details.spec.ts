@@ -7,7 +7,12 @@ import {
   merchantTotal,
   statementNames,
 } from '@/features/merchants/utils/merchant-facts';
-import {periodBars, periodSeries, periodTotal} from '@/features/merchants/utils/merchant-periods';
+import {
+  periodBars,
+  periodSeries,
+  periodTotal,
+  periodsWindow,
+} from '@/features/merchants/utils/merchant-periods';
 
 const merchant = (overrides: Partial<MerchantGroup> = {}): MerchantGroup => ({
   id: `b_${'0'.repeat(32)}`,
@@ -125,6 +130,8 @@ const period = (overrides: Partial<ScopedMerchantGroupPeriod>): ScopedMerchantGr
   ...overrides,
 });
 
+const CALENDAR = {today: '2026-10-18', startDay: 1};
+
 test('a period is a bar in cents that opens its transactions, and says when it runs, misses days or is unknown', () => {
   const both = merchant({received: '30.00'});
   const bars = periodBars(
@@ -135,7 +142,7 @@ test('a period is a bar in cents that opens its transactions, and says when it r
       period({end: '2026-10-18', complete: false, received: '30.00'}),
     ],
     'month',
-    '2026-10-18',
+    CALENDAR,
   );
   expect(bars.map(({name, state}) => [name, state])).toEqual([
     ['August 2026', 'no-data'],
@@ -150,9 +157,33 @@ test('a period is a bar in cents that opens its transactions, and says when it r
       search: {merchantGroup: both.id, date: {from: '2026-10-01', to: '2026-10-18'}},
     },
   });
-  expect(periodBars(both, [period({start: '2026-10-12'})], 'week', '2026-10-18')[0].name).toBe(
+  expect(periodBars(both, [period({start: '2026-10-12'})], 'week', CALENDAR)[0].name).toBe(
     '12 – 18 Oct',
   );
+});
+
+test('months and years run from the owner’s start day, and a month too short for it starts on its last day', () => {
+  const calendar = {today: '2026-10-30', startDay: 31};
+  expect(periodsWindow('month', calendar)).toEqual({from: '2025-10-31', to: '2026-10-30'});
+  expect(periodsWindow('year', calendar)).toEqual({from: '2017-01-31', to: '2026-10-30'});
+  expect(periodsWindow('week', calendar)).toEqual({from: '2026-05-04', to: '2026-10-30'});
+  const bars = periodBars(
+    merchant(),
+    [
+      period({start: '2025-12-31', end: '2026-01-30'}),
+      period({start: '2026-02-28', end: '2026-03-30'}),
+      period({start: '2026-09-30', end: '2026-10-29', complete: false}),
+    ],
+    'month',
+    calendar,
+  );
+  expect(bars.map(({tick, name, state}) => [tick, name, state])).toEqual([
+    ['Dec', '31 Dec 2025 – 30 Jan 2026', 'complete'],
+    ['Feb', '28 Feb – 30 Mar', 'complete'],
+    ['Sep', '30 Sep – 30 Oct', 'so-far'],
+  ]);
+  const [year] = periodBars(merchant(), [period({start: '2026-01-31'})], 'year', calendar);
+  expect([year.tick, year.name]).toEqual(['2026', '31 Jan 2026 – 30 Jan 2027']);
 });
 
 test('the total shows what was received in a period without spending', () => {
