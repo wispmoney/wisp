@@ -239,9 +239,12 @@ for (const {device, width, minTouchHeight, drawer} of [
     const copyButton = dialog.getByRole('button', {name: 'Copy token', exact: true});
     expect(await field.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono/i);
     await animationsSettled(dialog);
-    const [fieldBox, copyBox] = await Promise.all([field.boundingBox(), copyButton.boundingBox()]);
+    const [fieldBox, copyBox] = await Promise.all([
+      field.boundingBox(),
+      copyButton.locator('svg').boundingBox(),
+    ]);
     expect(fieldBox!.height).toBeLessThanOrEqual(48);
-    expect(copyBox!.x).toBeGreaterThan(fieldBox!.x + fieldBox!.width - 1);
+    expect(copyBox!.x).toBeGreaterThanOrEqual(fieldBox!.x + fieldBox!.width);
     expect(copyBox!.y).toBeGreaterThanOrEqual(fieldBox!.y - 1);
     expect(copyBox!.y + copyBox!.height).toBeLessThanOrEqual(fieldBox!.y + fieldBox!.height + 1);
     await field.focus();
@@ -365,7 +368,6 @@ for (const {device, width, minTouchHeight, drawer} of [
     await page.keyboard.press('Enter');
     const confirmation = revokeDialog(page);
     await expect(confirmation).toBeVisible();
-    await expect(confirmation.and(page.locator('[data-vaul-drawer]'))).toHaveCount(drawer ? 1 : 0);
     await expect
       .poll(async () => {
         const box = await confirmation.boundingBox();

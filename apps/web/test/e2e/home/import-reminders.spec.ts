@@ -340,7 +340,7 @@ test('a stopped reminder says so without a date, one that fails to turn on is of
 
   await context.setOffline(true);
   await expect(off).toBeDisabled();
-  await expect(off).toHaveAccessibleDescription(/^Offline · Connect to save$/);
+  await expect(off).toHaveAccessibleDescription('Offline · Connect to save');
   await expect(sendOn(page)).toBeDisabled();
 });
 

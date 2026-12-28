@@ -290,7 +290,7 @@ test.describe('Notification settings', () => {
     await expect.poll(async () => (await pushState(page)).subscribed).toBe(false);
     await expect(deviceSwitch(page)).not.toBeChecked();
     await expect(deviceSwitch(page)).toBeDisabled();
-    await expect(deviceSwitch(page)).toHaveAccessibleDescription(/^Offline · Connect to save$/);
+    await expect(deviceSwitch(page)).toHaveAccessibleDescription('Offline · Connect to save');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     expect(requests).toEqual([]);
   });
