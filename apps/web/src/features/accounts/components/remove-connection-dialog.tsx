@@ -1,4 +1,3 @@
-import {useIsMutating} from '@tanstack/react-query';
 import type {BankConnection, BankConnectionRemoveRequest} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
@@ -16,8 +15,8 @@ import {
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
 import {
-  DELETE_BANK_CONNECTION_KEY,
   useDeleteBankConnection,
+  useRunningBankRemoval,
 } from '@/features/banking/api/use-delete-bank-connection';
 import {useBankConnectionRefreshState} from '@/features/banking/api/use-refresh-bank-connection';
 import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
@@ -91,19 +90,15 @@ function RemoveStep({
 }) {
   const [keepAccounts, setKeepAccounts] = useState(true);
   const {deleteBankConnection, isPending: isDeleting} = useDeleteBankConnection();
-  const isPending =
-    useIsMutating({
-      mutationKey: DELETE_BANK_CONNECTION_KEY,
-      predicate: ({state}) =>
-        (state.variables as {connectionId?: string} | undefined)?.connectionId === connection.id,
-    }) > 0 || isDeleting;
+  const running = useRunningBankRemoval(connection.id);
+  const isPending = running !== undefined || isDeleting;
   const {isPending: isRefreshing} = useBankConnectionRefreshState(connection.id);
   const destructive = isDestructive(connection);
   const accountCount = connection.bankAccounts.length;
   const accountsPhrase =
     accountCount === 1 ? 'account and its' : `${accountCount} accounts and their`;
   const choosing = offersKeeping(connection);
-  const keeping = choosing && keepAccounts;
+  const keeping = choosing && (running ? running.keepAccounts === true : keepAccounts);
   const confirmingDelete = destructive && !keeping;
   const words = keeping || accountCount === 0 ? KEEPING : DELETING;
   const blocked = isRefreshing || isSyncInProgress(connection);

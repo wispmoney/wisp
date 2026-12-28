@@ -171,6 +171,7 @@ test.describe('possible duplicates and balances', () => {
     );
     await expect(review.previous).toBeDisabled();
     await expect(review.same).toBeDisabled();
+    await expect(review.separate).toHaveText("No, it's another one");
     await expect(page.getByText('Choose the one it matches.')).toBeVisible();
 
     await expect(page.getByText('Nothing is saved until the end.')).toBeVisible();
@@ -231,6 +232,9 @@ test.describe('possible duplicates and balances', () => {
     await review.separate.click();
     await review.separate.click();
     await expect(review.saving).toBeFocused();
+    await expect(review.saving).toHaveAccessibleDescription(
+      'Check your answers before you save them.',
+    );
     await expect(review.answers).toHaveText([/Added separately$/, /Added separately$/]);
 
     await review.answers.first().getByRole('button').click();
@@ -571,7 +575,7 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     await expect(page.getByText(SYNCED_LINE)).toHaveCount(0);
     await expect(review.inFile).toContainText('In the file, already in Wisp');
     await expect(page.getByRole('heading', {name: 'Your bank also sent'})).toBeVisible();
-    await expect(review.separate).toHaveText('Keep both');
+    await expect(review.separate).toHaveText("No, it's another one");
     await review.separate.click();
     await expect(review.answers).toHaveText([/Kept both$/]);
     await page.goBack();

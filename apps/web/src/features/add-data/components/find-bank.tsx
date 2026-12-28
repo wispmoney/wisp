@@ -3,9 +3,7 @@ import type {BankConnectionAspsp} from '@wisp/contracts';
 import {useMemo, useState} from 'react';
 
 import {Button} from '@/components/core/button';
-import {ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
-import {ListRoom} from '@/components/core/list-room';
 import {BELOW_STEP_TOP} from '@/components/core/pinned-search';
 import {StepPage} from '@/components/core/step-page';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
@@ -14,6 +12,7 @@ import {BankFinder} from '@/features/banking/components/bank-finder';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {type BankSearch, searchesEverywhere} from '@/features/banking/utils/bank-search';
 import {countryOptions} from '@/features/banking/utils/country-options';
+import {PICKER_COUNTRIES} from '@/features/file-import/utils/picked-bank';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {browserRegion, countryName} from '@/utils/countries';
 import {matchesSearch} from '@/utils/text-search';
@@ -25,9 +24,10 @@ type FindBankProps = {
   onSearch: (search: BankSearch) => void;
   onPick: (bank: BankConnectionAspsp) => void;
   onImportInstead?: () => void;
+  awaitsImportAnswer: boolean;
 };
 
-const BONES = 9;
+const COVERED = countryOptions(PICKER_COUNTRIES.map((code) => [code]));
 const bankKey = ({country, name}: BankConnectionAspsp) => `${country}:${name}`;
 
 export function FindBank({
@@ -37,19 +37,21 @@ export function FindBank({
   onSearch,
   onPick,
   onImportInstead,
+  awaitsImportAnswer,
 }: FindBankProps) {
   const {supportedBanks, ...read} = useGetSupportedBanks(true);
   const failure = useHeldFailure({...read, data: supportedBanks});
   const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
   const countries = useMemo(
-    () => countryOptions(bankCounts(supportedBanks ?? [])),
-    [supportedBanks],
+    () => (supportedBanks ? countryOptions(bankCounts(supportedBanks, chosen)) : COVERED),
+    [chosen, supportedBanks],
   );
+  const guess = likelyCountry(countries, connections?.map(({aspspCountry}) => aspspCountry) ?? []);
   const [likely, setLikely] = useState<string>();
-  if (likely === undefined && countries.length > 0)
-    setLikely(likelyCountry(countries, connections?.map(({aspspCountry}) => aspspCountry) ?? []));
-  const country =
-    countries.find(({value}) => value === chosen) ?? countries.find(({value}) => value === likely);
+  if (likely === undefined && guess !== undefined && (supportedBanks || connections))
+    setLikely(guess);
+  const countryOf = (code: string | undefined) => countries.find(({value}) => value === code);
+  const country = countryOf(chosen) ?? countryOf(likely) ?? countryOf(guess);
   const query = search.query.trim();
   const everywhere = searchesEverywhere(search);
   const banks = useMemo(
@@ -63,78 +65,71 @@ export function FindBank({
         .sort((left, right) => left.name.localeCompare(right.name)),
     [country?.value, everywhere, query, supportedBanks],
   );
+  const place = everywhere || !country || !supportedBanks?.length ? '' : ` in ${country.label}`;
   const noMatch = [
-    query && `No bank called "${query}"${everywhere || !country ? '' : ` in ${country.label}`}.`,
-    !query && 'No banks are available to connect right now.',
+    query
+      ? `No bank called "${query}"${place}.`
+      : `No banks${place} are available to connect right now.`,
     onImportInstead && 'You can import a statement instead.',
   ]
     .filter(Boolean)
     .join(' ');
-  const list = () => {
-    if (failure) return <FailedLoad title="Couldn't load banks" failure={failure} />;
-    if (!supportedBanks)
-      return (
-        <>
-          <span className='mb-1.5 block h-field rounded-field bg-surface motion-safe:animate-breathe' />
-          <span className='block min-h-property' />
-          <ListRoom label='Banks'>
-            <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
-          </ListRoom>
-        </>
-      );
-    return (
-      <BankFinder
-        banks={banks.map((bank) => ({
-          value: bankKey(bank),
-          label: bank.name,
-          mark: <BankMark name={bank.name} artwork={{logo: bank.logo, logoUrl: bank.logoUrl}} />,
-          note: everywhere ? countryName(bank.country) : undefined,
-        }))}
-        countries={countries}
-        country={country?.value}
-        onCountry={onCountry}
-        search={search}
-        onSearch={onSearch}
-        noMatch={banks.length === 0 ? noMatch : null}
-        onPick={(key) => {
-          const bank = banks.find((option) => bankKey(option) === key);
-          if (bank) onPick(bank);
-        }}
-      />
-    );
-  };
   return (
     <StepPage
       kicker='Bank sync'
       title='Find your bank'
       foot={
-        onImportInstead &&
-        (supportedBanks || failure) && (
-          <Button variant='text' onClick={onImportInstead}>
+        (onImportInstead || awaitsImportAnswer) && (
+          <Button
+            variant='text'
+            onClick={onImportInstead}
+            className={onImportInstead ? undefined : 'invisible'}
+          >
             Import a statement instead
           </Button>
         )
       }
     >
-      <div className={BELOW_STEP_TOP}>{list()}</div>
+      <div className={BELOW_STEP_TOP}>
+        <BankFinder
+          isLoading={!supportedBanks}
+          failed={failure && <FailedLoad title="Couldn't load banks" failure={failure} />}
+          banks={banks.map((bank) => ({
+            value: bankKey(bank),
+            label: bank.name,
+            mark: <BankMark name={bank.name} artwork={{logo: bank.logo, logoUrl: bank.logoUrl}} />,
+            note: everywhere ? countryName(bank.country) : undefined,
+          }))}
+          countries={countries}
+          country={country?.value}
+          onCountry={onCountry}
+          search={search}
+          onSearch={onSearch}
+          noMatch={banks.length === 0 ? noMatch : null}
+          onPick={(key) => {
+            const bank = banks.find((option) => bankKey(option) === key);
+            if (bank) onPick(bank);
+          }}
+        />
+      </div>
     </StepPage>
   );
 }
 
 type CountryOption = ReturnType<typeof countryOptions>[number];
 
-function bankCounts(banks: readonly BankConnectionAspsp[]) {
-  const counts = new Map<string, number>();
+function bankCounts(banks: readonly BankConnectionAspsp[], chosen: string | undefined) {
+  const counts = new Map(chosen ? [[chosen, 0]] : []);
   for (const bank of banks) counts.set(bank.country, (counts.get(bank.country) ?? 0) + 1);
   return counts;
 }
 
-function likelyCountry(countries: readonly CountryOption[], connected: readonly string[]): string {
+function likelyCountry(countries: readonly CountryOption[], connected: readonly string[]) {
   const counts = new Map<string, number>();
   const isListed = (code: string) => countries.some(({value}) => value === code);
   for (const code of connected.filter(isListed)) counts.set(code, (counts.get(code) ?? 0) + 1);
   const fromConnections = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
   const fromBrowser = browserRegion(isListed);
   const code = fromConnections ?? fromBrowser;
-  return (countries.find(({value}) => value === code) ?? countries[0]).value;
+  return (countries.find(({value}) => value === code) ?? countries[0])?.value;
 }

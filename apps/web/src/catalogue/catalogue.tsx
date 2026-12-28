@@ -34,7 +34,6 @@ import {ChartRoom} from '@/components/charts/plot-frame';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Button, InlineAction, LinkEnd, ListAnchor, TextLink} from '@/components/core/button';
-import {Card} from '@/components/core/card';
 import {ChipLine} from '@/components/core/chip-line';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -47,6 +46,7 @@ import {LayerHeader} from '@/components/core/layer';
 import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
+import {OpenMessage} from '@/components/core/open-message';
 import {
   PageColumns,
   PageFrame,
@@ -986,6 +986,15 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state='Between words'>
+            <p className='font-text text-control'>
+              less than{' '}
+              <Button data-sample='text-words' variant='text' bleeds='words'>
+                last month
+              </Button>{' '}
+              so far
+            </p>
+          </Specimen>
           <Specimen state="Can't be pressed yet">
             <Button data-sample='text-waiting' aria-disabled variant='text'>
               Select
@@ -1353,32 +1362,49 @@ export function Catalogue() {
         </Specimens>
       </Chapter>
 
-      <Chapter id='cards' title='Cards'>
+      <Chapter id='page-messages' title='Messages in a page'>
         <Specimens>
-          <Specimen state='With an action'>
-            <Card
-              data-sample='card'
-              title='Example Bank needs you to log in again'
-              detail='Transactions after 12 June are missing until you do.'
-              action={<Button variant='text'>Reconnect</Button>}
-            />
-          </Specimen>
-          <Specimen state='Title only'>
-            <Card
-              title='Install Wisp on this phone'
-              action={<Button variant='text'>Install</Button>}
-            />
-          </Specimen>
-          <Specimen state='With an icon'>
-            <Card
-              data-sample='card-icon'
+          <Specimen state='On its way'>
+            <OpenMessage
+              data-sample='page-message'
               icon={<Clock3 aria-hidden />}
               title='No transactions from Example Bank yet'
               detail='Automatic sync is rate-limited. It retries on its own.'
             />
           </Specimen>
+          <Specimen state='Failed'>
+            <OpenMessage
+              kind='failure'
+              data-sample='page-message-failure'
+              title="Couldn't get transactions from Example Bank"
+              detail="Wisp tries again on its own. You don't need to do anything."
+            />
+          </Specimen>
+          <Specimen state='Warning'>
+            <OpenMessage
+              kind='warning'
+              data-sample='page-message-warning'
+              title='Money was still taken'
+              detail='You cancelled this on 1 Oct. Since then you paid €14.99 on 3 Oct.'
+              action={
+                <>
+                  <Button variant='text'>It was the last one</Button>
+                  <Button variant='text'>It goes on after all</Button>
+                </>
+              }
+            />
+          </Specimen>
+          <Specimen state='With an action'>
+            <OpenMessage
+              data-sample='page-message-action'
+              icon={<Clock3 aria-hidden />}
+              title='Install Wisp on this phone'
+              action={<Button variant='text'>Install</Button>}
+            />
+          </Specimen>
           <Specimen state='Long text'>
-            <Card
+            <OpenMessage
+              kind='failure'
               title={LONG_NAME}
               detail={UNBROKEN}
               action={<Button variant='text'>Reconnect</Button>}

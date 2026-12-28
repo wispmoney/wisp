@@ -10,13 +10,10 @@ import {PeriodBars} from '@/components/charts/period-bars';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
+import {NewAccounts} from '@/features/banking/components/new-accounts';
 import {DELTA} from '@/features/banking/components/spending-comparison';
 import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
-import {
-  joinedAccounts,
-  missingDaysNote,
-  newAccountNote,
-} from '@/features/banking/utils/scope-notes';
+import {joinedAccounts, missingDaysNote} from '@/features/banking/utils/scope-notes';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
@@ -135,10 +132,8 @@ export function CategorySpending({
         },
   );
   const last = bars[bars.length - 1];
-  const notes = [
-    ...joinedAccounts(scope).map((account) => newAccountNote(account, names, today)),
-    ...scope.missingDays.map((run) => missingDaysNote(run, names, today)),
-  ].join('. ');
+  const joined = joinedAccounts(scope);
+  const missingDays = scope.missingDays.map((run) => missingDaysNote(run, names, today)).join('. ');
   return (
     <>
       <Head
@@ -161,7 +156,13 @@ export function CategorySpending({
             </span>
           </p>
         )}
-        {notes && <p className='basis-full text-balance'>{notes}</p>}
+        {(joined.length > 0 || missingDays) && (
+          <p className='basis-full text-balance'>
+            {joined.length > 0 && <NewAccounts accounts={joined} names={names} today={today} />}
+            {joined.length > 0 && missingDays && '. '}
+            {missingDays}
+          </p>
+        )}
       </Head>
       {last && (
         <div className={ABOVE_BARS}>

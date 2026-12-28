@@ -18,7 +18,7 @@ import {
   bankConnectionsQueryOptions,
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
-import {FirstFetchFailedCard} from '@/features/banking/components/first-fetch-failed';
+import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
@@ -160,7 +160,9 @@ function Accounts({search}: AccountsPageProps) {
     failed.length > 0 && ['data', 'bankFailed'].includes(withoutCurrency(state).is);
   const isOutline = isFirstFetch || (isBlank && !waits);
   usePageContent(isRead && !waits && !isOutline && !recalculating);
-  const bankFailure = isFailureNamed && <FirstFetchFailedCard connections={failed} isInAccounts />;
+  const bankFailure = isFailureNamed && (
+    <FirstFetchFailedMessage connections={failed} isInAccounts />
+  );
   const message = () => {
     if (waits) return undefined;
     if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;

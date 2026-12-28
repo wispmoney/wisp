@@ -69,6 +69,44 @@ export async function gapBetween(above: Locator, below: Locator) {
   return lower.y - upper.y - upper.height;
 }
 
+export const brokenWords = (button: Locator) =>
+  button.evaluate((element) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const broken: string[] = [];
+    while (texts.nextNode())
+      for (const word of texts.currentNode.textContent!.matchAll(/\S+/g)) {
+        const letters = document.createRange();
+        letters.setStart(texts.currentNode, word.index);
+        letters.setEnd(texts.currentNode, word.index + word[0].length);
+        if (letters.getClientRects().length > 1) broken.push(word[0]);
+      }
+    return broken;
+  });
+
+export const wordsUnder = (control: Locator, {within = 0} = {}) =>
+  control.evaluate((self, within) => {
+    const box = self.getBoundingClientRect();
+    const middle = (box.top + box.bottom) / 2;
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const under: string[] = [];
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      const {parentElement: owner, textContent: words} = text;
+      if (self.contains(text) || !words!.trim()) continue;
+      if (!owner!.checkVisibility({visibilityProperty: true})) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const isUnder = [...range.getClientRects()].some(
+        ({left, right, top, bottom}) =>
+          top < middle + within / 2 &&
+          middle - within / 2 < bottom &&
+          left < box.right - 0.5 &&
+          right > box.left + 0.5,
+      );
+      if (isUnder) under.push(words!);
+    }
+    return under;
+  }, within);
+
 export const textFits = (element: Locator) =>
   element.evaluate((node) => node.scrollWidth <= node.clientWidth);
 

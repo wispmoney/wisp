@@ -6,7 +6,7 @@ import {
   balanceReadings,
 } from '../../src/features/accounts/utils/balance-readings';
 import {accountsTotal} from '../../src/features/banking/utils/account-groups';
-import {changesOf} from '../../src/features/banking/utils/reading-days';
+import {changesOf, lastCoveredPeriod} from '../../src/features/banking/utils/reading-days';
 
 type Account = Partial<BankBalanceTrendPeriod['accounts'][number]>;
 
@@ -205,6 +205,25 @@ test("an account's line is in its own currency, starts with its history, keeps l
   expect(days.slice(-2).map((day) => on(day))).toMatchObject([
     {date: '2026-10-31', cents: -4005, noDataAfter: undefined},
     {date: '2026-10-31', cents: -4005, noDataAfter: '2026-10-31', change: undefined},
+  ]);
+  const linkedFrom = (coveredThrough: string) => {
+    const covered = balanceReadings(months, {...mine, coveredThrough}).days;
+    return covered.slice(-2).map((day) => {
+      const {from, date, isRunning} = lastCoveredPeriod(covered, day);
+      return [from, date, isRunning];
+    });
+  };
+  expect(linkedFrom('2026-10-18')).toEqual([
+    ['2026-10-01', '2026-10-18', false],
+    ['2026-10-01', '2026-10-18', false],
+  ]);
+  expect(linkedFrom('2026-11-20')).toEqual([
+    ['2026-10-01', '2026-10-31', false],
+    ['2026-11-01', '2026-11-20', true],
+  ]);
+  expect(linkedFrom('2026-07-05')).toEqual([
+    ['2026-07-05', '2026-07-05', false],
+    ['2026-07-05', '2026-07-05', false],
   ]);
   expect(balanceReadings(months, mine).days.some(({carriedFrom}) => carriedFrom)).toBe(false);
   const afterwards = balanceReadings(

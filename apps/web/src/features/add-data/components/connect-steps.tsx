@@ -33,10 +33,12 @@ export function BankMarkOf({bank}: {bank: ConnectingBank | null}) {
 
 export function Joined({bank}: {bank: ConnectingBank | null}) {
   return (
-    <span aria-hidden className='flex items-center'>
+    <span aria-hidden className='joined-marks'>
       <BankMarkOf bank={bank} />
-      <span className='relative mx-2.25 w-12.5 border-b border-dashed border-usual after:absolute after:-top-0.75 after:left-1/2 after:size-1.75 after:-translate-x-1/2 after:rounded-full after:bg-spending' />
-      <BrandSymbol size='link' />
+      <span className='w-8 border-b border-rule' />
+      <span className='grid size-way-mark place-items-center rounded-full bg-surface'>
+        <BrandSymbol size='link' />
+      </span>
     </span>
   );
 }

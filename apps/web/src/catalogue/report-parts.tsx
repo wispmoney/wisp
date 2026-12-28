@@ -12,7 +12,7 @@ import {DataTable, TableBones} from '@/components/core/data-table';
 import {Meter, ShareBar} from '@/components/core/meter';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
-import {CoverageNotes, ReportNotes} from '@/features/banking/components/report-notes';
+import {ReportNotes} from '@/features/banking/components/report-notes';
 import type {ReportAccount} from '@/features/banking/utils/report-account';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {HttpError} from '@/utils/api';
@@ -462,6 +462,18 @@ const NOTES: {state: string; notes: ScopeNotes}[] = [
     },
   },
   {
+    state: 'Several accounts of each kind',
+    notes: {
+      ...NO_NOTES,
+      behind: ['savings', 'daily'],
+      others: ['long'],
+      outOfDate: [
+        {bankAccountId: 'long', coveredThrough: '2025-08-28'},
+        {bankAccountId: 'daily', coveredThrough: null},
+      ],
+    },
+  },
+  {
     state: 'Accounts chosen, one of them behind',
     notes: {...NO_NOTES, chosen: ['daily', 'savings'], behind: ['daily'], others: ['savings']},
   },
@@ -705,13 +717,6 @@ export function ReportParts() {
               </div>
             </Specimen>
           ))}
-          <Specimen state='Days without data, and a new account'>
-            <CoverageNotes
-              names={nameOf}
-              missingDays={[{bankAccountId: 'savings', from: '2026-10-03', to: '2026-10-09'}]}
-              newAccounts={[{bankAccountId: 'daily', coveredFrom: '2026-10-05'}]}
-            />
-          </Specimen>
         </Specimens>
       </Chapter>
     </>

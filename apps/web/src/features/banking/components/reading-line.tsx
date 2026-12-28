@@ -18,7 +18,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {ReadDay} from '../hooks/use-read-day';
 import {LONGEST_DAY} from '../utils/line-room';
-import type {ReadingDay} from '../utils/reading-days';
+import {type ReadingDay, lastCoveredPeriod} from '../utils/reading-days';
 import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
 
 export type LongestLink = {day: ReadingDay; only?: (day: ReadingDay) => string};
@@ -86,7 +86,8 @@ export function ReadingLine({
   const linkFrom = useOpenerLinks(part);
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const links = day && linksOf(day);
+  const linked = day && lastCoveredPeriod(days, day);
+  const links = linked && linksOf(linked);
 
   const [points, roomPoints] = useMemo(
     () =>
@@ -154,12 +155,12 @@ export function ReadingLine({
             >
               <div className='flex h-full items-center'>
                 {isLoading && <WordBone className='w-40 text-link' />}
-                {links && currency && day?.known && (
+                {links && currency && linked?.known && (
                   <TextLink
                     {...linkFrom('only', {to: '/transactions', search: links.only})}
                     data-testid='only-day-link'
                   >
-                    <OnlyDay day={day} currency={currency} only={words.only} />
+                    <OnlyDay day={linked} currency={currency} only={words.only} />
                   </TextLink>
                 )}
               </div>

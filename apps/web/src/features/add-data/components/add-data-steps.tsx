@@ -224,6 +224,7 @@ export function AddDataSteps({
           onSearch={setBankSearch}
           onPick={({name, country}) => go({step: 'connect', bank: name, country})}
           onImportInstead={importInstead}
+          awaitsImportAnswer={awaitsImportAnswer}
         />
       );
     if (search.result === 'connected' && search.step === 'returned')
@@ -275,17 +276,21 @@ export function AddDataSteps({
       <p role='status' className='sr-only'>
         {showsImport && step.kind === 'summary' && step.said}
       </p>
-      <StepFrame
-        label='Add data'
-        step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
-        place={position}
-        leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
-        onClose={back ? close : undefined}
-        locked={isStarting || isTellingBank}
-        quiet={search.step !== 'rows' && <YourData />}
-      >
-        {shownStep()}
-      </StepFrame>
+      <YourData>
+        {(yourData) => (
+          <StepFrame
+            label='Add data'
+            step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
+            place={position}
+            leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
+            onClose={back ? close : undefined}
+            locked={isStarting || isTellingBank}
+            quiet={search.step !== 'rows' && yourData}
+          >
+            {shownStep()}
+          </StepFrame>
+        )}
+      </YourData>
     </>
   );
 }

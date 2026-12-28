@@ -2,10 +2,10 @@ import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {Clock3, EyeOff} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, useState} from 'react';
 
-import {Card} from '@/components/core/card';
 import {FigureRoom} from '@/components/core/figure';
 import {Fold} from '@/components/core/fold';
 import {LineBone, WordBone} from '@/components/core/line-bone';
+import {OpenMessage} from '@/components/core/open-message';
 import {RowBones} from '@/components/core/row-bones';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {connectionProblem} from '@/features/banking/utils/account-freshness';
@@ -103,7 +103,7 @@ export function AccountsList({
     <AccountsFrame {...frame}>
       {bankFailure && <div className='mt-6'>{bankFailure}</div>}
       {asksToReconnect && (
-        <Card
+        <OpenMessage
           icon={<Clock3 aria-hidden />}
           title={
             synced.length === 1
