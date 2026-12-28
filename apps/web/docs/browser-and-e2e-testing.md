@@ -128,10 +128,12 @@ Every iPhone browser is WebKit, so `playwright.config.ts` runs the specs a secon
 
 ## URL-backed search limits
 
+The API refuses an address with more values than it reads. `qs` alone would drop the ones past its limit, and the list would answer as if those filters weren't there. Keep that maximum out of `bankTransactionFilterSchema`: the web drops an address filter that breaks it.
+
 To change the transaction search cap (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`, see `docs/frontend-conventions.md`):
 
 1. The input and the contract's `bankTransactionFilterSchema`, which the API checks requests and the web reads the address with, enforce the cap from that one constant.
-2. Percent-encoded three-byte characters cost nine request-line bytes each. `nginx/wisp.conf` sizes `large_client_header_buffers` for the current cap, and `scripts/wisp-web-security-headers-test.sh` sends 1000 `€` through both the SPA route and the API proxy. Update both with the cap.
+2. Percent-encoded three-byte characters cost nine request-line bytes each, and an id in a list filter about 70. `nginx/wisp.conf` sizes `large_client_header_buffers`, and the API its headers, for the longest search beside the most values the API reads (`apps/api/src/app/core/validation/long-addresses.ts`); `scripts/wisp-web-security-headers-test.sh` sends both through the SPA route and the API proxy. Update all of them with either cap.
 3. In the existing search journey, type exactly the maximum, check it survives request, URL and reload, and that one more character is refused.
 
 ## Cash flow filters

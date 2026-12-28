@@ -180,6 +180,17 @@ check missing-asset /assets/missing.js spa no-cache
 encoded_search=$(python3 -c 'from urllib.parse import quote; print(quote("€" * 1000))')
 check unicode-api-search "/api/bank-transactions?filter%5Bsearch%5D=$encoded_search" proxy
 check unicode-search "/bank-transactions?search=$encoded_search" spa
+long_filters=$(python3 -c '
+from urllib.parse import urlencode
+account = "11111111-1111-4111-8111-111111111111"
+print(urlencode([("filter[bankAccountIds][]", account)] * 299 + [("filter[search]", "€" * 1000)]))')
+check long-api-filters "/api/bank-transactions/day-totals?$long_filters" proxy
+long_filters=$(python3 -c '
+import json
+from urllib.parse import quote
+accounts = json.dumps(["11111111-1111-4111-8111-111111111111"] * 299, separators=(",", ":"))
+print("bankAccountIds=" + quote(accounts, safe="") + "&search=" + quote("€" * 1000))')
+check long-filters "/transactions?$long_filters" spa
 check api /api/health proxy
 check mcp /api/mcp proxy
 check callback /bank-connections/callback proxy
