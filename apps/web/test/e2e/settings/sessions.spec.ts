@@ -114,21 +114,30 @@ test.describe('Account Settings: Sessions', () => {
     await expect(security.thisDevice.getByRole('button')).toBeFocused();
   });
 
-  for (const {tokens, answer, says} of [
-    {tokens: 'a working token', answer: withToken('2999-01-01T00:00:00.000Z'), says: true},
-    {tokens: 'only an expired token', answer: withToken('2020-01-01T00:00:00.000Z'), says: false},
-    {tokens: 'tokens that cannot be read', answer: undefined, says: true},
+  const tokensUrl = `${API_URL}/personal-access-tokens`;
+  const expiring = (date: string) => (page: Page) =>
+    mockApi<PersonalAccessToken[]>(page, tokensUrl, withToken(`${date}T00:00:00.000Z`));
+  for (const {tokens, reply, says} of [
+    {
+      tokens: 'a working token',
+      reply: expiring('2999-01-01'),
+      says: ' Access tokens keep working.',
+    },
+    {tokens: 'only an expired token', reply: expiring('2020-01-01'), says: ''},
+    {
+      tokens: 'tokens that cannot be read',
+      reply: (page: Page) => errorReply(page, tokensUrl, {status: 500}),
+      says: ' Access tokens keep working.',
+    },
   ])
-    test(`with ${tokens}, logging out other devices ${says ? 'says' : 'leaves out'} that access tokens keep working`, async ({
+    test(`with ${tokens}, the question before logging out other devices is "Log out every device except this one?${says}"`, async ({
       page,
     }) => {
-      const url = `${API_URL}/personal-access-tokens`;
-      if (answer) await mockApi<PersonalAccessToken[]>(page, url, answer);
-      else await errorReply(page, url, {status: 500});
+      await reply(page);
       await page.reload();
       await securitySettings(page).logOutOthers.click();
       await expect(confirmation(page)).toHaveAccessibleDescription(
-        `Log out every device except this one?${says ? ' Access tokens keep working.' : ''}`,
+        `Log out every device except this one?${says}`,
       );
     });
 
