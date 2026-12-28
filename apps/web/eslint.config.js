@@ -78,15 +78,12 @@ const SOURCE_SYNTAX = [
       'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
   },
 ];
-const MONEY_WRITTEN_ELSEWHERE = [
-  // The formatters themselves.
-  'src/utils/money.ts',
-  'src/utils/format-currency.ts',
-  // Sample data in the shape the API sends.
-  'src/catalogue/**',
-  // A page's layout shift, which has two decimals.
-  'src/features/operator/components/operator-panels.tsx',
-];
+const MONEY_WRITTEN_ELSEWHERE = {
+  'src/utils/money.ts': 'the formatters',
+  'src/utils/format-currency.ts': 'the formatters',
+  'src/catalogue/**': 'sample data in the shape the API sends',
+  'src/features/operator/components/operator-panels.tsx': 'the layout shift of a page',
+};
 const TEST_CALL = /^(test|it|describe)$/;
 const NO_STILL_TEST_NAME = {
   selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
@@ -272,7 +269,7 @@ export default [
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: MONEY_WRITTEN_ELSEWHERE,
+    ignores: Object.keys(MONEY_WRITTEN_ELSEWHERE),
     plugins: {money},
     rules: {'money/formatters': 'error'},
   },

@@ -1,6 +1,6 @@
 # Frontend conventions
 
-Rules the frontend code follows but does not state. What screens show: `PRODUCT.md`; how they look and behave: `DESIGN.md`. Formatting, lint and type settings live in `.prettierrc`, `eslint.config.js` and `tsconfig.app.json`.
+Rules the frontend code follows but does not state. What screens show: `PRODUCT.md`; how they look and behave: `DESIGN.md`.
 
 ## Layers
 
@@ -25,28 +25,28 @@ Code imports only from its own folder and from lower layers.
 
 - Before writing a helper, look for the one that owns the job: a short date, a count, an account's name.
 - Split a component when it has a second responsibility, not at a length.
-- An effect only keeps React in step with something outside it. Work out values while rendering, and handle a user's action in its handler.
+- An effect only keeps React in step with something outside it. Work out values while rendering; handle an action in its handler.
 - A new component takes `ref` as a prop.
 
 ## Components
 
-- Wisp owns every component and there is one per job. A screen that needs something new adds a variant in its file; lint refuses a look set at the place of use.
+- Wisp owns every component and there is one per job. A screen's new need is a variant in its file; lint refuses a look set at the place of use.
 - Base UI supplies behaviour only: focus, dismissal, keyboard and positioning. Lint keeps it inside `src/components/core`.
 - Every colour, size, space, corner, shadow and duration is a named value from `src/index.css`.
 - A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. The ring lies inside (`focus-inside`), except on colour-filled controls, dock tabs and a link inside a quiet note, whose words it would cross. Standalone text buttons pad 12 px each side inside an equal negative margin.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
-- Parts in `src/components/ui` built on Radix, vaul or cmdk serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps: "Older parts".
+- Parts in `src/components/ui` (Radix, vaul, cmdk) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
 
 ## Feedback: one message per event
 
-- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may carry a line naming it instead.
+- Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may name it in a line instead.
 - An open core sheet shows failures in place (`DESIGN.md`, "States"): `useFailureReport().inPlace`, and `failsInPlace` on the write.
 - A write whose answer got lost may have saved: it names all it changes in `useWritesTo` (`src/utils/unconfirmed-write.ts`), which reads that again.
 - Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)`. A loading notice goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without a notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
 - A failed read with nothing saved shows `FailedLoad` with `useHeldFailure`, given the query and the other reads its section needs: a retry holds the message until all have settled. No notice.
-- Warnings: an `Alert` for a lasting state that needs action. A notice only for a passing one with no place on screen (offline storage unavailable, logout unconfirmed).
+- Warnings: an `Alert` for a lasting state that needs action; a notice for a passing one with no place on screen (offline storage unavailable).
 - Info: neither, except a notice explaining a redirect (email already verified, log in to finish).
 - Success: neither when the screen shows the result where it was made. A notice for outcomes the screen does not show: session logged out, effects elsewhere, saves that finish after a dialog closes.
 - Notices (`src/components/core/notice.ts`): `stays` marks a lasting condition; `outlivesSession` survives logout.
@@ -59,8 +59,7 @@ Code imports only from its own folder and from lower layers.
 
 ## Hidden amounts
 
-- `src/utils/money.ts` and `src/utils/format-currency.ts` write every amount and decide whether it is hidden, so a screen never asks. It asks `areAmountsHidden` (`src/utils/hidden-amounts.ts`) only when its sentence must change. Lint refuses an amount written elsewhere. A count uses `src/utils/count.ts`.
-- `src/utils/redraw-pages.ts` draws every page again in place when the choice changes, here or in another tab. An amount kept in `useMemo` or state goes stale: work it out while drawing.
+Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide an amount. Ask `areAmountsHidden` where a sentence must change. `src/utils/redraw-pages.ts` redraws pages in place: an amount kept in `useMemo` or state goes stale.
 
 ## Merchant logos
 
@@ -72,9 +71,9 @@ Code imports only from its own folder and from lower layers.
 
 - `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins once it draws nothing in Inter, or its text would change font.
 - Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is its own family: letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
-- Start-up with a session waits for Geist, 300 ms at most (`src/main.tsx`): Safari draws a preloaded font a few frames late, moving buttons at the right edge. The login page never waits; Help, the Privacy notice and Terms wait for both typefaces, Help also for its banner.
+- Start-up with a session waits up to 300 ms for Geist (`src/main.tsx`): Safari draws a preloaded font late, moving buttons. The login page never waits; Help, the Privacy notice and Terms wait for both typefaces, Help also for its banner.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
-- After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence allows it (SIL Open Font License, no reserved name) and ships with the build (`config/font-licences.ts`).
+- After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence (SIL Open Font License, no reserved name) allows it and ships with the build (`config/font-licences.ts`).
 
 ```sh
 cp node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2 /tmp/newsreader.woff2
@@ -89,7 +88,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 - On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
 - Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the balance field in `src/features/file-import/components/account-balance.tsx`); `DESIGN.md` names the one exception.
-- Phones cannot hover: no information only in a `title` tooltip.
+- Phones cannot hover: no information only in a `title`.
 - Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`.
 
 ## Scrolling and secondary disclosures
