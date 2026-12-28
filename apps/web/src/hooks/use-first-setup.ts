@@ -9,6 +9,11 @@ import {useWritesTo} from '@/utils/unconfirmed-write';
 
 type SetupChange = Pick<AccountUpdateRequest, 'setupDone' | 'statementBankId'>;
 
+const NOT_SAVED = {
+  skip: "Couldn't save this. You can skip again in Add data.",
+  bank: "Couldn't save your bank. You can choose it again in Add data.",
+};
+
 export function useSaveSetup() {
   const queryClient = useQueryClient();
   const writes = useWritesTo<Account>([{queryKey: CURRENT_ACCOUNT_KEY}], {
@@ -22,7 +27,7 @@ export function useSaveSetup() {
     onError: (error, sent, before) => {
       writes.onError(error, sent, before);
       if (!isReportedElsewhere(error) && !reportedAsOfflineOrRateLimit(error))
-        notice.failure("Couldn't save your choice. Try again.");
+        notice.failure(sent.setupDone ? NOT_SAVED.skip : NOT_SAVED.bank);
     },
   });
 }

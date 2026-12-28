@@ -6,6 +6,7 @@ import {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -81,6 +82,7 @@ export function AddDataSteps({
   const isAccountInSetup = useIsInSetup();
   const statementBankId = useStatementBankId();
   const {mutate: saveSetup, isPending: isSkipping} = useSaveSetup();
+  const leavesAfterSkip = useRef(false);
   const imports = useBankImports();
   const isTellingBank = useIsTellingBank();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
@@ -186,7 +188,8 @@ export function AddDataSteps({
   const bank = search.bank && search.country ? {name: search.bank, country: search.country} : null;
   const importState = () => {
     if (importOn) return 'on';
-    return awaitsImportAnswer ? 'waiting' : 'off';
+    if (awaitsImportAnswer) return 'waiting';
+    return imports.state === 'off' ? 'off' : 'unknown';
   };
 
   const shownStep = () => {
@@ -280,7 +283,18 @@ export function AddDataSteps({
       ? fileImport.checkColumns
       : before !== null && (() => window.history.back());
 
-  const skipSetup = () => saveSetup({setupDone: true}, {onSettled: close});
+  const skipSetup = () => {
+    const skippedAt = entryKey(router.state.location);
+    leavesAfterSkip.current = true;
+    saveSetup(
+      {setupDone: true},
+      {
+        onSettled: () => {
+          if (leavesAfterSkip.current && entryKey(router.state.location) === skippedAt) close();
+        },
+      },
+    );
+  };
   const isSetupStart = isInSetup && search.step === undefined;
 
   const {step} = fileImport;
@@ -297,7 +311,9 @@ export function AddDataSteps({
         skip={isSetupStart ? {label: SKIP_SETUP, onSkip: skipSetup, busy: isSkipping} : undefined}
         onClose={back ? close : undefined}
         locked={isStarting || isTellingBank}
-        quiet={search.step !== 'rows' && <YourData />}
+        quiet={
+          search.step !== 'rows' && <YourData onOpen={() => (leavesAfterSkip.current = false)} />
+        }
       >
         {shownStep()}
       </StepFrame>

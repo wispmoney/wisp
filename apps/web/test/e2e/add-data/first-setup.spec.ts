@@ -116,9 +116,14 @@ test.describe('an open setup', () => {
       await expect(goesOn).toContainText('See how to get it from Rabobank');
       const imports = await holdRequests(phone, `${API_URL}/bank-imports`);
       try {
+        await phone.clock.install();
         await phone.goto('/add-data');
-        await expect(goesOn).toBeVisible();
-        await expect(there.importStatements).toHaveCount(0);
+        await expect(goesOn).toBeDisabled();
+        const {y: connectAt} = await boxOf(there.connect);
+        await phone.clock.fastForward(5000);
+        await nextFrames(phone);
+        await expect(goesOn).toBeDisabled();
+        expect((await boxOf(there.connect)).y).toBeCloseTo(connectAt, 0);
       } finally {
         imports();
       }
@@ -142,7 +147,7 @@ test.describe('an open setup', () => {
     const reminder = page.getByRole('button', {name: 'Remind me in 3 days'});
     const undo = page.getByRole('button', {name: 'Undo', exact: true});
     const {skip, setup, start} = addDataPage(page);
-    const failed = page.getByText("Couldn't save your choice. Try again.");
+    const failed = page.getByText("Couldn't save this. You can skip again in Add data.");
     await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
     await skip.click();
     await home(page).arrived();
@@ -159,6 +164,8 @@ test.describe('an open setup', () => {
     ).toBeVisible();
     await expect(failed).toHaveCount(0);
 
+    await page.setViewportSize({width: 390, height: 844});
+    await setTextSize(page, '150%');
     await page.goto('/add-data');
     const saved = await holdRequests(page, `${API_URL}/accounts/me`, {method: 'PATCH'});
     try {
@@ -173,8 +180,6 @@ test.describe('an open setup', () => {
     await expect(home(page).emptyStateTitle).toBeVisible();
     await expect(page.getByRole('heading', {name: 'Home', level: 1})).toBeFocused();
 
-    await page.setViewportSize({width: 390, height: 844});
-    await setTextSize(page, '150%');
     const list = page.getByRole('region', {name: 'What fills in here'});
     const {x, width} = await boxOf(reminder);
     expect(x + width / 2).toBeCloseTo(195, 0);
@@ -199,6 +204,38 @@ test.describe('an open setup', () => {
 
     await page.goto('/add-data');
     await expect(addDataPage(page).start).toBeVisible();
+  });
+
+  test('a way or a page opened after Skip stays open, and the setup is over', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {root, skip, setup, start, importStatements} = addDataPage(page);
+    const skipSlowly = async (open: () => Promise<void>) => {
+      const saved = await holdRequests(page, `${API_URL}/accounts/me`, {method: 'PATCH'});
+      const answered = page.waitForResponse(
+        (response) =>
+          response.url() === `${API_URL}/accounts/me` && response.request().method() === 'PATCH',
+      );
+      await skip.click();
+      await expect.poll(() => saved.held.length).toBe(1);
+      await open();
+      saved();
+      expect((await answered).status()).toBe(200);
+      await nextFrames(page);
+    };
+
+    await page.goto('/add-data');
+    await skipSlowly(() => root.getByRole('button', {name: 'What happens with your data'}).click());
+    await expect(page.getByRole('dialog', {name: 'What happens with your data'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(setup).toBeVisible();
+
+    await skipSlowly(() => importStatements.click());
+    await expect(root.getByRole('option', {name: 'Another bank'})).toBeVisible();
+
+    await page.goto('/add-data');
+    await expect(start).toBeVisible();
   });
 
   test('a cancelled bank goes back into the setup, and a connected one ends it on Home', async ({

@@ -157,25 +157,49 @@ for (const template of TEMPLATES_WITH_COPY_LINK) {
   });
 }
 
-test('no title leaves its last word alone on a line on a phone', async ({page, openEmail}) => {
-  await page.setViewportSize({width: WIDTHS.phone, height: 900});
-  for (const template of templates) {
-    await openEmail(template, 'typical');
-    const lines = await page.getByRole('heading', {level: 1}).evaluate((title) => {
-      const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
-      const lineTops: number[] = [];
-      while (walker.nextNode()) {
-        for (const word of walker.currentNode.textContent!.matchAll(/\S+/g)) {
-          const range = document.createRange();
-          range.setStart(walker.currentNode, word.index);
-          range.setEnd(walker.currentNode, word.index + word[0].length);
-          lineTops.push(range.getBoundingClientRect().top);
-        }
+const TITLE_WIDTHS = [320, 390, 900];
+// Email clients: Georgia is wider than the serif this browser draws, so two words must fit with room to spare.
+const WIDER_SERIF = 1.2;
+
+test('no title cuts a word or leaves one alone on a line where two fit', async ({
+  page,
+  openEmail,
+}) => {
+  for (const template of templates)
+    for (const sample of SAMPLES)
+      for (const width of TITLE_WIDTHS) {
+        await page.setViewportSize({width, height: 900});
+        await openEmail(template, sample);
+        const badly = await page.getByRole('heading', {level: 1}).evaluate((title, wider) => {
+          const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+          const words: {text: string; top: number; width: number; isCut: boolean}[] = [];
+          while (walker.nextNode())
+            for (const word of walker.currentNode.textContent!.matchAll(/[^\s\u00a0]+/g)) {
+              const range = document.createRange();
+              range.setStart(walker.currentNode, word.index);
+              range.setEnd(walker.currentNode, word.index + word[0].length);
+              const lines = new Set([...range.getClientRects()].map(({top}) => Math.round(top)));
+              const {top, width} = range.getBoundingClientRect();
+              words.push({text: word[0], top: Math.round(top), width, isCut: lines.size > 1});
+            }
+          const room = title.clientWidth;
+          const fits = (...pair: ((typeof words)[number] | undefined)[]) =>
+            pair.every((word) => word !== undefined) &&
+            pair.reduce((sum, word) => sum + word.width, 0) * wider < room;
+          return words
+            .filter((word, index) => {
+              if (word.isCut) return word.width < room;
+              const wordsAt = (top?: number) => words.filter((other) => other.top === top).length;
+              const before = words[index - 1];
+              return (
+                wordsAt(word.top) === 1 &&
+                (fits(word, words[index + 1]) || (wordsAt(before?.top) !== 2 && fits(before, word)))
+              );
+            })
+            .map(({text}) => text);
+        }, WIDER_SERIF);
+        expect(badly, `${template}, ${sample}, ${width}px`).toEqual([]);
       }
-      return lineTops.slice(-2);
-    });
-    expect(lines[0], template).toBe(lines[1]);
-  }
 });
 
 test('the sign-up code copies as six digits without a space', async ({page, openEmail}) => {
