@@ -32,12 +32,14 @@ const STATE_WORDS = {
 export type Known = Exclude<PeriodBar, {state: 'no-data'}>;
 export const isKnown = (bar: PeriodBar): bar is Known => bar.state !== 'no-data';
 
+export type LinkLabel = string | {of: (bar: Known) => string; room: readonly string[]};
+
 export type BarsLook = {
   series: readonly [BarSeries] | readonly [BarSeries, BarSeries];
   usual?: {label: string; cents: number | null};
   beside?: readonly BesideBars[];
   currency: string | null;
-  linkLabel?: string;
+  linkLabel?: LinkLabel;
   by: keyof typeof PERIODS;
 };
 

@@ -1,7 +1,7 @@
 import {type Browser, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
-import {CATALOGUE_SECTIONS, openCatalogue} from '../utils/catalogue';
+import {CATALOGUE_SECTIONS, openCatalogue, sectionsBy} from '../utils/catalogue';
 import {
   animationsSettled,
   atLargeText,
@@ -30,10 +30,6 @@ test.use({reducedMotion: 'reduce'});
 const WIDTHS = {phone: 390, wide: 1280} as const;
 const THEMES = ['light', 'dark'] as const;
 const SECTIONS_PER_SCAN = 8;
-const sectionsBy = (size: number) =>
-  Array.from({length: Math.ceil(CATALOGUE_SECTIONS.length / size)}, (_, at) =>
-    CATALOGUE_SECTIONS.slice(at * size, (at + 1) * size),
-  );
 const HALF = Math.ceil(CATALOGUE_SECTIONS.length / 2);
 
 type Width = keyof typeof WIDTHS;

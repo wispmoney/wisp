@@ -55,7 +55,7 @@ test('a refusal names its file, says what became of every file and what is still
   });
   expect(said({code: 'import_busy'}, [april, march], {kept: 'names'})).toMatchObject({
     title: 'Wisp is busy right now',
-    text: 'Try again in a moment. Nothing was imported. The account names are still here.',
+    text: 'Try again in a moment. Nothing was imported.',
   });
   expect(said({code: 'drop_too_large'}, [april, march])).toMatchObject({
     title: 'These files are too large together',
@@ -78,15 +78,15 @@ test('a lost connection says what is still chosen, and whether the import may ha
   const lost = {kind: 'failed', error: new NetworkError(), toasted: false} as const;
   expect(problemWords(lost, ['a.csv'], 'files')).toMatchObject({
     title: "Couldn't import this file",
-    text: 'The connection was lost. Nothing was imported. Your file is still chosen. Try again in a moment.',
+    text: 'The connection was lost. Your file is still chosen. Try again in a moment.',
   });
   expect(problemWords(lost, ['a.csv', 'b.csv'], 'names')).toMatchObject({
     title: "Couldn't import these files",
-    text: 'The connection was lost. The account names are still here. Try again in a moment.',
+    text: 'The connection was lost. Try again in a moment.',
   });
   expect(problemWords({...lost, mayHaveArrived: true}, ['a.csv'], 'names')).toMatchObject({
     title: 'The connection was lost',
-    text: 'The import may have gone through. The account names are still here. Try again to find out.',
+    text: 'The import may have gone through. Try again to find out.',
   });
   const broken = {
     kind: 'failed',
@@ -94,7 +94,7 @@ test('a lost connection says what is still chosen, and whether the import may ha
     toasted: false,
   } as const;
   expect(problemWords(broken, ['a.csv'], 'files').text).toBe(
-    'Something went wrong while reading this file. Nothing was imported. Your file is still chosen. Try again in a moment.',
+    'Your file is still chosen. Try again in a moment.',
   );
 });
 

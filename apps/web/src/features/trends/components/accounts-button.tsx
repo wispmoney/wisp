@@ -21,6 +21,7 @@ export function AccountsButton({
         label={chosen ? `Accounts, ${chosen.length} chosen` : 'Accounts, all'}
         icon={<Wallet />}
         aria-haspopup='dialog'
+        variant={chosen ? 'chosen' : 'bare'}
         onClick={(event) => {
           setOpener(event.currentTarget);
           setIsOpen(true);

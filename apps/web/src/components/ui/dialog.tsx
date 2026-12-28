@@ -6,6 +6,7 @@ import {keepOpenForNotices} from '@/components/core/notice';
 import {wasPressedOverLayer} from '@/components/core/page-marks';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
+import {guardsOpenedWith} from '@/utils/double-press';
 
 const Dialog = DialogPrimitive.Root;
 
@@ -57,7 +58,7 @@ const DialogContent = React.forwardRef<
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
-        ref={ref}
+        ref={guardsOpenedWith(ref)}
         onInteractOutside={keepOpenForLayers}
         onEscapeKeyDown={keepOpenForNotices}
         className={cn(

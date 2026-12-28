@@ -15,6 +15,11 @@ export const CATALOGUE_SECTIONS = readdirSync(SOURCES)
     ),
   );
 
+export const sectionsBy = (size: number) =>
+  Array.from({length: Math.ceil(CATALOGUE_SECTIONS.length / size)}, (_, at) =>
+    CATALOGUE_SECTIONS.slice(at * size, (at + 1) * size),
+  );
+
 export async function openCatalogue(page: Page, {sections, theme = 'light'}: Options = {}) {
   const only = sections ? `&section=${sections.join()}` : '';
   await page.goto(`/catalogue.html?theme=${theme}${only}`);

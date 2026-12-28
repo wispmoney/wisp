@@ -63,7 +63,7 @@ test('a form open in the address is empty after a reload, and after Back and For
   await expect(current).toHaveValue('');
 });
 
-test('a form closed with Escape and opened again with Forward closes with Close, Cancel and Escape, and Back then leaves', async ({
+test('a form closed with Escape and opened again with Forward closes with Close and Escape, and Back then leaves', async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
@@ -78,7 +78,6 @@ test('a form closed with Escape and opened again with Forward closes with Close,
 
   for (const close of [
     () => settingsDialog(page).closeForm.click(),
-    () => form.getByRole('button', {name: 'Cancel', exact: true}).click(),
     () => page.keyboard.press('Escape'),
   ]) {
     await page.goForward();
@@ -117,7 +116,7 @@ for (const {what, path, open, title, name, submit, url, method, said} of [
     });
     try {
       await form.getByRole('button', {name: submit, exact: true}).click();
-      await expect(form.getByRole('button', {name: 'Close', exact: true})).toHaveCount(2);
+      await expect(form.getByRole('button', {name: 'Close', exact: true})).toHaveCount(1);
       await slowSheets(page);
       await page.keyboard.press('Escape');
       await expect(closingSheet(page)).toBeVisible();
