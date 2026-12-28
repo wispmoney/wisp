@@ -6,13 +6,13 @@ Why Wisp looks and behaves as it does: rules, not numbers.
 - **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
 - **Expected measurements** (`test/catalogue`) compare both with what the browser draws, at phone and desktop width in both themes.
 
-A value or component named here but missing in code comes with the first change that needs it. Screens keep old components until rebuilt.
+Screens keep old components until rebuilt.
 
 ## The idea
 
 Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon: above login and sign-up, and where adding data opens.
 
-The phone comes first, not as a small desktop: held in one hand, often for ten seconds. Desktop shows list and details side by side.
+The phone comes first, not as a small desktop: held in one hand, often for ten seconds.
 
 ## Colour
 
@@ -52,7 +52,6 @@ Components use the named roles only. A missing role is added there first, for bo
 - **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, nearing the top, changing page or keyboard focus in it restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press. Distances: `src/components/shell/use-shrink-while-scrolling.ts`.
 - **The highlight slides** to the open page's tab, from where it is if pressed midway; from a page without a tab, at once.
 - **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction or merchant opens beside the list, which stays.
-- The profile button opens Settings.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
 ## Sheets, panels and menus
@@ -64,7 +63,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - **A step's buttons** stay in view and end right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title.
-- Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
+- Every short text is balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. The second press of a double click that opened a step does nothing. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
@@ -121,7 +120,6 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - Bars start at zero. A period still running is a pale, outlined bar or a line's hollow end.
 - A balance's axis holds zero only when near it.
 - Lines and round markers never stretch.
-- A chart that needs a sentence to explain it is wrong.
 - A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Rows are equally high, a first or last week without payments low, for the whole visit. Amounts share one notation, or all go. A pressed day narrows only the list.
 
 ## States
