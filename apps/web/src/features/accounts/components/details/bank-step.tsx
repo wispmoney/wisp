@@ -63,7 +63,7 @@ export function BankStep({
             mark: <BankMark name={bank} artwork={artwork(bank)} />,
           }))}
         maxLength={BANK_ACCOUNT_BANK_NAME_MAX_LENGTH}
-        empty={typed ? '' : 'Type the name of the bank.'}
+        empty={typed ? 'No bank with this name yet' : 'Type the name of the bank.'}
         value={banks.find(isAccounts) ?? null}
         saves={{
           item: picked,

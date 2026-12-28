@@ -96,7 +96,7 @@ export function Overview({
         }
       />
       {canReconnect && <Reconnect connection={connection} freshness={freshness} />}
-      {line.chart}
+      <div className='pb-4'>{line.chart}</div>
       <PropertyGroup>
         <PropertyRow label='Name' value={name} onClick={() => onEdit('name')} />
         {isImported && importOn && (
@@ -205,16 +205,15 @@ function Reconnect({
   );
 }
 
+const HIDE_FAILED = "Couldn't hide it. Try again.";
+const SHOW_FAILED = "Couldn't show it. Try again.";
+
 function HideSwitch({account, connection}: {account: BankAccount; connection: BankConnection}) {
-  const name = useAccountName()(account);
   const online = useIsOnline();
   const {updateBankAccount, isPending, variables} = useUpdateBankAccount({failsInPlace: true});
-  const failure = useFailureInPlace([
-    `Couldn't hide ${name}. Try again.`,
-    `Couldn't show ${name}. Try again.`,
-  ]);
+  const failure = useFailureInPlace([HIDE_FAILED, SHOW_FAILED]);
   const change = async (isHidden: boolean) => {
-    const report = failure.attempt(`Couldn't ${isHidden ? 'hide' : 'show'} ${name}. Try again.`);
+    const report = failure.attempt(isHidden ? HIDE_FAILED : SHOW_FAILED);
     try {
       await updateBankAccount({connectionId: connection.id, accountId: account.id, isHidden});
     } catch (error) {

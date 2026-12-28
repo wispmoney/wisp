@@ -249,6 +249,7 @@ async function worstCase(page: Page, bankData: BankData) {
   await mockApi<BankImportList>(page, `${API_URL}/bank-imports`, {imports, mapper: false});
   return {
     panels: [current, card, unnamed, shared],
+    removals: [current, unnamed],
     accounts: 9,
     imports: imports.length,
   };
@@ -339,6 +340,30 @@ async function expectPanelsWhole(page: Page, width: number, accountIds: string[]
     await expectPanelWhole(page, width, part);
     await atLargeText(page, () => expectPanelWhole(page, width, `${part} at 150% text`));
   }
+}
+
+async function expectRemovalWhole(page: Page, width: number, accountId: string) {
+  const accounts = accountsPage(page);
+  const {panel, removal} = accounts;
+  await page.goto(`/accounts?accountId=${accountId}`);
+  const remove = panel.getByRole('button', {name: /^(Remove|Delete) /});
+  const parts = removal.locator('h2, h3, p, dt, dd, label, button, input');
+  const whole = async (what: string) => {
+    await animationsSettled(removal);
+    await expectTextInside(removal.getByRole('heading').first());
+    const box = await boxOf(removal);
+    for (const part of await parts.all()) {
+      const {x, width: wide} = await boxOf(part);
+      const text = `${width}px ${what}: ${await part.textContent()}`;
+      expect(x, text).toBeGreaterThanOrEqual(box.x);
+      expect(x + wide, text).toBeLessThanOrEqual(box.x + box.width);
+      expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth), text).toBeLessThan(2);
+    }
+    await expectNoHorizontalOverflow(page);
+  };
+  await remove.click();
+  await whole('question');
+  await atLargeText(page, () => whole('question at 150% text'));
 }
 
 async function expectImportsWhole(page: Page, width: number, count: number) {
@@ -444,6 +469,7 @@ for (const {width, theme} of CASES) {
     await shoot(page, testInfo, `accounts-worst-case-${width}-${theme}.png`, width);
 
     await expectPanelsWhole(page, width, data.panels);
+    for (const id of data.removals) await expectRemovalWhole(page, width, id);
     await expectImportsWhole(page, width, data.imports);
     await shoot(page, testInfo, `import-worst-case-${width}-${theme}.png`, width);
   });

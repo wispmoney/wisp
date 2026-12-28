@@ -591,7 +591,7 @@ test('hides an account from its panel with the total dropping, lists it under Hi
   await expect(accounts.hideSwitch).not.toBeChecked();
   await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {method: 'PATCH', times: 1});
   await accounts.hideSwitch.click();
-  await expect(panel.getByRole('alert')).toHaveText("Couldn't hide Holiday savings. Try again.");
+  await expect(panel.getByRole('alert')).toHaveText("Couldn't hide it. Try again.");
   await expect(accounts.hideSwitch).not.toBeChecked();
   await expect(accounts.hideSwitch).toBeFocused();
   await accounts.hideSwitch.click();
