@@ -26,7 +26,7 @@ async function expectForgotten(page: Page, form: Locator, submit: string, secret
 
 for (const {path, url, title, submit, type = typePassword} of [
   {
-    path: 'profile?form=change-email',
+    path: 'login?form=change-email',
     url: '**/auth/change-email/request',
     title: 'Change email',
     submit: 'Send confirmation link',
@@ -36,7 +36,7 @@ for (const {path, url, title, submit, type = typePassword} of [
     },
   },
   {
-    path: 'security?form=change-password',
+    path: 'login?form=change-password',
     url: '**/auth/change-password',
     title: 'Change password',
     submit: 'Change password',
@@ -46,13 +46,13 @@ for (const {path, url, title, submit, type = typePassword} of [
     },
   },
   {
-    path: 'security?form=two-factor',
+    path: 'login?form=two-factor',
     url: '**/auth/two-factor/setup',
     title: 'Two-factor authentication',
     submit: 'Continue',
   },
   {
-    path: 'security?form=two-factor-off',
+    path: 'login?form=two-factor-off',
     url: '**/auth/two-factor/disable',
     title: 'Turn off two-factor authentication',
     submit: 'Turn off',

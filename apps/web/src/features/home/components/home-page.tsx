@@ -46,7 +46,7 @@ const route = getRouteApi('/');
 export function HomePage() {
   const now = useNow();
   const wide = useWide();
-  const profile = useOpenerLinks('title')('settings', {to: '/settings'});
+  const settings = useOpenerLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
   const start = useHomeStart();
   const firstHome = useFirstHome();
@@ -67,8 +67,8 @@ export function HomePage() {
           <AddDataButton className='ml-auto' />
           <SettingsButton
             data-opener-part='title'
-            data-report-opener={profile['data-report-opener']}
-            onClick={profile.onClick}
+            data-report-opener={settings['data-report-opener']}
+            onClick={settings.onClick}
             className='wide:hidden'
           />
         </>

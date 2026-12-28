@@ -365,7 +365,7 @@ test.describe('Settings: two-factor authentication', () => {
     },
     {
       title: 'Change email',
-      address: '/settings/preferences?form=change-email',
+      address: '/settings/login?form=change-email',
       submit: 'Send confirmation link',
       fill: (form: Locator) => form.getByLabel('New email', {exact: true}).fill('new@example.com'),
     },
