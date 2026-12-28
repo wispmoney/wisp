@@ -30,6 +30,7 @@ import {
   SteadyIdentity,
   SteadyIdentityBones,
 } from '@/components/core/identity';
+import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
 import {
   PropertyControl,
@@ -37,7 +38,7 @@ import {
   PropertyRow,
   SteadyPropertyRow,
 } from '@/components/core/property-row';
-import {Row, RowLink, RuledRowBones} from '@/components/core/row';
+import {Row, RowLink, RuledRowBones, RuledRowLine} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {Select} from '@/components/core/select';
 import {StateBlock} from '@/components/core/state-block';
@@ -636,6 +637,26 @@ function LinkRows() {
         />
         <div data-sample='row-ruled-loading'>
           <RuledRowBones />
+        </div>
+        <div data-sample='row-ruled-line'>
+          <RuledRowLine
+            title='Recurring payment'
+            detail={<WordBone words='Monthly · Next expected 18 Jul 2026' />}
+          />
+        </div>
+        <div data-sample='row-ruled-line-failed'>
+          <RuledRowLine
+            title='Recurring payment'
+            detail='Monthly · Next expected 18 Jul 2026'
+            over={
+              <FailedLoad
+                size='line'
+                isInRow
+                title="Couldn't load recurring details"
+                failure={{error: REFUSED, retry: waits}}
+              />
+            }
+          />
         </div>
       </Specimen>
       <div className='min-w-0 wide:col-span-2'>

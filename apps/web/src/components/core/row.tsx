@@ -491,6 +491,30 @@ export function RowShape({look = 'list', ...parts}: Drawing & {look?: 'list' | '
   return <div className={cn('**:text-transparent', className)}>{children}</div>;
 }
 
+export function RuledRowLine({
+  title,
+  detail,
+  over,
+}: {
+  title: ReactNode;
+  detail: ReactNode;
+  over?: ReactNode;
+}) {
+  const icon = <ChevronRight className='invisible' />;
+  const {className, children} = drawFree({look: 'ruled', title, detail, icon});
+  if (!over) return <div className={className}>{children}</div>;
+  return (
+    <div
+      className={cn('grid grid-cols-1 items-center *:col-start-1 *:row-start-1', FREE_LOOKS.ruled)}
+    >
+      <span aria-hidden className={cn('invisible flex items-center', FREE_GAPS.ruled)}>
+        {children}
+      </span>
+      {over}
+    </div>
+  );
+}
+
 export function RuledRowBones() {
   return (
     <div className={cn(FREE, FREE_LOOKS.ruled, FREE_GAPS.ruled)}>
