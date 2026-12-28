@@ -1,7 +1,18 @@
 import type {Page} from '@playwright/test';
-import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
+import type {
+  BankTransactionLeftOutOfTotalsUpdate,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 
-import {API_URL, expect, test, transactionDetails, transactionRow} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  test,
+  transactionDetails,
+  transactionRow,
+} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, atLargeText, atUsualText, boxOf, layoutShifts} from '../../utils/layout';
 
@@ -148,7 +159,7 @@ test('a transaction without a recurring payment keeps no room for one, whether t
   await expect(details.root.getByText(/recurring/i)).toHaveCount(0);
 });
 
-test('a recurring payment left out of the totals loses its row, and put back it has the row again before the answer arrives', async ({
+test('a recurring payment left out of the totals loses its row, and put back on another device it has the row again before the answer arrives', async ({
   page,
   bankData,
 }) => {
@@ -158,6 +169,7 @@ test('a recurring payment left out of the totals loses its row, and put back it 
   await transactionRow(page, BILL).open.click();
   await expect(details.series).toHaveText(RHYTHM);
   const counted = await places(page);
+  const saved = page.waitForResponse('**/bank-transactions/*/left-out-of-totals');
   const emptied = page.waitForResponse(RECURRING);
   await details.inTotals.click();
   await details.totalsChoice('Left out').click();
@@ -165,22 +177,21 @@ test('a recurring payment left out of the totals loses its row, and put back it 
   await emptied;
   await expect(details.root.getByText('Recurring payment')).toHaveCount(0);
 
-  await details.inTotals.click();
-  const releaseSave = await holdRequests(page, '**/bank-transactions/*/left-out-of-totals', {
-    serverFirst: true,
+  const putBack = await page.request.patch((await saved).url(), {
+    data: {leftOutOfTotals: false} satisfies BankTransactionLeftOutOfTotalsUpdate,
+    headers: APP_ORIGIN_HEADERS,
   });
+  expect(putBack.status()).toBe(200);
+  await readRecurring(page);
   const release = await holdRequests(page, RECURRING);
   try {
-    await details.totalsChoice('Spending').click();
-    await expect.poll(() => releaseSave.held.length).toBe(1);
-    await readRecurring(page);
-    releaseSave();
+    await page.clock.setFixedTime(new Date(NOW.getTime() + 60_000));
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
     await expect(details.inTotals).toHaveText('In totalsSpending');
     await expect.poll(() => release.held.length).toBeGreaterThan(0);
     await expect(details.root.getByText('Recurring payment')).toBeVisible();
     expect(layoutShifts(counted, await places(page))).toEqual([]);
   } finally {
-    releaseSave();
     release();
   }
   await expect(details.series).toHaveText(RHYTHM);
