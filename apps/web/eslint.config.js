@@ -25,6 +25,7 @@ export const PART_IMPORTS = {
   merchants: ['reporting-currency'],
   'add-data': ['file-import'],
   notifications: ['file-import', 'install'],
+  'quick-search': ['transactions', 'merchants', 'add-data'],
 };
 
 const NO_ACTIVE_ELEMENT = {

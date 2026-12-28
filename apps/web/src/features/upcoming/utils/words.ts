@@ -4,7 +4,7 @@ import {differenceInCalendarDays, format} from 'date-fns';
 import type {FittingTexts} from '@/components/core/fitting-text';
 import {formatEstimate, signed} from '@/features/banking/utils/recurring-format';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
+import {countLabel} from '@/utils/count-label';
 import {formatMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
