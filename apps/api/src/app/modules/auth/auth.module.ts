@@ -19,6 +19,7 @@ import {TwoFactorController} from './api/two-factor.controller';
 import {AuthGuard} from './guards/auth.guard';
 import {AuthService} from './services/auth.service';
 import {EmailVerifierService} from './services/email-verifier.service';
+import {LogInTriesService} from './services/log-in-tries.service';
 import {PasswordResetService} from './services/password-reset.service';
 import {SessionSerializer} from './services/session.serializer';
 import {SignUpDay} from './sign-up/sign-up-day.entity';
@@ -45,6 +46,7 @@ import {LocalStrategy} from './strategies/local.strategy';
 		SessionSerializer,
 		LocalStrategy,
 		SignUpLimitsService,
+		LogInTriesService,
 		SlidingWindowLimiter,
 		{provide: APP_GUARD, useClass: AuthGuard},
 	],

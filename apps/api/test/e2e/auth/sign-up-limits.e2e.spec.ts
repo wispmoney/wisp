@@ -7,7 +7,12 @@ import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {OperatorSettings} from '@core/operator-settings/operator-settings.entity';
-import {DEFAULT_WINDOW, SIGN_UP_DAY_WINDOW, SIGN_UP_HOUR_WINDOW} from '@core/rate-limit/rate-limit.module';
+import {
+	DEFAULT_WINDOW,
+	SIGN_UP_DAY_WINDOW,
+	SIGN_UP_HOUR_WINDOW,
+	SIGN_UP_RECIPIENT_WINDOW,
+} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
@@ -21,8 +26,9 @@ import {
 	webOrigin,
 	withRequestLimitsE2e,
 } from '../../setup/e2e.setup';
-import {clearSignUpCounts, createAccountCredentials, uniquePassword} from '../../utils/auth-utils';
+import {clearSignUpCounts, createAccountCredentials, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 
 enableOperatorAlertsE2e();
 
@@ -72,9 +78,35 @@ describe('Sign-up limits', () => {
 		for (let index = 0; index < count; index++) await signUp().expect(204);
 	}
 
-	it('refuses a sixth sign-up from one address within an hour and a twenty-first within a day, counting the address only under a keyed hash', () =>
-		withRequestLimitsE2e(async () => {
+	async function signUpTimesEachMinute(count: number) {
+		for (let sent = 0; sent < count; sent += 5) {
+			await endRequestWindowsE2e(DEFAULT_WINDOW);
 			await signUpTimes(5);
+		}
+	}
+
+	it('refuses a sixth sign-up with one email address within 24 hours, alike with and without an account', () =>
+		withRequestLimitsE2e(async () => {
+			const {credentials: owner} = await createOwner();
+			await clearSignUpCounts();
+			const refusals = [];
+			for (const email of [uniqueEmail(), owner.email]) {
+				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW, SIGN_UP_RECIPIENT_WINDOW);
+				for (let sent = 0; sent < 5; sent++) await signUp({email, password: uniquePassword()}).expect(204);
+				await endRequestWindowsE2e(DEFAULT_WINDOW);
+				const {body} = await signUp({email: email.toUpperCase(), password: uniquePassword()}).expect(429);
+				refusals.push(body.message);
+			}
+			expect(refusals).toEqual(Array(2).fill('Too many requests. Try again in about 24 hours.'));
+
+			clockOffsetMs = 24 * HOUR_MS + 1000;
+			await endRequestWindowsE2e(DEFAULT_WINDOW);
+			await signUp({email: owner.email, password: uniquePassword()}).expect(204);
+		}));
+
+	it('refuses an eleventh sign-up from one address within an hour and a fifty-first within a day, counting the address only under a keyed hash', () =>
+		withRequestLimitsE2e(async () => {
+			await signUpTimesEachMinute(10);
 
 			const credentials = createAccountCredentials();
 			const hourly = await signUp(credentials).expect(429);
@@ -93,9 +125,9 @@ describe('Sign-up limits', () => {
 				expect(keys.filter((key) => key.includes(plainForm))).toEqual([]);
 			}
 
-			for (let hour = 1; hour <= 3; hour++) {
+			for (let hour = 1; hour <= 4; hour++) {
 				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
-				await signUpTimes(5);
+				await signUpTimesEachMinute(10);
 			}
 
 			await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);

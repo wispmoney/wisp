@@ -31,7 +31,7 @@ return 0
 export class SlidingWindowLimiter {
 	constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
-	async takeOrGetWait(key: string, windows: SlidingWindow[]): Promise<number> {
+	async takeOrGetWait(key: string, windows: SlidingWindow[], entry: string = randomUUID()): Promise<number> {
 		const now = Date.now();
 		const longest = Math.max(...windows.map((window) => window.windowMs));
 		return Number(
@@ -40,10 +40,18 @@ export class SlidingWindowLimiter {
 				1,
 				key,
 				now,
-				`${now}-${randomUUID()}`,
+				entry,
 				longest,
 				...windows.flatMap((window) => [window.limit, window.windowMs]),
 			),
 		);
+	}
+
+	async giveBack(key: string, entry: string): Promise<void> {
+		await this.redis.zrem(key, entry);
+	}
+
+	async clear(key: string): Promise<void> {
+		await this.redis.del(key);
 	}
 }

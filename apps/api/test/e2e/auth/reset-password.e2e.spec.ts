@@ -1,14 +1,15 @@
-import {AUTH_ERROR_MESSAGES, type PasswordResetVerifyRequest} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, type PasswordResetVerifyRequest, TOO_MANY_REQUESTS_CODE} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 
-import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {endRequestWindowsE2e, getApp, loginAgent, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {UUID_VALIDATION_REGEX} from '../../types/regex.constants';
 import {
 	createAccountCredentials,
@@ -65,6 +66,10 @@ describe('AuthController - Reset Password', () => {
 	}
 
 	describe('POST /auth/reset-password/request', () => {
+		afterEach(() => {
+			jest.restoreAllMocks();
+		});
+
 		it('should send a password reset email for an existing account', async () => {
 			const {email} = (await createOwner()).credentials;
 			await requestReset(email).expect(204);
@@ -96,6 +101,44 @@ describe('AuthController - Reset Password', () => {
 				).toBeDefined();
 			expect(await EmailUtils.findEmailByRecipient(stranger, MAILPIT_API_URL)).toBeUndefined();
 		});
+
+		it('sends one address a link at most once a minute and five times in 24 hours, alike with and without an account, and a refused request leaves the last link working', () =>
+			withRequestLimitsE2e(async () => {
+				let clockOffsetMs = 0;
+				const realNow = Date.now.bind(Date);
+				jest.spyOn(Date, 'now').mockImplementation(() => realNow() + clockOffsetMs);
+				const {email} = (await createOwner()).credentials;
+				const stranger = uniqueEmail();
+				const refusals = [];
+				let token = '';
+
+				for (let sent = 0; sent < 5; sent++) {
+					clockOffsetMs = sent * 60_000;
+					await endRequestWindowsE2e(DEFAULT_WINDOW);
+					await requestReset(stranger).expect(204);
+					token = await requestLink(email);
+					refusals.push((await requestReset(email.toUpperCase()).expect(429)).body);
+					refusals.push((await requestReset(stranger).expect(429)).body);
+				}
+				for (const refusal of refusals.slice(0, -2))
+					expect(refusal).toMatchObject({
+						code: TOO_MANY_REQUESTS_CODE,
+						message: 'Too many requests. Try again in about 1 minute.',
+					});
+
+				clockOffsetMs = 5 * 60_000;
+				await endRequestWindowsE2e(DEFAULT_WINDOW);
+				for (const address of [email, stranger])
+					expect((await requestReset(address).expect(429)).body.message).toBe(
+						'Too many requests. Try again in about 24 hours.',
+					);
+				await verifyReset({token, newPassword: uniquePassword()}).expect(204);
+
+				clockOffsetMs = 24 * 60 * 60_000 + 1000;
+				await endRequestWindowsE2e(DEFAULT_WINDOW);
+				await requestReset(email).expect(204);
+				await requestReset(stranger).expect(204);
+			}));
 
 		it.each([
 			['email format is invalid', {email: 'not-a-valid-email'}, /email: Must be an email address/],

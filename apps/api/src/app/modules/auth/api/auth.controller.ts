@@ -29,8 +29,13 @@ import {ConfigurationService} from '@core/config/config.service';
 import {
 	CODE_RESEND_DAY_WINDOW,
 	CODE_RESEND_MINUTE_WINDOW,
+	EMAIL_CHANGE_ACCOUNT_WINDOW,
+	EMAIL_CHANGE_RECIPIENT_WINDOW,
+	RESET_RECIPIENT_DAY_WINDOW,
+	RESET_RECIPIENT_MINUTE_WINDOW,
 	SIGN_UP_DAY_WINDOW,
 	SIGN_UP_HOUR_WINDOW,
+	SIGN_UP_RECIPIENT_WINDOW,
 } from '@core/rate-limit/rate-limit.module';
 import {SessionService} from '@core/session/session.service';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
@@ -59,7 +64,12 @@ export class AuthController {
 	@Public()
 	@Post('signup')
 	@HttpCode(204)
-	@Throttle({default: {limit: 6, ttl: minutes(1)}, [SIGN_UP_HOUR_WINDOW]: {}, [SIGN_UP_DAY_WINDOW]: {}})
+	@Throttle({
+		default: {limit: 6, ttl: minutes(1)},
+		[SIGN_UP_HOUR_WINDOW]: {},
+		[SIGN_UP_DAY_WINDOW]: {},
+		[SIGN_UP_RECIPIENT_WINDOW]: {getTracker: bodyEmail()},
+	})
 	async signUp(@Body(new ZodValidationPipe(signUpRequestSchema)) dto: SignUpRequest): Promise<void> {
 		await this.authService.signUp(dto);
 	}
@@ -68,7 +78,7 @@ export class AuthController {
 	@Post('login')
 	@HttpCode(200)
 	@UseGuards(LocalLogInGuard)
-	@Throttle({default: {limit: 6, ttl: minutes(1)}})
+	@Throttle({default: {limit: 20, ttl: minutes(1)}})
 	logIn(@CurrentAccount() account: Account): AccountResponse {
 		return toAccountResponse(account);
 	}
@@ -76,7 +86,6 @@ export class AuthController {
 	@Post('logout')
 	@HttpCode(204)
 	@SkipEmailVerification()
-	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async logOut(@Req() request: Request, @Res({passthrough: true}) res: Response): Promise<void> {
 		res.clearCookie(this.configurationService.get('SESSION_COOKIE_NAME'), {
 			path: this.configurationService.get('SESSION_COOKIE_PATH'),
@@ -89,8 +98,8 @@ export class AuthController {
 	@HttpCode(204)
 	@Throttle({
 		default: {limit: 6, ttl: minutes(1)},
-		[CODE_RESEND_MINUTE_WINDOW]: {getTracker: bodyEmail},
-		[CODE_RESEND_DAY_WINDOW]: {getTracker: bodyEmail},
+		[CODE_RESEND_MINUTE_WINDOW]: {getTracker: bodyEmail()},
+		[CODE_RESEND_DAY_WINDOW]: {getTracker: bodyEmail()},
 	})
 	async resendWelcomeEmail(
 		@Body(new ZodValidationPipe(signUpResendRequestSchema)) dto: SignUpResendRequest,
@@ -111,7 +120,11 @@ export class AuthController {
 
 	@Post('change-email/request')
 	@HttpCode(204)
-	@Throttle({default: {limit: 6, ttl: minutes(1)}})
+	@Throttle({
+		default: {limit: 6, ttl: minutes(1)},
+		[EMAIL_CHANGE_ACCOUNT_WINDOW]: {},
+		[EMAIL_CHANGE_RECIPIENT_WINDOW]: {getTracker: bodyEmail('newEmail')},
+	})
 	async requestEmailChange(
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(emailChangeRequestSchema)) dto: EmailChangeRequest,
@@ -162,7 +175,11 @@ export class AuthController {
 	@Public()
 	@Post('reset-password/request')
 	@HttpCode(204)
-	@Throttle({default: {limit: 6, ttl: minutes(1)}})
+	@Throttle({
+		default: {limit: 6, ttl: minutes(1)},
+		[RESET_RECIPIENT_MINUTE_WINDOW]: {getTracker: bodyEmail()},
+		[RESET_RECIPIENT_DAY_WINDOW]: {getTracker: bodyEmail()},
+	})
 	async requestPasswordReset(
 		@Body(new ZodValidationPipe(passwordResetRequestSchema)) dto: PasswordResetRequest,
 	): Promise<void> {

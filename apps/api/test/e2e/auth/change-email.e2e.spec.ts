@@ -1,4 +1,4 @@
-import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, TOO_MANY_REQUESTS_CODE} from '@wisp/contracts';
 import type {PendingEmailChange} from '@wisp/contracts';
 import ms from 'ms';
 import {randomUUID} from 'node:crypto';
@@ -8,6 +8,7 @@ import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
+import {DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {Account} from '@modules/account/account.entity';
 import {emailChangeKey} from '@modules/account/auth-secret-keys';
 import {EMAIL_CHANGED_SUBJECT} from '@modules/account/security-email.service';
@@ -16,7 +17,7 @@ import {
 	EMAIL_CHANGE_VERIFICATION_SUBJECT,
 } from '@modules/auth/services/email-verifier.service';
 
-import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {endRequestWindowsE2e, getApp, loginAgent, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {UUID_REGEX} from '../../types/regex.constants';
 import {expectValidationMessage, stopListening, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, FIREFOX_ON_LINUX, MAILPIT_API_URL, SECURITY_EMAIL_TIME_ZONE} from '../../utils/email-utils';
@@ -140,6 +141,33 @@ describe('AuthController - Change email', () => {
 				EmailUtils.getEmailChangeAttemptBody(existingEmail, webUrl),
 			);
 		});
+
+		it('takes five requests an hour from one account and five in 24 hours for one address, whoever asks and whether it is taken', () =>
+			withRequestLimitsE2e(async () => {
+				let clockOffsetMs = 0;
+				const realNow = Date.now.bind(Date);
+				jest.spyOn(Date, 'now').mockImplementation(() => realNow() + clockOffsetMs);
+				const owners = [await createOwner(), await createOwner()];
+				const free = uniqueEmail();
+				const taken = (await createOwner()).credentials.email;
+				const ask = (index: number, newEmail: string) => requestChange(owners[index], {newEmail});
+
+				for (let sent = 0; sent < 3; sent++) await ask(0, free).expect(204);
+				for (let sent = 0; sent < 2; sent++) await ask(0, taken).expect(204);
+				expect((await ask(0, uniqueEmail()).expect(429)).body).toMatchObject({
+					code: TOO_MANY_REQUESTS_CODE,
+					message: 'Too many requests. Try again in about 1 hour.',
+				});
+				await ask(1, uniqueEmail()).expect(204);
+
+				clockOffsetMs = 60 * 60_000 + 1000;
+				await endRequestWindowsE2e(DEFAULT_WINDOW);
+				for (let sent = 0; sent < 2; sent++) await ask(0, free.toUpperCase()).expect(204);
+				for (let sent = 0; sent < 3; sent++) await ask(1, taken).expect(204);
+				const refusals = [await ask(1, free).expect(429), await ask(0, taken).expect(429)];
+				for (const {body} of refusals)
+					expect(body.message).toBe('Too many requests. Try again in about 23 hours.');
+			}));
 
 		it('should refuse a wrong password with 401 before sending email', async () => {
 			const owner = await createOwner();

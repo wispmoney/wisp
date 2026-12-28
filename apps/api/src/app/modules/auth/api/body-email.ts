@@ -1,4 +1,8 @@
-export function bodyEmail(request: {body?: {email?: unknown}}): string {
-	const email = request.body?.email;
-	return typeof email === 'string' ? email.trim().toLowerCase() : String(email);
-}
+type EmailField = 'email' | 'newEmail';
+
+export const bodyEmail =
+	(field: EmailField = 'email') =>
+	({body}: {body?: Partial<Record<EmailField, unknown>>}): string => {
+		const email = body?.[field];
+		return typeof email === 'string' ? email.trim().toLowerCase() : String(email);
+	};

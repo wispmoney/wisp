@@ -10,6 +10,7 @@ import {Account} from '@modules/account/account.entity';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {AuthService} from '../services/auth.service';
+import {LogInTriesService} from '../services/log-in-tries.service';
 
 @Injectable()
 export class LocalLogInGuard extends AuthGuard('local') implements CanActivate {
@@ -17,6 +18,7 @@ export class LocalLogInGuard extends AuthGuard('local') implements CanActivate {
 		private readonly authService: AuthService,
 		private readonly sessionService: SessionService,
 		private readonly twoFactorService: TwoFactorService,
+		private readonly logInTries: LogInTriesService,
 	) {
 		super();
 	}
@@ -25,14 +27,17 @@ export class LocalLogInGuard extends AuthGuard('local') implements CanActivate {
 		const request = context.switchToHttp().getRequest<Request>();
 		const credentials = logInRequestSchema.safeParse(request.body ?? {});
 		const email = credentials.success ? credentials.data.email : undefined;
-		const {account, generation} = await this.authService.checkCredentials(
-			email,
-			async () => {
-				await super.canActivate(context);
-				return request.user as Account;
-			},
-			authError(401, 'invalid_credentials'),
-		);
+		const checkCredentials = () =>
+			this.authService.checkCredentials(
+				email,
+				async () => {
+					await super.canActivate(context);
+					return request.user as Account;
+				},
+				authError(401, 'invalid_credentials'),
+			);
+		const {account, generation} =
+			email === undefined ? await checkCredentials() : await this.logInTries.spendOneOn(email, checkCredentials);
 
 		await super.logIn(request);
 		if (this.twoFactorService.isEnabled(account)) {

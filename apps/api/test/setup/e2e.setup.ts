@@ -107,7 +107,9 @@ export async function withRequestLimitsE2e(run: () => Promise<void>): Promise<vo
 
 export async function endRequestWindowsE2e(...windows: string[]): Promise<void> {
 	const redis = app.get(REDIS);
-	const patterns = windows.length ? windows.map((window) => `{*:${window}}:*`) : ['{*}:hits', '{*}:blocked'];
+	const patterns = windows.length
+		? windows.map((window) => `{*:${window}}:*`)
+		: ['{*}:hits', '{*}:blocked', '{*}:taken'];
 	const keys = (await Promise.all(patterns.map((pattern) => redis.keys(pattern)))).flat();
 	if (keys.length > 0) await redis.del(...keys);
 }

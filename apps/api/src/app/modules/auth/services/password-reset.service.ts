@@ -20,6 +20,8 @@ import {
 } from '@modules/account/auth-secret-keys';
 import {SecurityEmailService} from '@modules/account/security-email.service';
 
+import {LogInTriesService} from './log-in-tries.service';
+
 const resetError = (code: PasswordResetErrorCode) => authError(400, code);
 
 @Injectable()
@@ -35,6 +37,7 @@ export class PasswordResetService {
 		@Inject(REDIS) private readonly redisClient: Redis,
 		private readonly sessionService: SessionService,
 		private readonly securityEmailService: SecurityEmailService,
+		private readonly logInTries: LogInTriesService,
 	) {
 		this.REDIS_KEY = this.configService.get('PASSWORD_RESET_REDIS_KEY');
 		this.WEB_BASE_URL = this.configService.get('WEB_BASE_URL');
@@ -75,6 +78,7 @@ export class PasswordResetService {
 			throw resetError('invalid_token');
 		}
 		await this.accountService.updateFields(accountId, {password: hash, passwordChangedAt: new Date()});
+		await this.logInTries.clear(account.email);
 		await this.revokeForAccount(accountId);
 		await this.sessionService.revokeAllCredentials(accountId, null);
 		await this.securityEmailService.passwordChanged(account, userAgent);
