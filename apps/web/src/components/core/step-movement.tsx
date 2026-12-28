@@ -83,14 +83,13 @@ export function StepMovement({
   }, [step, way]);
   const lastPress = useRef<{step: string; x: number; y: number} | null>(null);
   const ignoreSecondOfDouble = useEffectEvent((event: MouseEvent) => {
-    const {type, detail, clientX: x, clientY: y, target} = event;
+    const {type, detail, clientX: x, clientY: y} = event;
     const last = lastPress.current;
     const openedStep = last !== null && last.step !== step;
-    if (detail === 2 && openedStep && Math.hypot(x - last.x, y - last.y) < SAME_SPOT) {
+    if (detail >= 2 && openedStep && Math.hypot(x - last.x, y - last.y) < SAME_SPOT) {
       event.preventDefault();
       event.stopImmediatePropagation();
-    } else if (type === 'click')
-      lastPress.current = box.current?.contains(target as Node) ? {step, x, y} : null;
+    } else if (type === 'click') lastPress.current = {step, x, y};
   });
   useEffect(() => {
     const press = (event: MouseEvent) => ignoreSecondOfDouble(event);
