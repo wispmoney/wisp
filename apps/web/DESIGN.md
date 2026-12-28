@@ -116,11 +116,11 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
 - Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
-- Bars start at zero, in their category's colour. Beside money received spending keeps its own, because a green category would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
+- Bars start at zero, in their category's colour. Beside money received spending keeps its own, as green would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
 - Lines and markers never stretch.
 - A chart that needs a sentence to explain it is wrong.
-- A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Rows are equally high, a first or last week without payments low, for the whole visit. Amounts share one notation, or all go. A pressed day narrows only the list.
+- A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Rows are equally high, a first or last week without payments low, all visit. Amounts share one notation, or all go. A pressed day narrows only the list.
 
 ## States
 
