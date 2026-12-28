@@ -10,6 +10,7 @@ const askSchema = z.object({
 });
 const answerSchema = z.object({
   tab: z.uuid(),
+  code: z.string().regex(VERIFICATION_CODE),
   says: z.enum(['confirming', 'refused', 'confirmed']),
 });
 

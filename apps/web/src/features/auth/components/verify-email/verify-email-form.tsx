@@ -19,15 +19,15 @@ type VerifyEmailFormProps = {
   linkCode?: string;
   confirmation: Pick<
     ReturnType<typeof useVerifyEmail>,
-    'verifyEmail' | 'isPending' | 'rememberedPassword'
+    'verifyEmail' | 'isPending' | 'knowsPassword'
   >;
 };
 
 export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailFormProps) {
-  const {verifyEmail, isPending, rememberedPassword} = confirmation;
-  const asksPassword = rememberedPassword === undefined;
+  const {verifyEmail, isPending, knowsPassword} = confirmation;
+  const asksPassword = !knowsPassword;
   const [code, setCode] = useState(linkCode ?? '');
-  const [password, setPassword] = useState(rememberedPassword ?? '');
+  const [password, setPassword] = useState('');
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
   const [isRefused, setRefused] = useState(false);
   const messageId = useId();
@@ -40,7 +40,7 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
   const confirm = ({quiet = false} = {}) => {
     clearProblems();
     verifyEmail(
-      {email, code, password, quiet},
+      {email, code, typedPassword: password, quiet},
       {
         onError: (error) => {
           if (errorCode(error, ['verification_code_invalid'])) {
@@ -74,7 +74,7 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
           type='submit'
           busy={isPending}
           busyLabel='Verifying…'
-          disabled={!VERIFICATION_CODE.test(code) || !password}
+          disabled={!VERIFICATION_CODE.test(code) || (asksPassword && !password)}
           data-testid='verify-button'
         >
           Verify email

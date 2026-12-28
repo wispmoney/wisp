@@ -10,7 +10,7 @@ import {type HttpError, api} from '@/utils/api';
 
 import {normalizeEmail} from '../utils/normalize-email';
 import {type SignUpAnswer, hearSignUpTabs, tellSignUpTabs} from '../utils/sign-up-tabs';
-import {confirmSignUp, learnLogin, signUpPasswordFor} from './open-sign-up';
+import {confirmSignUp, learnLogin, signUpPasswordFor, useIsSignUpOpen} from './open-sign-up';
 
 const ASK_AGAIN_MS = 1000;
 const ANSWER_WAIT_MS = {answer: 1000, result: 10_000};
@@ -31,7 +31,17 @@ export const useContinueVerified = () => {
   }, [navigate, queryClient, router]);
 };
 
-type VerifyEmailVariables = EmailVerifyRequest & {quiet?: boolean};
+type VerifyEmailVariables = Omit<EmailVerifyRequest, 'password'> & {
+  typedPassword: string;
+  quiet?: boolean;
+};
+
+async function readLogin() {
+  const account = await api
+    .get<Account>('/accounts/me', {expectUnauthorized: true, quiet: true})
+    .catch(() => null);
+  return account?.isEmailVerified ? account : null;
+}
 
 type SignUpConfirmation = {email?: string; linkCode?: string; asksOtherTab: boolean};
 
@@ -46,10 +56,13 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
   const [wasRefused, setRefused] = useState(false);
   const [isContinuing, setContinuing] = useState(false);
   const [otherTabGoesOn, setOtherTabGoesOn] = useState(false);
-  const rememberedPassword = signUpPasswordFor(email);
+  const knowsPassword = useIsSignUpOpen(email);
 
   const {mutate: verifyEmail, isPending} = useMutation<Account, HttpError, VerifyEmailVariables>({
-    mutationFn: ({quiet, ...request}) => confirmSignUp(request, {tab: thisTab, quiet}),
+    mutationFn: ({typedPassword, quiet, ...request}) => {
+      const password = signUpPasswordFor(request.email) ?? typedPassword;
+      return confirmSignUp({...request, password}, {tab: thisTab, quiet});
+    },
     onSuccess: async (account) => {
       signIn(account);
       await continueVerified();
@@ -59,10 +72,8 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
 
   const goOnHere = async () => {
     setContinuing(true);
-    const account = await api
-      .get<Account>('/accounts/me', {expectUnauthorized: true, quiet: true})
-      .catch(() => null);
-    if (account?.isEmailVerified) {
+    const account = await readLogin();
+    if (account) {
       signIn(account);
       await continueVerified();
     } else {
@@ -71,11 +82,17 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
     }
   };
 
-  const onAnswer = useEffectEvent(({tab, says}: SignUpAnswer) => {
-    if (says === 'confirmed' && tab !== thisTab) {
-      setOtherTabGoesOn(true);
-      return void learnLogin();
+  const stayBehind = async (code: string) => {
+    if (linkCode && linkCode !== code) {
+      const account = await readLogin();
+      if (!account || normalizeEmail(account.email) !== normalizeEmail(email)) return;
     }
+    setOtherTabGoesOn(true);
+    void learnLogin();
+  };
+
+  const onAnswer = useEffectEvent(({tab, code, says}: SignUpAnswer) => {
+    if (says === 'confirmed' && tab !== thisTab) return void stayBehind(code);
     if (tab !== thisTab || isGoingOn) return;
     if (says === 'confirmed') void goOnHere();
     else if (says === 'confirming') setWaitsFor((current) => current && 'result');
@@ -88,7 +105,7 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
     if (email) return hearSignUpTabs(email, {onAnswer: (answer) => onAnswer(answer)});
   }, [email]);
 
-  const asks = rememberedPassword === undefined && !wasRefused && !isGoingOn && !otherTabGoesOn;
+  const asks = !knowsPassword && !wasRefused && !isGoingOn && !otherTabGoesOn;
   useEffect(() => {
     if (!email || !linkCode || !asks) return;
     const ask = () =>
@@ -112,7 +129,7 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
   return {
     verifyEmail,
     isPending,
-    rememberedPassword,
+    knowsPassword,
     isAskingOtherTab: waitsFor !== null || isContinuing,
     isLeftBehind: !isGoingOn && (otherTabGoesOn || (foundConfirmed && !waitsFor)),
     canBeConfirmedElsewhere: !openedSignedOut && !isGoingOn && !otherTabGoesOn,

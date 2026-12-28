@@ -1,7 +1,8 @@
 import type {Account, EmailVerifyRequest} from '@wisp/contracts';
+import {useSyncExternalStore} from 'react';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {queryClient} from '@/query-client';
+import {endExpiredSession, queryClient} from '@/query-client';
 import {HttpError, announceAccountChange, api} from '@/utils/api';
 import {onSessionEnd} from '@/utils/session-end';
 
@@ -25,14 +26,28 @@ type OpenSignUp = {
 };
 
 let open: OpenSignUp | null = null;
+const followers = new Set<() => void>();
+
+function follow(onChange: () => void) {
+  followers.add(onChange);
+  return () => void followers.delete(onChange);
+}
+
+function setOpen(signUp: OpenSignUp | null) {
+  open = signUp;
+  for (const onChange of followers) onChange();
+}
 
 const openFor = (email: string) => (open?.email === normalizeEmail(email) ? open : null);
 
 export const signUpPasswordFor = (email: string) => openFor(email)?.password;
 
+export const useIsSignUpOpen = (email: string) =>
+  useSyncExternalStore(follow, () => openFor(email) !== null);
+
 function closeSignUp() {
   open?.close();
-  open = null;
+  setOpen(null);
 }
 
 onSessionEnd(closeSignUp);
@@ -44,9 +59,9 @@ export function rememberSignUpPassword(address: string, password: string) {
   const signUp: OpenSignUp = {email, password, isConfirming: false, isNewest, close: () => {}};
   const leave = hearSignUpTabs(email, {
     onAsk: (ask) => answer(signUp, ask),
-    onAnswer: ({says}) => {
+    onAnswer: ({tab, code, says}) => {
       if (says !== 'confirmed' || signUp.confirmed) return;
-      closeSignUp();
+      endWith(signUp, {tab, code});
       void learnLogin();
     },
   });
@@ -55,46 +70,53 @@ export function rememberSignUpPassword(address: string, password: string) {
     leave();
     release();
   };
-  open = signUp;
+  setOpen(signUp);
 }
 
 export const learnLogin = () =>
   queryClient.refetchQueries({queryKey: CURRENT_ACCOUNT_KEY}, {cancelRefetch: false});
 
+function endWith(signUp: OpenSignUp, confirmed: OpenSignUp['confirmed']) {
+  signUp.confirmed = confirmed;
+  signUp.password = undefined;
+}
+
 function answer(signUp: OpenSignUp, {tab, code, askedAt}: SignUpAsk) {
   const {email, password, confirmed} = signUp;
   if (!signUp.isNewest()) return;
   if (confirmed?.code === code)
-    return void tellSignUpTabs(email, {tab: confirmed.tab, says: 'confirmed'});
+    return void tellSignUpTabs(email, {tab: confirmed.tab, code, says: 'confirmed'});
   if (password === undefined || Date.now() - askedAt > ASK_LASTS_MS) return;
-  void tellSignUpTabs(email, {tab, says: 'confirming'});
+  void tellSignUpTabs(email, {tab, code, says: 'confirming'});
   if (!signUp.isConfirming) void confirmForTab(signUp, code, tab);
 }
 
 async function confirmForTab(signUp: OpenSignUp, code: string, tab: string) {
   signUp.isConfirming = true;
   try {
-    const isTaken = await isSomeoneElseLoggedIn(signUp.email);
+    const isRefused = await mayNotConfirm(signUp.email);
     const {email, password} = signUp;
-    if (isTaken || password === undefined)
-      return void tellSignUpTabs(email, {tab, says: 'refused'});
+    if (isRefused || password === undefined)
+      return void tellSignUpTabs(email, {tab, code, says: 'refused'});
     const account = await confirmSignUp({email, code, password}, {tab, quiet: true});
     announceAccountChange(account.id);
     void learnLogin();
   } catch {
-    void tellSignUpTabs(signUp.email, {tab, says: 'refused'});
+    void tellSignUpTabs(signUp.email, {tab, code, says: 'refused'});
   } finally {
     signUp.isConfirming = false;
   }
 }
 
-async function isSomeoneElseLoggedIn(email: string) {
+async function mayNotConfirm(email: string) {
   try {
     const account = await api.get<Account>('/accounts/me', {expectUnauthorized: true, quiet: true});
     return normalizeEmail(account.email) !== email;
   } catch (error) {
-    if (error instanceof HttpError && error.status === 401) return false;
-    throw error;
+    if (!(error instanceof HttpError && error.status === 401)) throw error;
+    const hasSessionEnded = !!queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+    if (hasSessionEnded) endExpiredSession();
+    return hasSessionEnded;
   }
 }
 
@@ -109,11 +131,8 @@ export async function confirmSignUp(
       quiet,
       failsInPlace: true,
     });
-    if (signUp) {
-      signUp.confirmed = {tab, code: request.code};
-      signUp.password = undefined;
-    }
-    void tellSignUpTabs(request.email, {tab, says: 'confirmed'});
+    if (signUp) endWith(signUp, {tab, code: request.code});
+    void tellSignUpTabs(request.email, {tab, code: request.code, says: 'confirmed'});
     return account;
   } finally {
     if (signUp) signUp.isConfirming = false;

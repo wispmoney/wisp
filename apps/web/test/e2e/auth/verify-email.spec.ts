@@ -273,7 +273,11 @@ test.describe('Email Verification', () => {
       await verifyEmailForm(page).enterCode(code);
       await addDataPage(page).setupArrived();
 
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+        .not.toBeNull();
       const linkTab = await context.newPage();
+      await linkTab.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
       await errorReply(linkTab, `${API_URL}/accounts/me`, {status: 401});
       await linkTab.goto(verifyEmailUrl({email, code}));
 
@@ -306,6 +310,50 @@ test.describe('Email Verification', () => {
         await expect(verifyEmailForm(linkTab).password).toBeVisible();
         expect(confirmations()).toBe(0);
       });
+
+    test('logging out in another tab empties the open form, which then asks for the password', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      const other = await context.newPage();
+      await other.goto('/login');
+      await loginForm(other).logIn(email, PASSWORD);
+      await verifyEmailForm(other).signUpAgain.click();
+      await expect(other).toHaveURL(/\/signup$/);
+
+      const form = verifyEmailForm(page);
+      await form.resend.click();
+      await expectResent(form.resend);
+      await expect(form.password).toHaveValue('');
+      await form.code.fill(code);
+      await expect(form.verify).toBeDisabled();
+      await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
+      await form.code.fill(await EmailUtils.getVerificationCode(email));
+      await form.enterPassword(PASSWORD);
+      await home(page).arrived();
+    });
+
+    test('a session that ended on the server ends the sign-up, so a link asks for the password', async ({
+      page,
+      context,
+    }) => {
+      const {email, code} = await signUpIn(page);
+      await page.goto('/login');
+      await loginForm(page).logIn(email, PASSWORD);
+      await expect(verifyEmailForm(page).signUpAgain).toBeVisible();
+      await page.getByRole('link', {name: 'Help', exact: true}).click();
+      await expect(page).toHaveURL(/\/help$/);
+      const confirmations = countConfirmations(context);
+      await context.clearCookies();
+
+      const linkTab = await context.newPage();
+      await linkTab.goto(verifyEmailUrl({email, code}));
+
+      await expect(verifyEmailForm(linkTab).password).toBeVisible();
+      await expect(page).toHaveURL(/\/login/);
+      expect(confirmations()).toBe(0);
+    });
 
     test('a link with a replaced code asks for the password, and one with the new code waits its turn and goes on', async ({
       page,
