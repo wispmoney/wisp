@@ -41,8 +41,12 @@ test('a rejected wording names the one to use', () => {
     ['Try again later', 'Try again in a moment'],
     ['overdue', 'late'],
     ['AI provider', 'AI service'],
-  ])
-    assert.deepEqual(found(`${rejected}.`), [`"${rejected}": the UI calls this "${agreed}" (docs/wording.md).`]);
+    ['money movement', 'own transfers and exchanges'],
+  ]) {
+    const problem = `"${rejected}": the UI calls this "${agreed}" (docs/wording.md).`;
+    assert.deepEqual(found(`${rejected}.`), [problem]);
+    assert.deepEqual(found(`${rejected.replaceAll(' ', '\n    ')}.`), [problem]);
+  }
 });
 
 test('a template may name Wisp as the app, but not as the one that failed', () => {

@@ -45,7 +45,14 @@ export class AccountController {
 	@Patch('me')
 	async update(
 		@Body(new ZodValidationPipe(accountUpdateRequestSchema))
-		{timeZone, aiCategorizationEnabled, monthStartDay, setupDone, statementBankId}: AccountUpdateRequest,
+		{
+			timeZone,
+			aiCategorizationEnabled,
+			monthStartDay,
+			setupDone,
+			statementBankId,
+			importReminderStep,
+		}: AccountUpdateRequest,
 		@CurrentAccount() account: Account,
 	): Promise<AccountResponse> {
 		const updates = {
@@ -54,6 +61,7 @@ export class AccountController {
 			...(monthStartDay !== undefined && {monthStartDay}),
 			...(setupDone && !account.setupDoneAt && {setupDoneAt: this.clock.now()}),
 			...(statementBankId !== undefined && {statementBankId}),
+			...(importReminderStep !== undefined && {importReminderStep}),
 		};
 		if (Object.keys(updates).length === 0) return toAccountResponse(account);
 		const saved = await this.accountService.updateSettings(account.id, updates);

@@ -1,7 +1,7 @@
 import type {PersonalAccessToken} from '@wisp/contracts';
 import {differenceInCalendarDays, isPast, isToday, isYesterday} from 'date-fns';
 import {KeyRound} from 'lucide-react';
-import {type MouseEvent, useRef, useState} from 'react';
+import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -11,11 +11,11 @@ import {PropertyGroup} from '@/components/core/property-row';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
+import {shortDate} from '@/features/banking/utils/account-freshness';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {canTakeFocusBack} from '@/utils/is-shown';
 
-import {formatDay} from '../../utils/format-settings-date';
+import {useRowQuestion} from '../use-row-question';
 import {RevokeTokenDialog} from './revoke-token-dialog';
 import {useOpenCreateToken} from './use-open-create-token';
 
@@ -28,7 +28,7 @@ function lastUse(lastUsedAt: string | null) {
   const date = new Date(lastUsedAt);
   if (isToday(date)) return 'Last used today';
   if (isYesterday(date)) return 'Last used yesterday';
-  return `Last used ${formatDay(date)}`;
+  return `Last used ${shortDate(lastUsedAt)}`;
 }
 
 function TokenState({token: {lastUsedAt, expiresAt}}: {token: PersonalAccessToken}) {
@@ -40,7 +40,7 @@ function TokenState({token: {lastUsedAt, expiresAt}}: {token: PersonalAccessToke
       <span className={cn(isSoon && 'max-wide:hidden')}>{lastUse(lastUsedAt)}</span>
       <span className='max-wide:hidden'>{'\u00a0· '}</span>
       <span className={cn(!isSoon && 'max-wide:hidden', isPast(date) && 'text-negative')}>
-        {isPast(date) ? 'Expired' : `Expires ${formatDay(date)}`}
+        {isPast(date) ? 'Expired' : `Expires ${shortDate(expiresAt)}`}
       </span>
     </>
   );
@@ -56,22 +56,8 @@ export function TokenList({
   failure: Failure | undefined;
 }) {
   const openCreate = useOpenCreateToken();
-  const list = useRef<HTMLUListElement>(null);
   const create = useRef<HTMLButtonElement>(null);
-  const opener = useRef<{element: HTMLElement; nth: number}>(null);
-  const [asked, setAsked] = useState<PersonalAccessToken>();
-  const [asks, setAsks] = useState(false);
-
-  const ask = (event: MouseEvent<HTMLButtonElement>, token: PersonalAccessToken, nth: number) => {
-    opener.current = {element: event.currentTarget, nth};
-    setAsked(token);
-    setAsks(true);
-  };
-  const returnTo = () => {
-    if (canTakeFocusBack(opener.current?.element)) return opener.current.element;
-    const rows = [...(list.current?.querySelectorAll('button') ?? [])];
-    return rows[Math.min(opener.current?.nth ?? 0, rows.length - 1)] ?? create.current;
-  };
+  const {list, asked, ask, dialog} = useRowQuestion<PersonalAccessToken>(create);
 
   const content = () => {
     if (!tokens && failure)
@@ -123,7 +109,7 @@ export function TokenList({
     <>
       <PropertyGroup
         title='Access tokens'
-        detail="Connect an AI tool to ask about your spending. It can read everything in your account, but can't change anything."
+        detail="Connect an AI tool to ask about your spending. It can read your accounts, transactions and tags, but can't change anything."
         action={
           <Button ref={create} variant='text' onClick={(event) => openCreate(event)}>
             New token
@@ -132,14 +118,7 @@ export function TokenList({
       >
         {content()}
       </PropertyGroup>
-      {asked && (
-        <RevokeTokenDialog
-          token={asked}
-          open={asks}
-          onClose={() => setAsks(false)}
-          returnTo={returnTo}
-        />
-      )}
+      {asked && <RevokeTokenDialog token={asked} {...dialog} />}
     </>
   );
 }

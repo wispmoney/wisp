@@ -1,4 +1,5 @@
-import type {Account} from '@wisp/contracts';
+import type {Browser, Page} from '@playwright/test';
+import type {Account, BankTransactionReviewCounts} from '@wisp/contracts';
 import {addDays, format} from 'date-fns';
 
 import {
@@ -7,18 +8,29 @@ import {
   expect,
   home,
   logIn,
+  loginForm,
   signupForm,
   statementImport,
   test,
   verifyEmailForm,
 } from '../../fixtures';
-import {errorReply, holdRequests, loseConnection} from '../../utils/api-mocks';
+import {
+  EMPTY_REVIEW_COUNTS,
+  aiReply,
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  loseConnection,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {CONNECTING_BANK, mockConnect} from '../../utils/bank-connections';
 import {nextFrames} from '../../utils/bank-refresh';
+import {skipClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
 import {boxOf, setTextSize} from '../../utils/layout';
 import {camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
+import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 
 const READ_ONLY = "Wisp can only read your accounts. It can't move money.";
 
@@ -266,6 +278,16 @@ test.describe('an open setup', () => {
     bankData,
   }) => {
     let result = 'cancelled';
+    const day = format(addDays(new Date(), 1), 'yyyy-MM-dd');
+    await aiReply(page, '**/bank-transactions/review-counts', (route) =>
+      fulfillJson<BankTransactionReviewCounts>(route, {
+        ...EMPTY_REVIEW_COUNTS,
+        uncategorized: 1,
+        waiting: 1,
+        waitingUntil: day,
+        waitingLast: day,
+      }),
+    );
     await mockConnect(page, baseURL, () => result, bankData);
     await page.goto('/add-data');
     const {root, connect, close, heading, start} = addDataPage(page);
@@ -282,10 +304,166 @@ test.describe('an open setup', () => {
     await expect(heading(`${CONNECTING_BANK.name} connected`)).toBeVisible();
     await root.getByRole('button', {name: 'Go to Home'}).or(close).first().click();
     await home(page).arrived();
+    const needs = page.getByRole('region', {name: 'Needs you', exact: true}).getByRole('listitem');
+    await expect(needs).toHaveText([/^1 uncategorized transaction/]);
+    await page.reload();
+    await expect(needs).toHaveCount(2);
 
     const account = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
     expect(account.setupDoneAt).not.toBeNull();
     await page.goto('/add-data');
     await expect(start).toBeVisible();
+  });
+
+  test.describe('on a phone', () => {
+    test.use({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+
+    const COMPUTER_LINK = `${API_URL}/accounts/me/computer-link`;
+    const linkButton = (page: Page) =>
+      addDataPage(page).root.getByRole('button', {name: 'Email me a link for my computer'});
+
+    async function onComputer(browser: Browser, visit: (computer: Page) => Promise<void>) {
+      const context = await browser.newContext({viewport: {width: 1280, height: 800}});
+      try {
+        await visit(await context.newPage());
+      } finally {
+        await context.close();
+      }
+    }
+
+    test('a bank that gives the file on its website only leads with a link by email, which opens that step on a computer after logging in', async ({
+      page,
+      browser,
+      freshAccount,
+    }) => {
+      await page.clock.install();
+      await setTextSize(page, '150%');
+      await page.goto('/add-data?step=file&bank=rabobank');
+      const {root, heading} = addDataPage(page);
+      const link = linkButton(page);
+      await expect(link).toHaveAttribute('data-variant', 'primary');
+      await expect(root.getByRole('button', {name: 'Choose file'})).toHaveAttribute(
+        'data-variant',
+        'text',
+      );
+      const chooseFile = root.getByRole('button', {name: 'Choose file'});
+      const leading = root.locator('[data-variant="primary"]');
+      const places = async () => {
+        const above = await boxOf(leading.locator('xpath=preceding-sibling::*[1]'));
+        const {y, width, height} = await boxOf(leading);
+        return {line: y - above.y, width, height, below: (await boxOf(chooseFile)).y - y};
+      };
+      const atFirst = await places();
+
+      await errorReply(page, COMPUTER_LINK, {times: 1});
+      await link.click();
+      await expect(addDataPage(page).alert).toHaveText("Couldn't send the link. Try again.");
+
+      const release = await holdRequests(page, COMPUTER_LINK);
+      try {
+        await root.getByRole('button', {name: 'Try again'}).click();
+        await expect(root.getByRole('button', {name: 'Sending…'})).toBeVisible();
+        expect(await places()).toEqual(atFirst);
+      } finally {
+        release();
+      }
+      await expect(root.getByRole('status').filter({hasText: 'Link sent to'})).toHaveText(
+        `Link sent to ${freshAccount.email}`,
+      );
+      const sent = root.getByRole('button', {name: 'Link sent', exact: true});
+      await expect(sent).toBeFocused();
+      await expect(sent).toHaveAttribute('aria-disabled', 'true');
+      expect(await places()).toEqual(atFirst);
+      await skipClock(page, '00:04');
+      await expect(root.getByRole('button', {name: /^Resend in \d+s$/})).toBeFocused();
+      expect(await places()).toEqual(atFirst);
+      await skipClock(page, '01:00');
+      const again = page.waitForResponse(COMPUTER_LINK);
+      await root.getByRole('button', {name: 'Resend email'}).click();
+      expect((await again).ok()).toBe(true);
+      await expect(sent).toBeFocused();
+      await expect(heading('Get your file from Rabobank')).toBeVisible();
+
+      const address = await EmailUtils.getComputerLink(freshAccount.email);
+      await onComputer(browser, async (computer) => {
+        await computer.goto(address);
+        await loginForm(computer).submitWith(freshAccount.email, freshAccount.password);
+        await expect(addDataPage(computer).heading('Get your file from Rabobank')).toBeVisible();
+      });
+
+      await statementImport(page).fileInput.setInputFiles([
+        statementFile('statement.pdf', 'Example text'),
+      ]);
+      await expect(root.getByRole('button', {name: 'Choose another file'})).toBeVisible();
+      await expect(root.getByRole('button', {name: /^Resend in \d+s$/})).toHaveAttribute(
+        'data-variant',
+        'text',
+      );
+    });
+
+    test('a bank with the file in its app keeps the link quiet beside the computer steps, and the link asks for the code of two-factor authentication', async ({
+      page,
+      browser,
+      freshAccount,
+    }) => {
+      const secret = await turnOnThroughApi(page.request, freshAccount.password);
+      await setTextSize(page, '150%');
+      await page.goto('/add-data?step=file&bank=bunq');
+      const {root} = addDataPage(page);
+      await expect(root.getByRole('button', {name: 'Choose file'})).toHaveAttribute(
+        'data-variant',
+        'primary',
+      );
+      await expect(linkButton(page)).toHaveAttribute('data-variant', 'text');
+
+      const roomForLink = async () => {
+        const above = await boxOf(root.getByRole('button', {name: 'On a computer instead'}));
+        const below = await boxOf(root.getByRole('button', {name: 'Change bank'}));
+        return below.y - above.y;
+      };
+      const heldRoom = await roomForLink();
+      await rateLimited(page, COMPUTER_LINK, {times: 1});
+      await linkButton(page).click();
+      await root.getByRole('button', {name: 'Try again'}).click();
+      await expect(root.getByText(`Link sent to ${freshAccount.email}`)).toBeVisible();
+      expect(await roomForLink()).toBeCloseTo(heldRoom, 0);
+
+      const address = await EmailUtils.getComputerLink(freshAccount.email);
+      await onComputer(browser, async (computer) => {
+        await computer.goto(address);
+        const form = loginForm(computer);
+        await form.submitWith(freshAccount.email, freshAccount.password);
+        await expect(form.codeHeading).toBeVisible();
+        await form.code.fill(authenticatorCode(secret, 1));
+        await form.submit.click();
+        await expect(addDataPage(computer).heading('Get your file from bunq')).toBeVisible();
+      });
+
+      await statementImport(page).fileInput.setInputFiles([
+        statementFile('statement.pdf', 'Example text'),
+      ]);
+      await expect(root.getByRole('button', {name: 'Choose another file'})).toBeVisible();
+      await expect(root.getByRole('button', {name: /^Resend in \d+s$/})).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await expect(root.getByText(`Link sent to ${freshAccount.email}`)).toBeVisible();
+    });
+
+    test('a refused file is the one failure said, also after a link that could not be sent', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.goto('/add-data?step=file&bank=bunq');
+      const {alert} = addDataPage(page);
+      await errorReply(page, COMPUTER_LINK, {times: 1});
+      await linkButton(page).click();
+      await expect(alert).toHaveText("Couldn't send the link. Try again.");
+      await statementImport(page).fileInput.setInputFiles([
+        statementFile('statement.pdf', 'Example text'),
+      ]);
+      await expect(alert).toContainText("Can't read this file");
+      await expect(linkButton(page)).toBeEnabled();
+    });
   });
 });

@@ -84,7 +84,7 @@ test.describe('refreshing a bank on opening', () => {
     await loseConnection(page, refreshOf(connection));
     await page.goto('/accounts');
     await expect.poll(() => requests).toBe(1);
-    await expect(page.getByText("Can't reach Wisp")).toBeVisible();
+    await expect(toasts(page).filter({hasText: "Can't reach Wisp"})).toBeVisible();
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
     unreachable = false;

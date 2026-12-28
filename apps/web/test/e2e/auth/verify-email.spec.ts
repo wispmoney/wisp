@@ -552,7 +552,7 @@ test.describe('Email Verification', () => {
 
   test.describe('Invalid URL Search Params', () => {
     test.describe('Authenticated + Verified', () => {
-      test('should redirect to Home with "already been verified" toast for valid but incorrect params', async ({
+      test('should redirect to Home with "already confirmed" toast for valid but incorrect params', async ({
         page,
         freshAccount: _account,
       }) => {
@@ -563,7 +563,7 @@ test.describe('Email Verification', () => {
       });
 
       for (const {name, params} of invalidEmailVerifySearchParams) {
-        test(`should redirect to Home with "already been verified" for ${name}`, async ({
+        test(`should redirect to Home with "already confirmed" for ${name}`, async ({
           page,
           freshAccount: _account,
         }) => {

@@ -33,7 +33,7 @@ Wisp's official addresses ( ${webUrl}/help#official-addresses )`;
 const expiresIn = (expiration: string) => ms(ms(expiration as ms.StringValue), {long: true});
 
 const RESET_PASSWORD_ADVICE =
-	"If this wasn't you, reset your password from the login page. That logs out all your devices and your access tokens stop working.";
+	"If this wasn't you, reset your password from the login page. That logs out all your devices, and your access tokens stop working.";
 
 export class EmailUtils {
 	static async clearEmails(apiUrl: string) {
@@ -214,7 +214,7 @@ ${emailFooterText(webUrl)}`;
 
 	static getAccessTokenCreatedBody(name: string, expiry: string, webUrl: string, moment: string) {
 		return `An access token was created
-The access token ${name} can read the data in your Wisp account. ${expiry}
+The access token ${name} can read your accounts, transactions and tags, but can't change anything. ${expiry}
 ${moment}
 View access tokens ( ${webUrl}/settings/integrations )
 ${RESET_PASSWORD_ADVICE}

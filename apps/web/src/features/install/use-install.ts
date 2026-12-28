@@ -12,6 +12,8 @@ import {installGuide} from './utils/install-guide';
 
 export type InstallWay = 'installed' | 'steps' | 'prompt' | 'none';
 
+export const offersInstall = (way: InstallWay) => way === 'steps' || way === 'prompt';
+
 export function useInstallWay(): InstallWay {
   const prompt = useSyncExternalStore(subscribeInstallPrompt, getInstallPrompt);
   const installedHere = useSyncExternalStore(subscribeInstallPrompt, getInstalledHere);
@@ -55,5 +57,5 @@ export function useInstallCardDismissed() {
 export function useInstallCard(phone: boolean) {
   const way = useInstallWay();
   const {dismissed} = useInstallCardDismissed();
-  return phone && !dismissed && (way === 'steps' || way === 'prompt');
+  return phone && !dismissed && offersInstall(way);
 }

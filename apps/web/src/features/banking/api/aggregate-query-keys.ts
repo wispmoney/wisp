@@ -30,6 +30,7 @@ export const dashboardQueryKeys = {
     ['bank-dashboard', 'period-spending', interval, period, asOf] as const,
   scopedPeriodSpending: (asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-period-spending', ...choiceKey(asOf, choice)] as const,
+  sortedRows: (importId: string) => ['bank-dashboard', 'sorted-rows', importId] as const,
   reviewCounts: ['bank-dashboard', 'review-counts'] as const,
   spendingPaceRoot: ['bank-dashboard', 'spending-pace'] as const,
   spendingPace: (asOf: string, choice: ReportChoice) =>

@@ -6,7 +6,7 @@ const TERMS = [
   { avoid: /\bre-?authori[sz]/i, use: "reconnect" },
   { avoid: /\bsign(?:ed|ing)?[- ](?:in|out)\b/i, use: "log in or log out" },
   { avoid: /\brate limit exceeded\b/i, use: "Too many requests" },
-  { avoid: /\bmoney movements?\b/i, use: "internal movement" },
+  { avoid: /\bmoney movements?\b/i, use: "own transfers and exchanges" },
   { avoid: /\bcurrency for totals\b/i, use: "main currency" },
   { avoid: /\bbase[- ]currency\b/i, use: "main currency" },
   { avoid: /\btwo-step login\b/i, use: "two-factor authentication" },
@@ -119,7 +119,11 @@ const saysThroughDate = (value) =>
     hasWord(inside, DATE_WORD),
   );
 
-function copyProblems(value, { namesWisp = false, namesServer = false } = {}) {
+function copyProblems(
+  source,
+  { namesWisp = false, namesServer = false } = {},
+) {
+  const value = source.replace(/\s+/g, " ");
   const problems = [];
   if (CURLY.test(value)) problems.push({ messageId: "curly" });
   if (THREE_DOTS.test(value)) problems.push({ messageId: "ellipsis" });
@@ -136,7 +140,7 @@ function copyProblems(value, { namesWisp = false, namesServer = false } = {}) {
   if (wispFailed)
     problems.push({
       messageId: "wispFailed",
-      data: { found: wispFailed[0].replace(/\s+/, " ") },
+      data: { found: wispFailed[0] },
     });
   for (const { avoid, use } of TERMS) {
     const found = value.match(avoid);

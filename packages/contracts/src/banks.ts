@@ -289,7 +289,7 @@ export const BANK_LIST: readonly Bank[] = [
 			unstated: [
 				'Open the "Comptes" (accounts) tab, then "Synthèse" (summary).',
 				'Choose the "date de début" (start date) and "date de fin" (end date).',
-				'Select OFX as the "format de fichier" (file format).',
+				'Choose OFX as the "format de fichier" (file format).',
 				'Click "Valider" (confirm) to download.',
 			],
 			file: 'OFX',

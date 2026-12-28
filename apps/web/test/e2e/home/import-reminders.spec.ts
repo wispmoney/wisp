@@ -1,6 +1,5 @@
 import type {Page} from '@playwright/test';
 import type {
-  Account,
   BankConnection,
   BankConnectionAspsp,
   ImportReminderList,
@@ -516,22 +515,35 @@ test('on a phone, the reminders load in rows as high as the real ones', async ({
   }
 });
 
-test('an account made before the reminder step lists out-of-date accounts but is not asked to set one', async ({
+test('the question to set a reminder can be closed for good, and a close that fails brings it back', async ({
   page,
   bankData,
 }) => {
   await statementFiles(bankData);
-  await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
-    const response = await route.fetch();
-    const account = (await response.json()) as Account;
-    await fulfillJson<Account>(route, {...account, importReminderStep: false}, response);
-  });
   await page.goto('/');
-
-  await expect(needs(page)).toHaveText([
+  const outOfDate = [
     /^Import your Example Card statement/,
     /^Import your Example Savings statement/,
-  ]);
+  ];
+  const reminder = needs(page).filter({hasText: 'Set an import reminder'});
+  const close = reminder.getByRole('button', {name: 'Close', exact: true});
+
+  await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
+  await close.press('Enter');
+  const failure = page.getByText("Couldn't close the reminder. Try again.");
+  await expect(failure).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
+  await expect(close).toBeFocused();
+
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.ok(),
+  );
+  await close.press('Enter');
+  await expect(needs(page)).toHaveText(outOfDate);
+  await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
+  await saved;
+  await page.reload();
+  await expect(needs(page)).toHaveText(outOfDate);
 });
 
 test('the link in a reminder email asks first, turns the reminder off on a press without logging in, and says so when it could not or the link no longer works', async ({

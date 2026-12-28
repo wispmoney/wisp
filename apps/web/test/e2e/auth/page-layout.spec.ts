@@ -63,7 +63,7 @@ const PAGES: [name: string, open: Open, controlsBesideAt?: number[]][] = [
   ['Check your email', (page) => requestReset(page, EmailUtils.uniqueAddress())],
   ['Choose a new password', (page) => page.goto(RESET_LINK)],
   [
-    'Password reset successful',
+    'Your password was changed',
     async (page, request) => {
       const {email} = await createVerifiedAccount(request);
       await requestReset(page, email);

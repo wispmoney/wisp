@@ -5,6 +5,7 @@ import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {
   API_URL,
   accountsPage,
+  addDataPage,
   createVerifiedAccount,
   expect,
   home,
@@ -15,6 +16,7 @@ import {
   settingsDialog,
   sidebar,
   signupForm,
+  statementImport,
   test,
 } from '../../fixtures';
 import {fulfillError, fulfillJson, holdRequests, loseConnection} from '../../utils/api-mocks';
@@ -30,6 +32,7 @@ import {
   unreachableHeading,
   waitForOfflineShell,
 } from '../../utils/saved-data';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 
 const PAST_OFFLINE_LIMIT = '25:00:00';
@@ -203,7 +206,7 @@ test('logout clears private data even when its pending marker cannot be stored',
   await expect(page).toHaveURL(/\/login$/);
   await expect(toasts(page)).toContainText("Couldn't finish logging out");
   await toasts(page).getByRole('button', {name: 'Close'}).click();
-  await expect(toasts(page)).toContainText('Keep Wisp open for a moment');
+  await expect(toasts(page)).toContainText("Keep Wisp open until you're logged out");
   await context.setOffline(false);
   await expect.poll(() => serverSessionStatus(page), {timeout: 20_000}).toBe(401);
 });
@@ -248,6 +251,39 @@ test('when a check finds another account signed in, messages of the one before g
   await expect(message).toBeHidden();
   await expect(toasts(page)).toContainText("Can't save data for offline use");
   await expect(sidebar(page).navigation).toBeVisible();
+});
+
+test('when a check finds another account signed in, Home shows only what that person has', async ({
+  page,
+  freshAccount: _account,
+  request,
+}) => {
+  const statementOf = (info: string) =>
+    statementFile(
+      'statement.xml',
+      camt053({entries: [{amount: '-12.50', day: '2026-03-02', info}]}),
+    );
+  const next = await createVerifiedAccount(request);
+  await logIn(request, next);
+  await importStatements(request, [statementOf('Example Bakery')]);
+
+  await page.clock.install();
+  await page.goto('/add-data?step=file&bank=abn-amro');
+  const files = statementImport(page);
+  await files.fileInput.setInputFiles([statementOf('Example Shop')]);
+  await files.confirm();
+  await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
+  await files.done.click();
+  const main = page.getByRole('main');
+  const firstImport = main.getByRole('paragraph').filter({hasText: /^1 transaction/});
+  await expect(firstImport).toBeVisible();
+  await expect(main.getByText('Example Shop').first()).toBeVisible();
+
+  await logIn(page.request, next);
+  await skipClock(page, PAST_OFFLINE_LIMIT);
+  await expect(main.getByText('Example Bakery').first()).toBeVisible();
+  await expect(main.getByText('Example Shop')).toHaveCount(0);
+  await expect(firstImport).toHaveCount(0);
 });
 
 test('when saved data passes its limit offline, messages go with it', async ({

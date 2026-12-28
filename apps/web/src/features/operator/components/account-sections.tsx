@@ -162,7 +162,8 @@ function ReturningBars({rows}: {rows: SourceRow[]}) {
     rows.map((row) => row.returning),
     {smallest: 1},
   );
-  const top = ticks[ticks.length - 1];
+  const top = Math.max(...ticks);
+  const labels = axisLabels(ticks, null, false);
   return (
     <div>
       <ul aria-label='Returning per source' className='flex flex-col gap-3'>
@@ -177,13 +178,13 @@ function ReturningBars({rows}: {rows: SourceRow[]}) {
         ))}
       </ul>
       <div aria-hidden className='relative mt-2 h-[1lh] text-axis text-ink-quiet tabular-nums'>
-        {axisLabels(ticks, null, false).map((label, index) => (
+        {ticks.map((tick, index) => (
           <span
-            key={label}
+            key={tick}
             className='absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full'
-            style={{left: `${(ticks[index] / top) * 100}%`}}
+            style={{left: `${(tick / top) * 100}%`}}
           >
-            {label}
+            {labels[index]}
           </span>
         ))}
       </div>
@@ -196,7 +197,7 @@ export function SourcesSection({read, place}: {read: StatsRead; place: SectionPl
     <ReadSection
       part='sources'
       title='By source'
-      description="An account's source is the name in its sign-up link, else the site that sent it, else direct."
+      description="An account's source is the name in its sign-up link. Without one, it is the site that sent it, or else direct."
       what='the stats'
       read={read}
       place={place}
