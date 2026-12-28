@@ -4,6 +4,7 @@ import type {ReactNode, RefObject} from 'react';
 import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {pendingEmailQuery} from '../api/use-pending-email-change';
 import type {OpenedForm, SettingsFormName} from '../utils/settings-search';
@@ -63,10 +64,15 @@ const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
 
 function EmailChange() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const {data: waiting} = useQuery(pendingEmailQuery);
+  const pendingEmail = useQuery(pendingEmailQuery);
+  const failure = useHeldFailure(pendingEmail);
   return (
     currentAccount && (
-      <EmailChangeForm currentEmail={currentAccount.email} waitingEmail={waiting?.email} />
+      <EmailChangeForm
+        currentEmail={currentAccount.email}
+        waitingEmail={pendingEmail.data?.email}
+        checkFailure={failure}
+      />
     )
   );
 }

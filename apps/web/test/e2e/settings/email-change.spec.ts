@@ -226,11 +226,11 @@ test.describe('Account Settings: Email change', () => {
       expect(await boxOf(waitingEmail)).toEqual(before);
     });
 
-  test('while a first read runs only the rows under Email are grey, and when it fails they appear under a line that says so', async ({
+  test('Profile says nothing about a check for a waiting email change that fails, and the Email form checks again and says when it cannot know', async ({
     page,
     freshAccount,
   }) => {
-    const {email, timeZone} = profileSettings(page);
+    const {email, timeZone, changeEmail, emailForm: form, newEmail} = profileSettings(page);
     const release = await holdRequests(page, '**/auth/change-email', {
       then: (route) => fulfillError(route, 500),
     });
@@ -241,12 +241,23 @@ test.describe('Account Settings: Email change', () => {
     } finally {
       release();
     }
-    const failure = settingsDialog(page).root.getByRole('alert').filter({hasText: /./});
-    await expect(failure).toContainText("Couldn't check for an email change that waits");
     await expect(timeZone).toBeVisible();
+    await expect.poll(() => release.held.length).toBe(2);
+    await expect(settingsDialog(page).root.getByRole('alert').filter({hasText: /./})).toHaveCount(
+      0,
+    );
+
+    await changeEmail.click();
+    const unknown = form.getByText("Couldn't check if an email change is already waiting.");
+    await expect(unknown).toBeVisible();
+    await newEmail.fill('next@example.com');
     await page.unroute('**/auth/change-email');
-    await settingsDialog(page).root.getByRole('button', {name: 'Try again'}).click();
-    await expect(failure).toBeHidden();
+    await form.getByRole('button', {name: 'Try again'}).click();
+    await expect(unknown).toBeHidden();
+    await expect(newEmail).toHaveValue('next@example.com');
+    await page.keyboard.press('Escape');
+    await expect(form).toBeHidden();
+    await expect(timeZone).toBeVisible();
   });
 
   for (const {how, goBack} of [

@@ -4,8 +4,10 @@ import {useState} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
 
 import {Button} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
 import {StepMovement} from '@/components/core/step-movement';
+import type {Failure} from '@/hooks/use-held-failure';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-email-request';
@@ -24,9 +26,11 @@ const EMPTY = {newEmail: '', currentPassword: '', twoFactorCode: ''};
 export function EmailChangeForm({
   currentEmail,
   waitingEmail = '',
+  checkFailure,
 }: {
   currentEmail: Account['email'];
   waitingEmail?: string;
+  checkFailure?: Failure;
 }) {
   const {close, hold} = useSettingsForm();
   const [startsFilled, setStartsFilled] = useState(waitingEmail !== '');
@@ -113,6 +117,14 @@ export function EmailChangeForm({
         />
         {asksForCode && (
           <LoginCodeField control={form.control} name='twoFactorCode' busy={isPending} />
+        )}
+        {checkFailure && (
+          <FailedLoad
+            size='line'
+            className='-my-3.5'
+            title="Couldn't check if an email change is already waiting"
+            failure={checkFailure}
+          />
         )}
         <FormButtons
           failure={failure.inPlace}
