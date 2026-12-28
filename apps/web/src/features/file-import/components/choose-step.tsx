@@ -1,4 +1,4 @@
-import {OTHER_BANK_ID} from '@wisp/contracts';
+import {OTHER_BANK_ID, bankShortName} from '@wisp/contracts';
 import {FileCheck} from 'lucide-react';
 import {type ComponentProps, useState} from 'react';
 
@@ -6,7 +6,6 @@ import {Button} from '@/components/core/button';
 import {DropArea} from '@/components/core/drop-area';
 import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
-import {bankShortName} from '@/features/banking/utils/listed-banks';
 
 import {formatFileSize, plural, readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
@@ -144,6 +143,7 @@ export function ChooseStep({
 
   return (
     <ImportFrame
+      setupStep={2}
       title={titleOf(bankId)}
       art={<ImportBankMark large bank={bank} />}
       side={

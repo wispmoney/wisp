@@ -74,7 +74,7 @@ const VARIANTS = {
 
 const WIDTHS = {
   full: undefined,
-  content: 'w-auto px-6',
+  content: 'w-auto px-[min(--spacing(6),6.2vw)]',
   'content-when-wide': 'wide:w-auto wide:px-6',
 } as const;
 const LABEL_LOOKS = {

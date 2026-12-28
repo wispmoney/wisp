@@ -26,6 +26,7 @@ export function QuestionStep({
   const complete = step.questions.every((question) => answers[accountQuestionKey(question)]);
   return (
     <ImportFrame
+      setupStep={2}
       title={ACCOUNT_QUESTION_TITLE}
       art={<ImportBankMark large bank={pickedBank(bankId)} />}
       description={<FileWords files={step.files} />}

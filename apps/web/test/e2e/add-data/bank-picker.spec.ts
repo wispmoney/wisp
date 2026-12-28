@@ -39,8 +39,8 @@ const UNTESTED =
   "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
 const DONT_SAVE_IN_EXCEL =
   "If you open the file in Excel, don't save it. Excel can change the dates.";
-const NOT_IN_APPS =
-  "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.";
+const ONLY_ON_WEBSITE =
+  "You download the file from your bank's website, which is easiest on a computer.";
 const LOGO =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';
 
@@ -125,7 +125,6 @@ test.describe('the bank picker in Add data', () => {
       ...BOURSOBANK.exportSteps.unstated!,
     ]);
     await expect(sheet.getByText(UNTESTED)).toBeVisible();
-    await expect(sheet.getByText(NOT_IN_APPS)).toBeVisible();
     await expect(sheet.getByText(DONT_SAVE_IN_EXCEL)).toBeHidden();
     await sheet.getByRole('button', {name: 'Which files can Wisp read?'}).click();
     await expect(sheet.getByText(DONT_SAVE_IN_EXCEL)).toBeVisible();
@@ -138,6 +137,12 @@ test.describe('the bank picker in Add data', () => {
     await bankSearch.fill('banque populaire');
     await sheet.getByRole('option', {name: 'Banque Populaire'}).click();
     await expect(sheet.getByText('Money (.ofx)')).toBeVisible();
+    await expect(sheet.getByText(ONLY_ON_WEBSITE)).toHaveCount(0);
+
+    await back.click();
+    await bankSearch.fill('la banque postale');
+    await sheet.getByRole('option', {name: 'La Banque Postale'}).click();
+    await expect(sheet.getByText(ONLY_ON_WEBSITE)).toBeVisible();
   });
 
   test('from 1000px only the list scrolls, at one height for every country and search, and Back returns to its place; a low window scrolls the page', async ({

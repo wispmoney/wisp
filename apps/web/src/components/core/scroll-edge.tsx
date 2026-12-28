@@ -6,6 +6,7 @@ const PINNED = 'pinned-paper';
 const PUT_AWAY = 'data-put-away';
 const TOUCHING = 2;
 const FOCUS_RING = 4;
+const PASSES = 3;
 
 const fadeDepth = () =>
   parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-fade'));
@@ -112,10 +113,13 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
       if (target === pressedOn || !(target instanceof Element)) return;
       pressedOn = target;
       if (!isDrawn() || target.closest(`.${PINNED}`)) return;
-      const {under, over} = edgesOf(scroller, most);
-      const clear = Math.max(under.at, over.at) + most + FOCUS_RING;
-      const {top, height} = target.getBoundingClientRect();
-      if (top < clear && height < scroller.clientHeight / 2) scroller.scrollBy(0, top - clear);
+      for (let pass = 0; pass < PASSES; pass++) {
+        const {under, over} = edgesOf(scroller, most);
+        const clear = Math.max(under.at, over.at) + most + FOCUS_RING;
+        const {top, height} = target.getBoundingClientRect();
+        if (top >= clear || height >= scroller.clientHeight / 2) return;
+        scroller.scrollBy(0, top - clear);
+      }
     };
     const sizes = new ResizeObserver(ask);
     for (const watched of [scroller, ...scroller.children]) sizes.observe(watched);

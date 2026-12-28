@@ -509,7 +509,7 @@ test('a filled button keeps its height at 150% text on one line, and room above 
 }) => {
   await page.setViewportSize({width: 320, height: 900});
   await openCatalogue(page);
-  const button = sample(page, 'empty-filled').getByRole('button', {name: 'Import statement'});
+  const button = sample(page, 'empty-filled-long').getByRole('button');
   const oneLine = await boxOf(button);
   expect(oneLine.height).toBe(48);
   await atLargeText(page, async () => {
