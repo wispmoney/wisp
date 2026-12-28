@@ -23,6 +23,9 @@ export function canLeaveOut({behind, others, outOfDate}: ScopeNotes) {
   return behind.length > 0 && others.some((id) => !old.includes(id));
 }
 
+export type NotedAccount = ReportScope['outOfDate'][number];
+type MissingData = 'behind' | 'out-of-date' | 'no-data' | 'mixed';
+export type MissingDataLine = {kind: MissingData; accounts: NotedAccount[]; behind: string[]};
 export type NoteLine =
   | {kind: 'chosen'; accounts: string[]}
   | {kind: 'behind'}
@@ -134,4 +137,45 @@ export function joinedAccounts({bankAccountIds, newAccounts, outOfDate}: ReportS
   const isEveryStartNew = newAccounts.length + empty.length === bankAccountIds.length;
   const dataStart = isEveryStartNew ? starts[0] : '';
   return newAccounts.filter(({coveredFrom}) => coveredFrom > dataStart);
+}
+
+const lastDayOf = ({coveredThrough}: NotedAccount, today: string) =>
+  coveredThrough && datedRangeLabel(coveredThrough, coveredThrough, today);
+
+export function missingDataWords(
+  {kind, accounts, behind}: MissingDataLine,
+  names: Names,
+  today: string,
+) {
+  const isOne = accounts.length === 1;
+  const lastDay = lastDayOf(accounts[0], today);
+  const missing = {
+    behind: `no data after ${lastDay ?? 'this month started'}`,
+    'out-of-date': isOne ? `no data after ${lastDay}` : 'no recent data',
+    'no-data': 'no data yet',
+    mixed: 'no recent data',
+  }[kind];
+  const effect = kind === 'no-data' ? '' : `${isOne ? 'Its' : 'Their'} transactions still count.`;
+  const leaveOut = () => {
+    if (behind.length === 1) return `Leave out ${names(behind[0])}`;
+    return behind.length === accounts.length
+      ? 'Leave them out'
+      : `Leave out ${behind.length} of them`;
+  };
+  return {
+    title: isOne
+      ? `${names(accounts[0].bankAccountId)} has ${missing}`
+      : `${accounts.length} accounts have ${missing}`,
+    leaveOut: behind.length > 0 ? leaveOut() : undefined,
+    effect: behind.length > 0 ? undefined : effect,
+  };
+}
+
+export function heldBackNote(notes: ScopeNotes, names: Names, today: string) {
+  if (!canLeaveOut(notes)) return undefined;
+  const accounts = notes.behind.map((bankAccountId) => ({
+    bankAccountId,
+    coveredThrough: notes.through,
+  }));
+  return missingDataWords({kind: 'behind', accounts, behind: []}, names, today).title;
 }

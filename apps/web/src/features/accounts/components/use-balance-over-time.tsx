@@ -121,8 +121,7 @@ export function useBalanceOverTime({
     </HoldRoom>
   );
 
-  const longestIn = (year: string) =>
-    sampleDay(`${year}-09-28`, interval === 'month' ? {from: `${year}-09-20`} : {});
+  const longestIn = (year: string) => sampleDay(`${year}-09-28`, {from: `${year}-09-20`});
   const words: LineWords = {
     chart: `${subject} at the end of each ${interval}`,
     spoken: (amount) => `${subject.toLowerCase()} ${amount}`,
@@ -130,6 +129,7 @@ export function useBalanceOverTime({
     only: (day) => `Transactions, ${spanOf(day)}`,
     longest: [longestIn('2025'), {...longestIn(today.slice(0, 4)), isRunning: true}],
     row: (day) => dateLabel(day.date) + soFar(day),
+    tableTitles: ['Day by day', 'Month by month'],
     noChart: account && 'No balance known yet',
     table: {
       title: interval === 'day' ? 'Day by day' : 'Month by month',
@@ -174,6 +174,7 @@ export function useBalanceOverTime({
     );
 
   return {
+    scope: days.length > 0 ? trend?.scope : undefined,
     day,
     days,
     reading,

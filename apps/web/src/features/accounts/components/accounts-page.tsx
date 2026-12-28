@@ -39,6 +39,7 @@ import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-
 import {useEscape} from '@/hooks/use-escape';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {usePickedDay} from '@/hooks/use-picked-day';
@@ -87,7 +88,8 @@ function Accounts({search}: AccountsPageProps) {
   const addData = useAddData();
   const now = useNow();
   const today = useLocalDate();
-  const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
+  const {data: coverage, isLoading: isCoverageLoading} = useQuery(dataCoverageQueryOptions(today));
+  const awaitsCoverage = useIsInTime(isCoverageLoading ? today : null) && isCoverageLoading;
   const wide = useWide();
   const {connectReturned, bankSync} = addData;
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
@@ -221,7 +223,8 @@ function Accounts({search}: AccountsPageProps) {
         recalculating={recalculating}
         bankFailure={bankFailure}
         connections={connections}
-        isPending={waits}
+        isPending={waits || awaitsCoverage}
+        covered={coverage?.accounts}
         coveredThrough={coveredThrough}
         bankSync={bankSync}
         now={now}

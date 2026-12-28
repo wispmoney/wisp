@@ -23,11 +23,10 @@ import {balanceAgainstOf} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps} from './report-frame';
 
 const FAILED = "Couldn't load your balance";
-const LONGEST_SPANS = {
-  day: sampleDay('2025-09-28'),
-  week: sampleDay('2025-01-03', {from: '2024-12-28'}),
-  month: sampleDay('2025-09-28', {from: '2025-09-20'}),
-} as const;
+const LONGEST_SPANS = [
+  sampleDay('2025-01-03', {from: '2024-12-28'}),
+  sampleDay('2025-09-28', {from: '2025-09-20'}),
+];
 const TABLES = {day: 'Day by day', week: 'Week by week', month: 'Month by month'} as const;
 
 export function BalanceReading(figures: ReadingProps) {
@@ -140,7 +139,8 @@ export function BalanceReading(figures: ReadingProps) {
         spoken: (amount) => `balance ${amount}`,
         compared: against.name,
         only: (day) => `Transactions, ${spanOf(day)}`,
-        longest: [LONGEST_SPANS[interval === 'day' || interval === 'week' ? interval : 'month']],
+        longest: LONGEST_SPANS,
+        tableTitles: Object.values(TABLES),
         table: {
           title: TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
           caption: `Balance at the end of each ${interval}`,

@@ -29,6 +29,7 @@ export type LineWords = {
   longest?: ReadingDay[];
   row?: (day: ReadingDay) => string;
   noChart?: string;
+  tableTitles?: string[];
   table: DayNames;
 };
 
@@ -54,6 +55,7 @@ type ReadingLineProps = {
 };
 
 const NO_ROOM: ReadingDay[] = [];
+const NO_TITLES: string[] = [];
 const LONGEST_DAY = [sampleDay('2025-09-28', {only: ROOM_CENTS})];
 
 export function ReadingLine({
@@ -161,24 +163,34 @@ export function ReadingLine({
             </HoldRoom>
           </div>
         </div>
-        <div className='flex min-h-link shrink-0 items-center'>
-          {isLoading && (
-            <span className='text-link'>
-              <BoneOver>{words.table.title}</BoneOver>
-            </span>
-          )}
-          {day && currency && !hasNoChart && (
-            <Button
-              variant='text'
-              data-report-opener='daily'
-              onClick={(event) => {
-                setOpener(event.currentTarget);
-                setTableOpen(true);
-              }}
-            >
-              {words.table.title}
-            </Button>
-          )}
+        <div className='min-h-link shrink-0'>
+          <HoldRoom
+            room={(words.tableTitles ?? NO_TITLES).map((title) => (
+              <span key={title} className={cn('inline-flex items-center', TEXT_LOOK, TEXT_ROOM)}>
+                {title}
+              </span>
+            ))}
+          >
+            <div className='flex min-h-link items-center justify-end @max-day-line:justify-start'>
+              {isLoading && (
+                <span className='text-link'>
+                  <BoneOver>{words.table.title}</BoneOver>
+                </span>
+              )}
+              {day && currency && !hasNoChart && (
+                <Button
+                  variant='text'
+                  data-report-opener='daily'
+                  onClick={(event) => {
+                    setOpener(event.currentTarget);
+                    setTableOpen(true);
+                  }}
+                >
+                  {words.table.title}
+                </Button>
+              )}
+            </div>
+          </HoldRoom>
         </div>
       </div>
       {!isLoading && currency && (
