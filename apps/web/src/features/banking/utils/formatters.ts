@@ -128,7 +128,7 @@ export function formatBankingWords(value: string) {
     .join(' ');
 }
 
-export function isBankTransactionCategory(value: string): value is BankTransactionCategory {
+function isBankTransactionCategory(value: string): value is BankTransactionCategory {
   return (BANK_TRANSACTION_CATEGORIES as readonly string[]).includes(value);
 }
 

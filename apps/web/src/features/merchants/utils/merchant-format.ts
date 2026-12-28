@@ -1,12 +1,9 @@
-import type {MerchantGroup, ScopedMerchantGroupPeriod} from '@wisp/contracts';
+import type {MerchantGroup} from '@wisp/contracts';
 
 import {toCents} from '@/utils/money';
 import {formatMonth} from '@/utils/month';
 
 const DAY_MS = 86_400_000;
-
-export const countedSoFar = (period: Pick<ScopedMerchantGroupPeriod, 'complete' | 'spent'>) =>
-  !period.complete && period.spent !== null;
 
 export function formatFrequency(
   merchant: Pick<MerchantGroup, 'paymentCount' | 'firstCountedDate' | 'lastCountedDate'>,
@@ -45,7 +42,7 @@ export function merchantSummary(merchant: MerchantGroup) {
   return summary('spending', paymentCount);
 }
 
-export function sinceMonth(date: string | null) {
+function sinceMonth(date: string | null) {
   return date && `since ${formatMonth(date.slice(0, 7), 'MMM yyyy')}`;
 }
 

@@ -7,7 +7,6 @@ import {
   expect,
   filterPanel,
   home,
-  paymentDetails,
   rowParts,
   test,
   transactionDetails,
@@ -15,7 +14,6 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {atLargeText, expectLoaded} from '../../utils/layout';
-import {paymentPath} from '../../utils/payment-details';
 import {openBankDetails} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -100,7 +98,7 @@ test('an account has one name on Home, its row, the filter, its chip and its det
   await expect(transactionDetails(page).bankFact('Account')).toHaveText(NAMES['Example Shop 5']);
 });
 
-test('an account keeps that name on Accounts, its panel, the question before removing it, its import reminder and a payment in Upcoming, with nothing repeated below it', async ({
+test('an account keeps that name on Accounts, its panel, the question before removing it and its import reminder, with nothing repeated below it', async ({
   page,
   bankData,
 }) => {
@@ -118,7 +116,7 @@ test('an account keeps that name on Accounts, its panel, the question before rem
       },
     ],
   });
-  const {bankAccounts} = await bankData({
+  await bankData({
     bankName: 'Example Bank',
     accounts: [account('Example Shop 1', {cashAccountType: 'CARD'})],
   });
@@ -142,9 +140,6 @@ test('an account keeps that name on Accounts, its panel, the question before rem
   const emails = page.getByRole('region', {name: 'Emails'});
   for (const name of [names.card, names.savings])
     await expect(emails.getByRole('switch', {name, exact: true})).toBeVisible();
-
-  await page.goto(await paymentPath(page, bankData, bankAccounts[0].transactionIds[0]));
-  await expect(paymentDetails(page).property('Paid from')).toHaveText(`Paid from${names.synced}`);
 });
 
 const cutChoices = (page: Page) =>

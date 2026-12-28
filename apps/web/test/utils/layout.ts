@@ -721,7 +721,7 @@ export async function expectPhoneTargets(page: Page, width: number) {
   if (width < 640) expect.soft(await smallTargets(page.getByRole('main'))).toEqual([]);
 }
 
-export async function swipe(page: Page, x: number, from: number, to: number) {
+async function swipe(page: Page, x: number, from: number, to: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: true});
   await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: from}]});

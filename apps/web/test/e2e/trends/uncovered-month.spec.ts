@@ -2,8 +2,7 @@ import type {Locator} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {payments} from '../../data/recurring-bank-data.data';
-import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
-import {openedPaymentPath} from '../../utils/payment-details';
+import {expect, merchantDetails, test, transactionDetails} from '../../fixtures';
 
 const marketPayment = (bookingDate: string, amount: string): TestBankTransactionInput => ({
   amount,
@@ -56,20 +55,8 @@ test('a month no account covers says the data doesn’t cover it, and the mercha
     "Your data doesn't cover these days.",
   );
 
-  await page.goto(
-    await openedPaymentPath(
-      page,
-      bankAccounts[0].transactionIds[0],
-      bankAccounts[1].transactionIds[3],
-      '2026-10-01',
-    ),
-  );
-  const details = paymentDetails(page);
-  await expect(monthCells(details.months, /^July 2026/)).toHaveText([
-    'July 2026',
-    '—',
-    '0 payments',
-  ]);
+  await page.goto(`/transactions?transactionId=${bankAccounts[1].transactionIds[3]}`);
+  const details = transactionDetails(page);
   await details.merchant.click();
   const merchant = merchantDetails(details.root);
   await merchant.chart.press('End');
