@@ -15,10 +15,12 @@ export function NewAccounts({
   const words = newAccountsWords(accounts, names, today);
   if (accounts.length === 1) return words;
   return (
-    <AccountsButton
-      height='line'
-      title={words}
-      accounts={listedNewAccounts(accounts, names, today)}
-    />
+    <span className='inline-flex max-w-full items-center pointer-coarse:min-h-link'>
+      <AccountsButton
+        height='line'
+        title={words}
+        accounts={listedNewAccounts(accounts, names, today)}
+      />
+    </span>
   );
 }

@@ -351,17 +351,21 @@ for (const {width, presses} of [
     await expect(titled(presses[0])).toBeFocused();
   });
 
-test('several accounts that joined later get one line on Home and in a category, which opens the list of their first days', async ({
-  page,
-  bankData,
-}) => {
+function severalJoined() {
   const [current, joined] = oldAndNewAccountsHome();
   joined.accounts.push({
     ...joined.accounts[0],
     alias: 'New savings',
     transactions: [paid('2026-10-09', '-8.00', 'Example Kiosk', 'EATING_OUT')],
   });
-  for (const bank of [current, joined]) await bankData(bank);
+  return [current, joined];
+}
+
+test('several accounts that joined later get one line on Home and in a category, which opens the list of their first days', async ({
+  page,
+  bankData,
+}) => {
+  for (const bank of severalJoined()) await bankData(bank);
   const line = page.getByRole('button', {name: '2 accounts count from a later date'});
   const list = page.getByRole('dialog', {name: '2 accounts count from a later date'});
   for (const path of ['/', '/trends/categories/EATING_OUT']) {
@@ -374,6 +378,24 @@ test('several accounts that joined later get one line on Home and in a category,
     await page.keyboard.press('Escape');
     await expect(line).toBeFocused();
   }
+});
+
+test.describe('on a touch phone 320 px wide', () => {
+  test.use({viewport: {width: 320, height: 800}, hasTouch: true, isMobile: true});
+
+  test('the line on several accounts that joined later takes presses across 44 px without reaching the words above it', async ({
+    page,
+    bankData,
+  }) => {
+    for (const bank of severalJoined()) await bankData(bank);
+    const line = page.getByRole('button', {name: '2 accounts count from a later date'});
+    for (const path of ['/', '/trends', '/trends/categories/EATING_OUT']) {
+      await page.goto(path);
+      await expect(line).toBeVisible();
+      await expectLoaded(page);
+      expect(await wordsUnder(line, {within: 42}), path).toEqual([]);
+    }
+  });
 });
 
 test('days between two statements read as no data, the month is not compared with usual, and the figure opens the same total', async ({

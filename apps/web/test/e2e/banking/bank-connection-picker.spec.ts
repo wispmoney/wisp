@@ -32,6 +32,7 @@ import {
   scrollUnderFinger,
   storeTheme,
   wheelIntoView,
+  wordsUnder,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -511,6 +512,8 @@ test.describe('Find your bank', () => {
       }
       const bank = banks.first();
       await expect(bank).toBeVisible();
+      for (const text of [atUsualText, atLargeText])
+        await text(page, async () => expect(await wordsUnder(country)).toEqual([]));
       const loading = heights.splice(0);
       await measure(bank)();
       await atLargeText(page, async () => {

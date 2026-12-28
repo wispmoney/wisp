@@ -83,11 +83,11 @@ export const brokenWords = (button: Locator) =>
     return broken;
   });
 
-export const wordsUnder = (control: Locator) =>
-  control.evaluate((self) => {
+export const wordsUnder = (control: Locator, {within = 0} = {}) =>
+  control.evaluate((self, within) => {
     const box = self.getBoundingClientRect();
     const middle = (box.top + box.bottom) / 2;
-    const texts = document.createTreeWalker(self.closest('main')!, NodeFilter.SHOW_TEXT);
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const under: string[] = [];
     for (let text = texts.nextNode(); text; text = texts.nextNode()) {
       const {parentElement: owner, textContent: words} = text;
@@ -97,12 +97,15 @@ export const wordsUnder = (control: Locator) =>
       range.selectNodeContents(text);
       const isUnder = [...range.getClientRects()].some(
         ({left, right, top, bottom}) =>
-          top < middle && middle < bottom && left < box.right - 0.5 && right > box.left + 0.5,
+          top < middle + within / 2 &&
+          middle - within / 2 < bottom &&
+          left < box.right - 0.5 &&
+          right > box.left + 0.5,
       );
       if (isUnder) under.push(words!);
     }
     return under;
-  });
+  }, within);
 
 export const textFits = (element: Locator) =>
   element.evaluate((node) => node.scrollWidth <= node.clientWidth);
