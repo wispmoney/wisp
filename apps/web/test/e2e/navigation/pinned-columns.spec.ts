@@ -19,6 +19,9 @@ const scrollBy = (part: Locator, by: number) =>
     return scroller.scrollTop;
   }, by);
 
+const makeLongEnoughToScroll = (pinned: Locator) =>
+  pinned.evaluate((element) => (element.parentElement!.style.minHeight = '300vh'));
+
 async function expectStays(page: Page, part: Locator) {
   await expect(part).toBeVisible();
   const pinned = pinnedAround(part);
@@ -27,8 +30,7 @@ async function expectStays(page: Page, part: Locator) {
   await scrollBy(part, 9999);
   expect((await boxOf(part)).y, 'at the end of the page').toBeCloseTo(start.y, 0);
   await scrollBy(part, 0);
-  // The page is made long enough to scroll, whatever the test data shows on it.
-  await pinned.evaluate((element) => (element.parentElement!.style.minHeight = '300vh'));
+  await makeLongEnoughToScroll(pinned);
   for (const atSize of [atUsualText, atLargeText])
     await atSize(page, async () => {
       const {y} = await boxOf(part);
