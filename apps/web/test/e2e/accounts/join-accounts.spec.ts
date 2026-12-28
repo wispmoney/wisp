@@ -166,6 +166,8 @@ for (const width of [1440, 390]) {
     await expect(dialog).toContainText(
       "You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked about them again.",
     );
+    const effect = await boxOf(dialog.getByText('You can undo joining for an hour.'));
+    expect(effect.y + effect.height).toBeLessThanOrEqual((await boxOf(entries.first())).y);
     await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', {name: 'Not now'}).click();
     await expect(dialog).toBeHidden();

@@ -129,10 +129,7 @@ function Question({
       footer={
         <div className='flex w-full flex-col gap-2'>
           <p className='text-detail text-balance text-ink-quiet'>
-            <FailingLine failure={failure.inPlace}>
-              You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and
-              you won&apos;t be asked about them again.
-            </FailingLine>
+            <FailingLine failure={failure.inPlace}>{null}</FailingLine>
           </p>
           <CommitButton
             busy={isPending}
@@ -150,7 +147,7 @@ function Question({
       {...layer}
     >
       <p className='pb-4 text-copy text-balance wrap-anywhere text-ink-soft'>
-        {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days that are in both, the transactions from ${connection.aspspName} are kept, with your categories, notes and tags.`}
+        {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days that are in both, the transactions from ${connection.aspspName} are kept, with your categories, notes and tags. You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked about them again.`}
       </p>
       <ul className='divide-y divide-rule border-t border-rule'>
         {entries.map((entry) => {
