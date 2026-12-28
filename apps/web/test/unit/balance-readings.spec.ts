@@ -1,4 +1,4 @@
-import type {BankBalanceTrend, BankBalanceTrendPeriod} from '@wisp/contracts';
+import type {BankBalanceTrendPeriod, ReportScope, ScopedBankBalanceTrend} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
 import {
@@ -29,11 +29,25 @@ const period = (
   })),
 });
 
-const trend = (...periods: BankBalanceTrendPeriod[]): BankBalanceTrend => ({
+const trend = (...periods: BankBalanceTrendPeriod[]): ScopedBankBalanceTrend => ({
   baseCurrency: 'EUR',
   interval: 'month',
   periods,
+  scope: {
+    bankAccountIds: [...new Set(periods.flatMap(({accounts}) => accounts.map(({id}) => id)))],
+    from: '2026-07-01',
+    through: '2026-11-26',
+    heldBackBy: [],
+    outOfDate: [],
+    newAccounts: [],
+    missingDays: [],
+  },
 });
+
+const withNew = (
+  answer: ScopedBankBalanceTrend,
+  newAccounts: ReportScope['newAccounts'],
+): ScopedBankBalanceTrend => ({...answer, scope: {...answer.scope, newAccounts}});
 
 const has = (amount: string): Account => ({balance: amount, ownBalance: amount});
 const unknown: Account = {unknown: true};
@@ -165,12 +179,15 @@ test("an account's line is in its own currency, starts with its history, keeps l
     other: has('10.00'),
     mine: {ownBalance},
   });
-  const months = trend(
-    period('2026-07-31', '10.00', own(null)),
-    period('2026-08-31', '10.00', own('1200.50')),
-    period('2026-09-30', '10.00', own(null)),
-    period('2026-10-31', '10.00', own('-40.05')),
-    period('2026-11-26', '10.00', own('-40.05')),
+  const months = withNew(
+    trend(
+      period('2026-07-31', '10.00', own(null)),
+      period('2026-08-31', '10.00', own('1200.50')),
+      period('2026-09-30', '10.00', own(null)),
+      period('2026-10-31', '10.00', own('-40.05')),
+      period('2026-11-26', '10.00', own('-40.05')),
+    ),
+    [{bankAccountId: 'mine', coveredFrom: '2026-08-10'}],
   );
   const mine = {counted: [holds('mine', 'GBP', -40.05)]};
   const {days, since, currency} = balanceReadings(months, {...mine, coveredThrough: '2026-10-31'});
@@ -184,6 +201,39 @@ test("an account's line is in its own currency, starts with its history, keeps l
   expect(since).toBe('2026-08-31');
   expect(balanceReadings(months, mine).days.some(({carriedOn}) => carriedOn)).toBe(false);
   expect(balanceReadings(months, {counted: [holds('missing', 'GBP')]}).days).toEqual([]);
+});
+
+test('an account whose history starts later counts as nothing until then, also without an exchange rate', () => {
+  const {days, currency} = balanceReadings(
+    withNew(
+      trend(
+        period('2026-09-30', null, {one: pounds('100.00'), two: unknown}),
+        period('2026-10-31', null, {one: pounds('100.00'), two: pounds('50.00')}),
+        period('2026-11-26', null, {one: pounds('110.00'), two: pounds('50.00')}),
+      ),
+      [{bankAccountId: 'two', coveredFrom: '2026-10-05'}],
+    ),
+    {counted: [holds('one', 'GBP', 110), holds('two', 'GBP', 50)]},
+  );
+  expect(currency).toBe('GBP');
+  expect(days.map(({through}) => through)).toEqual([10000, 15000, 16000]);
+});
+
+test('a line whose range starts in a gap between two statements keeps the days of the gap', () => {
+  const {days, since} = balanceReadings(
+    trend(
+      period('2026-09-30', null, {one: unknown}),
+      period('2026-10-31', '20.00', {one: has('20.00')}),
+      period('2026-11-26', '30.00', {one: has('30.00')}),
+    ),
+    {counted: [holds('one', 'EUR', 30)]},
+  );
+  expect(days.map(({date, through}) => [date, through])).toEqual([
+    ['2026-09-30', null],
+    ['2026-10-31', 2000],
+    ['2026-11-26', 3000],
+  ]);
+  expect(since).toBe('2026-10-31');
 });
 
 const MONTH_ENDS = ['2026-07-31', '2026-08-31', '2026-09-30', '2026-10-31', '2026-11-26'];
@@ -244,7 +294,7 @@ const isUnknown = (account: MadeAccount, at: number) =>
 
 function answerFor(made: MadeCase) {
   const lastPoint = MONTH_ENDS.length - made.heldBack;
-  return trend(
+  const answer = trend(
     ...MONTH_ENDS.slice(0, lastPoint).flatMap((end, at) => {
       if (!made.accounts.some((account) => hasHistory(account, at))) return [];
       const counted = made.accounts.filter((one) => !one.isHidden && hasHistory(one, at));
@@ -275,6 +325,14 @@ function answerFor(made: MadeCase) {
       );
     }),
   );
+  return withNew(
+    answer,
+    made.accounts.flatMap(({id, startsAt}) =>
+      startsAt > 0
+        ? [{bankAccountId: id, coveredFrom: `${MONTH_ENDS[startsAt].slice(0, 7)}-02`}]
+        : [],
+    ),
+  );
 }
 
 function totalNow(accounts: MadeAccount[]) {
@@ -287,15 +345,24 @@ function totalNow(accounts: MadeAccount[]) {
   return total ? {cents: Math.round(total.amount * 100), currency: total.currency} : undefined;
 }
 
-const CASES = Array.from({length: 3000}, (_, seed) => seed + 1);
+const CASES = Array.from({length: 4000}, (_, seed) => seed + 1);
 
 test('for any mix of currencies, gaps, empty, hidden and held-back accounts, every figure is the sum of its accounts and every change compares the same accounts in one currency', () => {
-  const seen = {own: 0, converted: 0, unknown: 0, changes: 0, restsWithout: 0};
+  const seen = {
+    own: 0,
+    converted: 0,
+    unknown: 0,
+    changes: 0,
+    restsWithout: 0,
+    laterWithoutRate: 0,
+    startsInGap: 0,
+  };
   for (const seed of CASES) {
     const made = madeCase(seed);
     const shown = made.accounts.filter(({isHidden}) => !isHidden);
     const now = totalNow(shown);
-    const {days, currency, atRest, on} = balanceReadings(answerFor(made), {
+    const answer = answerFor(made);
+    const {days, currency, atRest, on} = balanceReadings(answer, {
       counted: shown.map(({id, currency, now: cents}) => holds(id, currency, cents / 100)),
       now,
     });
@@ -311,13 +378,21 @@ test('for any mix of currencies, gaps, empty, hidden and held-back accounts, eve
     };
     const unknownOn = (date: string) =>
       shown.flatMap((one) => (isUnknown(one, at(date)) ? [one.id] : []));
-    const isSure = (date: string) => unknownOn(date).length === 0;
+    const isStarted = ({end}: {end: string}) => shown.some((one) => hasHistory(one, at(end)));
+    const readable = answer.periods.filter(isStarted).map(({end}) => end);
+    expect(
+      days.map(({date}) => date),
+      `case ${seed}`,
+    ).toEqual(readable);
+    if (days[0]?.through === null) seen.startsInGap++;
 
     for (const day of days) {
       const {cents, change, ...reading} = on(day);
       const where = `case ${seed}, ${day.date}`;
       expect(reading, where).toEqual({date: day.date, currency});
-      if (cents !== null || isSure(day.date)) expect(cents, where).toBe(sumOn(day.date));
+      expect(cents, where).toBe(sumOn(day.date));
+      const isLater = shown.some((one) => !hasHistory(one, at(day.date)));
+      if (isLater && currency === 'GBP' && made.rate === null) seen.laterWithoutRate++;
       if (cents === null) seen.unknown++;
       if (!change) continue;
       seen.changes++;
