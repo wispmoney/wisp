@@ -20,6 +20,7 @@ import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {Bone, TextBone} from '@/components/shared/loading';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Skeleton} from '@/components/ui/skeleton';
+import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
 import {
@@ -34,13 +35,13 @@ import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
-import {formatMonth} from '@/utils/month';
 
 import {merchantQueryKeys} from '../api/merchant-query-keys';
 import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-recurring';
 import {type NearbyScope, useGetNearbyTransactions} from '../api/use-get-nearby-transactions';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionDate} from '../utils/formatters';
+import {shortName, shortestName, shownPeriod} from '../utils/shown-period';
 import {PaymentMark} from './merchant-mark';
 
 const MIN_MONTHS_FOR_BARS = 3;
@@ -483,14 +484,14 @@ function MonthChart({
 }) {
   const {merchant} = useGetMerchant(merchantGroupId);
   const figuresCurrency = useFiguresCurrency(merchant);
-  const asOf = useLocalDate();
+  const calendar = useCalendar();
   const {
     data: periods,
     isPlaceholderData,
     isError,
     error,
     refetch,
-  } = useGetMerchantPeriods(merchantGroupId, 'month', asOf);
+  } = useGetMerchantPeriods(merchantGroupId, 'month', calendar);
   if (merchant && merchant.count < MIN_MONTHS_FOR_BARS) return null;
   if (merchant && merchant.excluded.leftOutOrHidden === merchant.count) return null;
   if (isError)
@@ -532,8 +533,8 @@ function MonthChart({
   const holds = (period: ScopedMerchantGroupPeriod) =>
     date !== null && period.start <= date && date <= period.end;
   const selected = shown.findIndex(holds);
-  const monthName = (period: ScopedMerchantGroupPeriod, pattern: string) =>
-    formatMonth(period.start.slice(0, 7), pattern);
+  const monthOf = ({start}: ScopedMerchantGroupPeriod) => shownPeriod({period: start}, calendar);
+  const shortMonth = (period: ScopedMerchantGroupPeriod) => shortName(monthOf(period));
   const back = shown.some((period) => netOf(period) < 0);
   const moneyMeasure = incoming ? 'Received' : 'Paid';
   const measure = currency ? moneyMeasure : 'Payments';
@@ -551,8 +552,9 @@ function MonthChart({
             : []),
         ]}
         currency={currency}
-        label={`${measure} per month, ${monthName(shown[0], 'MMM yyyy')} to ${monthName(shown[shown.length - 1], 'MMM yyyy')}. The table below lists every month.`}
-        xLabel={(index) => label(shown[index], monthName(shown[index], 'MMM yyyy'))}
+        label={`${measure} per month, ${shortMonth(shown[0])} to ${shortMonth(shown[shown.length - 1])}. The table below lists every month.`}
+        xLabel={(index) => label(shown[index], shortMonth(shown[index]))}
+        xShortLabel={(index) => shortestName(monthOf(shown[index]))}
         xTicks={[0, shown.length - 1]}
         faded={selected < 0 ? (index) => !shown[index].complete : (index) => index !== selected}
         size='compact'
@@ -561,7 +563,7 @@ function MonthChart({
           onNote(
             period
               ? {
-                  when: label(period, monthName(period, 'MMM yyyy')),
+                  when: label(period, shortMonth(period)),
                   amount: amountText(period),
                   detail: currency ? countLabel(period.count, 'payment') : undefined,
                 }
@@ -577,7 +579,7 @@ function MonthChart({
         rows={shown.map((period) => ({
           key: period.start,
           cells: [
-            `${label(period, monthName(period, 'MMMM yyyy'))}${holds(period) ? ", this payment's month" : ''}`,
+            `${label(period, monthOf(period).name)}${holds(period) ? ", this payment's month" : ''}`,
             ...(currency ? [amountText(period)] : []),
             countLabel(period.count, 'payment'),
           ],
