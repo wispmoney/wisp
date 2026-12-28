@@ -15,6 +15,7 @@ export const bankQueryKeys = {
     ['bank-transactions', 'ledger', filters, sort] as const,
   importedTransactions: (importId: string, search: string) =>
     ['bank-transactions', 'import', importId, search] as const,
+  quickSearch: (search: string) => ['bank-transactions', 'quick-search', search] as const,
   transactionsRoot: ['bank-transactions'] as const,
   bulkCategoryPreview: ['bulk-category-preview'] as const,
   categorizeRoot: ['categorize'] as const,

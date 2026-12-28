@@ -2,6 +2,7 @@ import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {ArrowDown, Link2} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
+import {Button as CoreButton} from '@/components/core/button';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Badge} from '@/components/ui/badge';
@@ -23,13 +24,13 @@ import {ImportedFilesTile} from '@/features/banking/components/account-tiles';
 import {BankLogo} from '@/features/banking/components/bank-logo';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
-import {plural} from '@/features/file-import/utils/import-format';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
-import {BankLine, BankLineButton} from './bank-line';
+import {BankLine} from './bank-line';
 
 function dayRange(from: string | null, through: string | null) {
   if (!from || !through) return null;
@@ -40,12 +41,14 @@ export function JoinReviewLine({count, onReview}: {count: number; onReview: () =
   return (
     <BankLine
       data-testid='join-review-line'
-      icon={<Link2 aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />}
-      action={<BankLineButton onClick={onReview}>Review</BankLineButton>}
+      icon={<Link2 />}
+      action={
+        <CoreButton variant='text' onClick={onReview}>
+          Review
+        </CoreButton>
+      }
     >
-      <span className='text-muted-foreground'>
-        You may already import {count} of these accounts
-      </span>
+      You may already import {count} of these accounts
     </BankLine>
   );
 }
@@ -177,7 +180,7 @@ function JoinStep({
       <AccountSide
         tile={<ImportedFilesTile />}
         name={account ? accountName(account) : 'Imported account'}
-        detail={`Imported · ${plural(first.importedTransactionCount, 'transaction')}${range ? `, ${range}` : ''}`}
+        detail={`Imported · ${countLabel(first.importedTransactionCount, 'transaction')}${range ? `, ${range}` : ''}`}
       />
     );
   };
@@ -312,7 +315,7 @@ function JoinStep({
       <ResponsiveDialogFooter className='shrink-0 gap-2 md:px-6 md:pt-4 md:pb-6'>
         <Button disabled={isPending} onClick={() => void answer()} className='md:order-2'>
           {isPending && <PendingLabel>{count === 0 ? 'Saving…' : 'Joining…'}</PendingLabel>}
-          {!isPending && (count === 0 ? 'Keep all apart' : `Join ${plural(count, 'account')}`)}
+          {!isPending && (count === 0 ? 'Keep all apart' : `Join ${countLabel(count, 'account')}`)}
         </Button>
         <Button variant='ghost' type='button' onClick={onClose} className='md:order-1'>
           Not now

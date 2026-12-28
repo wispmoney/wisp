@@ -14,8 +14,8 @@ import {
   expect,
   merchantDetails,
   merchantPanel,
-  paymentDetails,
   test,
+  transactionDetails,
   transactionList,
 } from '../../fixtures';
 import {failLaterPages, fulfillError, holdRequests} from '../../utils/api-mocks';
@@ -29,7 +29,6 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
-import {paymentPath} from '../../utils/payment-details';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 import {merchantIdOf} from '../../utils/trends';
@@ -218,6 +217,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     await expect(details.table.getByRole('row')).toHaveCount(13);
     await page.keyboard.press('Escape');
     await expect(details.table).toHaveCount(0);
+    await expect(details.openTable).toBeFocused();
     await expect(details.kind).toBeVisible();
     await expect(details.name(BURGER)).toBeVisible();
   });
@@ -274,26 +274,24 @@ async function pressBar({chart, bars}: ReturnType<typeof merchantPanel>, at: num
 const LEFT_OUT = {leftOutOfTotals: true};
 const UNCONVERTED = {currency: 'CHF'};
 
-for (const {what, overrides, facts, months} of [
-  {what: 'left out of totals', overrides: [LEFT_OUT, LEFT_OUT, LEFT_OUT], facts: [], months: []},
+for (const {what, overrides, facts} of [
+  {what: 'left out of totals', overrides: [LEFT_OUT, LEFT_OUT, LEFT_OUT], facts: []},
   {
     what: 'without a converted amount',
     overrides: [UNCONVERTED, UNCONVERTED, UNCONVERTED],
     facts: ['Not in totals3 transactions without a converted amount'],
-    months: [/^Payments per month/],
   },
   {
     what: 'left out of totals or without a converted amount',
     overrides: [LEFT_OUT, UNCONVERTED, UNCONVERTED],
     facts: [],
-    months: [/^Payments per month/],
   },
 ])
   test(`a merchant whose every payment is ${what} leads with how many there are, without an amount or a chart`, async ({
     page,
     bankData,
   }) => {
-    const {bankAccounts} = await bankData(
+    await bankData(
       fetchedToday([
         burgerPayment('2026-10-12', '-20.00', BURGER_NL, overrides[0]),
         burgerPayment('2026-09-20', '5.00', BURGER_NL, overrides[1]),
@@ -311,21 +309,13 @@ for (const {what, overrides, facts, months} of [
       `${BURGER_NL}2 payments · last 12 Oct`,
       `${BURGER_ONLINE}1 payment · last 14 Aug`,
     ]);
-    await page.goto(
-      await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], MERCHANTS_NOW),
-    );
-    const transaction = paymentDetails(page);
-    await expect(transaction.merchant).toHaveText(`Merchant${BURGER}3 payments since Aug 2026`);
-    await expect(transaction.paymentsAround.getByRole('listitem')).toHaveCount(3);
-    await expect(transaction.history.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
-    await expect(transaction.months).toHaveText(months);
   });
 
-test('a total of counted payments and its merchant row count and date from the counted ones, past others not converted', async ({
+test('a total of counted payments counts and dates from the counted ones, past others not converted', async ({
   page,
   bankData,
 }) => {
-  const {bankAccounts} = await bankData(
+  await bankData(
     fetchedToday([
       burgerPayment('2026-10-14', '-15.00', BURGER_NL, UNCONVERTED),
       burgerPayment('2026-10-05', '-8.00'),
@@ -339,17 +329,10 @@ test('a total of counted payments and its merchant row count and date from the c
   await expect(details.caption).toHaveText('Spent across 2 payments since Oct 2026');
   await expect(details.facts).toHaveText([
     'Average€8.00',
-    'How oftenAbout 2× a week',
     'First payment1 Oct 2026',
     'Latest payment5 Oct 2026',
     'Not in totals3 transactions',
   ]);
-  await page.goto(
-    await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], MERCHANTS_NOW),
-  );
-  await expect(paymentDetails(page).merchant).toHaveText(
-    `Merchant${BURGER}2 payments since Oct 2026`,
-  );
 });
 
 const pay = (bookingDate: string, amount: string, overrides = {}) =>
@@ -396,27 +379,20 @@ for (const {what, data, count, since, facts, chart} of [
     page,
     bankData,
   }) => {
-    const {bankAccounts} = await bankData(data);
+    await bankData(data);
     const {details} = await openBurger(page);
     await expect(details.total).toHaveText('+€100.00');
     await expect(details.caption).toHaveText(`Received across ${count} ${since}`);
     await expect(details.facts).toHaveText(facts);
     await expect(details.overTime).toHaveCount(chart);
-    await page.goto(
-      await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], MERCHANTS_NOW),
-    );
-    await expect(paymentDetails(page).merchant).toHaveText(
-      `Merchant${BURGER}${count} · +€100.00 ${since}`,
-    );
   });
 
-for (const {what, account, overrides, excluded, row} of [
+for (const {what, account, overrides, excluded} of [
   {
     what: 'on a hidden account',
     account: withHidden,
     overrides: {},
     excluded: '2 transactions',
-    row: '+€12.00 refunded since Oct 2026',
   },
   {
     what: 'without a converted amount',
@@ -424,14 +400,13 @@ for (const {what, account, overrides, excluded, row} of [
       fetchedToday([...shown, ...others]),
     overrides: UNCONVERTED,
     excluded: '2 transactions without a converted amount',
-    row: 'Refunded since Oct 2026',
   },
 ])
   test(`a merchant with a counted refund and every payment ${what} leads with the money back, without a chart`, async ({
     page,
     bankData,
   }) => {
-    const {bankAccounts} = await bankData(
+    await bankData(
       account(
         [burgerPayment('2026-10-14', '12.00')],
         [
@@ -452,10 +427,6 @@ for (const {what, account, overrides, excluded, row} of [
       `${BURGER_ONLINE}2 payments · last 12 Oct`,
       `${BURGER_NL}1 payment · last 14 Oct+€12.00`,
     ]);
-    await page.goto(
-      await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], MERCHANTS_NOW),
-    );
-    await expect(paymentDetails(page).merchant).toHaveText(`Merchant${BURGER}${row}`);
   });
 
 test('a merchant without payments in the last year says so in place of its chart, and its years still show', async ({
@@ -602,10 +573,9 @@ test.describe('on a touch phone', () => {
 
   test('a finger scrolls a merchant opened from transaction details', async ({page, bankData}) => {
     const {bankAccounts} = await bankData(fetchedToday(burgerYear()));
-    await page.goto(
-      await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], MERCHANTS_NOW),
-    );
-    await paymentDetails(page).merchant.click();
-    await expectFingerScrollsToLast(page, paymentDetails(page).root);
+    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+    const details = transactionDetails(page);
+    await details.merchant.click();
+    await expectFingerScrollsToLast(page, details.root);
   });
 });

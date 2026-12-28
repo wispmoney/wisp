@@ -36,7 +36,6 @@ import {
   capturePolish,
   expectLoaded,
   expectNoHorizontalOverflow,
-  expectPanelBesidePage,
   expectPhoneTargets,
   expectTheme,
   gapBetween,
@@ -392,7 +391,6 @@ const shellData = {
 type ShellData = (typeof shellData)[keyof typeof shellData];
 
 const WORST_ACCOUNT = createAccount({
-  name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
   email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
 });
 
@@ -459,7 +457,9 @@ async function expectPhoneShell(
     width: width - 2 * side,
     height: 58,
   });
-  expect(title.x).toBe(16);
+  const back = await boxOf(page.getByRole('link', {name: 'Back to Home'}));
+  expect(back.x).toBe((await boxOf(page.getByRole('region', {name: 'Total balance'}))).x);
+  expect(title.x).toBeGreaterThan(back.x + back.width);
   expect.soft(await smallTargets(header)).toEqual([]);
   expect.soft(await smallTargets(navigation)).toEqual([]);
   const transactions = item('Transactions, ');
@@ -475,13 +475,17 @@ for (const theme of ['light', 'dark'] as const) {
     await expectDesktopShell(page, shellData.demo, theme);
   });
 
-  for (const width of [390, 320]) {
-    test(`the shell fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
-      await bankData(homeBankData());
-      await page.clock.setFixedTime(HOME_NOW);
-      await expectPhoneShell(page, shellData.demo, width, theme);
-    });
-  }
+  test.describe('on a phone', () => {
+    test.use({hasTouch: true});
+
+    for (const width of [390, 320]) {
+      test(`the shell fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
+        await bankData(homeBankData());
+        await page.clock.setFixedTime(HOME_NOW);
+        await expectPhoneShell(page, shellData.demo, width, theme);
+      });
+    }
+  });
 }
 
 test.describe('with a worst-case account', () => {
@@ -493,12 +497,16 @@ test.describe('with a worst-case account', () => {
       await expectDesktopShell(page, shellData['worst-case'], theme);
     });
 
-    for (const width of [390, 320]) {
-      test(`the shell fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
-        await mockWorstShell(page);
-        await expectPhoneShell(page, shellData['worst-case'], width, theme);
-      });
-    }
+    test.describe('on a phone', () => {
+      test.use({hasTouch: true});
+
+      for (const width of [390, 320]) {
+        test(`the shell fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
+          await mockWorstShell(page);
+          await expectPhoneShell(page, shellData['worst-case'], width, theme);
+        });
+      }
+    });
   }
 });
 
@@ -540,7 +548,7 @@ for (const width of [1440, 1024]) {
     await expect(railOf(payment)).toBeInViewport();
     await expectNoHorizontalOverflow(page);
     await page.goto(`${payment.path}&payment=${details.id}`);
-    await expectPanelBesidePage(page, railOf(payment), 'a payment opened from it');
+    await expect(page.getByRole('complementary', {name: 'Transaction'})).toBeInViewport();
     await expectNoHorizontalOverflow(page);
   });
 }

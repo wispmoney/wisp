@@ -20,8 +20,8 @@ import {
   REMOVE_BANK_ACCOUNT_KEY,
   useRemoveBankAccount,
 } from '@/features/file-import/api/use-bank-account-settings';
-import {plural} from '@/features/file-import/utils/import-format';
 import {wasToasted} from '@/utils/api';
+import {countLabel} from '@/utils/count-label';
 
 export type RemovalCounts = {transactions: number; imports: number | null} | null;
 
@@ -78,8 +78,8 @@ function RemoveStep({
     }
     notice(
       counts.transactions > 0
-        ? `${name} removed with its ${plural(counts.transactions, 'transaction')}`
-        : `${name} removed`,
+        ? `${name} deleted with its ${countLabel(counts.transactions, 'transaction')}`
+        : `${name} deleted`,
       {id: `account-removed-${account.id}`},
     );
     onClose();
@@ -106,8 +106,8 @@ function RemoveStep({
   return (
     <>
       <ResponsiveDialogHeader className='text-start'>
-        <ResponsiveDialogTitle className='wrap-break-word'>Remove {name}?</ResponsiveDialogTitle>
-        <ResponsiveDialogDescription>This permanently deletes:</ResponsiveDialogDescription>
+        <ResponsiveDialogTitle className='wrap-break-word'>Delete {name}?</ResponsiveDialogTitle>
+        <ResponsiveDialogDescription>This deletes:</ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody className='grid grid-cols-1 gap-3'>
         <dl
@@ -128,7 +128,7 @@ function RemoveStep({
         </p>
         {failure && (
           <FailureAlert>
-            {`Couldn't ${failure === 'remove' ? 'remove' : 'hide'} ${name}. Try again in a moment.`}
+            {`Couldn't ${failure === 'remove' ? 'delete' : 'hide'} ${name}. Try again in a moment.`}
           </FailureAlert>
         )}
       </ResponsiveDialogBody>
@@ -139,7 +139,7 @@ function RemoveStep({
           onClick={() => void remove()}
           className='md:order-3'
         >
-          {isPending ? <PendingLabel>Removing…</PendingLabel> : 'Remove account'}
+          {isPending ? <PendingLabel>Deleting…</PendingLabel> : 'Delete account'}
         </Button>
         <Button variant='outline' type='button' onClick={onClose} className='md:order-2'>
           Cancel

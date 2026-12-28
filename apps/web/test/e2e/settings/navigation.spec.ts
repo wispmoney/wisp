@@ -390,7 +390,7 @@ test.describe('Settings screens', () => {
     await expect(sidebar(page).settings).toHaveAttribute('aria-current', 'page');
     await expect(sidebar(page).current).toHaveCount(0);
     expect(await currentLabels(settings.list)).toEqual([expect.stringContaining('Profile')]);
-    await expect(profileSettings(page).changeName).toBeVisible();
+    await expect(profileSettings(page).changeEmail).toBeVisible();
     const entries = await page.evaluate(() => history.length);
 
     const titles: number[] = [];
@@ -438,7 +438,7 @@ test.describe('Settings screens', () => {
 
     await settings.list.getByRole('link').first().click();
     await expect(settings.title('Profile')).toBeVisible();
-    await expect(profileSettings(page).changeName).toBeVisible();
+    await expect(profileSettings(page).changeEmail).toBeVisible();
     await settings.close.click();
     for (const section of SECTIONS) {
       await settings.section(section.label).click();

@@ -8,10 +8,10 @@ import {useIsOutline} from '@/components/shared/use-outline';
 import {MissingAmounts} from '@/features/banking/components/missing-amounts';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {longestOf} from '@/utils/figure-text';
-import {signedAmount} from '@/utils/format-currency';
+import {netAmount} from '@/utils/format-currency';
 import {formatMoney, toCents} from '@/utils/money';
 
-import {countLabel, missingAmountsOf, summaryFigure} from '../utils/lines';
+import {missingAmountsOf, summaryFigure, transactionCount} from '../utils/lines';
 
 type Totals = Pick<
   BankTransactionTotals,
@@ -34,7 +34,7 @@ export function MetaSummary({
       data-testid='bank-transactions-summary-strip'
       className='flex min-w-0 flex-wrap py-2 whitespace-pre @min-summary:flex-nowrap'
     >
-      <span className='h-summary @max-summary:basis-full'>{countLabel(totals.count)}</span>
+      <span className='h-summary @max-summary:basis-full'>{transactionCount(totals.count)}</span>
       {recalculating && (
         <span data-sweeps>
           <span className='@max-summary:hidden'>{' · '}</span>
@@ -69,22 +69,24 @@ export function ViewTotals({
   filters,
   onFlow,
   recalculating = false,
+  loading = false,
   inactive = false,
 }: {
   recalculating?: boolean;
+  loading?: boolean;
   totals: Totals | undefined;
   settling: boolean;
   filters: BankTransactionFilterParams;
   onFlow: (cashFlow: 'SPENDING' | 'INCOME') => void;
   inactive?: boolean;
 }) {
-  const waits = useIsOutline() || recalculating;
+  const waits = useIsOutline() || recalculating || loading;
   const currency = waits ? null : (totals?.baseCurrency ?? null);
   const money = (value: string) => (currency ? formatMoney(value, currency) : '—');
   const figures = totals && {
     SPENDING: money(totals.spending),
     INCOME: money(totals.income),
-    net: currency ? signedAmount(Number(totals.net), currency) : '—',
+    net: currency ? netAmount(Number(totals.net), currency) : '—',
   };
   const longest = longestOf(Object.values(figures ?? {}).map((text) => ({text})));
   const figure = (key: 'SPENDING' | 'INCOME' | 'net') => (
@@ -96,7 +98,7 @@ export function ViewTotals({
     <section
       aria-labelledby='view-totals-heading'
       inert={inactive || undefined}
-      data-sweeps={recalculating || undefined}
+      data-sweeps={recalculating || loading || undefined}
       className='flex flex-col'
     >
       <SectionHeading id='view-totals-heading' title='In this view' />
@@ -122,7 +124,7 @@ export function ViewTotals({
       </ul>
       {totals && (
         <p className='pt-2 font-text text-meta text-ink-quiet'>
-          {countLabel(totals.count)}
+          {transactionCount(totals.count)}
           {currency &&
             !settling &&
             filters.baseAmount !== 'MISSING' &&

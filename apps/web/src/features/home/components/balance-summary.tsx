@@ -39,6 +39,7 @@ type BalanceProps = {
   now: number;
 };
 
+const FROM_HOME = {isFromHome: true};
 const USUAL_TOTAL = {amount: 10_000, currency: 'EUR'};
 
 function totalText(balance: ReturnType<typeof useBalance>): FigureText {
@@ -95,7 +96,7 @@ function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
   return (
     <FigureRoom longest={total} className='flex'>
       <Link
-        {...linkFrom('total', {to: '/accounts'})}
+        {...linkFrom('total', {to: '/accounts', state: FROM_HOME})}
         data-opener-part='balance'
         data-testid='balance'
         className='hit-area flex min-h-control min-w-0 flex-col justify-center rounded-focus font-text focus-inside hit-side'
@@ -226,7 +227,7 @@ function BalanceDetail({
     <>
       <div className='flex items-start gap-3'>
         <Link
-          {...linkFrom('total', {to: '/accounts'})}
+          {...linkFrom('total', {to: '/accounts', state: FROM_HOME})}
           className='group @container hit-area block min-w-0 flex-1 rounded-focus focus-inside hit-side'
         >
           <h2 className='flex min-h-control items-center gap-1 font-text text-context text-ink-soft group-hover:text-action'>
@@ -277,17 +278,19 @@ function BalanceDetail({
           {shown.map(({account, bank}) => (
             <AccountRow
               key={account.id}
-              link={linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
-              mark={
-                <BankMark round name={bank.name} artwork={artwork(bank.name, bank.connection)} />
-              }
+              link={linkFrom(account.id, {
+                to: '/accounts',
+                search: {accountId: account.id},
+                state: FROM_HOME,
+              })}
+              mark={<BankMark name={bank.name} artwork={artwork(bank.name, bank.connection)} />}
               name={names.get(account.id)}
               amount={<AccountAmount text={balanceText(accountBalance(account))} />}
             />
           ))}
           {rest.length > 0 && (
             <AccountRow
-              link={linkFrom('more', {to: '/accounts'})}
+              link={linkFrom('more', {to: '/accounts', state: FROM_HOME})}
               mark={<Mark size='bank' icon={<Ellipsis />} />}
               name={`${rest.length} more`}
               amount={

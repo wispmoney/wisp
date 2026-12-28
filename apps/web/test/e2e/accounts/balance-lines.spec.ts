@@ -199,7 +199,7 @@ test("an import that ends the total's line early is named under it with its last
     const lineAsked = page.waitForRequest(/\/balance-trend\?/);
     await page.goto('/accounts');
     await lineAsked;
-    await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
+    await expect(accounts.loading).toBeVisible();
     releaseCovered();
     await expect(accounts.bank(BANK)).toBeVisible();
     const places = () => Promise.all([boxOf(total), boxOf(accounts.bank(BANK))]);

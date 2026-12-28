@@ -12,6 +12,7 @@ import {
 import {firstRowsOf, neverSentGroups} from '../../src/features/file-import/utils/never-sent-rows';
 import {candidate} from '../data/bank-import-doubtful-row.data';
 import {fileRow} from '../data/bank-import-file-row.data';
+import {hideAmounts} from './amounts-switch';
 
 const payment = {date: '2026-06-02', amount: '-5.00', description: 'Example Shop'};
 const match = candidate({id: 'match', ...payment});
@@ -96,5 +97,24 @@ test('rows a bank never sent are grouped biggest first, and a page of them ends 
   expect(shownAt(9)).toEqual([
     ['Example Shop', ['2', '3', '4']],
     ['Example Fee', ['1']],
+  ]);
+});
+
+test('payees whose shown names end alike stay groups of their own while amounts are hidden', () => {
+  hideAmounts(true);
+  const neverSent = (id: string, description: string): BankImportNeverSentRow => ({
+    id,
+    kind: 'not_in_bank',
+    bankAccountId: 'account',
+    row: fileRow({...payment, description}),
+  });
+  const groups = neverSentGroups([
+    neverSent('1', 'NL91ABNA0417164300'),
+    neverSent('2', 'NL64INGB0000004300'),
+  ]);
+  hideAmounts(false);
+  expect(groups.map(({label, rows}) => [label, rows.length])).toEqual([
+    ['••4300', 1],
+    ['••4300', 1],
   ]);
 });

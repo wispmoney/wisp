@@ -144,7 +144,7 @@ async function expectResultThenFilledHome(page: Page, {line}: {line: string}) {
   await expect(
     root.getByRole('switch', {name: 'Remind me every month to add the next file'}),
   ).toBeVisible();
-  await expect(root.getByRole('button', {name: 'Remove import'})).toBeVisible();
+  await expect(root.getByRole('button', {name: 'Delete import'})).toBeVisible();
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
   await root.getByRole('button', {name: 'Go to Home'}).click();
   await expect(root).toBeHidden();

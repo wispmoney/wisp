@@ -13,6 +13,7 @@ import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
 import {dayLabel, daysBetween, longDayLabel} from '@/utils/day-labels';
 import type {FigureText} from '@/utils/figure-text';
+import {spokenAmount, useAmountsHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
 import {useReadDay} from '../hooks/use-read-day';
@@ -95,9 +96,10 @@ export function PeriodReading({
   const {day, isPicked, isRead} = readDay;
   const links = day && linksOf(day);
 
+  const hidden = useAmountsHidden();
   const longest = useMemo(
-    () => longestFigure(currency, [...days, ...roomFor]),
-    [currency, days, roomFor],
+    () => longestFigure(currency, hidden ? days.slice(-1) : [...days, ...roomFor]),
+    [currency, days, hidden, roomFor],
   );
 
   const read = (
@@ -203,7 +205,7 @@ function ReadingFigure({
       return (
         <Link
           {...link}
-          aria-label={`${words.figure(longDayLabel(day.date))}, ${centsMoney(day.through!, currency)}. Show these transactions`}
+          aria-label={`${words.figure(longDayLabel(day.date))}, ${spokenAmount(centsMoney(day.through!, currency))}. Show these transactions`}
           data-testid={`${view}-figure`}
           className='group hit-area inline-flex min-h-control max-w-full items-center gap-2.5 rounded-focus align-top focus-inside hit-side'
         >

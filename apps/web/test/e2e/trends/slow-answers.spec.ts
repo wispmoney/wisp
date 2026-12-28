@@ -250,7 +250,7 @@ for (const {name, address, what, late, width, text, visited, currencies} of [
     expect(await movedPlaces(page)).toEqual([]);
   });
 
-test('in Trends, a list opened before the account names are in shows its dates and fills in the names', async ({
+test('in Trends, a list opened before the account names are in stays grey until all of it is known', async ({
   page,
   bankData,
 }) => {
@@ -265,8 +265,8 @@ test('in Trends, a list opened before the account names are in shows its dates a
     await expect.poll(() => release.held.length).toBeGreaterThan(0);
     await page.clock.runFor(5_000);
     await page.getByRole('button', {name: '2 accounts have no recent data'}).click();
-    await expect(rows).toHaveText(['No data after 2 Oct', '']);
-    await expect(list.getByRole('button', {name: 'Leave it out'})).toBeVisible();
+    await expect(list).toHaveText('2 accounts have no recent dataLoading accounts');
+    await expect(list.getByRole('button')).toHaveAccessibleName('Close');
   } finally {
     release();
   }

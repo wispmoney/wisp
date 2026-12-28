@@ -19,15 +19,15 @@ The phone comes first: held in one hand, often for ten seconds.
 - **Neutrals** are near-white and near-black with a trace of warmth.
 - **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
 - **Both themes are finished designs**.
-- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
+- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour, never the spending colour.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
 
 ## Type
 
-- **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
-- **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are heavier than body text, to read as pressable.
+- **Newsreader** gives titles, section headings and the few large totals weight without colour or boxes.
+- **Geist** is for everything else, with Inter's letters for Greek, which both lack. Controls and rows are heavier than body text, to read as pressable.
 - Amounts in lists use equal-width figures, lined up right. Screen readers get the full amount.
 - A title's last two words stay together where possible. A short one shrinks up to 15% for one line, else breaks evenly.
 - Named values adapt sizes to the window, never a component. `Figure` fits an amount to its room; amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
@@ -62,11 +62,11 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
 - **A step's buttons** stay in view and end right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
-- Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
+- Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title.
 - Short texts are balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier from the left. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first press opened. A sheet never opens another.
-- **A searchable list** marks the row Enter would take only once the keyboard is used.
+- **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **To do**'s red dot means only bank access or a failing sync.
@@ -92,19 +92,19 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 A round mark starts a row and only decorates. One shared part draws each kind.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), in any row: a logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. Its colour is the merchant's main category's. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), in any row: a logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, to weigh as much as a logo. A payment has its category's icon, a merchant its name's first letter or digit. Its colour is the merchant's main category's. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
 - **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
 - **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). Without room for names, an icon in the first tag's colour stands for them, with their number from two on. The list of tags has that icon on a pale circle (`TagMark`).
-- **An account** has its bank's logo, or the bank's initials.
+- **An account** has its bank's logo, or its initials; under its bank's heading, its type's icon.
 
 ## Transactions
 
 A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row, like a category page's category.
 
-- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it has its own line; only that row grows.
+- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. The row keeps its height, except in a narrow list sorted by amount, at large text or below 320 px: there it gets its own line.
 - A row's signs never add a line or push the category away (`RowSigns`). A clock right after the name means pending and always stays. With columns, note, first tag by name, "+2" and recurring sign stand by the name; elsewhere after the category, tags as icon and count.
 - Without room the recurring sign goes first, then the tag's name (ellipsis, then icon and count), then the account. No sign is cut.
-- A sign can't be pressed. It says what it is under the pointer, on keyboard focus and in the row's name; on a phone the details do.
+- A sign can't be pressed. It says what it is on hover, on keyboard focus and in the row's name; on a phone the details do.
 - Own transfers and currency exchanges have one row in their details, Type, and In totals only when left out or on a hidden account.
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.

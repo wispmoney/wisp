@@ -132,7 +132,7 @@ export function createOfflinePersistence(
       if (saveFailedFor !== serializedAccountId)
         notice.warning("Can't save data for offline use", {
           id: SAVE_FAILED_TOAST,
-          description: 'The browser refused to store it. What you open now may not work offline.',
+          description: "Your browser didn't allow it. What you open now may not work offline.",
           stays: true,
         });
       saveFailedFor = serializedAccountId;

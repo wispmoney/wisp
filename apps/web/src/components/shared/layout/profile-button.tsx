@@ -12,7 +12,7 @@ export function ProfileButton({className, ...props}: Omit<ComponentProps<'a'>, '
   const settingsOpen = useLocation({
     select: ({pathname}) => isInSettings(pathname),
   });
-  const initial = initialOf(useCurrentAccount({skipFetch: true}).currentAccount?.name);
+  const {currentAccount} = useCurrentAccount({skipFetch: true});
   return (
     <Link
       {...props}
@@ -24,7 +24,11 @@ export function ProfileButton({className, ...props}: Omit<ComponentProps<'a'>, '
       data-testid='profile-button'
       className={cn(PROFILE, className)}
     >
-      {initial ?? <UserRound aria-hidden className='size-soft-glyph icon-stroke' />}
+      {currentAccount ? (
+        initialOf(currentAccount.email)
+      ) : (
+        <UserRound aria-hidden className='size-soft-glyph icon-stroke' />
+      )}
       <span aria-hidden className={PROFILE_MARK} />
     </Link>
   );

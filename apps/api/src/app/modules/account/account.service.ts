@@ -100,7 +100,6 @@ export class AccountService {
 		updates: Partial<
 			Pick<
 				Account,
-				| 'name'
 				| 'timeZone'
 				| 'aiCategorizationEnabled'
 				| 'monthStartDay'

@@ -7,11 +7,12 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
 import {longDayLabel} from '@/utils/day-labels';
+import {areAmountsHidden, unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
-import type {MissingRuns} from '../utils/scope-notes';
+import {type MissingRuns, missingOn} from '../utils/scope-notes';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
   ROOM_CENTS,
@@ -121,7 +122,11 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
   const words = () => {
     if (!pace || !reading) return <DeltaBone />;
     if (!day || !reading.counted) return noData;
-    if (!day.known) return `No data for ${longDayLabel(day.date)}`;
+    if (!day.known) {
+      const days = missingOn(pace.scope.missingDays, day.date);
+      if (days.length > 0) return <MissingDays days={days} on={day.date} names={names} />;
+      return `No data for ${longDayLabel(day.date)}`;
+    }
     return (
       <Comparison
         uncompared={uncomparedIn(reading.comparison, pace.scope)}
@@ -225,7 +230,10 @@ export function Comparison({
               <MoneyWords size='delta'>
                 {difference === 0
                   ? same
-                  : `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`}
+                  : unlessHidden(
+                      `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`,
+                      more ? 'More' : 'Less',
+                    )}
               </MoneyWords>
             </b>
           </span>
@@ -235,11 +243,13 @@ export function Comparison({
           {after}
         </span>
       </span>{' '}
-      {isCompared && (
+      {isCompared && (isDrawn || !areAmountsHidden()) && (
         <span className='inline-flex items-center gap-1.5'>
           {isDrawn && <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />}
           <span>
-            <MoneyWords size='delta'>{`${title} ${centsMoney(compared, currency)}`}</MoneyWords>
+            <MoneyWords size='delta'>
+              {unlessHidden(`${title} ${centsMoney(compared, currency)}`, title)}
+            </MoneyWords>
           </span>
         </span>
       )}

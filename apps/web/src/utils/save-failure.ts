@@ -2,8 +2,8 @@ import {formatRetryAfter, tooManyRequestsLine} from '@wisp/contracts';
 
 import {HttpError, NetworkError} from './api';
 
-const UNREACHABLE = "Can't reach Wisp. Try again later.";
-const UNCONFIRMED = "Couldn't confirm it. Check if it worked.";
+const UNREACHABLE = "Can't reach Wisp. Try again in a moment.";
+const UNCONFIRMED = "Couldn't confirm it. Check it before you try again.";
 
 const isRateLimited = (error: unknown): error is HttpError =>
   error instanceof HttpError && error.status === 429;

@@ -14,9 +14,9 @@ import {
 } from '@/features/banking/utils/formatters';
 import type {InstallPress} from '@/features/install/components/use-install-steps';
 import {installGuide} from '@/features/install/utils/install-guide';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useNow} from '@/hooks/use-now';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
+import {countLabel} from '@/utils/count-label';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {useCloseReminderStep} from '../api/use-close-reminder-step';

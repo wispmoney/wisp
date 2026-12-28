@@ -39,7 +39,7 @@ describe('Staging account password reset', () => {
 
 		const [after, ...others] = await storedAccounts();
 		expect(others).toEqual([]);
-		expect(after).toMatchObject({id: before.id, name: 'Verified Account', email: 'verified@test.com'});
+		expect(after).toMatchObject({id: before.id, name: '', email: 'verified@test.com'});
 		expect(await argon2.verify(after.password, PASSWORD)).toBe(true);
 	});
 

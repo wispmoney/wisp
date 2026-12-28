@@ -31,6 +31,11 @@
     @slot;
   }
 }
+@custom-variant tight-header {
+  @container header (width < 14rem) {
+    @slot;
+  }
+}
 @custom-variant folded-row {
   @container rows (width < --theme(--container-phone)) {
     @slot;
@@ -294,6 +299,7 @@
   --container-day-line: 13.5rem;
   --container-stat: 19rem;
   --container-notice-text: 9rem;
+  --container-sign-count: 11rem;
   --breakpoint-wide: 1000px;
   --breakpoint-roomy: 1211px;
 
@@ -377,6 +383,7 @@
   --text-total--font-weight: 485;
   --text-title: 1.94rem;
   --text-title-fit: min(var(--text-title), (100vw - 2 * var(--spacing-edge)) / 5.4);
+  --text-title-beside-sign: min(var(--text-title), (100cqi - 1rem - var(--spacing-row-gap)) / 3.95);
   --text-title--line-height: 1.23;
   --text-title--letter-spacing: -0.042em;
   --text-title--font-weight: 485;
@@ -746,6 +753,8 @@
   --spacing-dialog: 400px;
   --spacing-tall-dialog: 460px;
   --spacing-tall-dialog-height: min(730px, 100dvh - 32px);
+  --spacing-search-top: 64px;
+  --spacing-search-height: min(730px, 100dvh - var(--spacing-search-top) - 16px);
   --spacing-figure-line: var(--text-figure);
   --spacing-key: 20px;
   --spacing-slim-bar: 44px;
@@ -1220,6 +1229,8 @@
     var(--pinned-window, var(--spacing-below-chrome)) - var(--pinned-above, 0px) -
       var(--pinned-end, var(--spacing-page-top))
   );
+  /* Browsers: round the end of a scroll to a whole pixel, so a column as high as the window needs one to spare. */
+  margin-bottom: -1px;
 }
 
 @utility step-frame {
@@ -2218,7 +2229,7 @@
 
 /* Chromium: a date input keeps focus in its inner fields, so only :focus-within matches it. */
 @utility field-ring {
-  &:has(:focus-visible, input[type='date']:focus-within) {
+  &:has(input:focus-visible, input[type='date']:focus-within) {
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }
@@ -2928,20 +2939,6 @@
   @media (width >= --theme(--breakpoint-lg)) and (height >= 40rem) {
     [data-page-scroller]:has([data-pinned-band]) {
       scroll-padding-top: 13rem;
-    }
-  }
-  [data-page-scroller]:has([data-pinned-list]) {
-    scroll-padding-top: 2rem;
-  }
-  [data-page-scroller]:has([data-pinned-list='bank']) {
-    scroll-padding-top: 2.75rem;
-  }
-  @media (width >= --theme(--breakpoint-lg)) {
-    [data-page-scroller]:has([data-pinned-list]) {
-      scroll-padding-top: 5rem;
-    }
-    [data-page-scroller]:has([data-pinned-list='bank']) {
-      scroll-padding-top: 5.75rem;
     }
   }
   body {
