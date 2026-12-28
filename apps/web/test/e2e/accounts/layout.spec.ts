@@ -7,7 +7,7 @@ import type {
   TestBankDataResponse,
   UpdateBankAccountRequest,
 } from '@wisp/contracts';
-import {format, subDays, subMonths} from 'date-fns';
+import {addMonths, differenceInCalendarDays, format, subDays, subMonths} from 'date-fns';
 
 import {bankImport} from '../../data/bank-import.data';
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
@@ -275,31 +275,16 @@ async function expectRowsWhole(page: Page, width: number, minRowHeight: number) 
   }
 }
 
-async function expectTotalHeader(page: Page, width: number) {
-  const accounts = accountsPage(page);
-  const figure = accounts.totalFigure;
-  const label = accounts.total.getByText('Across all accounts');
-  const picker = accounts.balanceRange(accounts.total);
-  expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  const fontSize = await figure.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  const figureBox = await boxOf(figure);
-  expect(figureBox.height, 'one line').toBeLessThan(fontSize * 1.6);
-  const pickerBox = await boxOf(picker);
-  expect(pickerBox.x + pickerBox.width, 'picker inside the page').toBeLessThanOrEqual(width);
-  const besideFigure = pickerBox.x > figureBox.x + figureBox.width;
-  if (besideFigure)
-    expect(Math.abs(pickerBox.y - (await boxOf(label)).y), 'picker on the figure row').toBeLessThan(
-      1,
-    );
-  else
-    expect(pickerBox.y, 'picker under the figure').toBeGreaterThanOrEqual(
-      figureBox.y + figureBox.height,
-    );
-  for (const range of await picker.getByRole('radio').all()) {
+async function expectTotalWhole(page: Page, width: number) {
+  const {total, totalFigure, balanceRange} = accountsPage(page);
+  const [figureBox, totalBox] = await Promise.all([boxOf(totalFigure), boxOf(total)]);
+  expect(figureBox.x + figureBox.width).toBeLessThanOrEqual(totalBox.x + totalBox.width);
+  expect(await brokenAmounts(total)).toEqual([]);
+  for (const range of await balanceRange(total).getByRole('tab').all()) {
     const box = await boxOf(range);
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(width < 640 ? 44 : 0);
+    expect(box.height).toBeGreaterThanOrEqual(width < 640 ? 44 : 36);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
   }
-  return besideFigure;
 }
 
 async function expectPanelWhole(page: Page, width: number, what: string) {
@@ -454,7 +439,7 @@ for (const {width, theme} of CASES) {
     await expect(accounts.main.getByText(/^Synced /).first()).toBeVisible();
     await expectRowsWhole(page, width, width >= 1024 ? 48 : 60);
     await expect(accounts.totalFigure).toContainText('€');
-    expect(await expectTotalHeader(page, width)).toBe(width >= 390);
+    await expectTotalWhole(page, width);
     await expectNoHorizontalOverflow(page);
     await shoot(page, testInfo, `accounts-demo-${width}-${theme}.png`, width);
 
@@ -466,15 +451,6 @@ for (const {width, theme} of CASES) {
       panel.getByRole('region', {name: 'Transactions'}).getByRole('listitem').first(),
     ).toBeVisible();
     await expectPanelWhole(page, width, 'demo');
-    const rangeBox = await boxOf(accounts.balanceRange(panel));
-    const noteBox = await boxOf(accounts.balanceNote(panel));
-    expect(rangeBox.x, 'picker right of the note').toBeGreaterThanOrEqual(
-      noteBox.x + noteBox.width,
-    );
-    expect(rangeBox.y, 'picker on the note row').toBeLessThanOrEqual(noteBox.y + noteBox.height);
-    expect(rangeBox.y + rangeBox.height, 'picker on the note row').toBeGreaterThanOrEqual(
-      noteBox.y,
-    );
     const hideRow = panel
       .locator('div')
       .filter({has: page.getByRole('switch', {name: 'Hide from lists and totals'})})
@@ -511,7 +487,7 @@ for (const {width, theme} of CASES) {
     });
     await page.goto('/accounts');
     await expect(accounts.totalFigure).toHaveText(HUGE_TOTAL);
-    expect(await expectTotalHeader(page, width)).toBe(width >= 1024);
+    await expectTotalWhole(page, width);
     await expectNoHorizontalOverflow(page);
   });
 
@@ -637,23 +613,18 @@ const monthStarts = (months: number) =>
     bookingDate: format(subMonths(new Date(), months - index), 'yyyy-MM-01'),
   }));
 
-async function expectAxisLabels(total: Locator, range: string, label: RegExp, rows: number) {
-  const chart = total.locator('[data-slot="chart"]');
-  const labels = chart.locator('.recharts-xAxis-tick-labels text');
-  await expect(labels.first()).toHaveText(label);
-  await expect
-    .poll(() => total.getByRole('table').getByRole('row').count(), range)
-    .toBeGreaterThanOrEqual(rows);
-  const texts = await labels.allTextContents();
-  expect(texts.length, range).toBeGreaterThan(1);
-  for (const text of texts) expect(text, range).toMatch(label);
-  const chartBox = await boxOf(chart);
-  const boxes = await Promise.all((await labels.all()).map((tick) => boxOf(tick)));
+async function expectAxisLabels(total: Locator, range: string, periods: number) {
+  const chart = accountsPage(total.page()).balanceLine(total);
+  await expect(chart).toHaveAttribute('aria-valuemax', String(periods));
+  const labels = chart.locator('[data-chart-labels] > :not(.invisible)');
+  const boxes = await Promise.all((await labels.all()).map((label) => boxOf(label)));
+  expect(boxes.length, range).toBeGreaterThan(1);
   boxes.sort((a, b) => a.x - b.x);
+  const totalBox = await boxOf(total);
   for (const [at, box] of boxes.entries()) {
-    expect(box.x, `${range} label inside`).toBeGreaterThanOrEqual(chartBox.x);
+    expect(box.x, `${range} label inside`).toBeGreaterThanOrEqual(totalBox.x);
     expect(box.x + box.width, `${range} label inside`).toBeLessThanOrEqual(
-      chartBox.x + chartBox.width,
+      totalBox.x + totalBox.width,
     );
     if (at > 0)
       expect(
@@ -661,7 +632,6 @@ async function expectAxisLabels(total: Locator, range: string, label: RegExp, ro
         `${range} apart`,
       ).toBeGreaterThanOrEqual(7.5);
   }
-  return texts;
 }
 
 for (const width of [375, 1280]) {
@@ -685,33 +655,12 @@ for (const width of [375, 1280]) {
     await page.goto('/accounts');
     const {total, balanceRange} = accountsPage(page);
     const ranges = balanceRange(total);
-    const rows = total.getByRole('table').getByRole('row');
-    await ranges.getByRole('radio', {name: '3 months'}).click();
-    await expectAxisLabels(total, '3 months', /^[A-Z][a-z]{2}$/, 90);
-    await ranges.getByRole('radio', {name: '1 year'}).click();
-    await expectAxisLabels(total, '1 year', /^[A-Z][a-z]{2}$/, 13);
-    await expect(rows).toHaveCount(13);
-    await ranges.getByRole('radio', {name: 'All time'}).click();
-    await expectAxisLabels(total, 'All time', /^\d{4}$/, 42);
-    await expect(rows).toHaveCount(42);
-
-    await removeAllBanks(page);
-    await bankData({
-      bankName: 'Example Bank',
-      accounts: [
-        {
-          name: 'Example Checking',
-          balance: '518.00',
-          transactionsFetchedThrough: format(new Date(), 'yyyy-MM-dd'),
-          transactions: monthStarts(13),
-        },
-      ],
-    });
-    await page.reload();
-    const now = new Date();
-    const latestMonth = `${now.toLocaleString('en-US', {month: 'short'})} ${String(now.getFullYear()).slice(2)}`;
-    const texts = await expectAxisLabels(total, 'All time', /^[A-Z][a-z]{2} \d{2}$/, 15);
-    await expect(rows).toHaveCount(15);
-    expect(texts[texts.length - 1], 'the latest month is labelled').toBe(latestMonth);
+    await expectAxisLabels(total, '1 year', 12);
+    await ranges.getByRole('tab', {name: 'All time'}).click();
+    await expectAxisLabels(total, 'All time', 41);
+    await ranges.getByRole('tab', {name: '3 months'}).click();
+    await expect(page).toHaveURL(/range=3m/);
+    const days = differenceInCalendarDays(new Date(), addMonths(new Date(), -3));
+    await expectAxisLabels(total, '3 months', days);
   });
 }

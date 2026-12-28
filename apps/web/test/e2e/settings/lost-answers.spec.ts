@@ -42,7 +42,7 @@ test('an access token whose answer got lost is in the list', async ({page, fresh
   await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await sendAndLose(page, form, 'Create token', `${API_URL}/personal-access-tokens`, 'POST');
   await button(form, 'Cancel').click();
-  await expect(button(page, 'Revoke Example tool')).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Revoke Example tool/})).toBeVisible();
 });
 
 test('two-factor authentication whose answer got lost shows as on, and starting again says what to do about the backup codes', async ({
@@ -181,7 +181,7 @@ test('a new password whose answer got lost leaves no ended token in a list first
     releaseRead();
   }
   await expect(page.getByText('No access tokens yet.', {exact: true})).toBeVisible();
-  await expect(button(page, 'Revoke Example tool')).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /^Revoke Example tool/})).toHaveCount(0);
 });
 
 for (const {title, path, open, field, url, submit, choose} of [

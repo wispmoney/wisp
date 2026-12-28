@@ -2040,6 +2040,40 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', COLOURS.negative),
     },
     {
+      sample: 'copy-button',
+      part: 'button',
+      both: {height: 44, fontSize: 14.8},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'copy-button-copied',
+      part: 'svg',
+      both: {width: 16, height: 16},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'code-block',
+      part: 'figure',
+      both: {borderRadius: '16px', paddingLeft: 12},
+      wide: {borderRadius: '12px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {sample: 'code-block', part: 'pre', both: {fontSize: 12.8}, ...paint('color', INK)},
+    {
+      sample: 'code-block-copied',
+      part: 'button',
+      both: {fontSize: 14.8},
+      wide: {fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'code-block-refused',
+      part: '[role=alert]',
+      both: {fontSize: 12.8},
+      ...paint('color', COLOURS.negative),
+    },
+    {
       sample: 'amount',
       part: 'input + span',
       both: {fontSize: 12.8},
@@ -2146,6 +2180,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 46, fontFamily: GEIST, fontSize: 16, borderRadius: '16px'},
       wide: {height: 40, fontSize: 14.72, borderRadius: '12px'},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
+    },
+    {
+      sample: 'select-field-icon',
+      part: 'button > svg:first-child',
+      both: {width: 18, height: 18},
     },
     {sample: 'select-field-empty', part: 'button > span', ...paint('color', INK_QUIET)},
     {
@@ -2752,6 +2791,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
       wide: {outlineOffset: 1},
       ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'day-grid-arrows',
+      part: '[data-day="12"]',
+      ...paint('backgroundColor', ACTION),
     },
     {
       sample: 'day-grid-busy',
@@ -3777,6 +3821,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'numbered-steps', part: 'li:first-child > span', both: {width: 28, height: 28}},
     {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
     {sample: 'numbered-steps-single', both: {height: 37.6}},
+    {sample: 'numbered-steps-bodies', part: 'h3', both: {fontSize: 14.4, fontFamily: GEIST}},
     {
       sample: 'step-hint',
       part: 'p',

@@ -19,6 +19,7 @@ export type ReadingAreaProps = {[data: `data-${string}`]: string | undefined} & 
   description?: string;
   at: number;
   isPicked: boolean;
+  endsBeforeLayer?: boolean;
   onPick: (index: number | null) => void;
   onPoint: (index: number | null) => void;
   onSettle?: () => void;
@@ -39,6 +40,7 @@ export function ReadingArea({
   description,
   at,
   isPicked,
+  endsBeforeLayer = false,
   count,
   indexAt,
   pageStep,
@@ -69,7 +71,7 @@ export function ReadingArea({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter') return onOpen?.();
     if (event.key === 'Escape') {
-      if (!isPicked || event.currentTarget.closest('[data-layer]')) return;
+      if (!isPicked || (!endsBeforeLayer && event.currentTarget.closest('[data-layer]'))) return;
       event.preventDefault();
       return onPick(null);
     }
@@ -102,6 +104,7 @@ export function ReadingArea({
           CHART_TOUCH_AREA,
           'relative cursor-pointer outline-none after:absolute after:inset-x-0 after:top-full after:h-tick-gap',
         )}
+        data-ends-on-escape={(isPicked && endsBeforeLayer) || undefined}
         {...data}
         {...handlers}
         onPointerDown={(event) => {

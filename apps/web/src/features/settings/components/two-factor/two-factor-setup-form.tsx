@@ -8,6 +8,7 @@ import {z} from 'zod';
 import {Button, InlineAnchor} from '@/components/core/button';
 import {CodeField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
+import {NumberedSteps} from '@/components/core/numbered-steps';
 import {StepMovement} from '@/components/core/step-movement';
 import {useWide} from '@/components/core/use-wide';
 import {WidestLabel} from '@/components/core/widest-label';
@@ -142,25 +143,6 @@ function CopyRow({label, value, refused, copyLabel, shown, children}: CopyRowPro
   );
 }
 
-type SetupStepProps = {number: number; title: string; children: ReactNode};
-
-function SetupStep({number, title, children}: SetupStepProps) {
-  return (
-    <li className='flex gap-3'>
-      <span
-        aria-hidden
-        className='grid size-7 shrink-0 place-items-center rounded-full bg-tint text-detail font-semibold text-action tabular-nums'
-      >
-        {number}
-      </span>
-      <div className='min-w-0 flex-1'>
-        <h3 className='pt-0.75 text-copy text-ink'>{title}</h3>
-        {children}
-      </div>
-    </li>
-  );
-}
-
 function AuthenticatorStep({
   setupData: {otpauthUrl, secret},
   form,
@@ -222,48 +204,55 @@ function AuthenticatorStep({
       className='grid grid-cols-1 gap-4 font-text'
       noValidate
     >
-      <ol role='list' aria-label='Setup steps' className='grid grid-cols-1 gap-5'>
-        <SetupStep number={1} title='Add Wisp to your authenticator app'>
-          {wide ? (
-            <div className='flex items-center gap-5 pt-3'>
-              {qrCode}
-              <div className='grid min-w-0 gap-3'>
-                <p className='text-copy text-ink-soft'>Scan the QR code with the app.</p>
-                {key}
+      <NumberedSteps
+        label='Setup steps'
+        steps={[
+          {
+            id: 'app',
+            title: 'Add Wisp to your authenticator app',
+            body: wide ? (
+              <div className='flex flex-wrap items-center gap-x-5 gap-y-3 pt-1'>
+                {qrCode}
+                <div className='grid min-w-0 flex-[1_1_10rem] gap-3'>
+                  <p className='text-copy text-ink-soft'>Scan the QR code with the app.</p>
+                  {key}
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className='grid grid-cols-1 gap-3 pt-2 text-copy'>
-              <p>
-                <InlineAnchor href={otpauthUrl}>Open authenticator app</InlineAnchor>
-              </p>
-              {key}
-              {qrShown && qrCode}
-            </div>
-          )}
-        </SetupStep>
-        <SetupStep number={2} title='Enter the 6-digit code it shows'>
-          <div className='pt-2'>
-            <Controller
-              control={form.control}
-              name='code'
-              render={({field: {onChange, ...field}, fieldState: {error}}) => (
-                <CodeField
-                  {...field}
-                  onValueChange={onChange}
-                  label='6-digit code'
-                  busy={isPending}
-                  failure={{
-                    text: error?.message,
-                    room: [AUTH_ERROR_MESSAGES.two_factor_setup_code_invalid],
-                  }}
-                  refused={error?.type === REFUSED}
-                />
-              )}
-            />
-          </div>
-        </SetupStep>
-      </ol>
+            ) : (
+              <div className='grid grid-cols-1 gap-3'>
+                <p>
+                  <InlineAnchor href={otpauthUrl}>Open authenticator app</InlineAnchor>
+                </p>
+                {key}
+                {qrShown && qrCode}
+              </div>
+            ),
+          },
+          {
+            id: 'code',
+            title: 'Enter the 6-digit code it shows',
+            body: (
+              <Controller
+                control={form.control}
+                name='code'
+                render={({field: {onChange, ...field}, fieldState: {error}}) => (
+                  <CodeField
+                    {...field}
+                    onValueChange={onChange}
+                    label='6-digit code'
+                    busy={isPending}
+                    failure={{
+                      text: error?.message,
+                      room: [AUTH_ERROR_MESSAGES.two_factor_setup_code_invalid],
+                    }}
+                    refused={error?.type === REFUSED}
+                  />
+                )}
+              />
+            ),
+          },
+        ]}
+      />
       <FormButtons
         failure={failure.inPlace}
         line={null}

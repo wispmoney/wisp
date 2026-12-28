@@ -1,7 +1,6 @@
 import {getFormatter} from '@/utils/money';
 
 const STEPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
-const FITTED_STEPS = [1, 2, 2.5, 5, 10];
 
 export function axisTicks(minCents: number, maxCents: number) {
   const low = Math.min(minCents, 0) / 100;
@@ -20,31 +19,6 @@ export function axisTicks(minCents: number, maxCents: number) {
       if (reach <= bestReach + 1e-9) best = {first, last, step};
     }
   const {first, last, step} = best!;
-  return Array.from({length: last - first + 1}, (_, index) => (first + index) * step);
-}
-
-export function fittedTicks(minCents: number, maxCents: number) {
-  if (minCents <= maxCents * 0.1) return axisTicks(minCents, maxCents);
-  const spread = maxCents - minCents;
-  const pad = spread === 0 ? maxCents * 0.05 : spread * 0.05;
-  const low = (minCents - pad) / 100;
-  const high = (maxCents + pad) / 100;
-  const magnitude = Math.max(1, 10 ** Math.floor(Math.log10((high - low) / 4)));
-  let best: {first: number; last: number; step: number} | null = null;
-  for (const scale of [magnitude / 10, magnitude, magnitude * 10])
-    for (const s of FITTED_STEPS) {
-      const step = s * scale;
-      if (step < 1 || !Number.isInteger(step)) continue;
-      const first = Math.max(0, Math.floor(low / step));
-      const last = Math.ceil(high / step);
-      const count = last - first;
-      if (count < 3 || count > 5) continue;
-      const reach = count * step;
-      const bestReach = best ? (best.last - best.first) * best.step : Infinity;
-      if (reach < bestReach - 1e-9) best = {first, last, step};
-    }
-  if (!best) return axisTicks(minCents, maxCents);
-  const {first, last, step} = best;
   return Array.from({length: last - first + 1}, (_, index) => (first + index) * step);
 }
 

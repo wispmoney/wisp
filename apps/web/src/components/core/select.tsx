@@ -1,10 +1,16 @@
 import {ChevronDown} from 'lucide-react';
-import {type ComponentProps, Fragment, useState} from 'react';
+import {type ComponentProps, Fragment, type ReactNode, useState} from 'react';
 
 import {Button} from './button';
 import {Menu, MenuDivider, MenuRadioGroup, MenuRadioItem, MenuStartsAtChosen} from './menu';
 
-export type ShortOption = {value: string; label: string; detail?: string; startsGroup?: boolean};
+export type ShortOption = {
+  value: string;
+  label: string;
+  detail?: string;
+  icon?: ReactNode;
+  startsGroup?: boolean;
+};
 
 type OptionsMenuProps = {
   title: string;
@@ -39,6 +45,7 @@ export function OptionsMenu({
             <Fragment key={option.value}>
               {option.startsGroup && <MenuDivider />}
               <MenuRadioItem value={option.value}>
+                {option.icon}
                 {option.detail ? (
                   <span className='flex flex-wrap items-baseline gap-x-2.5'>
                     {option.label}{' '}
