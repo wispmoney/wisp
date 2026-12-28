@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
+import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
 
 import {axisFormatter, axisTicks} from './chart-axis';
@@ -21,6 +22,8 @@ import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-chart-in)'} as const;
 
 const FADED = 0.7;
+const RIGHT = 4;
+const TICK_GAP = 16;
 
 export type PanelBarSeries = {
   key: string;
@@ -120,7 +123,8 @@ export function PanelBarChart({
   currency,
   label,
   xLabel,
-  xTicks,
+  xShortLabel = xLabel,
+  xTicks = [],
   faded,
   usual,
   size = 'panel',
@@ -131,6 +135,7 @@ export function PanelBarChart({
   currency: string | null;
   label: string;
   xLabel: (index: number) => string;
+  xShortLabel?: (index: number) => string;
   xTicks?: number[];
   faded?: (index: number) => boolean;
   usual?: number;
@@ -149,10 +154,16 @@ export function PanelBarChart({
   const axis = axisFormatter(currency);
   const {width: labelWidth, measurer} = useLabelWidth(ticks.map((value) => axis.format(value)));
   const yWidth = labelWidth + Y_GAP + 1;
+  const {ref: chart, width: chartWidth} = useWidth();
+  const {width: xWidth, measurer: xMeasurer} = useLabelWidth([xTicks.map(xLabel).join('')], X_TICK);
+  const xRoom = chartWidth - yWidth - RIGHT;
+  const hasRoom = xWidth + (xTicks.length - 1) * TICK_GAP <= xRoom;
+  const xWords = hasRoom ? xLabel : xShortLabel;
 
   return (
-    <div className='relative'>
+    <div ref={chart} className='relative'>
       {measurer}
+      <div className='absolute inset-x-0 top-0 h-0 overflow-hidden'>{xMeasurer}</div>
       <ChartContainer
         className={cn('aspect-auto w-full cursor-default', PANEL_CHART_HEIGHTS[size])}
         config={Object.fromEntries(series.map(({key, tone}) => [key, {color: TONES[tone]}]))}
@@ -161,26 +172,26 @@ export function PanelBarChart({
       >
         <BarChart
           data={data}
-          margin={{left: 0, right: 4, top: 12, bottom: 0}}
+          margin={{left: 0, right: RIGHT, top: 12, bottom: 0}}
           barGap={1}
           barCategoryGap='22%'
         >
           <CartesianGrid vertical={false} stroke='var(--color-border)' />
           <XAxis
             dataKey='index'
-            ticks={xTicks}
+            ticks={xTicks.length > 0 ? xTicks : undefined}
             interval='preserveStartEnd'
-            minTickGap={16}
+            minTickGap={TICK_GAP}
             tickLine={false}
             axisLine={false}
-            tickFormatter={(value: number) => xLabel(value)}
+            tickFormatter={(value: number) => xWords(value)}
             tick={({x, y, payload, width}: XAxisTickContentProps) => (
               <EdgeLabel
                 x={Number(x)}
                 y={Number(y)}
                 left={yWidth}
                 width={Number(width)}
-                label={xLabel(Number(payload.value))}
+                label={xWords(Number(payload.value))}
               />
             )}
           />

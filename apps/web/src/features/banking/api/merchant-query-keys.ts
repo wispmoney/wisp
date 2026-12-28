@@ -28,8 +28,8 @@ export const merchantQueryKeys = {
   optionLists: () => [...merchantQueryKeys.root, 'options'] as const,
   options: (search: string) => [...merchantQueryKeys.optionLists(), search] as const,
   detail: (id: string) => [...merchantQueryKeys.root, 'detail', id] as const,
-  periods: (id: string, interval: CashFlowInterval, from: string, to: string, asOf: string) =>
-    [...merchantQueryKeys.root, 'periods', id, interval, from, to, asOf] as const,
+  periods: (id: string, interval: CashFlowInterval, from: string, to: string) =>
+    [...merchantQueryKeys.root, 'periods', id, interval, from, to] as const,
   ranking: (asOf: string, choice: ReportChoice) =>
     [...merchantQueryKeys.root, 'ranking', ...choiceKey(asOf, choice)] as const,
   transactionsRoot: ['merchants', 'transactions'] as const,
