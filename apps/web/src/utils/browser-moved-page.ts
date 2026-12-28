@@ -7,6 +7,6 @@ export function noticeBrowserMovedPage(router: {
 }) {
   window.addEventListener('popstate', (event) => (hasMoved = event.hasUAVisualTransition), true);
   router.history.subscribe(({action}) => {
-    if (action.type === 'PUSH' || action.type === 'REPLACE') hasMoved = false;
+    if (action.type === 'PUSH') hasMoved = false;
   });
 }

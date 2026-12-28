@@ -19,6 +19,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {slowReplies} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, layoutShifts, pageScroller} from '../../utils/layout';
 import {recordPageMoves} from '../../utils/page-moves';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
@@ -205,8 +206,10 @@ test.describe('Settings over a page', () => {
     await expect(settings.title('Preferences')).toBeVisible();
     await settings.list.getByRole('link', {name: 'Help'}).click();
     await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+    await nextFrames(page);
     await page.goBack();
     await expect(settings.list.getByRole('link', {name: 'Help'})).toBeFocused();
+    await nextFrames(page);
 
     await page.goBack();
     await expect(page).toHaveURL(opened);
