@@ -103,7 +103,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Interaction feedback and motion
 
 - Vibration (`DESIGN.md`): a mutation that saves a change has `meta: {savesChange: true}`; a choice that sends several writes is one mutation.
-- Navigation, lists and financial values get no decorative entry motion. A route that opens over another page names its `screen` in `staticData`; `PageMovement` does the rest. Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It moves lost focus to its first heading or control.
+- Navigation, lists and financial values get no decorative entry motion. A route opening over others names its `screen` in `staticData` (`PageMovement`). Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It moves lost focus to its first heading or control.
 
 ## Charts
 
