@@ -149,11 +149,14 @@ export function Dialog({
                   {line(note)}
                 </div>
               )}
-              <div className='mt-4 flex items-center gap-5'>
+              <div className='mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,--spacing(32)),1fr))] gap-2.5'>
                 <BaseDialog.Close
                   render={
-                    <Button variant='text' aria-disabled={locked || undefined}>
-                      <WidestLabel labels={[...new Set([cancel, cancelWhileBusy])]}>
+                    <Button variant='quiet' aria-disabled={locked || undefined}>
+                      <WidestLabel
+                        labels={[...new Set([cancel, cancelWhileBusy])]}
+                        className='justify-items-center'
+                      >
                         {busy ? cancelWhileBusy : cancel}
                       </WidestLabel>
                     </Button>

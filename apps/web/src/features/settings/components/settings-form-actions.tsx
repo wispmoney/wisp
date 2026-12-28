@@ -18,7 +18,7 @@ export function SettingsFormActions({
           <FailingLine failure={failure}>{line}</FailingLine>
         </div>
       )}
-      <div className='flex flex-col gap-2 pt-1 md:flex-row-reverse md:justify-start'>
+      <div className='flex flex-col gap-2 pt-1 md:flex-row-reverse md:*:only:w-full'>
         {children}
       </div>
     </div>

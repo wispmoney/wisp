@@ -213,9 +213,6 @@ export function TagCreateForm() {
         <Button type='submit' disabled={isPending}>
           {isPending ? <PendingLabel>Creating…</PendingLabel> : 'Create tag'}
         </Button>
-        <Button variant='outline' type='button' onClick={form.close}>
-          {isPending ? 'Close' : 'Cancel'}
-        </Button>
       </SettingsFormActions>
     </form>
   );
@@ -302,9 +299,6 @@ export function TagEditForm({tag, hasOthers}: {tag: TagWithCount; hasOthers: boo
         <SettingsFormActions failure={failure.inPlace}>
           <Button type='submit' disabled={busy}>
             {isSaving ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
-          </Button>
-          <Button variant='outline' type='button' onClick={form.close}>
-            {isSaving ? 'Close' : 'Cancel'}
           </Button>
         </SettingsFormActions>
       </form>
@@ -498,9 +492,6 @@ export function TagMergeForm({tag}: {tag: TagWithCount}) {
       <SettingsFormActions failure={failure.inPlace}>
         <Button type='submit' disabled={busy || overlap.isLoading}>
           {isMerging ? <PendingLabel>Merging…</PendingLabel> : 'Merge tag'}
-        </Button>
-        <Button variant='outline' type='button' onClick={form.close}>
-          {isMerging ? 'Close' : 'Cancel'}
         </Button>
       </SettingsFormActions>
     </form>

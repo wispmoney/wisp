@@ -243,7 +243,7 @@ const ResponsiveDialogFooter = ({className, children, ...props}: ResponsiveDialo
   const ResponsiveDialogFooter = isDesktop ? DialogFooter : DrawerFooter;
 
   return (
-    <ResponsiveDialogFooter className={className} {...props}>
+    <ResponsiveDialogFooter className={cn('md:*:flex-1', className)} {...props}>
       {children}
     </ResponsiveDialogFooter>
   );

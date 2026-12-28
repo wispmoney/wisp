@@ -379,11 +379,11 @@ test.describe('notes and tags', () => {
         return {...tags, tag, name};
       };
 
-      test('opens each tag with its colour, and Cancel closes it', async ({page}) => {
+      test('opens each tag with its colour, and Close closes it', async ({page}) => {
         const {settings, edit, colour} = await tagSettings(page);
         await settings.getByRole('button', {name: /^Italy/}).click();
         await expect(colour('Orange')).toBeChecked();
-        await edit.getByRole('button', {name: 'Cancel'}).click();
+        await edit.getByRole('button', {name: 'Close'}).click();
         await expect(edit).toBeHidden();
         const tag = settings.getByRole('button', {name: /^Rome trip/});
         await expect(tag).toContainText('2 transactions');
@@ -427,7 +427,7 @@ test.describe('notes and tags', () => {
         await expect(edit.getByRole('button', {name: 'Save'})).toBeEnabled();
         await expect(name).toHaveValue('Rome 2026');
         await expect(colour('Teal')).toBeChecked();
-        await edit.getByRole('button', {name: 'Cancel'}).click();
+        await edit.getByRole('button', {name: 'Close'}).click();
         await expect(edit).toBeHidden();
         await page.unroute('**/tags/*');
         const renamed = settings.getByRole('button', {name: /^Rome 2026/});
@@ -616,7 +616,7 @@ test.describe('notes and tags', () => {
       await page.keyboard.press('Escape');
       await expect(confirmation).toBeHidden();
       await expect(edit).toBeVisible();
-      await edit.getByRole('button', {name: 'Cancel'}).click();
+      await edit.getByRole('button', {name: 'Close'}).click();
       await expect(edit).toBeHidden();
     });
   });
@@ -674,7 +674,7 @@ test.describe('notes and tags', () => {
     await expect(confirmation).toContainText('Delete Example trip? No transactions have it.');
     await expect(confirmation.getByRole('button', {name: 'Cancel'})).toBeFocused();
     await page.keyboard.press('Escape');
-    await edit.getByRole('button', {name: 'Cancel'}).click();
+    await edit.getByRole('button', {name: 'Close'}).click();
 
     await newTag.click();
     await name.fill('example TRIP');
@@ -685,7 +685,7 @@ test.describe('notes and tags', () => {
     expect(
       await countAfterToasts(page, page.getByText('You already have a tag with this name.')),
     ).toBe(1);
-    await form.getByRole('button', {name: 'Cancel'}).click();
+    await form.getByRole('button', {name: 'Close'}).click();
     await expect(form).toBeHidden();
     await expect(settings.getByRole('listitem').filter({hasText: 'transactions'})).toHaveCount(1);
   });

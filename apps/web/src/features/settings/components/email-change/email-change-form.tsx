@@ -139,8 +139,6 @@ export function EmailChangeForm({
           busyLabel='Sending…'
           submit='Send verification link'
           action='send'
-          leaveLocked={isPending}
-          onLeave={close}
         />
       </form>
     </StepMovement>

@@ -148,9 +148,6 @@ export function CreateTokenForm({
             <Button type='submit' disabled={create.isPending}>
               {create.isPending ? <PendingLabel>Creating…</PendingLabel> : 'Create token'}
             </Button>
-            <Button type='button' variant='outline' disabled={create.isPending} onClick={close}>
-              Cancel
-            </Button>
           </SettingsFormActions>
         </form>
       </Form>

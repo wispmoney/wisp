@@ -18,6 +18,7 @@ import {
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
   negative: 'justify-items-center',
+  quiet: 'justify-items-center',
   soft: 'justify-items-start',
   note: 'justify-items-start',
   text: 'justify-items-start',
@@ -35,6 +36,7 @@ const FILLED = cn(
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
   negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-readable)]'),
+  quiet: cn(FILLED, 'bg-surface text-ink [--press-opacity:var(--press-opacity-readable)]'),
   soft: cn(
     'focus-inside min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
     'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',

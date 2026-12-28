@@ -303,9 +303,6 @@ test.describe('Account Settings: Email change', () => {
     await expect.poll(() => release.held.length).toBe(1);
     try {
       await expect(emailForm(page).getByRole('button', {name: 'Sending…'})).toBeDisabled();
-      await expect(
-        emailForm(page).getByRole('button', {name: 'Cancel', exact: true}),
-      ).toBeDisabled();
       await expect(settingsDialog(page).closeForm).toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await expect(emailForm(page)).toBeVisible();
@@ -329,7 +326,7 @@ test.describe('Account Settings: Email change', () => {
     test.describe(`${name} form actions`, () => {
       test.use({viewport});
 
-      test('puts Cancel then the main action on the right on desktop, and the main action on top, full width, on a phone', async ({
+      test('has one button beside Close, over the full width, and after sending the main action on the right on desktop, on top on a phone', async ({
         page,
         freshAccount,
       }) => {
@@ -337,20 +334,12 @@ test.describe('Account Settings: Email change', () => {
         await profileSettings(page).changeEmail.click();
         await expect(emailForm(page)).toBeVisible();
         await animationsSettled(emailForm(page));
-        const cancelButton = page.getByRole('button', {name: 'Cancel', exact: true});
-        await expect
-          .poll(async () => {
-            const input = await boxOf(profileSettings(page).newEmail.locator('xpath=..'));
-            const primary = await boxOf(profileSettings(page).sendLink);
-            const cancel = await boxOf(cancelButton);
-            return name === 'desktop'
-              ? cancel.x < primary.x &&
-                  Math.abs(primary.y + primary.height / 2 - cancel.y - cancel.height / 2) < 1 &&
-                  Math.abs(primary.x + primary.width - (input.x + input.width)) < 1
-              : primary.y < cancel.y && Math.abs(primary.width - input.width) < 1;
-          })
-          .toBe(true);
+        await expect(emailForm(page).locator('button', {hasText: /./})).toHaveText([
+          'Send verification link',
+        ]);
         const input = await boxOf(profileSettings(page).newEmail.locator('xpath=..'));
+        const send = await boxOf(profileSettings(page).sendLink);
+        expect(Math.abs(send.width - input.width)).toBeLessThan(1);
 
         await profileSettings(page).newEmail.fill(`new-${freshAccount.email}`);
         await profileSettings(page).currentPassword.fill(freshAccount.password);

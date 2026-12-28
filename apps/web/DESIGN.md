@@ -75,6 +75,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A dialog is for a decision that must come first, such as deleting. If the page can change, it does.
 - A popover keeps its side of the button; a second press closes it. A list with a search field that lacks room there slides over the button, up to its full height, and stays put while someone types.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
+- A form in a layer with an X has one button, over its full width: the X closes it, also while it saves, unless its answer must be seen first. A question without an X has Cancel in the quiet fill beside its answer, both one size.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls
@@ -91,7 +92,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 A round mark starts a row and only decorates. One shared part draws each kind.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments not in Wisp yet, in a file before its import, have no mark: neither merchant nor category is known, and the text starts where the mark would.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments not in Wisp yet have none, and their text starts at the edge.
 - **A category by itself** (`CategoryMark`), as in a column, a list of categories or a picker: its icon in its own colour on a pale circle.
 - **A tag** is a small neutral label, its name after a dot in its colour, the same everywhere (`TagLabel`). Without room for a name, a tag icon in the first tag's colour stands for it, with their number from two on.
 - **An account** has its bank's logo, or the bank's initials.
