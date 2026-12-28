@@ -156,7 +156,7 @@ export type BankConnectionAuthorizationResponse = {authorizationUrl: string};
  */
 export type BankConnectionRemoveRequest = {confirmation?: string; keepAccounts?: boolean};
 
-export type BankAccountBalance = {
+type BankAccountBalance = {
 	name: string | null;
 	balanceType: string;
 	amount: string;
@@ -172,8 +172,7 @@ export type BankAccountBalance = {
  * it (`file`), or the owner entered it for an imported-files account (`stated`), with later imported rows added.
  * Between a statement's balance and an entered one, the one stated for the later day wins, the entered one on a tie.
  */
-export const BANK_ACCOUNT_BALANCE_SOURCES = ['bank', 'file', 'stated'] as const;
-export type BankAccountBalanceSource = (typeof BANK_ACCOUNT_BALANCE_SOURCES)[number];
+export type BankAccountBalanceSource = 'bank' | 'file' | 'stated';
 
 export type BankAccount = {
 	id: string;
@@ -255,8 +254,7 @@ export type UpdateBankAccountRequest = {alias?: string | null; isHidden?: boolea
 export const BANK_ACCOUNT_BANK_NAME_MAX_LENGTH = 100;
 
 /** Why an imported-files account may be the same account as a synced one. */
-export const BANK_ACCOUNT_JOIN_MATCHES = ['iban', 'bank'] as const;
-export type BankAccountJoinMatch = (typeof BANK_ACCOUNT_JOIN_MATCHES)[number];
+export type BankAccountJoinMatch = 'iban' | 'bank';
 
 /**
  * `GET /bank-connections/join-candidates`: an imported-files account that may be the same account as a synced one, which
@@ -336,7 +334,7 @@ export const holdsBankData = ({
 /** `GET /bank-connections/:connectionId/transactions` query. */
 export type BankConnectionTransactionsQuery = {limit?: number};
 
-export type BankConnectionTransaction = {
+type BankConnectionTransaction = {
 	id: string;
 	bookingDate: string | null;
 	valueDate: string | null;
@@ -405,7 +403,7 @@ export const bankConnectionRemoveRequestSchema = z.object({
 	keepAccounts: nullAsMissing(z.boolean()),
 }) satisfies z.ZodType<BankConnectionRemoveRequest>;
 
-export const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
+const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
 
 export const setBankAccountBalanceRequestSchema = z.object({
 	amount: z
@@ -413,7 +411,7 @@ export const setBankAccountBalanceRequestSchema = z.object({
 		.regex(/^-?\d{1,12}(\.\d{1,2})?$/, BANKING_BALANCE_AMOUNT_INVALID),
 }) satisfies z.ZodType<SetBankAccountBalanceRequest>;
 
-export const BANKING_ACCOUNT_BANK_NAME_REQUIRED = "Enter the bank's name.";
+const BANKING_ACCOUNT_BANK_NAME_REQUIRED = "Enter the bank's name.";
 
 export const updateBankAccountRequestSchema = z.object({
 	alias: characterText(0, BANK_ACCOUNT_ALIAS_MAX_LENGTH).nullish(),
@@ -426,7 +424,7 @@ export const updateBankAccountRequestSchema = z.object({
 }) satisfies z.ZodType<UpdateBankAccountRequest>;
 
 /** The most pairs each list of `POST /bank-connections/join` takes. */
-export const BANK_ACCOUNT_JOIN_MAX_PAIRS = 100;
+const BANK_ACCOUNT_JOIN_MAX_PAIRS = 100;
 
 const bankAccountJoinPairs = z
 	.array(z.object({importedAccountId: z.uuidv4(), syncedAccountId: z.uuidv4()}))
@@ -437,14 +435,14 @@ export const bankAccountJoinRequestSchema = z.object({
 	keepApart: bankAccountJoinPairs,
 }) satisfies z.ZodType<BankAccountJoinRequest>;
 
-export const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to delete this account.';
+const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to delete this account.';
 
 export const bankAccountRemoveRequestSchema = z.object({
 	confirmation: z.literal('DELETE', {error: BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED}),
 }) satisfies z.ZodType<BankAccountRemoveRequest>;
 
-export const BANK_CONNECTION_TRANSACTIONS_DEFAULT_LIMIT = 25;
-export const BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT = 100;
+const BANK_CONNECTION_TRANSACTIONS_DEFAULT_LIMIT = 25;
+const BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT = 100;
 
 export const bankConnectionTransactionsQuerySchema = z.object({
 	limit: queryNumber(z.int().min(1).max(BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT)).default(
