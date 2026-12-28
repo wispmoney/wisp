@@ -528,8 +528,11 @@ test.describe('in a fixed time zone', () => {
   });
 });
 
-for (const width of [390, 1440])
-  test(`at ${width} px, the total and an account say on a day between two statements that no balance is known`, async ({
+for (const {width, before, starts, lines} of [
+  {width: 390, before: [70, 80], starts: 'before the gap', lines: 2},
+  {width: 1440, before: [100, 110], starts: 'in the gap', lines: 1},
+])
+  test(`at ${width} px, the total and an account say on a day between two statements that no balance is known, with a range that starts ${starts}`, async ({
     page,
     freshAccount: _account,
   }) => {
@@ -549,7 +552,7 @@ for (const width of [390, 1440])
         }),
       );
     const {accounts: imported} = await importStatements(page.request, [
-      file('before.xml', '920.00', '900.00', [70, 80]),
+      file('before.xml', '920.00', '900.00', before),
       file('after.xml', '2420.00', '2400.00', [2, 12]),
     ]);
     const accounts = accountsPage(page);
@@ -566,7 +569,7 @@ for (const width of [390, 1440])
       const box = await boxOf(accounts.balanceLine(part));
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await expect(accounts.balanceNote(part)).toHaveText(/^No balance known for \d/);
-      await expect(accounts.balanceLine(part).locator('[data-chart-line]')).toHaveCount(2);
+      await expect(accounts.balanceLine(part).locator('[data-chart-line]')).toHaveCount(lines);
       await expect(accounts.balanceLine(part).locator('[data-chart-missing]')).toHaveCount(1);
     }
   });
