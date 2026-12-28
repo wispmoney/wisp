@@ -82,14 +82,33 @@ export function RowLine({
   title,
   detail,
   value,
+  over,
 }: {
-  look?: 'list' | 'wrapped';
+  look?: 'list' | 'wrapped' | 'ruled';
   leading?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
-  value: ReactNode;
+  value?: ReactNode;
+  over?: ReactNode;
 }) {
-  if (look === 'wrapped') return <div {...drawFree({look, leading, title, detail, value})} />;
+  if (look !== 'list') {
+    const icon = look === 'ruled' && <ChevronRight className='invisible' />;
+    const line = drawFree({look, leading, title, detail, value, icon});
+    if (!over) return <div {...line} />;
+    return (
+      <div
+        className={cn(
+          'grid grid-cols-1 items-center font-text text-ink *:col-start-1 *:row-start-1',
+          FREE_LOOKS[look],
+        )}
+      >
+        <span aria-hidden className={cn('invisible flex items-center', FREE_GAPS[look])}>
+          {line.children}
+        </span>
+        {over}
+      </div>
+    );
+  }
   return (
     <div className={cn(LINE, ONE_LINE)}>
       <span className='flex min-w-0 items-center gap-row-gap'>
@@ -489,30 +508,6 @@ export function RowLink({look = 'wrapped', selected = false, ...props}: RowLinkP
 export function RowShape({look = 'list', ...parts}: Drawing & {look?: 'list' | 'wrapped'}) {
   const {className, children} = look === 'list' ? drawList(parts) : drawFree({look, ...parts});
   return <div className={cn('**:text-transparent', className)}>{children}</div>;
-}
-
-export function RuledRowLine({
-  title,
-  detail,
-  over,
-}: {
-  title: ReactNode;
-  detail: ReactNode;
-  over?: ReactNode;
-}) {
-  const icon = <ChevronRight className='invisible' />;
-  const {className, children} = drawFree({look: 'ruled', title, detail, icon});
-  if (!over) return <div className={className}>{children}</div>;
-  return (
-    <div
-      className={cn('grid grid-cols-1 items-center *:col-start-1 *:row-start-1', FREE_LOOKS.ruled)}
-    >
-      <span aria-hidden className={cn('invisible flex items-center', FREE_GAPS.ruled)}>
-        {children}
-      </span>
-      {over}
-    </div>
-  );
 }
 
 export function RuledRowBones() {

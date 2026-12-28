@@ -38,7 +38,7 @@ import {
   PropertyRow,
   SteadyPropertyRow,
 } from '@/components/core/property-row';
-import {Row, RowLink, RuledRowBones, RuledRowLine} from '@/components/core/row';
+import {Row, RowLine, RowLink, RuledRowBones} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {Select} from '@/components/core/select';
 import {StateBlock} from '@/components/core/state-block';
@@ -639,13 +639,15 @@ function LinkRows() {
           <RuledRowBones />
         </div>
         <div data-sample='row-ruled-line'>
-          <RuledRowLine
+          <RowLine
+            look='ruled'
             title='Recurring payment'
             detail={<WordBone words='Monthly · Next expected 18 Jul 2026' />}
           />
         </div>
         <div data-sample='row-ruled-line-failed'>
-          <RuledRowLine
+          <RowLine
+            look='ruled'
             title='Recurring payment'
             detail='Monthly · Next expected 18 Jul 2026'
             over={

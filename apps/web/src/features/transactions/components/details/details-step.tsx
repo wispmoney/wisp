@@ -11,7 +11,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {IDENTITY_MARK, Identity, IdentityBones, MarkRoom} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
-import {Row, RowLink, RuledRowBones, RuledRowLine} from '@/components/core/row';
+import {Row, RowLine, RowLink, RuledRowBones} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
@@ -282,17 +282,20 @@ function OtherSide({
 }
 
 const RECURRING_TITLE = 'Recurring payment';
-const LONGEST_RHYTHM = 'Every 4 weeks · Next expected 28 Sep 2026';
+const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
+  formatBankTransactionDate(`2026-${String(month + 1).padStart(2, '0')}-28`),
+);
+const LONGEST_RHYTHMS = EVERY_MONTH.map((date) => `Every 4 weeks · Next expected ${date}`);
 
 const rhythmDetail = (rhythm: ReactNode) => (
-  <HoldRoom as='text' room={[LONGEST_RHYTHM]}>
+  <HoldRoom as='text' room={LONGEST_RHYTHMS}>
     {rhythm}
   </HoldRoom>
 );
 
 function RecurringRow({transaction}: {transaction: BankTransaction}) {
   const asOf = useLocalDate();
-  const reading = useGetBankTransactionRecurring(transaction.id, asOf);
+  const reading = useGetBankTransactionRecurring(transaction, asOf);
   const failure = useHeldFailure(reading);
   const {data: series} = reading;
   if (series)
@@ -317,7 +320,8 @@ function RecurringRow({transaction}: {transaction: BankTransaction}) {
   const room = rhythmDetail(<WordBone words='Monthly · Next expected 28 Sep 2026' />);
   if (failure)
     return (
-      <RuledRowLine
+      <RowLine
+        look='ruled'
         title={RECURRING_TITLE}
         detail={room}
         over={
@@ -332,7 +336,7 @@ function RecurringRow({transaction}: {transaction: BankTransaction}) {
     );
   return (
     <div role='status' aria-label='Loading recurring payment'>
-      <RuledRowLine title={RECURRING_TITLE} detail={room} />
+      <RowLine look='ruled' title={RECURRING_TITLE} detail={room} />
     </div>
   );
 }

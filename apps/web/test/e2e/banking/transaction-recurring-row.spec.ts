@@ -15,6 +15,11 @@ const RECURRING = '**/bank-transactions/*/recurring?**';
 const RHYTHM = 'Recurring paymentMonthly · Next expected 29 Nov 2026';
 const FAILED = "Couldn't load recurring details.";
 
+async function readRecurring(page: Page) {
+  const answer = await page.request.get(`${API_URL}/recurring-series?asOf=2026-11-02`);
+  expect(answer.status()).toBe(200);
+}
+
 async function listWithBill(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
@@ -36,9 +41,7 @@ async function listWithBill(
       },
     ],
   });
-  expect((await page.request.get(`${API_URL}/recurring-series?asOf=2026-11-02`)).status()).toBe(
-    200,
-  );
+  await readRecurring(page);
   await page.clock.setFixedTime(NOW);
   await page.goto('/transactions');
   await expect(transactionRow(page, ONE_OFF).root).toBeVisible();
@@ -143,6 +146,44 @@ test('a transaction without a recurring payment keeps no room for one, whether t
   await page.reload();
   await expect(details.merchantHistory).toContainText('1 transaction');
   await expect(details.root.getByText(/recurring/i)).toHaveCount(0);
+});
+
+test('a recurring payment left out of the totals loses its row, and put back it has the row again before the answer arrives', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await listWithBill(page, bankData);
+  const details = transactionDetails(page);
+  await transactionRow(page, BILL).open.click();
+  await expect(details.series).toHaveText(RHYTHM);
+  const counted = await places(page);
+  const emptied = page.waitForResponse(RECURRING);
+  await details.inTotals.click();
+  await details.totalsChoice('Left out').click();
+  await expect(details.inTotals).toHaveText('In totalsLeft out');
+  await emptied;
+  await expect(details.root.getByText('Recurring payment')).toHaveCount(0);
+
+  await details.inTotals.click();
+  const releaseSave = await holdRequests(page, '**/bank-transactions/*/left-out-of-totals', {
+    serverFirst: true,
+  });
+  const release = await holdRequests(page, RECURRING);
+  try {
+    await details.totalsChoice('Spending').click();
+    await expect.poll(() => releaseSave.held.length).toBe(1);
+    await readRecurring(page);
+    releaseSave();
+    await expect(details.inTotals).toHaveText('In totalsSpending');
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(details.root.getByText('Recurring payment')).toBeVisible();
+    expect(layoutShifts(counted, await places(page))).toEqual([]);
+  } finally {
+    releaseSave();
+    release();
+  }
+  await expect(details.series).toHaveText(RHYTHM);
 });
 
 test('offline, a listed recurring payment names what is missing in its row, and fills it once back online', async ({
