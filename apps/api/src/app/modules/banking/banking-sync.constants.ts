@@ -1,4 +1,4 @@
-import type {BankConnectionStatus, BankSyncStatus} from '@wisp/contracts';
+import {type BankConnectionStatus, type BankSyncStatus, FILE_CONNECTION_PROVIDER} from '@wisp/contracts';
 import ms from 'ms';
 
 export const BANK_CONNECTION_STATUSES = {
@@ -34,7 +34,7 @@ export const BANK_SYNC_STATUSES = {
 
 export const BANK_CONNECTION_PROVIDERS = {
 	ENABLE_BANKING: 'enable-banking',
-	FILE: 'file',
+	FILE: FILE_CONNECTION_PROVIDER,
 } as const;
 
 export const FILE_CONNECTION_ASPSP = {name: 'Imported files', country: 'ZZ'} as const;

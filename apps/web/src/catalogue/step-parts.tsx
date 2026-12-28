@@ -12,6 +12,7 @@ import {type ReactNode, useState} from 'react';
 
 import {Button, InlineLink, TextLink} from '@/components/core/button';
 import {ChoiceBones} from '@/components/core/choice';
+import {CodeBlock} from '@/components/core/code-block';
 import {CountStrip} from '@/components/core/count-strip';
 import {DropArea} from '@/components/core/drop-area';
 import {TextField} from '@/components/core/field';
@@ -127,6 +128,7 @@ const second = (moves: Moves) => ({
 
 type SampleName =
   | 'step-page-first'
+  | 'step-page-setup'
   | 'step-page-second'
   | 'step-page-busy'
   | 'step-page-failed'
@@ -153,6 +155,27 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
         leave={{label: 'Catalogue', onLeave: moves.close}}
       >
         <StepPage ribbon='weave' title='Add data'>
+          <Row
+            look='way'
+            leading={LAND}
+            title='Connect a bank'
+            detail='Automatic updates'
+            onClick={() => moves.show('step-page-second')}
+          />
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-setup': (moves) => (
+    <div data-sample='step-page-setup' className={OVERLAY}>
+      <StepFrame
+        {...frame(moves)}
+        step='setup'
+        place={0}
+        leave={{label: 'Catalogue', onLeave: moves.close}}
+        skip={{label: 'Skip for now', onSkip: moves.close}}
+      >
+        <StepPage ribbon='weave' isRibbonTall title='Your accounts in one place'>
           <Row
             look='way'
             leading={LAND}
@@ -406,6 +429,7 @@ type Openers = readonly [opens: SampleName, words: string][];
 
 const PAGE_OPENERS: Openers = [
   ['step-page-first', 'First step, then the next'],
+  ['step-page-setup', 'First step for a new owner'],
   ['step-page-busy', 'On its way: Back and Close wait'],
   ['step-page-failed', 'Failed in place'],
   ['step-page-roomy', 'Room kept for a longer title'],
@@ -692,6 +716,25 @@ function FileParts() {
       <Specimen state='A single step'>
         <div data-sample='numbered-steps-single'>
           <NumberedSteps label='Sample step' steps={STEPS.slice(0, 1)} />
+        </div>
+      </Specimen>
+      <Specimen state='Steps with something to do in them'>
+        <div data-sample='numbered-steps-bodies'>
+          <NumberedSteps
+            label='Sample steps with bodies'
+            steps={[
+              {
+                id: 'create',
+                title: 'Create an access token',
+                body: <Button variant='text'>Create token</Button>,
+              },
+              {
+                id: 'add',
+                title: LONG_NAME,
+                body: <CodeBlock label='Server URL' code={`https://example.com/${UNBROKEN}`} />,
+              },
+            ]}
+          />
         </div>
       </Specimen>
     </Specimens>

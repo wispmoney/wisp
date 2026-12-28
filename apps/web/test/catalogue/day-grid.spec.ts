@@ -33,7 +33,21 @@ test('arrow keys choose a day beside, above or below, stop at the ends, and each
   await expect(chosen).toHaveAccessibleName('3rd');
 });
 
-test('while saving, another day can be neither pressed nor reached with the arrows', async ({
+test('where a choice saves at once, the arrows only move between days and Enter chooses one', async ({
+  page,
+}) => {
+  await openCatalogue(page, {sections: ['day-grids']});
+  const grid = page.locator('[data-sample="day-grid-arrows"]').getByRole('radiogroup');
+  const chosen = grid.getByRole('radio', {checked: true});
+  await chosen.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(grid.getByRole('radio', {name: '13th'})).toBeFocused();
+  await expect(chosen).toHaveAccessibleName('12th');
+  await page.keyboard.press('Enter');
+  await expect(chosen).toHaveAccessibleName('13th');
+});
+
+test('while saving, another day can be neither pressed nor reached with the arrows, and only the chosen day keeps its full colour', async ({
   page,
 }) => {
   await openCatalogue(page, {sections: ['day-grids']});
@@ -42,7 +56,10 @@ test('while saving, another day can be neither pressed nor reached with the arro
   await chosen.focus();
   await page.keyboard.press('ArrowRight');
   await expect(chosen).toBeFocused();
-  await expect(grid.getByRole('radio', {name: '10th'})).toHaveAttribute('aria-disabled', 'true');
+  const other = grid.getByRole('radio', {name: '10th'});
+  await expect(other).toHaveAttribute('aria-disabled', 'true');
+  await expect(other).toHaveCSS('opacity', '0.5');
+  await expect(chosen).toHaveCSS('opacity', '1');
 });
 
 for (const theme of ['light', 'dark'] as const)

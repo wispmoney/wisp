@@ -1,13 +1,20 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   type CreatedPersonalAccessToken,
   INVALID_PASSWORD_CODE,
+  PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES,
   type PersonalAccessToken,
   type PersonalAccessTokenCreateRequest,
 } from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
-import {api} from '@/utils/api';
+import {api, errorCode} from '@/utils/api';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';
@@ -15,12 +22,12 @@ import {TOKENS_QUERY_KEY} from './query-keys';
 
 const RESOURCE = '/personal-access-tokens';
 
-export function usePersonalAccessTokens() {
-  return useQuery({
-    queryKey: TOKENS_QUERY_KEY,
-    queryFn: () => api.get<PersonalAccessToken[]>(RESOURCE),
-  });
-}
+const tokensQueryOptions = queryOptions({
+  queryKey: TOKENS_QUERY_KEY,
+  queryFn: () => api.get<PersonalAccessToken[]>(RESOURCE),
+});
+
+export const usePersonalAccessTokens = () => useQuery(tokensQueryOptions);
 
 export function useCreatePersonalAccessToken(onCreated: (token: string) => void) {
   const writes = useWritesTo<void, PersonalAccessTokenCreateRequest>([
@@ -40,21 +47,47 @@ export function useCreatePersonalAccessToken(onCreated: (token: string) => void)
   });
 }
 
+const REVOKE_KEY = ['personal-access-tokens', 'revoke'];
+const alreadyGone = (error: unknown) => errorCode(error, ['access_token_not_found']);
+
 export function useRevokePersonalAccessToken() {
   const queryClient = useQueryClient();
+  const takeOut = (id: string) =>
+    queryClient.setQueryData<PersonalAccessToken[]>(TOKENS_QUERY_KEY, (tokens) =>
+      tokens?.filter((token) => token.id !== id),
+    );
   const writes = useWritesTo<void, string>([{queryKey: TOKENS_QUERY_KEY}], {
     stores: (_answer, id) => {
       notice('Access token revoked.');
-      queryClient.setQueryData<PersonalAccessToken[]>(TOKENS_QUERY_KEY, (tokens) =>
-        tokens?.filter((token) => token.id !== id),
-      );
+      takeOut(id);
     },
   });
-  return useMutation({
+  const running = useMutationState({
+    filters: {mutationKey: REVOKE_KEY, status: 'pending'},
+    select: ({state}) => state.variables,
+  });
+  const {mutateAsync} = useMutation({
     ...writes,
+    mutationKey: REVOKE_KEY,
     meta: {savesChange: true},
     mutationFn: async (id: string) => {
-      await api.delete(`${RESOURCE}/${id}`);
+      await api.delete(`${RESOURCE}/${id}`, undefined, {failsInPlace: true});
+    },
+    onError: (error, id, before) => {
+      const refusal = alreadyGone(error);
+      if (refusal) {
+        notice.failure(PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES[refusal]);
+        takeOut(id);
+        void queryClient.invalidateQueries({queryKey: TOKENS_QUERY_KEY});
+      } else writes.onError(error, id, before);
     },
   });
+  const revokeToken = async (id: string) => {
+    try {
+      await mutateAsync(id);
+    } catch (error) {
+      if (!alreadyGone(error)) throw error;
+    }
+  };
+  return {revokeToken, isRevoking: (id: string) => running.includes(id)};
 }

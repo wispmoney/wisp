@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {
+  addDataPage,
   expect,
   home,
   profileSettings,
@@ -30,6 +31,8 @@ test.describe('Account Settings: Time zone', () => {
       await expect(page).toHaveURL(/\/verify-email/);
       await expect(verifyEmailForm(page).heading).toBeVisible();
       await verifyEmailForm(page).enterCode(await EmailUtils.getVerificationCode(email));
+      await addDataPage(page).setupArrived();
+      await addDataPage(page).skip.click();
       await home(page).arrived();
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);

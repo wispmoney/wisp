@@ -2,8 +2,8 @@ import {MigrationInterface, QueryRunner, TableColumn} from 'typeorm';
 
 const COLUMN = 'removedBankPeriods';
 
-export class AddRemovedBankPeriods20261227120000 implements MigrationInterface {
-	name = 'AddRemovedBankPeriods20261227120000';
+export class AddRemovedBankPeriods20261228120000 implements MigrationInterface {
+	name = 'AddRemovedBankPeriods20261228120000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
 		if (!(await queryRunner.hasTable('bank_accounts'))) return;

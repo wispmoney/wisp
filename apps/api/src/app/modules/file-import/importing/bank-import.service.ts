@@ -23,6 +23,7 @@ import {Clock} from '@core/time/clock';
 import {recordFirstImport} from '@modules/account/account-counts';
 import {Account} from '@modules/account/account.entity';
 import {isUniqueViolation} from '@modules/account/account.service';
+import {endSetupWithData} from '@modules/account/first-setup';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankIdentity, accountBank, strongerBankIdentity} from '@modules/banking/bank-identity';
 import {getBankTransactionDisplayDescription} from '@modules/banking/bank-transaction-display';
@@ -188,6 +189,7 @@ export class BankImportService {
 			await imports.insert(record);
 
 			await recordFirstImport(manager, ownerId, dateInAppTimeZone(this.clock.now()));
+			await endSetupWithData(manager, ownerId, this.clock.now());
 			await recordBankIdentities(manager, ownerId, placed);
 			await answerImportReminders(
 				manager,

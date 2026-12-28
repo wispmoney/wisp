@@ -36,9 +36,12 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
+import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
+import {usePickedDay} from '@/hooks/use-picked-day';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {entryKey, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
@@ -54,7 +57,7 @@ const accountRowOf = (id: string) =>
   document.querySelector<HTMLElement>(`[data-testid="account-row-${CSS.escape(id)}"]`);
 
 type AccountsPageProps = {
-  search: {result?: ConnectResult; accountId?: string; range?: BalanceRange};
+  search: {result?: ConnectResult; accountId?: string; range?: BalanceRange; day?: string};
 };
 
 export function AccountsPage(props: AccountsPageProps) {
@@ -65,7 +68,7 @@ export function AccountsPage(props: AccountsPageProps) {
   );
 }
 
-function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps) {
+function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPageProps) {
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -76,7 +79,8 @@ function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps
   const addData = useAddData();
   const now = useNow();
   const today = useLocalDate();
-  const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
+  const {data: coverage, isLoading: isCoverageLoading} = useQuery(dataCoverageQueryOptions(today));
+  const awaitsCoverage = useIsInTime(isCoverageLoading ? today : null) && isCoverageLoading;
   const hasRail = useHasRail();
   const {connectReturned, bankSync} = addData;
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
@@ -171,12 +175,16 @@ function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps
       accountRowOf(accountId)?.focus({preventScroll: true});
     });
   };
+  const [sheetRef, closeTopmost] = useEscapeToTopmost(closeAccount);
   const coveredThrough = (id: string) => coveredThroughOf(coverage, id);
+  const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
     void navigate({
-      search: (prev) => ({...prev, range: next === '1y' ? undefined : next}),
+      search: (prev) => ({...prev, range: next === '1y' ? undefined : next, day: undefined}),
       replace: true,
+      resetScroll: false,
     });
+  const line = {range, onRange, pickedDay};
 
   const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
   const panelProps: Omit<AccountPanelProps, 'pinClose' | 'renderTitle'> = {
@@ -207,7 +215,7 @@ function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps
             <MessagePlace className='pb-8'>{message()}</MessagePlace>
             {isOutline ? (
               <Outline look={outlineLookOf(state)}>
-                <AccountsBones range={range} onRange={onRange} />
+                <AccountsBones {...line} />
               </Outline>
             ) : (
               <AccountsList
@@ -216,6 +224,7 @@ function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps
                 failure={failure}
                 connections={connections}
                 isPending={waits}
+                awaitsCoverage={awaitsCoverage}
                 isError={isError}
                 error={query.error}
                 onRetry={() => query.refetch()}
@@ -235,8 +244,7 @@ function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps
                 onImport={importOn ? addData.openImport : undefined}
                 candidates={bankSync ? candidates : []}
                 onReview={setJoinFor}
-                range={range}
-                onRange={onRange}
+                line={line}
                 totalRef={totalFigure}
               />
             )}
@@ -251,6 +259,8 @@ function Accounts({search: {result, accountId, range = '1y'}}: AccountsPageProps
       {!hasRail && (
         <Drawer open={panelOpen} onOpenChange={(open) => !open && closeAccount()}>
           <DrawerContent
+            ref={sheetRef}
+            onEscapeKeyDown={closeTopmost}
             data-testid='account-sheet'
             className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
           >

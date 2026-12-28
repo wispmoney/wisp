@@ -4,6 +4,9 @@ import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {periodDrill} from '@/features/banking/utils/drill-links';
+import {withoutRate} from '@/features/banking/utils/known-accounts';
+import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
+import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
@@ -15,14 +18,12 @@ import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import {useSettledOnce} from '../hooks/use-settled-once';
 import {areOfOneMoment, balanceComparison} from '../utils/balance-comparison';
 import {balanceDays, balanceInterval} from '../utils/balance-days';
-import {type KnownBalance, withoutRate} from '../utils/known-balances';
-import {lacksRateFor, noTotal} from '../utils/missing-rates';
+import type {KnownBalance} from '../utils/known-balances';
 import {LeftOverRoom} from './in-and-out';
 import {balanceAgainstOf} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps} from './report-frame';
 
 const FAILED = "Couldn't load your balance";
-const TABLES = {day: 'Day by day', week: 'Week by week', month: 'Month by month'} as const;
 
 export function BalanceReading(figures: ReadingProps) {
   const {today, period, choice, round, fallbackCurrency, pickedDay} = figures;
@@ -79,8 +80,6 @@ export function BalanceReading(figures: ReadingProps) {
   const compared = comparison.is === 'known' ? comparison.cents : null;
   const reading = known && balanceDays(known, period, {compared, today});
   const currency = known?.baseCurrency ?? null;
-  const spanOf = ({from, date}: ReadingDay) =>
-    from && from !== date ? datedRangeLabel(from, date, today) : dayLabel(date);
   const nameOf =
     interval === 'day' ? dayLabel : (date: string) => datedRangeLabel(date, date, today);
 
@@ -135,9 +134,10 @@ export function BalanceReading(figures: ReadingProps) {
         chart: `Balance at the end of the ${interval}`,
         spoken: (amount) => `balance ${amount}`,
         compared: against.name,
-        only: (day) => `Transactions, ${spanOf(day)}`,
+        only: transactionsIn(today),
+        ...reportLineRoom(figures.calendar),
         table: {
-          title: TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
+          title: POINT_TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
           caption: `Balance at the end of each ${interval}`,
           columns: {through: 'Balance'},
           noData: 'Not known',

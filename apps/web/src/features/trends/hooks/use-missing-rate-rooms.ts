@@ -1,7 +1,7 @@
 import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
+import {lacksRateFor} from '@/features/banking/utils/missing-rates';
 
 import type {ReportFigures} from '../components/report-frame';
-import {lacksRateFor} from '../utils/missing-rates';
 
 const WIDEST_CODE = 'MWK';
 

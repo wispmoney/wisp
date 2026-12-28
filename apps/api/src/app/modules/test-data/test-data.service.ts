@@ -13,6 +13,7 @@ import {DataSource} from 'typeorm';
 import {invalidRequest} from '@core/errors/wisp.error';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
+import {endSetupWithData} from '@modules/account/first-setup';
 import {BankTransactionAmountConversionService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -74,6 +75,7 @@ export class TestDataService {
 			await this.restoreUnfinishedCategorization(ownerId, transactionIds, input.transactions ?? []);
 		for (const created of accounts) await this.applyOwnerActions(ownerId, connection, created);
 		await this.amountConversion.convertOwner(ownerId);
+		await endSetupWithData(this.dataSource.manager, ownerId, new Date());
 
 		return {
 			connectionId: connection.id,

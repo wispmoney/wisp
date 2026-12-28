@@ -3,17 +3,25 @@ import {useNavigate, useRouter} from '@tanstack/react-router';
 import type {Account, EmailVerifyRequest} from '@wisp/contracts';
 import {useCallback, useEffect, useEffectEvent, useState} from 'react';
 
-import {pageHeading} from '@/components/shared/page-status';
-import {CURRENT_ACCOUNT_KEY, useCurrentAccount} from '@/hooks/use-current-account';
+import {focusPageHeading} from '@/components/shared/page-status';
+import {CURRENT_ACCOUNT_KEY, isInSetup, useCurrentAccount} from '@/hooks/use-current-account';
 import {signIn} from '@/query-client';
 import {type HttpError, api} from '@/utils/api';
 
 import {normalizeEmail} from '../utils/normalize-email';
 import {type SignUpAnswer, hearSignUpTabs, tellSignUpTabs} from '../utils/sign-up-tabs';
-import {confirmSignUp, learnLogin, signUpPasswordFor, useIsSignUpOpen} from './open-sign-up';
+import {
+  confirmSignUp,
+  learnLogin,
+  signUpPasswordFor,
+  useIsPasswordRemembered,
+} from './open-sign-up';
 
 const ASK_AGAIN_MS = 1000;
 const ANSWER_WAIT_MS = {answer: 1000, result: 10_000};
+
+export const firstPageOf = (account: Account | null | undefined) =>
+  isInSetup(account) ? '/add-data' : '/';
 
 export const useContinueVerified = () => {
   const queryClient = useQueryClient();
@@ -25,8 +33,9 @@ export const useContinueVerified = () => {
       context: {...router.options.context, isAuthenticated: true, isEmailVerified: true},
     });
     await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
-    await navigate({to: '/', replace: true});
-    requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
+    const account = queryClient.getQueryData<Account>(CURRENT_ACCOUNT_KEY);
+    await navigate({to: firstPageOf(account), replace: true});
+    focusPageHeading();
   }, [navigate, queryClient, router]);
 };
 
@@ -55,9 +64,13 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
   const [wasRefused, setRefused] = useState(false);
   const [isContinuing, setContinuing] = useState(false);
   const [otherTabGoesOn, setOtherTabGoesOn] = useState(false);
-  const knowsPassword = useIsSignUpOpen(email);
+  const isRemembered = useIsPasswordRemembered(email);
 
-  const {mutate: verifyEmail, isPending} = useMutation<Account, HttpError, VerifyEmailVariables>({
+  const {
+    mutate: verifyEmail,
+    isPending,
+    variables: sent,
+  } = useMutation<Account, HttpError, VerifyEmailVariables>({
     mutationFn: ({typedPassword, quiet, ...request}) => {
       const password = signUpPasswordFor(request.email) ?? typedPassword;
       return confirmSignUp({...request, password}, {tab: thisTab, quiet});
@@ -67,6 +80,7 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
       await continueVerified();
     },
   });
+  const knowsPassword = isRemembered || (isPending && !sent.typedPassword);
   const isGoingOn = isPending || isContinuing;
 
   const goOnHere = async () => {

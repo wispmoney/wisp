@@ -17,10 +17,20 @@ for (const {device, width, minTouchHeight} of [
     const connect = connectSteps(page);
     return {
       connect,
-      tools: connect.getByRole('radiogroup', {name: 'Your AI tool'}),
+      tool: connect.getByRole('button', {name: /^Your AI tool/}),
       steps: connect.getByRole('list', {name: 'Connection steps'}).getByRole('listitem'),
       url: serverUrl(page),
     };
+  };
+  const optionsOf = (page: Page) =>
+    page
+      .getByRole('menuitemradio')
+      .or(page.getByRole('dialog', {name: 'Your AI tool'}).locator('[aria-pressed]'));
+  const choose = async (page: Page, name: string) => {
+    await stepsOf(page).tool.click();
+    await optionsOf(page).filter({hasText: name}).click();
+    await expect(stepsOf(page).tool).toHaveText(name);
+    await expect(optionsOf(page)).toHaveCount(0);
   };
   const openSteps = async (page: Page) => {
     await page.setViewportSize({width, height: 900});
@@ -42,30 +52,27 @@ for (const {device, width, minTouchHeight} of [
     await animationsSettled(settingsDialog(page).root);
     const [tokensBox, connectBox] = await Promise.all([boxOf(section), boxOf(connect)]);
     expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(32, 0);
-    const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
-    await expect(tools).toBeHidden();
+    const {tool, steps, url} = stepsOf(page);
+    await expect(tool).toBeHidden();
     await expect(connect.getByRole('heading', {name: 'Connect an AI tool'})).toBeVisible();
     await connect.getByRole('button', {name: 'Show steps', exact: true}).click();
     await expect(connect.getByRole('button', {name: 'Hide steps', exact: true})).toHaveAttribute(
       'aria-expanded',
       'true',
     );
-    await expect(connect).toContainText(
-      'Choose your AI tool. Any tool that accepts an access token works.',
-    );
-    await expect(tools.getByRole('radio')).toHaveText([
-      /Claude app$/,
-      /Claude Code$/,
-      /Codex$/,
-      /GitHub Copilot$/,
-      /Cursor$/,
-      /Other$/,
+    await expect(connect).toContainText('Any tool that accepts an access token works.');
+    await expect(tool).toHaveText('Claude app');
+    await tool.click();
+    await expect(optionsOf(page)).toHaveText([
+      'Claude app',
+      'Claude Code',
+      'Codex',
+      'GitHub Copilot',
+      'Cursor',
+      'Other',
     ]);
-    await expect(tools.getByRole('radio', {name: 'Claude app'})).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    const {steps, url} = stepsOf(page);
+    await page.keyboard.press('Escape');
+    await expect(tool).toBeFocused();
     await expect(steps).toHaveText([
       /Create an access token/,
       /Add Wisp to Claude/,
@@ -95,8 +102,8 @@ for (const {device, width, minTouchHeight} of [
   }) => {
     const copies = await recordCopies(page);
     const requests = tokenRequests(page);
-    const {connect, tools, steps, url} = await openSteps(page);
-    await tools.getByRole('radio', {name: 'Claude Code'}).click();
+    const {connect, steps, url} = await openSteps(page);
+    await choose(page, 'Claude Code');
     await expect(steps).toHaveText([
       /Create an access token/,
       /Keep your token where Claude Code can read it/,
@@ -115,7 +122,7 @@ for (const {device, width, minTouchHeight} of [
     const copyCommand = connect.getByRole('button', {name: 'Copy Command', exact: true});
     expect((await copyCommand.boundingBox())!.height).toBeGreaterThanOrEqual(minTouchHeight);
     await copyCommand.click();
-    await expect(copyCommand).toHaveText('Copied');
+    await expect(connect.getByRole('button', {name: 'Copied Command'})).toHaveText('Copied');
     expect(await copies()).toEqual([claudeCommand]);
     await expect(copyCommand).toHaveText('Copy', {timeout: 4000});
     expect(requests).not.toContain('POST');
@@ -126,8 +133,8 @@ for (const {device, width, minTouchHeight} of [
     freshAccount: _account,
   }) => {
     const requests = tokenRequests(page);
-    const {connect, tools, steps, url} = await openSteps(page);
-    await tools.getByRole('radio', {name: 'GitHub Copilot'}).click();
+    const {connect, steps, url} = await openSteps(page);
+    await choose(page, 'GitHub Copilot');
     await expect(steps).toHaveText([/Create an access token/, /Add Wisp to Copilot in VS Code/]);
     const vsCodeLink = await connect
       .getByRole('link', {name: 'Install in VS Code', exact: true})
@@ -150,8 +157,8 @@ for (const {device, width, minTouchHeight} of [
     freshAccount: _account,
   }) => {
     const requests = tokenRequests(page);
-    const {connect, tools, url} = await openSteps(page);
-    await tools.getByRole('radio', {name: 'Codex'}).click();
+    const {connect, url} = await openSteps(page);
+    await choose(page, 'Codex');
     await expect(connect.getByRole('figure', {name: 'config.toml'}).locator('code')).toHaveText(
       `[mcp_servers.wisp]\nurl = "${url}"\nbearer_token_env_var = "WISP_TOKEN"`,
     );
@@ -163,8 +170,8 @@ for (const {device, width, minTouchHeight} of [
     freshAccount: _account,
   }) => {
     const requests = tokenRequests(page);
-    const {connect, tools, url} = await openSteps(page);
-    await tools.getByRole('radio', {name: 'Cursor'}).click();
+    const {connect, url} = await openSteps(page);
+    await choose(page, 'Cursor');
     const cursorLink = await connect
       .getByRole('link', {name: 'Install in Cursor', exact: true})
       .getAttribute('href');
@@ -182,8 +189,8 @@ for (const {device, width, minTouchHeight} of [
     freshAccount: _account,
   }) => {
     const requests = tokenRequests(page);
-    const {connect, tools, url} = await openSteps(page);
-    await tools.getByRole('radio', {name: 'Other'}).click();
+    const {connect, url} = await openSteps(page);
+    await choose(page, 'Other');
     await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(url);
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
@@ -195,11 +202,10 @@ for (const {device, width, minTouchHeight} of [
     freshAccount: _account,
   }) => {
     const requests = tokenRequests(page);
-    const {connect, tools} = await openSteps(page);
-    await tools.getByRole('radio', {name: 'Other'}).click();
-    await expect(tools.getByRole('radio', {name: 'Other'})).toHaveAttribute('aria-checked', 'true');
+    const {connect} = await openSteps(page);
+    await choose(page, 'Other');
     const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
-    await tools.getByRole('radio', {name: 'Claude app'}).click();
+    await choose(page, 'Claude app');
     const createInSteps = connect.getByRole('button', {name: 'Create token', exact: true});
     await createInSteps.click();
     await expect(dialog.getByRole('button', {name: /^Expiration/})).toHaveText('1 year');
@@ -224,14 +230,11 @@ test('a setup step that cannot be copied says so and keeps its text there to sel
   await page.goto('/settings/integrations');
   const connect = connectSteps(page);
   await connect.getByRole('button', {name: 'Show steps', exact: true}).click();
-  await connect.getByRole('radio', {name: 'Other'}).click();
+  await connect.getByRole('button', {name: /^Your AI tool/}).click();
+  await page.getByRole('menuitemradio', {name: 'Other'}).click();
   await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
-  await expect(connect.getByRole('alert')).toHaveText(
-    "Couldn't copy. Select the text and copy it.",
-  );
-  await expect(connect.getByRole('alert').locator('[data-slot=alert-description]')).toHaveCSS(
-    'color',
-    await page.evaluate(() => getComputedStyle(document.body).color),
+  await expect(connect.getByRole('alert').filter({hasText: /\S/})).toHaveText(
+    "Couldn't copy. Select it and copy it by hand.",
   );
   expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
   await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(

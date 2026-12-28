@@ -5,7 +5,7 @@ import {countWrites} from '../../utils/migration-utils';
 import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
-const MIGRATION_NAME = 'AddRemovedBankPeriods20261227120000';
+const MIGRATION_NAME = 'AddRemovedBankPeriods20261228120000';
 
 describe('AddRemovedBankPeriods migration', () => {
 	it('adds an empty column without writing a row, and the statements of the version before still work beside it', async () => {
