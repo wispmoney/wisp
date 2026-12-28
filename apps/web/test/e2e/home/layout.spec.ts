@@ -410,7 +410,6 @@ const shellData = {
 type ShellData = (typeof shellData)[keyof typeof shellData];
 
 const WORST_ACCOUNT = createAccount({
-  name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
   email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
 });
 

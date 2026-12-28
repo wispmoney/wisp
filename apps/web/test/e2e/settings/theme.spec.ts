@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 
-import {expect, profileSettings, test} from '../../fixtures';
+import {OTHER_PASSWORD} from '../../data/auth.data';
+import {expect, securitySettings, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {expectTheme, storeTheme} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
@@ -128,6 +129,7 @@ test.describe('Theme Switcher', () => {
 
   test('should switch to dark theme, messages included, over a light system theme', async ({
     page,
+    freshAccount,
   }) => {
     await page.emulateMedia({colorScheme: 'light'});
     await themeOption(page, 'Light').click();
@@ -141,9 +143,9 @@ test.describe('Theme Switcher', () => {
     await expect(page.locator('html')).toHaveClass(/dark/);
     await expectSelected(page, 'Dark');
 
-    await page.goto('/settings/profile');
-    await profileSettings(page).rename('Example Name');
-    await expect(toasts(page)).toHaveText('Name saved.');
+    await page.goto('/settings/security');
+    await securitySettings(page).changePasswordTo(freshAccount.password, OTHER_PASSWORD);
+    await expect(toasts(page)).toHaveText('Password changed.');
     await expect(toasts(page)).toHaveCSS('background-color', await themeColour(page, 'ink'));
   });
 
