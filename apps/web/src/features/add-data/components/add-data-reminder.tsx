@@ -4,7 +4,6 @@ import {Button} from '@/components/core/button';
 import {FailingLine} from '@/components/core/gives-way';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {cn} from '@/utils/cn';
 
 import {useAddDataReminder} from '../api/use-add-data-reminder';
 import {REMINDER} from '../utils/first-setup-copy';
@@ -26,15 +25,14 @@ export function AddDataReminder() {
     }
   };
   return (
-    <div className='mt-2 flex flex-wrap items-center justify-center gap-x-3 font-text text-detail text-ink-quiet wide:justify-start'>
-      <FailingLine failure={failure.inPlace}>
+    <div className='mt-2 text-center font-text text-detail text-ink-quiet wide:text-left'>
+      <div className='flex flex-wrap items-center justify-center gap-x-3 wide:justify-start'>
         <span role='status'>{at && REMINDER.asked(at)}</span>
-      </FailingLine>
-      <span className={cn('flex', !at && 'order-first')}>
         <Button variant='text' busy={isPending} onClick={() => void change(!at)}>
           {at ? REMINDER.undo : REMINDER.ask}
         </Button>
-      </span>
+      </div>
+      <FailingLine failure={failure.inPlace}>{null}</FailingLine>
     </div>
   );
 }
