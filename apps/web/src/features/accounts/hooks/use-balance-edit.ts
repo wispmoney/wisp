@@ -10,6 +10,7 @@ import {
   parseBalanceAmount,
 } from '@/features/file-import/utils/balance-copy';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {HIDDEN_DIGITS, areAmountsHidden} from '@/utils/hidden-amounts';
 
 function toTwoDecimals(amount: string) {
   const [whole, fraction = ''] = amount.split('.');
@@ -22,9 +23,12 @@ export function useBalanceEdit(account: BankAccount, onDone: () => void) {
     currentBalanceAmount === null ? '' : toTwoDecimals(currentBalanceAmount),
   );
   const [draft, setDraft] = useState(saved);
+  const [isEdited, setIsEdited] = useState(false);
   const [kind, setKind] = useState<BalanceFailure['kind']>();
   const failure = useFailureInPlace(BALANCE_SAVE_FAILED);
   const {setAccountBalance, isPending} = useSetAccountBalance({failsInPlace: true});
+
+  const isMasked = saved !== '' && !isEdited && areAmountsHidden();
 
   const save = async () => {
     if (isPending || !draft.trim()) return;
@@ -46,11 +50,12 @@ export function useBalanceEdit(account: BankAccount, onDone: () => void) {
   };
   const edit = (next: string) => {
     setDraft(next);
+    setIsEdited(true);
     setKind(undefined);
     failure.giveWay();
   };
   return {
-    draft,
+    field: isMasked ? {value: '', placeholder: HIDDEN_DIGITS} : {value: draft},
     edit,
     save,
     isEmpty: !draft.trim(),
