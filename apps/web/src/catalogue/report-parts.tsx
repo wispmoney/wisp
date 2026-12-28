@@ -666,7 +666,7 @@ export function ReportParts() {
             <AccountSpecimen
               name='Accounts not loaded'
               accounts={undefined}
-              failure={{error: new HttpError(500, 'Internal Server Error'), retry: nothing}}
+              failure={{error: new HttpError(500, 'Unavailable'), retry: nothing}}
             />
           </Specimen>
           {NOTES.map(({state, notes}) => (

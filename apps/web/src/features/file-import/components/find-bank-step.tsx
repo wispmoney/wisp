@@ -1,6 +1,7 @@
 import {OTHER_BANK_ID} from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
+import {BELOW_STEP_TOP} from '@/components/core/pinned-search';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {BankFinder} from '@/features/banking/components/bank-finder';
@@ -66,7 +67,7 @@ function AllBanks({country, onCountry, search, onSearch, onPick}: FindBankStepPr
   const banks = pickerBanks(everywhere ? null : country, query);
   const place = everywhere ? '' : ` in ${countryName(country)}`;
   return (
-    <div className='[--above-search:var(--spacing-step-top)] short:[--above-search:0px]'>
+    <div className={BELOW_STEP_TOP}>
       <BankFinder
         banks={[
           ...banks.map((bank) => ({

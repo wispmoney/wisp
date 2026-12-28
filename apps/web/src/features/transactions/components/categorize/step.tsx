@@ -183,7 +183,7 @@ export function Step({
   const bankText = !payment.merchantGroupId && payment.description !== title && payment.description;
 
   return (
-    <div className='[--above-search:var(--spacing-slim-bar)]'>
+    <div className='[--above-search:calc(var(--spacing-slim-bar)+var(--spacing-search-gap)-var(--under-lid))]'>
       <SlimBar
         shown={figure.isOut}
         title={title}

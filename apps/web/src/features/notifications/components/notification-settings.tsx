@@ -55,7 +55,7 @@ function BankAlerts({settings}: {settings?: Settings}) {
   const turnOff = useTurnOffNotifications();
 
   const publicKey = settings?.publicKey;
-  if (settings && !publicKey) return deviceNote("This server isn't set up to send notifications.");
+  if (settings && !publicKey) return deviceNote("Notifications aren't available yet.");
   if (support !== 'supported') {
     const canInstall =
       NEEDS_INSTALL.includes(support) && (installWay === 'steps' || installWay === 'prompt');

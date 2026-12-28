@@ -26,15 +26,13 @@ export function NoteStep({transaction, draft, onChange}: StepProps) {
         : {note: value, sent: withoutFailure(sent, 'note')},
     );
   return (
-    <label className='flex flex-col gap-1.5 font-text'>
-      <span className='text-field-label text-ink-quiet'>
-        Note for {resolveBankTransactionDisplayTitle(transaction)}
-      </span>
+    <label className='flex flex-col font-text'>
+      <span className='sr-only'>Note for {resolveBankTransactionDisplayTitle(transaction)}</span>
       <textarea
         rows={4}
         maxLength={BANK_TRANSACTION_NOTE_MAX_LENGTH}
         value={draft.note ?? saved}
-        placeholder='What was this for?'
+        placeholder='Anything you want to remember'
         onChange={(event) => edit(event.target.value)}
         className={cn(
           FIELD_LOOK,

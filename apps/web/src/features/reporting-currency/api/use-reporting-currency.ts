@@ -6,7 +6,7 @@ import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
-import {api} from '@/utils/api';
+import {NetworkError, api} from '@/utils/api';
 
 const MONEY_QUERY_ROOTS = [
   dashboardQueryKeys.root,
@@ -34,19 +34,19 @@ export function resetMoneyFigures(queryClient: ReturnType<typeof useQueryClient>
 
 type CurrencyRead = Pick<
   ReturnType<typeof useReportingCurrency>,
-  'isPending' | 'isFetched' | 'failureCount' | 'fetchStatus'
+  'isPending' | 'isFetched' | 'failureCount' | 'failureReason' | 'fetchStatus'
 >;
 
 const isSettled = ({isPending, isFetched, fetchStatus}: CurrencyRead) =>
   !isPending || isFetched || fetchStatus === 'paused';
 
 export const reportingCurrencyKnown = (read: CurrencyRead) =>
-  isSettled(read) || read.failureCount > 0;
+  isSettled(read) || (read.failureCount > 0 && !(read.failureReason instanceof NetworkError));
 
 export function useCurrencyAnswer() {
   const query = useReportingCurrency();
   const [wasKnown, setWasKnown] = useState(false);
-  const isCurrencyKnown = wasKnown || reportingCurrencyKnown(query);
+  const isCurrencyKnown = wasKnown || reportingCurrencyKnown(query) || query.failureCount > 0;
   if (isCurrencyKnown && !wasKnown) setWasKnown(true);
   return {settings: query.data, isCurrencyKnown};
 }
