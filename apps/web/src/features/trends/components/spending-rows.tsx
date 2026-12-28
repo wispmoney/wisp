@@ -55,7 +55,13 @@ function drawChange(
   return {
     wholeSecondValue: (
       <span className={cn('block', more ? 'text-negative' : 'text-positive')}>
-        <FittingText keepsLast texts={unlessHidden([compared, {text: difference}], [without])} />
+        <FittingText
+          keepsLast
+          texts={unlessHidden(
+            [compared, {text: difference}],
+            [without, {text: `${more ? 'More' : 'Less'} than before`}],
+          )}
+        />
       </span>
     ),
   };

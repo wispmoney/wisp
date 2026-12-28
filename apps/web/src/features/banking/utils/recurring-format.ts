@@ -61,7 +61,7 @@ export function formatAmount(
 }
 
 export const signed = ({direction}: Pick<RecurringSeries, 'direction'>, text: string) =>
-  direction === 'INCOME' ? unlessHidden(text.replace(/^(about )?/, '$1+'), text) : text;
+  direction === 'INCOME' ? text.replace(/^(about )?/, '$1+') : text;
 
 export const riseTone = ({direction}: Pick<RecurringSeries, 'direction'>) =>
   direction === 'INCOME' ? ('success' as const) : ('warning' as const);

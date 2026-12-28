@@ -84,11 +84,11 @@ test('a sentence about an amount says the rest while amounts are hidden', () => 
   ]);
 });
 
-test('an estimate or an income shows the same mask as any other amount', () => {
+test('an estimate loses its about and income keeps its plus while amounts are hidden', () => {
   const variable = {...gym, amountKind: 'VARIABLE', direction: 'INCOME'} as const;
   const amount = () =>
     itemAmount({id: 'a', series: variable, date: '2026-12-20', kind: 'coming', cents: 1200}, 'EUR');
   expect(amount()).toBe('about +€12');
   hideAmounts(true);
-  expect(amount()).toBe('€••••');
+  expect(amount()).toBe('+€••••');
 });

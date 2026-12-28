@@ -5,7 +5,6 @@ import type {FittingTexts} from '@/components/core/fitting-text';
 import {formatEstimate, signed} from '@/features/banking/utils/recurring-format';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {withSign} from '@/utils/format-currency';
 import {spokenAmount} from '@/utils/hidden-amounts';
 import {formatMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
@@ -48,7 +47,7 @@ export const signedCents = (
   cents: number,
   direction: RecurringSeriesDirection,
   currency: string | null,
-) => withSign(direction === 'INCOME' && cents > 0 ? '+' : '', formatMoney(cents / 100, currency));
+) => `${direction === 'INCOME' && cents > 0 ? '+' : ''}${formatMoney(cents / 100, currency)}`;
 
 export function signedTotal(
   items: readonly MonthItem[],

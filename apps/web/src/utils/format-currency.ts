@@ -19,10 +19,10 @@ const DIGITS: ReadonlySet<string> = new Set(['group', 'decimal', 'fraction', 'co
 
 const joined = (parts: Intl.NumberFormatPart[]) => parts.map(({value}) => value).join('');
 
-export const maskedBy = (formatter: Intl.NumberFormat) =>
+export const maskedBy = (formatter: Intl.NumberFormat, sign = 0) =>
   joined(
     formatter
-      .formatToParts(0)
+      .formatToParts(sign)
       .filter(({type}) => !DIGITS.has(type))
       .map((part) => (part.type === 'integer' ? {...part, value: HIDDEN_DIGITS} : part)),
   );
@@ -54,11 +54,13 @@ export function amountParts(amount: number, currency: string) {
 export const formatAmountInFile = (amount: number, currency: string) =>
   getCurrencyFormatter(currency).format(amount);
 
+const withPlus = (text: string) => `+${text}`;
+
 export function signedAmountInFile(amount: number, currency: string) {
   // Intl.NumberFormat: formats a negative amount that rounds to zero with its sign, as "-€0.00".
   const zero = amountRoundsToZero(amount, currency);
   const text = formatAmountInFile(zero ? 0 : amount, currency);
-  return !zero && amount > 0 ? `+${text}` : text;
+  return !zero && amount > 0 ? withPlus(text) : text;
 }
 
 export const formatCurrency = (amount: number, currency: string) =>
@@ -66,7 +68,14 @@ export const formatCurrency = (amount: number, currency: string) =>
     ? maskedBy(getCurrencyFormatter(currency))
     : formatAmountInFile(amount, currency);
 
-export const signedAmount = (amount: number, currency: string) =>
-  areAmountsHidden() ? formatCurrency(amount, currency) : signedAmountInFile(amount, currency);
+export function signedAmount(amount: number, currency: string) {
+  if (!areAmountsHidden()) return signedAmountInFile(amount, currency);
+  const sign = amountRoundsToZero(amount, currency) ? 0 : Math.sign(amount);
+  const text = maskedBy(getCurrencyFormatter(currency), sign);
+  return sign > 0 ? withPlus(text) : text;
+}
+
+export const netAmount = (net: number, currency: string) =>
+  areAmountsHidden() ? formatCurrency(net, currency) : signedAmountInFile(net, currency);
 
 export const withSign = (sign: string, amount: string) => unlessHidden(sign + amount, amount);

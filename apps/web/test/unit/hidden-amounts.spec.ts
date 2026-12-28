@@ -6,6 +6,7 @@ import {smallCents} from '../../src/utils/figure-text';
 import {
   amountParts,
   formatCurrency,
+  netAmount,
   signedAmount,
   signedAmountInFile,
 } from '../../src/utils/format-currency';
@@ -21,10 +22,10 @@ import {hideAmounts} from './amounts-switch';
 
 afterEach(() => hideAmounts(false));
 
-test('every amount becomes the same mask in its currency, whatever its size or sign', () => {
+test('every amount becomes the same mask in its currency, whatever its size', () => {
   const written = (amount: number) => [
     formatCurrency(amount, 'EUR'),
-    signedAmount(amount, 'EUR'),
+    netAmount(amount, 'EUR'),
     formatMoney(amount, 'EUR'),
     formatWholeMoney(amount, 'EUR'),
     formatCompactMoney(amount, 'EUR'),
@@ -36,6 +37,12 @@ test('every amount becomes the same mask in its currency, whatever its size or s
   hideAmounts(true);
   for (const amount of [-1234.5, 0, 7, 98_765_432.1])
     expect(new Set(written(amount))).toEqual(new Set(['€••••']));
+  expect([1234.5, -1234.5, 0, -0.001].map((amount) => signedAmount(amount, 'EUR'))).toEqual([
+    '+€••••',
+    '-€••••',
+    '€••••',
+    '€••••',
+  ]);
   expect(formatCurrency(12, 'SEK')).toBe('SEK\u00a0••••');
   expect(formatMoney(12, null)).toBe('••••');
   expect(formatMoneyWithCode('12.5', 'USD')).toBe('•••• USD');

@@ -2,7 +2,6 @@ import type {MerchantGroup} from '@wisp/contracts';
 
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
 import {withoutIbans} from '@/utils/account-numbers';
-import {withSign} from '@/utils/format-currency';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {countLabel, formatFrequency, merchantSummary} from './merchant-format';
@@ -30,7 +29,7 @@ export function merchantTotal(merchant: MerchantGroup): MerchantTotal {
   const {kind, payments, since} = merchantSummary(merchant);
   const words = (caption: string, joint = ' ') => [caption, since].filter(Boolean).join(joint);
   const scope = 'All accounts, all time';
-  const incoming = (amount: string) => withSign('+', formatMoney(amount, baseCurrency));
+  const incoming = (amount: string) => `+${formatMoney(amount, baseCurrency)}`;
   return {
     uncounted: {text: payments, isIncome: false, caption: words('Not in totals', ' · '), scope},
     income: {
@@ -71,7 +70,7 @@ export function merchantFacts(merchant: MerchantGroup): MerchantFact[] {
     toCents(merchant.received) > 0 &&
       kind !== 'income' && {
         label: 'Received',
-        value: withSign('+', money(merchant.received)),
+        value: `+${money(merchant.received)}`,
         isIncome: true,
       },
     notInTotals > 0 &&
@@ -97,7 +96,7 @@ export function statementNames(merchant: MerchantGroup) {
       const isIncome = isReceived || isRefunded;
       const amount = isReceived ? received : spent;
       const text = isIncome
-        ? withSign('+', formatMoney(amount.replace('-', ''), baseCurrency))
+        ? `+${formatMoney(amount.replace('-', ''), baseCurrency)}`
         : formatMoney(amount, baseCurrency);
       return {
         key,

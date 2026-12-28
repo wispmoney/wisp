@@ -8,7 +8,6 @@ import {monthsAfter} from '@/features/banking/utils/owner-months';
 import {MONTHS_IN, periodAround} from '@/features/banking/utils/report-period';
 import {type Calendar, shownPeriod} from '@/features/banking/utils/shown-period';
 import {daysAfter} from '@/utils/day-labels';
-import {withSign} from '@/utils/format-currency';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {receivesOnly} from './merchant-format';
@@ -72,7 +71,7 @@ export function periodTotal(merchant: MerchantGroup, period: ScopedMerchantGroup
   const isIncome = receivesOnly(merchant) || (toCents(spent) <= 0 && toCents(received) > 0);
   const text = formatMoney(isIncome ? received : spent, merchant.baseCurrency);
   return {
-    text: isIncome ? withSign('+', text) : text,
+    text: isIncome ? `+${text}` : text,
     isIncome,
     verb: isIncome ? 'Received' : 'Spent',
   };
