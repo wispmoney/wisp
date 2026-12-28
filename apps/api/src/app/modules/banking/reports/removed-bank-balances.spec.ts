@@ -2,7 +2,6 @@ import recordedBalances from '../../../../../test/fixtures/balances-without-a-re
 import {
 	type SmallHistory,
 	amountsOf,
-	connectedStates,
 	day,
 	onceRemoved,
 	secondLinks,
@@ -30,28 +29,23 @@ function firstFailure(findFailure: (history: SmallHistory) => string | undefined
 	return undefined;
 }
 
-function isDecidedByAnother({bank, olderBank, statements}: SmallHistory, last: SmallHistory['bank']): boolean {
-	const hasBooked = statements.length > 0 || Boolean(bank.booked ?? bank.before?.booked ?? olderBank?.booked);
-	return statements.some(({through}) => through >= last.through) || (last.booked === null && hasBooked);
-}
-
 describe('accountStretches, over generated small histories', () => {
-	it('changes no known balance when the bank is removed', () => {
+	it('changes no known balance of the days the bank covers up to its last fetch when it is removed', () => {
 		const findChange = (history: SmallHistory) => {
 			const linked = amountsOf(whileLinked(history), history.payments, DAYS);
 			const removed = amountsOf(onceRemoved(history), history.payments, DAYS);
-			return DAYS.find((_, index) => linked[index] !== null && linked[index] !== removed[index]);
+			return DAYS.find(
+				(each, index) =>
+					each >= history.bank.from && linked[index] !== null && linked[index] !== removed[index],
+			);
 		};
 
 		expect(firstFailure(findChange)).toBeUndefined();
 	});
 
-	it('moves a removed bank’s days at most once, to its own last balance, whatever comes that is not connected to them', () => {
+	it('moves a removed bank’s days at most once, whatever comes that is not connected to them', () => {
 		const findMove = (history: SmallHistory) => {
-			const {bank} = history;
-			const periods = onceRemoved(history).removed.filter(
-				({shown, settled}) => shown !== null || settled !== null,
-			);
+			const periods = onceRemoved(history).removed.filter(({own}) => own !== null);
 			const days = DAYS.filter((each) =>
 				periods.some(({from, through}) => each >= (from ?? through) && each <= through),
 			);
@@ -59,76 +53,44 @@ describe('accountStretches, over generated small histories', () => {
 				name,
 				amounts: amountsOf(account, payments, days),
 			}));
-			const own = amountsOf(
-				{
-					current: {day: bank.through, units: bank.booked ?? bank.shown, source: 'bank'},
-					linked: [],
-					removed: [],
-					statements: [],
-				},
-				history.payments,
-				days,
-			);
 			const [{amounts: moved}] = states;
-			const isOwn =
-				isDecidedByAnother(history, bank) ||
-				days.every((each, index) => each < bank.from || moved[index] === own[index]);
-			return isOwn
-				? states.find(({amounts}) => moved.some((each, index) => each !== null && each !== amounts[index]))
-						?.name
-				: 'not the bank’s own balance';
+			return states.find(({amounts}) => moved.some((each, index) => each !== null && each !== amounts[index]))
+				?.name;
 		};
 
 		expect(firstFailure(findMove)).toBeUndefined();
 	});
 
-	it('changes no known balance when the bank is linked and removed again, and settles its days once on its own last balance', () => {
+	it('changes no known balance when the bank is linked and removed again, and settles its days once', () => {
 		const findChange = (history: SmallHistory) =>
 			secondLinks(history).find(({second, fetched, payments, linked, account, later}) => {
 				const known = amountsOf(linked, payments, LATER_DAYS);
 				const removed = amountsOf(account, payments, LATER_DAYS);
 				if (known.some((amount, index) => amount !== null && amount !== removed[index])) return true;
 				const isBlank = !fetched && known.some((amount, index) => amount === null && removed[index] !== null);
-				const kept = LATER_DAYS.filter((each) =>
-					account.removed.some(({from, through}) => each >= (from ?? through) && each <= through),
-				);
+				const kept = LATER_DAYS.filter((each) => each <= second.through);
 				const [typed, linkedLater] = later.map((state) => amountsOf(state, payments, kept));
-				const own = amountsOf(
-					{
-						current: {day: second.through, units: second.booked ?? second.shown, source: 'bank'},
-						linked: [],
-						removed: [],
-						statements: [],
-					},
-					payments,
-					kept,
-				);
-				const isOwn =
-					!fetched ||
-					isDecidedByAnother(history, second) ||
-					kept.every(
-						(each, index) => each < second.from || each > second.through || typed[index] === own[index],
-					);
-				return isBlank || !isOwn || typed.join() !== linkedLater.join();
+				return isBlank || typed.join() !== linkedLater.join();
 			})?.name;
 
 		expect(firstFailure(findChange)).toBeUndefined();
 	});
 
-	it('counts the days connected to a newer balance back from it, as if the bank had stayed linked', () => {
-		const findDifference = (history: SmallHistory) => {
-			const {bank, payments} = history;
-			const days = DAYS.filter((each) => each >= bank.from);
-			const lacksPayment = payments.some((each) => !each.isStored && each.day > day(20));
-			if (lacksPayment) return undefined;
-			return connectedStates(history).find(
-				({later, asLinked}) =>
-					amountsOf(later.account, later.payments, days).join() !==
-					amountsOf(asLinked, later.payments, days).join(),
-			)?.later.name;
+	it('changes only its own day and those after when a payment arrives after the removal of a bank that sent a booked balance', () => {
+		const findChange = (history: SmallHistory) => {
+			const {bank, olderBank, payments, statements} = history;
+			const day = DAYS.find((each) => each > bank.from && each < bank.through)!;
+			const hasStatementAfter = statements.some(({through}) => through >= day);
+			if (hasStatementAfter || [bank, bank.before, olderBank].some((each) => each?.booked === null))
+				return undefined;
+			const typed = unconnectedStates(history).find(({name}) => name.startsWith('nothing else'))!.account;
+			const late = {day, units: 700000000n, isStored: true, isFromFile: true};
+			const before = amountsOf(typed, payments, DAYS);
+			const after = amountsOf(typed, [...payments, late], DAYS);
+			return DAYS.find((each, index) => each < day && before[index] !== null && before[index] !== after[index]);
 		};
 
-		expect(firstFailure(findDifference)).toBeUndefined();
+		expect(firstFailure(findChange)).toBeUndefined();
 	});
 
 	it('leaves the days after a break as they were when a statement that ends inside it is imported', () => {

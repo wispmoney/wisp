@@ -44,6 +44,8 @@ const WITH_RUNNING: Link = {
 };
 const ONLY_OVERDRAFT: Link = {...SUMMER, booked: undefined, available: 1900};
 const LATE = [{day: SEP_30, amount: 20}];
+const MISSED = {day: SEP_30, amount: -31};
+const TO_OCTOBER: Link = {...SUMMER, through: '2020-10-01', available: undefined};
 const OVERLAPPING: Link = {from: SEP_15, through: OCT_20, booked: 920, available: 900, payments: LATE};
 const fetchedOn = (day: string, booked: number, available?: number): Link => ({
 	from: day,
@@ -112,7 +114,7 @@ describe('The balance of each day around a removed bank', () => {
 		[
 			'over covered days, with a late payment',
 			() => removed().link(OVERLAPPING),
-			{[JUN_15]: 840, [SEP_29]: 880, [SEP_30]: 900},
+			{[JUN_15]: 860, [SEP_29]: 880, [SEP_30]: 900},
 		],
 		[
 			'over covered days, and is removed before a balance is typed',
@@ -223,7 +225,7 @@ describe('The balance of each day around a removed bank', () => {
 		[
 			'one that failed and then one with payments',
 			() => removed(failedOn(SEP_30, 910, 890), fetchedOn(SEP_30, 920, 905)).type(DEC_27, 700),
-			{[JUN_15]: 880, [SEP_29]: 920, [SEP_30]: 920},
+			{[JUN_15]: 860, [SEP_29]: 920, [SEP_30]: 920},
 		],
 		[
 			'one that failed and then one with a late payment',
@@ -248,12 +250,12 @@ describe('The balance of each day around a removed bank', () => {
 		[
 			'of older days, with nothing new',
 			() => removed().statement('2020-06-10', '2020-07-10', 860),
-			{[JUN_15]: 840, [SEP_30]: 880},
+			{[JUN_15]: 860, [SEP_30]: 880},
 		],
 		[
 			'of older days, with a payment the bank left out',
 			() => removed().statement('2020-06-10', '2020-07-10', 850, [{day: '2020-07-01', amount: 10}]),
-			{[JUN_15]: 830, [SEP_30]: 880},
+			{[JUN_15]: 850, [SEP_30]: 880},
 		],
 		[
 			'from covered days on, with a late payment',
@@ -308,15 +310,15 @@ describe('The balance of each day around a removed bank', () => {
 	});
 
 	it.each<Row>([
-		['while linked', () => linked().statement(SEP_10, SEP_30, 900), {[JUN_15]: 840, [SEP_29]: 880, [SEP_30]: 880}],
+		['while linked', () => linked().statement(SEP_10, SEP_30, 910), {[JUN_15]: 840, [SEP_29]: 880, [SEP_30]: 880}],
 		[
 			'once removed',
-			() => linked().statement(SEP_10, SEP_30, 900).remove(),
+			() => linked().statement(SEP_10, SEP_30, 910).remove(),
 			{[JUN_15]: 840, [SEP_29]: 880, [SEP_30]: 880},
 		],
 		[
 			'once a balance is typed later',
-			() => linked().statement(SEP_10, SEP_30, 900).remove().type(DEC_27, 700),
+			() => linked().statement(SEP_10, SEP_30, 910).remove().type(DEC_27, 700),
 			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 900, [DEC_10]: 700},
 		],
 	])(
@@ -350,7 +352,7 @@ describe('The balance of each day around a removed bank', () => {
 		[
 			'that fills it',
 			() => withBreakRemoved().statement('2020-07-15', SEP_15, 830, [{day: '2020-08-20', amount: 5}]),
-			{[JUN_15]: 760, [JUL_31]: 810, [AUG_10]: 810, [SEP_15]: 815, [SEP_30]: 855},
+			{[JUN_15]: 780, [JUL_31]: 830, [AUG_10]: 830, [SEP_15]: 835, [SEP_30]: 855},
 		],
 	])('counts back on each side of a break with a statement into it %s', (_name, story, expected) => {
 		expect(balancesOn(story(), expected)).toEqual(expected);
@@ -443,7 +445,7 @@ describe('The balance of each day around a removed bank', () => {
 			() =>
 				removed()
 					.type(SEP_30, 700)
-					.csvWithoutBalances([{day: OCT_20, amount: -10}]),
+					.csv([{day: OCT_20, amount: -10}]),
 			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 700, [OCT_15]: 700, [OCT_20]: 690},
 		],
 		[
@@ -491,8 +493,79 @@ describe('The balance of each day around a removed bank', () => {
 		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
-	it('leaves the bank its own days when the next statement opens after a payment that nobody lists', () => {
-		const expected = {[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 900, [OCT_1]: 860, [OCT_20]: 860};
+	it.each<Row>([
+		[
+			'a statement brings one it had not sent, dated before its last day',
+			() =>
+				linked(TO_OCTOBER)
+					.remove()
+					.statement('2020-09-01', SEP_30, 910, [{day: '2020-09-20', amount: -10}, MISSED])
+					.type('2020-10-31', 849),
+			{[JUN_15]: 860, '2020-08-31': 910, [SEP_15]: 910, [SEP_29]: 900, [SEP_30]: 869},
+		],
+		[
+			'a file had brought one it never sent, before the removal',
+			() => linked().csv([MISSED]).remove().type(DEC_27, 700),
+			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 869},
+		],
+		[
+			'a second bank, removed too, sends the same ones again',
+			() =>
+				removed({
+					...OVERLAPPING,
+					from: '2020-06-10',
+					payments: [...SUMMER.payments!, ...LATE],
+					replaced: SUMMER.payments,
+				}).type(DEC_27, 700),
+			{[JUN_15]: 860, '2020-07-10': 910, [SEP_29]: 900, [SEP_30]: 920, [OCT_15]: 920},
+		],
+	])('changes only the days from a payment on when %s', (_name, story, expected) => {
+		expect(balancesOn(story(), expected)).toEqual(expected);
+	});
+
+	it.each<Row>([
+		[
+			'of a sync without payments to its own day',
+			() => linked(WITH_BALANCE_ONLY).remove(),
+			{[JUN_15]: 860, [SEP_30]: 900, '2020-10-02': null, [OCT_3]: 880},
+		],
+		[
+			'that is booked off the earlier day the available one beside it is from',
+			() =>
+				linked({...SUMMER, balanceOnly: {day: OCT_3, booked: 850, available: 880, dated: SEP_30}})
+					.remove()
+					.type(DEC_27, 700),
+			{[JUN_15]: 860, [SEP_30]: 900},
+		],
+		[
+			'that a bank linked again sent before a break, beside a statement over its first days',
+			() =>
+				removed()
+					.link({
+						...fetchedOn('2020-12-05', 600),
+						before: {from: OCT_1, through: '2020-10-05', booked: 880},
+						payments: [{day: '2020-10-05', amount: -20}],
+					})
+					.statement(SEP_28, '2020-10-02', 900),
+			{[JUN_15]: 860, [SEP_30]: 900, '2020-10-02': 900, '2020-10-05': 880, [NOV_1]: null},
+		],
+		[
+			'of a complete statement over the running one of a CSV with only a part of that day',
+			() =>
+				removed()
+					.csv([{day: SEP_30, amount: -10}], {day: SEP_30, amount: 890})
+					.statement(SEP_30, SEP_30, 900, [
+						{day: SEP_30, amount: -10},
+						{day: SEP_30, amount: -20},
+					]),
+			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 870},
+		],
+	])('keeps a balance %s', (_name, story, expected) => {
+		expect(balancesOn(story(), expected)).toEqual(expected);
+	});
+
+	it('takes the opening balance of the next statement on the bank’s last day when nobody lists the payment between them', () => {
+		const expected = {[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 860, [OCT_1]: 860, [OCT_20]: 860};
 
 		expect(balancesOn(removed().statement(OCT_1, OCT_20, 860, [], 860), expected)).toEqual(expected);
 	});
@@ -512,8 +585,52 @@ describe('The balance of each day around a removed bank', () => {
 		expect([SEP_29, SEP_30, OCT_20].map((day) => story.shown(day))).toEqual([900, 900, 880]);
 	});
 
+	const withBreak = (available: number): Link => ({
+		...WITH_BREAK,
+		booked: 870,
+		available: 1870,
+		before: {...WITH_BREAK.before!, available},
+	});
+	it.each<Row>([
+		[
+			'keeps the overdraft over a break that both available balances agree on',
+			() => linked(withBreak(1830)).remove(),
+			{[JUL_20]: 1830, [AUG_10]: 1830, [SEP_15]: 1830, [SEP_30]: 1870},
+		],
+		[
+			'leaves a break blank that only the booked balances agree on',
+			() => linked(withBreak(1810)).remove(),
+			{[JUL_20]: 830, [AUG_10]: null, [SEP_15]: 1830, [SEP_30]: 1870},
+		],
+		[
+			'follows the booked balances on both sides of a break once a balance is typed',
+			() => linked(withBreak(1810)).remove().type(DEC_27, 700),
+			{[JUL_20]: 830, [AUG_10]: 830, [SEP_15]: 830, [SEP_30]: 870},
+		],
+	])('%s', (_name, story, expected) => {
+		expect(balancesOn(story(), expected)).toEqual(expected);
+	});
+
+	it.each([
+		{closes: '2020-09-26', before: null},
+		{closes: '2020-09-25', before: 910},
+	])(
+		'goes on from a statement that closes on $closes when only an available balance was sent, with $before before it',
+		({closes, before}) => {
+			const story = linked({...SUMMER, booked: undefined})
+				.remove()
+				.statement(closes, closes, 900)
+				.type(DEC_27, 700);
+			const expected = {[SEP_15]: before, [closes]: 900, [SEP_28]: 900, [SEP_30]: 900};
+
+			expect(balancesOn(story, expected)).toEqual(expected);
+		},
+	);
+
 	it('is what the account held, over generated histories of payments', () => {
-		const histories = SEEDS.map(ledger).filter(({hasEqualPending}) => !hasEqualPending);
+		const histories = SEEDS.map(ledger).filter(
+			({hasEqualPending, isBookedLate}) => !hasEqualPending && !isBookedLate,
+		);
 
 		expect(histories.flatMap(wrongDays)).toEqual([]);
 	});
@@ -523,11 +640,11 @@ function balancesOn(story: BalanceStory, expected: Record<string, number | null>
 	return Object.fromEntries(Object.keys(expected).map((day) => [day, story.shown(day)]));
 }
 
-function wrongDays({told, days, isRight, canBeUnknown}: Ledger): string[] {
+function wrongDays({told, days}: Ledger): string[] {
 	const story = told.reduce((heard, each) => heard.hears(each), new BalanceStory());
-	return days.flatMap((day) => {
-		const amount = story.shown(day);
-		const isFine = amount === null ? canBeUnknown() : isRight(day, amount);
-		return isFine ? [] : `${day}: ${amount}, after ${JSON.stringify(told)}`;
+	return days.flatMap(({day, amount, canBeBlank}) => {
+		const shown = story.shown(day);
+		const isRight = shown === null ? canBeBlank : shown === amount;
+		return isRight ? [] : `${day}: ${shown}, not ${amount}, after ${JSON.stringify(told)}`;
 	});
 }

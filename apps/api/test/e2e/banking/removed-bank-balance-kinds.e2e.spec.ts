@@ -1,11 +1,17 @@
 import type TestAgent from 'supertest/lib/agent';
 
-import {EXAMPLE_IBAN, type Stated, camt053, statementOf} from '../../fixtures/statement-file.fixture';
+import {
+	EXAMPLE_IBAN,
+	OTHER_EXAMPLE_IBAN,
+	type Stated,
+	camt053,
+	statementOf,
+} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {storedBankAccount} from '../../utils/account-history';
 import {daysOf, trendOf} from '../../utils/balance-orders';
 import {doubtfulRowsOf, removeImport, resolveRow, setBalance} from '../../utils/bank-import-data';
-import {type Sync, connectedBank} from '../../utils/bank-syncs';
+import {type Sync, connectedBank, linkBankTo} from '../../utils/bank-syncs';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {importFile} from '../../utils/import-utils';
 
@@ -22,10 +28,10 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 	} satisfies Sync;
 
 	async function removedAfter(...syncs: Sync[]) {
-		const {agent, bankAccountId, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
+		const {agent, ownerId, bankAccountId, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
 		for (const each of syncs) await sync(each);
 		await remove().expect(204);
-		return {agent, bankAccountId};
+		return {agent, ownerId, bankAccountId};
 	}
 
 	async function balancesOn(agent: TestAgent, days: string[]) {
@@ -168,18 +174,79 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		});
 	});
 
-	it('leaves the last covered days to a later statement when a newer sync brought only a balance', async () => {
-		const {agent} = await removedAfter(SUMMER, {
+	it('keeps a balance that came without payments to its own day, also once a statement of the covered days arrives', async () => {
+		const {agent, ownerId} = await removedAfter(SUMMER, {
 			on: '2020-10-03',
 			brings: 'only balances',
-			booked: '880.00',
+			booked: {amount: '880.00', from: '2020-10-03'},
 		});
+		const other = await linkBankTo({id: ownerId, agent}, OTHER_EXAMPLE_IBAN);
+		await other.sync({on: '2020-10-10', booked: '0.00'});
+		const expected = {'2020-06-15': '850.00', '2020-09-30': '900.00', '2020-10-02': null, '2020-10-03': '880.00'};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
 
 		await importStatement(agent, {opens: ['2020-09-10', '900.00'], closes: ['2020-09-30', '900.00'], rows: []});
+
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
+	it('keeps the booked balance of a sync without payments off the earlier day its available balance is from', async () => {
+		const {agent, bankAccountId} = await removedAfter(
+			{...SUMMER, available: '900.00'},
+			{
+				on: '2020-10-03',
+				brings: 'only balances',
+				available: {amount: '880.00', from: '2020-09-30'},
+				booked: {amount: '850.00', from: '2020-10-03'},
+			},
+		);
+
+		await enterBalance(agent, bankAccountId, '700.00');
 
 		expect(await balancesOn(agent, ['2020-06-15', '2020-09-30'])).toEqual({
 			'2020-06-15': '850.00',
 			'2020-09-30': '900.00',
+		});
+	});
+
+	it('changes only the days from a payment on when a statement brings one the bank had not sent', async () => {
+		const {agent, bankAccountId} = await removedAfter({
+			...SUMMER,
+			on: '2020-10-01',
+			payments: [...SUMMER.payments, ['2020-09-20', '-10.00']],
+		});
+		await importStatement(agent, {
+			opens: ['2020-09-01', '910.00'],
+			closes: ['2020-09-30', '869.00'],
+			rows: [
+				['2020-09-20', '-10.00'],
+				['2020-09-30', '-31.00'],
+			],
+		});
+
+		await enterBalance(agent, bankAccountId, '849.00');
+
+		const expected = {
+			'2020-06-15': '860.00',
+			'2020-08-31': '910.00',
+			'2020-09-29': '900.00',
+			'2020-09-30': '869.00',
+		};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
+	it('counts a payment that a file brought before the removal, and the bank never sent, from its own day on', async () => {
+		const {agent, bankAccountId, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
+		await sync(SUMMER);
+		await importStatement(agent, {rows: [['2020-09-30', '-31.00']]});
+		await remove().expect(204);
+
+		await enterBalance(agent, bankAccountId, '700.00');
+
+		expect(await balancesOn(agent, ['2020-06-15', '2020-09-29', '2020-09-30'])).toEqual({
+			'2020-06-15': '850.00',
+			'2020-09-29': '900.00',
+			'2020-09-30': '869.00',
 		});
 	});
 
@@ -208,7 +275,7 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		const {agent, bankAccountId} = await removedAfter({...SUMMER, booked: undefined, available: '1900.00'});
 		await importStatement(agent, {opens: ['2020-07-01', '900.00'], closes: ['2020-08-31', '900.00'], rows: []});
 		const days = ['2020-06-15', '2020-09-30'];
-		expect(await balancesOn(agent, days)).toEqual({'2020-06-15': '1850.00', '2020-09-30': '1900.00'});
+		expect(await balancesOn(agent, days)).toEqual({'2020-06-15': '850.00', '2020-09-30': '1900.00'});
 
 		await enterBalance(agent, bankAccountId, '700.00');
 
@@ -249,5 +316,49 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 			'2020-10-15': null,
 			'2020-12-10': '1000.00',
 		});
+	});
+
+	const MARCH_PAYMENTS = [
+		['2020-02-02', '-5.00'],
+		['2020-02-10', '-30.00'],
+	] satisfies Sync['payments'];
+	const MARCH = {on: '2020-03-01', payments: MARCH_PAYMENTS} satisfies Sync;
+	const SEPTEMBER = {on: '2020-09-10', payments: [['2020-09-05', '20.00']]} satisfies Sync;
+
+	it.each<{name: string; syncs: Sync[]; expected: Record<string, string | null>}>([
+		{
+			name: 'a later sync without payments brought another kind of balance',
+			syncs: [
+				{...SEPTEMBER, available: '900.00'},
+				{on: '2020-10-05', available: {amount: '880.00', type: 'CLAV'}, brings: 'only balances'},
+			],
+			expected: {'2020-09-06': '900.00', '2020-09-10': '900.00', '2020-10-15': null, '2020-11-05': '2000.00'},
+		},
+		{
+			name: 'no sync brought both its balance and its payments',
+			syncs: [
+				{on: '2020-03-01', available: '500.00', brings: 'only balances'},
+				{on: '2020-03-03', payments: MARCH_PAYMENTS},
+			],
+			expected: {'2020-02-05': '530.00', '2020-03-02': '500.00', '2020-06-01': null, '2020-11-05': '2000.00'},
+		},
+		{
+			name: 'the bank sent another kind of balance after a break',
+			syncs: [
+				{...MARCH, available: '500.00'},
+				{...SEPTEMBER, available: {amount: '800.00', type: 'CLAV'}},
+			],
+			expected: {'2020-02-05': '530.00', '2020-03-01': '500.00', '2020-06-01': null, '2020-09-10': '800.00'},
+		},
+	])('keeps a balance for the days before a gap when $name', async ({syncs, expected}) => {
+		const {agent} = await removedAfter(...syncs);
+
+		await importStatement(agent, {
+			opens: ['2020-11-01', '2000.00'],
+			closes: ['2020-11-30', '2010.00'],
+			rows: [['2020-11-10', '10.00']],
+		});
+
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
 	});
 });
