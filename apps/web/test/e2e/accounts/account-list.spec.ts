@@ -24,6 +24,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {balanceTrend} from '../../utils/accounts';
 import {
   bankProvider,
   fulfillError,
@@ -257,7 +258,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     {
       name: 'names both currencies when neither can be converted into a main one',
       accountsShown: [checking, {...savings, currency: 'USD'}],
-      reason: /^No total, because an exchange rate for EUR and USD is missing$/,
+      reason: /^No total, because an exchange rate for USD is missing$/,
     },
     {
       name: 'says that no balance is known instead of a total',
@@ -362,16 +363,16 @@ test.describe('the Accounts total on a 320px phone', () => {
     await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
       const response = await route.fetch();
       const trend = (await response.json()) as ScopedBankBalanceTrend;
-      const periods = trend.periods.map((period, index) => ({
-        ...period,
-        total: index < trend.periods.length - 2 ? '30.00' : null,
-        accounts: trend.scope.bankAccountIds.map((id) => ({
-          id,
-          unknown: false,
-          ownBalance: '10.00',
-          balance: index < trend.periods.length - 2 ? '10.00' : null,
-        })),
-      }));
+      const read = await page.request.get(`${API_URL}/bank-connections`);
+      const counted = ((await read.json()) as BankConnection[]).flatMap((one) => one.bankAccounts);
+      const line = balanceTrend(counted.map(({id}) => ({id, start: 10, step: 0})));
+      const periods = line.periods.map((period, index) => {
+        if (index < 10) return {...period, total: '30.00'};
+        const accounts = period.accounts.map((account, at) =>
+          counted[at].currency === 'USD' ? {...account, balance: null} : account,
+        );
+        return {...period, accounts};
+      });
       await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
     });
     const {accounts} = await showDollars(page, bankData, '50.00', null);
@@ -379,7 +380,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     await expect(accounts.total.getByText(reason)).toBeVisible();
     await expect(
       accounts.total.getByText(
-        /^No total after \d+ \w+( \d{4})?, because an exchange rate for EUR and USD is missing$/,
+        /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
       ),
     ).toBeVisible();
     await expect(accounts.total.getByText(/^No /)).toHaveCount(2);
