@@ -187,7 +187,7 @@ export function DuplicateQuestion({
       }
       foot={
         <>
-          <div className='grid w-full auto-cols-fr grid-flow-col gap-2.5'>
+          <div className='grid w-full grid-cols-[repeat(auto-fit,minmax(var(--container-answer),1fr))] gap-2.5'>
             {candidates.length > 0 && (
               <Button
                 disabled={picked === null}

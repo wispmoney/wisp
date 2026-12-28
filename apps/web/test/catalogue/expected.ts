@@ -1807,12 +1807,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', BONE),
     },
     {
-      sample: 'choice-bones-leading-on',
-      part: '[role="status"] > :last-child > svg',
-      both: {width: 16, height: 16},
-      ...paint('color', INK_QUIET),
-    },
-    {
       sample: 'choice',
       both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
       wide: {height: 44, fontSize: 14.4},

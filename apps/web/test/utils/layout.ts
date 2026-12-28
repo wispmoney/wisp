@@ -69,6 +69,20 @@ export async function gapBetween(above: Locator, below: Locator) {
   return lower.y - upper.y - upper.height;
 }
 
+export const brokenWords = (button: Locator) =>
+  button.evaluate((element) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const broken: string[] = [];
+    while (texts.nextNode())
+      for (const word of texts.currentNode.textContent!.matchAll(/\S+/g)) {
+        const letters = document.createRange();
+        letters.setStart(texts.currentNode, word.index);
+        letters.setEnd(texts.currentNode, word.index + word[0].length);
+        if (letters.getClientRects().length > 1) broken.push(word[0]);
+      }
+    return broken;
+  });
+
 export const textFits = (element: Locator) =>
   element.evaluate((node) => node.scrollWidth <= node.clientWidth);
 

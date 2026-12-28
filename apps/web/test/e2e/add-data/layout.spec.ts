@@ -43,6 +43,7 @@ import {
   atUsualText,
   boxOf,
   brokenAmounts,
+  brokenWords,
   expectNoHorizontalOverflow,
   expectTextInside,
   expectTheme,
@@ -406,6 +407,10 @@ test.describe('Add data', () => {
       await expectTheme(page, theme);
       await expect(review.matches).toHaveCount(2);
       await expectTextWhole();
+      await atLargeText(page, async () => {
+        for (const answer of [review.same, review.separate])
+          expect(await brokenWords(answer)).toEqual([]);
+      });
       await review.matches.first().click();
       await review.same.click();
       await expect(review.answers).toHaveText([/Already in Wisp$/]);
