@@ -7,8 +7,11 @@ import {useSendAgain} from '@/hooks/use-send-again';
 import {api} from '@/utils/api';
 
 import {COMPUTER_LINK} from '../utils/computer-link-copy';
+import type {PickedBankId} from '../utils/picked-bank';
 
-export function useComputerLink(bankId: string) {
+export type ComputerLink = ReturnType<typeof useComputerLink>;
+
+export function useComputerLink(bankId: PickedBankId) {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const failure = useFailureInPlace(COMPUTER_LINK.failed);
   const again = useSendAgain();
@@ -17,6 +20,7 @@ export function useComputerLink(bankId: string) {
       api.post('/accounts/me/computer-link', request, {failsInPlace: true}),
   });
   const send = async () => {
+    if (!bankId) return;
     const report = failure.attempt();
     try {
       await mutateAsync({bankId});

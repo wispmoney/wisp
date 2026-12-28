@@ -6,11 +6,11 @@ import {FailingLine} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {SendAgainLabel} from '@/components/shared/send-again';
 
-import {useComputerLink} from '../api/use-computer-link';
+import type {ComputerLink} from '../api/use-computer-link';
 import {COMPUTER_LINK} from '../utils/computer-link-copy';
 
-export function QuietComputerLink({bankId}: {bankId: string}) {
-  const {send, isPending, failed, failure, sentTo, sentLine, again} = useComputerLink(bankId);
+export function QuietComputerLink({link}: {link: ComputerLink}) {
+  const {send, isPending, failed, failure, sentTo, sentLine, again} = link;
   return (
     <div className='border-t border-rule py-1 font-text'>
       <Button
@@ -24,7 +24,7 @@ export function QuietComputerLink({bankId}: {bankId: string}) {
       >
         <SendAgainLabel again={again} first={COMPUTER_LINK.ask} />
       </Button>
-      <div role='status' className='pb-2 text-detail text-pretty wrap-anywhere text-ink-quiet'>
+      <div role='status' className='pb-2 text-detail text-balance wrap-anywhere text-ink-quiet'>
         <FailingLine failure={failure}>
           <HoldRoom as='text' room={[sentLine]}>
             {sentTo ?? COMPUTER_LINK.opens}
@@ -36,17 +36,17 @@ export function QuietComputerLink({bankId}: {bankId: string}) {
 }
 
 export function LeadingComputerLink({
-  bankId,
+  link,
   locked,
   line,
   children,
 }: {
-  bankId: string;
+  link: ComputerLink;
   locked: boolean;
   line: ReactNode;
   children: ReactNode;
 }) {
-  const {send, isPending, failed, failure, sentTo, sentLine, again} = useComputerLink(bankId);
+  const {send, isPending, failed, failure, sentTo, sentLine, again} = link;
   return (
     <>
       <div

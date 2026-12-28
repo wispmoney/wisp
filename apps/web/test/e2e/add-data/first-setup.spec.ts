@@ -397,7 +397,10 @@ test.describe('an open setup', () => {
         statementFile('statement.pdf', 'Example text'),
       ]);
       await expect(root.getByRole('button', {name: 'Choose another file'})).toBeVisible();
-      await expect(link).toHaveAttribute('data-variant', 'text');
+      await expect(root.getByRole('button', {name: /^Resend in \d+s$/})).toHaveAttribute(
+        'data-variant',
+        'text',
+      );
     });
 
     test('a bank with the file in its app keeps the link quiet beside the computer steps, and the link asks for the code of two-factor authentication', async ({
@@ -437,6 +440,16 @@ test.describe('an open setup', () => {
         await form.submit.click();
         await expect(addDataPage(computer).heading('Get your file from bunq')).toBeVisible();
       });
+
+      await statementImport(page).fileInput.setInputFiles([
+        statementFile('statement.pdf', 'Example text'),
+      ]);
+      await expect(root.getByRole('button', {name: 'Choose another file'})).toBeVisible();
+      await expect(root.getByRole('button', {name: /^Resend in \d+s$/})).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await expect(root.getByText(`Link sent to ${freshAccount.email}`)).toBeVisible();
     });
   });
 });

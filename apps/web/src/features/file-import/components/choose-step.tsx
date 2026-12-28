@@ -7,6 +7,7 @@ import {DropArea} from '@/components/core/drop-area';
 import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
 
+import {useComputerLink} from '../api/use-computer-link';
 import {isOnlyOnWebsite} from '../utils/export-ways';
 import {formatFileSize, plural, readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
@@ -141,6 +142,7 @@ export function ChooseStep({
     </>
   );
 
+  const computerLink = useComputerLink(bankId);
   const isOnPhone = !wide && !canDrop;
   const linkLeads = isOnPhone && isOnlyOnWebsite(bank);
   const kept = isReading ? (
@@ -181,9 +183,7 @@ export function ChooseStep({
           {panel && !wide ? (
             <>
               <SupportedFiles fold={fold} />
-              {problem && bankId && isOnPhone && isOnlyOnWebsite(bank) && (
-                <QuietComputerLink key={bankId} bankId={bankId} />
-              )}
+              {problem && bankId && isOnPhone && <QuietComputerLink link={computerLink} />}
             </>
           ) : (
             <>
@@ -192,7 +192,7 @@ export function ChooseStep({
                   bank={bank}
                   fold={fold}
                   computerLink={
-                    isOnPhone && !linkLeads && <QuietComputerLink key={bankId} bankId={bankId} />
+                    isOnPhone && !linkLeads && <QuietComputerLink link={computerLink} />
                   }
                 />
               ) : (
@@ -214,7 +214,7 @@ export function ChooseStep({
         !panel &&
         !area &&
         (linkLeads && bankId ? (
-          <LeadingComputerLink key={bankId} bankId={bankId} locked={isReading} line={kept}>
+          <LeadingComputerLink link={computerLink} locked={isReading} line={kept}>
             <Button variant='text' waitsAt='middle' {...chooseFile} />
           </LeadingComputerLink>
         ) : (
