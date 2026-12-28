@@ -4,7 +4,7 @@ export function nearbyPayments<T extends {id: string; date: string | null}>(
   upToDay: T[],
   fromDay: T[],
   opened: T,
-): {shown: T[]; below: T | null; hasGap: boolean} {
+): {shown: T[]; below: T | null; hasGap: boolean; loaded: number} {
   const seen = new Set<string>();
   const merged = [...upToDay, ...fromDay, opened]
     .filter((row) => !seen.has(row.id) && seen.add(row.id))
@@ -15,6 +15,7 @@ export function nearbyPayments<T extends {id: string; date: string | null}>(
     shown: merged.slice(from, from + SHOWN),
     below: merged[from + SHOWN] ?? null,
     hasGap: merged[at] === opened,
+    loaded: merged.length,
   };
 }
 
@@ -29,4 +30,12 @@ export function groupTotal<T extends {date: string | null}>(
   const dayFillsAPage = sameDay === pageSize;
   if (dayFillsAPage) return null;
   return upToDay.total + fromDay.total - sameDay;
+}
+
+export function countWithLoaded(
+  counted: number | null | undefined,
+  {total, loaded}: {total: number | null; loaded: number},
+): number | null {
+  if (counted === null || counted === undefined) return null;
+  return Math.max(counted, total ?? 0, loaded);
 }

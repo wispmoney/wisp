@@ -20,6 +20,7 @@ import {
   formatBankTransactionCompactDate,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
+import {countWithLoaded} from '@/features/banking/utils/nearby-payments';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -118,7 +119,7 @@ function Nearby({
     ofMerchant ? scope.merchantGroup : undefined,
   );
   const isCounting = ofMerchant && isPending && fetchStatus === 'fetching';
-  const total = (ofMerchant ? merchant?.count : nearby?.total) ?? 0;
+  const total = nearby && countWithLoaded(ofMerchant ? merchant?.count : nearby.total, nearby);
   const noteOf = (payment: BankTransaction, index: number) => {
     const before = nearby?.shown[index + 1] ?? nearby?.below;
     return [
@@ -185,7 +186,7 @@ function Nearby({
       action={
         <AllLink
           noun={ofMerchant ? 'transaction' : 'payment'}
-          link={nearby && total > nearby.shown.length && {scope, total}}
+          link={!!total && total > nearby.shown.length && {scope, total}}
         />
       }
     >

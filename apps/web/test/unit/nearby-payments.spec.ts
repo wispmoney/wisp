@@ -1,6 +1,10 @@
 import {expect, test} from 'vitest';
 
-import {groupTotal, nearbyPayments} from '../../src/features/banking/utils/nearby-payments';
+import {
+  countWithLoaded,
+  groupTotal,
+  nearbyPayments,
+} from '../../src/features/banking/utils/nearby-payments';
 
 const row = (id: string, date: string) => ({id, date});
 const upTo = [
@@ -78,4 +82,12 @@ test('the group total counts the open payment’s day once, and is unknown when 
       5,
     ),
   ).toBeNull();
+});
+
+test('a group counts at least the payments loaded from it, and an unknown count stays unknown', () => {
+  expect(countWithLoaded(1, {total: 1, loaded: 2})).toBe(2);
+  expect(countWithLoaded(1, {total: 6, loaded: 5})).toBe(6);
+  expect(countWithLoaded(7, {total: 6, loaded: 5})).toBe(7);
+  expect(countWithLoaded(undefined, {total: 1, loaded: 1})).toBeNull();
+  expect(countWithLoaded(null, {total: null, loaded: 5})).toBeNull();
 });

@@ -1,3 +1,4 @@
+import type {Page} from '@playwright/test';
 import type {
   BankTransaction,
   BankTransactionsResponse,
@@ -31,6 +32,15 @@ const SERIES = payments(MERCHANT, 'ENTERTAINMENT', [
   ['2026-06-29', '-9.99'],
 ]);
 const ONE_OFF = payments(MERCHANT, 'ENTERTAINMENT', [['2026-08-15', '-54.00']]);
+
+async function countMerchantAs(page: Page, transactionId: string, count: number) {
+  const {merchantGroupId} = (await (
+    await page.request.get(`${API_URL}/bank-transactions/${transactionId}`)
+  ).json()) as BankTransaction;
+  const url = `${API_URL}/merchants/${merchantGroupId}`;
+  const merchant = (await (await page.request.get(url)).json()) as MerchantGroup;
+  await mockApi<MerchantGroup>(page, url, {...merchant, count});
+}
 
 test.beforeEach(async ({page}) => {
   await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00+01:00`));
@@ -151,7 +161,7 @@ test('an ended recurring payment says so in the details of its payment, and its 
   await expect(page).toHaveURL(/\/upcoming\?series=[0-9a-f]{32}$/);
 });
 
-test('a one-off shows its merchant’s payments around it without comparing them, and All payments lists them', async ({
+test('a one-off shows its merchant’s payments around it without comparing them, counts at least the ones loaded, and All payments lists them', async ({
   page,
   bankData,
 }) => {
@@ -165,6 +175,10 @@ test('a one-off shows its merchant’s payments around it without comparing them
     /^29 Jul.*-€10\.99$/,
   ]);
   await expect(details.around).not.toContainText('than before');
+  await countMerchantAs(page, bankAccounts[0].transactionIds[5], 1);
+  await page.reload();
+  await expect(details.aroundRows).toHaveCount(3);
+  await expect(details.allAround).toHaveText('All 6 transactions');
   await details.allAround.click();
   await expect(page).toHaveURL(/[?&]merchantGroup=/);
 });
@@ -208,12 +222,7 @@ test('a payment whose merchant has another one without a date is not called the 
 }) => {
   const {bankAccounts} = await bankData(fetchedThrough(TODAY, ONE_OFF));
   const id = bankAccounts[0].transactionIds[0];
-  const {merchantGroupId} = (await (
-    await page.request.get(`${API_URL}/bank-transactions/${id}`)
-  ).json()) as BankTransaction;
-  const url = `${API_URL}/merchants/${merchantGroupId}`;
-  const merchant = (await (await page.request.get(url)).json()) as MerchantGroup;
-  await mockApi<MerchantGroup>(page, url, {...merchant, count: 2});
+  await countMerchantAs(page, id, 2);
   await page.goto(`/transactions?transactionId=${id}`);
   const details = transactionDetails(page);
   await expect(details.allAround).toHaveText('All 2 transactions');
