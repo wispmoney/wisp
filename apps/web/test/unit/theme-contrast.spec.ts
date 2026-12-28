@@ -442,7 +442,7 @@ for (const context of CONTEXTS) {
 }
 
 for (const context of CONTEXTS)
-  test(`the tip or outline of every bar stands out on the page, a chosen body does too, and stripes stand out in their bar: ${contextName(context)}`, () => {
+  test(`the tip or outline of every bar stands out on the page, a chosen body does too, and stripes stand out in their bar but less than the chosen one: ${contextName(context)}`, () => {
     const strength = (name: string) =>
       (context.theme === 'dark' ? designBlocks.dark.get(name) : undefined) ??
       designBlocks.values.get(name)!;
@@ -483,6 +483,11 @@ for (const context of CONTEXTS)
       }),
     );
     expect(failures).toEqual([]);
+    const competing = series.filter(
+      (one) =>
+        contrast(shadeOf(one, 'stripe', false), page) >= contrast(shadeOf(one, 'head', true), page),
+    );
+    expect(competing.map(({label}) => label)).toEqual([]);
   });
 
 test('every design colour has a value in the dark theme of its own', () => {

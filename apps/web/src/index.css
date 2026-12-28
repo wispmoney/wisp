@@ -3012,6 +3012,7 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --bar-head: 41%;
     --bar-foot: 33%;
     --bar-open: 13%;
+    --bar-stripe: 58%;
     --bar-chosen-head: 80%;
     --bar-chosen-foot: 70%;
     --bar-chosen-open: 56%;
