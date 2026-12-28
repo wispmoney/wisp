@@ -27,6 +27,8 @@ export const merchantQueryKeys = {
     [...merchantQueryKeys.inPeriod(...read), range] as const,
   optionLists: () => [...merchantQueryKeys.root, 'options'] as const,
   options: (search: string) => [...merchantQueryKeys.optionLists(), search] as const,
+  matching: (search: string, limit: number) =>
+    [...merchantQueryKeys.optionLists(), search, limit] as const,
   detail: (id: string) => [...merchantQueryKeys.root, 'detail', id] as const,
   periods: (id: string, interval: CashFlowInterval, from: string, to: string) =>
     [...merchantQueryKeys.root, 'periods', id, interval, from, to] as const,

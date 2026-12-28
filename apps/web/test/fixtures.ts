@@ -153,7 +153,6 @@ export {loginSettings} from './parts/login-settings';
 export {merchantDetails, merchantPanel} from './parts/merchant-details';
 export {monthStart} from './parts/month-start';
 export {organizeSheet} from './parts/organize-sheet';
-export {paymentDetails} from './parts/payment-details';
 export {preferencesSettings} from './parts/preferences-settings';
 export {bulkEditing, messages, notice, transactionsMenu} from './parts/bulk-editing';
 export {settingsDialog} from './parts/settings-dialog';

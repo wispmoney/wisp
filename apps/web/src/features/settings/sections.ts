@@ -25,7 +25,7 @@ const section = (key: SettingsSectionKey, label: string, icon: LucideIcon): Sett
   icon,
 });
 
-export const SECTIONS: readonly SettingsSection[] = [
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   section('preferences', 'Preferences', SlidersHorizontal),
   section('login', 'Login and security', ShieldCheck),
   section('notifications', 'Notifications', Bell),
@@ -37,4 +37,4 @@ export const SECTIONS: readonly SettingsSection[] = [
 export const FIRST_SECTION = '/settings/preferences';
 
 export const sectionAt = (pathname: string) =>
-  SECTIONS.find(({to}) => pathname === to || pathname === `${to}/`);
+  SETTINGS_SECTIONS.find(({to}) => pathname === to || pathname === `${to}/`);

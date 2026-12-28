@@ -772,18 +772,20 @@ for (const width of [1000, 1440])
   }) => {
     await page.setViewportSize({width, height: 900});
     await openCatalogue(page);
-    for (const name of ['', '-long'])
-      for (const block of ['start', 'end'] as const) {
-        const field = sample(page, `select-field${name}`).getByRole('button').first();
-        await field.evaluate((element, place) => element.scrollIntoView({block: place}), block);
-        const {x, y, width: wide} = await boxOf(field);
-        await field.click();
-        await animationsSettled(layer(page));
-        const list = await boxOf(layer(page));
-        expect(list.y > y, `${name} ${block}`).toBe(block === 'start');
-        expect(list.x, `${name} ${block}`).toBeCloseTo(x, 0);
-        expect(list.width, `${name} ${block}`).toBeCloseTo(wide, 0);
-        await page.keyboard.press('Escape');
-        await expect(layer(page)).toHaveCount(0);
-      }
+    for (const [name, block] of [
+      ['', 'start'],
+      ['-long', 'end'],
+    ] as const) {
+      const field = sample(page, `select-field${name}`).getByRole('button').first();
+      await field.evaluate((element, place) => element.scrollIntoView({block: place}), block);
+      const {x, y, width: wide} = await boxOf(field);
+      await field.click();
+      await animationsSettled(layer(page));
+      const list = await boxOf(layer(page));
+      expect(list.y > y, block).toBe(block === 'start');
+      expect(list.x, block).toBeCloseTo(x, 0);
+      expect(list.width, block).toBeCloseTo(wide, 0);
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+    }
   });

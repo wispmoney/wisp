@@ -118,6 +118,30 @@ test('a refused write changes nothing and lets the next one through', async () =
   expect(noteOf(FIRST)).toBe('next');
 });
 
+test('a saved category leaves the lists it no longer belongs in and changes in the others', async () => {
+  const listed = (...transactions: Partial<BankTransaction>[]) => ({
+    pages: [{transactions, total: 2}],
+    pageParams: [0],
+  });
+  const other = {id: SECOND, category: 'GROCERIES'} as BankTransaction;
+  const before = {id: FIRST, category: 'GROCERIES', categorySource: 'MANUAL'} as BankTransaction;
+  const saved = {...before, category: 'SHOPPING'} as BankTransaction;
+  const groceries = bankQueryKeys.transactions({categories: ['GROCERIES']}, undefined);
+  const byHand = bankQueryKeys.transactions({categorySources: ['MANUAL']}, undefined);
+  for (const key of [groceries, byHand]) client.setQueryData(key, listed(other, before));
+  await writeTransactions(client, {
+    kind: 'category',
+    ids: [FIRST],
+    send: () => Promise.resolve(saved),
+    stored: (updated) => updated,
+  });
+  expect(client.getQueryData(groceries)).toEqual({
+    pages: [{transactions: [other], total: 1}],
+    pageParams: [0],
+  });
+  expect(client.getQueryData(byHand)).toEqual(listed(other, saved));
+});
+
 test('a read that began before a write was stored is read again instead of shown', async () => {
   const stale = held<BankTransaction>();
   const read = vi

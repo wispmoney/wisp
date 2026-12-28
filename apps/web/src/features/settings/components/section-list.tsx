@@ -7,7 +7,7 @@ import {useIsOperator} from '@/hooks/use-current-account';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useLogOut} from '@/hooks/use-logout';
 
-import {SECTIONS, type SettingsSection, type SettingsSectionKey} from '../sections';
+import {SETTINGS_SECTIONS, type SettingsSection, type SettingsSectionKey} from '../sections';
 
 function useSectionLink(current: SettingsSectionKey | undefined) {
   const wide = useIsWide();
@@ -35,7 +35,7 @@ export function SectionList({
   return (
     <nav ref={ref} aria-label='Settings sections'>
       <ul>
-        {SECTIONS.map((section) => (
+        {SETTINGS_SECTIONS.map((section) => (
           <li key={section.key}>
             <RowLink
               look='place'

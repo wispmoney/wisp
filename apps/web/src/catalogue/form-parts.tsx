@@ -46,7 +46,7 @@ const answered = () => new Promise((resolve) => setTimeout(resolve, 800));
 const serverError = new HttpError(500, 'Unavailable');
 
 const WRONG_PASSWORD = AUTH_ERROR_MESSAGES.invalid_password;
-const WRONG_CODE = "That code didn't work. Enter a new one.";
+const WRONG_CODE = AUTH_ERROR_MESSAGES.two_factor_invalid;
 const WRONG_LIFETIME = 'Choose 30 days or 90 days.';
 const WRONG_AMOUNTS = 'The lowest amount is above the highest.';
 const NO_ANSWER = 'Choose what happens to the history.';
