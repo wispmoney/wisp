@@ -248,11 +248,8 @@ test.describe('removing a bank connection', () => {
         accountsPage(page).removal.getByText('Keep accounts and history', {exact: true}).click(),
     },
   ])
-    for (const {seen, from} of [
-      {seen: 'Home and Transactions', from: 0},
-      {seen: 'Trends and Settings', from: 2},
-    ])
-      test(`${seen}, seen before, show without a reload everything ${label} the bank’s accounts after it is removed with ${choice}`, async ({
+    for (const seen of ['Home', 'Transactions', 'Trends', 'Data'] as const)
+      test(`${seen}, seen before, shows without a reload everything ${label} the bank’s accounts after it is removed with ${choice}`, async ({
         page,
         bankData,
       }) => {
@@ -286,61 +283,57 @@ test.describe('removing a bank connection', () => {
         ]);
         const main = page.getByRole('main');
         const go = (name: string) => sidebar(page).item(name).click();
-        const stay = async () => {};
-        const places = [
-          {
+        const {open, shown, others, gone, leave} = {
+          Home: {
             open: () => go('Home'),
             shown: home(page).section('Coming up').getByRole('listitem'),
-            of: ['Example Phone', 'Example Gym'],
-            leave: stay,
+            gone: 'Example Phone',
+            others: ['Example Gym'],
+            leave: () => go('Accounts'),
           },
-          {
+          Transactions: {
             open: () => go('Transactions'),
             shown: main.getByRole('listitem'),
-            of: ['Example Phone Extra', 'Example Gym Extra'],
-            leave: stay,
+            gone: 'Example Phone Extra',
+            others: ['Example Gym Extra'],
+            leave: () => go('Accounts'),
           },
-          {
+          Trends: {
             open: async () => {
               await go('Trends');
-              await main.getByRole('link', {name: /^Services/}).click();
+              await main.getByRole('link', {name: /^Services €/}).click();
             },
             shown: page.getByRole('region', {name: 'Top merchants'}).getByRole('listitem'),
-            of: ['Example Phone Extra', 'Example Gym Extra'],
-            leave: stay,
+            gone: 'Example Phone Extra',
+            others: ['Example Gym Extra'],
+            leave: () => go('Accounts'),
           },
-          {
+          Data: {
             open: async () => {
               await settingsDialog(page).open();
               await settingsDialog(page).section('Data').click();
             },
             shown: page.getByRole('region', {name: 'Imports'}).getByRole('listitem'),
-            of: ['Example Checking'],
-            leave: () => settingsDialog(page).close.click(),
+            gone: 'Example Checking',
+            others: [],
+            leave: async () => {
+              await settingsDialog(page).close.click();
+              await go('Accounts');
+            },
           },
-        ].slice(from, from + 2);
+        }[seen];
         await page.goto('/');
-        for (const {open, shown, of, leave} of places) {
-          await open();
-          for (const name of of) await expect(shown.filter({hasText: name})).toHaveCount(1);
-          await leave();
-        }
-        await go('Accounts');
+        await open();
+        for (const name of [gone, ...others])
+          await expect(shown.filter({hasText: name})).toHaveCount(1);
+        await leave();
         const accounts = await openRemoval(page, 'Example Checking');
         await choose(page);
         await accounts.confirmRemoval.click();
         await expect(accounts.removal).toHaveCount(0);
-        for (const {
-          open,
-          shown,
-          of: [gone, ...others],
-          leave,
-        } of places) {
-          await open();
-          for (const name of others) await expect(shown.filter({hasText: name})).toHaveCount(1);
-          await expect(shown.filter({hasText: gone})).toHaveCount(left);
-          await leave();
-        }
+        await open();
+        for (const name of others) await expect(shown.filter({hasText: name})).toHaveCount(1);
+        await expect(shown.filter({hasText: gone})).toHaveCount(left);
       });
 
   test('removes a bank connection after failed attempts: in the open dialog, rate-limited, and after closing', async ({

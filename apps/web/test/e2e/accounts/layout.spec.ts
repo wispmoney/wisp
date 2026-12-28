@@ -304,15 +304,17 @@ async function expectPanelWhole(page: Page, width: number, what: string) {
     expect(panelBox.y + panelBox.height, what).toBeLessThanOrEqual(900);
   } else expect(width - panelBox.width, what).toBeLessThanOrEqual(2);
   const parts = await panel.locator('h2, h3, p, dl, button, a, label, input').evaluateAll((found) =>
-    found.map((part) => {
-      const {left, right} = part.getBoundingClientRect();
-      const {paddingLeft, paddingRight} = getComputedStyle(part);
-      return {
-        text: part.textContent.slice(0, 40),
-        left: left + parseFloat(paddingLeft),
-        right: right - parseFloat(paddingRight),
-      };
-    }),
+    found
+      .filter((part) => part.checkVisibility())
+      .map((part) => {
+        const {left, right} = part.getBoundingClientRect();
+        const {paddingLeft, paddingRight} = getComputedStyle(part);
+        return {
+          text: part.textContent.slice(0, 40),
+          left: left + parseFloat(paddingLeft),
+          right: right - parseFloat(paddingRight),
+        };
+      }),
   );
   for (const {text, left, right} of parts) {
     expect(left, `${what}: ${text}`).toBeGreaterThanOrEqual(panelBox.x - 1);
@@ -325,12 +327,15 @@ async function expectPanelWhole(page: Page, width: number, what: string) {
 
 async function expectPanelsWhole(page: Page, width: number, accountIds: string[]) {
   const accounts = accountsPage(page);
-  const {panel} = accounts;
+  const transactions = accounts.panel.getByRole('region', {name: 'Transactions'});
   for (const accountId of accountIds) {
     await page.goto(`/accounts?accountId=${accountId}`);
     await expect(accounts.hideSwitch).toBeVisible();
     await expect(
-      panel.getByRole('region', {name: 'Transactions'}).getByRole('listitem').first(),
+      transactions
+        .getByRole('listitem')
+        .or(transactions.getByText('No transactions yet', {exact: true}))
+        .first(),
     ).toBeVisible();
     await expectPanelWhole(page, width, 'details');
     await atLargeText(page, () => expectPanelWhole(page, width, 'details at 150% text'));
