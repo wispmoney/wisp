@@ -140,6 +140,7 @@ export function BalanceReading(figures: ReadingProps) {
         compared: against.name,
         only: (day) => `Transactions, ${spanOf(day)}`,
         longest: LONGEST_SPANS,
+        tableTitles: Object.values(TABLES),
         table: {
           title: TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
           caption: `Balance at the end of each ${interval}`,

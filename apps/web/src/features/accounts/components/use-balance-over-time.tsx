@@ -129,6 +129,7 @@ export function useBalanceOverTime({
     only: (day) => `Transactions, ${spanOf(day)}`,
     longest: [longestIn('2025'), {...longestIn(today.slice(0, 4)), isRunning: true}],
     row: (day) => dateLabel(day.date) + soFar(day),
+    tableTitles: ['Day by day', 'Month by month'],
     noChart: account && 'No balance known yet',
     table: {
       title: interval === 'day' ? 'Day by day' : 'Month by month',

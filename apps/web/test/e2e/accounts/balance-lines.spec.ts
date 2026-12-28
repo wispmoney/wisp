@@ -193,7 +193,9 @@ test("an import that ends the total's line early is named under it with its last
     release();
     await expect(chart).toBeVisible();
     await expect(
-      total.getByText(`Example Card has no data after ${shortLabel(lastDay, now)}`),
+      total.getByRole('paragraph').filter({
+        hasText: `Example Card has no data after ${shortLabel(lastDay, now)}`,
+      }),
     ).toBeVisible();
     expect(await places()).toEqual(loading);
   } finally {
