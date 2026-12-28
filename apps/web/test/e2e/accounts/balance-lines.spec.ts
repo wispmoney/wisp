@@ -98,8 +98,7 @@ for (const width of [390, 1280])
 
     await expect(range.getByRole('tab', {name: '1 year'})).toHaveAttribute('aria-selected', 'true');
     await expect(chart).toHaveAttribute('aria-valuemax', '12');
-    await expect.poll(() => replies.length).toBeGreaterThan(0);
-    expect(latest().interval).toBe('month');
+    await expect.poll(() => replies.map(({interval}) => interval)).toEqual(['month']);
     const {periods} = latest().trend;
     const ends = periods.map(({end}) => shortLabel(end, now));
     await expect(note).toHaveText(
