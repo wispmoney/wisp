@@ -4,7 +4,7 @@ import {historyFrom} from '@/utils/history';
 import {useFiguresAccepted} from './use-figures-accepted';
 
 export function useHistoryMonths(today: string) {
-  const {cashFlow, isError, error, refetch} = useGetBankTransactionCashFlow(
+  const {cashFlow, isError, ...read} = useGetBankTransactionCashFlow(
     'month',
     historyFrom(today),
     today,
@@ -23,5 +23,5 @@ export function useHistoryMonths(today: string) {
     })
       ? {currency: cashFlow.baseCurrency, months}
       : undefined;
-  return {history, isError: !history && isError, error, refetch};
+  return {history, ...read, isError: !history && isError};
 }

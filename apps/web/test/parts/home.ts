@@ -42,9 +42,8 @@ export function home(page: Page) {
     showAll,
     balance: section('Total balance').or(phoneBalance).filter({visible: true}),
     phoneBalance,
-    emptyStateTitle: main.getByRole('heading', {
-      name: 'See where your money goes, from one bank statement',
-    }),
+    emptyStateTitle: main.getByRole('heading', {name: 'No data yet'}),
+    outline: main.locator('[data-outline]').first(),
     // WebKit: aborts Home's code import when the page is left before it loads, and the router's reload of Home then
     // cancels the next `page.goto`.
     async arrived() {

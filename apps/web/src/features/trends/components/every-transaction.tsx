@@ -28,7 +28,7 @@ export function EveryTransaction({
 }) {
   const linkFrom = useOpenerLinks('every');
   return (
-    <p data-opener-part='every' className='font-text'>
+    <div data-opener-part='every' className='font-text'>
       <TextLink
         {...linkFrom('every', {
           to: '/transactions',
@@ -42,6 +42,6 @@ export function EveryTransaction({
           {sentence(nameInSentence(period))}
         </HoldRoom>
       </TextLink>
-    </p>
+    </div>
   );
 }
