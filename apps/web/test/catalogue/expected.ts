@@ -710,7 +710,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34, columnGap: 6, fontSize: 13.84},
       ...paint('color', ACTION),
     },
-    {sample: 'text-words', both: {paddingLeft: 3, marginRight: -3}},
+    {sample: 'text-words', both: {paddingLeft: 3, marginRight: -3, fontSize: 13.44}},
     {sample: 'text-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-waiting', ...paint('color', INK_QUIET)},
@@ -768,8 +768,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Button inside a sentence': [
     {
       sample: 'button-inline',
-      both: {height: 22, paddingLeft: 6, fontSize: 14.8},
-      wide: {fontSize: 13.84},
+      both: {height: 22, paddingLeft: 6, fontSize: 14.4},
       ...paint('color', ACTION),
     },
     {
@@ -778,10 +777,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
         height: 22,
         paddingLeft: 6,
         marginRight: -6,
-        fontSize: 14.8,
+        fontSize: 12.8,
         textDecorationLine: 'none',
       },
-      wide: {fontSize: 13.84},
+      wide: {fontSize: 11.696},
       ...paint('color', ACTION),
     },
     {sample: 'inline-hover', both: {textDecorationLine: 'underline'}},

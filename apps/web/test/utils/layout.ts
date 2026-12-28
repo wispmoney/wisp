@@ -535,6 +535,34 @@ export const stateLines = (stateLine: Locator) =>
     return [...lines.values()];
   });
 
+export const unevenWords = (line: Locator) =>
+  line.evaluate((sentence) => {
+    const texts = document.createTreeWalker(sentence, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (texts.nextNode())
+      if (texts.currentNode.textContent?.trim()) nodes.push(texts.currentNode as Text);
+    const pieces = nodes.map((node) => {
+      const mark = document.createElement('i');
+      mark.style.cssText = 'display:inline-block;width:0;height:0';
+      node.before(mark);
+      const baseline = mark.getBoundingClientRect().bottom;
+      mark.remove();
+      return {
+        words: node.data.trim(),
+        size: parseFloat(getComputedStyle(node.parentElement!).fontSize),
+        baseline,
+      };
+    });
+    const [first] = pieces;
+    return pieces
+      .filter(({size, baseline}) =>
+        [size - first.size, ...pieces.map((other) => other.baseline - baseline)].some(
+          (off, at) => Math.abs(off) > 0.6 && (at === 0 || Math.abs(off) < first.size),
+        ),
+      )
+      .map(({words, size, baseline}) => `${words}: ${size}px at ${Math.round(baseline * 10) / 10}`);
+  });
+
 export const lineCount = (text: Locator) =>
   text.evaluate((element) => {
     const range = document.createRange();

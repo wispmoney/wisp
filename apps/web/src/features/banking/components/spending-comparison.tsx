@@ -27,7 +27,7 @@ export type AccountStarts = ReportScope['newAccounts'];
 type Names = (id: string) => string;
 
 export const DELTA =
-  '-mt-1 flex min-h-control flex-wrap items-center justify-between gap-x-4 font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start';
+  '-mt-1 flex min-h-control flex-wrap content-center items-baseline justify-between gap-x-4 font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start';
 
 type DeltaRoomProps = {
   today: string;
@@ -195,13 +195,15 @@ export function Comparison({
     <>
       <span
         className={cn(
-          isCompared && 'inline-flex max-w-full flex-wrap items-center gap-x-1',
+          isCompared && 'inline-flex max-w-full flex-wrap items-baseline gap-x-1',
           difference !== 0 && (more === moreIsGood ? 'text-positive' : 'text-negative'),
         )}
       >
         {isCompared && (
-          <span className='inline-flex min-w-0 items-center gap-1 [--figure-beside:--spacing(5)]'>
-            {difference !== 0 && <Trend aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
+          <span className='inline-flex min-w-0 items-baseline gap-1 [--figure-beside:--spacing(5)]'>
+            {difference !== 0 && (
+              <Trend aria-hidden className='size-3.75 shrink-0 self-center icon-stroke' />
+            )}
             <b className='min-w-0 font-semibold'>
               <MoneyWords size='delta'>
                 {difference === 0
@@ -217,8 +219,10 @@ export function Comparison({
         </span>
       </span>{' '}
       {isCompared && (
-        <span className='inline-flex items-center gap-1.5'>
-          {isDrawn && <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />}
+        <span className='inline-flex items-baseline gap-1.5'>
+          {isDrawn && (
+            <i aria-hidden className='w-4.25 self-center border-t-2 border-dashed border-usual' />
+          )}
           <span>
             <MoneyWords size='delta'>{`${title} ${centsMoney(compared, currency)}`}</MoneyWords>
           </span>
