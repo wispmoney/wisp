@@ -26,10 +26,11 @@ const NOTHING_ELSE = {missing: false, reads: []};
 // TanStack Query: refetching a query that holds no data resets its error until the fetch settles.
 export function failureOf(
   read: ReadState,
-  others: ReadState[],
+  section: {missing: boolean; reads: ReadState[]},
   held: HeldFailure | null,
   isDeviceOnline: boolean,
 ): HeldFailure | null {
+  const others = section.reads;
   const isAtRest = [read, ...others].every(({fetchStatus}) => fetchStatus === 'idle');
   const isPressOver = !held?.press || (held.hasAnswer && isAtRest);
   const {press, hasAnswer} = isPressOver ? {press: null, hasAnswer: false} : held;
@@ -42,9 +43,10 @@ export function failureOf(
   const isNewError = !press || hasAnswer || read.error !== press.retried;
   if (read.isError && isNewError) return {error: read.error, press, hasAnswer};
   if (press) return held;
-  const failedOther = isAtRest && others.find(({isError}) => isError);
+  const needed = section.missing ? others : [];
+  const failedOther = isAtRest && needed.find(({isError}) => isError);
   if (failedOther) return {error: failedOther.error, press, hasAnswer};
-  const isFetching = [read, ...others].some(({fetchStatus}) => fetchStatus === 'fetching');
+  const isFetching = [read, ...needed].some(({fetchStatus}) => fetchStatus === 'fetching');
   const isTryingAgain = isFetching && held && !isWaiting(held.error);
   return isTryingAgain ? {error: held.error, press, hasAnswer} : null;
 }
@@ -70,7 +72,7 @@ export function useHeldFailure(
     read.data === undefined || read.isPlaceholderData || (countsFailedRefresh && read.isError);
   const failure =
     missing || section.missing
-      ? failureOf(missing ? read : LOADED, section.reads, held, navigator.onLine)
+      ? failureOf(missing ? read : LOADED, section, held, navigator.onLine)
       : null;
   if (
     last.scope !== scope ||
