@@ -303,19 +303,21 @@ async function expectPanelWhole(page: Page, width: number, what: string) {
     expect(panelBox.y, what).toBeCloseTo(title.y, 0);
     expect(panelBox.y + panelBox.height, what).toBeLessThanOrEqual(900);
   } else expect(width - panelBox.width, what).toBeLessThanOrEqual(2);
-  const parts = await panel.locator('h2, h3, p, dl, button, a, label, input').evaluateAll((found) =>
-    found
-      .filter((part) => part.checkVisibility())
-      .map((part) => {
-        const {left, right} = part.getBoundingClientRect();
-        const {paddingLeft, paddingRight} = getComputedStyle(part);
-        return {
-          text: part.textContent.slice(0, 40),
-          left: left + parseFloat(paddingLeft),
-          right: right - parseFloat(paddingRight),
-        };
-      }),
-  );
+  const parts = await panel
+    .locator('h2, h3, p, dl, button, a, label, input:not([aria-hidden])')
+    .evaluateAll((found) =>
+      found
+        .filter((part) => part.checkVisibility())
+        .map((part) => {
+          const {left, right} = part.getBoundingClientRect();
+          const {paddingLeft, paddingRight} = getComputedStyle(part);
+          return {
+            text: part.textContent.slice(0, 40),
+            left: left + parseFloat(paddingLeft),
+            right: right - parseFloat(paddingRight),
+          };
+        }),
+    );
   for (const {text, left, right} of parts) {
     expect(left, `${what}: ${text}`).toBeGreaterThanOrEqual(panelBox.x - 1);
     expect(right, `${what}: ${text}`).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
@@ -371,7 +373,7 @@ async function expectRemovalWhole(page: Page, width: number, accountId: string) 
       const text = `${width}px ${what}: ${await part.textContent()}`;
       expect(x, text).toBeGreaterThanOrEqual(box.x);
       expect(x + wide, text).toBeLessThanOrEqual(box.x + box.width);
-      expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth), text).toBeLessThan(2);
+      await expectTextInside(part);
     }
     await expectNoHorizontalOverflow(page);
   };

@@ -301,7 +301,7 @@ test.describe('removing a bank connection', () => {
           Trends: {
             open: async () => {
               await go('Trends');
-              await main.getByRole('link', {name: /^Services €/}).click();
+              await main.getByRole('link', {name: /^Services \d/}).click();
             },
             shown: page.getByRole('region', {name: 'Top merchants'}).getByRole('listitem'),
             gone: 'Example Phone Extra',
