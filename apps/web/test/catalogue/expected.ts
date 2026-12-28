@@ -1262,7 +1262,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Period bars': [
     {
-      sample: '[data-bars="Every state"]',
+      sample: '[data-bars="Long names of months"]',
       part: '[role="slider"]',
       both: {height: 189},
       wide: {height: 216},
@@ -1285,7 +1285,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 8, height: 12},
     },
     {
-      sample: '[data-bars="Payments, two in one month"]',
+      sample: '[data-bars="One payment"]',
       part: '[role="slider"]',
       both: {height: 189},
       wide: {height: 216},
@@ -1314,7 +1314,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 334},
     })),
     {
-      sample: '[data-bars="Every state"]',
+      sample: '[data-bars="Twelve months, money out and in"]',
       part: 'ul',
       both: {fontFamily: GEIST, fontSize: 12.8},
       ...paint('color', INK_QUIET),
