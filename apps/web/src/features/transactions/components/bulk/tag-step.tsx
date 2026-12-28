@@ -1,21 +1,42 @@
 import type {Tag} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
+import {WidestLabel} from '@/components/core/widest-label';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {useTaggedCount} from '@/features/banking/api/use-tagged-count';
 import {FindOrAddTag} from '@/features/banking/components/find-or-add-tag';
 
 import {type BulkDraft, knowsEveryRow, taggedRows} from './bulk-draft';
-import {Scope} from './scope';
 
-function taggedNote(count: number | undefined) {
-  if (count === undefined) return 'Some may already have this tag';
-  if (count === 0) return null;
-  return `${count.toLocaleString()} already ${count === 1 ? 'has' : 'have'} this tag`;
+const UNCOUNTED = 'Some may already have this tag';
+
+const tagged = (count: number) =>
+  `${count.toLocaleString()} already ${count === 1 ? 'has' : 'have'} this tag`;
+
+export function TaggedNote({draft}: {draft: BulkDraft}) {
+  const {tag, filters, matching, selected} = draft;
+  const isKnown = knowsEveryRow(draft);
+  const counted = useTaggedCount(isKnown ? null : filters, matching, tag?.id);
+  const note = () => {
+    if (!tag) return null;
+    const count = isKnown ? taggedRows(draft, tag) : counted;
+    if (count === undefined) return UNCOUNTED;
+    return count > 0 ? tagged(count) : null;
+  };
+  return (
+    <p role='status' className='w-full text-detail text-ink-quiet tabular-nums'>
+      <WidestLabel
+        holdsHeight
+        labels={isKnown ? [tagged(selected)] : [UNCOUNTED, tagged(selected)]}
+      >
+        {note()}
+      </WidestLabel>
+    </p>
+  );
 }
 
 export function BulkTagStep({
-  draft,
+  draft: {tag, saves},
   latest,
   onChoose,
 }: {
@@ -24,27 +45,16 @@ export function BulkTagStep({
   onChoose: (tag: Tag) => void;
 }) {
   const {tags} = useGetTags();
-  const {tag, filters, matching, saves} = draft;
-  const isKnown = knowsEveryRow(draft);
-  const counted = useTaggedCount(isKnown ? null : filters, matching, tag?.id);
   return (
-    <div className='flex flex-col pt-1.25 wide:pt-2.5'>
-      <p className='text-selection text-ink-quiet'>
-        <Scope draft={draft} />
-      </p>
-      <p className='mb-1 min-h-lh text-detail text-ink-quiet'>
-        {tag && taggedNote(isKnown ? taggedRows(draft, tag) : counted)}
-      </p>
-      <FindOrAddTag
-        value={tag?.id ?? null}
-        onValueChange={(id) => onChoose(tags!.find((known) => known.id === id)!)}
-        onCreated={(created) => {
-          const now = latest().draft;
-          if (now.tag === tag && now.saves === saves) onChoose(created);
-        }}
-        isShown={() => latest().isShown}
-        onUnseenFailure={(_name, text) => notice.failure(text)}
-      />
-    </div>
+    <FindOrAddTag
+      value={tag?.id ?? null}
+      onValueChange={(id) => onChoose(tags!.find((known) => known.id === id)!)}
+      onCreated={(created) => {
+        const now = latest().draft;
+        if (now.tag === tag && now.saves === saves) onChoose(created);
+      }}
+      isShown={() => latest().isShown}
+      onUnseenFailure={(_name, text) => notice.failure(text)}
+    />
   );
 }

@@ -401,12 +401,12 @@ test.describe('Notification settings', () => {
     await expect(install).toHaveCount(0);
   });
 
-  test('says when this server sends no notifications', async ({page}) => {
+  test("says when notifications aren't available", async ({page}) => {
     await stubPush(page);
 
     await page.goto('/settings/notifications');
 
-    await expect(deviceNote(page)).toHaveText("This server isn't set up to send notifications.");
+    await expect(deviceNote(page)).toHaveText("Notifications aren't available yet.");
     await expect(deviceSwitch(page)).toHaveCount(0);
   });
 

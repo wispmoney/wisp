@@ -28,6 +28,13 @@ export function categorizeWalk(page: Page) {
     categories,
     category: (name: string) => categories.getByRole('option', {name, exact: true}),
     search: root.getByRole('combobox', {name: 'Find category'}),
+    roomAtSearch: (from: number) =>
+      root.locator('label').evaluate((field, from) => {
+        const [box, pinned] = [field, field.closest('[data-search-list] > div')!].map((part) =>
+          part.getBoundingClientRect(),
+        );
+        return {above: box.top - from, below: pinned.bottom - box.bottom};
+      }, from),
     whereItWent: root.getByRole('list', {name: 'What went where'}),
     close: root.getByRole('button', {name: 'Close', exact: true}),
     previous: root.getByRole('button', {name: 'Previous'}),
