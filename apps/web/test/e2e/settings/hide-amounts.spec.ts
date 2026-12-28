@@ -2,7 +2,14 @@ import type {Page} from '@playwright/test';
 
 import {HOME_NOW, homeBankData, paid, withIban, withIbans} from '../../data/home-bank-data.data';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
-import {accountsPage, expect, statementImport, test, transactionDetails} from '../../fixtures';
+import {
+  accountsPage,
+  expect,
+  statementImport,
+  test,
+  transactionDetails,
+  transactionRow,
+} from '../../fixtures';
 import {filterPanel} from '../../parts/filter-panel';
 import {paymentDetails} from '../../parts/payment-details';
 import {transactionList} from '../../parts/transaction-list';
@@ -147,7 +154,7 @@ test("a merchant's filter, chip and bank details show only the end of an account
   await expectNoAmounts(page);
   await filterPanel(page).close();
 
-  await page.getByRole('button', {name: /^Example Bookshop ••4300, (?!edit)/}).click();
+  await transactionRow(page, shown).open.click();
   const details = transactionDetails(page);
   await details.bankDetails.click();
   await expect(details.bankFact('Payment reference')).toHaveText('Example reference ••4300');
