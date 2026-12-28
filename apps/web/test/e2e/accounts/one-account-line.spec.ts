@@ -60,11 +60,10 @@ for (const [name, accounts, lastDay] of [
     await expect(panel.getByText(/ha(s|ve) no data after/)).toHaveCount(0);
   });
 
-test('the details of a hidden account that is far out of date run on faint to today, and no amount stands beside a day after the last covered one, whose transactions open and lead back', async ({
+test('the details of a hidden account that is far out of date run on faint to today, and no amount stands beside a day after the last covered one', async ({
   page,
   bankData,
 }) => {
-  await page.setViewportSize({width: 1440, height: 900});
   const lastDay = daysAgo(120);
   const {bankAccounts} = await bankData({
     bankName: 'Example Bank',
@@ -101,11 +100,6 @@ test('the details of a hidden account that is far out of date run on faint to to
   await parts.openTable(panel).click();
   await expect(parts.balanceTable.getByRole('row').nth(1)).toContainText('No data');
   await expect(parts.balanceTable).not.toContainText('€');
-  await page.keyboard.press('Escape');
-  await transactions.click();
-  await expect(page).toHaveURL(/\/transactions\?/);
-  await page.goBack();
-  await expect(transactions).toBeFocused();
 });
 
 test('the details of a hidden account show the days missing between two statements, inside the range and at its start', async ({
@@ -154,3 +148,30 @@ test('the details of a hidden account show the days missing between two statemen
   await parts.openTable(panel).click();
   await expect(parts.balanceTable.getByText('Not known').first()).toBeVisible();
 });
+
+for (const width of [390, 1440])
+  test(`at ${width}px, Back from the transactions of an account opened from its row returns to their link`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await bankData({
+      bankName: 'Example Bank',
+      accounts: [
+        {
+          name: 'Example Checking',
+          balance: '100.00',
+          transactionsFetchedThrough: daysAgo(0),
+          transactions: [{amount: '10.00', bookingDate: daysAgo(60)}],
+        },
+      ],
+    });
+    const accounts = accountsPage(page);
+    await page.goto('/accounts');
+    await accounts.account('Example Checking').click();
+    const transactions = accounts.transactionsOf(accounts.panel);
+    await transactions.click();
+    await expect(page).toHaveURL(/\/transactions\?/);
+    await page.goBack();
+    await expect(transactions).toBeFocused();
+  });
