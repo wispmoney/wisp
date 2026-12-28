@@ -239,8 +239,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         {text: 'Today'},
       ];
     else if (isToday) texts = [{text: 'Today'}, {text: number}];
-    else if (isFirst) texts = [{text: dated}, {text: number}];
-    const lateDate = isWide ? dated : number;
+    else if (isFirst || (isWide && payment?.isLate)) texts = [{text: dated}, {text: number}];
     return (
       <button
         key={day}
@@ -272,13 +271,15 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         <span aria-hidden className='contents'>
           <span className={cn('flex items-center justify-center', DATES[look], isToday && TODAY)}>
             {payment?.isLate && <LateIcon />}
-            {payment?.isLate ? (
-              <span>{lateDate}</span>
-            ) : (
-              <span className='w-full'>
-                <FittingText texts={texts} />
-              </span>
-            )}
+            <span
+              data-longest={texts[0].text}
+              className={cn(
+                'min-w-0 before:invisible before:block before:h-0 before:whitespace-nowrap before:content-[attr(data-longest)]',
+                !payment?.isLate && 'w-full',
+              )}
+            >
+              <FittingText texts={texts} />
+            </span>
           </span>
           {payment && !isLow && (
             <>

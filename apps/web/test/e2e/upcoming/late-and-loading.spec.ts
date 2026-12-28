@@ -212,7 +212,7 @@ for (const {width, visits, wait, title, search = ''} of [
       await mockRecurringPage(page, recurringLists(bills));
       const release = await holdRequests(page, LISTS, {times: 1});
       const today = calendarDay(page, TODAY)
-        .getByText(/^(Today|15)$/)
+        .getByText(/^(Today|15|Today 15)$/)
         .filter({visible: true})
         .last();
       try {
