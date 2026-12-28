@@ -173,9 +173,7 @@ function HomeBody({start}: {start: Start}) {
       connectionsRead={start.connectionsRead}
       failure={start.failure}
       known={isFigureKnown}
-      waitsForMessage={
-        !isCurrencyKnown || (state.is === 'unread' && start.connections !== undefined)
-      }
+      waitsForMessage={!isCurrencyKnown || state.is === 'unread'}
       recalculating={recalculating}
       message={messageOf()}
       isAwaited={awaitsTransactions(start.connections)}
