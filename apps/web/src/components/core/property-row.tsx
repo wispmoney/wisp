@@ -44,7 +44,7 @@ type PropertyRowProps = Data & {
         onClick?: undefined;
         look?: undefined;
         busy?: undefined;
-        detail?: undefined;
+        detail?: ReactNode;
         action?: undefined;
         top?: undefined;
       }
@@ -123,6 +123,9 @@ export function PropertyRow({
       )}
     </>
   );
+  const under = detail && (
+    <span className='w-full text-right text-detail text-balance text-ink-quiet'>{detail}</span>
+  );
   if (onClick)
     return (
       <button
@@ -135,11 +138,7 @@ export function PropertyRow({
       >
         <span className={LABEL}>{label}</span>
         <span className={PRESSED_VALUE[look]}>{shown}</span>
-        {detail && (
-          <span className='w-full text-right text-detail text-balance text-ink-quiet'>
-            {detail}
-          </span>
-        )}
+        {under}
       </button>
     );
   return (
@@ -153,6 +152,7 @@ export function PropertyRow({
           </span>
         )}
       </dd>
+      {under && <dd className='contents'>{under}</dd>}
     </dl>
   );
 }

@@ -84,16 +84,26 @@ export function RecurringSeriesDetail({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const main = useKnownCurrency();
+  const {loaded} = payments;
+  const isReading = payments.query.isFetching;
   useLayoutEffect(() => {
     if (!pressedRef.current) return;
     const {id, top} = pressedRef.current;
-    pressedRef.current = null;
     const scroller = scrollerOf(root.current!);
     if (scroller) scroller.scrollTop = top;
-    root
-      .current!.querySelector<HTMLElement>(`[data-transaction-id="${id}"] a`)
-      ?.focus({preventScroll: true});
-  }, [pressedRef]);
+    const row = root.current!.querySelector<HTMLElement>(`[data-transaction-id="${id}"] a`);
+    row?.focus({preventScroll: true});
+    const forget = () => (pressedRef.current = null);
+    if (row || !isReading) {
+      forget();
+      return;
+    }
+    const moves = ['keydown', 'pointerdown', 'wheel'];
+    for (const move of moves) document.addEventListener(move, forget, true);
+    return () => {
+      for (const move of moves) document.removeEventListener(move, forget, true);
+    };
+  }, [pressedRef, loaded, isReading]);
   const [picked, setPicked] = useState<number | null>(null);
   const charted = pointsShown(series, payments.query.data && points);
   const [pointed, setPointed] = useState<number | null>(null);

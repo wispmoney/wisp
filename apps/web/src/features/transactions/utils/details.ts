@@ -20,6 +20,8 @@ export const isMovement = (transaction: BankTransaction) =>
 export const movementLabel = ({financialEventType}: BankTransaction) =>
   financialEventType === 'CURRENCY_EXCHANGE' ? 'Currency exchange' : 'Own transfer';
 
+export const USUAL_REASON = formatBankTransactionCategorySource('AI')!;
+
 export function categoryReason(transaction: BankTransaction) {
   const {categoryStatus, categorySource, categoryWaitingUntil} = transaction;
   if (categoryWaitingUntil)

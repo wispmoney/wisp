@@ -43,6 +43,7 @@ import {usePaymentsAround} from '../../hooks/use-payments-around';
 import {
   type DetailsMessage,
   RECURRING_ROOM,
+  USUAL_REASON,
   canSetCategory,
   categoryReason,
   correctionAnnouncement,
@@ -225,8 +226,10 @@ export function DetailsStep({
                 : {
                     mark: <CategoryMark transaction={transaction} size='cell' />,
                     value: categoryValue(transaction),
-                    detail: reasons.length > 0 && (
-                      <HeldDetail room={reasons}>{categoryReason(transaction)}</HeldDetail>
+                    detail: (
+                      <HeldDetail room={[USUAL_REASON, ...reasons]}>
+                        {categoryReason(transaction)}
+                      </HeldDetail>
                     ),
                   })}
               busy={correction.undo.kind === 'undoing'}

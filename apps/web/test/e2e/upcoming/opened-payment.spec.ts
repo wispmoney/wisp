@@ -113,15 +113,20 @@ for (const {width, layer} of [
     const listedWithout = listOf(page, PAID.length - 1);
     await setInTotals(page, 'Left out');
     await listedWithout;
-    const listedAgain = listOf(page, PAID.length);
-    await setInTotals(page, 'Spending');
-    await listedAgain;
-    await expect(layers).toHaveCount(1);
-    await expect(layers).toHaveAttribute('data-first', '');
+    const release = await holdRequests(page, isPaymentList);
+    try {
+      await setInTotals(page, 'Spending');
+      await expect(layers).toHaveCount(1);
+      await expect(layers).toHaveAttribute('data-first', '');
 
-    await details.back.click();
-    await expect(detail(page)).toBeVisible();
-    await expect(layers).toHaveAttribute('data-first', '');
+      await details.back.click();
+      await expect(detail(page)).toBeVisible();
+      await expect(layers).toHaveAttribute('data-first', '');
+      await expect(listed(page)).toHaveCount(PAID.length - 1);
+    } finally {
+      release();
+    }
+    await expect(listed(page)).toHaveCount(PAID.length);
     await expect(second.getByRole('link')).toBeFocused();
     await expect(second.getByRole('link')).toHaveAccessibleName(/note/i);
   });
@@ -256,14 +261,18 @@ test('a correction that ends a recurring payment keeps its payment open with Und
   await expect(page).toHaveURL(/\/upcoming$/);
 });
 
-for (const width of [320, 390])
-  test(`at ${width}px an opened payment says it is loading in the shape its details take`, async ({
+for (const {width, source} of [
+  {width: 320, source: 'AI'},
+  {width: 390, source: 'AI'},
+  {width: 390, source: 'MANUAL'},
+] as const)
+  test(`at ${width}px an opened payment with a category from ${source} says it is loading in the shape its details take`, async ({
     page,
     bankData,
   }) => {
     await page.setViewportSize({width, height: 1200});
     const {ids, details} = await openByLink(page, bankData, {
-      transactions: paid(PAID, {categorySource: 'MANUAL'}),
+      transactions: paid(PAID, {categorySource: source}),
     });
     const release = await holdRequests(
       page,
