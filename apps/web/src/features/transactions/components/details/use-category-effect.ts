@@ -107,6 +107,7 @@ export function useCategoryEffect({
     refetch,
     currency: breakdown?.baseCurrency,
     above,
+    hasEffect: lines.size > 0,
     underTick: (key: string) =>
       above.some((line) => line.key === key) ? undefined : lines.get(key),
   };
