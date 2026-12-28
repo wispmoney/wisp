@@ -114,12 +114,12 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 - **Accounts:** the total counts shown accounts, an account's line only itself. It is asked for alone, so no other account holds it back, unless it is hidden, out of date or has no covered day: a report leaves those out.
 - **Currency:** the one currency of every balance that isn't zero, at every point; otherwise the main one.
-- **Unknown:** a sum is unknown where one of its accounts is. As in the API's total, an account whose history starts later doesn't make it unknown, with or without an exchange rate. The answer's `scope.newAccounts` tells such an account from one in a gap. Only days before the first account's history are cut; a gap stays, also where the range starts in it.
+- **Unknown:** a sum is unknown where one of its accounts is. One whose history starts later (`scope.newAccounts`) counts as nothing until then, with or without an exchange rate. A gap stays, also where the range starts in it.
 - **Day:** at rest the figure is today's; a read point gives its own day and balance.
-- **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it; otherwise there is no sentence.
+- **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it.
 - **Months** are the owner's, for the range and the points.
-- **An import that ends the total's line early** is named under the range buttons, in Trends' words (`HeldBackLine`), also in the details of an account that uses the shared answer.
-- **The link's room:** the link under a line keeps the room of the longest one in every range and view (`line-room.ts`). A month that doesn't start on the 1st can span two years.
+- **An import that ends the line early** is named under the range buttons (`HeldBackLine`).
+- **The link's room** is the longest link's, in every range and view (`src/features/banking/utils/line-room.ts`).
 
 ## Settings
 
