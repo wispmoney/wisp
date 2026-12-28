@@ -20,7 +20,7 @@ Defined in `src/app/modules/banking/transactions/bank-transaction-filters.ts`; r
 - Every total rounds each amount to two decimals before summing, and money never becomes a JavaScript number. Known limit: three-decimal currencies (KWD) are off by up to 0.005 per payment.
 - A breakdown part's category key lists that part's rows in the list's category filter: `UNCATEGORIZED` takes `NEEDS_REVIEW` and rows with no category that are no financial event. The `uncategorized` filter lists the rows waiting for the owner to pick a category, each once: `NEEDS_REVIEW`, and `FAILED` or `SKIPPED` rows without one.
 - The list's `baseAmount=MISSING` filter lists exactly the rows totals leave out for want of a base-currency amount (`excluded.missingBaseAmount`); rows no total counts are not missing from them. Amount bounds compare the base-currency amount, so a row not yet converted matches neither bound.
-- A recurring bill's payments include a pending one, since detection reads booked rows only: a pending payment to the bill's payee in its currency counts once the bill's next payment is nearer than its last, when its amount is within detection's one-off share (`ONE_OFF_JUMP`) of the last payment's, without detection's fixed amount.
+- A recurring bill's payments include a pending one, since detection reads booked rows only: a pending payment to the bill's payee in its currency counts once the bill's next payment is nearer than its last, when its amount is within detection's one-off share (`ONE_OFF_JUMP`) of the last payment's, without detection's fixed amount, because a small bill doubling is as unusual as a big one.
 - A one-off purchase is a debit outside `TRANSFER_OUT` and `REFUND` that belongs to no recurring bill: money handed to another person or account buys nothing, and a refund category on a payment marks money back. Which of them are big enough is on `OneOffPurchases` in `packages/contracts/src/stands-out.ts`. `GET /bank-transactions/one-off-purchases` lists one without a category too, Stands out names it only once it has one.
 - The ledger (order, days, filter) and all totals use `date`: transaction, else booking, else value date.
 
@@ -36,8 +36,8 @@ Defined in `src/app/modules/banking/transactions/bank-transaction-filters.ts`; r
 - Recurring payments keep calendar months under a scope and leave its period aside, since bills fall due by calendar date, except the recurring changes, which list the scope's period. A series belongs to the account its latest payment came from, with its whole history (`paidLatestFrom` in `src/app/modules/banking/recurring/recurring-series.service.ts`). The account an answer names (`bankAccountId`) is the one its latest counted payment came from. When a chosen account's data ends before the series moved, that can be an account outside the scope, and the answer names the account the series belongs to.
 - An owner's months start on `accounts.monthStartDay`, or on the last day of a month too short for it (`src/app/modules/banking/reports/calendar.ts`). A month is named after the calendar month it starts in; quarters and years are made of these months, a year from January's. Only reads with a scope use it, a merchant's history included; others count calendar months, as do recurring payments and Accounts' balances.
 - Spending and income use the filters a drill link sends, so every number reconciles with the Transactions list.
-- A usual month whose only transaction disappears mid-read is not averaged as zero.
-- Stands out judges a recurring series on the owner's whole history.
+- A usual month whose only transaction disappears mid-read is not averaged, since it would count as zero.
+- Stands out judges a recurring series on the owner's whole history, as Upcoming shows it.
 - A recurring payment is called new only when its account's coverage reaches back far enough to show that no earlier payment is missing (`findNew`).
 - The balance trend rebuilds each account's balance at a period's end from its reported balance, or before a gap from an older stated one ("Balances over time"), minus the rows booked after that day that the balance holds: rows booked by the day it was reported, and booked rows made by that day however late the bank books them (a weekend card payment booked on Monday is in Sunday's balance). From the reported day on, the balance is the reported one. The reported and added days are in the owner's time zone; an imported balance keeps the day it stores. An account counts from its first booked transaction, or from when it was added if earlier, and before that its balance is null; before its first day the same subtraction gives what it held when its history starts. Foreign balances use the newest stored rate on or before the period's end, and a total is null when an account with history by then cannot be converted or has no known balance, so neither reads as a drop. A hidden account keeps its balance history for its own page but counts in no total; a period by which only hidden accounts have history has a null total.
 
@@ -61,21 +61,21 @@ One statement ends on 31 December at €900. The next runs from 1 March at €2,
 
 ### What a removed bank leaves
 
-Removing a bank deletes its syncs and balances. Each kept account stores in `removedBankPeriods` the days the bank covered, before and after its latest break, with the balance shown on the last of them, the bank's own to settle on (`settled`: booked, else available, else the shown one if from those days) and the removal time. Without covered days the entry is one day with a balance (no `from`). Balances in another currency are left out.
+Removing a bank deletes its syncs and balances. Kept accounts store in `removedBankPeriods` the days the bank covered, before and after its latest break: the balance shown on the last of them, the bank's own (`settled`: booked, else available, else the shown one if from those days), whether each holds pending payments, and the removal time. A newer balance without payments is an entry of one day (no `from`). Balances in another currency are left out.
 
 The rule (`accountStretches` in `src/app/modules/banking/reports/removed-bank-balances.ts`):
 
-- **One balance per stretch.** Days a bank or a proven statement covers without a gap count back from one balance: the linked bank's, else that of the latest day, and of one day the last to arrive. While the shown balance stands, no statement from before the removal beats it.
-- **Shown, then settled.** The shown balance stands while it is the account's newest (`holdsCurrent`). A typed balance, the next removal, a file's balance or a later proven statement in the stretch replaces it with the settled one. Taking a file back returns to it; typing and removing are final.
-- **Balances of one day** hold for that day only: a sync without payments, then a typed balance from its day on. They end a gap but never move covered days.
+- **One balance per stretch.** Days a bank or a proven statement covers count back from one balance: the linked bank's, else that of the latest day, and of one day the last to arrive. A settled available balance, which can hold an overdraft, only decides without a booked one or a statement. While the shown balance stands, no statement from before the removal beats it.
+- **Shown, then settled.** The shown balance stands while it is the account's newest (`holdsCurrent`). A typed balance, the next removal, a file's balance or a later proven statement in the stretch replaces it with the settled one. Taking a file back returns to it.
+- **Balances of one day** hold for that day only: a sync without payments, then a typed balance from its day on. They end gaps but never move covered days.
 
-So a removal changes no known balance. On the removal's day a file imported later gives the current balance, unless one was typed.
+So a removal changes no known balance. A file imported later for the removal's day gives the current balance, unless one was typed.
 
-- A period without a balance while linked gets the bank's own, unless that moves the days before it.
-- An account without a balance today counts in no total. It is listed every day, with a balance on stored ones.
-- A period starts at the bank's first payment or complete sync, whichever is earlier.
-- Joining adds them to the bank's account, undoing the join takes them off once. The bank's own sync coverage stays: by it a sync decides which imported payments it may remove.
-- An entry that can't be read counts as not stored. A bank removed before the column existed has none: its stated balance counts if its day is in the covered days.
+- A period without a balance gets the bank's own, unless that moves the days before it.
+- An account without a balance today counts in no total, but is listed every day.
+- Periods start at the first payment or complete sync.
+- Joining adds them to the bank's account, undoing takes them off once. The bank's sync coverage stays: a sync decides by it which imported payments to remove.
+- A bank removed before the column existed has no entry: its stated balance counts if its day is covered.
 
 ## Stands out
 

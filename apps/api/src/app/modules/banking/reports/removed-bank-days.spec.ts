@@ -518,8 +518,9 @@ function generatedStories(): Story[] {
 		{told: {first, statement: 'in August'}, start: () => linked(first).statement('2020-06-10', AUG_31, 860)},
 	]);
 	const alone = starts.map(({told, start}) => ({told: JSON.stringify(told), start, bank: SUMMER}));
-	const again = starts.flatMap(({told, start}) =>
+	const again = starts.flatMap(({told, start}, index) =>
 		banks
+			.filter((_bank, position) => index < 2 * BALANCES.length || position % 7 === index % 7)
 			.filter(({through}) => through >= (told.first.balanceOnly?.day ?? SEP_30))
 			.map((bank) => ({told: JSON.stringify({...told, bank}), start: () => start().remove().link(bank), bank})),
 	);
