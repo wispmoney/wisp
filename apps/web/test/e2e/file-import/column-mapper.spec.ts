@@ -129,6 +129,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(rows.first()).toContainText('money out');
     await expect(rows.nth(2)).toContainText('€2,500.00');
     await expect(rows.nth(2)).toContainText('money in');
+    await expect(rows.locator('svg, img')).toHaveCount(0);
     await expect(check.leftOut).toHaveText('2 more');
     await expect(check.totals).toHaveText(
       /^Money in\+€2,545.00Money out-€944.69AccountDE89370400440532013000$/,
