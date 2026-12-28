@@ -1,64 +1,51 @@
-import {useQueries} from '@tanstack/react-query';
+import {queryOptions, useQueries} from '@tanstack/react-query';
 import type {BankTransaction, BankTransactionsResponse} from '@wisp/contracts';
 
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {api} from '@/utils/api';
 
 import {groupTotal, nearbyPayments} from '../utils/nearby-payments';
 import {merchantQueryKeys} from './merchant-query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
 
-export type NearbyScope = {seriesKey: string} | {merchantGroupId: string};
+export type NearbyScope = {recurringSeriesKey: string} | {merchantGroup: string};
 
 const PAGE_SIZE = 5;
 
-const page = (filter: [string, string], date: string, side: 'older' | 'newer') => {
+function nearbyQueryOptions(scope: NearbyScope, date: string, side: 'older' | 'newer') {
+  const ofMerchant = 'merchantGroup' in scope;
+  const root = ofMerchant ? merchantQueryKeys.root : recurringQueryKeys.root;
   const params = new URLSearchParams({
-    [filter[0]]: filter[1],
+    ...(ofMerchant
+      ? {'filter[merchantGroup]': scope.merchantGroup}
+      : {'filter[recurringSeriesKey]': scope.recurringSeriesKey}),
     [side === 'older' ? 'filter[date][to]' : 'filter[date][from]']: date,
     'sort[by]': 'date',
     'sort[order]': side === 'older' ? 'DESC' : 'ASC',
     'pagination[pageIndex]': '0',
     'pagination[pageSize]': String(PAGE_SIZE),
+  }).toString();
+  return queryOptions({
+    queryKey: [...root, 'nearby', params],
+    queryFn: () => api.get<BankTransactionsResponse>(`/bank-transactions?${params}`),
+    refetchOnReconnect: 'always',
   });
-  return api.get<BankTransactionsResponse>(`/bank-transactions?${params}`);
-};
-
-function scopeQuery(scope: NearbyScope | null): [readonly string[], [string, string] | null] {
-  if (scope === null) return [merchantQueryKeys.root, null];
-  if ('seriesKey' in scope)
-    return [recurringQueryKeys.root, ['filter[recurringSeriesKey]', scope.seriesKey]];
-  return [merchantQueryKeys.root, ['filter[merchantGroup]', scope.merchantGroupId]];
 }
 
 export function useGetNearbyTransactions(
-  scope: NearbyScope | null,
-  transaction: Pick<BankTransaction, 'id' | 'date'>,
+  scope: NearbyScope,
+  {id, date}: Pick<BankTransaction, 'id'> & {date: string},
 ) {
-  const date = transaction.date;
-  const [root, filter] = scopeQuery(scope);
   const [older, newer] = useQueries({
-    queries: (['older', 'newer'] as const).map((side) => ({
-      queryKey: [...root, 'nearby', filter, date, side],
-      queryFn: () => page(filter!, date!, side),
-      enabled: filter !== null && date !== null,
-      refetchOnReconnect: 'always' as const,
-    })),
+    queries: [nearbyQueryOptions(scope, date, 'older'), nearbyQueryOptions(scope, date, 'newer')],
   });
-  const refetch = () => Promise.all([older.refetch(), newer.refetch()]);
-  if (!older.data || !newer.data)
-    return {
-      shown: undefined,
-      below: null,
-      total: null,
-      isError: older.isError || newer.isError,
-      error: older.error ?? newer.error,
-      refetch,
+  const failure = useHeldFailure(older, {
+    section: {missing: newer.data === undefined, reads: [newer]},
+  });
+  const nearby = older.data &&
+    newer.data && {
+      ...nearbyPayments(older.data.transactions, newer.data.transactions, id),
+      total: groupTotal(older.data, newer.data, date, PAGE_SIZE),
     };
-  return {
-    ...nearbyPayments(older.data.transactions, newer.data.transactions, transaction.id),
-    total: groupTotal(older.data, newer.data, date!, PAGE_SIZE),
-    isError: false,
-    error: null,
-    refetch,
-  };
+  return {nearby, failure};
 }

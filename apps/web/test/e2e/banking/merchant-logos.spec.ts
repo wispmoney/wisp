@@ -250,7 +250,7 @@ test("Categorize shows a merchant's mark once its category is known, in that cat
   await expect(mark).toHaveCSS('background-color', await themeColour(page, 'category-groceries'));
 });
 
-test('Merchant history shows a logo its merchant got after the list loaded', async ({
+test('the Merchant step shows a logo its merchant got after the list loaded', async ({
   page,
   bankData,
 }) => {
@@ -268,8 +268,8 @@ test('Merchant history shows a logo its merchant got after the list loaded', asy
   try {
     await row.open.click();
     const details = transactionDetails(page);
-    await details.merchantHistory.click();
-    await expect(details.step).toHaveText('Merchant history');
+    await details.merchant.click();
+    await expect(details.step).toHaveText('Merchant');
     await expectLogo(identityMark(page), logo);
   } finally {
     release();

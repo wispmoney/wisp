@@ -44,6 +44,7 @@ type PropertyRowProps = Data & {
         onClick?: undefined;
         look?: undefined;
         busy?: undefined;
+        detail?: undefined;
         action?: undefined;
         top?: undefined;
       }
@@ -53,6 +54,7 @@ type PropertyRowProps = Data & {
         onClick: (event: MouseEvent<HTMLButtonElement>) => void;
         look?: keyof typeof PRESSED_VALUE;
         busy?: boolean;
+        detail?: string | null;
         action?: undefined;
         top?: undefined;
       }
@@ -62,6 +64,7 @@ type PropertyRowProps = Data & {
         onClick?: undefined;
         look?: undefined;
         busy?: undefined;
+        detail?: undefined;
         action?: ReactNode;
         top?: boolean;
       }
@@ -96,6 +99,7 @@ export function PropertyRow({
   onClick,
   look = 'text',
   busy = false,
+  detail,
   action,
   top = false,
   ...data
@@ -131,6 +135,11 @@ export function PropertyRow({
       >
         <span className={LABEL}>{label}</span>
         <span className={PRESSED_VALUE[look]}>{shown}</span>
+        {detail && (
+          <span className='w-full text-right text-detail text-balance text-ink-quiet'>
+            {detail}
+          </span>
+        )}
       </button>
     );
   return (

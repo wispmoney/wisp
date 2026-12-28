@@ -5,9 +5,10 @@ import type {FittingTexts} from '@/components/core/fitting-text';
 import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
+import {groupBy} from '@/utils/group-by';
 import {formatCompactMoney, formatMoney, formatWholeMoney} from '@/utils/money';
 
-import {type Schedule, groupBy, sumCents} from '../utils/schedule';
+import {type Schedule, sumCents} from '../utils/schedule';
 import {paymentsLabel} from '../utils/words';
 
 function dayAmount(items: MonthItem[], currency: string | null): FittingTexts | undefined {

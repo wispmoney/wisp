@@ -6,13 +6,40 @@ import type {
   UndoState,
 } from '@/features/banking/api/use-category-correction';
 import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
-import {formatOwnTransferEvidence} from '@/features/banking/utils/formatters';
+import {
+  formatBankTransactionCategoryStatus,
+  formatBankTransactionCompactDate,
+  formatOwnTransferEvidence,
+} from '@/features/banking/utils/formatters';
 
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
 
 export const movementLabel = ({financialEventType}: BankTransaction) =>
   financialEventType === 'CURRENCY_EXCHANGE' ? 'Currency exchange' : 'Own transfer';
+
+const CATEGORY_SOURCES = {
+  AI: 'Suggested by AI',
+  HISTORY: 'From your history',
+  MANUAL: null,
+} as const;
+
+export function categoryReason({
+  categoryStatus,
+  categorySource,
+  categoryWaitingUntil,
+}: BankTransaction) {
+  if (categoryWaitingUntil)
+    return `Waiting until ${formatBankTransactionCompactDate(categoryWaitingUntil)}`;
+  if (categoryStatus === 'FAILED') return formatBankTransactionCategoryStatus(categoryStatus);
+  if (categoryStatus === 'NOT_APPLICABLE') return 'Not applicable';
+  return categorySource && CATEGORY_SOURCES[categorySource];
+}
+
+export const canSetCategory = (transaction: BankTransaction) =>
+  !isMovement(transaction) ||
+  (transaction.financialEventType === 'CURRENCY_EXCHANGE' &&
+    transaction.categorySource === 'MANUAL');
 
 export const saysMoreInTotals = (transaction: BankTransaction) =>
   !isMovement(transaction) || transaction.bankAccountHidden || transaction.leftOutOfTotals;

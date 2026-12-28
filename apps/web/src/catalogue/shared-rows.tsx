@@ -144,6 +144,14 @@ function PropertyRows() {
             onClick={nothing}
           />
           <PropertyRow
+            data-sample='property-reason'
+            label='Category'
+            mark={<Mark size='cell' icon={<ShoppingBasket />} />}
+            value='Groceries'
+            detail='Suggested by AI'
+            onClick={nothing}
+          />
+          <PropertyRow
             data-sample='property-one-line'
             label='Note'
             value={LONG_NAME}

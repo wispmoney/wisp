@@ -486,7 +486,7 @@ for (const viewport of [
       );
       release();
       await expect(details.amount).toHaveText('-€4.50');
-      await expect(details.merchantHistory).toBeVisible();
+      await expect(details.merchant).toBeVisible();
       await expect(loading).toHaveCount(0);
       const mark = details.title.locator('xpath=preceding-sibling::*[1]/*[1]');
       const arrived = await Promise.all([details.root, mark, details.bankDetails].map(boxOf));

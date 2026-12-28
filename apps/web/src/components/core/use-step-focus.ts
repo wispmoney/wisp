@@ -18,6 +18,7 @@ export function useStepFocus(
   title: string,
   titleRef: RefObject<HTMLHeadingElement | null>,
   body: HTMLElement | null,
+  about?: string,
 ) {
   const pressed = useRef<StepOpener | null>(null);
   useEffect(() => {
@@ -41,33 +42,34 @@ export function useStepFocus(
     };
   }, [body]);
   const openedFrom = useRef(new Map<string, StepOpener>());
-  const shown = useRef<string | null>(null);
-  const steps = useRef<{title: string; opener: StepOpener | undefined}[]>([]);
+  const shown = useRef<{title: string; about?: string} | null>(null);
+  const steps = useRef<{title: string; about?: string; opener: StepOpener | undefined}[]>([]);
   useEffect(() => {
     if (!open) {
       steps.current = [];
       shown.current = null;
       return;
     }
-    if (shown.current === null || shown.current === title) {
-      shown.current = title;
-      return;
-    }
+    const last = shown.current;
+    shown.current = {title, about};
+    if (last === null || (last.title === title && last.about === about)) return;
     const earlier = steps.current.findIndex((step) => step.title === title);
     let target: HTMLElement | null = null;
     let field: HTMLElement | null = null;
     let pressedAt: number | undefined;
     if (earlier >= 0) {
-      target = findOpener(body, steps.current[earlier].opener);
-      pressedAt = steps.current[earlier].opener?.top;
+      const {opener, about: openedAbout} = steps.current[earlier];
+      if (openedAbout === about) {
+        target = findOpener(body, opener);
+        pressedAt = opener?.top;
+      }
       steps.current.length = earlier;
-    } else {
+    } else if (last.title !== title) {
       const opener = pressed.current ?? openedFrom.current.get(title);
       if (opener) openedFrom.current.set(title, opener);
-      steps.current.push({title: shown.current, opener});
+      steps.current.push({...last, opener});
       field = focusedFieldIn(body);
     }
-    shown.current = title;
     const place = target ?? field ?? titleRef.current;
     place?.focus({preventScroll: true});
     const showPlace = () => {
@@ -83,7 +85,7 @@ export function useStepFocus(
     let frame = 0;
     queueMicrotask(() => (frame = requestAnimationFrame(showPlace)));
     return () => cancelAnimationFrame(frame);
-  }, [open, title, titleRef, body]);
+  }, [open, title, titleRef, body, about]);
 }
 
 const focusedFieldIn = (body: HTMLElement | null) =>

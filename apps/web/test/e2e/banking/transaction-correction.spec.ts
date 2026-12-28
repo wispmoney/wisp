@@ -1,11 +1,6 @@
-import type {Page} from '@playwright/test';
-import type {
-  BankTransactionCategoryImpact,
-  BankTransactionsResponse,
-  ErrorResponse,
-} from '@wisp/contracts';
+import type {BankTransactionCategoryImpact, ErrorResponse} from '@wisp/contracts';
 
-import {expect, test, transactionDetails, transactionList} from '../../fixtures';
+import {expect, merchantDetails, test, transactionDetails, transactionList} from '../../fixtures';
 import {
   TOO_MANY_REQUESTS,
   aiReply,
@@ -586,20 +581,7 @@ test('a correction that sends similar transactions back to automatic categorizat
   await expect(details.root.getByText('Showing the newest 2 of 640.')).toBeVisible();
 });
 
-function recordMerchantPages(page: Page) {
-  const pages: Promise<string[]>[] = [];
-  page.on('response', (response) => {
-    if (new URL(response.url()).searchParams.has('filter[merchantGroup]'))
-      pages.push(
-        response
-          .json()
-          .then(({transactions}: BankTransactionsResponse) => transactions.map(({id}) => id)),
-      );
-  });
-  return pages;
-}
-
-test('merchant history lists every transaction at the merchant with its signs, loads more under a finger, and opens one', async ({
+test('the Merchant step lists every transaction at the merchant with its signs, loads more under a finger, and opens one', async ({
   page,
   bankData,
   browserName,
@@ -625,22 +607,18 @@ test('merchant history lists every transaction at the merchant with its signs, l
   await page.goto('/transactions');
   await row(page, '-€45.00').open.click();
   const details = transactionDetails(page);
-  await expect(details.merchantHistory).toContainText('45 transactions');
-  const ids = bankAccounts[0].transactionIds;
-  const pages = recordMerchantPages(page);
-  await details.merchantHistory.click();
-  await expect(details.step).toHaveText('Merchant history');
-  await expect(details.history).toHaveCount(30);
+  await expect(details.merchant).toContainText('45 transactions');
+  await details.merchant.click();
+  await expect(details.step).toHaveText('Merchant');
+  const merchant = merchantDetails(details.root);
   await expect(async () => {
     await scrollUnderFinger(page, await boxOf(details.root), browserName);
-    await expect(details.history).toHaveCount(45, {timeout: 1000});
+    await expect(merchant.rows).toHaveCount(45, {timeout: 1000});
   }).toPass();
-  const listed = (await Promise.all(pages)).flat();
-  expect(listed).toHaveLength(45);
-  expect(new Set(listed)).toEqual(new Set(ids));
+  expect(new Set(await merchant.ids())).toEqual(new Set(bankAccounts[0].transactionIds));
 
-  const first = details.history.filter({hasText: '-€1.00'}).getByRole('button');
-  await expect(first).toHaveAccessibleName(/^1 Oct 2026 , note: Half each, tagged Example trip /);
+  const first = merchant.rows.filter({hasText: '-€1.00'});
+  await expect(first).toHaveAccessibleName(/note: Half each, tagged Example trip/);
   await expect(
     first.locator('[data-sign=note], [data-sign=tags]').filter({visible: true}),
   ).toHaveCount(2);

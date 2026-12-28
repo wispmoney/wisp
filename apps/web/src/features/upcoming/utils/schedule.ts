@@ -16,6 +16,7 @@ import {
   monthItems,
 } from '@/features/banking/utils/recurring-month';
 import {daysAfter} from '@/utils/day-labels';
+import {groupBy} from '@/utils/group-by';
 import {shiftMonth} from '@/utils/month';
 
 import {paidSince} from './cancelling';
@@ -47,12 +48,6 @@ export type Schedule = Record<RecurringSeriesDirection, KindSchedule> & {
 
 export const sumCents = (items: readonly MonthItem[]) =>
   items.reduce((total, {cents}) => total + (cents ?? 0), 0);
-
-export function groupBy<T>(items: readonly T[], keyOf: (item: T) => string) {
-  const groups = new Map<string, T[]>();
-  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
-  return groups;
-}
 
 const nextPayment = (series: RecurringSeries): MonthItem => ({
   id: `${series.key}-later-${series.nextExpectedDate}`,

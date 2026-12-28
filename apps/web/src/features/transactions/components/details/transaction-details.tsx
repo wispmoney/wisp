@@ -1,8 +1,9 @@
 import {useRouter} from '@tanstack/react-router';
 import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
-import {useEffect, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useRef, useState} from 'react';
 
-import {Layer} from '@/components/core/layer';
+import {PERIODS} from '@/components/charts/period-bar';
+import {Layer, type LayerProps} from '@/components/core/layer';
 import {notice} from '@/components/core/notice';
 import {StepMovement} from '@/components/core/step-movement';
 import {
@@ -14,20 +15,22 @@ import {useUpdateNote, useUpdateTransactionTags} from '@/features/banking/api/us
 import {SaveDraft} from '@/features/banking/components/transaction-draft';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {type DraftKind, noticeUnsaved} from '@/features/banking/utils/unsaved-draft';
+import {MerchantDetails} from '@/features/merchants/components/merchant-details';
+import type {MerchantInterval} from '@/features/merchants/utils/merchant-periods';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {canUndo, correctionFailure, undoMessage} from '../../utils/details';
 import {CategoryStep} from './category-step';
-import {DetailsStep, DetailsUnavailable} from './details-step';
+import {DetailsStep, DetailsUnavailable, type SeriesInView} from './details-step';
 import {NoteStep, TagsStep} from './edit-steps';
-import {HistoryStep} from './history-step';
 import {ReviewStep, UpdateButton} from './review-step';
 import {TotalsStep} from './totals-step';
 import {UndoButton} from './undo';
 
-export type Step = 'details' | 'category' | 'review' | 'note' | 'tags' | 'totals' | 'history';
+export type Step = 'details' | 'category' | 'review' | 'note' | 'tags' | 'totals' | 'merchant';
 
 const TITLES: Record<Step, string> = {
   details: 'Transaction',
@@ -36,7 +39,7 @@ const TITLES: Record<Step, string> = {
   note: 'Note',
   tags: 'Tags',
   totals: 'In totals',
-  history: 'Merchant history',
+  merchant: 'Merchant',
 };
 
 const PLACES: Record<Step, number> = {
@@ -46,7 +49,7 @@ const PLACES: Record<Step, number> = {
   note: 1,
   tags: 1,
   totals: 1,
-  history: 1,
+  merchant: 1,
 };
 
 export type Draft = {
@@ -76,49 +79,59 @@ type TransactionDetailsProps = {
   onOpenTransaction: (id: string) => void;
 };
 
+export type DetailsLayer = Pick<LayerProps, 'title' | 'onBack' | 'action' | 'footer' | 'children'>;
+
+type TransactionStepsProps = {
+  transactionId: string;
+  open: boolean;
+  seriesInView?: SeriesInView;
+  onOpenTransaction: (id: string) => void;
+  children: (layer: DetailsLayer) => ReactNode;
+};
+
 const isFirstPage = ({state}: ReturnType<typeof useRouter>) => !state.resolvedLocation;
 
-export function TransactionDetails(props: TransactionDetailsProps) {
+export function TransactionDetails({
+  transactionId,
+  onOpenTransaction,
+  ...layer
+}: TransactionDetailsProps) {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const router = useRouter();
-  const open = Boolean(props.transactionId);
+  const open = Boolean(transactionId);
   const [shown, setShown] = useState({
-    id: props.transactionId,
+    id: transactionId,
     open,
     alreadyOpen: isFirstPage(router),
   });
-  const id = props.transactionId ?? shown.id;
+  const id = transactionId ?? shown.id;
   if (id !== shown.id || open !== shown.open) setShown({id, open, alreadyOpen: shown.open});
   if (!shown.id) return null;
   return (
-    <DetailsSession
+    <TransactionSteps
       key={`${currentAccount?.id}:${shown.id}`}
-      {...props}
       transactionId={shown.id}
       open={open}
-      alreadyOpen={shown.alreadyOpen}
-    />
+      onOpenTransaction={onOpenTransaction}
+    >
+      {(steps) => <Layer {...layer} {...steps} open={open} alreadyOpen={shown.alreadyOpen} />}
+    </TransactionSteps>
   );
 }
 
-function DetailsSession({
+export function TransactionSteps({
   transactionId,
   open,
-  alreadyOpen,
-  panel,
-  opener,
-  onClose,
+  seriesInView,
   onOpenTransaction,
-}: Omit<TransactionDetailsProps, 'transactionId'> & {
-  transactionId: string;
-  open: boolean;
-  alreadyOpen: boolean;
-}) {
+  children,
+}: TransactionStepsProps) {
   const [step, setStep] = useState<Step>('details');
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [wasOpen, setWasOpen] = useState(open);
   const [visit, setVisit] = useState(0);
   const [hint, setHint] = useState<string | null>(null);
+  const [table, setTable] = useState<MerchantInterval>();
   const correction = useCategoryCorrection(transactionId);
   const saving = correction.phase === 'saving' || correction.phase === 'checking';
   if (open !== wasOpen) {
@@ -128,6 +141,7 @@ function DetailsSession({
       setStep('details');
       setDraft(EMPTY_DRAFT);
       setHint(null);
+      setTable(undefined);
       correction.reset();
     }
   }
@@ -143,6 +157,7 @@ function DetailsSession({
   const goTo = (next: Step) => {
     if (next === 'details') setDraft(onlySent);
     else if (next !== 'totals') setHint(null);
+    setTable(undefined);
     setVisit((current) => current + 1);
     setStep(next);
   };
@@ -212,11 +227,12 @@ function DetailsSession({
 
   const backTo = () => {
     if (saving) return;
+    if (table) return setTable(undefined);
     if (step === 'review') return back('category');
     change(step === 'category' ? {category: null, ticked: []} : {});
     goTo('details');
   };
-  const onBack = step === 'details' ? undefined : backTo;
+  const onBack = step === 'details' ? seriesInView?.onBack : backTo;
 
   const footer = (() => {
     if (!transaction) return undefined;
@@ -258,6 +274,7 @@ function DetailsSession({
             hint={hint}
             onStep={(next) => goTo(next)}
             onOpenTransaction={onOpenTransaction}
+            seriesInView={seriesInView}
           />
         );
       case 'category':
@@ -302,27 +319,33 @@ function DetailsSession({
             onHint={(text) => latest.current.open && setHint(text)}
           />
         );
-      case 'history':
-        return <HistoryStep transaction={transaction} onOpen={onOpenTransaction} />;
+      case 'merchant':
+        return (
+          <MerchantDetails
+            id={transaction.merchantGroupId!}
+            isTable={table !== undefined}
+            onTable={setTable}
+            currentTransactionId={transactionId}
+            onPressTransaction={(id, event) => {
+              if (opensNewTab(event)) return;
+              event.preventDefault();
+              if (id === transactionId) goTo('details');
+              else onOpenTransaction(id);
+            }}
+          />
+        );
     }
   };
 
-  return (
-    <Layer
-      open={open}
-      alreadyOpen={alreadyOpen}
-      title={TITLES[step]}
-      opener={opener}
-      panel={panel}
-      onClose={onClose}
-      onBack={onBack}
-      action={
-        transaction && step === 'details' && canUndo(correction.undo) ? (
-          <UndoButton undo={correction.undo} onUndo={() => void takeBack(transaction)} />
-        ) : undefined
-      }
-      footer={footer}
-    >
+  return children({
+    title: table ? PERIODS[table].title : TITLES[step],
+    onBack,
+    action:
+      transaction && step === 'details' && canUndo(correction.undo) ? (
+        <UndoButton undo={correction.undo} onUndo={() => void takeBack(transaction)} />
+      ) : undefined,
+    footer,
+    children: (
       <div data-testid='transaction-details'>
         <StepMovement
           step={step}
@@ -333,6 +356,6 @@ function DetailsSession({
           {body()}
         </StepMovement>
       </div>
-    </Layer>
-  );
+    ),
+  });
 }

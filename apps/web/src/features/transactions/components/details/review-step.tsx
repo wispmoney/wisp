@@ -5,6 +5,7 @@ import type {
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
 import {ArrowRight} from 'lucide-react';
+import {Fragment} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
@@ -24,6 +25,7 @@ import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {formatCurrency, signedAmount} from '@/utils/format-currency';
+import {groupBy} from '@/utils/group-by';
 
 import {correctionFailure} from '../../utils/details';
 import {shortDate} from '../../utils/lines';
@@ -32,7 +34,14 @@ import {useMonthSpending} from './use-month-spending';
 
 type Impact = UseQueryResult<BankTransactionCategoryImpact, Error>;
 
+type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
+
 const UNCATEGORIZED = 'UNCATEGORIZED';
+
+const groupLabel = (category: string, count: number) =>
+  category === UNCATEGORIZED
+    ? `All ${count.toLocaleString()} uncategorized`
+    : `All ${count.toLocaleString()} in ${formatBankTransactionCategory(category)}`;
 
 export function ReviewStep({
   transaction,
@@ -53,8 +62,14 @@ export function ReviewStep({
   const online = useIsOnline();
   const failure = useHeldFailure(impact);
   const busy = phase === 'saving' || phase === 'checking';
-  const toggle = (id: string, on: boolean) =>
-    onTick(on ? [...ticked, id] : ticked.filter((other) => other !== id));
+  const isSent = phase === 'checking' || phase === 'unreachable';
+  const groups = [...groupBy(rows, ({category}) => category ?? UNCATEGORIZED)].sort(
+    ([, a], [, b]) => b.length - a.length,
+  );
+  const toggle = (chosen: ImpactRow[], on: boolean) => {
+    const ids = new Set(chosen.map(({id}) => id));
+    onTick([...ticked.filter((id) => !ids.has(id)), ...(on ? ids : [])]);
+  };
   return (
     <div className='flex flex-col gap-5' inert={busy || undefined}>
       <ChosenCategory category={category}>
@@ -80,23 +95,36 @@ export function ReviewStep({
               ? 'Tick the ones to categorize again automatically.'
               : `Tick the ones that are ${formatBankTransactionCategory(category)} too.`}
           </p>
-          {rows.map((row) => (
-            <Checkbox
-              key={row.id}
-              checked={ticked.includes(row.id)}
-              disabled={phase === 'checking' || phase === 'unreachable'}
-              onCheckedChange={(on) => toggle(row.id, on)}
-            >
-              <span className='flex min-w-0 flex-wrap items-baseline justify-between gap-x-3'>
-                <span className='min-w-0 wrap-anywhere'>
-                  {shortDate(row.date, true)} ·{' '}
-                  {row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized'}
-                </span>
-                <span className='ml-auto whitespace-nowrap tabular-nums'>
-                  {signedAmount(Number(row.amount), row.currency)}
-                </span>
-              </span>
-            </Checkbox>
+          {groups.map(([from, group]) => (
+            <Fragment key={from}>
+              {group.length > 1 && (
+                <Checkbox
+                  checked={group.every(({id}) => ticked.includes(id))}
+                  disabled={isSent}
+                  onCheckedChange={(on) => toggle(group, on)}
+                >
+                  {groupLabel(from, group.length)}
+                </Checkbox>
+              )}
+              {group.map((row) => (
+                <Checkbox
+                  key={row.id}
+                  checked={ticked.includes(row.id)}
+                  disabled={isSent}
+                  onCheckedChange={(on) => toggle([row], on)}
+                >
+                  <span className='flex min-w-0 flex-wrap items-baseline justify-between gap-x-3'>
+                    <span className='min-w-0 wrap-anywhere'>
+                      {shortDate(row.date, true)} ·{' '}
+                      {row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized'}
+                    </span>
+                    <span className='ml-auto whitespace-nowrap tabular-nums'>
+                      {signedAmount(Number(row.amount), row.currency)}
+                    </span>
+                  </span>
+                </Checkbox>
+              ))}
+            </Fragment>
           ))}
           {impact.data && impact.data.total > impact.data.transactions.length && (
             <p className='mt-2 text-detail text-ink-quiet'>
