@@ -17,7 +17,7 @@ import {AccessPage, Address, Paragraphs} from '../access-page';
 import {ResendLinks} from '../resend-links';
 import {VerifyEmailForm} from './verify-email-form';
 
-const RESEND_FAILED = "Couldn't send a new verification email. Try again.";
+const RESEND_FAILED = "Couldn't send a new confirmation email. Try again.";
 const VERIFIED_CHECK_INTERVAL_MS = 5000;
 
 function useContinueWhenVerifiedElsewhere(enabled: boolean) {

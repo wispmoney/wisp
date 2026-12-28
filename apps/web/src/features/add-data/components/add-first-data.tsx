@@ -19,7 +19,7 @@ const WORDS = {
   transactions: {
     leadsHome: false,
     title: 'No transactions yet',
-    rest: 'from your bank to see every payment here, day by day.',
+    rest: 'from your bank to see every transaction here, day by day.',
   },
   trends: {
     leadsHome: true,

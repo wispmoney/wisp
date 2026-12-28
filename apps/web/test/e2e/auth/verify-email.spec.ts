@@ -171,7 +171,7 @@ test.describe('Email Verification', () => {
 
       await expectSaidOnce(
         page,
-        failureAtButton(page, "Couldn't send a new verification email. Try again."),
+        failureAtButton(page, "Couldn't send a new confirmation email. Try again."),
       );
       await expect(verifyEmailForm(page).resend).toBeEnabled();
       await expect(verifyEmailForm(page).resend).toBeFocused();
