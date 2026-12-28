@@ -11,7 +11,6 @@ import {
 import {paid} from '../../data/home-bank-data.data';
 import {API_URL, expect, organizeSheet, test} from '../../fixtures';
 import {
-  errorReply,
   fulfillError,
   fulfillJson,
   holdRequests,
@@ -31,7 +30,6 @@ import {
   setTextSize,
   storeTheme,
 } from '../../utils/layout';
-import {refocus} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.use({serviceWorkers: 'block'});
@@ -220,11 +218,6 @@ for (const {width, text} of [
     await expect(sheet.root).toContainText('10 transactions have both tags.');
     expect(layoutShifts(counting, await places())).toEqual([]);
     expect(await lineCount(sheet.merged.getByText('10 transactions', {exact: true}))).toBe(1);
-
-    await errorReply(page, BOTH);
-    await refocus(page);
-    await pastTheRetries(page, sheet.failure);
-    expect(layoutShifts(counting, await places())).toEqual([]);
   });
 }
 

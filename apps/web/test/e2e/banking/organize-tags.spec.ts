@@ -334,10 +334,9 @@ test('a filter on a merged tag takes the kept tag, also when the tags can only b
   await bankData(travels());
   await page.goto(filteredBy(await tagNamed(page, 'Italy')));
   const sheet = await openMerge(page, 'Italy', 'Lisbon');
-  await errorReply(page, TAGS, {method: 'GET'});
-  await page.clock.install();
+  await errorReply(page, TAGS, {method: 'GET', status: 400});
   await sheet.commit.click();
-  await pastTheRetries(page, sheet.root.getByText('Merged Italy into Lisbon'));
+  await expect(sheet.step('Tags')).toContainText('Merged Italy into Lisbon');
   await page.unroute(TAGS);
   await refocus(page);
   await expect(sheet.edit('Italy')).toHaveCount(0);
