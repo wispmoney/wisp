@@ -12,13 +12,13 @@ export type NearbyScope = {recurringSeriesKey: string} | {merchantGroup: string}
 
 const PAGE_SIZE = 5;
 
-function nearbyQueryOptions(scope: NearbyScope, date: string, side: 'older' | 'newer') {
-  const ofMerchant = 'merchantGroup' in scope;
+function nearbyQueryOptions(scope: NearbyScope | null, date: string, side: 'older' | 'newer') {
+  const ofMerchant = scope !== null && 'merchantGroup' in scope;
   const root = ofMerchant ? merchantQueryKeys.root : recurringQueryKeys.root;
   const params = new URLSearchParams({
-    ...(ofMerchant
-      ? {'filter[merchantGroup]': scope.merchantGroup}
-      : {'filter[recurringSeriesKey]': scope.recurringSeriesKey}),
+    ...Object.fromEntries(
+      Object.entries(scope ?? {}).map(([name, value]) => [`filter[${name}]`, value]),
+    ),
     [side === 'older' ? 'filter[date][to]' : 'filter[date][from]']: date,
     'sort[by]': 'date',
     'sort[order]': side === 'older' ? 'DESC' : 'ASC',
@@ -29,14 +29,12 @@ function nearbyQueryOptions(scope: NearbyScope, date: string, side: 'older' | 'n
     queryKey: [...root, 'nearby', params],
     queryFn: () => api.get<BankTransactionsResponse>(`/bank-transactions?${params}`),
     refetchOnReconnect: 'always',
+    enabled: scope !== null,
   });
 }
 
-export function useGetNearbyTransactions(
-  scope: NearbyScope,
-  opened: BankTransaction & {date: string},
-) {
-  const {date} = opened;
+export function useGetNearbyTransactions(scope: NearbyScope | null, opened: BankTransaction) {
+  const date = opened.date ?? '';
   const [older, newer] = useQueries({
     queries: [nearbyQueryOptions(scope, date, 'older'), nearbyQueryOptions(scope, date, 'newer')],
   });

@@ -179,6 +179,7 @@ test('a one-off shows its merchant’s payments around it without comparing them
   await page.reload();
   await expect(details.aroundRows).toHaveCount(3);
   await expect(details.allAround).toHaveText('All 6 transactions');
+  await expect(details.merchant).toContainText(`${MERCHANT} · 6 transactions`);
   await details.allAround.click();
   await expect(page).toHaveURL(/[?&]merchantGroup=/);
 });

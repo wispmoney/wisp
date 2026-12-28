@@ -8,11 +8,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {PropertyGroup} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
-import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
-import {
-  type NearbyScope,
-  useGetNearbyTransactions,
-} from '@/features/banking/api/use-get-nearby-transactions';
+import type {NearbyScope} from '@/features/banking/api/use-get-nearby-transactions';
 import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {drawTransaction} from '@/features/banking/components/transaction-drawing';
@@ -20,14 +16,12 @@ import {
   formatBankTransactionCompactDate,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
-import {countWithLoaded} from '@/features/banking/utils/nearby-payments';
-import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
-import {useHeldFailure} from '@/hooks/use-held-failure';
-import {useLocalDate} from '@/hooks/use-local-date';
 import {centsMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
+
+import type {PaymentsRead} from '../../hooks/use-payments-around';
 
 const TITLE = 'Payments around this one';
 const SHOWN = 3;
@@ -35,37 +29,20 @@ const ROOM = [<RowBones key='rows' count={SHOWN} still />];
 
 type PaymentsAroundProps = {
   transaction: BankTransaction;
+  read: PaymentsRead;
   onOpen: (id: string) => void;
 };
 
-export function PaymentsAround({transaction, onOpen}: PaymentsAroundProps) {
-  const {date, merchantGroupId} = transaction;
-  const read = useGetBankTransactionRecurring(transaction, useLocalDate());
-  const failure = useHeldFailure(read);
-  const {data: series} = read;
-  if (date === null) return null;
-  if (series)
-    return (
-      <Nearby
-        scope={{recurringSeriesKey: series.key}}
-        transaction={{...transaction, date}}
-        onOpen={onOpen}
-      />
-    );
-  if (transaction.recurring && read.isPending && !failure)
+export function PaymentsAround({transaction, read, onOpen}: PaymentsAroundProps) {
+  const {scope, isScopeAwaited} = read;
+  if (isScopeAwaited)
     return (
       <div role='status' aria-label='Loading payments'>
         <PaymentsAroundBones />
       </div>
     );
-  if (!merchantGroupId) return null;
-  return (
-    <Nearby
-      scope={{merchantGroup: merchantGroupId}}
-      transaction={{...transaction, date}}
-      onOpen={onOpen}
-    />
-  );
+  if (!scope) return null;
+  return <Nearby scope={scope} transaction={transaction} read={read} onOpen={onOpen} />;
 }
 
 const USUAL_COUNT = 100;
@@ -110,16 +87,10 @@ const PaymentBones = () => (
 function Nearby({
   scope,
   transaction,
+  read: {nearby, failure, ofMerchant, total, isCounting},
   onOpen,
-}: PaymentsAroundProps & {scope: NearbyScope; transaction: {date: string}}) {
-  const {nearby, failure} = useGetNearbyTransactions(scope, transaction);
+}: PaymentsAroundProps & {scope: NearbyScope}) {
   const {items, longest} = useListedAmounts(nearby?.shown ?? [], useKnownCurrency());
-  const ofMerchant = 'merchantGroup' in scope;
-  const {merchant, isPending, fetchStatus} = useGetMerchant(
-    ofMerchant ? scope.merchantGroup : undefined,
-  );
-  const isCounting = ofMerchant && isPending && fetchStatus === 'fetching';
-  const total = nearby && countWithLoaded(ofMerchant ? merchant?.count : nearby.total, nearby);
   const noteOf = (payment: BankTransaction, index: number) => {
     const before = nearby?.shown[index + 1] ?? nearby?.below;
     return [
@@ -186,7 +157,7 @@ function Nearby({
       action={
         <AllLink
           noun={ofMerchant ? 'transaction' : 'payment'}
-          link={!!total && total > nearby.shown.length && {scope, total}}
+          link={!!nearby && !!total && total > nearby.shown.length && {scope, total}}
         />
       }
     >

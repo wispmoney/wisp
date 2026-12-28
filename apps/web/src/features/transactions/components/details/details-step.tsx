@@ -39,6 +39,7 @@ import {cn} from '@/utils/cn';
 import {signedAmount} from '@/utils/format-currency';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
+import {usePaymentsAround} from '../../hooks/use-payments-around';
 import {
   type DetailsMessage,
   canSetCategory,
@@ -138,6 +139,7 @@ export function DetailsStep({
   seriesInView: SeriesInView | undefined;
 }) {
   const movement = isMovement(transaction);
+  const around = usePaymentsAround(transaction, {enabled: !movement});
   const title = resolveBankTransactionDisplayTitle(transaction);
   const account = useActiveBankAccounts().accountNameOf(transaction);
   const amount = signedAmount(Number(transaction.amount), transaction.currency);
@@ -269,13 +271,16 @@ export function DetailsStep({
           <MerchantRow
             merchantGroupId={transaction.merchantGroupId}
             name={title}
+            count={around.merchantCount}
             onOpen={() => onStep('merchant')}
           />
         )}
         <Fold title='Bank details'>
           <BankDetails transaction={transaction} />
         </Fold>
-        {!movement && <PaymentsAround transaction={transaction} onOpen={onOpenTransaction} />}
+        {!movement && (
+          <PaymentsAround transaction={transaction} read={around} onOpen={onOpenTransaction} />
+        )}
       </div>
     </>
   );
@@ -377,10 +382,12 @@ function RecurringRow({
 function MerchantRow({
   merchantGroupId,
   name,
+  count,
   onOpen,
 }: {
   merchantGroupId: string;
   name: string;
+  count: number | null;
   onOpen: () => void;
 }) {
   const read = useQuery(merchantQueryOptions(merchantGroupId));
@@ -405,7 +412,7 @@ function MerchantRow({
       detail={
         <HeldDetail
           room={[room]}
-        >{`${merchant.name} · ${countLabel(merchant.count, 'transaction')}`}</HeldDetail>
+        >{`${merchant.name} · ${countLabel(count ?? merchant.count, 'transaction')}`}</HeldDetail>
       }
       onClick={onOpen}
     />
