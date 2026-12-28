@@ -27,6 +27,7 @@ export function accountsPage(page: Page) {
     bank: (name: string) => main.getByRole('region', {name, exact: true}),
     account: (name: string) => banks.or(hiddenList).getByRole('button', {name: startingWith(name)}),
     accounts: banks.getByRole('listitem').getByRole('button'),
+    banks,
     mix,
     mixRows: mix.getByRole('listitem').getByRole('button'),
     mixParts: mix.locator('[data-share]'),

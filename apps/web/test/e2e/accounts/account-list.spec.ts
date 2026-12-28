@@ -500,7 +500,7 @@ test('lists imported accounts under their bank or Unknown bank, and offers a new
   await expect(staleLine).toBeVisible();
   const unknownBank = accounts.bank('Unknown bank');
   await expect(unknownBank.getByText(/^Imported · up to/)).toBeVisible();
-  await expect(accounts.main.getByRole('region').last()).toHaveAccessibleName('Unknown bank');
+  await expect(accounts.banks.last()).toHaveAccessibleName('Unknown bank');
   await expect(accounts.attention).toHaveCount(0);
 
   await ing.getByRole('button', {name: 'Import a newer file'}).click();
