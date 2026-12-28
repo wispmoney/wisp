@@ -18,6 +18,7 @@ import {
 } from '../../types/create-personal-access-token.dto';
 import {FormButtons} from '../form-buttons';
 import {CurrentPasswordField, LoginCodeField} from '../reauth-fields';
+import {SettingsForm} from '../settings-form';
 import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
 import {useReauth} from '../use-reauth';
@@ -70,7 +71,7 @@ export function CreateTokenForm({
 
   return (
     <StepMovement step='form' place={0}>
-      <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(submit)} noValidate>
+      <SettingsForm onSubmit={form.handleSubmit(submit)}>
         <LayerIntro>Create a read-only token for an AI tool.</LayerIntro>
         <Controller
           control={form.control}
@@ -116,7 +117,7 @@ export function CreateTokenForm({
           busyLabel='Creating…'
           submit='Create token'
         />
-      </form>
+      </SettingsForm>
     </StepMovement>
   );
 }
