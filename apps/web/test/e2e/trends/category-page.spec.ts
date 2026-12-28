@@ -8,7 +8,7 @@ import {
   lateSavingsHome,
   paid,
 } from '../../data/home-bank-data.data';
-import {withRows} from '../../data/spending-bank-data.data';
+import {manyMarkets, withRows} from '../../data/spending-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, merchantPanel, test} from '../../fixtures';
 import {failLaterPages, holdRequests, rateLimited, staggerHome} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
@@ -39,19 +39,6 @@ import {
 test.use({timezoneId: 'Europe/Amsterdam'});
 
 const GROCERIES = '/trends/categories/GROCERIES';
-
-const manyMarkets = () =>
-  withRows(
-    cashFlowBankData(),
-    ...Array.from({length: 120}, (_, index) =>
-      paid(
-        `2026-0${(index % 9) + 1}-15`,
-        `-${index + 1}.00`,
-        `Example Market ${String(index + 1).padStart(3, '0')}`,
-        'GROCERIES',
-      ),
-    ),
-  );
 
 for (const width of [390, 1440])
   test(`at ${width}px every period has its total and its months, with the chosen one in view`, async ({

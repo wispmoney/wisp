@@ -58,6 +58,7 @@ export const useDisableTwoFactor = () => {
     mutationFn: async (dto: TwoFactorDisableRequest) => {
       await api.post('/auth/two-factor/disable', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,
+        failsInPlace: true,
       });
     },
   });

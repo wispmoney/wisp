@@ -23,6 +23,19 @@ export function withRows(data: TestBankDataRequest, ...rows: TestBankTransaction
 export const withTripInMarch = (data = cashFlowBankData()) =>
   withRows(data, tagged(paid('2026-03-16', '-40.00', 'Example Taxi', 'TRAVEL'), TRIP));
 
+export const manyMarkets = () =>
+  withRows(
+    cashFlowBankData(),
+    ...Array.from({length: 120}, (_, index) =>
+      paid(
+        `2026-0${(index % 9) + 1}-15`,
+        `-${index + 1}.00`,
+        `Example Market ${String(index + 1).padStart(3, '0')}`,
+        'GROCERIES',
+      ),
+    ),
+  );
+
 const monthly = (
   from: string,
   through: string,

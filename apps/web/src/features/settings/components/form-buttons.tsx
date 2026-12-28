@@ -14,6 +14,7 @@ type FormButtonsProps = {
   busyLabel: string;
   submit: string;
   action?: ComponentProps<typeof CommitButton>['action'];
+  negative?: boolean;
   leave?: string;
   leaveLocked?: boolean;
   onLeave: () => void;
@@ -26,6 +27,7 @@ export function FormButtons({
   busyLabel,
   submit,
   action,
+  negative,
   leave = 'Cancel',
   leaveLocked = false,
   onLeave,
@@ -35,6 +37,7 @@ export function FormButtons({
       <CommitButton
         type='submit'
         action={action}
+        negative={negative}
         className='wide:flex-1'
         busy={busy}
         busyLabel={busyLabel}
