@@ -377,13 +377,11 @@ test.describe('the Accounts total on a 320px phone', () => {
     });
     const {accounts} = await showDollars(page, bankData, '50.00', null);
     const reason = 'No total, because an exchange rate for USD is missing';
-    await expect(accounts.total.getByText(reason)).toBeVisible();
-    await expect(
-      accounts.total.getByText(
-        /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
-      ),
-    ).toBeVisible();
-    await expect(accounts.total.getByText(/^No /)).toHaveCount(2);
+    const said = accounts.total.getByText(/^No /).filter({visible: true});
+    await expect(said).toHaveText([
+      reason,
+      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+    ]);
     await expect(accounts.totalFigure).toHaveCount(0);
 
     await page.goto('/');
