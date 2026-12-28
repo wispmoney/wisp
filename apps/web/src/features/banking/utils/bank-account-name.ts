@@ -1,17 +1,24 @@
 import type {BankAccount, BankTransaction} from '@wisp/contracts';
 
+import {areAmountsHidden} from '@/utils/hidden-amounts';
+
 import {formatBankingWords} from './formatters';
+
+const ACCOUNT_NUMBER = /^(?=(?:\D*\d){6})[\dA-Z .-]{8,42}$/i;
+
+const withoutNumber = (name: string) =>
+  areAmountsHidden() && ACCOUNT_NUMBER.test(name) ? endOf(name) : name;
 
 // Enable Banking: an account's name from the bank is often just the holder's name.
 export function accountName(
   account: Pick<BankAccount, 'alias' | 'details' | 'name' | 'cashAccountType'>,
 ) {
-  return (
+  return withoutNumber(
     account.alias ||
-    account.details ||
-    account.name ||
-    formatAccountType(account.cashAccountType) ||
-    'Bank account'
+      account.details ||
+      account.name ||
+      formatAccountType(account.cashAccountType) ||
+      'Bank account',
   );
 }
 
@@ -85,9 +92,10 @@ export function besideName(name: string, details: readonly (string | null | unde
 }
 
 export function lastDigits({maskedIdentifier}: Pick<BankAccount, 'maskedIdentifier'>) {
-  const digits = maskedIdentifier?.replace(/[^0-9A-Za-z]/g, '').slice(-4);
-  return digits ? `••${digits}` : null;
+  return maskedIdentifier && /[0-9A-Za-z]/.test(maskedIdentifier) ? endOf(maskedIdentifier) : null;
 }
+
+const endOf = (number: string) => `••${number.replace(/[^0-9A-Za-z]/g, '').slice(-4)}`;
 
 export function formatAccountType(value: string | null) {
   if (!value) return null;

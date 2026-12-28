@@ -1,5 +1,4 @@
 import type {RecurringSeriesDirection} from '@wisp/contracts';
-import {useMemo} from 'react';
 
 import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
@@ -36,9 +35,9 @@ export function PaymentsCalendar({
   direction: RecurringSeriesDirection;
   currency: string | null;
 } & Omit<Parameters<typeof PaymentCalendar>[0], 'label' | 'payments'>) {
-  const payments = useMemo(() => {
-    const days = groupBy(schedule ? shownItems(schedule) : [], ({date}) => date);
-    return new Map([...days].map(([date, items]) => [date, dayOf(items, direction, currency)]));
-  }, [schedule, direction, currency]);
+  const days = groupBy(schedule ? shownItems(schedule) : [], ({date}) => date);
+  const payments = new Map(
+    [...days].map(([date, items]) => [date, dayOf(items, direction, currency)]),
+  );
   return <PaymentCalendar label='Payment days' payments={payments} {...props} />;
 }
