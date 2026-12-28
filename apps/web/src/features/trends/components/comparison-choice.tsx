@@ -4,7 +4,7 @@ import {ChevronDown} from 'lucide-react';
 import {Button} from '@/components/core/button';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
 
-const LOOK = {variant: 'text', trailingIcon: <ChevronDown aria-hidden />} as const;
+const LOOK = {variant: 'text', bleeds: 'words', trailingIcon: <ChevronDown aria-hidden />} as const;
 
 export function ComparisonRoom({name}: {name: string}) {
   return (

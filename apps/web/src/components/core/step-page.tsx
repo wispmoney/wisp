@@ -11,6 +11,7 @@ import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
 import {StepMovement} from './step-movement';
 import {useMeasured, widthOf} from './use-measured';
+import {useWide} from './use-wide';
 import {Wordmark} from './wordmark';
 
 export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode}) {
@@ -47,6 +48,7 @@ export function StepFrame({
   quiet,
   children,
 }: StepFrameProps) {
+  const wide = useWide();
   return (
     <ScrollArea
       label={label}
@@ -57,15 +59,10 @@ export function StepFrame({
       <main>
         <StepSheet
           top={
-            skip ? (
-              <>
+            <>
+              {skip ? (
                 <Wordmark />
-                <Button variant='text' busy={skip.busy} onClick={skip.onSkip}>
-                  {skip.label}
-                </Button>
-              </>
-            ) : (
-              <>
+              ) : (
                 <Button
                   variant='text'
                   tone='ink'
@@ -75,7 +72,15 @@ export function StepFrame({
                 >
                   {leave.label}
                 </Button>
-                {onClose && (
+              )}
+              <span className='flex items-center gap-4'>
+                {wide && quiet}
+                {skip && (
+                  <Button variant='text' busy={skip.busy} onClick={skip.onSkip}>
+                    {skip.label}
+                  </Button>
+                )}
+                {!skip && onClose && (
                   <IconButton
                     variant='soft'
                     label='Close'
@@ -84,14 +89,14 @@ export function StepFrame({
                     onClick={onClose}
                   />
                 )}
-              </>
-            )
+              </span>
+            </>
           }
         >
           <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
             {children}
           </StepMovement>
-          {quiet && (
+          {!wide && quiet && (
             <footer ref={marksPageFoot} className='step-quiet'>
               {quiet}
             </footer>

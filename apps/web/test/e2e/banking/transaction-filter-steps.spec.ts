@@ -329,7 +329,7 @@ test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by
   await bankData({accounts: [{transactions: history()}]});
   await openHistory(page, {width: 1440, height: 844});
   const sort = sortMenu(page);
-  const {menu, select, exportView} = transactionsMenu(page);
+  const {menu, select, tags} = transactionsMenu(page);
   const back = sort.root.getByRole('button', {name: 'Back', exact: true});
   const close = sort.root.getByRole('button', {name: 'Close', exact: true});
   await sort.more.focus();
@@ -340,7 +340,7 @@ test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by
   await page.keyboard.press('ArrowDown');
   await expect(select).toBeFocused();
   await page.keyboard.press('End');
-  await expect(exportView).toBeFocused();
+  await expect(tags).toBeFocused();
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   await expect(sort.heading).toBeFocused();
@@ -399,6 +399,7 @@ test.describe('on a phone', () => {
     await details.inTotals.tap();
     await tapWhileSliding(details.button(/^Left out/));
     await expect(details.inTotals).toHaveText('In totalsLeft out');
+    await expect(details.inTotals.locator('svg')).toHaveCount(1);
     await details.close.tap();
 
     const filters = filterPanel(page);

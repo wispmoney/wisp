@@ -172,9 +172,9 @@ const SECTIONS: DocumentSection[] = [
         <p>
           The AI only labels your transactions. Wisp makes no decision about you with it, and you
           can change any category. You can turn AI categorization off in{' '}
-          <InlineLink to='/settings/categories'>Categories</InlineLink>. It stops for the files you
-          import afterwards, and the categories you already have stay. Finding merchants and reading
-          unknown columns keep using the AI.
+          <InlineLink to='/settings/categorization'>Categorization</InlineLink>. It stops for the
+          files you import afterwards, and the categories you already have stay. Finding merchants
+          and reading unknown columns keep using the AI.
         </p>
       </>
     ),

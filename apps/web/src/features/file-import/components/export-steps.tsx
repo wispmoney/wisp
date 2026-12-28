@@ -9,7 +9,7 @@ import {StepHint} from '@/components/core/step-page';
 import {useWide} from '@/components/core/use-wide';
 
 import {useOwnBanksOnArrival} from '../api/use-own-banks';
-import {exportWays, mayBeCsv} from '../utils/export-ways';
+import {exportWays} from '../utils/export-ways';
 import {UNTESTED_NOTE} from '../utils/picked-bank';
 import {useCanDropFiles} from './drop-files';
 import {SupportedFiles, type SupportedFilesFold} from './supported-files';
@@ -80,11 +80,6 @@ export function FileHints({
       )}
       {!canDrop && isOnlyOnWebsite && (
         <StepHint icon={<Info aria-hidden />}>{ONLY_ON_WEBSITE}</StepHint>
-      )}
-      {mayBeCsv(file) && (
-        <StepHint icon={<Info aria-hidden />}>
-          If you open the file in Excel, don&apos;t save it. Excel can change the dates.
-        </StepHint>
       )}
       {isUntested && (
         <p className='pb-3.5 font-text text-detail text-balance text-ink-quiet'>{UNTESTED_NOTE}</p>
