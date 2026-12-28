@@ -117,6 +117,7 @@ test.describe('refreshing banks while the app is used', () => {
       await accounts.removeBank(BANK).focus();
       await page.keyboard.press('Enter');
       await expect(removal).toBeDisabled();
+      await expect(accounts.removalChoice('Delete everything')).toBeChecked();
       expect(requests).toEqual([removing.connectionId]);
       await page.keyboard.press('Escape');
     } finally {

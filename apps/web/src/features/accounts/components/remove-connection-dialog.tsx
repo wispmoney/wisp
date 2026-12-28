@@ -162,7 +162,7 @@ function RemoveStep({
                 <legend className='sr-only'>What happens to the accounts</legend>
                 <div className='divide-y overflow-hidden rounded-md border'>
                   {choices.map((choice) => {
-                    const checked = keepAccounts === choice.keep;
+                    const checked = keeping === choice.keep;
                     return (
                       <label
                         key={choice.title}
