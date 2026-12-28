@@ -15,9 +15,12 @@ export const hideAmountsElsewhere = (page: Page) =>
     window.dispatchEvent(new StorageEvent('storage', {key, newValue: 'on'}));
   }, KEY);
 
+const MASK = '••••';
+
 const wordsOn = (page: Page) =>
   page.evaluate((attributes) => {
     const words = [document.title];
+    const spoken: string[] = [];
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
     while (texts.nextNode()) {
       const element = texts.currentNode as HTMLElement;
@@ -26,14 +29,18 @@ const wordsOn = (page: Page) =>
         (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
       );
       if (isLine) words.push(element.textContent ?? '');
-      for (const name of attributes) words.push(element.getAttribute(name) ?? '');
+      for (const name of attributes) spoken.push(element.getAttribute(name) ?? '');
     }
-    return words;
+    return {words, spoken};
   }, SAID_IN);
 
 export const expectNoAmounts = (page: Page) =>
   expect
-    .poll(async () =>
-      (await wordsOn(page)).filter((words) => AMOUNT.test(words) || ACCOUNT_NUMBER.test(words)),
-    )
+    .poll(async () => {
+      const {words, spoken} = await wordsOn(page);
+      return [
+        ...[...words, ...spoken].filter((text) => AMOUNT.test(text) || ACCOUNT_NUMBER.test(text)),
+        ...spoken.filter((text) => text.includes(MASK)),
+      ];
+    })
     .toEqual([]);

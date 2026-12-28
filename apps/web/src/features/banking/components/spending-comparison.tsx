@@ -220,11 +220,13 @@ export function Comparison({
           {after}
         </span>
       </span>{' '}
-      {isCompared && !areAmountsHidden() && (
+      {isCompared && (isDrawn || !areAmountsHidden()) && (
         <span className='inline-flex items-center gap-1.5'>
           {isDrawn && <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />}
           <span>
-            <MoneyWords size='delta'>{`${title} ${centsMoney(compared, currency)}`}</MoneyWords>
+            <MoneyWords size='delta'>
+              {unlessHidden(`${title} ${centsMoney(compared, currency)}`, title)}
+            </MoneyWords>
           </span>
         </span>
       )}
