@@ -1,6 +1,6 @@
-export type Count = {label: string; count: number};
+import {formatCount} from '@/utils/count';
 
-const format = new Intl.NumberFormat();
+export type Count = {label: string; count: number};
 
 export function CountStrip({counts}: {counts: readonly Count[]}) {
   return (
@@ -11,7 +11,7 @@ export function CountStrip({counts}: {counts: readonly Count[]}) {
           className='-ml-px flex min-w-count flex-1 flex-col-reverse justify-end gap-1 border-l border-rule px-1 text-center'
         >
           <dt className='text-detail text-balance text-ink-quiet'>{label}</dt>
-          <dd className='font-figure text-step-count text-ink'>{format.format(count)}</dd>
+          <dd className='font-figure text-step-count text-ink'>{formatCount(count)}</dd>
         </div>
       ))}
     </dl>

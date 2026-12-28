@@ -3,6 +3,7 @@ import type {RecurringSeries} from '@wisp/contracts';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Switch} from '@/components/core/switch';
 import {useIsOnline} from '@/hooks/use-connection';
+import {withoutIbans} from '@/utils/account-numbers';
 
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
 import {type SeriesChange, cancel, goesOn, hide, isAskedOn, link} from '../utils/series-change';
@@ -61,7 +62,7 @@ export function SeriesSwitches({
         )}
       {continuation &&
         row(
-          `Count ${continuation.previousName} as the same payment`,
+          `Count ${withoutIbans(continuation.previousName)} as the same payment`,
           `Paid from ${monthYear(continuation.previousFirstDate)} to ${monthYear(continuation.previousLastDate)}`,
           continuation.linked,
           (on) => link(series, on),

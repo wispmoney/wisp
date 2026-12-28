@@ -8,6 +8,7 @@ import {
   bankNameKey,
 } from '@wisp/contracts';
 
+import {withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
 
 import {formatDateRange} from './import-format';
@@ -78,7 +79,7 @@ export const previewWords = ({rowCount, dateFrom, dateTo}: BankImportLayoutPrevi
     .join(' · ');
 
 export function previewRowTitle(row: BankImportLayoutPreviewRow) {
-  return row.description || row.counterparty || 'Transaction';
+  return withoutIbans(row.description || row.counterparty || 'Transaction');
 }
 
 export const PREVIEW_COPY =

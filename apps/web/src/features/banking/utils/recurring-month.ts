@@ -1,5 +1,6 @@
 import type {RecurringDuePayment, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
+import {realText} from '@/utils/account-numbers';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {formatAmount, formatEstimate, signed} from './recurring-format';
@@ -27,7 +28,7 @@ const counted = ({expenses, income}: RecurringSeriesLists) =>
 const cents = (amount: string | null) => (amount === null ? null : toCents(amount));
 
 export const byDate = (a: MonthItem, b: MonthItem) =>
-  a.date.localeCompare(b.date) || a.series.name.localeCompare(b.series.name);
+  a.date.localeCompare(b.date) || realText(a.series.name).localeCompare(realText(b.series.name));
 
 const dueItems = (series: Counted, due: RecurringDuePayment[], prefix: string) =>
   due.map(({date, amount, late}, index): MonthItem => ({
@@ -70,13 +71,15 @@ export function laterSeries(lists: RecurringSeriesLists): RecurringSeries[] {
     )
     .sort(
       (a, b) =>
-        a.nextExpectedDate.localeCompare(b.nextExpectedDate) || a.name.localeCompare(b.name),
+        a.nextExpectedDate.localeCompare(b.nextExpectedDate) ||
+        realText(a.name).localeCompare(realText(b.name)),
     );
 }
 
 export function pastSeries(lists: RecurringSeriesLists) {
   const all = [...lists.expenses.series, ...lists.income.series].sort(
-    (a, b) => b.lastDate.localeCompare(a.lastDate) || a.name.localeCompare(b.name),
+    (a, b) =>
+      b.lastDate.localeCompare(a.lastDate) || realText(a.name).localeCompare(realText(b.name)),
   );
   return {
     ended: all.filter((series) => !series.hidden && series.status === 'ENDED'),

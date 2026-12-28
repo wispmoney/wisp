@@ -16,6 +16,7 @@ import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {TransactionLinks} from '@/features/transactions/components/transaction-links';
 import {transactionCount} from '@/features/transactions/utils/lines';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -236,7 +237,7 @@ function Merchants({merchants, merchantsFailure, greyMerchants}: Found) {
                 to='/trends'
                 search={{merchant: merchant.id}}
                 leading={<MerchantMark merchant={merchant} />}
-                title={merchant.name}
+                title={withoutIbans(merchant.name)}
                 detail={transactionCount(merchant.count)}
               />
             </li>
