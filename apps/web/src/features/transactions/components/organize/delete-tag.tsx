@@ -3,7 +3,6 @@ import {useEffect, useEffectEvent} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {useDeleteTag, useGetTags, useTagChanging} from '@/features/banking/api/use-notes-and-tags';
-import {TagLabel} from '@/features/banking/components/tag-label';
 import {useFormFailure} from '@/hooks/use-form-failure';
 
 import {countLabel} from '../../utils/lines';
@@ -45,16 +44,19 @@ export function DeleteTag({tag}: {tag: TagWithCount}) {
     }
   };
 
+  const name = <bdi className='font-medium'>{tag.name}</bdi>;
   return (
     <>
-      <div className='flex flex-col items-start gap-2 pt-1 pb-3 font-text text-copy text-balance text-ink'>
-        <TagLabel tag={tag} size='choice' />
-        <p>
-          {transactionCount > 0
-            ? `It will be removed from ${countLabel(transactionCount)}, also in hidden accounts. The transactions stay.`
-            : 'No transactions have it.'}
-        </p>
-      </div>
+      <p className='pt-1 pb-3 font-text text-copy text-balance wrap-anywhere text-ink'>
+        {transactionCount > 0 ? (
+          <>
+            {name} will be removed from {countLabel(transactionCount)}, also in hidden accounts. The
+            transactions stay.
+          </>
+        ) : (
+          <>No transactions have {name}.</>
+        )}
+      </p>
       <StepFoot
         negative
         failure={failure.inPlace}

@@ -72,6 +72,7 @@ const NEWSREADER_FIGURES = 'Newsreader Figures';
 const INK = {light: '#211b1f', dark: '#faf7f6', lightWide: '#221c1f', darkWide: '#faf6f7'};
 const INK_SOFT = {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'};
 const INK_FAINT = {light: '#7a6f75', dark: '#887e85', lightWide: '#7a6f75', darkWide: '#887e85'};
+const TAG_BLUE = {light: '#4e7ee2', dark: '#6295fe', lightWide: '#4e7ee2', darkWide: '#6295fe'};
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
@@ -443,7 +444,6 @@ const FOCUS_INSIDE = {
   wide: {outlineOffset: -2},
 };
 const OWN_CORNER = {both: {borderRadius: '999px'}, wide: {borderRadius: '8px'}};
-const TAG_BLUE = {light: '#4e7ee2', dark: '#6295fe', lightWide: '#4e7ee2', darkWide: '#6295fe'};
 const PRESS = {both: {scale: '1', opacity: '0.9'}, wide: {opacity: '0.8'}};
 
 const FIGURE_SIZES = [
@@ -499,6 +499,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 32, height: 32},
       ...paints(paint('backgroundColor', colour), paint('color', PAPER)),
     })),
+    {
+      sample: 'mark-tag-blue',
+      part: ':scope > *',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('color', TAG_BLUE),
+    },
     {
       sample: 'mark-logo',
       both: {width: 39, height: 39},

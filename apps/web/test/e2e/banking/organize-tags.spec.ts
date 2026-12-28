@@ -273,7 +273,7 @@ test('deleting a tag says what it touches and why it failed, then takes the tag 
   const sheet = await openEdit(page, 'Rome trip');
   await sheet.remove.click();
   const confirm = sheet.step('Delete tag');
-  await expect(confirm).toContainText('It will be removed from 2 transactions');
+  await expect(confirm).toContainText('Rome trip will be removed from 2 transactions');
   await expectAccessible(page);
   await errorReply(page, ONE_TAG, {method: 'DELETE'});
   await sheet.commit.click();
