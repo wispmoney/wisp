@@ -161,7 +161,7 @@ function Accounts({search}: AccountsPageProps) {
   const isOutline = isFirstFetch || (isBlank && !waits);
   usePageContent(isRead && !waits && !isOutline && !recalculating);
   const bankFailure = isFailureNamed && (
-    <FirstFetchFailedMessage connections={failed} isInAccounts />
+    <FirstFetchFailedMessage page='accounts' connections={failed} />
   );
   const message = () => {
     if (waits) return undefined;

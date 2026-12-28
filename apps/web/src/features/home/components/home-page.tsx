@@ -159,7 +159,7 @@ function HomeBody({start}: {start: Start}) {
   const recalculating = state.is === 'recalculating';
   const messageOf = () => {
     if (state.is === 'bankFailed')
-      return <FirstFetchFailedMessage connections={state.connections} />;
+      return <FirstFetchFailedMessage page='home' connections={state.connections} />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
     if (state.is === 'unread' || !settings) return undefined;
     return asksForCurrency(settings) ? (
