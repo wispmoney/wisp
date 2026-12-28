@@ -50,7 +50,7 @@ import {
 import {SpendingBreakdown} from './spending-breakdown';
 import {UncountedNote} from './uncounted-note';
 
-type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null};
+type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null; room: KeptRoom};
 
 const VIEWS: Record<
   NonNullable<TrendsSearch['view']> | 'spending',
@@ -177,11 +177,7 @@ export function PeriodReport({
     : pace && noPaceData(pace, period, {words, isAwaited});
   const isPeriodKnown = !isTogether || notCovered === null;
   const missing = isTogether ? null : notCovered;
-  const areFiguresSettled = Boolean((pace ?? totalFailure) && (spending ?? categoriesFailure));
-  useSettledRoom(room, columns, {
-    isSettled: Boolean(missing) || (breakdown !== undefined && !isTogether && areFiguresSettled),
-    answer: round,
-  });
+  useSettledRoom(room, columns, {isSettled: Boolean(missing), answer: round});
   const notesAbove = !isTogether && (
     <SpendingNotes
       part={PART}
@@ -233,7 +229,7 @@ export function PeriodReport({
           {(pickedDay) => readingOf({...figures, pickedDay})}
         </PickedDayKeeper>
       </section>
-      {breakdown?.({figures, columns}) ?? (
+      {breakdown?.({figures, columns, room}) ?? (
         <SpendingBreakdown
           {...{figures, columns, room, search, isVisitInTime, categoriesFailure}}
           spending={isPeriodKnown ? spending : undefined}

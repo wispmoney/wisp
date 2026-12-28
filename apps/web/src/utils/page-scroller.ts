@@ -20,8 +20,10 @@ export function roomToStay(area: HTMLElement | null) {
 
 const roomAbove = (part: HTMLElement) => parseFloat(getComputedStyle(part).scrollMarginTop) || 0;
 
-export const isScrolledPast = (part: HTMLElement) =>
-  part.getBoundingClientRect().top < Math.floor(roomAbove(part));
+export function isScrolledPast(part: HTMLElement) {
+  const pageTop = pageScroller()?.getBoundingClientRect().top ?? 0;
+  return part.getBoundingClientRect().top < Math.floor(pageTop + roomAbove(part));
+}
 
 export function goToPart(part: HTMLElement | null) {
   if (part) part.scrollIntoView({block: 'start', behavior: 'instant'});
