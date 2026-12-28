@@ -629,14 +629,14 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
   });
 }
 
-test("on a phone, Trends' title and controls share one line of the same height for every period, and at large text the controls go below it together", async ({
+test("on a phone, Trends' title and controls share one line, and the tabs start at the same height for every period, and at large text the controls go below it together", async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 320, height: 800});
   await bankData(cashFlowBankData({firstMonth: '2026-11'}));
   await page.clock.setFixedTime(HOME_NOW);
-  const heights: number[][] = [];
+  const starts: number[][] = [];
   for (const [address, name] of [
     ['', 'Nov 2026'],
     ['?period=2025-12-25&interval=custom&to=2026-01-24', '25 Dec –\n24 Jan 2026'],
@@ -647,16 +647,16 @@ test("on a phone, Trends' title and controls share one line of the same height f
     await expect.soft(period).toContainText(name);
     await expectOneTitleLine(page);
     await expectPeriodControlsFit(page, 320);
-    const row = page.getByTestId('page-title-row').filter({visible: true});
-    const height = [(await boxOf(row)).height];
+    const tabs = page.getByRole('tablist', {name: 'Show'});
+    const start = [(await boxOf(tabs)).y];
     await atLargeText(page, async () => {
       await expectPeriodControlsFit(page, 320);
-      height.push((await boxOf(row)).height);
+      start.push((await boxOf(tabs)).y);
     });
-    heights.push(height);
+    starts.push(start);
   }
-  expect(heights).toEqual([heights[0], heights[0], heights[0]]);
-  expect(heights[0][1]).toBeGreaterThan(heights[0][0] * 1.5);
+  expect(starts).toEqual([starts[0], starts[0], starts[0]]);
+  expect(starts[0][1]).toBeGreaterThan(starts[0][0] + 30);
 });
 
 for (const width of [1440, 320]) {
