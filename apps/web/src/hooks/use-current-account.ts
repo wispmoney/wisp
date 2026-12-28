@@ -4,6 +4,7 @@ import type {Account} from '@wisp/contracts';
 import {notice} from '@/components/core/notice';
 import {HttpError, api} from '@/utils/api';
 import {loadedThisPage} from '@/utils/saved-data';
+import {reportSessionEnd} from '@/utils/session-end';
 
 export const CURRENT_ACCOUNT_KEY = ['currentAccount'];
 
@@ -16,7 +17,10 @@ export const wasSavedSessionShown = () => savedSessionShown;
 export function endPreviousSession(client: QueryClient, next: Account | null) {
   const previous = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
   const hasEnded = !!previous && previous.id !== next?.id;
-  if (hasEnded) notice.endSession();
+  if (hasEnded) {
+    notice.endSession();
+    reportSessionEnd();
+  }
   return hasEnded;
 }
 
