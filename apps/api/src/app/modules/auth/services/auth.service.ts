@@ -1,7 +1,9 @@
 import {Injectable, Logger} from '@nestjs/common';
-import type {EmailVerifyRequest, PasswordChangeRequest, SignUpRequest} from '@wisp/contracts';
+import type {EmailVerifyRequest, LogInRequest, PasswordChangeRequest, SignUpRequest} from '@wisp/contracts';
 import {Request} from 'express';
 
+import {authError} from '@core/errors/wisp.error';
+import {AuthenticatedSession} from '@core/session/authenticated-session.interface';
 import {SessionService} from '@core/session/session.service';
 import {APP_TIME_ZONE, supportedTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
@@ -12,7 +14,10 @@ import {PushNotificationService} from '@modules/notifications/push-notification.
 
 import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {sourceTag} from '../sign-up/source-tag';
+import {EmailLimitsService} from './email-limits.service';
 import {EmailVerifierService, verificationCodeInvalid} from './email-verifier.service';
+import {LogInCheckService} from './log-in-check.service';
+import {LogInTriesService} from './log-in-tries.service';
 import {PasswordResetService} from './password-reset.service';
 
 @Injectable()
@@ -28,10 +33,15 @@ export class AuthService {
 		private readonly twoFactorService: TwoFactorService,
 		private readonly securityEmailService: SecurityEmailService,
 		private readonly signUpLimitsService: SignUpLimitsService,
+		private readonly emailLimits: EmailLimitsService,
+		private readonly logInCheck: LogInCheckService,
+		private readonly logInTries: LogInTriesService,
 	) {}
 
 	async signUp({email, password, timeZone, ref, referrer}: SignUpRequest): Promise<void> {
 		this.signUpLimitsService.ensureNotDisposable(email);
+		await this.signUpLimitsService.ensureNotPaused();
+		await this.emailLimits.takeSignUp(email);
 
 		const hash = await this.accountService.hashPassword(password);
 		let existing = await this.accountService.findByEmail(email);
@@ -52,8 +62,6 @@ export class AuthService {
 				existing = await this.accountService.findByEmail(email);
 				if (!existing) throw error;
 			}
-		} else {
-			await this.signUpLimitsService.ensureNotPaused();
 		}
 
 		// apps/api/docs/sign-up.md, "Sign-up": the code goes first, and the ended sessions are deleted after the reply.
@@ -80,7 +88,19 @@ export class AuthService {
 		return account;
 	}
 
-	async checkCredentials(
+	async logInWithPassword(credentials: LogInRequest, request: Request): Promise<Account> {
+		const {account, generation} = await this.logInTries.spendOneOn(credentials.email, () =>
+			this.checkCredentials(
+				credentials.email,
+				() => this.logInCheck.check(credentials),
+				authError(401, 'invalid_credentials'),
+			),
+		);
+		await this.logIn(account, request, generation, {twoFactorPassed: this.twoFactorService.isEnabled(account)});
+		return account;
+	}
+
+	private async checkCredentials(
 		email: Account['email'] | undefined,
 		check: () => Promise<Account>,
 		refusal: Error,
@@ -105,10 +125,16 @@ export class AuthService {
 		});
 	}
 
-	private async logIn(account: Account, request: Request, generation: number): Promise<void> {
+	private async logIn(
+		account: Account,
+		request: Request,
+		generation: number,
+		{twoFactorPassed = false} = {},
+	): Promise<void> {
 		await new Promise<void>((resolve, reject) => {
 			request.logIn(account, (error?: Error) => (error ? reject(error) : resolve()));
 		});
+		if (twoFactorPassed) (request.session as AuthenticatedSession).twoFactorPassed = true;
 		await this.sessionService.startSession(request, generation);
 	}
 
@@ -122,8 +148,8 @@ export class AuthService {
 
 		const hash = await this.accountService.hashPassword(dto.newPassword);
 		await this.accountService.updateFields(account.id, {password: hash, passwordChangedAt: new Date()});
-		await this.passwordResetService.revokeForAccount(account.id);
 		await this.sessionService.revokeAllCredentials(account.id, currentSession);
+		await this.passwordResetService.revokeForAccount(account.id);
 		await this.securityEmailService.passwordChanged(account, userAgent);
 	}
 }

@@ -5,11 +5,12 @@ import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {CODE_RESEND_DAY_WINDOW, CODE_RESEND_MINUTE_WINDOW, DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
+import {DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
 import {sessionGenerationKey} from '@core/session/session.service';
 import {ACCOUNT_CLEANUP_QUEUE, DELETE_UNCONFIRMED_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
 import {Account} from '@modules/account/account.entity';
+import {hashSecret} from '@modules/account/auth-secret-keys';
 import {SIGNUP_CODE_MAX_ATTEMPTS, SIGN_UP_ATTEMPT_SUBJECT} from '@modules/auth/services/email-verifier.service';
 
 import {
@@ -457,31 +458,35 @@ describe('AuthController - Signup', () => {
 
 		it('sends a new code at most once a minute and five times a day per address, refusing new, unconfirmed and confirmed addresses alike', () =>
 			withRequestLimitsE2e(async () => {
-				const tooSoonBodies = [];
+				const tooSoon = [];
 				for (const email of [uniqueEmail(), credentials.email, VERIFIED_ACCOUNT_EMAIL]) {
+					await endRequestWindowsE2e(DEFAULT_WINDOW);
+					for (let sent = 0; sent < 3; sent++) await resend(email).unset('Origin').expect(403);
 					await resend(email).expect(204);
-					tooSoonBodies.push((await resend(email).expect(429)).body);
+					tooSoon.push((await resend(email).expect(429)).body);
 				}
-				expect(tooSoonBodies).toEqual(
-					Array(3).fill({
+				for (const body of tooSoon)
+					expect(body).toEqual({
 						statusCode: 429,
 						code: TOO_MANY_REQUESTS_CODE,
 						message: 'Too many requests. Try again in about 1 minute.',
-						retryAfterSeconds: 60,
-					} satisfies TooManyRequestsError),
-				);
+						retryAfterSeconds: expect.any(Number),
+					} satisfies TooManyRequestsError);
 
-				for (let send = 2; send <= 5; send++) {
-					await endRequestWindowsE2e(DEFAULT_WINDOW, CODE_RESEND_MINUTE_WINDOW);
+				for (let sent = 1; sent < 5; sent++) {
+					clockOffsetMs = sent * 60_000;
+					await endRequestWindowsE2e(DEFAULT_WINDOW);
 					await resend(credentials.email.toUpperCase()).expect(204);
 				}
 
-				await endRequestWindowsE2e(DEFAULT_WINDOW, CODE_RESEND_MINUTE_WINDOW);
-				const dailyLimit = await resend(credentials.email).expect(429);
-				expect(dailyLimit.body).toMatchObject({code: TOO_MANY_REQUESTS_CODE, retryAfterSeconds: 24 * 60 * 60});
+				for (let refused = 0; refused < 2; refused++)
+					expect((await resend(credentials.email).expect(429)).body.message).toBe(
+						'Too many requests. Try again in about 24 hours.',
+					);
 
 				await EmailUtils.clearEmails(mailpitApiUrl);
-				await endRequestWindowsE2e(DEFAULT_WINDOW, CODE_RESEND_MINUTE_WINDOW, CODE_RESEND_DAY_WINDOW);
+				clockOffsetMs = 24 * 60 * 60_000 + 1000;
+				await endRequestWindowsE2e(DEFAULT_WINDOW);
 				await resend(credentials.email).expect(204);
 				expect(await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl)).toMatch(/^\d{6}$/);
 			}));
@@ -499,6 +504,9 @@ describe('AuthController - Signup', () => {
 			};
 
 			expect(await noticesAfter([0, 1, 59])).toBe(1);
+			const noticeKeys = await getApp().get<Redis>(REDIS).keys('*address-in-use-notices*');
+			expect(noticeKeys.length).toBeGreaterThan(0);
+			expect(noticeKeys.filter((key) => key.endsWith(hashSecret(confirmed.credentials.email)))).toEqual([]);
 			expect(await noticesAfter([61, 122, 183])).toBe(3);
 			expect(await noticesAfter([24 * 60 + 1])).toBe(4);
 		});

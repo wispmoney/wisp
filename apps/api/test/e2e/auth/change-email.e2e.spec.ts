@@ -8,16 +8,16 @@ import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
-import {DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {Account} from '@modules/account/account.entity';
 import {emailChangeKey} from '@modules/account/auth-secret-keys';
 import {EMAIL_CHANGED_SUBJECT} from '@modules/account/security-email.service';
+import {EmailLimitsService} from '@modules/auth/services/email-limits.service';
 import {
 	EMAIL_CHANGE_ATTEMPT_SUBJECT,
 	EMAIL_CHANGE_VERIFICATION_SUBJECT,
 } from '@modules/auth/services/email-verifier.service';
 
-import {endRequestWindowsE2e, getApp, loginAgent, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
+import {getApp, loginAgent, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {UUID_REGEX} from '../../types/regex.constants';
 import {expectValidationMessage, stopListening, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, FIREFOX_ON_LINUX, MAILPIT_API_URL, SECURITY_EMAIL_TIME_ZONE} from '../../utils/email-utils';
@@ -71,6 +71,10 @@ describe('AuthController - Change email', () => {
 
 	function requestChange({agent, credentials}: TestOwner, body: object) {
 		return agent.post('/auth/change-email/request').send({currentPassword: credentials.password, ...body});
+	}
+
+	async function useUpPlaces({id}: TestOwner, newEmail: string, count: number) {
+		for (let used = 0; used < count; used++) await getApp().get(EmailLimitsService).takeEmailChange(id, newEmail);
 	}
 
 	function verifyChange({agent}: TestOwner, body: object) {
@@ -152,21 +156,40 @@ describe('AuthController - Change email', () => {
 				const taken = (await createOwner()).credentials.email;
 				const ask = (index: number, newEmail: string) => requestChange(owners[index], {newEmail});
 
-				for (let sent = 0; sent < 3; sent++) await ask(0, free).expect(204);
-				for (let sent = 0; sent < 2; sent++) await ask(0, taken).expect(204);
+				await useUpPlaces(owners[0], free, 2);
+				await useUpPlaces(owners[0], taken, 2);
+				await ask(0, free).expect(204);
 				expect((await ask(0, uniqueEmail()).expect(429)).body).toMatchObject({
 					code: TOO_MANY_REQUESTS_CODE,
 					message: 'Too many requests. Try again in about 1 hour.',
 				});
-				await ask(1, uniqueEmail()).expect(204);
 
 				clockOffsetMs = 60 * 60_000 + 1000;
-				await endRequestWindowsE2e(DEFAULT_WINDOW);
-				for (let sent = 0; sent < 2; sent++) await ask(0, free.toUpperCase()).expect(204);
-				for (let sent = 0; sent < 3; sent++) await ask(1, taken).expect(204);
-				const refusals = [await ask(1, free).expect(429), await ask(0, taken).expect(429)];
-				for (const {body} of refusals)
+				await useUpPlaces(owners[0], free, 1);
+				await ask(0, free.toUpperCase()).expect(204);
+				await useUpPlaces(owners[1], taken, 2);
+				await ask(1, taken).expect(204);
+				for (const {body} of [await ask(1, free).expect(429), await ask(0, taken).expect(429)])
 					expect(body.message).toBe('Too many requests. Try again in about 23 hours.');
+			}));
+
+		it('counts nothing for an address named without a session or with a wrong password, and a refused request uses none of the account’s five', () =>
+			withRequestLimitsE2e(async () => {
+				const owners = [await createOwner(), await createOwner()];
+				const newEmail = uniqueEmail();
+				await useUpPlaces(owners[0], newEmail, 4);
+
+				await request(httpServer)
+					.post('/auth/change-email/request')
+					.set('Origin', webOrigin())
+					.send({newEmail, currentPassword: 'example-password'})
+					.expect(401);
+				await requestChange(owners[1], {newEmail, currentPassword: 'wrong-password'}).expect(401);
+				await requestChange(owners[0], {newEmail}).expect(204);
+
+				await useUpPlaces(owners[1], uniqueEmail(), 4);
+				await requestChange(owners[1], {newEmail}).expect(429);
+				await requestChange(owners[1], {newEmail: uniqueEmail()}).expect(204);
 			}));
 
 		it('should refuse a wrong password with 401 before sending email', async () => {

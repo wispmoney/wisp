@@ -8,7 +8,10 @@ import {PushNotificationService} from '@modules/notifications/push-notification.
 
 import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {AuthService} from './auth.service';
+import {EmailLimitsService} from './email-limits.service';
 import {EmailVerifierService} from './email-verifier.service';
+import {LogInCheckService} from './log-in-check.service';
+import {LogInTriesService} from './log-in-tries.service';
 import {PasswordResetService} from './password-reset.service';
 
 type AuthServiceDependencies = {
@@ -20,6 +23,9 @@ type AuthServiceDependencies = {
 	twoFactorService: TwoFactorService;
 	securityEmailService: SecurityEmailService;
 	signUpLimitsService: SignUpLimitsService;
+	emailLimits: EmailLimitsService;
+	logInCheck: LogInCheckService;
+	logInTries: LogInTriesService;
 };
 
 function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
@@ -32,6 +38,9 @@ function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
 		twoFactorService: {} as TwoFactorService,
 		securityEmailService: {} as SecurityEmailService,
 		signUpLimitsService: {} as SignUpLimitsService,
+		emailLimits: {} as EmailLimitsService,
+		logInCheck: {} as LogInCheckService,
+		logInTries: {} as LogInTriesService,
 		...overrides,
 	};
 	return new AuthService(
@@ -43,6 +52,9 @@ function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
 		dependencies.twoFactorService,
 		dependencies.securityEmailService,
 		dependencies.signUpLimitsService,
+		dependencies.emailLimits,
+		dependencies.logInCheck,
+		dependencies.logInTries,
 	);
 }
 

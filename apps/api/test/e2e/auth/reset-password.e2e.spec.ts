@@ -7,6 +7,7 @@ import request from 'supertest';
 import {ConfigurationService} from '@core/config/config.service';
 import {DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
+import {passwordResetAccountKey} from '@modules/account/auth-secret-keys';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 
 import {endRequestWindowsE2e, getApp, loginAgent, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
@@ -29,6 +30,7 @@ import {
 import {listenOnLoopback} from '../../utils/http-server';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
+import {failRedisWrites} from '../../utils/redis-hold';
 
 describe('AuthController - Reset Password', () => {
 	let passwordResetExpiration: string;
@@ -56,8 +58,8 @@ describe('AuthController - Reset Password', () => {
 	}
 
 	async function ownerWithResetLink() {
-		const {agent, credentials} = await createOwner();
-		return {agent, credentials, token: await requestLink(credentials.email)};
+		const {agent, id, credentials} = await createOwner();
+		return {agent, id, credentials, token: await requestLink(credentials.email)};
 	}
 
 	async function requestLink(email: string) {
@@ -128,10 +130,11 @@ describe('AuthController - Reset Password', () => {
 
 				clockOffsetMs = 5 * 60_000;
 				await endRequestWindowsE2e(DEFAULT_WINDOW);
-				for (const address of [email, stranger])
+				for (const address of [email, stranger, email, stranger])
 					expect((await requestReset(address).expect(429)).body.message).toBe(
 						'Too many requests. Try again in about 24 hours.',
 					);
+				await endRequestWindowsE2e(DEFAULT_WINDOW);
 				await verifyReset({token, newPassword: uniquePassword()}).expect(204);
 
 				clockOffsetMs = 24 * 60 * 60_000 + 1000;
@@ -157,6 +160,42 @@ describe('AuthController - Reset Password', () => {
 		afterEach(async () => {
 			jest.restoreAllMocks();
 			await stopListening(httpServer);
+		});
+
+		it('ends the sessions and access tokens also when the login tries cannot be cleared', async () => {
+			const {agent, credentials, token} = await ownerWithResetLink();
+			const {email, password} = credentials;
+			const {body: pat} = await agent
+				.post('/personal-access-tokens')
+				.set('Origin', ORIGIN)
+				.send({name: 'Example reset client', password})
+				.expect(201);
+			const newPassword = uniquePassword();
+
+			const redis = failRedisWrites((written) => written.startsWith('log-in-tries:'));
+			try {
+				await verifyReset({token, newPassword}).expect(204);
+			} finally {
+				redis.restore();
+			}
+
+			await agent.get('/accounts/me').expect(401);
+			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
+			await login(email, newPassword).expect(200);
+		});
+
+		it('ends the sessions also when the last link cannot be revoked', async () => {
+			const {agent, id, token} = await ownerWithResetLink();
+			const prefix = getApp().get(ConfigurationService).get('PASSWORD_RESET_REDIS_KEY');
+
+			const redis = failRedisWrites((written) => written === passwordResetAccountKey(prefix, id));
+			try {
+				await verifyReset({token, newPassword: uniquePassword()}).expect(500);
+			} finally {
+				redis.restore();
+			}
+
+			await agent.get('/accounts/me').expect(401);
 		});
 
 		it('refuses the current password and keeps the link usable for a new one', async () => {

@@ -7,12 +7,7 @@ import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {OperatorSettings} from '@core/operator-settings/operator-settings.entity';
-import {
-	DEFAULT_WINDOW,
-	SIGN_UP_DAY_WINDOW,
-	SIGN_UP_HOUR_WINDOW,
-	SIGN_UP_RECIPIENT_WINDOW,
-} from '@core/rate-limit/rate-limit.module';
+import {DEFAULT_WINDOW, SIGN_UP_DAY_WINDOW, SIGN_UP_HOUR_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
@@ -85,13 +80,19 @@ describe('Sign-up limits', () => {
 		}
 	}
 
-	it('refuses a sixth sign-up with one email address within 24 hours, alike with and without an account', () =>
+	it('refuses a sixth sign-up with one email address within 24 hours, alike with and without an account, counting only those that send an email', () =>
 		withRequestLimitsE2e(async () => {
 			const {credentials: owner} = await createOwner();
 			await clearSignUpCounts();
 			const refusals = [];
 			for (const email of [uniqueEmail(), owner.email]) {
-				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW, SIGN_UP_RECIPIENT_WINDOW);
+				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
+				for (let sent = 0; sent < 5; sent++) await signUp({email, password: 'short'}).expect(400);
+				await setDailyThreshold(0);
+				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
+				for (let sent = 0; sent < 5; sent++) await signUp({email, password: uniquePassword()}).expect(503);
+				await setDailyThreshold(100);
+				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
 				for (let sent = 0; sent < 5; sent++) await signUp({email, password: uniquePassword()}).expect(204);
 				await endRequestWindowsE2e(DEFAULT_WINDOW);
 				const {body} = await signUp({email: email.toUpperCase(), password: uniquePassword()}).expect(429);

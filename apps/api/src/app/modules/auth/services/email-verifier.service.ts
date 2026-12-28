@@ -16,6 +16,7 @@ import {addressInUseNoticesKey, emailChangeKey, hashSecret, signupCodeKey} from 
 import {SecurityEmailService} from '@modules/account/security-email.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
+import {EmailLimitsService} from './email-limits.service';
 import {PasswordResetService} from './password-reset.service';
 
 type PendingEmailChange = {tokenHash: string; email: Account['email']};
@@ -64,6 +65,7 @@ export class EmailVerifierService {
 		private readonly limiter: SlidingWindowLimiter,
 		private readonly twoFactorService: TwoFactorService,
 		private readonly securityEmailService: SecurityEmailService,
+		private readonly emailLimits: EmailLimitsService,
 	) {
 		const expirationMs = ms(this.configService.get('EMAIL_VERIFICATION_EXPIRATION') as ms.StringValue);
 		this.EXPIRATION_SECONDS = Math.floor(expirationMs / 1000);
@@ -97,6 +99,7 @@ export class EmailVerifierService {
 	}
 
 	async resendWelcomeEmail(email: Account['email']): Promise<void> {
+		await this.emailLimits.takeCodeResend(email);
 		const account = await this.accountService.findByEmail(email);
 		if (account && !account.isEmailVerified) await this.sendWelcomeEmail(account);
 	}
@@ -124,7 +127,7 @@ export class EmailVerifierService {
 
 	async sendAddressInUseNotice(owner: Account, attempt: 'sign-up' | 'email-change') {
 		const waitMs = await this.limiter.takeOrGetWait(
-			addressInUseNoticesKey(this.REDIS_KEY, owner.email),
+			addressInUseNoticesKey(this.REDIS_KEY, this.configService.get('SESSION_SECRET'), owner.email),
 			ADDRESS_IN_USE_NOTICE_WINDOWS,
 		);
 		if (waitMs > 0) return;
@@ -148,6 +151,7 @@ export class EmailVerifierService {
 		twoFactorCode: string | undefined,
 	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, currentPassword, twoFactorCode);
+		await this.emailLimits.takeEmailChange(account.id, newEmail);
 		const owner = await this.accountService.findByEmail(newEmail);
 		if (owner) {
 			if (owner.id !== account.id) await this.sendAddressInUseNotice(owner, 'email-change');

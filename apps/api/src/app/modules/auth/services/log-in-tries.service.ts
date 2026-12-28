@@ -1,7 +1,8 @@
-import {Injectable} from '@nestjs/common';
-import {createHmac, randomUUID} from 'node:crypto';
+import {Injectable, Logger} from '@nestjs/common';
+import {randomUUID} from 'node:crypto';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {keyedHash} from '@core/crypto/keyed-hash';
 import {WispError} from '@core/errors/wisp.error';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
 import {Account} from '@modules/account/account.entity';
@@ -14,6 +15,7 @@ const LOG_IN_WINDOWS = [
 
 @Injectable()
 export class LogInTriesService {
+	private readonly logger = new Logger(LogInTriesService.name);
 	private readonly secret: string;
 
 	constructor(
@@ -39,15 +41,19 @@ export class LogInTriesService {
 		const [key, entry] = [this.keyOf(email), randomUUID()];
 		const waitMs = await this.limiter.takeOrGetWait(key, LOG_IN_WINDOWS, entry);
 		if (waitMs > 0) throw WispError.tooManyRequests(Math.ceil(waitMs / 1000));
-		return () => this.limiter.giveBack(key, entry);
+		return () => this.orLog(this.limiter.giveBack(key, entry));
 	}
 
 	async clear(email: Account['email']): Promise<void> {
-		await this.limiter.clear(this.keyOf(email));
+		await this.orLog(this.limiter.clear(this.keyOf(email)));
+	}
+
+	private async orLog(change: Promise<void>): Promise<void> {
+		await change.catch((error: unknown) => this.logger.error('Failed to clear or give back login tries.', error));
 	}
 
 	// apps/api/docs/request-limits.md, "Keys": a count is stored under a keyed hash, never a plain hash of what it counts.
 	private keyOf(email: Account['email']): string {
-		return `log-in-tries:${createHmac('sha256', this.secret).update(email).digest('hex')}`;
+		return `log-in-tries:${keyedHash(this.secret, email)}`;
 	}
 }

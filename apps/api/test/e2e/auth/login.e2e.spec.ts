@@ -17,6 +17,7 @@ import {uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {readForwardedAddressesE2e, sentFrom} from '../../utils/client-address';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {createOwner} from '../../utils/owner';
+import {failRedisWrites} from '../../utils/redis-hold';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
 const TRIES_PER_QUARTER = 10;
@@ -81,13 +82,35 @@ describe('AuthController - Login', () => {
 			expect(response.headers['set-cookie']).toBeUndefined();
 		});
 
+		it('reads no credentials from the web address: right or wrong, it refuses them alike, also while login is paused', async () => {
+			const {credentials} = await createOwner();
+			const {email, password} = credentials;
+			const logInWith = (query: object, body: object) =>
+				request(httpServer).post('/auth/login').set('Origin', webOrigin()).query(query).send(body);
+			const refusals = async () => [
+				await logInWith({email, password}, {}),
+				await logInWith({email, password: 'wrong-password'}, {}),
+				await logInWith({email: uniqueEmail(), password}, {}),
+			];
+
+			const answers = await refusals();
+			for (let taken = 0; taken < TRIES_PER_QUARTER; taken++) await getApp().get(LogInTriesService).take(email);
+			await logInWith({}, {email, password}).expect(429);
+			answers.push(...(await refusals()));
+
+			expect(answers.map(({status}) => status)).toEqual(Array(6).fill(400));
+			expect(new Set(answers.map(({text}) => text)).size).toBe(1);
+			for (const {headers} of answers) expect(headers['set-cookie']).toBeUndefined();
+			await logInWith({password}, {email}).expect(400);
+		});
+
 		it.each([
 			['email is missing', {password: 'password123'}],
 			['email is empty', {email: '', password: 'password123'}],
 			['password is missing', {email: VERIFIED_ACCOUNT_EMAIL}],
 			['password is empty', {email: VERIFIED_ACCOUNT_EMAIL, password: ''}],
-		])('should fail with 401 Unauthorized if %s', async (_case, body) => {
-			await request(httpServer).post('/auth/login').set('Origin', webOrigin()).send(body).expect(401);
+		])('should fail with 400 Bad Request if %s', async (_case, body) => {
+			await request(httpServer).post('/auth/login').set('Origin', webOrigin()).send(body).expect(400);
 		});
 
 		it.each([
@@ -241,6 +264,19 @@ describe('AuthController - Login', () => {
 			await logIn(email, password).expect(429);
 		});
 
+		it('that cannot be cleared or given back let the login go on', async () => {
+			const {agent, credentials} = await createOwner();
+			const {email, password} = credentials;
+			const redis = failRedisWrites((written) => written.startsWith('log-in-tries:'));
+			try {
+				await logIn(email, password).expect(200);
+				await enableTwoFactor(agent, password);
+				expect((await logIn(email, password).expect(401)).body.code).toBe('two_factor_required');
+			} finally {
+				redis.restore();
+			}
+		});
+
 		it('used up by someone else keep a signed-in device working, also where it asks for the password, and a password reset ends the pause', () =>
 			withRequestLimitsE2e(async () => {
 				const {agent, credentials} = await createOwner();
@@ -278,7 +314,7 @@ describe('AuthController - Login', () => {
 	it('takes twenty tries a minute from one client address', () =>
 		withRequestLimitsE2e(async () => {
 			const logIn = () => request(httpServer).post('/auth/login').set('Origin', webOrigin()).send({});
-			for (let index = 0; index < 20; index++) await logIn().expect(401);
+			for (let index = 0; index < 20; index++) await logIn().expect(400);
 
 			await logIn().expect(429);
 		}));

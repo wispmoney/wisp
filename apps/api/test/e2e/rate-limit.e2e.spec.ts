@@ -8,10 +8,15 @@ import TestAgent from 'supertest/lib/agent';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {HealthController} from '@core/health/health.controller';
-import {ADDRESS_TOTAL_LIMIT, ADDRESS_TOTAL_WINDOW, SIGN_UP_HOUR_WINDOW} from '@core/rate-limit/rate-limit.module';
+import {
+	ADDRESS_TOTAL_LIMIT,
+	ADDRESS_TOTAL_WINDOW,
+	DEFAULT_WINDOW,
+	SIGN_UP_HOUR_WINDOW,
+} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
 
-import {getApp, webOrigin, withRequestLimitsE2e} from '../setup/e2e.setup';
+import {endRequestWindowsE2e, getApp, webOrigin, withRequestLimitsE2e} from '../setup/e2e.setup';
 import {readForwardedAddressesE2e, sentFrom} from '../utils/client-address';
 import {createOwner} from '../utils/owner';
 
@@ -114,12 +119,31 @@ describe('Request limits (e2e)', () => {
 		withRequestLimitsE2e(async () => {
 			const {agent} = await createOwner();
 			const logIn = (sender: TestAgent, address: string) =>
-				sentFrom(sender.post('/auth/login').set('Origin', webOrigin()).send({}), address).expect(401);
+				sentFrom(sender.post('/auth/login').set('Origin', webOrigin()).send({}), address).expect(400);
 			const stranger = request.agent(httpServer);
 
 			const first = remaining(await logIn(stranger, SHARED_ADDRESS));
 			expect(remaining(await logIn(agent, SHARED_ADDRESS))).toBe(first - 1);
 			expect(remaining(await logIn(stranger, OTHER_ADDRESS))).toBe(first);
+		}));
+
+	it('leaves an email that is no text to the validation, counting it for the sender only', () =>
+		withRequestLimitsE2e(async () => {
+			const {agent} = await createOwner();
+			await endRequestWindowsE2e(DEFAULT_WINDOW);
+			for (const [path, field] of [
+				['/auth/signup', 'email'],
+				['/auth/signup/resend', 'email'],
+				['/auth/reset-password/request', 'email'],
+				['/auth/change-email/request', 'newEmail'],
+			])
+				for (let sent = 1; sent <= 6; sent++) {
+					const refused = await agent
+						.post(path)
+						.send({[field]: {toString: null}})
+						.expect(400);
+					expect(remaining(refused)).toBe(6 - sent);
+				}
 		}));
 
 	it('logs once a minute that an address went over the total for all routes, and answers it as before', () =>

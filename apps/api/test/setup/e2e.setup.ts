@@ -14,7 +14,7 @@ import webPush from 'web-push';
 import type {Config} from '@core/config/config.schema';
 import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
-import {throttlerOptions} from '@core/rate-limit/rate-limit.module';
+import {LIMITS_ENABLED, throttlerOptions} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
 import {readLongAddresses} from '@core/validation/long-addresses';
 
@@ -223,7 +223,9 @@ beforeAll(async () => {
 				skipIf: () => !requestLimits,
 			}),
 			inject: [ConfigurationService, REDIS],
-		});
+		})
+		.overrideProvider(LIMITS_ENABLED)
+		.useValue(() => requestLimits);
 	if (bankingIntegrationOff) {
 		testingModule.overrideProvider(ConfigurationService).useFactory({
 			factory: (config: ConfigService<Config, true>) => {

@@ -83,12 +83,10 @@ const RAW_SQL_FILES = {
 	],
 };
 const SLIDING_LIMIT_FILES = {
-	'the "address already has an account" notice': [
-		`${MODULES}/auth/auth.module.ts`,
-		`${MODULES}/auth/services/email-verifier.service.ts`,
-	],
+	'the "address already has an account" notice': [`${MODULES}/auth/services/email-verifier.service.ts`],
 	'tries that a correct login gives back or clears': [`${MODULES}/auth/services/log-in-tries.service.ts`],
-	'windows without a block after them': ['src/app/core/rate-limit/request-limit.storage.ts'],
+	'emails counted only when one is about to be sent': [`${MODULES}/auth/services/email-limits.service.ts`],
+	'its provider': ['src/app/core/rate-limit/rate-limit.module.ts'],
 };
 const PARSERS = `${FILE_IMPORT}/parsers`;
 const LATER_PARSER_FOLDERS = {
