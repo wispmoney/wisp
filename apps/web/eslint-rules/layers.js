@@ -12,6 +12,7 @@ const PARTS = [
   'notifications',
   'support',
   'install',
+  'to-do',
 ];
 const SCREENS = ['home', 'trends', 'upcoming', 'accounts', 'settings', 'auth', 'operator'];
 const SHARED = {name: 'shared', layer: 'shared'};

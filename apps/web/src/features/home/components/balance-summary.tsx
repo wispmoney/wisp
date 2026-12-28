@@ -12,8 +12,6 @@ import {SmallCents} from '@/components/core/total';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
-import {useBanksToCheck} from '@/features/banking/api/use-banks-to-check';
-import {BankDot} from '@/features/banking/components/bank-dot';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import {
@@ -92,22 +90,22 @@ function FailedBalance({failure}: {failure: Failure}) {
 function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
   const linkFrom = useOpenerLinks('balance');
   const balance = useBalance({now, ...read});
-  const banksToCheck = useBanksToCheck();
   const total = totalText(balance);
   const count = balance?.accounts.length ?? 0;
   return (
-    <FigureRoom longest={total} className='flex [--figure-beside:--spacing(3)]'>
+    <FigureRoom longest={total} className='flex'>
       <Link
         {...linkFrom('total', {to: '/accounts'})}
         data-opener-part='balance'
         data-testid='balance'
-        className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside hit-side'
+        className='hit-area flex min-h-control min-w-0 flex-col justify-center rounded-focus font-text focus-inside hit-side'
       >
-        {banksToCheck && <BankDot className='absolute top-1.5 right-0' />}
-        <small className='flex text-detail text-ink-quiet'>
+        <small className='flex h-lh flex-wrap overflow-hidden text-detail text-ink-quiet'>
           {balance ? (
             <>
-              <span className='truncate'>{count === 1 ? '1 account' : `${count} accounts`}</span>
+              <span className='max-w-full truncate'>
+                {count === 1 ? '1 account' : `${count} accounts`}
+              </span>
               {balance.day && (
                 <span className='shrink-0 whitespace-pre'> · {shortDate(balance.day, now)}</span>
               )}
@@ -120,7 +118,6 @@ function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
           <Figure size='portfolio' longest={total}>
             <BalanceTotal balance={balance} />
           </Figure>
-          {banksToCheck && <span className='sr-only'>, {banksToCheck}</span>}
         </strong>
       </Link>
     </FigureRoom>

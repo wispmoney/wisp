@@ -492,22 +492,19 @@ test('when the connection drops while Home first loads, each section that has no
   await page.clock.setFixedTime(HOME_NOW);
   let answer = (route: Route) => route.abort();
   const releases = await Promise.all(
-    [
-      '**/bank-transactions/review-counts',
-      '**/bank-transactions/stands-out?**',
-      '**/recurring-series?**',
-      '**/bank-transactions?**',
-    ].map((url) => holdRequests(page, url, {then: (route) => answer(route)})),
+    ['**/bank-transactions/stands-out?**', '**/recurring-series?**', '**/bank-transactions?**'].map(
+      (url) => holdRequests(page, url, {then: (route) => answer(route)}),
+    ),
   );
   try {
     await page.goto('/');
     await expect(home(page).figure).toHaveText('€1,200.00');
-    await expect.poll(() => releases.filter(({held}) => held.length > 0).length).toBe(4);
+    await expect.poll(() => releases.filter(({held}) => held.length > 0).length).toBe(3);
     await context.setOffline(true);
   } finally {
     releases.forEach((release) => release());
   }
-  for (const name of ['Needs you', 'Stands out this month', 'Coming up', 'Latest transactions'])
+  for (const name of ['Stands out this month', 'Coming up', 'Latest transactions'])
     await expect(home(page).section(name)).toContainText("You're offline");
 
   const latest = home(page).section('Latest transactions');
@@ -535,11 +532,6 @@ test('when the connection drops while Home first loads, each section that has no
 });
 
 for (const {section, first, later} of [
-  {
-    section: 'Needs you',
-    first: '**/bank-transactions/review-counts',
-    later: ['**/bank-connections', '**/bank-imports', '**/import-reminders'],
-  },
   {
     section: 'Stands out this month',
     first: '**/bank-transactions/stands-out?**',

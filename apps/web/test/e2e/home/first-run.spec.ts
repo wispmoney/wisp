@@ -9,6 +9,7 @@ import {
   home,
   sidebar,
   test,
+  toDo,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -22,7 +23,7 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {expectInsideViewport, sentForm} from '../../utils/file-import';
-import {importedLine, needRows, sortedRows} from '../../utils/first-import';
+import {importedLine, sortedRows} from '../../utils/first-import';
 import {
   animationsSettled,
   boxOf,
@@ -135,10 +136,7 @@ async function expectImportedRows(page: Page) {
   await expect(latest).toContainText('Example Cafe');
 }
 
-async function expectResultThenFilledHome(
-  page: Page,
-  {line, uncategorized}: {line: string; uncategorized: RegExp},
-) {
+async function expectResultThenFilledHome(page: Page, {line}: {line: string}) {
   const {root, heading} = addDataPage(page);
   await expect(heading('Statement imported')).toBeFocused();
   await expect(root.getByText('3 transactions', {exact: true})).toBeVisible();
@@ -151,7 +149,6 @@ async function expectResultThenFilledHome(
   await root.getByRole('button', {name: 'Go to Home'}).click();
   await expect(root).toBeHidden();
   await expect(importedLine(page)).toHaveText(line);
-  await expect(needRows(page)).toHaveText([uncategorized]);
   await expectImportedRows(page);
 }
 
@@ -269,7 +266,7 @@ test.describe('First run', () => {
     });
 
   for (const {name, path, shown, last = shown} of [
-    {name: 'Home', path: '/', shown: 'Needs you'},
+    {name: 'Home', path: '/', shown: 'Latest transactions'},
     {name: 'Spending', path: '/trends', shown: 'Trends', last: 'Merchant'},
     {name: 'Left over', path: '/trends?view=left-over', shown: 'Trends'},
     {name: 'a category', path: '/trends/categories/GROCERIES', shown: 'Groceries'},
@@ -401,7 +398,6 @@ test.describe('First run', () => {
 
     await expectResultThenFilledHome(page, {
       line: '3 transactions',
-      uncategorized: /^3 uncategorized transactions/,
     });
     await expectAccessible(page);
     expect(release.held).toHaveLength(1);
@@ -412,11 +408,12 @@ test.describe('First run', () => {
 
     await page.reload();
     await expectImportedRows(page);
-    await expect(needRows(page)).toHaveText([
+    await expect(importedLine(page)).toHaveCount(0);
+    await toDo(page).open();
+    await expect(toDo(page).rows).toHaveText([
       /^3 uncategorized transactions/,
       /^Set an import reminder/,
     ]);
-    await expect(importedLine(page)).toHaveCount(0);
   });
 
   test('removing the only import empties every page', async ({page, freshAccount: _account}) => {
@@ -555,19 +552,19 @@ test.describe('First run on an iPhone', () => {
     }
     await expectResultThenFilledHome(page, {
       line: '3 transactions, 2 sorted into categories',
-      uncategorized: /^1 uncategorized transaction/,
     });
     expect(sentForm(sent.held[0]).fields).toMatchObject({bankId: 'abn-amro'});
 
     await sidebar(page).item('Transactions').click();
     await expect(page).toHaveURL(/\/transactions/);
     await sidebar(page).item('Home').click();
-    await expect(needRows(page)).toHaveText([
+    await expect(importedLine(page)).toHaveCount(0);
+    await toDo(page).open();
+    await expect(toDo(page).rows).toHaveText([
       /^1 uncategorized transaction/,
       /^Set an import reminder/,
       /^Add Wisp to your Home Screen/,
     ]);
-    await expect(importedLine(page)).toHaveCount(0);
   });
 });
 

@@ -104,7 +104,9 @@ for (const width of [390, 1440])
       await expect(home(page).heldBack).toBeVisible();
       expect(await movedPlaces(page)).toEqual([]);
       const placed = await placedOn(page);
-      const heading = placed.find(({what}) => what === 'Needs you: h2 Needs you')!;
+      const heading = placed.find(
+        ({what}) => what === 'Latest transactions: h2 Latest transactions',
+      )!;
       const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
       expect(heading.frame, 'the sections stand there before the figures').toBeLessThan(
         figure.frame,

@@ -2,7 +2,6 @@ import {shortDate} from '@/features/transactions/utils/lines';
 
 export const HOME_SECTIONS = {
   categories: 'By category',
-  needs: 'Needs you',
   standsOut: 'Stands out this month',
   coming: 'Coming up',
   latest: 'Latest transactions',

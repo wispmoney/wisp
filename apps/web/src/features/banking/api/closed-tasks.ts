@@ -1,0 +1,83 @@
+import {
+  queryOptions,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import type {
+  BankTransactionReviewCounts,
+  ClosedTask,
+  ClosedTaskList,
+  ClosedTaskRequest,
+} from '@wisp/contracts';
+import {useMemo} from 'react';
+
+import {notice} from '@/components/core/notice';
+import {useNow} from '@/hooks/use-now';
+import {type HttpError, api, wasToasted} from '@/utils/api';
+import {useWritesTo} from '@/utils/unconfirmed-write';
+
+import {type OpenTask, isSameTask, isTaskClosed, waitingTask} from '../utils/closed-tasks';
+import {bankQueryKeys} from './query-keys';
+
+const CLOSED_TASKS_KEY = bankQueryKeys.closedTasks;
+const CLOSE_KEY = [...CLOSED_TASKS_KEY, 'close'] as const;
+
+type Closing = {task: ClosedTaskRequest; closedAt: string};
+
+const closedTasksQueryOptions = queryOptions({
+  queryKey: CLOSED_TASKS_KEY,
+  queryFn: async () => (await api.get<ClosedTaskList>('/closed-tasks')).tasks,
+});
+
+export function useClosedTasks() {
+  const {data, isPlaceholderData, isError, error, fetchStatus, refetch} =
+    useQuery(closedTasksQueryOptions);
+  const closing = useMutationState({
+    filters: {mutationKey: CLOSE_KEY, status: 'pending'},
+    select: ({state}): ClosedTask => {
+      const {task, closedAt} = state.variables as Closing;
+      return {...task, closedAt};
+    },
+  });
+  const closedTasks = useMemo(() => data && [...closing, ...data], [closing, data]);
+  return {data: closedTasks, isPlaceholderData, isError, error, fetchStatus, refetch};
+}
+
+const requestOf = (task: OpenTask): ClosedTaskRequest =>
+  task.kind === 'waiting' ? {kind: task.kind, last: task.last} : task;
+
+export function useCloseTask() {
+  const queryClient = useQueryClient();
+  const writes = useWritesTo<ClosedTask>([{queryKey: CLOSED_TASKS_KEY}], {
+    stores: (closed) =>
+      queryClient.setQueryData<ClosedTask[]>(CLOSED_TASKS_KEY, (tasks) =>
+        tasks ? [closed, ...tasks.filter((task) => !isSameTask(task, closed))] : tasks,
+      ),
+  });
+  const {mutate} = useMutation({
+    ...writes,
+    mutationKey: CLOSE_KEY,
+    meta: {savesChange: true},
+    mutationFn: ({task}: Closing) => api.put<ClosedTask>('/closed-tasks', task),
+    onError: (error: HttpError, sent, before) => {
+      writes.onError(error, sent, before);
+      if (!wasToasted(error)) notice.failure("Couldn't close the task. Try again.");
+    },
+  });
+  return (task: OpenTask, onFailed?: () => void) =>
+    mutate({task: requestOf(task), closedAt: new Date().toISOString()}, {onError: onFailed});
+}
+
+export function useWaitingTask(counts: BankTransactionReviewCounts | undefined) {
+  const closedTasks = useClosedTasks();
+  const now = useNow();
+  const task = counts ? waitingTask(counts) : null;
+  return {
+    task,
+    isClosed: task !== null && isTaskClosed(task, closedTasks.data ?? [], now),
+    isAnswered:
+      closedTasks.data !== undefined || closedTasks.isError || closedTasks.fetchStatus === 'paused',
+  };
+}

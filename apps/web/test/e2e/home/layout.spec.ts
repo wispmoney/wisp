@@ -70,7 +70,6 @@ const WIDE = 1000;
 
 const WIDE_SECTIONS = [
   'Spending',
-  'Needs you',
   'Latest transactions',
   'Total balance',
   'By category',
@@ -80,7 +79,6 @@ const WIDE_SECTIONS = [
 const PHONE_SECTIONS = [
   'Spending',
   'By category',
-  'Needs you',
   'Stands out this month',
   'Coming up',
   'Latest transactions',
@@ -218,7 +216,7 @@ for (const [width, height] of [
   [1440, 900],
   [1480, 687],
 ])
-  test(`in a window of ${width} x ${height}px, a full month with five accounts and nothing that needs the owner ends with the latest transactions, below the side column`, async ({
+  test(`in a window of ${width} x ${height}px, a full month with five accounts ends with the latest transactions, below the side column`, async ({
     page,
     bankData,
   }) => {
@@ -230,7 +228,6 @@ for (const [width, height] of [
     const coming = section('Coming up');
     await expect(latest.getByRole('listitem').first()).toContainText('Example Employer');
     await expectLoaded(page);
-    await expect(section('Needs you')).toHaveCount(0);
     for (const [part, rows] of [
       [balance, 5],
       [section('By category'), 6],
@@ -265,15 +262,6 @@ test.describe('with worst-case data', () => {
       await expectHomeFits(page, 'worst-case', width, theme);
       await expectAwaitedRow(page);
       await expectFitsAtLargeText(page, width, theme);
-      await expect(home(page).section('Needs you').getByRole('listitem')).toContainText([
-        'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',
-        'Reconnect Example Cooperative Savings and Loan Association of Luxembourg',
-        'Import your Example Joint Household Account With A Very Long Name Number 1 statement',
-        'Import your Example Joint Household Account With A Very Long Name Number 2 statement',
-        '1,284 uncategorized transactions',
-        '52,840 transactions will be categorized from 28 Oct 2027',
-        'Set an import reminder',
-      ]);
       await expect(home(page).section('Coming up').getByRole('listitem')).toHaveCount(3);
       await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(
         3,
@@ -376,17 +364,16 @@ test.describe('with worst-case data', () => {
       const {chart, section} = home(page);
       await expect(chart).toBeVisible();
       await expectLoaded(page);
-      const needs = section('Needs you');
-      const before = await boxOf(needs);
+      const first = section('Latest transactions').getByRole('link').first();
+      const before = await boxOf(first);
       await section('Latest transactions').getByRole('link').last().focus();
-      await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
+      await expect.poll(async () => (await boxOf(first)).y).toBeLessThan(before.y - 200);
       await expect(chart).not.toBeInViewport();
       await expect(sidebar(page).topBar).toBeInViewport({ratio: 1});
-      const action = needs.getByRole('button', {name: 'Reconnect'}).first();
-      await action.focus();
+      await first.focus();
       const bar = await boxOf(sidebar(page).topBar);
       await expect
-        .poll(async () => (await boxOf(action)).y)
+        .poll(async () => (await boxOf(first)).y)
         .toBeGreaterThanOrEqual(bar.y + bar.height);
     });
 });

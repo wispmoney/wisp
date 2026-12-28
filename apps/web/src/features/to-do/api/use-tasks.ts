@@ -1,0 +1,95 @@
+import {useQuery} from '@tanstack/react-query';
+import type {DataCoverageAccount} from '@wisp/contracts';
+import {useMemo} from 'react';
+
+import {useClosedTasks} from '@/features/banking/api/closed-tasks';
+import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
+import {useImportReminders} from '@/features/banking/api/import-reminders';
+import {useAccountNames} from '@/features/banking/api/use-account-names';
+import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
+import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
+import {useBankImports} from '@/features/file-import/api/use-bank-imports';
+import {useOffersHomeScreen} from '@/features/install/use-install';
+import {useBankSync, useImportReminderStep} from '@/hooks/use-current-account';
+import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
+import {useIsMobile} from '@/hooks/use-is-mobile';
+import {useLocalDate} from '@/hooks/use-local-date';
+import {useNow} from '@/hooks/use-now';
+
+import {reminderToDos} from '../utils/reminder-to-dos';
+import {openTasks} from '../utils/tasks';
+
+const NO_REMINDERS = {outOfDate: [], reminderSet: undefined};
+const NONE_COVERED: DataCoverageAccount[] = [];
+
+export function useTasks() {
+  const now = useNow();
+  const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
+  const {bankConnections: connections, ...connectionsRead} = useGetAllBankConnections();
+  const {data: closedTasks, ...closedRead} = useClosedTasks();
+  const imports = useBankImports();
+  const names = useAccountNames();
+  const reminders = useImportReminders({enabled: imports.state === 'on'});
+  const list = reminders.data;
+  const hasOutOfDate = list?.some(({outOfDate}) => outOfDate) ?? false;
+  const coverage = useQuery({...dataCoverageQueryOptions(useLocalDate()), enabled: hasOutOfDate});
+  const covered = hasOutOfDate ? coverage.data?.accounts : NONE_COVERED;
+  const bankSync = useBankSync();
+  const reminderStep = useImportReminderStep();
+  const offersHomeScreen = useOffersHomeScreen(useIsMobile());
+
+  const remindersFailure = useRemindersFailure(imports, reminders, {
+    isMissing: covered === undefined,
+    read: coverage,
+  });
+  const noReminders = imports.state === 'off' || remindersFailure !== undefined;
+  const tasks = useMemo(() => {
+    if (!reviewCounts || !connections || !closedTasks) return undefined;
+    const isListed = list !== undefined && covered !== undefined;
+    if (!isListed && !noReminders) return undefined;
+    return openTasks({
+      connections: bankSync ? connections : [],
+      now,
+      reminders: isListed ? reminderToDos(list, connections, now, names) : NO_REMINDERS,
+      coverage: covered ?? NONE_COVERED,
+      counts: reviewCounts,
+      reminderStep,
+      offersHomeScreen,
+      closedTasks,
+    });
+  }, [
+    connections,
+    closedTasks,
+    reviewCounts,
+    list,
+    covered,
+    noReminders,
+    bankSync,
+    names,
+    now,
+    reminderStep,
+    offersHomeScreen,
+  ]);
+  const importReads = imports.state === 'off' ? [] : [imports, reminders];
+  const failure = useHeldFailure(
+    {...countsRead, data: reviewCounts},
+    {section: {missing: !tasks, reads: [connectionsRead, closedRead, ...importReads]}},
+  );
+  return {tasks, failure, remindersFailure};
+}
+
+function useRemindersFailure(
+  imports: ReturnType<typeof useBankImports>,
+  reminders: ReturnType<typeof useImportReminders>,
+  coverage: {isMissing: boolean; read: Read},
+): Failure | undefined {
+  const [read, other] = imports.state === 'unknown' ? [imports, reminders] : [reminders, imports];
+  const failure = useHeldFailure(read, {
+    countsFailedRefresh: true,
+    section: {
+      missing: !reminders.isSuccess || coverage.isMissing,
+      reads: [other, coverage.read],
+    },
+  });
+  return imports.state === 'off' ? undefined : failure;
+}

@@ -38,6 +38,7 @@ import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {usePageState} from '@/features/add-data/use-page-state';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
+import {useCloseTask, useWaitingTask} from '@/features/banking/api/closed-tasks';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
@@ -48,10 +49,6 @@ import {
   BANK_TRANSACTION_FILTER_KEYS,
   type BankTransactionSearchParams,
 } from '@/features/banking/types/bank-transaction';
-import {
-  useDismissWaitingNote,
-  useWaitingNoteDismissed,
-} from '@/features/banking/use-waiting-note-dismissed';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {type PageState, outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
@@ -149,8 +146,8 @@ function Ledger({searchParams: asked}: PageProps) {
   const labels = useBankTransactionFilterLabels(filters, today);
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
-  const waitingClosed = useWaitingNoteDismissed(reviewCounts);
-  const dismissWaitingNote = useDismissWaitingNote();
+  const waiting = useWaitingTask(reviewCounts);
+  const closeTask = useCloseTask();
 
   const selection = useRowSelection(
     rows.map(({id}) => id),
@@ -271,8 +268,7 @@ function Ledger({searchParams: asked}: PageProps) {
     void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow]})});
 
   const closeNote = () => {
-    const through = reviewCounts?.waitingLast ?? reviewCounts?.waitingUntil;
-    if (through) dismissWaitingNote(through);
+    if (waiting.task) closeTask(waiting.task);
   };
   const showWaiting = () =>
     void navigate({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
@@ -309,8 +305,8 @@ function Ledger({searchParams: asked}: PageProps) {
     round: JSON.stringify({filters, sort}),
     isListIn,
     isListCurrent,
-    isAnswered: areCountsAnswered || Boolean(filters.uncategorized),
-    isClosed: waitingClosed,
+    isAnswered: (areCountsAnswered && waiting.isAnswered) || Boolean(filters.uncategorized),
+    isClosed: waiting.isClosed,
     waiting:
       reviewCounts?.waitingUntil && !filters.uncategorized
         ? {count: reviewCounts.waiting, until: reviewCounts.waitingUntil}

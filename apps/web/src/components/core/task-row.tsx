@@ -55,7 +55,7 @@ export function TaskRow({
             {onClose && (
               <IconButton
                 ref={closeRef}
-                label='Close'
+                label={typeof title === 'string' ? `Close task: ${title}` : 'Close'}
                 icon={<X />}
                 className='-mr-2.5'
                 onClick={onClose}

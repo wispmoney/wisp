@@ -5,6 +5,7 @@ import type {
 
 export const bankQueryKeys = {
   connections: ['bank-connections'] as const,
+  closedTasks: ['closed-tasks'] as const,
   supportedBanks: ['supported-banks'] as const,
   connectedBankLogos: ['connected-bank-logos'] as const,
   transaction: (id: string) => ['bank-transaction', id] as const,

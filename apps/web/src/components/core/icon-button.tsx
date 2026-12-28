@@ -27,6 +27,7 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-label'>
   icon: ReactNode;
   variant?: keyof typeof VARIANTS;
   locked?: boolean;
+  mark?: ReactNode;
 };
 
 export function IconButton({
@@ -34,6 +35,7 @@ export function IconButton({
   icon,
   variant = 'bare',
   locked = false,
+  mark,
   className,
   type = 'button',
   onClick,
@@ -49,6 +51,7 @@ export function IconButton({
       {...props}
     >
       {icon}
+      {mark}
     </button>
   );
 }
@@ -57,21 +60,12 @@ type IconLinkProps = Omit<LinkComponentProps<'a'>, 'children' | 'aria-label'> & 
   label: string;
   icon: ReactNode;
   variant?: 'bare' | 'soft';
-  mark?: ReactNode;
 };
 
-export function IconLink({
-  label,
-  icon,
-  variant = 'bare',
-  mark,
-  className,
-  ...props
-}: IconLinkProps) {
+export function IconLink({label, icon, variant = 'bare', className, ...props}: IconLinkProps) {
   return (
     <Link aria-label={label} className={cn(ICON_BUTTON, VARIANTS[variant], className)} {...props}>
       {icon}
-      {mark}
     </Link>
   );
 }

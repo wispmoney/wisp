@@ -468,6 +468,28 @@ function FromStartDemo() {
   );
 }
 
+function RoomyDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className='flex'>
+      <Button
+        data-sample='roomy-open'
+        variant='text'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        To do
+      </Button>
+      <Layer roomy open={open} title='To do' opener={opener} onClose={() => setOpen(false)}>
+        <p className='text-copy text-ink-soft'>Rows with an action and a close button</p>
+      </Layer>
+    </div>
+  );
+}
+
 function AlreadyOpenDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -1791,6 +1813,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Above its button on a wide screen'>
             <AboveDemo />
+          </Specimen>
+          <Specimen state='Wider, for rows with two buttons'>
+            <RoomyDemo />
           </Specimen>
           <Specimen state='From the left edge of its button'>
             <FromStartDemo />

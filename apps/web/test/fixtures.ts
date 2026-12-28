@@ -164,6 +164,7 @@ export {settingsDialog} from './parts/settings-dialog';
 export {sidebar} from './parts/sidebar';
 export {signupForm} from './parts/signup-form';
 export {statementImport} from './parts/statement-import';
+export {toDo} from './parts/to-do';
 export {transactionDetails} from './parts/transaction-details';
 export {sortMenu, transactionList} from './parts/transaction-list';
 export {rowParts, transactionRow} from './parts/transaction-row';

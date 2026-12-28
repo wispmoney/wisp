@@ -23,7 +23,6 @@ export function HomeOutline({look, message, now, chosen}: OutlineProps) {
   const wide = useWide();
   const {main, side} = sectionColumns(wide);
   const sectionOf = (part: HomeSectionKey) => {
-    if (part === 'needs') return null;
     const counts = {
       categories: USUAL_COUNTS.categories,
       standsOut: USUAL_COUNTS.standsOut,

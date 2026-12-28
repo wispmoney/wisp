@@ -462,7 +462,7 @@ function LinkRows() {
           data-sample='row-link-attention'
           to='/'
           leading={<Mark icon={<TriangleAlert />} tone='var(--color-attention)' />}
-          title='Example Bank needs you'
+          title='Reconnect Example Bank'
           detail='Its consent ends in 3 days.'
           attention
           iconTone='attention'

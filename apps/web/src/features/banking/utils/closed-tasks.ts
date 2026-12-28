@@ -1,21 +1,31 @@
-import type {ClosedTask, ClosedTaskRequest} from '@wisp/contracts';
+import type {BankTransactionReviewCounts, ClosedTask, ClosedTaskRequest} from '@wisp/contracts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SYNC_REST_MS = DAY_MS;
 const SUGGESTION_REST_MS = 30 * DAY_MS;
 
-type OpenTask =
+export type OpenTask =
   Exclude<ClosedTaskRequest, {kind: 'waiting'}> | {kind: 'waiting'; until: string; last: string};
 
-const subjectOf = (task: OpenTask | ClosedTask) => {
+const subjectOf = (task: OpenTask | ClosedTaskRequest) => {
   if ('bankConnectionId' in task) return task.bankConnectionId;
   return 'bankAccountId' in task ? task.bankAccountId : null;
 };
 
+export function waitingTask({
+  waitingUntil,
+  waitingLast,
+}: Pick<BankTransactionReviewCounts, 'waitingUntil' | 'waitingLast'>) {
+  return waitingUntil
+    ? {kind: 'waiting' as const, until: waitingUntil, last: waitingLast ?? waitingUntil}
+    : null;
+}
+
+export const isSameTask = (one: OpenTask | ClosedTaskRequest, other: ClosedTaskRequest) =>
+  one.kind === other.kind && subjectOf(one) === subjectOf(other);
+
 export function isTaskClosed(open: OpenTask, closedTasks: readonly ClosedTask[], now: number) {
-  const closed = closedTasks.find(
-    (task) => task.kind === open.kind && subjectOf(task) === subjectOf(open),
-  );
+  const closed = closedTasks.find((task) => isSameTask(open, task));
   return closed !== undefined && !showsAgain(open, closed, now);
 }
 
