@@ -12,7 +12,7 @@ import {countLabel} from '../../utils/lines';
 import {CategoryStep} from '../details/category-step';
 import {type BulkDraft, type BulkStep, similarToChange} from './bulk-draft';
 import {BulkReviewStep} from './review-step';
-import {BulkTagStep} from './tag-step';
+import {BulkTagStep, TaggedNote} from './tag-step';
 import {BulkTotalsStep} from './totals-step';
 
 const TITLES: Record<BulkStep, string> = {
@@ -135,22 +135,25 @@ export function BulkSheet({
       onBack={step === 'review' && !isLocked ? () => change({step: 'category'}) : undefined}
       footer={
         step !== 'category' && (
-          <CommitButton
-            action={phase === 'unreachable' ? 'check' : 'save'}
-            busy={busy}
-            busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
-            disabled={
-              !next ||
-              (selected === 0 && !isLocked) ||
-              (step === 'review' && preview.isPending && !isLocked)
-            }
-            failure={correctionFailure(phase)}
-            onClick={() => (phase === 'unreachable' ? save.check() : onSave(next!.edit))}
-          >
-            {phase === 'unreachable' && "Couldn't confirm · Check again"}
-            {phase === 'failed' && "Couldn't save · Try again"}
-            {!isRetry && (next?.label ?? 'Choose a tag')}
-          </CommitButton>
+          <>
+            {step === 'tags' && <TaggedNote draft={draft} />}
+            <CommitButton
+              action={phase === 'unreachable' ? 'check' : 'save'}
+              busy={busy}
+              busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
+              disabled={
+                !next ||
+                (selected === 0 && !isLocked) ||
+                (step === 'review' && preview.isPending && !isLocked)
+              }
+              failure={correctionFailure(phase)}
+              onClick={() => (phase === 'unreachable' ? save.check() : onSave(next!.edit))}
+            >
+              {phase === 'unreachable' && "Couldn't confirm · Check again"}
+              {phase === 'failed' && "Couldn't save · Try again"}
+              {!isRetry && (next?.label ?? 'Choose a tag')}
+            </CommitButton>
+          </>
         )
       }
     >

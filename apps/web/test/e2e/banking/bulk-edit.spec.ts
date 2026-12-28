@@ -171,7 +171,7 @@ for (const {device, use} of [
       await expect(menu.undo).toHaveCount(0);
     });
 
-    test('while offline the bar keeps its size and says in words that saving needs a connection, as do Undo in the menu and the unavailable actions', async ({
+    test('while offline the bar keeps its size and the focus and says in words that saving needs a connection, as do Undo in the menu and the unavailable actions', async ({
       page,
       context,
       bankData,
@@ -199,6 +199,16 @@ for (const {device, use} of [
         await expect(action).toHaveAccessibleDescription('Offline · Connect to save');
       }
       expect(layoutShifts(online, await parts())).toEqual([]);
+      for (const button of [bulk.tag, bulk.all]) {
+        await context.setOffline(false);
+        await expect(button).toBeEnabled();
+        await button.focus();
+        await context.setOffline(true);
+        await expect(button).toBeDisabled();
+        await page.keyboard.press('Enter');
+        await expect(button).toBeFocused();
+      }
+      await expect(bulk.sheet).toHaveCount(0);
       await bulk.cancel.click();
       await menu.open();
       await expect(menu.undo).toBeDisabled();

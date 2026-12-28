@@ -41,15 +41,16 @@ export function BarAction({
   ...props
 }: BarActionProps) {
   const reasonId = use(ReasonId);
+  const isOff = reasonId !== undefined;
   return (
     <button
       type='button'
-      disabled={disabled || reasonId !== undefined}
+      disabled={disabled}
       aria-describedby={reasonId}
       aria-busy={busy || undefined}
-      aria-disabled={busy || unavailable || undefined}
-      onClick={busy ? undefined : onClick}
-      className={cn(ACTION, 'flex-1 whitespace-nowrap', unavailable && UNAVAILABLE)}
+      aria-disabled={busy || unavailable || isOff || undefined}
+      onClick={busy || isOff ? undefined : onClick}
+      className={cn(ACTION, 'flex-1 whitespace-nowrap', (unavailable || isOff) && UNAVAILABLE)}
       {...props}
     >
       <span className='grid place-items-center *:col-start-1 *:row-start-1'>
@@ -131,24 +132,11 @@ export function SelectionBar({
   isFloating = true,
 }: SelectionBarProps) {
   const explained = !sent && reason !== undefined;
-  const instead = sent ?? reason;
+  const statusLine = sent ?? reason;
+  const line = statusLine ?? `${selected.toLocaleString()} selected`;
+  const toggleAll = isAll ? onNone : onAll;
   const reasonId = useId();
   const all = `All ${matching.toLocaleString()}`;
-  const allButton = (props: ComponentProps<'button'>) => (
-    <button
-      type='button'
-      className={cn(
-        BAR_BUTTON,
-        'px-bar-pad text-bar-more text-action tabular-nums underline-offset-3 [--color-row-hover:transparent] hover:underline wide:mx-1',
-        'disabled:text-ink-quiet disabled:no-underline',
-      )}
-      {...props}
-    >
-      <WidestLabel labels={[all, 'Clear']} className='justify-items-end wide:justify-items-center'>
-        {isAll ? 'Clear' : all}
-      </WidestLabel>
-    </button>
-  );
   return (
     <div
       ref={isFloating ? takeDockPlace : undefined}
@@ -176,7 +164,7 @@ export function SelectionBar({
             role='status'
             className='pointer-events-none col-start-1 row-start-1 justify-self-start text-bar-count tabular-nums wide:pr-2'
           >
-            {instead ?? `${selected.toLocaleString()} selected`}
+            {line}
           </span>
           {widestLine && (
             <span
@@ -187,30 +175,42 @@ export function SelectionBar({
             </span>
           )}
           <div
-            className={cn(
-              'col-start-1 row-start-1 flex items-center wide:gap-1',
-              instead && 'invisible',
-            )}
+            aria-hidden
+            className='invisible col-start-1 row-start-1 flex items-center text-bar-count whitespace-nowrap tabular-nums wide:gap-1'
           >
+            {Math.max(matching, selected).toLocaleString()} selected
+            <span className='px-bar-pad text-bar-more wide:mx-1'>
+              <WidestLabel labels={[all, 'Clear']}>{null}</WidestLabel>
+            </span>
+          </div>
+          <div className='col-start-1 row-start-1 flex h-touch w-0 min-w-full flex-wrap content-start justify-end overflow-y-clip'>
             <span
               aria-hidden
-              className='invisible mr-auto text-bar-count whitespace-nowrap tabular-nums'
+              className='invisible mr-auto h-touch text-bar-count whitespace-nowrap tabular-nums'
             >
-              {Math.max(matching, selected).toLocaleString()} selected
+              {line}
             </span>
-            {allButton({onClick: isAll ? onNone : onAll})}
-          </div>
-          {instead && (
-            <div className='col-start-1 row-start-1 flex h-touch w-0 min-w-full flex-wrap content-start justify-end overflow-y-clip'>
-              <span
-                aria-hidden
-                className='invisible mr-auto h-touch text-bar-count whitespace-nowrap'
+            <button
+              type='button'
+              aria-disabled={statusLine !== undefined || undefined}
+              tabIndex={statusLine === undefined ? undefined : -1}
+              onClick={statusLine === undefined ? toggleAll : undefined}
+              className={cn(
+                BAR_BUTTON,
+                'px-bar-pad text-bar-more text-action tabular-nums underline-offset-3 [--color-row-hover:transparent] wide:mx-1',
+                statusLine === undefined
+                  ? 'hover:underline'
+                  : cn('pointer-events-none', UNAVAILABLE),
+              )}
+            >
+              <WidestLabel
+                labels={[all, 'Clear']}
+                className='justify-items-end wide:justify-items-center'
               >
-                {instead}
-              </span>
-              {allButton({disabled: true})}
-            </div>
-          )}
+                {isAll ? 'Clear' : all}
+              </WidestLabel>
+            </button>
+          </div>
         </div>
       </div>
       <div className='grid border-rule max-wide:border-t max-wide:pt-1 wide:border-l wide:pl-2.5 wide:max-roomy:short:border-t wide:max-roomy:short:border-l-0 wide:max-roomy:short:pt-1 wide:max-roomy:short:pl-0'>

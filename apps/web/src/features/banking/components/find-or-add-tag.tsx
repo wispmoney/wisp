@@ -17,19 +17,12 @@ type FindOrAddTagProps = {
   onCreated: (tag: Tag) => void;
   isShown: () => boolean;
   onUnseenFailure: (name: string, text: string) => void;
-  noteOnChosen?: {text: string | undefined; room: string[]};
 } & (
   | {multiple: true; value: string[]; onValueChange: (ids: string[]) => void}
   | {multiple?: false; value: string | null; onValueChange: (id: string) => void}
 );
 
-export function FindOrAddTag({
-  onCreated,
-  isShown,
-  onUnseenFailure,
-  noteOnChosen,
-  ...choice
-}: FindOrAddTagProps) {
+export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: FindOrAddTagProps) {
   const {tags, options, answer} = useTagOptions();
   const {createTag, isPending} = useCreateTag();
   const online = useIsOnline();
@@ -37,13 +30,7 @@ export function FindOrAddTag({
   const typed = useRef('');
   const [failure, setFailure] = useState<{name: string; text: string} | null>(null);
   const name = query.trim();
-  const items = options
-    .filter(({label}) => label.toLowerCase().includes(name.toLowerCase()))
-    .map((item) => ({
-      ...item,
-      note: item.value === choice.value ? noteOnChosen?.text : undefined,
-      noteRoom: noteOnChosen?.room,
-    }));
+  const items = options.filter(({label}) => label.toLowerCase().includes(name.toLowerCase()));
   const exists = tags?.some((tag) => tag.name.toLowerCase() === name.toLowerCase());
   const create = async () => {
     setFailure(null);
