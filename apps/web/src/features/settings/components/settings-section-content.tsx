@@ -9,6 +9,7 @@ import {ConnectedAppsSettings} from './access-tokens/connected-apps-settings';
 import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';
 import {DataExportSettings} from './data-export/data-export-settings';
+import {HideAmountsSetting} from './hide-amounts-setting';
 import {ProfileSettings} from './profile-settings';
 import {SessionList} from './session/session-list';
 import {SignInSettings} from './sign-in-settings';
@@ -48,6 +49,7 @@ function AppearanceSettings() {
   return (
     <div className='flex flex-col gap-4 font-text'>
       <ThemeSwitcher />
+      <HideAmountsSetting />
       <VibrationSetting />
       <InstallSetting />
     </div>

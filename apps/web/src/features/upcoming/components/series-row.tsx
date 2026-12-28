@@ -4,6 +4,7 @@ import type {ReactNode} from 'react';
 
 import {Row, type RowDetail} from '@/components/core/row';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 
 import type {Hint} from '../utils/price-hint';
@@ -61,7 +62,7 @@ export function SeriesRow({
             )}
           </span>
         }
-        title={<span className={cn(isQuiet && 'text-ink-quiet')}>{series.name}</span>}
+        title={<span className={cn(isQuiet && 'text-ink-quiet')}>{withoutIbans(series.name)}</span>}
         {...detail}
         incoming={!isQuiet && series.direction === 'INCOME'}
         value={<span className={cn(isQuiet && 'text-ink-quiet')}>{amount}</span>}
