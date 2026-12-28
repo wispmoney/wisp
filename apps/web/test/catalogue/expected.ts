@@ -1879,20 +1879,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'search-folded-off', part: '[data-folded]', both: {opacity: '0.5'}},
     {sample: 'search-off', part: '[role=option]', both: {opacity: '0.5'}},
     {sample: 'search-offline', part: '[role=option]', both: {opacity: '0.5'}},
-    ...['true', 'false'].map((chosen) => ({
-      sample: 'search-note-room',
-      part: `[role=option][aria-selected=${chosen}]`,
-      both: {height: 51},
-      wide: {height: 44},
-    })),
-    ...[
-      ['true', 'visible'],
-      ['false', 'hidden'],
-    ].map(([chosen, visibility]) => ({
-      sample: 'search-note-room',
-      part: `[role=option][aria-selected=${chosen}] > svg`,
-      both: {width: 19, visibility},
-    })),
     {sample: 'search-saving', part: '[data-saving]', ...paint('color', INK_QUIET)},
     {sample: 'search-failed', part: '.text-negative', ...paint('color', COLOURS.negative)},
     {

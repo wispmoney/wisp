@@ -31,7 +31,6 @@ export type SearchItem = {
   group?: string;
   onlyFound?: boolean;
   note?: string;
-  noteRoom?: string[];
 };
 
 type Folded = {
@@ -168,7 +167,6 @@ export function SearchList(props: SearchListProps) {
           checked={checked}
           cut={leadsOn}
           note={item.note}
-          noteRoom={item.noteRoom}
           failure={
             saves && {text: isSaved ? saves.failure.text : undefined, room: saves.failure.room}
           }
@@ -180,7 +178,7 @@ export function SearchList(props: SearchListProps) {
         )}
         {saves && <ChoiceEnd checked={checked} saving={saves.saving && isSaved} />}
         {multiple && <Tick checked={checked} />}
-        {!saves && !multiple && (checked || item.noteRoom) && <ChosenCheck shown={checked} />}
+        {!saves && !multiple && checked && <ChosenCheck />}
       </Combobox.Item>
     );
   };
