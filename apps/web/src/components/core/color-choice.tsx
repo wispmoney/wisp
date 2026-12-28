@@ -52,10 +52,9 @@ export function ColorChoice<Value extends string>({
               data-swatch
               className='grid size-swatch place-items-center rounded-full bg-(--tone) text-paper ring-offset-2 ring-offset-paper group-hover/color:ring-1 group-hover/color:ring-ink-quiet group-data-checked/color:ring-2 group-data-checked/color:ring-action forced-colors:forced-color-adjust-none'
             >
-              <Check
-                aria-hidden
-                className='size-check-glyph icon-stroke not-group-data-checked/color:hidden'
-              />
+              {option.value === value && (
+                <Check aria-hidden className='size-check-glyph icon-stroke' />
+              )}
             </span>
           </Radio.Root>
         ))}
