@@ -109,8 +109,6 @@ export function Dialog({
     if (next || !locked) onOpenChange(next);
   };
   const shownFailure = eitherFailure(failure, other?.failure);
-  const line = (words: ReactNode) =>
-    shownFailure ? <FailingLine failure={shownFailure}>{words}</FailingLine> : words;
   const form = useRef<HTMLFormElement>(null);
   const returnFocus = () => {
     if (hasFocusMovedOn(form.current)) return false;
@@ -156,12 +154,17 @@ export function Dialog({
                 {title}
               </BaseDialog.Title>
               <div id={descriptionId} className='text-copy text-balance text-ink-soft'>
-                {note === undefined ? line(detail) : detail}
+                {detail}
               </div>
               {children && <div className='pt-2'>{children}</div>}
               {note !== undefined && (
                 <div id={noteId} className='pt-2 text-copy text-balance text-ink-soft'>
-                  {line(note)}
+                  {note}
+                </div>
+              )}
+              {shownFailure && (
+                <div className='pt-2 text-copy text-balance'>
+                  <FailingLine failure={shownFailure}>{null}</FailingLine>
                 </div>
               )}
               <div className='mt-4 flex flex-wrap gap-2.5 *:min-w-fit *:flex-1'>

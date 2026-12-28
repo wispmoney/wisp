@@ -103,8 +103,7 @@ export function RemoveAccountDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Delete ${name}?`}
-      detail='This deletes:'
-      note="Imports shared with another account stay for that account. This can't be undone."
+      detail="This can't be undone. Imports shared with another account stay for that account. This deletes:"
       confirm='Delete account'
       negative
       busy={isDeleting}

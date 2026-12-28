@@ -27,6 +27,7 @@ import {
   boxOf,
   expectOnPaper,
   expectTheme,
+  layoutShifts,
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
@@ -733,7 +734,9 @@ test('the question before deleting an imported account names what goes, and hide
   const {accounts, dialog} = await importedCard(page);
   await expect(dialog.getByRole('term')).toHaveText(['The account', 'Transactions', 'Imports']);
   await expect(dialog.getByRole('definition')).toHaveText(['Example Card', '3', '1']);
-  await expect(dialog).toContainText("This can't be undone.");
+  const effect = await boxOf(dialog.getByText("This can't be undone."));
+  const facts = await boxOf(dialog.getByRole('term').first());
+  expect(effect.y + effect.height).toBeLessThanOrEqual(facts.y);
   await dialog.getByRole('button', {name: 'Hide it instead'}).click();
   await expect(dialog).toHaveCount(0);
   await expect(accounts.hideSwitch).toBeChecked();
@@ -761,8 +764,14 @@ test('deletes an imported account once DELETE is typed, which a failure keeps an
   await typedDelete.press('Enter');
   await typedDelete.fill(' DELETE ');
   expect(removals).toEqual([]);
+  await animationsSettled(dialog);
+  const before = await boxOf(confirm);
   await confirm.click();
-  await expect(dialog.getByRole('alert')).toContainText("Couldn't delete Example Card");
+  const failure = dialog.getByRole('alert');
+  await expect(failure).toContainText("Couldn't delete Example Card");
+  const line = await boxOf(failure);
+  expect(line.y + line.height).toBeLessThanOrEqual(before.y);
+  expect(layoutShifts(before, await boxOf(confirm))).toEqual([]);
   await expect(typedDelete).toHaveValue(' DELETE ');
   await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${cardId}$`));
   await dialog.getByRole('button', {name: 'Cancel'}).click();
