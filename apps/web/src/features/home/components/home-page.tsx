@@ -56,7 +56,6 @@ export function HomePage() {
   const isArrivingFirst = banks?.some(isArriving) && banks.every(isArriving);
   const isNothing = start.state.is === 'nothing';
   const isTitleInRow = isNothing && !wide;
-  const canAdd = !isNothing && start.state.is !== 'unread';
   useForgetSectionLayout();
   return (
     <PageFrame
@@ -73,7 +72,7 @@ export function HomePage() {
               now={now}
             />
           )}
-          <span className='ml-auto'>{canAdd && <AddDataButton />}</span>
+          <AddDataButton className='ml-auto' />
           <ProfileButton
             data-opener-part='title'
             data-report-opener={profile['data-report-opener']}

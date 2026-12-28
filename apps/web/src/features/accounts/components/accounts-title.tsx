@@ -39,12 +39,10 @@ export function AccountsTitle({
   attention,
   total,
   showTotal,
-  canAdd,
 }: {
   attention: number;
   total: Money | null;
   showTotal: boolean;
-  canAdd: boolean;
 }) {
   const wide = useWide();
   return (
@@ -80,7 +78,7 @@ export function AccountsTitle({
             className='pointer-events-none font-text text-amount whitespace-nowrap text-ink tabular-nums opacity-0 transition-opacity duration-change after:content-[attr(data-total)] data-shown:opacity-100 short:hidden'
           />
         )}
-        {canAdd && <AddDataButton />}
+        <AddDataButton />
       </div>
     </>
   );

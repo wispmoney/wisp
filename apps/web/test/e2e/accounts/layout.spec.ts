@@ -26,6 +26,7 @@ import {
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
+import {readSavedData} from '../../utils/saved-data';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -621,23 +622,33 @@ for (const {width, text, isCounted} of [
     const {attention, total, loading} = accountsPage(page);
     const places = async () => ({
       title: await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1})),
-      add: await boxOf(page.getByRole('button', {name: 'Add data'})),
       top: (await boxOf(total)).y,
     });
+    const add = page.getByRole('button', {name: 'Add data'});
     const banks = await holdRequests(page, `${API_URL}/bank-connections`);
     await page.goto('/accounts');
     await expect(loading).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    await expect(add).toHaveCount(0);
     const before = await places();
     banks();
     await expect(attention).toHaveAccessibleName('2 banks need attention');
+    const added = await boxOf(add);
     expect(await places()).toEqual(before);
     const count = await boxOf(attention.getByText('2', {exact: true}));
     expect(count.width > 1).toBe(isCounted);
     const sign = await boxOf(attention.locator('svg'));
     expect(sign.x - (before.title.x + before.title.width)).toBeGreaterThanOrEqual(7.5);
-    expect(sign.x + sign.width).toBeLessThanOrEqual(before.add.x);
+    expect(sign.x + sign.width).toBeLessThanOrEqual(added.x);
     await expectNoHorizontalOverflow(page);
+    await expect
+      .poll(async () => JSON.stringify(await readSavedData(page)))
+      .toContain('Example Second Bank');
+    const again = await holdRequests(page, `${API_URL}/bank-connections`);
+    await page.reload();
+    await expect(add).toBeVisible();
+    expect(await boxOf(add)).toEqual(added);
+    again();
   });
 
 for (const {width, text} of [

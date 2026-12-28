@@ -212,7 +212,6 @@ function Accounts({search}: AccountsPageProps) {
       attention={attentionCount(connections, now, bankSync)}
       total={total}
       showTotal={pastTotal}
-      canAdd={!waits && !isAlone}
     />
   );
   const list = () => {

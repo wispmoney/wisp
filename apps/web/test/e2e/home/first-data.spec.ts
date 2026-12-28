@@ -1,4 +1,5 @@
-import {addDataPage, expect, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, test} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {atLargeText, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
@@ -20,12 +21,17 @@ for (const width of [320, 390, 1000, 1440])
     const main = page.getByRole('main');
     const tops: Record<string, number> = {};
     for (const [path, name, title] of PAGES) {
+      const release = await holdRequests(page, `${API_URL}/bank-connections`);
       await page.goto(path);
+      await expect(main).toBeVisible();
+      await expect(page.getByRole('button', {name: 'Add data'})).toHaveCount(0);
+      release();
       await expect(main.getByRole('heading', {level: 1, name, exact: true})).toBeVisible();
       const message = main.getByRole('region', {name: title});
       await expect(message.getByRole('button', {name: 'Add a statement'})).toBeVisible();
       await expect(message.getByRole('button', {name: 'Connect a bank'})).toBeVisible();
       await expect(main.getByRole('heading')).toHaveCount(2);
+      await expect(page.getByRole('button', {name: 'Add data'})).toHaveCount(0);
       await expect(main.getByRole('tab').or(main.getByRole('searchbox'))).toHaveCount(0);
       await expect(main.locator('[data-bone-row], [data-outline]')).toHaveCount(0);
       await expect(page.getByRole('complementary')).toHaveCount(0);
