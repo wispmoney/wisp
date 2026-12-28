@@ -7,3 +7,9 @@ Rules for sign-up, confirming the address and the checks that take an address (`
 - Sign-up pauses for the rest of the day (Amsterdam time) once the day's sign-ups reach the operator's daily limit, and the operator is emailed when it does (`src/app/modules/auth/sign-up/sign-up-limits.service.ts`). A limit of 0 closes sign-up until it is raised.
 - Sign-up from one client address and code resends to one address are request limits (`docs/request-limits.md`).
 - `src/app/modules/auth/sign-up/disposable-email-domains.json` comes from GitHub's CC0 disposable-email-domains list; `npm run disposable-domains:refresh` updates it.
+
+## First setup and the reminder to add data
+
+- An account's first setup is open while `setupDoneAt` is null. Skipping it sets the time, and so does the first data: an import and a newly connected bank call `endSetupWithData` (`src/app/modules/account/first-setup.ts`) in their own transaction. The migration that added the column ended it for every account of that day.
+- `statementBankId` is the bank picked for a file that isn't imported yet, kept with the account so that another device goes on from there. Every import and every newly connected bank clears it.
+- The reminder (`src/app/modules/add-data-reminder/`) goes out only when the owner asks for it, once, `ADD_DATA_REMINDER_DAYS` later. `addDataReminderAt` holds the moment and stays after sending, so a second one can't be asked for. The delayed job sends only if that exact moment is still stored and the owner has no data by then; taking the reminder back clears the moment and leaves the job to do nothing.

@@ -92,7 +92,12 @@ export class AccountService {
 
 	async updateSettings(
 		id: Account['id'],
-		updates: Partial<Pick<Account, 'name' | 'timeZone' | 'aiCategorizationEnabled' | 'monthStartDay'>>,
+		updates: Partial<
+			Pick<
+				Account,
+				'name' | 'timeZone' | 'aiCategorizationEnabled' | 'monthStartDay' | 'setupDoneAt' | 'statementBankId'
+			>
+		>,
 	): Promise<{account: Account; turnedOnAiCategorization: boolean}> {
 		return this.withLockedAccount(id, async (account, repository) => {
 			await repository.update({id}, updates);
