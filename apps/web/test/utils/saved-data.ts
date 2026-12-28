@@ -19,6 +19,9 @@ export const readSavedData = (page: Page) =>
 export const offlineStatus = (page: Page) =>
   page.getByRole('status', {includeHidden: true}).filter({hasText: /^Offline/, visible: true});
 
+export const outdatedStatus = (page: Page) =>
+  page.getByRole('status').filter({hasText: /^Couldn't update/, visible: true});
+
 export const unreachableHeading = (page: Page) =>
   page.getByRole('heading', {name: "Can't reach Wisp"});
 

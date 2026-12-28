@@ -554,7 +554,7 @@ test.describe('choosing the main currency', () => {
     await accounts.removeBank('Example Second Bank').click();
     const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
     await chooseDeleteEverything(dialog);
-    await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Delete everything', exact: true}).click();
 
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(accounts.account('Example GBP account')).toHaveCount(0);

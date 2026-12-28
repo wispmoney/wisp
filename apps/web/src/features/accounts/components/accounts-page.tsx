@@ -2,11 +2,9 @@ import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useRouter} from '@tanstack/react-router';
 import {useEffect, useMemo, useRef, useState} from 'react';
 
-import {PageFrame} from '@/components/core/page-columns';
-import {PageTitle} from '@/components/core/page-title';
-import {DetailsRail} from '@/components/shared/details-rail';
-import {AppBodyLayout} from '@/components/shared/layout/app-body';
-import {LoadingBar} from '@/components/shared/loading-bar';
+import {FailedLoad} from '@/components/core/failed-load';
+import {PageColumns, PageFrame, UnderTitleRow} from '@/components/core/page-columns';
+import {useWide} from '@/components/core/use-wide';
 import {LoneMessage} from '@/components/shared/lone-message';
 import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
@@ -39,28 +37,33 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
+import {useEscape} from '@/hooks/use-escape';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
-import {useHasRail} from '@/hooks/use-has-rail';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
-import {entryKey, keepInPlace, keepRowInView} from '@/utils/page-scroller';
-import {savedDataStatus} from '@/utils/query-status';
+import {withoutOpener} from '@/hooks/use-shown-entry';
+import {entryKey} from '@/utils/page-scroller';
 
 import {joinCandidatesQueryOptions, useJoinCandidates} from '../api/use-join-candidates';
+import {useOpenedAccount} from '../hooks/use-opened-account';
 import {ownerBanks} from '../utils/account-labels';
 import type {BalanceRange} from '../utils/balance-range';
 import {JoinDialog} from './account-join-dialog';
 import {AccountPanel, type AccountPanelProps} from './account-panel';
-import {AccountsBones, AccountsHeader, AccountsList} from './accounts-list';
-
-const accountRowOf = (id: string) =>
-  document.querySelector<HTMLElement>(`[data-testid="account-row-${CSS.escape(id)}"]`);
+import {AccountsBones, AccountsList} from './accounts-list';
+import {AccountsTitle} from './accounts-title';
 
 type AccountsPageProps = {
-  search: {result?: ConnectResult; accountId?: string; range?: BalanceRange; day?: string};
+  search: {
+    result?: ConnectResult;
+    accountId?: string;
+    range?: Exclude<BalanceRange, '1y'>;
+    day?: string;
+  };
 };
 
 export function AccountsPage(props: AccountsPageProps) {
@@ -71,12 +74,16 @@ export function AccountsPage(props: AccountsPageProps) {
   );
 }
 
-function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPageProps) {
+function Accounts({search}: AccountsPageProps) {
+  const {result, accountId, day} = search;
+  const range: BalanceRange = search.range ?? '1y';
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
   const queryClient = useQueryClient();
   const {bankConnections, ...query} = useGetAllBankConnections();
-  const {isPending, isError} = savedDataStatus({...query, data: bankConnections});
+  const failure = useHeldFailure({...query, data: bankConnections});
+  const isError = failure !== undefined;
+  const isPending = !bankConnections && !isError;
   const imports = useBankImports();
   const importOn = imports.state === 'on';
   const addData = useAddData();
@@ -84,7 +91,7 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
   const today = useLocalDate();
   const {data: coverage, isLoading: isCoverageLoading} = useQuery(dataCoverageQueryOptions(today));
   const awaitsCoverage = useIsInTime(isCoverageLoading ? today : null) && isCoverageLoading;
-  const hasRail = useHasRail();
+  const wide = useWide();
   const {connectReturned, bankSync} = addData;
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
   const pairs = useJoinCandidates(bankSync);
@@ -156,11 +163,13 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
   const isOutline = isFirstFetch && !isAlone;
   const isAsking = Boolean(currency.settings && asksForCurrency(currency.settings));
   usePageContent(isRead && !waits && !isAlone && !isOutline && !recalculating);
-  const failure = isFailureNamed && <FirstFetchFailedMessage connections={failed} isInAccounts />;
+  const bankFailure = isFailureNamed && (
+    <FirstFetchFailedMessage page='accounts' connections={failed} />
+  );
   const message = () => {
     if (waits) return undefined;
     if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
-    if (isBlank) return isFailureNamed ? failure : <AddFirstData page='accounts' />;
+    if (isBlank) return isFailureNamed ? bankFailure : <AddFirstData page='accounts' />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
     if (isAsking) return <ReportingCurrencySetup />;
     return currencyNote && <CurrencyNote {...currencyNote} />;
@@ -168,27 +177,19 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
   const panelOpen = !!accountId && !isPending && !isError;
   const [totalFigure, pastTotal] = useScrolledAbove(48);
-  const closeAccount = () => {
-    const {search} = router.state.location;
-    if (!accountId || search.accountId !== accountId) return;
-    keepRowInView('main [data-testid^="account-row-"]', accountRowOf(accountId));
-    void navigate({
-      search: (prev) => ({...prev, accountId: undefined}),
-      replace: true,
-      resetScroll: false,
-    }).then(() => {
-      accountRowOf(accountId)?.focus({preventScroll: true});
-    });
-  };
+  const {openAccount, closeAccount, returnFocus} = useOpenedAccount(search);
+  useEscape(() => wide && panelOpen && closeAccount());
   const [sheetRef, closeTopmost] = useEscapeToTopmost(closeAccount);
   const coveredThrough = (id: string) => coveredThroughOf(coverage, id);
   const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
     void navigate({
       search: (prev) => ({...prev, range: next === '1y' ? undefined : next, day: undefined}),
+      state: withoutOpener,
       replace: true,
       resetScroll: false,
     });
+
   const line = {range, onRange, pickedDay};
 
   const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
@@ -206,75 +207,80 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
     onClose: closeAccount,
   };
 
-  if (isAlone)
+  const title = (
+    <AccountsTitle
+      attention={attentionCount(connections, now, bankSync)}
+      total={total}
+      showTotal={pastTotal}
+      canAdd={!isAlone}
+    />
+  );
+  const list = () => {
+    if (failure) return <FailedLoad size='page' title="Couldn't load accounts" failure={failure} />;
+    if (isOutline)
+      return (
+        <Outline>
+          <AccountsBones {...line} />
+        </Outline>
+      );
     return (
-      <PageFrame className='mb-6'>
-        <PageTitle>Accounts</PageTitle>
-        <LoneMessage>{message()}</LoneMessage>
-      </PageFrame>
+      <AccountsList
+        isAsking={isAsking}
+        recalculating={recalculating}
+        bankFailure={bankFailure}
+        connections={connections}
+        isPending={waits}
+        awaitsCoverage={awaitsCoverage}
+        coveredThrough={coveredThrough}
+        bankSync={bankSync}
+        now={now}
+        openId={panelOpen ? accountId : undefined}
+        onOpen={openAccount}
+        onImport={importOn ? addData.openImport : undefined}
+        candidates={bankSync ? candidates : []}
+        onReview={setJoinFor}
+        line={line}
+        totalRef={totalFigure}
+      />
     );
+  };
 
   return (
     <>
-      <LoadingBar isPending={isPending} />
-      <AppBodyLayout>
-        <div data-testid='accounts-page'>
-          <AccountsHeader
-            attention={attentionCount(connections, now, bankSync)}
-            total={total}
-            showTotal={pastTotal}
-          />
-          <div className='mt-4 grid grid-cols-1'>
-            <MessagePlace className='pb-8'>{message()}</MessagePlace>
-            {isOutline ? (
-              <Outline>
-                <AccountsBones {...line} />
-              </Outline>
-            ) : (
-              <AccountsList
-                waitsForMessage={!currency.isCurrencyKnown}
-                isAsking={isAsking}
-                recalculating={recalculating}
-                failure={failure}
-                connections={connections}
-                isPending={waits}
-                awaitsCoverage={awaitsCoverage}
-                isError={isError}
-                error={query.error}
-                onRetry={() => query.refetch()}
-                coveredThrough={coveredThrough}
-                bankSync={bankSync}
-                now={now}
-                openId={panelOpen ? accountId : undefined}
-                onOpen={(id) => {
-                  const row = accountRowOf(id);
-                  if (row) keepInPlace(row);
-                  void navigate({
-                    search: (prev) => ({...prev, accountId: id}),
-                    replace: true,
-                    resetScroll: false,
-                  });
-                }}
-                onImport={importOn ? addData.openImport : undefined}
-                candidates={bankSync ? candidates : []}
-                onReview={setJoinFor}
-                line={line}
-                totalRef={totalFigure}
-              />
-            )}
-          </div>
-        </div>
-      </AppBodyLayout>
-      {panelOpen && hasRail && (
-        <DetailsRail label='Account details' onClose={closeAccount}>
-          <AccountPanel {...panelProps} pinClose />
-        </DetailsRail>
-      )}
-      {!hasRail && (
+      <PageFrame className='mb-6' phoneRow={!wide && title}>
+        <PageColumns
+          main={
+            <UnderTitleRow title={title}>
+              {isAlone ? (
+                <LoneMessage>{message()}</LoneMessage>
+              ) : (
+                <>
+                  <MessagePlace className='pt-2 pb-6'>{message()}</MessagePlace>
+                  {list()}
+                </>
+              )}
+            </UnderTitleRow>
+          }
+          side={
+            wide &&
+            panelOpen && (
+              <div className='flex max-h-side-height min-h-0 flex-col'>
+                <AccountPanel {...panelProps} pinClose />
+              </div>
+            )
+          }
+          sideLabel='Account details'
+        />
+      </PageFrame>
+      {!wide && (
         <Drawer open={panelOpen} onOpenChange={(open) => !open && closeAccount()}>
           <DrawerContent
             ref={sheetRef}
             onEscapeKeyDown={closeTopmost}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              returnFocus();
+            }}
             data-testid='account-sheet'
             className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
           >

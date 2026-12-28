@@ -327,7 +327,7 @@ for (const [name, viewport, standsAt] of [
       const opener = sample(page, 'confirm-open');
       await opener.focus();
       await page.keyboard.press('Enter');
-      const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+      const dialog = page.getByRole('alertdialog', {name: 'Delete Everyday account?'});
       await animationsSettled(dialog);
       const box = await boxOf(dialog);
       expect(standsAt(box)).toBeCloseTo(standsAt({y: 0, height: viewport.height}), 0);
@@ -342,24 +342,24 @@ for (const [name, viewport, standsAt] of [
 
       await password.press('Enter');
       const confirm = dialog.locator('button[type=submit]');
-      await expect(confirm).toHaveAccessibleName('Removing…');
+      await expect(confirm).toHaveAccessibleName('Deleting…');
       await password.press('Enter');
       const other = await boxOf(dialog.getByRole('radio', {name: 'Keep accounts and history'}));
       await page.mouse.click(other.x + 40, other.y + other.height / 2);
       await expect(choice).toBeChecked();
       await expect(confirm).toHaveAccessibleName('Try again');
-      expect(await alerts(page)).toEqual(["Couldn't remove Everyday account. Try again."]);
+      expect(await alerts(page)).toEqual(["Couldn't delete Everyday account. Try again."]);
       await expect(password).toHaveValue('example-password');
       expect(layoutShifts(before, await places(dialog))).toEqual([]);
       await expect(sample(page, 'confirm-sent')).toHaveText('Sent 1 times');
 
       await tabTo(confirm);
       await page.keyboard.press('Enter');
-      await expect(confirm).toHaveAccessibleName('Removing…');
+      await expect(confirm).toHaveAccessibleName('Deleting…');
       await expect(confirm).toBeFocused();
       await expect(dialog).toHaveCount(0);
       await expect(opener).toBeFocused();
-      await expect(page.getByText('Everyday account removed')).toBeVisible();
+      await expect(page.getByText('Everyday account deleted')).toBeVisible();
       await expect(sample(page, 'confirm-sent')).toHaveText('Sent 2 times');
 
       await opener.click();
@@ -371,7 +371,7 @@ for (const [name, viewport, standsAt] of [
     }) => {
       await openCatalogue(page);
       await sample(page, 'confirm-open').click();
-      const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+      const dialog = page.getByRole('alertdialog', {name: 'Delete Everyday account?'});
       await animationsSettled(dialog);
       const password = dialog.getByLabel('Password', {exact: true});
       const before = await places(dialog);
@@ -400,7 +400,7 @@ for (const [name, viewport, standsAt] of [
         await openCatalogue(page);
         const opener = sample(page, 'confirm-open');
         await opener.click();
-        const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+        const dialog = page.getByRole('alertdialog', {name: 'Delete Everyday account?'});
         await animationsSettled(dialog);
         await leave(page);
         await expect(dialog).toHaveCount(0);
@@ -409,12 +409,12 @@ for (const [name, viewport, standsAt] of [
 
         await opener.click();
         await animationsSettled(dialog);
-        await dialog.getByRole('button', {name: 'Remove account'}).click();
+        await dialog.getByRole('button', {name: 'Delete account'}).click();
         await leave(page);
         await expect(dialog).toHaveCount(0);
-        await expect(toasts(page)).toHaveText("Couldn't remove Everyday account. Try again.");
+        await expect(toasts(page)).toHaveText("Couldn't delete Everyday account. Try again.");
         await opener.click();
-        await expect(dialog.getByRole('button', {name: 'Remove account'})).toBeVisible();
+        await expect(dialog.getByRole('button', {name: 'Delete account'})).toBeVisible();
         await expect(dialog.getByRole('alert')).toHaveText('');
       });
 
@@ -705,7 +705,7 @@ test('a confirmation stays above the on-screen keyboard, its field and buttons i
   await page.setViewportSize({width: 390, height: 844});
   await openCatalogue(page);
   await sample(page, 'confirm-open').click();
-  const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+  const dialog = page.getByRole('alertdialog', {name: 'Delete Everyday account?'});
   await animationsSettled(dialog);
   const password = dialog.getByLabel('Password', {exact: true});
   await password.focus();

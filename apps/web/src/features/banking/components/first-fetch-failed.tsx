@@ -12,7 +12,13 @@ import {firstFetchAdvice, firstFetchFailure} from '../utils/first-fetch';
 
 type FailedProps = {connections: readonly BankConnection[]};
 
-const openAccounts = <TextLink to='/accounts'>Open Accounts</TextLink>;
+function OpenAccounts({isFromHome}: {isFromHome?: boolean}) {
+  return (
+    <TextLink to='/accounts' state={{isFromHome}}>
+      Open Accounts
+    </TextLink>
+  );
+}
 
 const NO_BANK_SYNC = "Bank sync isn't available yet.";
 
@@ -31,18 +37,19 @@ export function FirstFetchFailed({connections}: FailedProps) {
       icon={<CircleAlert />}
       title={firstFetchFailure(connections)}
       detail={useAdvice(connections, 'in Accounts')}
-      action={openAccounts}
+      action={<OpenAccounts />}
     />
   );
 }
 
 export function FirstFetchFailedMessage({
   connections,
-  isInAccounts = false,
-}: FailedProps & {isInAccounts?: boolean}) {
+  page,
+}: FailedProps & {page: 'home' | 'trends' | 'accounts'}) {
   const title = firstFetchFailure(connections);
   usePageQuestion(title);
   const {waitingHeading} = use(PageStatus)!;
+  const isInAccounts = page === 'accounts';
   const advice = useAdvice(connections, isInAccounts ? 'below' : 'in Accounts');
   return (
     <OpenMessage
@@ -51,7 +58,7 @@ export function FirstFetchFailedMessage({
       title={title}
       titleRef={waitingHeading}
       detail={advice}
-      action={!isInAccounts && openAccounts}
+      action={!isInAccounts && <OpenAccounts isFromHome={page === 'home'} />}
     />
   );
 }
