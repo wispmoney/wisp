@@ -118,6 +118,13 @@ export function TransactionRow({
     if (picking?.active) picking.toggle(transaction.id, {range: event.shiftKey});
     else onOpen?.(transaction.id, event.currentTarget);
   };
+  const pickByMark = (event: MouseEvent<HTMLElement>) => {
+    if (longPress.endsLongPress()) return;
+    picking?.toggle(transaction.id, {
+      range: event.shiftKey,
+      from: rowAround(event.currentTarget),
+    });
+  };
   const pickWithKeys = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (!picking || !event.shiftKey || event.key !== ' ') return;
     event.preventDefault();
@@ -166,22 +173,25 @@ export function TransactionRow({
             aria-label={`Select ${title}`}
             aria-disabled={picking.isLocked || undefined}
             tabIndex={picking.active ? -1 : undefined}
-            onClick={(event) => {
-              if (longPress.endsLongPress()) return;
-              const from = rowAround(event.currentTarget);
-              picking.toggle(transaction.id, {range: event.shiftKey, from});
-            }}
+            onClick={pickByMark}
             className={cn(
               QUICK_PICK,
               isPicked ? 'text-paper [&_svg]:fill-action' : 'text-ink-quiet',
               picking.active && (isPicked ? '[&_svg]:p-picked-inset' : '[&_svg]:p-unpicked-inset'),
               picking.active ? '[&_svg]:size-full' : '[&_svg]:size-glyph',
               !picking.active &&
-                'opacity-0 focus-visible:opacity-100 pointer-fine:group-hover/item:opacity-100',
+                'opacity-0 focus-visible:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/item:opacity-100',
             )}
           >
             {isPicked ? <CircleCheck aria-hidden /> : <Circle aria-hidden />}
           </button>
+          {!picking.active && (
+            <span
+              aria-hidden
+              onClick={pickByMark}
+              className='pointer-events-auto hit-area size-full pointer-fine:hidden'
+            />
+          )}
         </span>
       )}
     </li>

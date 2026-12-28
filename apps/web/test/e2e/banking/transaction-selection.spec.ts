@@ -375,7 +375,7 @@ test.describe('on a phone', () => {
     {list: 'by day', path: '/transactions'},
     {list: 'by amount, with dates', path: BY_AMOUNT},
   ])
-    test(`in the list ${list}, a tap on a row’s logo picks it, dropping the last one or Back ends selecting in place, and the next Back leaves the page`, async ({
+    test(`in the list ${list}, a tap on a row’s logo picks it, dropping the last one or Back ends selecting in place, Forward starts nothing, and the next Back leaves the page`, async ({
       page,
       bankData,
     }) => {
@@ -393,6 +393,7 @@ test.describe('on a phone', () => {
         await page.touchscreen.tap(x + width / 2, y + height / 2 + 21);
       };
       const place = await boxOf(row(6).root);
+      await expect(row(6).select).toHaveCount(0);
       const expectEndedInPlace = async () => {
         await expect(bulk.bar).toHaveCount(0);
         await expect(selectingEnded(page)).toBeAttached();
@@ -421,6 +422,8 @@ test.describe('on a phone', () => {
       await expect(bulk.count).toHaveText('1 selected');
       await bulk.cancel.tap();
       await expectEndedInPlace();
+      await page.goForward();
+      await expectEndedInPlace();
 
       const {x, width, y, height} = await boxOf(row(6).tile);
       await page.touchscreen.tap(x + width + 11, y + height / 2);
@@ -431,6 +434,22 @@ test.describe('on a phone', () => {
       await page.goBack();
       await expect(page).toHaveURL(/\/accounts$/);
     });
+
+  test('a reload while selecting ends it, and the next Back leaves the page', async ({
+    page,
+    bankData,
+  }) => {
+    const {bulk, row} = await openHistory(page, bankData);
+    await page.goto('/accounts');
+    await page.goto('/transactions');
+    await row(2).tile.tap();
+    await expect(bulk.count).toHaveText('1 selected');
+    await page.reload();
+    await expect(row(2).tile).toBeVisible();
+    await expect(bulk.bar).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
 
   test('a finger that scrolls, moves away or is joined by another picks nothing', async ({
     page,
