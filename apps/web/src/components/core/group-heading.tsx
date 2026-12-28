@@ -27,7 +27,7 @@ export function GroupHeading({title, icon, tone = 'ink', value, action}: GroupHe
         {icon ? <span className='min-w-0'>{title}</span> : title}
       </h2>
       {(value || action) && (
-        <span className='flex items-center gap-x-3'>
+        <span className='ml-auto flex items-center gap-x-3'>
           {value && (
             <span className='text-group-value whitespace-nowrap text-ink-quiet tabular-nums'>
               {value}

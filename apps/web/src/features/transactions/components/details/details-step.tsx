@@ -1,17 +1,16 @@
+import {useQuery} from '@tanstack/react-query';
 import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts';
 import {CircleSlash2, Clock, EyeOff, FileQuestion} from 'lucide-react';
-import {type ReactNode, useEffect, useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {InlineAction} from '@/components/core/button';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
-import {Fold, FoldBones} from '@/components/core/fold';
-import {HoldRoom} from '@/components/core/hold-room';
-import {IDENTITY_MARK, Identity, IdentityBones, MarkRoom} from '@/components/core/identity';
-import {WordBone} from '@/components/core/line-bone';
+import {Fold} from '@/components/core/fold';
+import {IDENTITY_MARK, Identity, MarkRoom} from '@/components/core/identity';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
-import {Row, RowLine, RowLink, RuledRowBones} from '@/components/core/row';
+import {Row, RowLink} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
@@ -21,6 +20,7 @@ import {NoteSign} from '@/features/banking/components/row-signs';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {
+  formatBankTransactionCategory,
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
   formatBankTransactionType,
@@ -29,16 +29,23 @@ import {
 } from '@/features/banking/utils/formatters';
 import {PENDING_SIGN} from '@/features/banking/utils/spoken-signs';
 import {categoryOf} from '@/features/banking/utils/transaction-lines';
-import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
+import {merchantQueryOptions} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
+import {usePaymentsAround} from '../../hooks/use-payments-around';
 import {
   type DetailsMessage,
+  RECURRING_ROOM,
+  USUAL_REASON,
+  canSetCategory,
+  categoryReason,
   correctionAnnouncement,
   correctionFlash,
   detailsMessage,
@@ -48,7 +55,10 @@ import {
   movementLabel,
   saysMoreInTotals,
 } from '../../utils/details';
+import {DetailsBones} from './details-bones';
+import {PaymentsAround} from './payments-around';
 import type {Step} from './transaction-details';
+import {HeldDetail, UnreadRow} from './unread-row';
 
 const FLASH_MS = 2400;
 
@@ -69,7 +79,11 @@ function useFlash(text: string | null) {
 
 function categoryValue(transaction: BankTransaction) {
   const {label, kind} = categoryOf(transaction);
-  return kind === 'uncategorized' ? 'Choose category' : label;
+  if (kind === 'uncategorized') return 'Choose category';
+  if (transaction.categoryWaitingUntil === null) return label;
+  return transaction.category
+    ? formatBankTransactionCategory(transaction.category)
+    : 'Choose category';
 }
 
 function PinnedMessage({
@@ -113,16 +127,21 @@ export function DetailsStep({
   transaction,
   correction,
   hint,
+  reasons,
   onStep,
   onOpenTransaction,
+  seriesInView,
 }: {
   transaction: BankTransaction;
   correction: ReturnType<typeof useCategoryCorrection>;
   hint: string | null;
+  reasons: string[];
   onStep: (step: Step) => void;
   onOpenTransaction: (id: string) => void;
+  seriesInView: SeriesInView | undefined;
 }) {
   const movement = isMovement(transaction);
+  const around = usePaymentsAround(transaction, {enabled: !movement});
   const title = resolveBankTransactionDisplayTitle(transaction);
   const account = useActiveBankAccounts().accountNameOf(transaction);
   const amount = signedAmount(Number(transaction.amount), transaction.currency);
@@ -186,7 +205,7 @@ export function DetailsStep({
           }
         />
         <PropertyGroup>
-          {movement ? (
+          {movement && (
             <>
               <PropertyRow
                 label='Type'
@@ -196,13 +215,23 @@ export function DetailsStep({
               />
               <OtherSide transaction={transaction} onOpen={onOpenTransaction} />
             </>
-          ) : (
+          )}
+          {canSetCategory(transaction) && (
             <PropertyRow
               label={flash ?? 'Category'}
               data-testid='transaction-category'
               data-opens='category'
-              mark={<CategoryMark transaction={transaction} size='cell' />}
-              value={categoryValue(transaction)}
+              {...(movement
+                ? {value: formatBankTransactionCategory(transaction.category)}
+                : {
+                    mark: <CategoryMark transaction={transaction} size='cell' />,
+                    value: categoryValue(transaction),
+                    detail: (
+                      <HeldDetail room={[USUAL_REASON, ...reasons]}>
+                        {categoryReason(transaction)}
+                      </HeldDetail>
+                    ),
+                  })}
               busy={correction.undo.kind === 'undoing'}
               onClick={() => onStep('category')}
             />
@@ -241,16 +270,21 @@ export function DetailsStep({
             />
           )}
         </PropertyGroup>
-        {!movement && <RecurringRow transaction={transaction} />}
+        {!movement && <RecurringRow transaction={transaction} inView={seriesInView} />}
         {!movement && transaction.merchantGroupId && (
-          <MerchantHistoryRow
+          <MerchantRow
             merchantGroupId={transaction.merchantGroupId}
-            onOpen={() => onStep('history')}
+            name={title}
+            count={around.merchantCount}
+            onOpen={() => onStep('merchant')}
           />
         )}
         <Fold title='Bank details'>
           <BankDetails transaction={transaction} />
         </Fold>
+        {!movement && (
+          <PaymentsAround transaction={transaction} read={around} onOpen={onOpenTransaction} />
+        )}
       </div>
     </>
   );
@@ -292,19 +326,15 @@ function OtherSide({
   );
 }
 
-const RECURRING_TITLE = 'Recurring payment';
-const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
-  formatBankTransactionDate(`2026-${String(month + 1).padStart(2, '0')}-28`),
-);
-const LONGEST_RHYTHMS = EVERY_MONTH.map((date) => `Every 4 weeks · Next expected ${date}`);
+export type SeriesInView = {key: string; onBack: () => void};
 
-const rhythmDetail = (rhythm: ReactNode) => (
-  <HoldRoom as='text' room={LONGEST_RHYTHMS}>
-    {rhythm}
-  </HoldRoom>
-);
-
-function RecurringRow({transaction}: {transaction: BankTransaction}) {
+function RecurringRow({
+  transaction,
+  inView,
+}: {
+  transaction: BankTransaction;
+  inView: SeriesInView | undefined;
+}) {
   const asOf = useLocalDate();
   const reading = useGetBankTransactionRecurring(transaction, asOf);
   const failure = useHeldFailure(reading);
@@ -315,60 +345,70 @@ function RecurringRow({transaction}: {transaction: BankTransaction}) {
         look='ruled'
         to='/upcoming'
         search={{series: series.key}}
+        onClick={(event) => {
+          if (inView?.key !== series.key || opensNewTab(event)) return;
+          event.preventDefault();
+          inView.onBack();
+        }}
         data-testid='recurring-series'
-        title={RECURRING_TITLE}
-        detail={rhythmDetail(
-          [
-            RECURRING_CADENCE_LABELS[series.cadence],
-            series.status === 'ENDED'
-              ? 'Ended'
-              : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`,
-          ].join(' · '),
-        )}
-      />
-    );
-  if (series === null || !transaction.recurring) return null;
-  const room = rhythmDetail(<WordBone words='Monthly · Next expected 28 Sep 2026' />);
-  if (failure)
-    return (
-      <RowLine
-        look='ruled'
-        title={RECURRING_TITLE}
-        detail={room}
-        over={
-          <FailedLoad
-            size='line'
-            isInRow
-            title="Couldn't load recurring details"
-            failure={failure}
-          />
+        title={RECURRING_ROOM.title}
+        detail={
+          <HeldDetail room={RECURRING_ROOM.room}>
+            {[
+              RECURRING_CADENCE_LABELS[series.cadence],
+              series.status === 'ENDED'
+                ? 'Ended'
+                : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`,
+            ].join(' · ')}
+          </HeldDetail>
         }
       />
     );
+  if (series === null || !transaction.recurring) return null;
   return (
-    <div role='status' aria-label='Loading recurring payment'>
-      <RowLine look='ruled' title={RECURRING_TITLE} detail={room} />
-    </div>
+    <UnreadRow
+      {...RECURRING_ROOM}
+      loading='Loading recurring payment'
+      failure={failure}
+      failed="Couldn't load this recurring payment"
+    />
   );
 }
 
-function MerchantHistoryRow({
+function MerchantRow({
   merchantGroupId,
+  name,
+  count,
   onOpen,
 }: {
   merchantGroupId: string;
+  name: string;
+  count: number | null;
   onOpen: () => void;
 }) {
-  const {merchant} = useGetMerchant(merchantGroupId);
+  const read = useQuery(merchantQueryOptions(merchantGroupId));
+  const failure = useHeldFailure(read);
+  const {data: merchant} = read;
+  const room = `${name} · 100 transactions`;
+  if (failure || !merchant)
+    return (
+      <UnreadRow
+        title='Merchant'
+        words={room}
+        loading='Loading merchant'
+        failure={failure}
+        failed="Couldn't load this merchant"
+      />
+    );
   return (
     <Row
       look='ruled'
-      data-opens='history'
-      title='Merchant history'
+      data-opens='merchant'
+      title='Merchant'
       detail={
-        merchant
-          ? `${merchant.count} ${merchant.count === 1 ? 'transaction' : 'transactions'} · All accounts`
-          : 'All accounts'
+        <HeldDetail
+          room={[room]}
+        >{`${merchant.name} · ${countLabel(count ?? merchant.count, 'transaction')}`}</HeldDetail>
       }
       onClick={onOpen}
     />
@@ -415,7 +455,13 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
   );
 }
 
-export function DetailsUnavailable({failure}: {failure: Failure | undefined}) {
+export function DetailsUnavailable({
+  failure,
+  isRecurring,
+}: {
+  failure: Failure | undefined;
+  isRecurring: boolean;
+}) {
   const refusal = errorCode(failure?.error, ['transaction_not_found']);
   if (refusal)
     return (
@@ -435,20 +481,5 @@ export function DetailsUnavailable({failure}: {failure: Failure | undefined}) {
         failure={failure}
       />
     );
-  return <DetailsBones />;
-}
-
-function DetailsBones() {
-  return (
-    <div role='status' aria-label='Loading transaction'>
-      <IdentityBones />
-      <PropertyGroup>
-        {['w-16', 'w-8', 'w-9', 'w-14'].map((width) => (
-          <PropertyRow key={width} loading label={<WordBone className={width} />} />
-        ))}
-      </PropertyGroup>
-      <RuledRowBones />
-      <FoldBones />
-    </div>
-  );
+  return <DetailsBones isRecurring={isRecurring} />;
 }

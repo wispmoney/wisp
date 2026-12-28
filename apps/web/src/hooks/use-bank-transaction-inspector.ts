@@ -1,9 +1,12 @@
 import {hashKey} from '@tanstack/react-query';
-import {type HistoryState, useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
+import {useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
 import {useEffect, useRef} from 'react';
 
 import {canTakeFocusBack} from '@/utils/is-shown';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
+
+import {useHistoryStepBack} from './use-history-step-back';
+import {useListedRow} from './use-listed-row';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -15,19 +18,9 @@ export const OPENED_BY_ADDRESS = 0;
 
 type Shown = {index: number; view: string};
 
-export const besideList = (transactionId: string) => ({
-  search: <Search extends object>(prev: Search) => ({...prev, transactionId}),
-  state: (prev: HistoryState) => ({transactionOpenedAt: prev.transactionOpenedAt}),
-  resetScroll: false,
-});
-
 const ROWS = 'main [data-testid^="bank-transaction-row-"]';
 
-const listedIds = () =>
-  [...document.querySelectorAll<HTMLElement>(ROWS)].map((row) => row.dataset.testid!);
-
-const rowButton = (testId: string) =>
-  document.querySelector<HTMLElement>(`main [data-testid="${CSS.escape(testId)}"] button`);
+const rowOf = (transactionId: string) => `bank-transaction-row-${transactionId}`;
 
 const viewOf = (search: Record<string, unknown>) =>
   hashKey([{...search, transactionId: undefined}]);
@@ -35,9 +28,8 @@ const viewOf = (search: Record<string, unknown>) =>
 export function useBankTransactionInspector() {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
-  const pendingCloseRef = useRef<(() => void) | null>(null);
+  const {isSteppingBack, stepBackBefore} = useHistoryStepBack();
   const transactionTriggerRef = useRef<HTMLElement | null>(null);
-  const listedRef = useRef<{opened: string; order: string[]}>({opened: '', order: []});
   const shownRef = useRef<Shown | null>(null);
   const location = useRouterState({select: (state) => state.location});
   const isOpen = Boolean((location.search as {transactionId?: string}).transactionId);
@@ -58,45 +50,19 @@ export function useBankTransactionInspector() {
       });
   }, [isOpen, index, view, router]);
 
-  useEffect(() => () => pendingCloseRef.current?.(), []);
-
   const shownId = (location.search as {transactionId?: string}).transactionId;
-  useEffect(() => {
-    const main = document.querySelector('main');
-    if (!shownId || !main) return;
-    const opened = `bank-transaction-row-${shownId}`;
-    const remember = () => {
-      const listed = listedRef.current;
-      if (listed.opened === opened && listed.order.includes(opened)) return;
-      const order = listedIds();
-      if (order.includes(opened)) listedRef.current = {opened, order};
-    };
-    remember();
-    const observer = new MutationObserver(remember);
-    observer.observe(main, {childList: true, subtree: true});
-    return () => observer.disconnect();
-  }, [shownId]);
-
+  const shownRow = shownId && rowOf(shownId);
+  const {remember, rowOrNearest, buttonOf} = useListedRow(ROWS, shownRow);
   const detailsOpener = () => {
     const trigger = transactionTriggerRef.current;
-    if (canTakeFocusBack(trigger)) return trigger;
-    const row = shownId ? rowButton(`bank-transaction-row-${shownId}`) : null;
-    if (row) return row;
-    const {opened, order} = listedRef.current;
-    const at = order.indexOf(opened);
-    const nearest = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0)).reverse()];
-    for (const testId of nearest) {
-      const row = rowButton(testId);
-      if (row) return row;
-    }
-    return document.querySelector<HTMLElement>('main [data-details-fallback]');
+    return canTakeFocusBack(trigger) ? trigger : rowOrNearest(shownRow);
   };
 
   const openTransaction = (selectedTransactionId: string, trigger: HTMLElement | null) => {
-    const opened = `bank-transaction-row-${selectedTransactionId}`;
+    const opened = rowOf(selectedTransactionId);
     if (trigger || !isOpen) {
-      transactionTriggerRef.current = trigger ?? rowButton(opened);
-      listedRef.current = {opened, order: listedIds()};
+      transactionTriggerRef.current = trigger ?? buttonOf(opened);
+      remember(opened);
     }
     if (trigger) keepInPlace(trigger);
     const {state} = router.history.location;
@@ -110,7 +76,7 @@ export function useBankTransactionInspector() {
   };
 
   const closeTransaction = (open: boolean, returnTo?: HTMLElement) => {
-    if (open || pendingCloseRef.current) return;
+    if (open || isSteppingBack()) return;
     if (returnTo) transactionTriggerRef.current = returnTo;
 
     const trigger = detailsOpener();
@@ -118,14 +84,10 @@ export function useBankTransactionInspector() {
     keepRowInView(ROWS, trigger);
     const openedAt = state.transactionOpenedAt ?? OPENED_BY_ADDRESS;
     if (openedAt > OPENED_BY_ADDRESS) {
-      const unsubscribe = router.subscribe('onResolved', () => {
-        unsubscribe();
-        pendingCloseRef.current = null;
+      holdPageScroll();
+      stepBackBefore(openedAt, () => {
         if (canTakeFocusBack(trigger)) trigger.focus();
       });
-      pendingCloseRef.current = unsubscribe;
-      holdPageScroll();
-      router.history.go(openedAt - 1 - state.__TSR_index);
       return;
     }
 

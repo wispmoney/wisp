@@ -6,13 +6,13 @@ Rules the frontend code follows but does not state. What screens show: `PRODUCT.
 
 Code imports only from its own folder and from lower layers.
 
-| Layer        | Holds                                                                                                                                              |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                       |
-| 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                          |
-| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`      |
-| 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other |
-| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                     |
+| Layer        | Holds                                                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                                  |
+| 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                                     |
+| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`, `quick-search` |
+| 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other            |
+| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                                |
 
 - `eslint-rules/layers.js` places every folder. New code goes in the folders of this table. The catalogue may import anything.
 - A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
@@ -99,7 +99,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Interaction feedback and motion
 
 - Vibration (`DESIGN.md`): a mutation that saves a change has `meta: {savesChange: true}`; a choice that sends several writes is one mutation.
-- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It ignores the second press of a double click, and moves lost focus to its first heading or control.
+- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It moves lost focus to its first heading or control.
 
 ## Charts
 
@@ -169,12 +169,11 @@ Every text a person reads follows the repository's `docs/wording.md`.
 
 ## Older parts
 
-- In a `ResponsiveDialog`, `useLayerStep` makes Escape and a press outside go one step back.
 - Escape closes only the top dialog. Radix moves its Escape listener to a second dialog a render late, so the first passes an early Escape on (`src/components/ui/responsive-dialog.tsx`). A `ResponsiveDialog` without an `open` prop closes when it swaps between dialog and drawer.
 - A press while a core layer is open is noted in the capture phase (`src/components/core/page-marks.ts`), so an older dialog beneath stays open once the layer closes.
 - Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
 - Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. In a grid track with `min-width: auto`, wide content then widens the whole sheet: give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`), and measure the ancestors too. A table that scrolls sideways keeps the table box.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
-- A sheet or dialog that opens on a search field focuses its title, not the field (`initialFocus` in `src/components/core/layer.tsx`), so a phone keeps its keyboard closed until the field is tapped.
+- A sheet or dialog with a search field focuses its title (`initialFocus` in `src/components/core/layer.tsx`), so a phone's keyboard stays closed until the field is tapped; quick search, not on phones, focuses the field.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
 - Recharts draws the charts not yet rebuilt: use `ChartContainer` and `ChartTooltip` for pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

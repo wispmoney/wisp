@@ -46,7 +46,7 @@ describe('Plain-text version of an email', () => {
 				`Reset password ( ${WEB_BASE_URL}/reset-password?email=example%40example.test&token=synthetic )`,
 				'This link expires in 1 hour.',
 				"If you didn't ask for this, you can ignore this email. Your password stays the same.",
-				'Wisp sent this email about your account. Questions? Email support@wispmoney.com.',
+				'Wisp sent this email about your account. Questions? Write to support@wispmoney.com.',
 				`Wisp's official addresses ( ${WEB_BASE_URL}/help#official-addresses )`,
 			].join('\n\n'),
 		);

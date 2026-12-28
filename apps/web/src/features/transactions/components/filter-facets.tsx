@@ -111,7 +111,10 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     !search.trim() &&
     filters.merchantGroup !== undefined &&
     !listed.some(({id}) => id === filters.merchantGroup);
-  const chosenIsGone = chosen.error instanceof HttpError && chosen.error.status === 404;
+  const [goneId, setGoneId] = useState<string>();
+  const chosenIsGone = goneId !== undefined && goneId === filters.merchantGroup;
+  if (!chosenIsGone && chosen.error instanceof HttpError && chosen.error.status === 404)
+    setGoneId(filters.merchantGroup);
   const waitsForChosen = !merchants.isPending && chosenMissing && !chosen.merchant && !chosenIsGone;
   const loading = merchants.isPending || waitsForChosen;
   const shown = loading

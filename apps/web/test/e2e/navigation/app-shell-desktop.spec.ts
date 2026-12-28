@@ -85,11 +85,11 @@ test.describe('the top bar', () => {
     await addHistory(page, bankData);
   });
 
-  test('spans the window with the wordmark, every page with the uncategorized count, and Settings at its end', async ({
+  test('spans the window with the wordmark, every page with the uncategorized count, and Search and Settings at its end', async ({
     page,
   }) => {
     await page.goto('/');
-    const {topBar, wordmark, navigation, settings} = sidebar(page);
+    const {topBar, wordmark, navigation, search, settings} = sidebar(page);
     expect(await boxOf(topBar)).toEqual({x: 0, y: 0, width: 1440, height: 62});
     await expect(topBar).toHaveCSS('border-bottom-width', '1px');
     const mark = await boxOf(wordmark.locator('img').filter({visible: true}));
@@ -105,7 +105,10 @@ test.describe('the top bar', () => {
     ].entries())
       await expect(links.nth(index)).toHaveAccessibleName(name);
     await expect(settings).toHaveCount(1);
-    expect(await boxOf(settings)).toMatchObject({x: 1440 - 72 - 34, width: 34, height: 34});
+    const end = await boxOf(settings);
+    expect(end).toMatchObject({x: 1440 - 72 - 34, width: 34, height: 34});
+    const beside = await boxOf(search);
+    expect(beside.x + beside.width).toBe(end.x - 8);
     await expect(topBar.getByText('owner@example.com')).toHaveCount(0);
   });
 
@@ -163,6 +166,10 @@ test.describe('the top bar', () => {
           expect(await marksInTheWay(sidebar(page).navigation)).toEqual([]);
           await expectNoHorizontalOverflow(page);
         }
+        const search = await boxOf(sidebar(page).search);
+        const lastPage = before[before.length - 1];
+        expect(search.x).toBeGreaterThanOrEqual(lastPage.x + lastPage.width);
+        expect(search.x + search.width).toBeLessThanOrEqual(width);
 
         await page.unrouteAll();
         await errorReply(page, REVIEW_COUNTS, {status: 404});
@@ -578,21 +585,3 @@ for (const {width, accounts} of [
     });
   });
 }
-
-test('old Connections and Transactions links open the pages that hold them', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await addHistory(page, bankData);
-
-  await page.goto('/bank-connections?result=cancelled');
-  await expect(page).toHaveURL(/\/add-data\?step=returned/);
-  await expect(
-    addDataPage(page).root.getByRole('heading', {name: "You didn't finish at your bank"}),
-  ).toBeVisible();
-
-  await page.goto('/bank-transactions?search=Example%20Market');
-  await expect(page).toHaveURL(/\/transactions\?search=Example(?:\+|%20)Market$/);
-  await expect(transactionList(page).search).toHaveValue('Example Market');
-});

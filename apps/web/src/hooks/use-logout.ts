@@ -13,9 +13,9 @@ import {unsubscribeDevice} from '@/utils/push-device';
 import {useCurrentAccountId} from './use-current-account';
 
 const warnUnconfirmed = () =>
-  notice.failure("Couldn't confirm the logout", {
+  notice.failure("Couldn't finish logging out", {
     description:
-      'Your saved data is removed from this device. Logging out finishes once Wisp is reachable.',
+      'Your saved data is removed from this device. Logging out finishes when Wisp can be reached.',
     id: 'logout-unconfirmed',
   });
 

@@ -49,7 +49,7 @@ export type WebVitalSample = z.output<typeof webVitalSampleSchema>;
 
 /**
  * `POST /web-vitals` body, from a signed-in session; answered 204. `route` is the page's route template
- * (`/accounts/$accountId`), stored through {@link routeTemplate}.
+ * (`/trends/categories/$category`), stored through {@link routeTemplate}.
  */
 export const webVitalsReportSchema = z.object({
 	route: characterText(0, WEB_VITALS_ROUTE_MAX_LENGTH),

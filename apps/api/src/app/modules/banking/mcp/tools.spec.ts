@@ -271,14 +271,14 @@ describe('MCP tool registration', () => {
 		expect(categories).toContainEqual({
 			value: 'NEEDS_REVIEW',
 			label: 'Uncategorized',
-			description: 'Transactions the AI could not place in a category.',
+			description: "Transactions the AI couldn't place in a category.",
 		});
 		expect(categories).toEqual([
 			...BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS,
 			{
 				value: 'UNCATEGORIZED',
 				label: 'Uncategorized',
-				description: 'Filter transactions without a category, or that the AI could not place in one.',
+				description: "Filter transactions without a category, or that the AI couldn't place in one.",
 			},
 		]);
 		expect(calls).toEqual([]);
@@ -381,7 +381,7 @@ describe('MCP tool registration', () => {
 		try {
 			expect(await call('list_accounts')).toEqual({
 				isError: true,
-				content: [{type: 'text', text: "Wisp API HTTP 500: Couldn't read this data. Try again later."}],
+				content: [{type: 'text', text: "Wisp API HTTP 500: Couldn't read this data. Try again in a moment."}],
 			});
 			expect(log).toHaveBeenCalledTimes(1);
 			expect(log).toHaveBeenCalledWith(
