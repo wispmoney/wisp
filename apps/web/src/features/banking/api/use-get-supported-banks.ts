@@ -8,7 +8,7 @@ import {HttpError, api} from '@/utils/api';
 
 import {bankQueryKeys} from './query-keys';
 
-export const supportedBanksQueryOptions = queryOptions({
+const supportedBanksQueryOptions = queryOptions({
   queryKey: bankQueryKeys.supportedBanks,
   queryFn: () =>
     api.get<BankConnectionAspsp[]>('/bank-connections/aspsps', {expectUnauthorized: true}),

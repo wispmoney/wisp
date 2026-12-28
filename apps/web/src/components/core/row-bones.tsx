@@ -5,7 +5,7 @@ import {cn} from '@/utils/cn';
 import {Figure} from './figure';
 import {LineBone, WordBone} from './line-bone';
 import {RowLine, RowShape} from './row';
-import {LIST_COLUMNS, WAY_ROOM} from './row-columns';
+import {LIST_COLUMNS} from './row-columns';
 
 type BoneGridProps = {
   count: number;
@@ -115,14 +115,13 @@ export function RowBones({
   );
 }
 
-export function WayBone() {
+export function WayBone({title, detail}: {title: string; detail: string}) {
   return (
-    <div aria-hidden className={cn('flex items-center gap-3.5', WAY_ROOM)}>
-      <LineBone className='size-way-mark' />
-      <span>
-        <WordBone className='w-28 text-nav-title' />
-        <WordBone className='mt-0.75 w-40 text-detail' />
-      </span>
-    </div>
+    <RowLine
+      look='way'
+      leading={<LineBone className='size-way-mark' />}
+      title={<WordBone words={title} />}
+      detail={<WordBone words={detail} />}
+    />
   );
 }

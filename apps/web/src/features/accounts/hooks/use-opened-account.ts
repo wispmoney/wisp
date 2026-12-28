@@ -64,7 +64,9 @@ export function useOpenedAccount({accountId, range, day}: View) {
         const closing = accountIn(fromLocation);
         if (pathChanged || !closing || accountIn(toLocation)) return;
         const {isAccountFromMix} = fromLocation!.state;
-        keepRowInView(ROWS, isAccountFromMix ? null : rowOrNearest(accountRow(closing)));
+        const row = isAccountFromMix ? null : rowOrNearest(accountRow(closing));
+        if (row && isPartlyInView(row)) row.scrollIntoView({block: 'nearest'});
+        keepRowInView(ROWS, row);
         holdPageScroll();
       }),
     [router, rowOrNearest],

@@ -7,7 +7,6 @@ import {
 	BANK_TRANSACTION_PAGE_SIZE_OPTIONS,
 	BANK_TRANSACTION_UNCATEGORIZED_DEFINITION,
 	BREAKDOWN_DIMENSIONS,
-	BREAKDOWN_INTERVALS,
 	type BankConnection,
 	type BankTransaction,
 	type BankTransactionBreakdown,
@@ -215,9 +214,9 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'spending_breakdown',
-		`With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. ${COUNTED_DAYS} With by: allCategories, count every transaction by its category in either direction, as the transaction list's category filter does. That count takes every account, hidden ones too, up to to, and has no scope. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)}`,
+		`With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. ${COUNTED_DAYS} With by: allCategories, count every transaction by its category in either direction, as the transaction list's category filter does. That count takes every account, hidden ones too, up to to, and has no scope. ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)}`,
 		z.strictObject({
-			interval: z.enum(BREAKDOWN_INTERVALS),
+			interval: z.enum(CASH_FLOW_INTERVALS),
 			by: z.enum(BREAKDOWN_DIMENSIONS),
 			from: z.iso.date(),
 			to: z.iso.date(),

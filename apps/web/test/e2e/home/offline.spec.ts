@@ -507,7 +507,7 @@ test('when the connection drops while Home first loads, each section that has no
   } finally {
     releases.forEach((release) => release());
   }
-  for (const name of ['Needs you', 'Stands out this month', 'Coming up', 'Latest transactions'])
+  for (const name of ['Needs you', 'Stands out this month', 'Upcoming', 'Latest transactions'])
     await expect(home(page).section(name)).toContainText("You're offline");
 
   const latest = home(page).section('Latest transactions');

@@ -27,7 +27,7 @@ export function UpcomingFrame({
           side={
             wide && panel && (side || panel.isOpen) ? <SidePlace list={side} panel={panel} /> : side
           }
-          sideLabel={side ? 'Coming up' : 'Details'}
+          sideLabel={side ? 'Upcoming' : 'Details'}
         />
       </PageFrame>
     </div>

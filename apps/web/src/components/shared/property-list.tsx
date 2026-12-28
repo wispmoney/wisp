@@ -1,14 +1,13 @@
 import type {LucideIcon} from 'lucide-react';
-import {type ComponentProps, type ReactNode, type Ref, useId} from 'react';
+import {type ComponentProps, type ReactNode, type Ref} from 'react';
 
 import {Label} from '@/components/ui/label';
 import {cn} from '@/utils/cn';
 
 const ROW = 'border-b border-border/60';
 
-export const GROUP_TITLE = 'text-body-small font-medium text-muted-foreground';
-export const GROUP_LINE =
-  'flex min-h-9 flex-wrap items-end gap-x-2 border-b border-border/60 pb-1.5';
+const GROUP_TITLE = 'text-body-small font-medium text-muted-foreground';
+const GROUP_LINE = 'flex min-h-9 flex-wrap items-end gap-x-2 border-b border-border/60 pb-1.5';
 
 export const PROPERTY_VALUE_HEIGHT = 'min-h-8 max-sm:min-h-11 pointer-coarse:min-h-11';
 
@@ -187,25 +186,5 @@ export function GroupHeading({
         </p>
       )}
     </>
-  );
-}
-
-export function PropertyGroup({
-  title,
-  description,
-  action,
-  children,
-  'data-testid': testId,
-}: PropertyGroupProps) {
-  const headingId = useId();
-  return (
-    <section
-      aria-labelledby={headingId}
-      data-testid={testId}
-      className='mt-8 min-w-0 first:mt-0 first:pt-0.75'
-    >
-      <GroupHeading id={headingId} title={title} description={description} action={action} />
-      {children}
-    </section>
   );
 }
