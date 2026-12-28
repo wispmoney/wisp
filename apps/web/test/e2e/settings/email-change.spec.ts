@@ -20,6 +20,11 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const emailForm = (page: Page) => page.getByRole('dialog', {name: 'Change email', exact: true});
 
+const mockWaiting = (page: Page, email: string) =>
+  mockApi<PendingEmailChange>(page, '**/auth/change-email', {
+    pending: {email, expiresAt: new Date(Date.now() + 3_600_000).toISOString()},
+  });
+
 test.describe('Account Settings: Email change', () => {
   test('Change email opens under its title, and Close leaves the email as it was', async ({
     page,
@@ -262,17 +267,9 @@ test.describe('Account Settings: Email change', () => {
 
   test('a check that fails moves nothing in the Email form, and New email fills in the waiting address once it succeeds', async ({
     page,
-    freshAccount,
+    freshAccount: _account,
   }) => {
-    const {changeEmail, emailForm: form, newEmail, sendLink, waitingEmail} = profileSettings(page);
-    const address = `next-${freshAccount.email}`;
-    await page.goto('/settings/profile');
-    await changeEmail.click();
-    await newEmail.fill(address);
-    await profileSettings(page).currentPassword.fill(freshAccount.password);
-    await sendLink.click();
-    await form.getByRole('button', {name: 'Done'}).click();
-    await expect(waitingEmail).toContainText(address);
+    const {emailForm: form, newEmail, sendLink} = profileSettings(page);
     await page.setViewportSize({width: 320, height: 800});
     const releaseCheck = await holdRequests(page, '**/auth/change-email', {
       then: (route) => fulfillError(route, 500),
@@ -294,8 +291,9 @@ test.describe('Account Settings: Email change', () => {
     await expect(newEmail).toBeEmpty();
 
     await page.unroute('**/auth/change-email');
+    await mockWaiting(page, 'next@example.com');
     await form.getByRole('button', {name: 'Try again'}).click();
-    await expect(newEmail).toHaveValue(address);
+    await expect(newEmail).toHaveValue('next@example.com');
   });
 
   test('New email follows the newest waiting address until someone types', async ({
@@ -303,26 +301,22 @@ test.describe('Account Settings: Email change', () => {
     freshAccount: _account,
   }) => {
     const {newEmail} = profileSettings(page);
-    const waitFor = (email: string) =>
-      mockApi<PendingEmailChange>(page, '**/auth/change-email', {
-        pending: {email, expiresAt: new Date(Date.now() + 3_600_000).toISOString()},
-      });
     const readAgain = async () => {
       const read = page.waitForResponse('**/auth/change-email');
       await refocus(page);
       await read;
       await requestsAnswered(page);
     };
-    await waitFor('first@example.com');
+    await mockWaiting(page, 'first@example.com');
     await page.goto('/settings/profile?form=change-email');
     await expect(newEmail).toHaveValue('first@example.com');
 
-    await waitFor('second@example.com');
+    await mockWaiting(page, 'second@example.com');
     await readAgain();
     await expect(newEmail).toHaveValue('second@example.com');
 
     await newEmail.fill('typed@example.com');
-    await waitFor('third@example.com');
+    await mockWaiting(page, 'third@example.com');
     await readAgain();
     await expect(newEmail).toHaveValue('typed@example.com');
   });

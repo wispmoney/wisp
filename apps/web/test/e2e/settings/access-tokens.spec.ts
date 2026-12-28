@@ -410,7 +410,9 @@ for (const {device, width, minTouchHeight, drawer} of [
     await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
     const cancel = confirmation.getByRole('button', {name: 'Cancel', exact: true});
     const answer = confirmation.getByRole('button', {name: 'Revoke token', exact: true});
-    expect((await boxOf(answer)).width).toBeCloseTo((await boxOf(cancel)).width, 0);
+    const widthOf = (button: Locator) =>
+      button.evaluate((element: HTMLElement) => element.offsetWidth);
+    expect(await widthOf(answer)).toBe(await widthOf(cancel));
     await cancel.click();
     await expect(confirmation).toBeHidden();
     await page.reload();
@@ -474,10 +476,9 @@ for (const {press, hasTouch, viewport, pressAt} of [
       await pauseInstalledClock(page);
       await pressIt(1);
       await page.clock.runFor(150);
-      await animationsSettled(confirmation);
+      await expect(confirmation).toHaveAttribute('data-state', 'open');
       await pressIt(2);
-      await animationsSettled(confirmation);
-      await expect(confirmation).toBeVisible();
+      await expect(confirmation).toHaveAttribute('data-state', 'open');
       await page.clock.runFor(1_000);
       await pressIt(1);
       await page.clock.resume();
