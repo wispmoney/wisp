@@ -38,6 +38,7 @@ import {
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
+import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {usePickedDay} from '@/hooks/use-picked-day';
@@ -78,7 +79,8 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
   const addData = useAddData();
   const now = useNow();
   const today = useLocalDate();
-  const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
+  const {data: coverage, isLoading: isCoverageLoading} = useQuery(dataCoverageQueryOptions(today));
+  const awaitsCoverage = useIsInTime(isCoverageLoading ? today : null) && isCoverageLoading;
   const hasRail = useHasRail();
   const {connectReturned, bankSync} = addData;
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
@@ -221,7 +223,8 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
                 recalculating={recalculating}
                 failure={failure}
                 connections={connections}
-                isPending={waits}
+                isPending={waits || awaitsCoverage}
+                covered={coverage?.accounts}
                 isError={isError}
                 error={query.error}
                 onRetry={() => query.refetch()}

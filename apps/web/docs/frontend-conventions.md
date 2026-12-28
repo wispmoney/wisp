@@ -118,6 +118,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - **Day:** at rest the figure is today's; a read point gives its own day and balance.
 - **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it; otherwise there is no sentence.
 - **Months** are the owner's, for the range and the points.
+- **An import that ends the total's line early** is named under the range buttons, in Trends' words (`heldBackNote`).
 
 ## Settings
 

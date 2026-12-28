@@ -121,8 +121,7 @@ export function useBalanceOverTime({
     </HoldRoom>
   );
 
-  const longestIn = (year: string) =>
-    sampleDay(`${year}-09-28`, interval === 'month' ? {from: `${year}-09-20`} : {});
+  const longestIn = (year: string) => sampleDay(`${year}-09-28`, {from: `${year}-09-20`});
   const words: LineWords = {
     chart: `${subject} at the end of each ${interval}`,
     spoken: (amount) => `${subject.toLowerCase()} ${amount}`,
@@ -174,6 +173,7 @@ export function useBalanceOverTime({
     );
 
   return {
+    scope: days.length > 0 ? trend?.scope : undefined,
     day,
     days,
     reading,
