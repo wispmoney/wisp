@@ -3,6 +3,7 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import type {PendingPaymentInFile} from '@modules/banking/transactions/imported-row-records';
 
 // apps/api/docs/file-import.md, "Balances": older imports hold only the date and the amount, and one stored for a linked account never sets the current balance.
 export type BankImportClosingBalance = {
@@ -16,7 +17,12 @@ export type BankImportClosingBalance = {
 };
 
 // apps/api/docs/file-import.md, "Final days and writing": older imports don't hold the days of each file.
-export type BankImportAccountLastDay = {bankAccountId: string; date: string; files?: DateRange[]};
+export type BankImportAccountLastDay = {
+	bankAccountId: string;
+	date: string;
+	files?: DateRange[];
+	pending?: PendingPaymentInFile[];
+};
 
 @Entity('bank_imports')
 @Index('idx_bank_imports_account_created', ['accountId', 'createdAt'])

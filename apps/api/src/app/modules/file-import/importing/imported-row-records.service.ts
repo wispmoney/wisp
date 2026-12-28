@@ -17,6 +17,7 @@ import {
 	ImportedRowQuestion,
 	ImportedRowRecords,
 	ImportedRowRecordsRegistry,
+	PendingPaymentInFile,
 	RemovedImportedRow,
 	StatementClosingBalance,
 	StatementCoverage,
@@ -330,6 +331,29 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				CASE WHEN "amount" IS NOT NULL
 					THEN jsonb_build_object('day', to_char("through", 'YYYY-MM-DD'), 'amount', "amount", 'holds', 'as proven') END AS "stated"
 			FROM covered`,
+			[ownerId],
+		);
+		return rows;
+	}
+
+	async findPendingInFiles(manager: EntityManager, ownerId: Account['id']): Promise<PendingPaymentInFile[]> {
+		const {rows} = await rawQuery<PendingPaymentInFile>(
+			manager,
+			`SELECT listed."transactionId", MIN(listed."bookedOn") AS "bookedOn"
+			FROM (
+				SELECT pending->>'transactionId' AS "transactionId", pending->>'bookedOn' AS "bookedOn"
+				FROM "bank_imports" bank_import
+				CROSS JOIN LATERAL jsonb_array_elements(bank_import."accountLastDays") last_day
+				CROSS JOIN LATERAL jsonb_array_elements(last_day->'pending') pending
+				WHERE bank_import."accountId" = $1
+				UNION ALL
+				SELECT doubtful."resolvedTransactionId"::text,
+					COALESCE(doubtful."row"->>'bookingDate', doubtful."row"->>'valueDate')
+				FROM "bank_import_doubtful_rows" doubtful
+				WHERE doubtful."kind" = 'doubtful' AND doubtful."resolution" = 'duplicate' AND ${ownedImportSql('$1', 'doubtful."importId"')}
+			) listed
+			WHERE listed."transactionId" IS NOT NULL AND listed."bookedOn" IS NOT NULL
+			GROUP BY listed."transactionId"`,
 			[ownerId],
 		);
 		return rows;
