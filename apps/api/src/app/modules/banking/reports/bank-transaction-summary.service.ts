@@ -628,23 +628,23 @@ export class BankTransactionSummaryService {
 			), stretches AS (
 				SELECT * FROM jsonb_to_recordset($7::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric)
 			), native AS (
-				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
+				SELECT a."id", a."currency", a."hidden", ends."end", ends."balanceDay", ends."end" >= a."first" AS "included",
 					stretch."through" IS NULL OR stretch."amount" IS NOT NULL AS "known",
 					CASE WHEN ends."end" < (SELECT MIN("first") FROM accounts) THEN NULL WHEN stretch."through" IS NOT NULL THEN stretch."amount" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
-						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end" AND t."bookingDate" <= stretch."through"
+						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."balanceDay" AND t."bookingDate" <= stretch."through"
 					), 0) ELSE a."current" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
-						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end"
+						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."balanceDay"
 							AND (a."reported" IS NULL OR t."bookingDate" <= a."reported" OR (
-								ends."end" < a."reported" AND t."transactionStatus" = 'BOOK'
+								ends."balanceDay" < a."reported" AND t."transactionStatus" = 'BOOK'
 								AND t."date" <= a."reported"
 							))
 					), 0) END AS "amount"
-				FROM accounts a CROSS JOIN unnest($3::date[]) AS ends("end")
+				FROM accounts a CROSS JOIN unnest($3::date[], $8::date[]) AS ends("end", "balanceDay")
 				LEFT JOIN LATERAL (
 					SELECT s."through", s."amount" FROM stretches s
-					WHERE s."bankAccountId" = a."id" AND s."through" >= ends."end"
+					WHERE s."bankAccountId" = a."id" AND s."through" >= ends."balanceDay"
 					ORDER BY s."through" LIMIT 1
 				) stretch ON TRUE
 			)
@@ -657,16 +657,17 @@ export class BankTransactionSummaryService {
 				END::text AS "balance",
 				CASE WHEN n."included" THEN ROUND(n."amount", 2) END::text AS "ownBalance"
 			FROM native n
-			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$4::varchar', 'n."end"')}) rate ON TRUE
+			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$4::varchar', 'n."balanceDay"')}) rate ON TRUE
 			ORDER BY n."id"`,
 			[
 				accountId,
 				[BANK_CONNECTION_STATUSES.AUTHORIZED, BANK_CONNECTION_STATUSES.EXPIRED],
-				[...new Set(windows.map(({balanceDay}) => balanceDay))],
+				windows.map(({end}) => end),
 				baseCurrency,
 				asOf,
 				bankAccountIds ?? null,
 				JSON.stringify(stretches),
+				windows.map(({balanceDay}) => balanceDay),
 			],
 		);
 
@@ -677,8 +678,8 @@ export class BankTransactionSummaryService {
 			else byEnd.set(row.end, [row]);
 		}
 		const periods: BankBalanceTrendPeriod[] = [];
-		for (const {start, last, end, balanceDay} of windows) {
-			const accounts = byEnd.get(balanceDay) ?? [];
+		for (const {start, last, end} of windows) {
+			const accounts = byEnd.get(end) ?? [];
 			if (!accounts.some((row) => row.included)) continue;
 			const counted = accounts.filter((row) => row.included && !row.hidden);
 			periods.push({
