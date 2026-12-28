@@ -20,10 +20,11 @@ export function useLights() {
         last: by === 'focus' && next ? 'focus' : lights.last,
         [by]: next,
       })),
-    keepOnlyFocusedDay: () =>
-      setLights((lights) => ({
-        last: lights.last,
-        focus: lights.focus?.id ? undefined : lights.focus,
+    keepOnlyDays: () =>
+      setLights(({last, pointer, focus}) => ({
+        last,
+        pointer: pointer?.id ? undefined : pointer,
+        focus: focus?.id ? undefined : focus,
       })),
   };
 }

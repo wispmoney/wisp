@@ -119,9 +119,17 @@ function Demo({
   payments?: ReadonlyMap<string, PaymentDay>;
 }) {
   const [chosen, setChosen] = useState(starts);
+  const [lit, setLit] = useState<string>();
   return (
     <div data-sample={sample}>
-      <PaymentCalendar {...RANGE} payments={payments} chosen={chosen} onChoose={setChosen} />
+      <PaymentCalendar
+        {...RANGE}
+        payments={payments}
+        chosen={chosen}
+        onChoose={setChosen}
+        lit={lit}
+        onLight={(_, date) => setLit(date)}
+      />
     </div>
   );
 }

@@ -49,9 +49,9 @@ const DAY =
 const FILLS = {
   waits: 'bg-surface motion-safe:animate-breathe [&>*]:invisible',
   empty: 'text-ink-soft',
-  due: 'justify-between bg-(--day-fill) text-ink focus-inside [--day-fill:var(--color-surface)] hover:[--day-fill:var(--color-day-lit)] data-lit:[--day-fill:var(--color-day-lit)]',
+  due: 'justify-between bg-(--day-fill) text-ink focus-inside [--day-fill:var(--color-surface)] data-lit:[--day-fill:var(--color-day-lit)]',
   quiet:
-    'justify-between bg-(--day-fill) text-ink-soft focus-inside inset-ring inset-ring-rule [--day-fill:var(--color-paper)] hover:[--day-fill:var(--color-surface)] data-lit:[--day-fill:var(--color-surface)]',
+    'justify-between bg-(--day-fill) text-ink-soft focus-inside inset-ring inset-ring-rule [--day-fill:var(--color-paper)] data-lit:[--day-fill:var(--color-surface)]',
   chosen:
     'focus-outside justify-between bg-(--day-fill) text-on-action [--day-fill:var(--color-action)] forced-colors:border forced-colors:border-forced-edge',
 } as const;
@@ -267,8 +267,10 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           onLight?.('focus', currentTarget.matches(':focus-visible') ? day : undefined);
         }}
         onBlur={() => onLight?.('focus', undefined)}
-        onMouseEnter={() => onLight?.('pointer', payment && day)}
-        onMouseLeave={() => onLight?.('pointer', undefined)}
+        onPointerEnter={({pointerType}) => {
+          if (pointerType !== 'touch') onLight?.('pointer', payment && day);
+        }}
+        onPointerLeave={() => onLight?.('pointer', undefined)}
         className={cn(
           DAY,
           ROOMS[look],
