@@ -27,6 +27,7 @@ export function useRefreshBankConnection() {
     mutationFn: ({connectionId, signal}: RefreshRequest) =>
       api.post<BankSyncRun | null>(`/bank-connections/${connectionId}/refresh`, undefined, {
         signal,
+        startsByItself: true,
       }),
   });
 

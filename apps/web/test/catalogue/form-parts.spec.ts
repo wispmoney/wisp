@@ -309,7 +309,7 @@ for (const [name, viewport, standsAt] of [
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
       await expect(toasts(page)).toHaveText(
-        "Couldn't confirm the change was saved. Check it before you try again.",
+        "Can't reach Wisp, so the change may not be saved. Check it before you try again.",
       );
       await sample(page, 'fails-open').click();
       await sample(page, 'fails-button').click();
