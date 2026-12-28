@@ -1,0 +1,192 @@
+import type {Locator, Page} from '@playwright/test';
+
+import {API_URL, expect, home, loginForm, sidebar, test} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
+import {addHistory} from '../../utils/app-shell';
+import {
+  MAIN_CODE,
+  countRequests,
+  openBeforeCode,
+  openingFrame,
+  saveAccountOnDevice,
+  setTextSize,
+  takesPlaceOf,
+} from '../../utils/opening';
+import {waitForOfflineShell} from '../../utils/saved-data';
+
+const SESSION = `${API_URL}/accounts/me`;
+
+const title = (page: Page, name: string) => page.getByRole('heading', {level: 1, name});
+const tabs = (page: Page, name: string) => page.getByRole('tablist', {name});
+
+const PAGES: {
+  name: string;
+  path: string;
+  parts: (page: Page) => Record<string, Locator>;
+}[] = [
+  {
+    name: 'Home',
+    path: '/',
+    parts: (page) => ({previous: home(page).previousPeriod, days: home(page).dayByDay}),
+  },
+  {
+    name: 'Transactions',
+    path: '/transactions',
+    parts: (page) => ({
+      title: title(page, 'Transactions'),
+      filters: page.getByRole('button', {name: /^Filters/}),
+    }),
+  },
+  {
+    name: 'Trends',
+    path: '/trends',
+    parts: (page) => ({title: title(page, 'Trends'), tablist: tabs(page, 'Show')}),
+  },
+  {
+    name: 'Upcoming',
+    path: '/upcoming',
+    parts: (page) => ({title: title(page, 'Upcoming'), tablist: tabs(page, 'Kind')}),
+  },
+  {
+    name: 'Accounts',
+    path: '/accounts',
+    parts: (page) => ({title: title(page, 'Accounts'), tablist: tabs(page, 'Balance range')}),
+  },
+];
+
+const VIEWS = [
+  {name: 'a phone', width: 390, height: 844, textSize: '100%'},
+  {name: 'a phone with larger text', width: 390, height: 844, textSize: '150%'},
+  {name: 'a tablet', width: 820, height: 1100, textSize: '100%'},
+  {name: 'a laptop', width: 1440, height: 900, textSize: '100%'},
+];
+
+test.describe('before the app code runs', () => {
+  test.use({serviceWorkers: 'block'});
+
+  for (const {name, textSize, ...viewport} of VIEWS)
+    test(`each page draws its frame on ${name}, and the page takes the same places`, async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize(viewport);
+      await setTextSize(page, textSize);
+      await addHistory(page, bankData);
+      await saveAccountOnDevice(page);
+      for (const {name: opened, path, parts} of PAGES)
+        await test.step(opened, async () => {
+          const checks = countRequests(page, SESSION);
+          const release = await openBeforeCode(page, path);
+          try {
+            await expect.poll(checks).toBe(1);
+            await expect(page.getByRole('navigation')).toHaveCount(0);
+            await page.keyboard.press('Tab');
+            expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+
+            const {frame, part} = openingFrame(page);
+            const real = {nav: sidebar(page).navigation, ...parts(page)};
+            const drawn = Object.fromEntries(Object.keys(real).map((one) => [one, part(one)]));
+            const expectSamePlaces = await takesPlaceOf(drawn, real);
+            release();
+            await expect(frame).toHaveCount(0);
+            await expectSamePlaces();
+            expect(checks()).toBe(1);
+          } finally {
+            release();
+          }
+          await page.unroute(MAIN_CODE);
+        });
+    });
+
+  test('a person whose session has ended sees the login page once the check answers', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await saveAccountOnDevice(page);
+    await page.context().clearCookies();
+    const answer = await holdRequests(page, SESSION, {serverFirst: true});
+    const release = await openBeforeCode(page, '/transactions');
+    const {frame, part} = openingFrame(page);
+    try {
+      await expect(part('nav')).toBeVisible();
+    } finally {
+      release();
+      answer();
+    }
+    await expect(loginForm(page).submit).toBeVisible();
+    await expect(frame).toHaveCount(0);
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+  });
+
+  test('a session check sent before another tab changed the account is not used', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await saveAccountOnDevice(page);
+    const checked = page.waitForResponse(SESSION);
+    const release = await openBeforeCode(page, '/');
+    const checks = countRequests(page, SESSION);
+    try {
+      await checked;
+      await page.evaluate(() => localStorage.setItem('wisp-logout-signal', 'changed-elsewhere'));
+    } finally {
+      release();
+    }
+    await expect.poll(checks).toBe(1);
+    await expect(sidebar(page).navigation).toBeVisible();
+  });
+
+  for (const {name, textSize, ...viewport} of VIEWS.filter(({width}) => width !== 820))
+    test(`a visitor sees the login page's own frame on ${name}`, async ({page}) => {
+      await page.setViewportSize(viewport);
+      await setTextSize(page, textSize);
+      const release = await openBeforeCode(page, '/transactions');
+      const {frame, part} = openingFrame(page);
+      try {
+        await expect(part('nav')).toHaveCount(0);
+        const expectSamePlaces = await takesPlaceOf(
+          {title: part('title'), field: part('field')},
+          {
+            title: loginForm(page).heading,
+            field: page.locator('[data-field]').first(),
+          },
+        );
+        release();
+        await expect(frame).toHaveCount(0);
+        await expectSamePlaces();
+      } finally {
+        release();
+      }
+    });
+
+  test('the frame goes when the app code fails to load', async ({page, freshAccount: _account}) => {
+    await saveAccountOnDevice(page);
+    const fail = await holdRequests(page, MAIN_CODE, {then: (route) => route.abort()});
+    await page.goto('/', {waitUntil: 'commit'});
+    const {frame} = openingFrame(page);
+    try {
+      await expect(frame).toBeVisible();
+    } finally {
+      fail();
+    }
+    await expect(frame).toHaveCount(0);
+  });
+});
+
+test('the saved app draws the frame offline', async ({page, context, freshAccount: _account}) => {
+  await saveAccountOnDevice(page);
+  await waitForOfflineShell(page);
+  await page.addInitScript(() => {
+    new MutationObserver((_changes, watch) => {
+      if (!document.querySelector('#opening [data-part=nav]')) return;
+      watch.disconnect();
+      document.documentElement.dataset.sawFrame = '';
+    }).observe(document, {childList: true, subtree: true});
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('html[data-saw-frame]')).toBeAttached();
+  await expect(sidebar(page).navigation).toBeVisible();
+  await expect(openingFrame(page).frame).toHaveCount(0);
+});

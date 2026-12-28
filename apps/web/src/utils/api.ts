@@ -9,9 +9,12 @@ import {
 import {notice} from '@/components/core/notice';
 
 import {anySignal} from './any-signal';
+import {takeEarlySessionCheck} from './early-session-check';
+import {READ_TIMEOUT_MS} from './read-timeout';
 import {parseRetryAfter} from './retry-after';
 import {saveFile} from './save-file';
 import {readStorage, writeStorage} from './storage';
+import {ACCOUNT_SIGNAL_KEY, PENDING_LOGOUT_KEY} from './storage-keys';
 
 export class HttpError extends Error {
   constructor(
@@ -134,8 +137,6 @@ export const markSignedIn = () => {
 
 export const getSessionSignal = () => sessionController.signal;
 
-const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
-const ACCOUNT_SIGNAL_KEY = 'wisp-logout-signal';
 const ANSWER_HANDOVER_MS = 250;
 
 let logoutRequest: Promise<void> | undefined;
@@ -268,8 +269,6 @@ function assertSameSession(epoch: number) {
   if (epoch !== sessionEpoch) throw new SessionChangedError('Session changed');
 }
 
-const READ_TIMEOUT_MS = 15_000;
-
 const isCancelled = (signal?: AbortSignal | null) =>
   !!signal?.aborted &&
   !(signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError');
@@ -312,12 +311,15 @@ async function request<T = unknown>(
     throw unsent;
   }
   const lossesWhenSent = connectionLosses;
-  const response = await fetch(url, {
-    headers,
-    credentials: 'include',
-    ...init,
-    signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined),
-  }).catch(async (error: unknown) => {
+  const ask = () =>
+    fetch(url, {
+      headers,
+      credentials: 'include',
+      ...init,
+      signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined),
+    });
+  const early = resource === '/accounts/me' && !isWrite ? takeEarlySessionCheck() : undefined;
+  const response = await (early ?? ask()).catch(async (error: unknown) => {
     if (isCancelled(init?.signal)) throw error;
     const wispAnswers = !init?.neededByWholeApp && (await wispStillAnswers());
     if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();

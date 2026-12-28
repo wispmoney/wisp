@@ -1,0 +1,32 @@
+import {expect, test} from 'vitest';
+
+import {openingKind} from '@/components/shell/opening/opening-kind';
+
+const kindOf = (path: string, {hasSavedAccount = true, hasSearch = false} = {}) =>
+  openingKind({path, hasSavedAccount, hasSearch});
+
+test('a device with a saved account opens the frame of the page in the address', () => {
+  expect(
+    ['/', '/transactions/', '/settings', '/settings/security'].map((path) => kindOf(path)),
+  ).toEqual(['home', 'transactions', 'settings', 'section']);
+});
+
+test('an address with a search, or below a main page, gets only the bar or dock', () => {
+  expect(kindOf('/accounts', {hasSearch: true})).toBe('app');
+  expect(kindOf('/trends/categories/groceries')).toBe('app');
+});
+
+test('a device without a saved account opens the login frame for an address in the app', () => {
+  expect(
+    ['/', '/settings/security', '/login', '/signup'].map((path) =>
+      kindOf(path, {hasSavedAccount: false}),
+    ),
+  ).toEqual(['login', 'login', 'login', 'signup']);
+});
+
+test('a public page has no frame', () => {
+  expect([kindOf('/help'), kindOf('/help', {hasSavedAccount: false})]).toEqual([
+    undefined,
+    undefined,
+  ]);
+});

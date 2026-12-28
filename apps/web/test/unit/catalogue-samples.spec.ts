@@ -23,6 +23,7 @@ const EXCEPTIONS = {
   notAsked: {
     'draws nothing: tells the headings below it where to stop': ['GroupTop'],
     'an amount inside a sentence: Figure is shown in every size': ['MoneyWords'],
+    'the picture inside Wordmark, which is shown': ['WordmarkPicture'],
     'only keeps the room of the longest label': ['WidestLabel'],
     'measured once a button on the page raises or shows it': ['Notices', 'Tooltip'],
   },

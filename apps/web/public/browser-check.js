@@ -55,6 +55,8 @@
     message.appendChild(line);
   }
 
+  var opening = document.getElementById('opening');
+  if (opening) opening.parentNode.removeChild(opening);
   var root = document.getElementById('root');
   root.parentNode.replaceChild(screen, root);
 

@@ -26,6 +26,12 @@ The `browserslist` list in `package.json` names a fixed minimum version per brow
 
 `public/first-theme.js` gives the page its theme (the one chosen in Wisp, else the device's) before the first paint, so a slow start isn't white in dark theme. It blocks the paint, so keep it tiny. It needs to run in supported browsers only: an older one gets its message, in the device's theme, from `public/browser-check.js`. It is a file because the content security policy allows no inline script, and it reads the storage key that `src/providers/theme.provider.tsx` writes.
 
+`config/opening.ts` then draws the page's frame before the app's code has run: the bar or dock, the title's place and still grey shapes. The build renders it from the components and class lists the real pages use (`src/components/shell/opening`), so the browser lays it out at every width and text size. When the top of a page changes, change its frame too.
+
+- It holds no figure, name or other account data. The address and whether a saved account is on the device choose it; without one, an address in the app gets the login page's frame. An address with a search, or below a main page, gets only the bar or dock.
+- It is hidden from assistive technology, can't be focused, and goes once `#root` has a `main` or a script fails to load.
+- The same script sends the session check, which `src/utils/api.ts` uses once, and asks for the page's code at low priority. Keep it small: it shares the line with the app's code.
+
 ## `NODE_ENV` changes the build
 
 The build reads the ambient `NODE_ENV`. With `NODE_ENV=test` (or anything other than unset/`production`) during `vite build`:
