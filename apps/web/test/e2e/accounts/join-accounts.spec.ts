@@ -1,16 +1,18 @@
 import type {Locator, Page} from '@playwright/test';
-import type {
-  BankAccountJoinRequest,
-  TestBankAccountInput,
-  TestBankDataRequest,
-  TestBankDataResponse,
-  TestBankTransactionInput,
-  UpdateBankAccountRequest,
+import {
+  BANK_ACCOUNT_JOIN_UNDO_ERROR_MESSAGES,
+  type BankAccountJoinRequest,
+  type TestBankAccountInput,
+  type TestBankDataRequest,
+  type TestBankDataResponse,
+  type TestBankTransactionInput,
+  type UpdateBankAccountRequest,
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply, mockBankRefresh} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -115,14 +117,17 @@ function recordJoinAnswers(page: Page) {
   return answers;
 }
 
+const questionOf = (page: Page) =>
+  page.getByRole('dialog', {name: QUESTION}).or(page.getByRole('complementary', {name: QUESTION}));
+
 const joinDialog = (page: Page) => {
-  const dialog = page.getByRole('dialog', {name: QUESTION});
-  const into = dialog.getByRole('group', {name: 'Join Example Pot into'});
+  const dialog = questionOf(page);
+  const into = dialog.getByRole('radiogroup', {name: 'Join Example Pot into'});
   return {
     dialog,
     entries: dialog.getByRole('list').locator(':scope > li'),
     into,
-    option: (text: string) => into.locator('label').filter({hasText: text}),
+    option: (text: string) => into.getByRole('radio').filter({hasText: text}),
   };
 };
 
@@ -159,14 +164,40 @@ for (const width of [1440, 390]) {
     await expect(into.getByRole('radio')).toHaveCount(3);
     await expect(into.getByRole('radio', {name: 'Keep apart'})).toBeChecked();
     await expect(dialog).toContainText(
-      "Joining can't be undone. Accounts you leave unticked stay apart, and you won't be asked about them again.",
+      "You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked about them again.",
     );
     await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', {name: 'Not now'}).click();
     await expect(dialog).toBeHidden();
+    const accounts = accountsPage(page);
     await expect(
-      accountsPage(page).bank(BANK).getByText('You may already import 3 of these accounts'),
+      accounts.bank(BANK).getByText('You may already import 3 of these accounts'),
     ).toBeVisible();
+    expect(answers).toEqual([]);
+  });
+
+  test(`Back, Escape and Close leave the question for later and return to Review, at ${width}px`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await bankWithImportedAccounts(page, bankData);
+    const answers = recordJoinAnswers(page);
+    await page.goto('/accounts');
+    const {dialog} = joinDialog(page);
+    const review = accountsPage(page).bank(BANK).getByRole('button', {name: 'Review'});
+    for (const leave of [
+      () => page.goBack(),
+      () => page.keyboard.press('Escape'),
+      () => dialog.getByRole('button', {name: 'Close'}).click(),
+    ]) {
+      await review.click();
+      await expect(dialog.getByRole('heading', {name: QUESTION})).toBeFocused();
+      await leave();
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL(/\/accounts$/);
+      await expect(review).toBeFocused();
+    }
     expect(answers).toEqual([]);
   });
 
@@ -224,23 +255,23 @@ for (const width of [1440, 390]) {
     const review = accounts.bank(BANK).getByText('You may already import 3 of these accounts');
     await expect(review).toBeVisible();
     await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
-    const {dialog, entries, into, option} = joinDialog(page);
-    const confirm = dialog.getByRole('button', {name: /^Join|^Keep all apart/});
-    await expect(confirm).toHaveText('Join 1 account');
+    const {dialog, entries, option} = joinDialog(page);
+    const confirm = dialog.getByRole('button', {name: /^Join|^Keep all apart|^Try again/});
+    await expect(confirm).toHaveAccessibleName('Join 1 account');
     await entries.nth(1).getByRole('checkbox').click();
-    await expect(confirm).toHaveText('Join 2 accounts');
+    await expect(confirm).toHaveAccessibleName('Join 2 accounts');
     await option('••5678').click();
-    await expect(confirm).toHaveText('Join 3 accounts');
+    await expect(confirm).toHaveAccessibleName('Join 3 accounts');
     await option('••1234').click();
-    await expect(into.getByRole('radio', {name: /••5678/})).not.toBeChecked();
-    await expect(confirm).toHaveText('Join 3 accounts');
+    await expect(option('••5678')).not.toBeChecked();
+    await expect(confirm).toHaveAccessibleName('Join 3 accounts');
     await entries.nth(0).getByRole('checkbox').click();
     await entries.nth(1).getByRole('checkbox').click();
     await option('Keep apart').click();
-    await expect(confirm).toHaveText('Keep all apart');
+    await expect(confirm).toHaveAccessibleName('Keep all apart');
     await entries.nth(0).getByRole('checkbox').click();
     await option('••1234').click();
-    await expect(confirm).toHaveText('Join 2 accounts');
+    await expect(confirm).toHaveAccessibleName('Join 2 accounts');
     await confirm.click();
     await expect(dialog.getByRole('alert')).toContainText("Couldn't join the accounts");
     await confirm.click();
@@ -279,7 +310,7 @@ for (const width of [1440, 390]) {
       })),
     );
     await page.goto('/accounts?result=connected');
-    const dialog = page.getByRole('dialog', {name: QUESTION});
+    const {dialog} = joinDialog(page);
     await expect(dialog.getByRole('list').locator(':scope > li')).toHaveCount(12);
     const inView = [
       dialog.getByRole('heading', {name: QUESTION}),
@@ -287,12 +318,11 @@ for (const width of [1440, 390]) {
     ];
     for (const part of [
       ...inView,
-      dialog.getByText("Joining can't be undone."),
+      dialog.getByText('You can undo joining for an hour.'),
       dialog.getByRole('button', {name: 'Not now'}),
     ])
       await expect(part).toBeInViewport({ratio: 1});
-    const scroll = dialog.getByTestId('join-pairs-scroll');
-    const list = scroll.locator('[data-radix-scroll-area-viewport]').or(scroll).last();
+    const list = dialog.getByRole('group', {name: QUESTION});
     expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
       true,
     );
@@ -303,3 +333,81 @@ for (const width of [1440, 390]) {
     for (const part of inView) await expect(part).toBeInViewport({ratio: 1});
   });
 }
+
+async function joinedCard(
+  page: Page,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
+  await bankData({
+    bankName: BANK,
+    accounts: [{name: 'Example Checking', iban: EXAMPLE_IBAN}],
+  });
+  await importedAtBank(page, bankData, [
+    {
+      name: 'Example Current',
+      iban: EXAMPLE_IBAN,
+      transactions: rows(3, '2025-01-03', '2025-10-31'),
+    },
+  ]);
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
+  const {dialog} = joinDialog(page);
+  await dialog.getByRole('button', {name: 'Join 1 account'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(accounts.account('Example Current')).toHaveCount(0);
+  await accounts.account('Example Checking').click();
+  const offer = accounts.panel.getByText(
+    /^Joined with an account you imported\. You can undo this until \d{2}:\d{2}\.$/,
+  );
+  await expect(offer).toBeVisible();
+  return {accounts, offer, undo: accounts.panel.getByRole('button', {name: 'Undo join'})};
+}
+
+const UNDO_URL = `${API_URL}/bank-connections/join/undo/*`;
+
+for (const width of [1440, 390])
+  test(`a join is undone from the joined account's details after a failed try, brings the imported account back and keeps the two apart, at ${width}px`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const {accounts, offer, undo} = await joinedCard(page, bankData);
+    await expectAccessible(page);
+    await errorReply(page, UNDO_URL, {
+      times: 1,
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
+    await undo.click();
+    await expect(accounts.panel.getByRole('alert')).toHaveText("Couldn't undo. Try again.");
+    await accounts.panel.getByRole('button', {name: 'Try again'}).click();
+    await expect(offer).toHaveCount(0);
+    await expect(page.getByText('The accounts are separate again', {exact: true})).toHaveCount(1);
+    await accounts.closePanel.click();
+    await expect(accounts.account('Example Current')).toBeVisible();
+    await expect(accounts.account('Example Checking')).toBeVisible();
+    await expect(accounts.bank(BANK).getByRole('button', {name: 'Review'})).toHaveCount(0);
+  });
+
+for (const [code, why] of Object.entries(BANK_ACCOUNT_JOIN_UNDO_ERROR_MESSAGES))
+  test(`a join that can't be undone (${code}) says why and is no longer offered`, async ({
+    page,
+    bankData,
+  }) => {
+    const {accounts, offer, undo} = await joinedCard(page, bankData);
+    await errorReply(page, UNDO_URL, {body: {statusCode: 410, message: why, code}});
+    await undo.click();
+    await expect(accounts.panel.getByRole('alert')).toHaveText(why);
+    await expect(offer).toHaveCount(0);
+    await expect(undo).toHaveCount(0);
+  });
+
+test('a join is offered for undoing until its hour ends', async ({page, bankData}) => {
+  await page.clock.install();
+  const {accounts, offer} = await joinedCard(page, bankData);
+  await skipClock(page, '59:00');
+  await expect(offer).toBeVisible();
+  await skipClock(page, '02:00');
+  await expect(offer).toHaveCount(0);
+  await expect(accounts.hideSwitch).toBeVisible();
+});

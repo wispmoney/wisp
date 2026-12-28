@@ -89,11 +89,6 @@
       "count": 3
     }
   },
-  "src/features/accounts/components/account-join-dialog.tsx": {
-    "design/values": {
-      "count": 15
-    }
-  },
   "src/features/banking/api/use-bank-logos.ts": {
     "queries/shared-options": {
       "count": 1

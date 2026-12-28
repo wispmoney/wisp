@@ -10,19 +10,19 @@ import {mayHaveArrived} from './transaction-writes';
 
 export type UndoReference = {undoId: string; updated: number; deadline: number};
 
+export function undoDeadline(undoableUntil: string) {
+  const now = Date.now();
+  const left = Date.parse(undoableUntil) - now;
+  const deviceClockIsRight = left > 0 && left <= BANK_TRANSACTION_UNDO_WINDOW_MS;
+  return now + (deviceClockIsRight ? left : BANK_TRANSACTION_UNDO_WINDOW_MS);
+}
+
 export function undoReference(
   {undoId, undoableUntil}: BankTransactionUndoReference,
   updated: number,
 ): UndoReference | null {
   if (!undoId || !undoableUntil) return null;
-  const now = Date.now();
-  const left = Date.parse(undoableUntil) - now;
-  const deviceClockIsRight = left > 0 && left <= BANK_TRANSACTION_UNDO_WINDOW_MS;
-  return {
-    undoId,
-    updated,
-    deadline: now + (deviceClockIsRight ? left : BANK_TRANSACTION_UNDO_WINDOW_MS),
-  };
+  return {undoId, updated, deadline: undoDeadline(undoableUntil)};
 }
 
 export const replacesUndo = ({updated, undoId}: {updated: number} & BankTransactionUndoReference) =>
