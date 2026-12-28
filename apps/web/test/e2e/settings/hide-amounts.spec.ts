@@ -73,7 +73,7 @@ test('no amount shows in what opens over a page while amounts are hidden', async
 
   await page.goto('/upcoming');
   await openSeries(page, 'Example Housing');
-  await expect(detail(page).getByText('Per year')).toBeVisible();
+  await expect(detail(page).getByRole('term').filter({hasText: 'Per year'})).toBeVisible();
   await expectNoAmounts(page);
 
   await page.goto('/transactions');

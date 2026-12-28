@@ -5,7 +5,7 @@ export function HideAmountsSetting() {
   return (
     <Switch
       label='Hide amounts'
-      detail='Names, percentages and the shape of charts stay visible.'
+      detail='For showing Wisp to someone. Names, percentages and the shape of charts stay visible.'
       checked={useAmountsHidden()}
       onCheckedChange={hideAmounts}
     />
