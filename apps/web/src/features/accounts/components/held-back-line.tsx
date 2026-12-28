@@ -12,7 +12,7 @@ import {
 } from '@/features/banking/utils/scope-notes';
 import {useLocalDate} from '@/hooks/use-local-date';
 
-const LINE = 'min-h-control content-center font-text text-control wrap-anywhere text-ink-quiet';
+import {SCOPE_LINE} from './scope-line';
 
 export function HeldBackLine({scope}: {scope: ReportScope | undefined}) {
   const today = useLocalDate();
@@ -26,13 +26,13 @@ export function HeldBackLine({scope}: {scope: ReportScope | undefined}) {
     <HoldRoom
       room={[
         expected && (
-          <p key='expected' className={LINE}>
+          <p key='expected' className={SCOPE_LINE}>
             {expected}
           </p>
         ),
       ]}
     >
-      {note && <p className={LINE}>{note}</p>}
+      {note && <p className={SCOPE_LINE}>{note}</p>}
     </HoldRoom>
   );
 }

@@ -1,8 +1,8 @@
 import {Info} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef} from 'react';
 
 import {CountStrip} from '@/components/core/count-strip';
-import {FailingLine} from '@/components/core/gives-way';
+import {StepAction} from '@/components/core/step-form';
 import {StepHint} from '@/components/core/step-page';
 import {bringIntoView} from '@/utils/bring-into-view';
 
@@ -10,7 +10,7 @@ import {namesIn} from '../utils/found-accounts';
 import {fileRowsTitle, formatCount, formatDateRange, plural} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {countsIn, hasNothingNew, totalIn} from '../utils/preview-counts';
-import {type ShownFailure, problemWords} from '../utils/refusal-copy';
+import {problemWords} from '../utils/refusal-copy';
 import {ChosenFiles, FileWords} from './file-words';
 import {FoundAccounts} from './found-accounts';
 import {ImportBankMark} from './import-bank-mark';
@@ -18,16 +18,6 @@ import {ImportButton} from './import-button';
 import {ImportFrame} from './import-frame';
 import {RowsWay} from './rows-page';
 import {FOUND_TITLE, type ImportStep} from './use-file-import';
-
-const TRUST = 'No transactions are saved until you import.';
-
-function useLastFailure(failure: ShownFailure | undefined, names: readonly string[]) {
-  const [last, setLast] = useState(failure);
-  if (failure && failure !== last) setLast(failure);
-  if (!last) return null;
-  const {title, text} = problemWords(last, names, 'names');
-  return `${title}. ${text}`;
-}
 
 export function FoundStep({
   step,
@@ -48,15 +38,19 @@ export function FoundStep({
   const names = namesIn(step);
   const counts = countsIn(preview);
   const range = formatDateRange(preview.dateFrom, preview.dateTo);
-  const fails = failure !== undefined && !isImporting;
-  const last = useLastFailure(
-    failure,
-    files.map(({name}) => name),
-  );
-  const reason = useRef<HTMLDivElement>(null);
-  const opensFailed = useRef(fails);
+  const problem =
+    failure &&
+    !isImporting &&
+    problemWords(
+      failure,
+      files.map(({name}) => name),
+      'names',
+    );
+  const said = problem && `${problem.title}. ${problem.text}`;
+  const action = useRef<HTMLDivElement>(null);
+  const opensFailed = useRef(Boolean(said));
   useEffect(() => {
-    if (opensFailed.current) bringIntoView(reason.current!);
+    if (opensFailed.current) bringIntoView(action.current!);
   }, []);
   return (
     <ImportFrame
@@ -105,22 +99,11 @@ export function FoundStep({
         </>
       }
       foot={
-        <>
-          <ImportButton step={step} isImporting={isImporting} onImport={() => onImport(names)} />
-          <div
-            ref={reason}
-            className='w-full pt-1 text-center font-text text-detail text-balance text-ink-quiet'
-          >
-            <FailingLine
-              failure={{
-                text: fails ? (last ?? undefined) : undefined,
-                room: last ? [TRUST, last] : [TRUST],
-              }}
-            >
-              {TRUST}
-            </FailingLine>
-          </div>
-        </>
+        <div ref={action} className='w-full'>
+          <StepAction message={said ? {kind: 'failure', text: said} : null}>
+            <ImportButton step={step} isImporting={isImporting} onImport={() => onImport(names)} />
+          </StepAction>
+        </div>
       }
     />
   );

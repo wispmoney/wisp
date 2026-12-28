@@ -11,6 +11,7 @@ export function statementImport(page: Page) {
   const importButton = sheet.getByRole('button', {
     name: /^Import ([\d,]+ transactions?|this file|these files)$/,
   });
+  const reminderDay = sheet.getByRole('button', {name: /^(Send on |Saving…)/});
   return {
     sheet,
     leave: () => addData.leave(),
@@ -43,6 +44,12 @@ export function statementImport(page: Page) {
       .filter({has: page.getByRole('textbox', {name: /^Account name/})}),
     balance: sheet.getByRole('form', {name: 'Balance today'}),
     reminder: sheet.getByRole('switch', {name: 'Remind me every month to add the next file'}),
+    reminderDay,
+    async pickReminderDay(name: string) {
+      await reminderDay.click();
+      const days = page.getByRole('dialog', {name: 'Day of the month'});
+      await days.getByRole('radio', {name, exact: true}).click();
+    },
     wentTo: sheet.getByRole('list', {name: 'Went to'}).getByRole('listitem'),
     neverSent: (list: 'Rows not added' | 'Removed transactions') => {
       const rows = sheet.getByRole('list', {name: list});

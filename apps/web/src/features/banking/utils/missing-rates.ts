@@ -1,6 +1,21 @@
+import {type AccountEntry, accountBalance} from './account-groups';
+
+const listed = (currencies: string[]) => [...new Set(currencies)].join(' and ');
+
 export function lacksRateFor(currencies: string[]) {
-  const all = [...new Set(currencies)].join(' and ');
+  const all = listed(currencies);
   return `because an exchange rate${all && ` for ${all}`} is missing`;
 }
 
 export const noTotal = (reason: string) => `No total, ${reason}`;
+
+export const noTotalAfter = (date: string, reason: string) => `No total after ${date}, ${reason}`;
+
+export const noRateFor = (currencies: string[]) => `No rate for ${listed(currencies)}`;
+
+export const currenciesWithoutRate = (shown: AccountEntry[]) =>
+  shown.flatMap(({account, connection}) => {
+    const amount = accountBalance(account)?.amount ?? 0;
+    const isCounted = account.currency === connection.baseCurrency || amount === 0;
+    return isCounted || account.currentBalanceInBaseCurrency ? [] : [account.currency];
+  });

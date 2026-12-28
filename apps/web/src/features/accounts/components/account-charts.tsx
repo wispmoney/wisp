@@ -6,7 +6,7 @@ import {Total, TotalBone} from '@/components/core/total';
 import {useIsOutline} from '@/components/shared/use-outline';
 import {FigureBesideReset, Reason} from '@/features/banking/components/figure-beside-reset';
 import {type Money, accountBalance} from '@/features/banking/utils/account-groups';
-import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
+import {currenciesWithoutRate, lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import {longestFigure} from '@/features/banking/utils/reading-days';
 import {useLocalDate} from '@/hooks/use-local-date';
 import type {PickedDay} from '@/hooks/use-picked-day';
@@ -60,6 +60,7 @@ export function TotalSection({
       currency: account.currency,
       amountNow: accountBalance(account)?.amount ?? null,
     })),
+    withoutRate: total === null ? currenciesWithoutRate(shown) : undefined,
     isWaiting: isLoading,
   });
   const currenciesOf = (ids: string[]) =>

@@ -3,9 +3,9 @@ import {Check} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {CountStrip} from '@/components/core/count-strip';
-import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
 import {RowLine} from '@/components/core/row';
+import {StepAction} from '@/components/core/step-form';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useMounted} from '@/hooks/use-mounted';
 
@@ -124,21 +124,19 @@ export function RemoveStep({
       }
       foot={
         <>
-          <Button
-            variant='negative'
-            busy={isPending}
-            busyLabel='Deleting…'
-            failed={failure.failed}
-            onClick={() => void confirm()}
+          <StepAction
+            message={failure.failed ? {kind: 'failure', text: failure.inPlace.text} : null}
           >
-            Delete import
-          </Button>
-          <div className='w-full text-center text-detail text-balance text-ink-quiet'>
-            <FailingLine failure={failure.inPlace}>
-              This can&apos;t be undone, but you can import{' '}
-              {summary.filesCount === 1 ? 'the file' : 'the files'} again.
-            </FailingLine>
-          </div>
+            <Button
+              variant='negative'
+              busy={isPending}
+              busyLabel='Deleting…'
+              failed={failure.failed}
+              onClick={() => void confirm()}
+            >
+              Delete import
+            </Button>
+          </StepAction>
           <Button variant='text' locked={isPending} onClick={onCancel}>
             Keep import
           </Button>

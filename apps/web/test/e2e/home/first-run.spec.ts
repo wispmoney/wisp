@@ -125,7 +125,6 @@ async function checkAndImport(sheet: Locator) {
   const name = found.getByRole('textbox', {name: 'Account name'});
   await expect(name).toHaveValue('NL91 ABNA 0417 1643 00');
   await name.fill('Example current account');
-  await expect(sheet.getByText('No transactions are saved until you import.')).toBeVisible();
   await sheet.getByRole('button', {name: 'Import 3 transactions'}).click();
 }
 

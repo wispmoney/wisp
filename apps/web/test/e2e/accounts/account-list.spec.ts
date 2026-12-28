@@ -4,6 +4,7 @@ import type {
   BankConnectionAspsp,
   BankLogo,
   ReportingCurrencyUpdateRequest,
+  ScopedBankBalanceTrend,
   TestBankAccountInput,
   TestBankDataRequest,
   TestBankDataResponse,
@@ -17,6 +18,7 @@ import {
   accountsPage,
   addDataPage,
   expect,
+  home,
   sidebar,
   test,
   transactionList,
@@ -32,6 +34,7 @@ import {
   mockBankRefresh,
   rateLimited,
   routeBankConnectionsApi,
+  worstCaseReply,
 } from '../../utils/api-mocks';
 import {expectLogoPlate} from '../../utils/bank-connections';
 import {
@@ -352,16 +355,44 @@ test.describe('the Accounts total on a 320px phone', () => {
     await expect(accounts.totalFigure).toHaveText('€1,335.00');
   });
 
-  test('names the currency without an exchange rate instead of a total', async ({
+  test('names the currency without an exchange rate instead of a total, on Accounts, under its line since the last day with a total, and on Home', async ({
     page,
     bankData,
   }) => {
+    await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+      const response = await route.fetch();
+      const trend = (await response.json()) as ScopedBankBalanceTrend;
+      const periods = trend.periods.map((period, index) => ({
+        ...period,
+        total: index < trend.periods.length - 2 ? '30.00' : null,
+        accounts: trend.scope.bankAccountIds.map((id) => ({
+          id,
+          unknown: false,
+          ownBalance: '10.00',
+          balance: index < trend.periods.length - 2 ? '10.00' : null,
+        })),
+      }));
+      await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+    });
     const {accounts} = await showDollars(page, bankData, '50.00', null);
+    const reason = 'No total, because an exchange rate for USD is missing';
+    await expect(accounts.total.getByText(reason)).toBeVisible();
     await expect(
-      accounts.total.getByText('No total, because an exchange rate for USD is missing'),
+      accounts.total.getByText(
+        /^No total after \d+ \w+( \d{4})?, because an exchange rate for EUR and USD is missing$/,
+      ),
     ).toBeVisible();
-    await expect(accounts.total.getByText(/^No /)).toHaveCount(1);
+    await expect(accounts.total.getByText(/^No /)).toHaveCount(2);
     await expect(accounts.totalFigure).toHaveCount(0);
+
+    await page.goto('/');
+    const {balance} = home(page);
+    await expect(balance).toContainText('—');
+    await expect(balance.getByText(reason)).toBeVisible();
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(balance.getByText('No rate for USD', {exact: true})).toBeVisible();
+    await expect(balance).toHaveAccessibleName(new RegExp(`^${reason}`));
+    await expectNoHorizontalOverflow(page);
   });
 
   test('takes a negative dollar balance off the euro total by its converted amount', async ({
