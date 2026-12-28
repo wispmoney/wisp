@@ -721,19 +721,14 @@ for (const {width, text, overflowChecks, label} of [
       await expect(accounts.total).toHaveAttribute('aria-busy', 'true');
       await expectNoHorizontalOverflow(page);
       await fitsLarger();
-      const [first, second, placeholderRow, shown] = await Promise.all([
+      const [first, second, placeholderRow] = await Promise.all([
         boxOf(accounts.total),
         boxOf(placeholder),
         boxOf(placeholder.locator('[data-bone-row]').first()),
-        boxOf(pageScroller(page)),
       ]);
-      const inset = first.x - shown.x;
-      expect({x: second.x, width: second.width}).toEqual({
-        x: shown.x,
-        width: first.width + 2 * inset,
-      });
+      expect({x: second.x, width: second.width}).toEqual({x: first.x, width: first.width});
       const amountEnd = async (row: Locator) => {
-        const box = await boxOf(row.locator('div, button').first().locator(':scope > *').last());
+        const box = await boxOf(row.locator('.figure').last());
         return box.x + box.width;
       };
       const placeholderAmountEnd = await amountEnd(placeholder.locator('[data-bone-row]').first());
