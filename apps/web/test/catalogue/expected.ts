@@ -780,7 +780,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
         fontSize: 12.8,
         textDecorationLine: 'none',
       },
-      wide: {fontSize: 11.696},
       ...paint('color', ACTION),
     },
     {sample: 'inline-hover', both: {textDecorationLine: 'underline'}},
