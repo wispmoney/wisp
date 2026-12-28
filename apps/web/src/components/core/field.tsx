@@ -1,4 +1,4 @@
-import {Check, Copy, Eye, EyeOff, Search, X} from 'lucide-react';
+import {Eye, EyeOff, Search, X} from 'lucide-react';
 import {
   type ComponentProps,
   type MouseEvent,
@@ -18,11 +18,12 @@ import {cn} from '@/utils/cn';
 import {authenticatorCode, backupCode} from '@/utils/login-code';
 
 import {Button} from './button';
+import {CopyButton, type CopyState} from './copy-button';
+import {copyFailure} from './copy-failure';
 import {type FailureInPlace, FailureWidth, FailureWords, GivesWay} from './gives-way';
 import {IconButton} from './icon-button';
 import {Tooltip} from './tooltip';
 import {useMeasured, widthOf} from './use-measured';
-import {WidestLabel} from './widest-label';
 
 export const FIELD_LOOK =
   'rounded-field bg-surface px-3 forced-colors:border forced-colors:border-forced-edge';
@@ -386,16 +387,12 @@ export function CodeField({
   );
 }
 
-const COPY_REFUSED = "Couldn't copy. Select it and copy it by hand.";
-
 type CopyFieldProps = Pick<FieldWords, 'label' | 'hint'> & {value: string; copyLabel?: string};
 
 export function CopyField(props: CopyFieldProps) {
   const {copy, copied, failed} = useCopy(props.value);
   return <CopyFieldLook {...props} copied={copied} refused={failed} onCopy={() => void copy()} />;
 }
-
-type CopyFieldLookProps = CopyFieldProps & {copied: boolean; refused: boolean; onCopy: () => void};
 
 export function CopyFieldLook({
   value,
@@ -404,36 +401,19 @@ export function CopyFieldLook({
   refused,
   onCopy,
   ...words
-}: CopyFieldLookProps) {
+}: CopyFieldProps & CopyState) {
   return (
-    <>
-      <InputField
-        readOnly
-        value={value}
-        spellCheck={false}
-        autoComplete='off'
-        look='font-mono text-ellipsis'
-        onFocus={(event) => event.currentTarget.select()}
-        failure={{text: refused ? COPY_REFUSED : undefined, room: [COPY_REFUSED]}}
-        end={
-          <span className='-mr-1.5 flex shrink-0'>
-            <Button variant='text' bleeds='start' onClick={onCopy}>
-              <WidestLabel
-                labels={[copyLabel, 'Copied']}
-                icon={copied ? <Check /> : <Copy />}
-                className='justify-items-end'
-              >
-                {copied ? 'Copied' : copyLabel}
-              </WidestLabel>
-            </Button>
-          </span>
-        }
-        {...words}
-      />
-      <span role='status' className='sr-only font-text'>
-        {copied && 'Copied'}
-      </span>
-    </>
+    <InputField
+      readOnly
+      value={value}
+      spellCheck={false}
+      autoComplete='off'
+      look='font-mono text-ellipsis'
+      onFocus={(event) => event.currentTarget.select()}
+      failure={copyFailure(refused)}
+      end={<CopyButton label={copyLabel} copied={copied} onCopy={onCopy} />}
+      {...words}
+    />
   );
 }
 

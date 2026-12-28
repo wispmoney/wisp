@@ -5,6 +5,8 @@ import {flushSync} from 'react-dom';
 
 import {Button, TextLink} from '@/components/core/button';
 import {type ChoiceRow, ChoiceRows} from '@/components/core/choice-rows';
+import {CodeBlock, CodeBlockLook} from '@/components/core/code-block';
+import {CopyButton} from '@/components/core/copy-button';
 import {Dialog} from '@/components/core/dialog';
 import {FactsList} from '@/components/core/facts-list';
 import {
@@ -37,6 +39,8 @@ import {offlineReason} from '@/utils/offline-reason';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
+const CODE_LINES =
+  '[mcp_servers.example]\nurl = "https://api.example.com/a-long-address-that-scrolls-inside-its-block/mcp"';
 const nothing = () => undefined;
 const answered = () => new Promise((resolve) => setTimeout(resolve, 800));
 const serverError = new HttpError(500, 'Internal Server Error');
@@ -339,6 +343,41 @@ function FieldParts() {
           <CopyFieldLook
             label='Access token'
             value='wisp_example_token_0123456789abcdef0123456789'
+            copied={false}
+            refused={true}
+            onCopy={nothing}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Copy button, before and after'>
+        <div data-sample='copy-button'>
+          <CopyButton copied={false} label='Copy token' aria-label='Copy it' onCopy={nothing} />
+        </div>
+        <div data-sample='copy-button-copied'>
+          <CopyButton copied={true} onCopy={nothing} />
+        </div>
+      </Specimen>
+      <Specimen state='Code to copy'>
+        <div data-sample='code-block'>
+          <CodeBlock label='Server URL' code='https://api.example.com/mcp' />
+        </div>
+      </Specimen>
+      <Specimen state='Code to copy, longer than its block, copied'>
+        <div data-sample='code-block-copied'>
+          <CodeBlockLook
+            label='config.toml'
+            code={CODE_LINES}
+            copied={true}
+            refused={false}
+            onCopy={nothing}
+          />
+        </div>
+      </Specimen>
+      <Specimen state="Code to copy, couldn't copy">
+        <div data-sample='code-block-refused'>
+          <CodeBlockLook
+            label='Command'
+            code={CODE_LINES}
             copied={false}
             refused={true}
             onCopy={nothing}
