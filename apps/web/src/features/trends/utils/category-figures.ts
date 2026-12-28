@@ -1,11 +1,11 @@
 import type {ReportScope, ScopedBankTransactionBreakdown} from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
 
 import type {BarState} from '@/components/charts/period-bar';
 import {type DayRange, daysIn, periodAround} from '@/features/banking/utils/report-period';
 import {type Calendar, type ShownPeriod, shownPeriod} from '@/features/banking/utils/shown-period';
 import {datedRangeLabel} from '@/utils/day-labels';
 import {toCents} from '@/utils/money';
+import {formatMonth} from '@/utils/month';
 
 import type {CategoryPeriod} from './category-periods';
 
@@ -57,7 +57,8 @@ function monthState(
 }
 
 function stateTogether(states: CategoryBar['state'][]): CategoryBar['state'] {
-  if (new Set(states).size === 1) return states[0];
+  const [first] = states;
+  if (first && states.every((state) => state === first)) return first;
   return states.includes('so-far') ? 'so-far' : 'partly-covered';
 }
 
@@ -90,20 +91,19 @@ export function categoryFigures(
     });
   const complete = months.filter(({isComplete}) => isComplete);
   const by = months.length > MOST_MONTH_BARS ? 'year' : 'month';
-  const groups = new Map<string, typeof months>();
+  const groups = new Map<string, {start: string; end: string; inBar: typeof months}>();
   for (const month of months) {
-    const {start} = shownPeriod({interval: by, period: month.start}, calendar);
-    groups.set(start, [...(groups.get(start) ?? []), month]);
+    const {start: key} = shownPeriod({interval: by, period: month.start}, calendar);
+    const {start = month.start, inBar = []} = groups.get(key) ?? {};
+    groups.set(key, {start, end: month.end, inBar: [...inBar, month]});
   }
-  const bars = [...groups].map(([key, inBar]): CategoryBar => {
-    const {start} = inBar[0];
-    const {end} = inBar[inBar.length - 1];
+  const bars = [...groups].map(([key, {start, end, inBar}]): CategoryBar => {
     const shown = shownPeriod({interval: by, period: key}, calendar);
     const state = stateTogether(inBar.map((month) => monthState(month, scope, today)));
     const isClipped = start !== shown.start || (end !== shown.end && state !== 'so-far');
     return {
       key,
-      tick: format(parseISO(key), by === 'year' ? 'yyyy' : 'MMM'),
+      tick: formatMonth(key.slice(0, 7), by === 'year' ? 'yyyy' : 'MMM'),
       name: isClipped ? datedRangeLabel(start, end, today) : shown.name,
       state,
       cents: sumOf(inBar),
