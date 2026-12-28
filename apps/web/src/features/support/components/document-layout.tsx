@@ -74,7 +74,10 @@ export function DocumentLayout({
             <nav
               ref={pinsWhereItStarts}
               aria-label={CONTENTS}
-              className='flex flex-col not-short:sticky not-short:top-(--pinned-start) not-short:pinned-height'
+              className={cn(
+                'flex flex-col [--pinned-end:--spacing(6)] not-short:sticky not-short:top-(--pinned-start) not-short:pinned-height',
+                !isInApp && '[--pinned-window:100dvh]',
+              )}
             >
               <p className='text-group text-ink-quiet'>{CONTENTS}</p>
               <ScrollArea

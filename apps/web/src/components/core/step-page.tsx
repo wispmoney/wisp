@@ -148,18 +148,27 @@ function TitleWords({children}: {children: string}) {
   );
 }
 
-function measuresLead(lead: HTMLElement | null) {
-  if (!lead) return;
-  const page = lead.parentElement!;
-  const sizes = new ResizeObserver(() =>
-    page.style.setProperty('--step-lead-height', `${lead.offsetHeight}px`),
-  );
-  sizes.observe(lead);
-  return () => sizes.disconnect();
-}
+const tellsHeight = (name: `--${string}`) => (part: HTMLElement | null) => {
+  if (!part) return;
+  const page = part.parentElement!;
+  const sizes = new ResizeObserver(() => page.style.setProperty(name, `${part.offsetHeight}px`));
+  sizes.observe(part);
+  return () => {
+    sizes.disconnect();
+    page.style.removeProperty(name);
+  };
+};
+
+const tellsLeadHeight = tellsHeight('--step-lead-height');
+const tellsFootHeight = tellsHeight('--step-foot-height');
 
 function marksStepFoot(foot: HTMLElement | null) {
   const stops = [marksPageFoot(foot), marksWhatFootCovers(foot)];
+  return () => stops.forEach((stop) => stop?.());
+}
+
+function marksHeldFoot(foot: HTMLElement | null) {
+  const stops = [marksStepFoot(foot), tellsFootHeight(foot)];
   return () => stops.forEach((stop) => stop?.());
 }
 
@@ -207,7 +216,7 @@ export function StepPage({
       heading.current!.focus({preventScroll: true});
   }, [opensVisit]);
   const drawnFoot = foot && (
-    <div ref={marksStepFoot} className='step-foot'>
+    <div ref={holdsFoot ? marksHeldFoot : marksStepFoot} className='step-foot'>
       {foot}
     </div>
   );
@@ -221,7 +230,7 @@ export function StepPage({
       )}
       {...props}
     >
-      <div ref={holdsFoot ? measuresLead : undefined} className='step-lead'>
+      <div ref={tellsLeadHeight} className='step-lead'>
         {ribbon && (
           <div
             className={cn('step-ribbon', ribbon !== 'weave' && 'step-ribbon-gives-way')}
