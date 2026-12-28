@@ -8,7 +8,7 @@ import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
-import type {NewAccounts} from '@/features/banking/components/spending-comparison';
+import type {AccountStarts} from '@/features/banking/components/spending-comparison';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
 import {againstOf} from '@/features/banking/utils/against';
@@ -48,7 +48,7 @@ type SpendingPanelProps = {
   isRoomKnown: boolean;
   recalculating?: boolean;
   reachable: ScopeNotes[];
-  startedAccounts: NewAccounts;
+  startedAccounts: AccountStarts;
   fallbackCurrency: string;
   failure: Failure | undefined;
   names: (id: string) => string;

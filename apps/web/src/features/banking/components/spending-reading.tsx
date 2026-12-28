@@ -9,7 +9,7 @@ import type {ShownPeriod} from '../utils/shown-period';
 import {flowLinks, spendingDays} from '../utils/spending-days';
 import {PeriodReading} from './period-reading';
 import type {LineRoom} from './reading-line';
-import {type NewAccounts, SpendingDelta} from './spending-comparison';
+import {type AccountStarts, SpendingDelta} from './spending-comparison';
 
 type SpendingReadingProps = {
   part: string;
@@ -18,7 +18,7 @@ type SpendingReadingProps = {
   pace: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
   room: ScopedSpendingPace[];
-  startedAccounts: NewAccounts;
+  startedAccounts: AccountStarts;
   fallbackCurrency: string;
   names: (id: string) => string;
   chosen: string[] | undefined;

@@ -16,13 +16,14 @@ import {BreakdownText, ReportRows} from './report-rows';
 const NAME = 'By account';
 
 export function AccountBalances({
-  figures: {today, period, choice, round, isTogether, notes},
+  figures: {today, period, choice, round, isTogether, isPeriodKnown, notes},
   columns,
 }: {
   figures: ReportFigures;
   columns: HTMLElement | null;
 }) {
-  const {data: known, read} = useBalance(today, choice, balanceInterval(period));
+  const {data: answer, read} = useBalance(today, choice, balanceInterval(period));
+  const known = isPeriodKnown ? answer : undefined;
   const failure = useHeldFailure(read, {scope: round, section: {missing: !known, reads: []}});
   const names = useReportAccounts();
   const [{accounts: remembered}] = useState(trendsRows);

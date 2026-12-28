@@ -399,6 +399,7 @@ test.describe('on a phone', () => {
     await details.inTotals.tap();
     await tapWhileSliding(details.button(/^Left out/));
     await expect(details.inTotals).toHaveText('In totalsLeft out');
+    await expect(details.inTotals.locator('svg')).toHaveCount(1);
     await details.close.tap();
 
     const filters = filterPanel(page);
