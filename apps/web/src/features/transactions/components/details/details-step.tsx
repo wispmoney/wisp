@@ -33,10 +33,12 @@ import {merchantQueryOptions} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {withoutIbans} from '@/utils/account-numbers';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {countLabel} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
+import {formatMoneyWithCode} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {usePaymentsAround} from '../../hooks/use-payments-around';
@@ -408,7 +410,7 @@ function MerchantRow({
       detail={
         <HeldDetail
           room={[room]}
-        >{`${merchant.name} · ${countLabel(count ?? merchant.count, 'transaction')}`}</HeldDetail>
+        >{`${withoutIbans(merchant.name)} · ${countLabel(count ?? merchant.count, 'transaction')}`}</HeldDetail>
       }
       onClick={onOpen}
     />
@@ -419,23 +421,23 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
   const {accountNameOf} = useActiveBankAccounts();
   const exchangeRate = formatBankTransactionExchangeRate(transaction);
   const money = (amount: string | null, currency: string | null) =>
-    amount && currency ? `${Number(amount).toFixed(2)} ${currency}` : null;
+    amount && currency ? formatMoneyWithCode(amount, currency) : null;
   const withScheme = (value: string | null, scheme: string | null) =>
     value && (scheme ? `${value} · ${scheme}` : value);
   const facts: [string, string | null][] = [
-    ['Original description', transaction.description || 'Not provided by your bank'],
+    ['Original description', withoutIbans(transaction.description || 'Not provided by your bank')],
     [
       'Transaction date',
       transaction.transactionDate && formatBankTransactionDate(transaction.transactionDate),
     ],
     ['Booking date', transaction.bookingDate && formatBankTransactionDate(transaction.bookingDate)],
     ['Value date', transaction.valueDate && formatBankTransactionDate(transaction.valueDate)],
-    ['Other party', transaction.counterpartyName],
+    ['Other party', withoutIbans(transaction.counterpartyName ?? '')],
     ['Transaction type', formatBankTransactionType(transaction.transactionType)],
     ['Account', accountNameOf(transaction)],
     ['Bank', [transaction.bankName, transaction.bankCountry].filter(Boolean).join(' · ')],
     ['Merchant category code', transaction.merchantCategoryCode],
-    ['Provider classification', transaction.providerTransactionDescription],
+    ['Provider classification', withoutIbans(transaction.providerTransactionDescription ?? '')],
     [
       'Balance after transaction',
       money(transaction.balanceAfterAmount, transaction.balanceAfterCurrency),
@@ -444,7 +446,10 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
     ['Exchange rate', withScheme(exchangeRate, transaction.exchangeRateType)],
     [
       'Payment reference',
-      withScheme(transaction.referenceNumber, transaction.referenceNumberScheme),
+      withScheme(
+        transaction.referenceNumber && withoutIbans(transaction.referenceNumber),
+        transaction.referenceNumberScheme,
+      ),
     ],
   ];
   return (

@@ -4,6 +4,7 @@ import type {
   BankImportSummary,
 } from '@wisp/contracts';
 
+import {realText, withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
 
 export type NeverSentGroup = {key: string; label: string; rows: BankImportNeverSentRow[]};
@@ -61,32 +62,34 @@ export function neverSentCount(summary: BankImportSummary, kind: BankImportNever
   return kind === 'not_in_bank' ? summary.rowsNotInBank : summary.rowsRemovedBySync;
 }
 
-const groupLabel = ({row}: BankImportNeverSentRow) =>
-  row.counterpartyName?.trim() ||
-  row.description?.trim() ||
-  row.remittanceInformation?.trim() ||
-  'No description';
+const groupName = ({row}: BankImportNeverSentRow) =>
+  realText(
+    row.counterpartyName?.trim() ||
+      row.description?.trim() ||
+      row.remittanceInformation?.trim() ||
+      'No description',
+  );
 
 export function neverSentRowTitle(row: BankImportNeverSentRow) {
-  return (
+  return withoutIbans(
     row.row.description?.trim() ||
-    row.row.remittanceInformation?.trim() ||
-    row.row.counterpartyName?.trim() ||
-    'Transaction'
+      row.row.remittanceInformation?.trim() ||
+      row.row.counterpartyName?.trim() ||
+      'Transaction',
   );
 }
 
 export function neverSentGroups(rows: readonly BankImportNeverSentRow[]): NeverSentGroup[] {
   const groups = new Map<string, NeverSentGroup>();
   for (const row of rows) {
-    const label = groupLabel(row);
-    const key = label.toLocaleLowerCase().replace(/\s+/g, ' ');
-    const group = groups.get(key) ?? {key, label, rows: []};
+    const name = groupName(row);
+    const key = name.toLocaleLowerCase().replace(/\s+/g, ' ');
+    const group = groups.get(key) ?? {key, label: withoutIbans(name), rows: []};
     group.rows.push(row);
     groups.set(key, group);
   }
   return [...groups.values()].sort(
-    (left, right) => right.rows.length - left.rows.length || left.label.localeCompare(right.label),
+    (left, right) => right.rows.length - left.rows.length || left.key.localeCompare(right.key),
   );
 }
 

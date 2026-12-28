@@ -1,5 +1,8 @@
 import {Toast} from '@base-ui/react/toast';
 
+import {withoutAccountNumbers} from '@/utils/account-numbers';
+import {onAmountsHidden} from '@/utils/hidden-amounts';
+
 type NoticeKind = 'plain' | 'failure' | 'warning' | 'waiting';
 
 export type NoticeAction = {label: string; run: () => unknown};
@@ -30,7 +33,9 @@ type Raise = (title: string, options?: NoticeOptions) => string;
 
 const raise =
   (kind: NoticeKind): Raise =>
-  (title, {id, description, action, stays = false, outlivesSession = false} = {}) => {
+  (said, {id, description: more, action, stays = false, outlivesSession = false} = {}) => {
+    const title = withoutAccountNumbers(said);
+    const description = more && withoutAccountNumbers(more);
     const text = [kind, title, description, action && [action.label, id]].join('\n');
     const copy = kind === 'waiting' ? undefined : copyOf(text);
     if (id && copy && copy !== id) noticeManager.close(copy);
@@ -58,6 +63,10 @@ export const notice = Object.assign(raise('plain'), {
   endSession: () => {
     for (const [id, {outlivesSession}] of live) if (!outlivesSession) noticeManager.close(id);
   },
+});
+
+onAmountsHidden(() => {
+  for (const id of live.keys()) noticeManager.close(id);
 });
 
 export const isInNotices = (place: EventTarget | null) =>
