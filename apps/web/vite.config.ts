@@ -18,7 +18,7 @@ function pwaManifestPlugin(basePath: string): Plugin {
         short_name: 'Wisp',
         id: basePath,
         description:
-          'A read-only view of your bank accounts: balances, transactions and where your money goes.',
+          'Your bank accounts in one place: balances, transactions and where your money goes.',
         start_url: basePath,
         scope: basePath,
         display: 'standalone',

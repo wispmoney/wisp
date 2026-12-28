@@ -7,6 +7,7 @@ import {REFUSED} from '../../utils/transaction-correction';
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
 
+const ON_ITS_LABEL = {x: 24, y: 24};
 type Details = ReturnType<typeof transactionDetails>;
 
 const COFFEE = 'Coffee shop';
@@ -52,7 +53,7 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
     },
     {
       step: 'In totals',
-      open: ({inTotals}: Details) => inTotals.tap({position: {x: 24, y: 24}}),
+      open: ({inTotals}: Details) => inTotals.tap({position: ON_ITS_LABEL}),
       save: /^Left out/,
       retry: /^Left out/,
       failure: "Couldn't save how this transaction counts.",

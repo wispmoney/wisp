@@ -1,6 +1,6 @@
 import {useEffect, useEffectEvent, useRef, useState} from 'react';
 
-import {keepRowInView} from '@/utils/page-scroller';
+import {isPartlyInView, keepInPlace} from '@/utils/page-scroller';
 
 const READ = 'main section[data-read]';
 
@@ -24,7 +24,9 @@ export function useInPlace<T>(next: T, change: string): T {
   }, []);
 
   const show = useEffectEvent(() => {
-    keepRowInView(READ, retried.current ?? sectionAtMiddle());
+    const retry = retried.current;
+    const read = retry?.isConnected && isPartlyInView(retry) ? retry : sectionAtMiddle();
+    if (read) keepInPlace(read);
     retried.current = null;
     setShown({value: next, change});
   });

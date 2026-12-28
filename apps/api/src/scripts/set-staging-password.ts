@@ -1,7 +1,7 @@
 import argon2 from 'argon2';
 import {DataSource} from 'typeorm';
 
-import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_NAME} from '../../scripts/seed-data/seed.constants';
+import {VERIFIED_ACCOUNT_EMAIL} from '../../scripts/seed-data/seed.constants';
 
 const REFRESH_DATABASE = 'wisp_staging_refresh';
 
@@ -22,8 +22,8 @@ export async function resetSingleStagingAccountPassword(queryable: Pick<DataSour
 
 	const passwordHash = await argon2.hash(password);
 	const [updated, affectedRows] = await queryable.query<[Array<{id: string}>, number]>(
-		'UPDATE accounts SET password = $1, name = $2, email = $3, "updatedAt" = NOW() WHERE id = $4 RETURNING id',
-		[passwordHash, VERIFIED_ACCOUNT_NAME, VERIFIED_ACCOUNT_EMAIL, accounts[0].id],
+		`UPDATE accounts SET password = $1, name = '', email = $2, "updatedAt" = NOW() WHERE id = $3 RETURNING id`,
+		[passwordHash, VERIFIED_ACCOUNT_EMAIL, accounts[0].id],
 	);
 	if (updated.length !== 1 || affectedRows !== 1) {
 		throw new Error('password update did not affect exactly one staging account');

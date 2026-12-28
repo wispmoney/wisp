@@ -185,7 +185,7 @@ for (const {device, width, minTouchHeight, drawer} of [
     const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
     await expect(section.getByText('No access tokens yet.')).toBeVisible();
     await expect(section).toContainText(
-      "Connect an AI tool to ask about your spending. It can read everything in your account, but can't change anything.",
+      "Connect an AI tool to ask about your spending. It can read your accounts, transactions and tags, but can't change anything.",
     );
     const createInSection = section.getByRole('button', {name: 'New token', exact: true});
     await createInSection.click();
@@ -489,7 +489,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
     const created = (await (await createdResponse).json()) as CreatedPersonalAccessToken;
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
     await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
-    await expect(failureIn(dialog)).toHaveText("Couldn't copy. Select it and copy it by hand.");
+    await expect(failureIn(dialog)).toHaveText("Couldn't copy. Select it and copy it yourself.");
     expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
     await dialog.getByRole('button', {name: 'Done', exact: true}).click();
@@ -529,7 +529,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await password.fill('not-the-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  await expect(failureIn(dialog)).toHaveText('Too many requests. Try again later.');
+  await expect(failureIn(dialog)).toHaveText('Too many requests. Try again in a moment.');
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
   fail = null;
   const refusal = page.waitForResponse(

@@ -26,5 +26,5 @@ export type LatestDataExportResponse = {
 export type DataExportErrorCode = 'data_export_not_found';
 
 export const DATA_EXPORT_ERROR_MESSAGES: Record<DataExportErrorCode, string> = {
-	data_export_not_found: 'This export is not available. Export your data again.',
+	data_export_not_found: 'This export is gone. Export your data again.',
 };
