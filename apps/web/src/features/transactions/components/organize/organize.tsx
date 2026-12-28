@@ -10,7 +10,6 @@ import type {
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {type Organizing, organizingIn, stepBefore, useOrganize} from '../../hooks/use-organize';
-import {CategoryList} from './category-list';
 import {DeleteTag} from './delete-tag';
 import {EditTag} from './edit-tag';
 import {ChooseMergeTarget, MergeTag} from './merge-tag';
@@ -23,8 +22,6 @@ type Screen = {title: string; place: number; isForm?: boolean; content: ReactNod
 
 function screenOf({step, tag, into}: Organizing): Screen {
   switch (step) {
-    case 'categories':
-      return {title: 'Categories', place: 0, content: <CategoryList />};
     case 'tags':
       return {title: 'Tags', place: 0, content: <TagList />};
     case 'new-tag':
@@ -48,7 +45,7 @@ function screenOf({step, tag, into}: Organizing): Screen {
           content: <TagOf id={tag}>{(found) => <ChooseMergeTarget tag={found} />}</TagOf>,
         };
       return {
-        title: 'Merge tag',
+        title: 'Merge tags',
         place: 3,
         isForm: true,
         content: (

@@ -9,7 +9,6 @@ import {
   Layers,
   ListChecks,
   Search,
-  Shapes,
   SlidersHorizontal,
   Tag,
   Undo2,
@@ -481,7 +480,7 @@ function Ledger({searchParams: asked}: PageProps) {
             onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
             sort={sort}
             onSort={applySort}
-            onOrganize={organize.open}
+            onOpenTags={organize.openTags}
             triggerRef={moreButton}
           />
         </div>
@@ -787,7 +786,7 @@ function MoreMenu({
   onSelect,
   sort,
   onSort,
-  onOrganize,
+  onOpenTags,
   triggerRef,
 }: {
   filters: BankTransactionSearchParams;
@@ -797,7 +796,7 @@ function MoreMenu({
   onSelect: (opener: HTMLElement | null) => void;
   sort: Sort;
   onSort: (sort: Sort) => void;
-  onOrganize: (step: 'categories' | 'tags') => void;
+  onOpenTags: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const [sorts, setSorts] = useState(false);
@@ -861,10 +860,7 @@ function MoreMenu({
       >
         Export this view
       </MenuItem>
-      <MenuItem icon={<Shapes />} onSelect={() => onOrganize('categories')}>
-        Categories
-      </MenuItem>
-      <MenuItem icon={<Tag />} onSelect={() => onOrganize('tags')}>
+      <MenuItem icon={<Tag />} onSelect={onOpenTags}>
         Tags
       </MenuItem>
     </StepMenu>

@@ -254,7 +254,7 @@ test.describe('What a page says before it has data', () => {
     await page.goto('/accounts');
     const main = page.getByRole('main');
     const failure = main.getByRole('region', {name: FAILED});
-    await expect(failure).toContainText('Wisp tries again on its own.');
+    await expect(failure.getByRole('paragraph')).toHaveText('Wisp tries again on its own.');
     await expect(accountsPage(page).accounts).toHaveCount(2);
 
     for (const {answer, message} of [

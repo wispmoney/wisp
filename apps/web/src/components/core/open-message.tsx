@@ -55,7 +55,7 @@ export function OpenMessage({
           )}
         </div>
         {action && (
-          <div className='flex grow flex-wrap items-center justify-between gap-x-6'>{action}</div>
+          <div className='flex grow flex-wrap items-center justify-between gap-x-2'>{action}</div>
         )}
       </div>
     </section>

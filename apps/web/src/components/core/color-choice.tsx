@@ -26,7 +26,7 @@ export function ColorChoice<Value extends string>({
 }: ColorChoiceProps<Value>) {
   const labelId = useId();
   return (
-    <div className='font-text'>
+    <div className='@container font-text'>
       <p id={labelId} className='pb-1.5 text-field-label text-ink-quiet'>
         {label}
       </p>
@@ -36,7 +36,7 @@ export function ColorChoice<Value extends string>({
         aria-labelledby={labelId}
         readOnly={busy}
         aria-disabled={busy || undefined}
-        className='grid grid-cols-4 aria-disabled:opacity-50 wide:-mx-2 wide:flex'
+        className='-mx-swatch-room grid grid-cols-[repeat(4,var(--spacing-touch))] justify-between aria-disabled:opacity-50 @min-swatch-line:grid-cols-[repeat(8,var(--spacing-touch))]'
       >
         {options.map((option) => (
           <Radio.Root
@@ -46,7 +46,7 @@ export function ColorChoice<Value extends string>({
             nativeButton
             render={<button type='button' />}
             style={{'--tone': option.color} as CSSProperties}
-            className='group/color grid min-h-touch min-w-0 press place-items-center rounded-focus focus-ring focus-inside wide:min-w-touch'
+            className='group/color grid size-touch press place-items-center rounded-focus focus-ring focus-inside'
           >
             <span
               data-swatch

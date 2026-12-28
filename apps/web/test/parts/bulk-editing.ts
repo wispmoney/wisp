@@ -58,7 +58,6 @@ export function transactionsMenu(page: Page) {
     select: item('Select transactions'),
     exportView: item('Export this view'),
     undo: item('Undo last bulk edit'),
-    categories: item('Categories'),
     tags: item('Tags'),
   };
 }

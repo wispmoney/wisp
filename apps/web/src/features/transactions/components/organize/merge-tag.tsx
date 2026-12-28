@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
-import {PropertyRow} from '@/components/core/property-row';
+import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {SearchList} from '@/components/core/search-list';
 import {useMergeTag, useTransactionsWithBoth} from '@/features/banking/api/use-notes-and-tags';
 import {useTagOptions} from '@/features/banking/api/use-tag-options';
@@ -104,22 +104,29 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
       <div className='pt-1 pb-3'>
         <PropertyRow
           label={<TagLabel tag={shown.tag} size='choice' />}
-          value={<WholeCount count={shown.tag.transactionCount} />}
+          value={
+            <span>
+              <WholeCount count={shown.tag.transactionCount} />
+              <span className='block text-detail text-ink-quiet'>Will be deleted</span>
+            </span>
+          }
         />
         <PropertyRow
           label={<TagLabel tag={shown.target} size='choice' />}
           value={<WholeCount count={shown.target.transactionCount} />}
         />
-        <PropertyRow
-          label='After merging'
-          value={
-            <Result
-              isCounting={shown.both.isLoading}
-              count={shown.count}
-              most={shown.tag.transactionCount + shown.target.transactionCount}
-            />
-          }
-        />
+        <PropertyGroup title='After merging'>
+          <PropertyRow
+            label={<TagLabel tag={shown.target} size='choice' />}
+            value={
+              <Result
+                isCounting={shown.both.isLoading}
+                count={shown.count}
+                most={shown.tag.transactionCount + shown.target.transactionCount}
+              />
+            }
+          />
+        </PropertyGroup>
         {shown.tag.transactionCount > 0 && (
           <HoldRoom room={[<FailedLineRoom key='failed' title={BOTH_FAILED} />]}>
             <Shared {...shown.both} />
@@ -131,18 +138,12 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
         busy={isWriting}
         busyLabel='Merging…'
         disabled={busy || both.isFirstCount}
-        line={
-          <>
-            <bdi className='text-ink'>{tag.name}</bdi> will be deleted. This also changes
-            transactions in hidden accounts.
-          </>
-        }
         onCommit={() => {
           setSent(live);
           void send(() => mergeTag({id: tag.id, into: target}));
         }}
       >
-        Merge tag
+        Merge tags
       </StepFoot>
     </>
   );

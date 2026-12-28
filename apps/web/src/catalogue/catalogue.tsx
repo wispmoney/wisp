@@ -91,6 +91,7 @@ import {
   UnknownSections,
 } from './parts';
 import {PictureChoices} from './picture-choices';
+import {PinnedParts} from './pinned-parts';
 import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
 import {SharedRows} from './shared-rows';
@@ -1377,7 +1378,7 @@ export function Catalogue() {
               kind='failure'
               data-sample='page-message-failure'
               title="Couldn't get transactions from Example Bank"
-              detail="Wisp tries again on its own. You don't need to do anything."
+              detail='Wisp tries again on its own.'
             />
           </Specimen>
           <Specimen state='Warning'>
@@ -1387,10 +1388,10 @@ export function Catalogue() {
               title='Money was still taken'
               detail='You cancelled this on 1 Oct. Since then you paid €14.99 on 3 Oct.'
               action={
-                <>
+                <span className='flex flex-wrap gap-x-6'>
                   <Button variant='text'>It was the last one</Button>
                   <Button variant='text'>It goes on after all</Button>
-                </>
+                </span>
               }
             />
           </Specimen>
@@ -2269,6 +2270,7 @@ export function Catalogue() {
       <DayGrids />
       <PictureChoices />
       <ColorChoices />
+      <PinnedParts />
 
       <RecurringParts />
 

@@ -1,7 +1,6 @@
 import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 import {
-  type BankTransactionBreakdown,
   type BankTransactionTotals,
   TAG_COLORS,
   TAG_NAME_MAX_LENGTH,
@@ -10,13 +9,7 @@ import {
 
 import {paid} from '../../data/home-bank-data.data';
 import {API_URL, expect, organizeSheet, test} from '../../fixtures';
-import {
-  fulfillError,
-  fulfillJson,
-  holdRequests,
-  mockApi,
-  worstCaseReply,
-} from '../../utils/api-mocks';
+import {fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
 import {pastTheRetries} from '../../utils/clock';
 import {
   animationsSettled,
@@ -53,29 +46,6 @@ const WORST_TAGS: TagWithCount[] = [
   transactionCount: 99_999 - index,
 }));
 
-const worstBreakdown = (url: string): BankTransactionBreakdown => {
-  const asked = new URL(url).searchParams;
-  return {
-    baseCurrency: 'EUR',
-    interval: 'year',
-    by: 'allCategories',
-    periods: [
-      {
-        start: asked.get('from')!,
-        end: asked.get('to')!,
-        complete: false,
-        total: '0.00',
-        parts: ['HOUSING_AND_UTILITIES', 'GROCERIES', 'UNCATEGORIZED'].map((key, index) => ({
-          key,
-          label: key,
-          amount: '10.00',
-          count: 128_590 - index,
-        })),
-      },
-    ],
-  };
-};
-
 async function expectFits(page: Page, sheet: Locator) {
   await animationsSettled(sheet);
   expect.soft(await outside(sheet, 'a, button, p, h2, h3, li, dd, input')).toEqual([]);
@@ -110,18 +80,10 @@ for (const {width, theme, text} of [
         count: 149_997,
         excluded: {missingBaseAmount: 0},
       });
-      await worstCaseReply(page, `${API_URL}/bank-transactions/breakdown?**`, (route) =>
-        fulfillJson<BankTransactionBreakdown>(route, worstBreakdown(route.request().url())),
-      );
-      await page.goto('/transactions?organize=categories');
+      await page.goto('/transactions?organize=tags');
       await expectTheme(page, theme);
       await setTextSize(page, text);
       const sheet = organizeSheet(page);
-      await expect(sheet.group('Other')).toHaveText([/128,588/]);
-      await expectFits(page, sheet.root);
-
-      await page.goto('/transactions?organize=tags');
-      await setTextSize(page, text);
       await expect(sheet.rows).toHaveCount(WORST_TAGS.length);
       await expectFits(page, sheet.root);
       await sheet.edit(WORST_TAGS[0].name).click();
@@ -184,7 +146,7 @@ for (const {width, text} of [
     expect(layoutShifts(before, await places())).toEqual([]);
   });
 
-  test(`at ${width}px and ${text} text, Merge tag keeps its place while the transactions with both tags are counted, can’t be, and are`, async ({
+  test(`at ${width}px and ${text} text, Merge tags keeps its place while the transactions with both tags are counted, can’t be, and are`, async ({
     page,
     bankData,
   }) => {
@@ -204,7 +166,7 @@ for (const {width, text} of [
     try {
       await sheet.merge.click();
       await sheet.target('Example town').click();
-      await expect(sheet.step('Merge tag')).toBeVisible();
+      await expect(sheet.step('Merge tags')).toBeVisible();
       await animationsSettled(sheet.root);
       counting = await places();
       await page.clock.install();

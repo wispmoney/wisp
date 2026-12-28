@@ -2,6 +2,7 @@ import {
   Bell,
   Check,
   CloudOff,
+  Ellipsis,
   FileQuestion,
   Inbox,
   Landmark,
@@ -30,6 +31,7 @@ import {
   SteadyIdentity,
   SteadyIdentityBones,
 } from '@/components/core/identity';
+import {JoinedRow, RowAction} from '@/components/core/joined-row';
 import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
 import {
@@ -47,6 +49,7 @@ import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
 import {SpendingRow} from '@/features/banking/components/spending-row';
+import {TagLabel} from '@/features/banking/components/tag-label';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -423,6 +426,27 @@ const linkRows = (titles: string[]) =>
 function LinkRows() {
   return (
     <Specimens>
+      <Specimen state='Two buttons in one row'>
+        {(['blue', 'teal'] as const).map((color, index) => (
+          <div key={color} data-sample={`joined-row-${color}`}>
+            <JoinedRow
+              row={
+                <RowLink
+                  to='/'
+                  title={
+                    <TagLabel
+                      size='choice'
+                      tag={{name: ['Example trip', LONG_NAME][index], color}}
+                    />
+                  }
+                  value='12'
+                />
+              }
+              action={<RowAction label='Edit tag' icon={<Ellipsis />} />}
+            />
+          </div>
+        ))}
+      </Specimen>
       <Specimen state='Rows that open a page'>
         <RowLink
           data-sample='row-link'

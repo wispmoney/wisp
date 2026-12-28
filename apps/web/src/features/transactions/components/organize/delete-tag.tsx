@@ -29,8 +29,7 @@ export function DeleteTag({tag}: {tag: TagWithCount}) {
       <p className='pt-1 pb-3 font-text text-copy text-balance wrap-anywhere text-ink'>
         {tag.transactionCount > 0 ? (
           <>
-            {name} will be removed from {countLabel(tag.transactionCount)}, also in hidden accounts.
-            The transactions stay.
+            {name} will be removed from {countLabel(tag.transactionCount)}.
           </>
         ) : (
           <>No transactions have {name}.</>

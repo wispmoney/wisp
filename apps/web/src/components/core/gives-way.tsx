@@ -71,7 +71,7 @@ export function GivesWay({
   );
 }
 
-type FailingLineProps = Pick<GivesWayProps, 'failure' | 'id' | 'children'>;
+type FailingLineProps = Pick<GivesWayProps, 'failure' | 'id'> & {children?: ReactNode};
 
 export function FailingLine({failure, id, children}: FailingLineProps) {
   const line = useRef<HTMLSpanElement>(null);

@@ -1,4 +1,3 @@
-import type {ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 
 import {FailingLine, type FailureInPlace} from '@/components/core/gives-way';
@@ -7,7 +6,6 @@ import {CommitButton} from '@/components/shared/commit-button';
 import {useOrganizeForm} from './organize-form';
 
 export function StepFoot({
-  line = null,
   failure,
   busy,
   busyLabel,
@@ -16,7 +14,6 @@ export function StepFoot({
   onCommit,
   children,
 }: {
-  line?: ReactNode;
   failure: FailureInPlace;
   busy: boolean;
   busyLabel?: string;
@@ -31,7 +28,7 @@ export function StepFoot({
     createPortal(
       <div className='grid grid-cols-1 gap-2'>
         <div className='font-text text-detail text-balance wrap-anywhere text-ink-soft'>
-          <FailingLine failure={failure}>{line}</FailingLine>
+          <FailingLine failure={failure} />
         </div>
         <CommitButton
           negative={negative}
