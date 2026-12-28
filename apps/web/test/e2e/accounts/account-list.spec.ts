@@ -272,11 +272,13 @@ test.describe('the Accounts total on a 320px phone', () => {
     });
 
   test('shows zero balances and their total as €0.00', async ({page, bankData}) => {
-    await show(page, bankData, [
+    const accounts = await show(page, bankData, [
       {...checking, balance: '0.00'},
       {...savings, balance: '0.00'},
     ]);
-    await expect(page.getByText('€0.00', {exact: true})).toHaveCount(4);
+    await expect(accounts.bank(BANK).getByText('€0.00', {exact: true})).toHaveCount(3);
+    await expect(accounts.totalFigure).toHaveText('€0.00');
+    await expect(accounts.mix.getByText('€0.00', {exact: true})).toHaveCount(2);
   });
 
   test('adds up a negative and a positive balance to €0.00', async ({page, bankData}) => {
