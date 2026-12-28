@@ -1543,6 +1543,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', BONE),
     },
     {
+      sample: 'bones-mark-cell',
+      part: 'span',
+      both: {width: 23, height: 23},
+      ...paint('backgroundColor', BONE),
+    },
+    {
       sample: 'bones-mark',
       part: 'span',
       both: {width: 53, height: 53},
@@ -1729,6 +1735,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {opacity: '0.5'},
     },
     {sample: SHEET, opener: 'once-layer-open', part: 'header button', both: {opacity: '1'}},
+  ],
+  'Tall layer that starts with a search field': [
+    {
+      sample: SHEET,
+      opener: 'search-layer-open',
+      both: {borderRadius: '20px', paddingTop: 8, paddingLeft: 24, paddingBottom: 8, width: 460},
+      ...paint('backgroundColor', PAPER),
+    },
+    {sample: SHEET, opener: 'search-layer-open', part: 'header', both: {columnGap: 10}},
   ],
   'Tall layer with a side panel': [
     {
@@ -2967,6 +2982,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontWeight: '535', textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },
+    {
+      sample: 'property-reason',
+      part: ':scope > span:last-child',
+      both: {fontSize: 12.8, textAlign: 'right', textDecorationLine: 'none'},
+      ...paint('color', INK_QUIET),
+    },
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-label-yields', both: {height: 46}, wide: {height: 42}},
@@ -3241,7 +3262,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'link-inline-focus', ...FOCUS_INSIDE},
     {sample: 'link-inline-press', ...paint('backgroundColor', TINT)},
     {sample: 'row-link-long', both: {height: 143.03}, wide: {height: 102.36}},
-    {sample: 'row-ruled-loading', both: {height: 67.81}},
     {sample: 'row-ruled-line', both: {height: 67.81}},
     {sample: 'row-ruled-line-failed', both: {height: 67.81}},
     {sample: 'row-list', both: {height: 283.23}, wide: {height: 118.48}},

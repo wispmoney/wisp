@@ -2320,6 +2320,9 @@ export function Catalogue() {
           <div data-sample='bones-mark'>
             <MarkBone size='identity' />
           </div>
+          <div data-sample='bones-mark-cell'>
+            <MarkBone size='cell' />
+          </div>
         </Specimen>
         <Specimen state='Of rows with the large bank mark'>
           <div data-sample='bones-large' className='wide:w-1/2'>

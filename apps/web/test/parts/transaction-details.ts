@@ -1,17 +1,26 @@
 import type {Page} from '@playwright/test';
 
-const STEP = /^(Transaction|Category|Review changes|Note|Tags|In totals|Merchant history)$/;
+const STEP =
+  /^(Transaction|Category|Review changes|Note|Tags|In totals|Merchant|Week by week|Month by month|Year by year)$/;
 
 export function transactionDetails(page: Page) {
-  const root = page.getByRole('complementary', {name: 'Transaction details'}).or(
-    page.getByRole('dialog', {name: STEP}).filter({
-      hasNot: page.getByRole('button', {name: /^Show ([\d,]+ )?transactions?$/}),
-    }),
-  );
+  const root = page
+    .getByRole('complementary', {name: 'Transaction details'})
+    .or(
+      page.getByRole('dialog', {name: STEP}).filter({
+        hasNot: page.getByRole('button', {name: /^Show ([\d,]+ )?transactions?$/}),
+      }),
+    )
+    .or(
+      page
+        .getByRole('complementary', {name: /^(Coming up|Details)$/})
+        .getByRole('complementary', {name: STEP}),
+    );
   const title = root.getByRole('heading', {level: 3}).first();
   const button = (name: string | RegExp) =>
     root.getByRole('button', {name, exact: typeof name === 'string'});
   const field = (label: string) => root.getByText(label, {exact: true}).locator('xpath=..');
+  const paymentsAround = root.getByRole('region', {name: 'Payments around this one'});
   return {
     root,
     heading: (name: string) => root.getByRole('heading', {name, exact: true}),
@@ -36,7 +45,10 @@ export function transactionDetails(page: Page) {
         .getByRole('button', {name: new RegExp(`^${label}`)}),
     otherSide: button(/^Other side/),
     series: root.getByRole('link', {name: /^Recurring payment/}),
-    merchantHistory: button(/^Merchant history/),
+    merchant: button(/^Merchant/),
+    around: paymentsAround,
+    aroundRows: paymentsAround.getByRole('listitem').getByRole('link'),
+    allAround: paymentsAround.getByRole('link', {name: /^All [\d,]+ (payments|transactions)$/}),
     bankDetails: button('Bank details'),
     bankFact: (label: string) =>
       root.getByRole('term').getByText(label, {exact: true}).locator('xpath=following-sibling::dd'),
@@ -47,6 +59,5 @@ export function transactionDetails(page: Page) {
     update: button(/^Update \d+ transactions?$/),
     noteText: root.getByRole('textbox', {name: /^Note for /}),
     findTag: root.getByRole('combobox', {name: 'Find or add a tag'}),
-    history: root.getByRole('list', {name: 'Merchant transactions'}).getByRole('listitem'),
   };
 }

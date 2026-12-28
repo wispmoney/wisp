@@ -136,4 +136,3 @@ export const worstCaseWithHistory = () =>
   });
 
 export const WORST_DAYS = `/transactions?date=${encodeURIComponent(JSON.stringify({from: '2026-11-09'}))}`;
-export const BANK_NAME_LINE = `· ${WORST_BANK}`;

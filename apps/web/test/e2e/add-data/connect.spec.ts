@@ -71,7 +71,8 @@ test.describe('Connect a bank from Add data', () => {
       const wisp = bank.locator('xpath=following-sibling::span[2]');
       await expect(wisp.locator('img')).toHaveCount(2);
       const boxes = await Promise.all([bank, wisp].map(boxOf));
-      return boxes.map(({width, height}) => [width, height]);
+      // WebKit: adds up to 0.00002 px of rounding to a size.
+      return boxes.map(({width, height}) => [width, height].map((side) => side.toFixed(2)));
     };
     const [bankMark, wispMark] = await markSizes();
     expect(wispMark).toEqual(bankMark);

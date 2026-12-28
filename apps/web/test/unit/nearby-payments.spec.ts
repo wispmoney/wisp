@@ -1,6 +1,10 @@
 import {expect, test} from 'vitest';
 
-import {groupTotal, nearbyPayments} from '../../src/features/banking/utils/nearby-payments';
+import {
+  countWithLoaded,
+  groupTotal,
+  nearbyPayments,
+} from '../../src/features/banking/utils/nearby-payments';
 
 const row = (id: string, date: string) => ({id, date});
 const upTo = [
@@ -16,13 +20,15 @@ const from = [
   row('e', '2026-12-01'),
 ];
 
+const opened = (id: string) => [...upTo, ...from].find((payment) => payment.id === id)!;
+
 test('a payment shows with the newer one above it and the older one below, newest first', () => {
-  expect(nearbyPayments(upTo, from, 'c1').shown.map((payment) => payment.id)).toEqual([
+  expect(nearbyPayments(upTo, from, opened('c1')).shown.map((payment) => payment.id)).toEqual([
     'c2',
     'c1',
     'b',
   ]);
-  expect(nearbyPayments(upTo, from, 'b').shown.map((payment) => payment.id)).toEqual([
+  expect(nearbyPayments(upTo, from, opened('b')).shown.map((payment) => payment.id)).toEqual([
     'c1',
     'b',
     'a',
@@ -30,17 +36,17 @@ test('a payment shows with the newer one above it and the older one below, newes
 });
 
 test('the payment under the last one shown comes along, so the last row has one to be said against', () => {
-  expect(nearbyPayments(upTo, from, 'c1').below?.id).toBe('a');
-  expect(nearbyPayments(upTo, from, 'b').below).toBeNull();
+  expect(nearbyPayments(upTo, from, opened('c1')).below?.id).toBe('a');
+  expect(nearbyPayments(upTo, from, opened('b')).below).toBeNull();
 });
 
 test('the newest and the oldest payment show with the two payments next to them', () => {
-  expect(nearbyPayments(upTo, from, 'e').shown.map((payment) => payment.id)).toEqual([
+  expect(nearbyPayments(upTo, from, opened('e')).shown.map((payment) => payment.id)).toEqual([
     'e',
     'd',
     'c2',
   ]);
-  expect(nearbyPayments(upTo, from, 'a').shown.map((payment) => payment.id)).toEqual([
+  expect(nearbyPayments(upTo, from, opened('a')).shown.map((payment) => payment.id)).toEqual([
     'c1',
     'b',
     'a',
@@ -49,14 +55,18 @@ test('the newest and the oldest payment show with the two payments next to them'
 
 test('a group of two shows both payments', () => {
   const two = [row('y', '2026-10-14'), row('x', '2026-10-12')];
-  expect(nearbyPayments(two.slice(1), two, 'x').shown.map((payment) => payment.id)).toEqual([
+  expect(nearbyPayments(two.slice(1), two, two[1]).shown.map((payment) => payment.id)).toEqual([
     'y',
     'x',
   ]);
 });
 
-test('a payment missing from both pages shows no neighbours', () => {
-  expect(nearbyPayments(upTo, from, 'z')).toEqual({shown: [], below: null});
+test('a payment missing from both pages stands under the others of its day, with a gap between them', () => {
+  const day = Array.from({length: 5}, (_, index) => row(`x${index}`, '2026-10-12'));
+  const {shown, below, hasGap} = nearbyPayments(day, day, row('z', '2026-10-12'));
+  expect(shown.map(({id}) => id)).toEqual(['x3', 'x4', 'z']);
+  expect(below).toBeNull();
+  expect(hasGap).toBe(true);
 });
 
 test('the group total counts the open payment’s day once, and is unknown when a page holds only that day', () => {
@@ -72,4 +82,12 @@ test('the group total counts the open payment’s day once, and is unknown when 
       5,
     ),
   ).toBeNull();
+});
+
+test('a group counts at least the payments loaded from it, and an unknown count stays unknown', () => {
+  expect(countWithLoaded(1, {total: 1, loaded: 2})).toBe(2);
+  expect(countWithLoaded(1, {total: 6, loaded: 5})).toBe(6);
+  expect(countWithLoaded(7, {total: 6, loaded: 5})).toBe(7);
+  expect(countWithLoaded(undefined, {total: 1, loaded: 1})).toBeNull();
+  expect(countWithLoaded(null, {total: null, loaded: 5})).toBeNull();
 });

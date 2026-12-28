@@ -25,6 +25,7 @@ import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import type {PageLink} from '@/hooks/use-opener';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
@@ -33,7 +34,6 @@ import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
 import {type MerchantPeriodsRead, useMerchantPeriods} from '../hooks/use-merchant-periods';
 import {useLeaveMerchant, useMerchantPlace} from '../hooks/use-merchant-place';
 import {FIRST_FACTS, merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
-import {countLabel} from '../utils/merchant-format';
 import type {MerchantInterval} from '../utils/merchant-periods';
 import {MerchantOverTime, MerchantPeriodsTable, OverTimeBones} from './merchant-over-time';
 

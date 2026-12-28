@@ -7,6 +7,7 @@ import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {SearchButton} from '@/features/quick-search/components/search-button';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {pageScroller} from '@/utils/page-scroller';
@@ -36,7 +37,8 @@ export function AppShell({children}: {children: ReactNode}) {
           {!isDockless && <AppNav />}
         </Held>
         <AppStateLine place='bar' className='min-w-0 flex-1 basis-0 max-wide:hidden' />
-        <div className='flex shrink-0 max-wide:hidden'>
+        <div className='flex shrink-0 items-center gap-2 max-wide:hidden'>
+          <SearchButton />
           <ProfileButton />
         </div>
       </header>
@@ -56,7 +58,7 @@ export function AppShell({children}: {children: ReactNode}) {
           }}
           scrollbarProps={{className: 'z-30'}}
         >
-          <div ref={pageStart} aria-hidden className='-mb-px h-px' />
+          <div ref={pageStart} aria-hidden className='absolute inset-x-0 top-0 h-px' />
           <div ref={setPageTop} className='contents' />
           <InAppContext value={true}>{children}</InAppContext>
         </ScrollArea>

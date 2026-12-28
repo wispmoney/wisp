@@ -33,6 +33,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   'Layer that is already open': ['layers'],
   'Layer that is centred, held open or shows something once': ['layers'],
   'Tall layer': ['layers'],
+  'Tall layer that starts with a search field': ['layers'],
   'Tall layer with a side panel': ['layers'],
   Menu: ['menus'],
   'Choice list': ['choices'],

@@ -516,6 +516,30 @@ test('at 390px and 150% text a page that brings the first second amount leaves t
   });
 });
 
+test('the totals beside the list are grey until they arrive, and stand where the grey ones did', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: [shopRow(0, '2026-11-09')]}]});
+  await page.setViewportSize({width: 1440, height: 900});
+  const release = await holdRequests(page, /\/bank-transactions\/totals(\?|$)/);
+  const {totals, rows} = transactionList(page);
+  const grey = totals.locator('.word-bone');
+  const places = async () => Promise.all((await totals.getByRole('listitem').all()).map(boxOf));
+  let loading;
+  try {
+    await page.goto('/transactions');
+    await expect(rows).toHaveCount(1);
+    await expect(grey).toHaveCount(3);
+    loading = await places();
+  } finally {
+    release();
+  }
+  await expect(totals.getByText('€0.00')).toBeVisible();
+  await expect(grey).toHaveCount(0);
+  expect(layoutShifts(loading, await places())).toEqual([]);
+});
+
 const PHONE_STATES = ['hovered', 'pressed', 'focused'] as const;
 const DESK_STATES = [...PHONE_STATES, 'open'] as const;
 
