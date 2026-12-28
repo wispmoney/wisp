@@ -289,7 +289,7 @@ function MerchantRow({
       <NavRowContent
         icon={Store}
         kind='Merchant'
-        title={merchant?.name ?? withoutIbans(transaction.displayDescription)}
+        title={withoutIbans(merchant?.name ?? transaction.displayDescription)}
         detail={detail()}
       />
     </button>

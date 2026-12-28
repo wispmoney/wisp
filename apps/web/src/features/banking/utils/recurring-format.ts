@@ -1,6 +1,7 @@
 import type {RecurringPriceChange, RecurringSeries} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
 
+import {withoutIbans} from '@/utils/account-numbers';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney, formatWholeMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
@@ -76,7 +77,7 @@ export function priceChangeWords(
   const value = Number(amount);
   const went = value < 0 ? 'went down' : 'went up';
   return {
-    name,
+    name: withoutIbans(name),
     change: unlessHidden(`${went} ${formatMoney(Math.abs(value), currency)}`, went),
   };
 }

@@ -16,6 +16,7 @@ import {PaymentMerchantMark} from '@/features/merchants/components/payment-merch
 import {countLabel, merchantSummary} from '@/features/merchants/utils/merchant-format';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {withoutIbans} from '@/utils/account-numbers';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';
@@ -43,7 +44,8 @@ export function HistoryStep({
 }) {
   const merchantGroupId = transaction.merchantGroupId!;
   const {merchant} = useGetMerchant(merchantGroupId);
-  const name = merchant?.name ?? resolveBankTransactionDisplayTitle(transaction);
+  const name =
+    withoutIbans(merchant?.name ?? '') || resolveBankTransactionDisplayTitle(transaction);
   const pages = useGetMerchantTransactions(merchantGroupId);
   const failure = useHeldFailure(pages);
   const rows = pages.data?.pages.flatMap((page) => page.transactions) ?? [];

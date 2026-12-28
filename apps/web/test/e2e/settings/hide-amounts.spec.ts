@@ -1,14 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {
-  API_URL,
-  accountsPage,
-  expect,
-  statementImport,
-  test,
-  transactionDetails,
-} from '../../fixtures';
+import {accountsPage, expect, statementImport, test, transactionDetails} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {expectNoAmounts, setAmountsHidden} from '../../utils/hidden-amounts';
 import {expectLoaded} from '../../utils/layout';
@@ -113,11 +106,10 @@ test('a tab that is still starting follows a choice made in another tab', async 
   const hide = page.getByRole('switch', {name: 'Hide amounts'});
   await expect(hide).not.toBeChecked();
   const starting = await context.newPage();
-  const release = await holdRequests(starting, `${API_URL}/accounts/me`);
+  const release = await holdRequests(starting, '**/assets/routes-*.js');
   try {
-    const asked = starting.waitForRequest(`${API_URL}/accounts/me`);
-    await starting.goto('/');
-    await asked;
+    await starting.goto('/', {waitUntil: 'commit'});
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
     await hide.click();
     await expect(hide).toBeChecked();
   } finally {
@@ -138,7 +130,8 @@ test('an account named after its number keeps that name while amounts are hidden
   await setAmountsHidden(page);
   const renames: unknown[] = [];
   page.on('request', (request) => {
-    if (request.method() === 'PATCH') renames.push(request.postDataJSON());
+    if (request.method() === 'PATCH' && /\/bank-connections\/[^/]+\/accounts\//.test(request.url()))
+      renames.push(request.postDataJSON());
   });
   await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
   const {panel} = accountsPage(page);
