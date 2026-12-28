@@ -244,9 +244,11 @@ for (const {side, bound} of [
     const {around, aroundRows, root} = transactionDetails(page);
     await expect(around.getByText("Couldn't load the payments around this one")).toBeVisible();
     await animationsSettled(root);
+    const again = around.getByRole('button', {name: 'Try again'});
+    await again.scrollIntoViewIfNeeded();
     const before = await boxOf(around);
     failing = false;
-    await around.getByRole('button', {name: 'Try again'}).click();
+    await again.click();
     await expect(aroundRows).toHaveCount(3);
     expect(layoutShifts(before, await boxOf(around))).toEqual([]);
   });
@@ -357,6 +359,7 @@ test('similar transactions are ticked by their present category in one press, an
   const all = details.similar.getByRole('checkbox', {name: 'All 3 in Groceries'});
   await expect(boxes.and(page.getByRole('checkbox', {checked: true}))).toHaveCount(0);
   await expect(details.effect).toBeVisible();
+  await animationsSettled(details.root);
   const place = await boxOf(all);
   await all.click();
   await expect(details.update).toHaveAccessibleName('Update 4 transactions');
