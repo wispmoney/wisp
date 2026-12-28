@@ -7,11 +7,10 @@ import {PageFrame, TitleRow, UnderTitleRow} from '@/components/core/page-columns
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {useWide} from '@/components/core/use-wide';
+import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {isBankTransactionCategoryFilterValue} from '@/features/banking/types/bank-transaction';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
-import {useLocalDate} from '@/hooks/use-local-date';
-import {useMonthStartDay} from '@/hooks/use-month-start-day';
 
 import type {CategorySearch, TrendsSearch} from '../types/trends-search';
 import {categoryPeriod} from '../utils/category-periods';
@@ -37,7 +36,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
       resetScroll: false,
     });
   const wide = useWide();
-  const calendar = {today: useLocalDate(), startDay: useMonthStartDay()};
+  const calendar = useCalendar();
   const isCategory = isBankTransactionCategoryFilterValue(category);
   const trends = {to: '/trends', search: trendsOf(search, calendar)} as const;
   const title = (

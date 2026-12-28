@@ -762,6 +762,7 @@ export async function expectOwnFonts(scope: Locator) {
 export async function expectPressableAcross44px(scope: Locator) {
   const missed = await scope.locator('button, input, a').evaluateAll((controls) =>
     controls.flatMap((control) => {
+      control.scrollIntoView({block: 'center', behavior: 'instant'});
       const box = control.getBoundingClientRect();
       const middle = {x: box.left + box.width / 2, y: box.top + box.height / 2};
       if (!control.contains(document.elementFromPoint(middle.x, middle.y))) return [];
