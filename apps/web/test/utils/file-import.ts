@@ -431,7 +431,7 @@ export async function importFound(dialog: Locator) {
 export async function expectCurrencyInside(field: Locator, currency: string) {
   const suffix = field.locator('xpath=..').getByText(currency, {exact: true});
   await expect(suffix).toBeVisible();
-  await expect(field).toHaveAccessibleDescription(new RegExp(`^${currency} `));
+  await expect(field).toHaveAccessibleName(new RegExp(` ${currency}$`));
   const [box, suffixBox, paddingRight] = await Promise.all([
     boxOf(field),
     boxOf(suffix),

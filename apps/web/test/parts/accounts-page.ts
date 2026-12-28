@@ -14,7 +14,7 @@ export function accountsPage(page: Page) {
     .getByRole('complementary', {name: 'Account details'})
     .or(page.getByRole('dialog', {name: STEP}));
   const total = main.getByRole('region', {name: 'Total balance', includeHidden: true});
-  const removal = page.getByRole('dialog', {name: /^(Remove|Delete) .+\?$/});
+  const removal = page.getByRole('alertdialog', {name: /^(Remove|Delete) .+\?$/});
   return {
     main,
     bank: (name: string) => main.getByRole('region', {name, exact: true}),
@@ -26,7 +26,8 @@ export function accountsPage(page: Page) {
     hiddenList: main.getByRole('list', {name: 'Hidden accounts'}),
     total,
     totalFigure: total.getByRole('paragraph').filter({hasText: MONEY_ALONE}),
-    readLabel: (scope: Locator) => scope.getByText(/^(Total balance|Balance)( on \d.*)?$/),
+    readLabel: (scope: Locator) =>
+      scope.getByText(/^(Total balance|Balance)( on \d.*)?$/).and(page.locator(':not(button *)')),
     balanceNote: (scope: Locator) => scope.getByRole('paragraph').filter({hasText: BALANCE_NOTE}),
     balanceLine: (scope: Locator) =>
       scope.getByRole('slider', {name: /^(Total balance|Balance) at the end of each /}),
@@ -44,7 +45,7 @@ export function accountsPage(page: Page) {
     edit: (label: 'Name' | 'Bank' | 'Balance') =>
       panel.getByRole('button', {name: new RegExp(`^${label}`)}),
     accountName: panel.getByRole('textbox', {name: 'Account name'}),
-    balanceToday: panel.getByRole('textbox', {name: /^Balance of .+ today$/}),
+    balanceToday: panel.getByRole('textbox', {name: /^Balance of .+ today/}),
     findBank: panel.getByRole('combobox', {name: 'Search or type a bank'}),
     back: panel.getByRole('button', {name: 'Back', exact: true}),
     property: (label: string) =>
@@ -53,14 +54,14 @@ export function accountsPage(page: Page) {
         .getByText(label, {exact: true})
         .locator('xpath=following-sibling::dd'),
     hideSwitch: panel.getByRole('switch', {name: 'Hide from lists and totals'}),
-    closePanel: panel.getByRole('button', {name: 'Close', exact: true}),
+    closePanel: panel.getByRole('button', {name: 'Close', exact: true}).first(),
     removeBank: (bankName: string) => panel.getByRole('button', {name: `Remove ${bankName}`}),
     removal,
     removalChoice: (choice: 'Keep accounts and history' | 'Delete everything') =>
       removal.getByRole('radio', {name: new RegExp(`^${choice}`)}),
     typedDelete: removal.getByRole('textbox', {name: 'Type DELETE to confirm'}),
     confirmRemoval: removal.getByRole('button', {
-      name: /^(Remove connection|Delete everything|Removing…|Deleting…)$/,
+      name: /^(Remove connection|Delete everything|Removing…|Deleting…|Try again)$/,
     }),
   };
 }

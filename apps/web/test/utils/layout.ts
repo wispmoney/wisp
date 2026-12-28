@@ -643,6 +643,8 @@ export const isRound = (locator: Locator) =>
 
 const SCROLLER = [
   '[data-fills-page] [role="group"]',
+  '[data-popup-body] [role="group"]',
+  '[data-popup-body]',
   '[data-radix-scroll-area-viewport]',
   '[data-page-scroller]',
 ].join(', ');

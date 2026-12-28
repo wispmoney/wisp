@@ -250,7 +250,12 @@ function Removal({
   );
   return (
     <div className='flex border-b border-rule py-1.5'>
-      <Button variant='text' tone='negative' onClick={() => setIsAsking(true)}>
+      <Button
+        variant='text'
+        tone='negative'
+        className='wrap-anywhere'
+        onClick={() => setIsAsking(true)}
+      >
         {isImported ? 'Delete account' : `${removalVerb(connection)} ${connection.aspspName}`}
       </Button>
       {isImported ? (

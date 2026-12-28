@@ -552,7 +552,7 @@ test.describe('choosing the main currency', () => {
     const accounts = accountsPage(page);
     await accounts.account('Example GBP account').click();
     await accounts.removeBank('Example Second Bank').click();
-    const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
+    const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
     await chooseDeleteEverything(dialog);
     await dialog.getByRole('button', {name: 'Delete everything', exact: true}).click();
 

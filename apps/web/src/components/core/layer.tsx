@@ -294,6 +294,7 @@ export function Layer({
     const target = wanted ?? openerOf(opener);
     return canTakeFocusBack(target) ? target : true;
   };
+  const titleUnlessFocused = () => (bodyNode.querySelector(':focus') ? false : titleRef.current);
   const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
   const openerBox = useRef<DOMRect | undefined>(undefined);
   const anchor = {
@@ -370,7 +371,7 @@ export function Layer({
               <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
-                  initialFocus={titleRef}
+                  initialFocus={titleUnlessFocused}
                   finalFocus={returnFocus}
                   aria-labelledby={undefined}
                   aria-label={title}
@@ -398,7 +399,7 @@ export function Layer({
           <Dialog.Portal>
             <Dialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
             <Dialog.Popup
-              initialFocus={titleRef}
+              initialFocus={titleUnlessFocused}
               finalFocus={returnFocus}
               aria-label={title}
               ref={marksLayerOpen}
@@ -428,7 +429,7 @@ export function Layer({
               className='z-40'
             >
               <Popover.Popup
-                initialFocus={titleRef}
+                initialFocus={titleUnlessFocused}
                 finalFocus={returnFocus}
                 aria-label={title}
                 ref={marksLayerOpen}
