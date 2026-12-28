@@ -55,7 +55,13 @@ import {
   outside,
   storeTheme,
 } from '../../utils/layout';
-import {categorySpent, chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
+import {
+  categorySpent,
+  chosenAddress,
+  expectPeriodControlsFit,
+  merchantIdOf,
+  shownPeriod,
+} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -298,29 +304,6 @@ async function expectPhoneHeading(page: Page, width: number) {
   expect.soft(balance.y).toBe(spending.y);
   expect.soft(Math.abs(balance.width - spending.width)).toBeLessThanOrEqual(1);
   expect.soft(spending.width).toBeGreaterThan(width / 5);
-}
-
-async function expectOneTitleLine(page: Page) {
-  const title = await boxOf(page.getByRole('heading', {level: 1, name: 'Trends'}));
-  const previous = await boxOf(page.getByRole('button', {name: /^Previous /}));
-  expect.soft(previous.x).toBeGreaterThanOrEqual(title.x + title.width);
-  expect.soft(previous.y).toBeCloseTo(title.y, 0);
-}
-
-async function expectPeriodControlsFit(page: Page, width: number) {
-  const controls = page
-    .getByRole('main')
-    .getByRole('button', {name: /^(Previous (month|year|period)|Period, |Next |Accounts, )/});
-  await expect(controls).toHaveCount(4);
-  const boxes = await Promise.all((await controls.all()).map(boxOf));
-  const ends = boxes.map((box) => box.x + box.width);
-  expect.soft(boxes[0].x).toBeGreaterThanOrEqual(0);
-  expect.soft(ends[3]).toBeLessThanOrEqual(width);
-  for (const [index, box] of boxes.slice(1).entries())
-    expect.soft(box.x).toBeGreaterThanOrEqual(ends[index]);
-  for (const box of boxes)
-    expect.soft(box.y + box.height / 2).toBeCloseTo(boxes[0].y + boxes[0].height / 2, 0);
-  expect.soft(await outside(controls.nth(1), 'span, svg')).toEqual([]);
 }
 
 async function expectFits(page: Page, theme: 'light' | 'dark', width: number) {
@@ -628,36 +611,6 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
       expectAllMerchantsFit(page, layout));
   });
 }
-
-test("on a phone, Trends' title and controls share one line, and the tabs start at the same height for every period, and at large text the controls go below it together", async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 320, height: 800});
-  await bankData(cashFlowBankData({firstMonth: '2026-11'}));
-  await page.clock.setFixedTime(HOME_NOW);
-  const starts: number[][] = [];
-  for (const [address, name] of [
-    ['', 'Nov 2026'],
-    ['?period=2025-12-25&interval=custom&to=2026-01-24', '25 Dec –\n24 Jan 2026'],
-    ['?period=2024-09-28&interval=custom&to=2025-09-28', "28 Sep '24 –\n28 Sep '25"],
-  ]) {
-    await page.goto(`/trends${address}`);
-    const period = page.getByRole('button', {name: /^Period, /});
-    await expect.soft(period).toContainText(name);
-    await expectOneTitleLine(page);
-    await expectPeriodControlsFit(page, 320);
-    const tabs = page.getByRole('tablist', {name: 'Show'});
-    const start = [(await boxOf(tabs)).y];
-    await atLargeText(page, async () => {
-      await expectPeriodControlsFit(page, 320);
-      start.push((await boxOf(tabs)).y);
-    });
-    starts.push(start);
-  }
-  expect(starts).toEqual([starts[0], starts[0], starts[0]]);
-  expect(starts[0][1]).toBeGreaterThan(starts[0][0] + 30);
-});
 
 for (const width of [1440, 320]) {
   test(`Trends fits one category and no comparison at ${width}px`, async ({page, bankData}) => {

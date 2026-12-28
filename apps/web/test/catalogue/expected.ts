@@ -591,7 +591,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'period',
-      both: {height: 44, paddingLeft: 0},
+      both: {height: 44, paddingLeft: 6},
       wide: {height: 36, paddingLeft: 13},
       ...paints(paint('color', INK), {
         light: {backgroundColor: TRANSPARENT.light},
@@ -3626,8 +3626,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {borderBottomWidth: 1},
       ...paint('borderBottomColor', RULE),
     },
-    {sample: 'title-line-w-72', both: {height: 46}},
-    {sample: 'title-line-w-52', both: {height: 90}, wide: {height: 82}},
+    {sample: 'title-line-w-72', both: {height: 46}, wide: {height: 42}},
+    {sample: 'title-line-w-40', both: {height: 90}, wide: {height: 78}},
+    {sample: 'title-line-serif', both: {height: 44}, wide: {height: 43.19}},
     {
       sample: 'scroll-edge',
       part: '[data-scroll-edge=under]',

@@ -2,6 +2,7 @@ import {ArrowLeft, LoaderCircle, X} from 'lucide-react';
 import {type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+import {PAGE_SCROLLER} from '@/utils/page-scroller';
 
 import {Button} from './button';
 import {HoldRoom} from './hold-room';
@@ -9,6 +10,7 @@ import {IconButton} from './icon-button';
 import {marksPageFoot, marksWhatFootCovers} from './page-marks';
 import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
+import {ScrollEdge} from './scroll-edge';
 import {StepMovement} from './step-movement';
 import {useMeasured, widthOf} from './use-measured';
 
@@ -16,7 +18,7 @@ export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode
   return (
     <div className='relative overflow-x-clip bg-paper'>
       <div className='step-frame font-text text-ink'>
-        {top && <header className='step-top'>{top}</header>}
+        {top && <header className='pinned-paper step-top'>{top}</header>}
         {children}
       </div>
     </div>
@@ -44,49 +46,53 @@ export function StepFrame({
   quiet,
   children,
 }: StepFrameProps) {
+  const main = useRef<HTMLElement>(null);
   return (
-    <ScrollArea
-      label={label}
-      isPage
-      className='h-dvh bg-paper'
-      viewportClassName='scroll-pt-step-top scroll-pb-step-foot overscroll-auto'
-    >
-      <main>
-        <StepSheet
-          top={
-            <>
-              <Button
-                variant='text'
-                tone='ink'
-                icon={<ArrowLeft aria-hidden />}
-                locked={locked}
-                onClick={leave.onLeave}
-              >
-                {leave.label}
-              </Button>
-              {onClose && (
-                <IconButton
-                  variant='soft'
-                  label='Close'
-                  icon={<X />}
+    <div className='relative'>
+      <ScrollArea
+        label={label}
+        isPage
+        className='h-dvh bg-paper'
+        viewportClassName='scroll-pt-[calc(var(--spacing-step-top)+var(--spacing-room-under-fade))] scroll-pb-step-foot overscroll-auto wide:scroll-pt-step-top'
+      >
+        <main ref={main}>
+          <StepSheet
+            top={
+              <>
+                <Button
+                  variant='text'
+                  tone='ink'
+                  icon={<ArrowLeft aria-hidden />}
                   locked={locked}
-                  onClick={onClose}
-                />
-              )}
-            </>
-          }
-        >
-          <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
-            {children}
-          </StepMovement>
-          {quiet && (
-            <footer ref={marksPageFoot} className='step-quiet'>
-              {quiet}
-            </footer>
-          )}
-        </StepSheet>
-      </main>
-    </ScrollArea>
+                  onClick={leave.onLeave}
+                >
+                  {leave.label}
+                </Button>
+                {onClose && (
+                  <IconButton
+                    variant='soft'
+                    label='Close'
+                    icon={<X />}
+                    locked={locked}
+                    onClick={onClose}
+                  />
+                )}
+              </>
+            }
+          >
+            <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
+              {children}
+            </StepMovement>
+            {quiet && (
+              <footer ref={marksPageFoot} className='step-quiet'>
+                {quiet}
+              </footer>
+            )}
+          </StepSheet>
+        </main>
+      </ScrollArea>
+      <ScrollEdge scrollerOf={() => main.current?.closest<HTMLElement>(PAGE_SCROLLER) ?? null} />
+    </div>
   );
 }
 

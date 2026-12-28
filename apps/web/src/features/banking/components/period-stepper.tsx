@@ -8,7 +8,7 @@ import {useWide} from '@/components/core/use-wide';
 import {WidestLabel} from '@/components/core/widest-label';
 
 import {
-  LONGEST_RANGE_IN_A_YEAR,
+  LONGEST_PHONE_RANGES,
   type ShownPeriod,
   besidePeriod,
   longestNames,
@@ -76,10 +76,8 @@ export function PeriodStepper({
           </WidestLabel>
         ) : (
           <WidestLabel labels={monthNames(period, shortName, today)} className='text-center'>
-            <WidestLabel labels={[inTwoLines(LONGEST_RANGE_IN_A_YEAR)]} inLines>
-              <span className='flex w-0 min-w-full justify-center whitespace-pre'>
-                {inTwoLines(phoneName(period))}
-              </span>
+            <WidestLabel labels={LONGEST_PHONE_RANGES.map(inTwoLines)} inLines>
+              {inTwoLines(phoneName(period))}
             </WidestLabel>
           </WidestLabel>
         )}

@@ -57,6 +57,7 @@ export function TrendsHeader({
     >
       <header className='flex max-md:pb-px wide:pb-2'>
         <TitleLine
+          serifTitle='Trends'
           tools={
             <OutlineControls
               isOff={!hasFigures}

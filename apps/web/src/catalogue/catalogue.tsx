@@ -1910,7 +1910,7 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='A title and its controls: beside it, and below it without room'>
             <div className='flex flex-col gap-3'>
-              {(['w-72', 'w-52'] as const).map((width) => (
+              {(['w-72', 'w-40'] as const).map((width) => (
                 <div key={width} data-sample={`title-line-${width}`} className={cn('flex', width)}>
                   <TitleLine
                     lead={<IconButton variant='soft' label='Back' icon={<ArrowLeft />} />}
@@ -1924,6 +1924,18 @@ export function Catalogue() {
                   </TitleLine>
                 </div>
               ))}
+              <div data-sample='title-line-serif' className='flex w-72'>
+                <TitleLine
+                  serifTitle='Upcoming'
+                  tools={
+                    <Button variant='header' onClick={() => undefined}>
+                      All recurring
+                    </Button>
+                  }
+                >
+                  <PageTitle as='h2'>Upcoming</PageTitle>
+                </TitleLine>
+              </div>
             </div>
           </Specimen>
           <Specimen state='A scrolled list fades out under what is pinned, up to 1000 px'>

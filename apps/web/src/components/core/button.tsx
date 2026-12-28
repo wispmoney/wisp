@@ -45,7 +45,7 @@ const VARIANTS = {
   soft: SOFT,
   period: cn(
     SOFT,
-    'max-wide:min-w-control max-wide:justify-center max-wide:bg-transparent max-wide:px-0 max-wide:[&_svg]:hidden',
+    'max-wide:min-w-control max-wide:justify-center max-wide:bg-transparent max-wide:px-1.5 max-wide:[&_svg]:hidden',
   ),
   field: cn(
     'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',

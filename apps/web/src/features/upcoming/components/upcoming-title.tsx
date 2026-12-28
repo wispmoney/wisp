@@ -12,6 +12,7 @@ export type TitleProps = {
 export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitleProps) {
   return (
     <TitleLine
+      serifTitle='Upcoming'
       tools={
         onAll && (
           <Button

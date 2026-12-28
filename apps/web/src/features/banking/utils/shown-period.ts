@@ -140,6 +140,7 @@ export const monthNames = (
   });
 
 export const LONGEST_RANGE_IN_A_YEAR = '28 Sep – 28 Sep';
+export const LONGEST_PHONE_RANGES = ["28 Sep '28 – 28 Sep '28", '28 Sep – 28 Sep 2028'];
 
 export function longestNames(
   period: ShownPeriod,

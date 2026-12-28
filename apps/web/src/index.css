@@ -694,6 +694,8 @@
   --spacing-edge: clamp(16px, 5.13vw, 26px);
   --spacing-sheet-foot: min(var(--spacing) * 3, var(--spacing-edge));
   --spacing-focus-room: 0.75rem;
+  --spacing-fade: 24px;
+  --spacing-room-under-fade: calc(var(--spacing-fade) + 4px);
   --spacing-bleed: min(
     0.75rem,
     var(--spacing-edge) - var(--focus-width) - var(--spacing-focus-offset)
@@ -1779,7 +1781,7 @@
 @utility scroll-edge {
   position: absolute;
   inset: 0 0 auto;
-  height: 24px;
+  height: var(--spacing-fade);
   transform-origin: top;
   pointer-events: none;
   background-image: linear-gradient(
@@ -1795,6 +1797,7 @@
     display: none;
   }
   @media (forced-colors: active) or (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+    z-index: 32 !important;
     height: 0;
     border-top: var(--spacing-hairline) solid var(--color-rule);
     background: none;
@@ -2895,6 +2898,7 @@
   [data-page-scroller] {
     scroll-padding-block: var(--spacing-focus-room);
     @media (width < 1000px) {
+      scroll-padding-top: var(--spacing-room-under-fade);
       scroll-padding-bottom: calc(var(--spacing-dock-band) + var(--spacing-focus-room));
     }
   }

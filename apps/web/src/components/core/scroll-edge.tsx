@@ -2,48 +2,86 @@ import {useEffect, useEffectEvent, useRef} from 'react';
 
 import {useWide} from './use-wide';
 
-const DEPTH = 24;
+const PINNED = 'pinned-paper';
 const TOUCHING = 2;
 const FOCUS_RING = 4;
 
+const fadeDepth = () =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-fade'));
+
 type Edge = {at: number; depth: number};
 type Edges = {under: Edge; over: Edge};
+type Bar = {bar: Element; box: DOMRect; pin: number};
 
-const within = (depth: number) => Math.min(DEPTH, Math.max(0, depth));
-const isShown = (bar: Element) => getComputedStyle(bar).opacity !== '0';
-
-function edgesOf(scroller: HTMLElement): Edges {
-  const {top} = scroller.getBoundingClientRect();
-  const none = {at: top, depth: 0};
-  if (scroller.scrollTop <= 0) return {under: none, over: none};
-  const bars = [...scroller.getElementsByClassName('pinned-paper')].map((bar) => ({
-    bar,
-    box: bar.getBoundingClientRect(),
-  }));
-  let bottom = top;
-  let slid = scroller.scrollTop;
-  for (;;) {
-    const next = bars.find(
-      ({bar, box}) => box.top <= bottom + 1 && box.bottom > bottom + 1 && isShown(bar),
-    );
-    if (!next) return {under: {at: bottom, depth: within(slid)}, over: none};
-    const pushed = bottom - next.box.top;
-    if (pushed > TOUCHING) {
-      const depth = within(Math.min(pushed, next.box.bottom - bottom));
-      return {under: none, over: {at: bottom, depth}};
-    }
-    bottom = next.box.bottom;
-    const content = next.bar.nextElementSibling;
-    slid = content ? bottom - content.getBoundingClientRect().top : DEPTH;
-  }
+function isPinned({bar}: Bar) {
+  const {position, opacity} = getComputedStyle(bar);
+  return position === 'sticky' && opacity !== '0';
 }
 
-function draw(element: HTMLElement | null, {at, depth}: Edge) {
+function contentAfter(bar: Element) {
+  let next = bar.nextElementSibling;
+  while (next && next.getClientRects().length === 0) next = next.nextElementSibling;
+  return next;
+}
+
+function pinnedBars(scroller: HTMLElement, top: number) {
+  const all = scroller.getElementsByClassName(PINNED);
+  const barAt = (index: number): Bar => {
+    const bar = all[index];
+    const pin = top + parseFloat(getComputedStyle(bar).top);
+    return {bar, box: bar.getBoundingClientRect(), pin};
+  };
+  const isGone = ({box}: Bar) => box.bottom <= top;
+  let [reached, below] = [0, all.length];
+  while (reached < below) {
+    const middle = (reached + below) >> 1;
+    const {box, pin} = barAt(middle);
+    if (box.top > pin + 1) below = middle;
+    else reached = middle + 1;
+  }
+  const near: Bar[] = [];
+  let first = 0;
+  for (; first < below; first++) {
+    const bar = barAt(first);
+    if (isGone(bar)) break;
+    near.push(bar);
+  }
+  for (let last = below - 1; last > first; last--) {
+    const bar = barAt(last);
+    if (isGone(bar)) break;
+    near.push(bar);
+  }
+  return near.filter(isPinned).sort((a, b) => a.pin - b.pin);
+}
+
+function edgesOf(scroller: HTMLElement, most: number): Edges {
+  const {top} = scroller.getBoundingClientRect();
+  const {scrollTop} = scroller;
+  const none = {at: top, depth: 0};
+  if (scrollTop <= 0) return {under: none, over: none};
+  const within = (depth: number) => Math.min(most, Math.max(0, depth));
+  let bottom = top;
+  let slid = scrollTop;
+  for (const {bar, box, pin} of pinnedBars(scroller, top)) {
+    if (box.bottom <= bottom + 1) continue;
+    const pushed = pin - box.top;
+    if (pushed > TOUCHING) {
+      const depth = within(Math.min(pushed, box.bottom - bottom));
+      return {under: none, over: {at: bottom, depth}};
+    }
+    bottom = box.bottom;
+    const content = contentAfter(bar);
+    slid = content ? bottom - content.getBoundingClientRect().top : scrollTop;
+  }
+  return {under: {at: bottom, depth: within(slid)}, over: none};
+}
+
+function draw(element: HTMLElement | null, {at, depth}: Edge, most: number) {
   if (!element) return;
   const host = element.offsetParent?.getBoundingClientRect().top ?? 0;
   element.toggleAttribute('data-on', depth > 0);
   element.style.translate = `0 ${at - host}px`;
-  element.style.scale = `1 ${depth / DEPTH}`;
+  element.style.scale = `1 ${depth / most}`;
 }
 
 export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null}) {
@@ -55,35 +93,36 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
     const scroller = wide ? null : find();
     if (!scroller) return;
     const isDrawn = () => Boolean(under.current?.offsetParent);
+    const most = fadeDepth();
     let frame = 0;
     const place = () => {
       frame = 0;
       if (!isDrawn()) return;
-      const edges = edgesOf(scroller);
-      draw(under.current, edges.under);
-      draw(over.current, edges.over);
+      const edges = edgesOf(scroller, most);
+      draw(under.current, edges.under, most);
+      draw(over.current, edges.over, most);
     };
     const ask = () => {
       frame ||= requestAnimationFrame(place);
     };
-    const keepFocusClear = ({key, target}: KeyboardEvent) => {
+    const clearFocusOfFade = ({key, target}: KeyboardEvent) => {
       if (!isDrawn()) return;
-      if (key !== 'Tab' || !(target instanceof Element) || target.closest('.pinned-paper')) return;
-      const {under, over} = edgesOf(scroller);
-      const clear = Math.max(under.at, over.at) + DEPTH + FOCUS_RING;
+      if (key !== 'Tab' || !(target instanceof Element) || target.closest(`.${PINNED}`)) return;
+      const {under, over} = edgesOf(scroller, most);
+      const clear = Math.max(under.at, over.at) + most + FOCUS_RING;
       const {top, height} = target.getBoundingClientRect();
       if (top < clear && height < scroller.clientHeight / 2) scroller.scrollBy(0, top - clear);
     };
     const sizes = new ResizeObserver(ask);
     for (const watched of [scroller, ...scroller.children]) sizes.observe(watched);
     scroller.addEventListener('scroll', ask, {passive: true});
-    scroller.addEventListener('keyup', keepFocusClear);
+    scroller.addEventListener('keyup', clearFocusOfFade);
     place();
     return () => {
       cancelAnimationFrame(frame);
       sizes.disconnect();
       scroller.removeEventListener('scroll', ask);
-      scroller.removeEventListener('keyup', keepFocusClear);
+      scroller.removeEventListener('keyup', clearFocusOfFade);
     };
   }, [wide]);
   return (

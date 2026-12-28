@@ -40,8 +40,10 @@ export function CategoryPage({category, search}: {category: string; search: Cate
   const calendar = useCalendar();
   const isCategory = isBankTransactionCategoryFilterValue(category);
   const trends = {to: '/trends', search: trendsOf(search, calendar)} as const;
+  const name = isCategory ? categoryLabel(category) : 'Category not found';
   const title = (
     <TitleLine
+      serifTitle={name}
       lead={<IconLink variant='soft' label='Back to Trends' icon={<ArrowLeft />} {...trends} />}
       tools={
         isCategory && (
@@ -51,7 +53,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
         )
       }
     >
-      <PageTitle>{isCategory ? categoryLabel(category) : 'Category not found'}</PageTitle>
+      <PageTitle>{name}</PageTitle>
     </TitleLine>
   );
   return (
