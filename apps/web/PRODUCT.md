@@ -86,7 +86,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 ## Messages Wisp sends
 
-Only for something the person must act on. Email and push cover reconnecting a bank and a sync that stopped. Email also covers import reminders and one to add data, on request. No spending, balance, budget or digest alerts.
+Only what the person must act on. Email and push cover reconnecting a bank and a stopped sync. On request, email also covers import and add-data reminders and a computer link. No spending, balance, budget or digest alerts.
 
 ## Brand and claims
 

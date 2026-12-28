@@ -14,6 +14,7 @@ export const SIGN_UP_HOUR_WINDOW = 'sign-up-hour';
 export const SIGN_UP_DAY_WINDOW = 'sign-up-day';
 export const CODE_RESEND_MINUTE_WINDOW = 'code-resend-minute';
 export const CODE_RESEND_DAY_WINDOW = 'code-resend-day';
+export const COMPUTER_LINK_WINDOW = 'computer-link';
 
 export function throttlerOptions(
 	config: Pick<ConfigurationService, 'get'>,
@@ -31,6 +32,7 @@ export function throttlerOptions(
 			{name: SIGN_UP_DAY_WINDOW, ttl: days(1), limit: config.get('SIGN_UP_LIMIT_PER_IP_DAY')},
 			{name: CODE_RESEND_MINUTE_WINDOW, ttl: minutes(1), limit: 1},
 			{name: CODE_RESEND_DAY_WINDOW, ttl: days(1), limit: 5},
+			{name: COMPUTER_LINK_WINDOW, ttl: hours(1), limit: 5},
 		],
 		storage: new ThrottlerStorageRedisService(redisClient),
 		// apps/api/docs/request-limits.md, "Keys": a count is stored under a keyed hash, never a plain hash of what it counts.

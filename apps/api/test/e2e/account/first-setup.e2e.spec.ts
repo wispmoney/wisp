@@ -1,16 +1,17 @@
 import {getQueueToken} from '@nestjs/bullmq';
 import type {Account} from '@wisp/contracts';
-import {OTHER_BANK_ID} from '@wisp/contracts';
+import {OTHER_BANK_ID, TOO_MANY_REQUESTS_CODE} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import TestAgent from 'supertest/lib/agent';
 
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
+import {COMPUTER_LINK_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {AccountService} from '@modules/account/account.service';
 import {ADD_DATA_REMINDER_QUEUE} from '@modules/add-data-reminder/add-data-reminder-queue.constants';
 import type {AddDataReminderJob} from '@modules/add-data-reminder/add-data-reminder.service';
 
 import {EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
-import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
+import {enableFileImportE2e, endRequestWindowsE2e, getApp, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {expectInvalidField} from '../../utils/auth-utils';
 import {
 	authorizeBank,
@@ -27,6 +28,8 @@ import {waitFor} from '../../utils/wait-utils';
 enableFileImportE2e();
 
 const REMINDER = '/accounts/me/add-data-reminder';
+const COMPUTER_LINK = '/accounts/me/computer-link';
+const COMPUTER_LINKS_PER_HOUR = 5;
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
 const readAccount = async (agent: TestAgent): Promise<Account> => (await agent.get('/accounts/me').expect(200)).body;
@@ -219,5 +222,57 @@ describe('Reminder to add data', () => {
 		await importStatement(agent);
 
 		expect(await remindersAfter(await askForReminder(agent), credentials.email)).toEqual([]);
+	});
+});
+
+describe('Link for a computer', () => {
+	const emailWith = (email: string, subject: string) =>
+		EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, subject);
+
+	it("is emailed to the owner's own address and opens the file step of the named bank", async () => {
+		const {agent, credentials} = await createOwner();
+		const stranger = 'someone-else@example.test';
+
+		await agent.post(COMPUTER_LINK).send({bankId: 'rabobank', email: stranger, to: stranger}).expect(204);
+
+		const email = await emailWith(credentials.email, 'Your link to add your Rabobank file');
+		expect(email!.Text).toContain('/add-data?step=file&bank=rabobank');
+		expect(await EmailUtils.findEmailsByRecipient(stranger, MAILPIT_API_URL)).toEqual([]);
+	});
+
+	it('names no bank for one outside the list, and refuses a bank it does not know', async () => {
+		const {agent, credentials} = await createOwner();
+
+		expectInvalidField(await agent.post(COMPUTER_LINK).send({bankId: 'example-bank'}).expect(400), 'bankId');
+		await agent.post(COMPUTER_LINK).send({bankId: OTHER_BANK_ID}).expect(204);
+
+		const email = await emailWith(credentials.email, 'Your link to add your file');
+		expect(email!.Text).toContain(`/add-data?step=file&bank=${OTHER_BANK_ID}`);
+	});
+
+	it('is sent only so often in an hour, counted for each account', () =>
+		withRequestLimitsE2e(async () => {
+			const {agent} = await createOwner();
+			const {agent: other} = await createOwner();
+			const ask = (owner: TestAgent) => owner.post(COMPUTER_LINK).send({bankId: 'rabobank'});
+			for (let sent = 0; sent < COMPUTER_LINKS_PER_HOUR; sent++) await ask(agent).expect(204);
+
+			expect((await ask(agent).expect(429)).body).toMatchObject({code: TOO_MANY_REQUESTS_CODE});
+			await ask(other).expect(204);
+
+			await endRequestWindowsE2e(COMPUTER_LINK_WINDOW);
+			await ask(agent).expect(204);
+		}));
+});
+
+describe('The step that asks for an import reminder', () => {
+	it('is there for a new account and stays away once it is closed', async () => {
+		const {agent} = await createOwner();
+		expect(await readAccount(agent)).toMatchObject({importReminderStep: true});
+
+		await agent.patch('/accounts/me').send({importReminderStep: true}).expect(400);
+		await agent.patch('/accounts/me').send({importReminderStep: false}).expect(200);
+
+		expect(await readAccount(agent)).toMatchObject({importReminderStep: false});
 	});
 });

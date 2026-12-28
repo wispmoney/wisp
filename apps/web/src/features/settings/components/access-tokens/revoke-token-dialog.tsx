@@ -3,17 +3,18 @@ import {isPast} from 'date-fns';
 
 import {Dialog} from '@/components/core/dialog';
 import {PropertyRow} from '@/components/core/property-row';
+import {shortDate} from '@/features/banking/utils/account-freshness';
 import {useIsOnline} from '@/hooks/use-connection';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {useRevokePersonalAccessToken} from '../../api/use-personal-access-tokens';
-import {formatDay, formatMoment} from '../../utils/format-settings-date';
+import {formatMoment} from '../../utils/format-settings-date';
 import {useClosesWhileBusy} from '../use-closes-while-busy';
 
 function expiryOf(expiresAt: string | null) {
   if (expiresAt === null) return 'Never';
-  if (!isPast(new Date(expiresAt))) return formatDay(expiresAt);
-  return <span className='text-negative'>Expired {formatDay(expiresAt)}</span>;
+  if (!isPast(new Date(expiresAt))) return shortDate(expiresAt);
+  return <span className='text-negative'>Expired {shortDate(expiresAt)}</span>;
 }
 
 export function RevokeTokenDialog({

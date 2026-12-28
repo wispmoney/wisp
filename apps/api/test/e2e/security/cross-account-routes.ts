@@ -1,3 +1,5 @@
+import {OTHER_BANK_ID} from '@wisp/contracts';
+
 import {camt053} from '../../fixtures/statement-file.fixture';
 
 export type SeededOwner = {
@@ -658,6 +660,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		route: 'delete /accounts/me/add-data-reminder',
 		request: () => ({path: '/accounts/me/add-data-reminder'}),
 		status: 200,
+	},
+	{
+		route: 'post /accounts/me/computer-link',
+		request: () => ({path: '/accounts/me/computer-link', body: {bankId: OTHER_BANK_ID}}),
+		status: 204,
 	},
 	{route: 'get /import-reminders', request: () => ({path: '/import-reminders'}), status: 200},
 	{

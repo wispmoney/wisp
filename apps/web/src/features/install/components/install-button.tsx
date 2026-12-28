@@ -3,7 +3,7 @@ import {type MouseEvent, type ReactElement, cloneElement, useState} from 'react'
 import {Layer} from '@/components/core/layer';
 import {promptInstall} from '@/utils/installed-app';
 
-import type {InstallWay} from '../use-install';
+import {type InstallWay, offersInstall} from '../use-install';
 import {HomeScreenSteps} from './home-screen-steps';
 
 export function InstallButton({
@@ -15,7 +15,7 @@ export function InstallButton({
 }) {
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  if (way !== 'steps' && way !== 'prompt' && !open) return null;
+  if (!offersInstall(way) && !open) return null;
   const install = (event: MouseEvent<HTMLElement>) => {
     if (way === 'prompt') return void promptInstall();
     setOpener(event.currentTarget);

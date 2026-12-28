@@ -8,9 +8,12 @@ import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
 import {countLabel} from '@/utils/count-label';
 
+import {useComputerLink} from '../api/use-computer-link';
+import {isOnlyOnWebsite} from '../utils/export-ways';
 import {formatFileSize, readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {type RefusalCode, type ShownFailure} from '../utils/refusal-copy';
+import {LeadingComputerLink, QuietComputerLink} from './computer-link';
 import {useCanDropFiles} from './drop-files';
 import {ExportSteps, FileHints} from './export-steps';
 import {FileList, FileName} from './file-choice';
@@ -73,8 +76,13 @@ export function ChooseStep({
   const reads = readingWords(step.files);
   const wide = useWide();
   const canDrop = useCanDropFiles();
+  const computerLink = useComputerLink(bankId);
+  const takeFiles = (chosen: File[]) => {
+    computerLink.clearFailure();
+    onFiles(chosen);
+  };
   const {input, browse, over, dropTarget} = useFileChoice({
-    onFiles: (chosen) => !isReading && onFiles(chosen),
+    onFiles: (chosen) => !isReading && takeFiles(chosen),
     onFolderUnread,
   });
   const [opened, setOpened] = useState<boolean>();
@@ -100,7 +108,7 @@ export function ChooseStep({
           bankId={bankId}
           running={running}
           reads={reads}
-          onAgain={() => onFiles(files)}
+          onAgain={() => takeFiles(files)}
           onOther={browse}
           onMapColumns={onMapColumns}
           onTellUs={onTellUs}
@@ -116,7 +124,7 @@ export function ChooseStep({
       waiting={waiting}
       actions={
         <>
-          <Button {...readAction('again', running, reads)} onClick={() => onFiles(files)}>
+          <Button {...readAction('again', running, reads)} onClick={() => takeFiles(files)}>
             Import
           </Button>
           <ChooseAnother asText {...readAction('other', running, reads)} onClick={browse} />
@@ -139,6 +147,17 @@ export function ChooseStep({
       <div className='pt-3 font-text text-detail text-balance text-ink-quiet'>{KEPT}</div>
     </>
   );
+
+  const isOnPhone = !wide && !canDrop;
+  const linkLeads = isOnPhone && isOnlyOnWebsite(bank);
+  const kept = isReading ? (
+    <span className='flex max-w-full justify-center'>
+      <FileWords files={step.files} />
+    </span>
+  ) : (
+    KEPT
+  );
+  const chooseFile = {busy: isReading, busyLabel: reads, onClick: browse, children: 'Choose file'};
 
   const chosenFiles = isReading && <ChosenFiles isApart files={step.files} />;
 
@@ -167,10 +186,23 @@ export function ChooseStep({
             </p>
           )}
           {panel && !wide ? (
-            <SupportedFiles fold={fold} />
+            <>
+              <SupportedFiles fold={fold} />
+              {problem && bankId && isOnPhone && <QuietComputerLink link={computerLink} />}
+            </>
           ) : (
             <>
-              {bankId ? <ExportSteps bank={bank} fold={fold} /> : <FileHints fold={fold} />}
+              {bankId ? (
+                <ExportSteps
+                  bank={bank}
+                  fold={fold}
+                  computerLink={
+                    isOnPhone && !linkLeads && <QuietComputerLink link={computerLink} />
+                  }
+                />
+              ) : (
+                <FileHints fold={fold} />
+              )}
               {bankId && onChangeBank && (
                 <div className='flex border-t border-rule'>
                   <Button variant='text' locked={isReading} onClick={onChangeBank}>
@@ -185,16 +217,19 @@ export function ChooseStep({
       }
       foot={
         !panel &&
-        !area && (
+        !area &&
+        (linkLeads && bankId ? (
+          <LeadingComputerLink link={computerLink} locked={isReading} line={kept}>
+            <Button variant='text' waitsAt='middle' {...chooseFile} />
+          </LeadingComputerLink>
+        ) : (
           <>
             <div className='flex max-w-full justify-center text-center font-text text-detail text-balance text-ink-quiet'>
-              {isReading ? <FileWords files={step.files} /> : KEPT}
+              {kept}
             </div>
-            <Button busy={isReading} busyLabel={reads} onClick={browse}>
-              Choose file
-            </Button>
+            <Button {...chooseFile} />
           </>
-        )
+        ))
       }
     />
   );
