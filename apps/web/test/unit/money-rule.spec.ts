@@ -73,7 +73,13 @@ const TYPED = `
 `;
 
 test("a name or the bank's text is read only through the function that hides account numbers, or as the real text", async () => {
-  const eslint = new ESLint();
+  const eslint = new ESLint({
+    ruleFilter: ({ruleId}) => ruleId === 'money/personal-text',
+    // typescript-eslint: in CI it takes the types from the file on disk instead of the given code.
+    overrideConfig: {
+      languageOptions: {parserOptions: {disallowAutomaticSingleRunInference: true}},
+    },
+  });
   const reportsIn = async (code: string) => {
     const [{messages}] = await eslint.lintText(`${TYPED}\n${code}`, {
       filePath: 'src/utils/account-numbers.ts',
