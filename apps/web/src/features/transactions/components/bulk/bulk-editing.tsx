@@ -1,13 +1,21 @@
 import {BANK_TRANSACTION_BULK_MAX_IDS} from '@wisp/contracts';
-import {CircleCheck, CircleSlash2, RotateCw, Shapes, Tag} from 'lucide-react';
-import {type Dispatch, type Ref, type SetStateAction, useEffect, useRef} from 'react';
+import {CircleCheck, CircleSlash2, Shapes, Tag} from 'lucide-react';
+import {
+  type Dispatch,
+  type ReactNode,
+  type Ref,
+  type SetStateAction,
+  useEffect,
+  useRef,
+} from 'react';
 
-import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
+import {BarAction, type BarActionProps, SelectionBar} from '@/components/core/selection-bar';
 import {WidestLabel} from '@/components/core/widest-label';
 import {useIsOnline} from '@/hooks/use-connection';
 import {offlineReason} from '@/utils/offline-reason';
 
 import type {BulkSave} from '../../hooks/use-bulk-edit';
+import type {BulkEdit} from '../../utils/bulk-edits';
 import {correctionFailure} from '../../utils/details';
 import {type BulkDraft, type BulkPicks, type BulkStep, allLeftOut, newDraft} from './bulk-draft';
 import {BulkSheet} from './bulk-sheet';
@@ -19,39 +27,17 @@ export type BulkSheetState = {
   opener: HTMLElement;
 };
 
-function SaveState({
-  save,
-  isSheetOpen,
-  ref,
-}: {
-  save: BulkSave;
-  isSheetOpen: boolean;
-  ref: Ref<HTMLButtonElement>;
-}) {
-  const online = useIsOnline();
-  const busy = save.phase !== 'unreachable';
-  const label = () => {
-    if (save.phase === 'checking') return 'Checking…';
-    if (busy) return 'Saving…';
-    return online ? "Couldn't confirm\u00a0· Check\u00a0again" : offlineReason('check');
-  };
+const WAITING: Partial<Record<BulkSave['phase'], string>> = {
+  saving: 'Saving…',
+  checking: 'Checking…',
+};
+
+function SaveSaid({phase}: {phase: BulkSave['phase']}) {
+  const waiting = WAITING[phase];
   return (
-    <>
-      <BarState
-        ref={ref}
-        icon={<RotateCw aria-hidden />}
-        busy={busy}
-        unavailable={!busy && !online}
-        onPress={save.check}
-      >
-        {label()}
-      </BarState>
-      {!isSheetOpen && (
-        <p role={busy ? 'status' : 'alert'} className='sr-only'>
-          {busy ? label() : correctionFailure('unreachable')}
-        </p>
-      )}
-    </>
+    <p role={waiting ? 'status' : 'alert'} className='sr-only'>
+      {waiting ?? correctionFailure('unreachable')}
+    </p>
   );
 }
 
@@ -81,7 +67,6 @@ export function BulkEditing({
   cancelRef,
 }: BulkEditingProps) {
   const online = useIsOnline();
-  const saveState = useRef<HTMLButtonElement>(null);
   const isLocked = save.sent !== null;
   const isSheetOpen = sheet?.open ?? false;
   const followsList = !isLocked && isSheetOpen && picks.filters && sheet?.draft.filters;
@@ -111,47 +96,61 @@ export function BulkEditing({
   const shown = draft && (isSheetOpen || isLocked) ? draft : picks;
   const disabled = picks.selected === 0;
   const countAgain = allLeftOut(picks);
-  const action = (step: BulkStep) => ({
-    disabled,
-    unavailable: isTooMany,
-    'aria-haspopup': 'dialog' as const,
-    onClick: (event: React.MouseEvent<HTMLButtonElement>) => open(step, event.currentTarget),
-  });
+  const isUnconfirmed = save.phase === 'unreachable';
+  const sentLine = ({selected}: BulkEdit) => {
+    if (isUnconfirmed && !online) return offlineReason('check');
+    return `${selected.toLocaleString()} ${save.phase === 'saving' ? 'selected' : 'not confirmed'}`;
+  };
+  const stateOf = (kind: BulkEdit['kind'], step: BulkStep): Partial<BarActionProps> => {
+    if (save.sent && save.sent.kind !== kind) return {disabled: true};
+    if (isUnconfirmed)
+      return {now: 'Check again', unavailable: !online, onClick: online ? save.check : undefined};
+    if (save.sent) return {now: WAITING[save.phase], busy: true};
+    return {
+      disabled,
+      unavailable: isTooMany,
+      'aria-haspopup': 'dialog',
+      onClick: (event) => open(step, event.currentTarget),
+    };
+  };
+  const actionOf = (kind: BulkEdit['kind'], step: BulkStep, icon: ReactNode, label: ReactNode) => (
+    <BarAction icon={icon} widest={WAITING.checking} {...stateOf(kind, step)}>
+      {label}
+    </BarAction>
+  );
   return (
     <>
       {isPicking && (
         <SelectionBar
           label='Selected transactions'
-          selected={save.sent?.selected ?? shown.selected}
+          selected={shown.selected}
           matching={shown.matching}
           isAll={picks.filters !== null}
           onAll={onAll}
           onNone={onNone}
           cancelRef={cancelRef}
-          isCancelDisabled={isLocked && save.phase !== 'unreachable'}
+          isCancelDisabled={isLocked && !isUnconfirmed}
           onCancel={() => {
             save.giveUp();
             onEnd();
           }}
           reason={online ? undefined : offlineReason('save')}
-          instead={isLocked && <SaveState ref={saveState} save={save} isSheetOpen={isSheetOpen} />}
+          widestLine={offlineReason('check')}
+          sent={save.sent ? sentLine(save.sent) : undefined}
         >
-          <BarAction icon={<Shapes aria-hidden />} {...action('category')}>
-            Category
-          </BarAction>
-          <BarAction icon={<Tag aria-hidden />} {...action('tags')}>
-            Tag
-          </BarAction>
-          <BarAction
-            icon={countAgain ? <CircleCheck aria-hidden /> : <CircleSlash2 aria-hidden />}
-            {...action('totals')}
-          >
+          {actionOf('category', 'category', <Shapes aria-hidden />, 'Category')}
+          {actionOf('tags', 'tags', <Tag aria-hidden />, 'Tag')}
+          {actionOf(
+            'totals',
+            'totals',
+            countAgain ? <CircleCheck aria-hidden /> : <CircleSlash2 aria-hidden />,
             <WidestLabel labels={['Leave out', 'Count again']} className='justify-items-start'>
               {countAgain ? 'Count again' : 'Leave out'}
-            </WidestLabel>
-          </BarAction>
+            </WidestLabel>,
+          )}
         </SelectionBar>
       )}
+      {isPicking && isLocked && !isSheetOpen && <SaveSaid phase={save.phase} />}
       {sheet && draft && (
         <BulkSheet
           key={sheet.visit}
@@ -159,7 +158,6 @@ export function BulkEditing({
           open={isSheetOpen}
           opener={sheet.opener}
           save={save}
-          saveState={saveState}
           onChange={(change) =>
             changeSheet(sheet.visit, (now) => ({draft: {...now.draft, ...change}}))
           }

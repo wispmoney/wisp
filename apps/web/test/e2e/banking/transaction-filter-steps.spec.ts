@@ -150,7 +150,7 @@ for (const more of [0, 8])
   });
 
 for (const width of [1440, 390, 320])
-  test(`at ${width}px Exact asks for one amount, in the place and size At least had, and says nothing about limits`, async ({
+  test(`at ${width}px Exact asks for one amount, in the place and size At least had, with the currency's sign in the field`, async ({
     page,
     bankData,
   }) => {
@@ -160,14 +160,13 @@ for (const width of [1440, 390, 320])
     await layer.open('Amount');
     await animationsSettled(layer.root);
     const {root} = layer;
-    const limits = root.getByText('Both limits are included.');
     const atLeast = root.getByRole('textbox', {name: 'At least'});
-    await expect(limits).toBeVisible();
+    await expect(atLeast).toHaveAccessibleName('At least €');
     const before = await Promise.all([atLeast, root].map(boxOf));
     await root.getByRole('tab', {name: 'Exact'}).click();
     await expect(root.getByRole('textbox')).toHaveCount(1);
-    await expect(limits).toBeHidden();
     const exact = root.getByRole('textbox', {name: 'Amount'});
+    await expect(exact).toHaveAccessibleName('Amount €');
     expect(layoutShifts(before, await Promise.all([exact, root].map(boxOf)))).toEqual([]);
     await exact.fill('10');
     await layer.close();

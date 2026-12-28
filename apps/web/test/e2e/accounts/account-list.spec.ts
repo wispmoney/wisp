@@ -578,7 +578,9 @@ test.describe('when accounts or Wisp cannot load', () => {
     await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
     const alert = page.getByRole('alert');
     await expect(alert.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
-    await expect(alert).toHaveText("Couldn't load accountsThe server had an error.Try again");
+    await expect(alert).toHaveText(
+      "Couldn't load accountsSomething went wrong on our side.Try again",
+    );
     expect(connectionRequests).toBe(1);
     try {
       await alert.getByRole('button', {name: 'Try again'}).click();
@@ -588,7 +590,7 @@ test.describe('when accounts or Wisp cannot load', () => {
       answerRetry();
     }
     await expect(alert.getByRole('button', {name: 'Try again'})).toBeEnabled();
-    await expect(alert).toContainText('The server had an error.');
+    await expect(alert).toContainText('Something went wrong on our side.');
   });
 
   test('loads accounts once when Wisp answers after an unanswered first session check', async ({
