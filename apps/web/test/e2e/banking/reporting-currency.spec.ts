@@ -216,7 +216,9 @@ test.describe('choosing the main currency', () => {
       await nextFrames(page);
       await expect(search).toBeFocused();
       await expect(search).toHaveValue('eur');
+      await search.fill('');
       await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
       await expect(picker).toHaveText('EUR · Euro');
     });
 
