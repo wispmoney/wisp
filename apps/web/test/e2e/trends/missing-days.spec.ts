@@ -25,47 +25,47 @@ async function importWithMissingDays(page: Page, names = ['Daily', 'Shared']) {
   });
   await importStatements(page.request, [statementFile('late.xml', late)]);
   await nameNewAccounts(page.request, ['Savings']);
-  await importStatements(
-    page.request,
-    [
-      {iban: EXAMPLE_IBAN, lastDay: '2026-10-09'},
-      {iban: OTHER_IBAN, lastDay: '2026-10-10'},
-    ].flatMap(({iban, lastDay}, account) => [
-      statementFile(
-        `before-${account}.xml`,
-        camt053({
-          iban,
-          opening: '4000.00',
-          closing: '3960.00',
-          entries: [entry('2026-09-01', '1.00'), entry(lastDay, '-41.00')],
-        }),
-      ),
-      statementFile(
-        `after-${account}.xml`,
-        camt053({
-          iban,
-          opening: '936.00',
-          closing: '906.50',
-          entries: [entry('2026-10-12', '0.50'), entry('2026-10-14', '-30.00')],
-        }),
-      ),
-    ]),
-  );
-  return nameNewAccounts(page.request, names);
+  const accounts: string[] = [];
+  for (const [i, {iban, lastDay}] of [
+    {iban: EXAMPLE_IBAN, lastDay: '2026-10-09'},
+    {iban: OTHER_IBAN, lastDay: '2026-10-10'},
+  ].entries()) {
+    const before = camt053({
+      iban,
+      opening: '4000.00',
+      closing: '3960.00',
+      entries: [entry('2026-09-01', '1.00'), entry(lastDay, '-41.00')],
+    });
+    const after = camt053({
+      iban,
+      opening: '936.00',
+      closing: '906.50',
+      entries: [entry('2026-10-12', '0.50'), entry('2026-10-14', '-30.00')],
+    });
+    await importStatements(page.request, [
+      statementFile(`before-${i}.xml`, before),
+      statementFile(`after-${i}.xml`, after),
+    ]);
+    accounts.push(...(await nameNewAccounts(page.request, [names[i]])));
+  }
+  return accounts;
 }
 
 const listOf = (page: Page) => page.getByRole('dialog', {name: WORDS}).getByRole('listitem');
 const LONG_NAMES = ['first', 'second'].map(
-  (end) => `Example Household Account for Rent, Groceries and Energy, ${end}`,
+  (end) =>
+    `Mammoth Community Household Maintenance Membership Women Warehouse Commemoration, ${end}`,
 );
 const cutTexts = (rows: Locator) =>
-  rows
-    .locator('span')
-    .evaluateAll((texts) =>
-      texts
-        .filter(({scrollHeight, clientHeight}) => scrollHeight > clientHeight + 1 && clientHeight)
-        .map((text) => text.textContent),
-    );
+  rows.locator('span').evaluateAll((texts) =>
+    texts
+      .filter((text) => {
+        const {height} = text.getBoundingClientRect();
+        text.style.webkitLineClamp = 'none';
+        return text.getBoundingClientRect().height > height;
+      })
+      .map((text) => text.textContent),
+  );
 const DAYS = ['10 – 11 Oct', '11 Oct'];
 
 for (const {width, text, hasTouch} of [
@@ -131,7 +131,7 @@ for (const {report, path} of [
   {report: 'Spending', path: '/trends?'},
   {report: 'Income', path: '/trends?view=income&'},
 ])
-  test(`in ${report} at 320px, a day without data names its one account or counts more and opens their names, and moves nothing`, async ({
+  test(`in ${report} at 320px and 150% text, a day without data names its one account or counts more and opens their names, and moves nothing`, async ({
     page,
     freshAccount: _account,
   }) => {
@@ -141,6 +141,7 @@ for (const {report, path} of [
     await page.goto(
       `${path}period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(accounts))}`,
     );
+    await setTextSize(page, '150%');
     const chart = page.getByRole('main').getByRole('slider');
     await chart.press('Home');
     for (let day = 1; day < 9; day++) await chart.press('ArrowRight');
@@ -148,7 +149,9 @@ for (const {report, path} of [
     await expectLoaded(page);
     const {y} = await boxOf(chart);
     await chart.press('ArrowRight');
-    await expect(page.getByText(`${LONG_NAMES[0]} has no data for 10 – 11 Oct`)).toBeVisible();
+    await expect(
+      page.getByText(`${LONG_NAMES[0]} has no data for 10 – 11 Oct`).filter({visible: true}),
+    ).toBeVisible();
     expect((await boxOf(chart)).y).toBeCloseTo(y, 0);
     await chart.press('ArrowRight');
     const words = '2 accounts have no data for 11 Oct';
