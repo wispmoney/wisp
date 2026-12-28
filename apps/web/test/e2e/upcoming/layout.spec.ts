@@ -20,6 +20,7 @@ import {
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectOnLineOf,
   expectTheme,
   fingerOn,
   layoutShifts,
@@ -664,6 +665,11 @@ for (const {width, text} of [1440, 1000, 390, 320].flatMap((width) => [
         await expect(details.getByRole('list', {name: /^Payments to /})).toBeVisible();
         await expectLoaded(details);
         expect(layoutShifts(before, await parts())).toEqual([]);
+        if (text === atUsualText)
+          await expectOnLineOf(
+            details.getByRole('heading', {name: /^Last \d+ payments$/}),
+            details.getByRole('button', {name: 'Payment by payment'}),
+          );
       });
     } finally {
       release();

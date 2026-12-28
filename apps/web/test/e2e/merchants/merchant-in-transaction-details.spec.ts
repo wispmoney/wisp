@@ -14,6 +14,7 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectOnLineOf,
   expectTheme,
   pageScroller,
   storeTheme,
@@ -266,6 +267,10 @@ for (const scenario of scenarios) {
       const {details} = await openTransaction(page, bankData, scenario);
       const {region, merchant} = await openMerchant(details, scenario);
       const heading = region.getByRole('heading', {level: 2});
+      await expectOnLineOf(
+        merchant.overTime.getByRole('heading', {name: 'Over time'}),
+        merchant.openTable,
+      );
       for (const leave of [() => merchant.back.press('Enter'), () => holdEscape(page)]) {
         await merchant.openTable.evaluate((button) => button.focus({preventScroll: true}));
         await page.keyboard.press('Enter');

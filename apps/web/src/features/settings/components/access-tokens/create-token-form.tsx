@@ -4,6 +4,7 @@ import {Controller, useForm, useWatch} from 'react-hook-form';
 
 import {Button} from '@/components/core/button';
 import {CopyField, TextField} from '@/components/core/field';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {SelectField} from '@/components/core/select-field';
 import {StepMovement} from '@/components/core/step-movement';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
@@ -58,9 +59,7 @@ export function CreateTokenForm({
     return (
       <StepMovement step='token' place={1}>
         <div className='grid grid-cols-1 gap-4 font-text'>
-          <p className='text-copy text-balance text-ink-soft'>
-            Copy your access token now. You won&apos;t see it again.
-          </p>
+          <LayerIntro>Copy your access token now. You won&apos;t see it again.</LayerIntro>
           <CopyField label='Access token' value={secret} copyLabel='Copy token' />
           <SettingsFormActions>
             <Button onClick={close}>Done</Button>
@@ -72,6 +71,7 @@ export function CreateTokenForm({
   return (
     <StepMovement step='form' place={0}>
       <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(submit)} noValidate>
+        <LayerIntro>Create a read-only token for an AI tool.</LayerIntro>
         <Controller
           control={form.control}
           name='name'
@@ -111,7 +111,6 @@ export function CreateTokenForm({
         {asksForCode && <LoginCodeField control={form.control} name='twoFactorCode' busy={busy} />}
         <FormButtons
           failure={failure.inPlace}
-          line='Create a read-only token for an AI tool.'
           action='create'
           busy={busy}
           busyLabel='Creating…'

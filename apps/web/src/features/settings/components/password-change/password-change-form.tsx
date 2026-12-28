@@ -2,6 +2,7 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {useForm, useWatch} from 'react-hook-form';
 
 import {PasswordField} from '@/components/core/field';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {CHANGE_PASSWORD_KEY, useChangePassword} from '../../api/use-change-password';
@@ -39,6 +40,9 @@ export function PasswordChangeForm() {
   const {errors} = form.formState;
   return (
     <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <LayerIntro>
+        This logs out your other devices, and your access tokens stop working.
+      </LayerIntro>
       <CurrentPasswordField
         control={form.control}
         name='currentPassword'
@@ -58,7 +62,6 @@ export function PasswordChangeForm() {
       )}
       <FormButtons
         failure={failure.inPlace}
-        line='This logs out your other devices, and your access tokens stop working.'
         busy={isPending}
         busyLabel='Changing password…'
         submit='Change password'

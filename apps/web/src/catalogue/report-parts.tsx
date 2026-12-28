@@ -240,7 +240,7 @@ const BARS: {
   series?: BarsProps['series'];
   usual?: BarsProps['usual'];
   by?: BarsProps['by'];
-  onTable?: BarsProps['onTable'];
+  tableInHeading?: BarsProps['tableInHeading'];
   beside?: BarsProps['beside'];
   currency?: null;
 }[] = [
@@ -306,7 +306,7 @@ const BARS: {
     series: [{label: 'Paid', tone: 'out'}],
     usual: {label: 'Usually', cents: 1_310},
     by: 'payment',
-    onTable: () => undefined,
+    tableInHeading: true,
   },
   {
     state: 'Ten years, with how many transactions',
@@ -366,10 +366,10 @@ function BarsSpecimen({
   series = [OUT],
   usual,
   by = 'month',
-  onTable,
+  tableInHeading,
   beside,
   currency = 'EUR',
-}: Pick<BarsProps, 'bars' | 'usual' | 'onTable' | 'beside'> &
+}: Pick<BarsProps, 'bars' | 'usual' | 'tableInHeading' | 'beside'> &
   Partial<Pick<BarsProps, 'series' | 'by' | 'currency'>>) {
   const [read, setRead] = useState<number | null>(null);
   return (
@@ -385,7 +385,7 @@ function BarsSpecimen({
       label={currency ? 'Spending by period' : 'Sign-ups by week'}
       linkLabel={currency && by !== 'payment' ? 'Show transactions' : undefined}
       by={by}
-      onTable={onTable}
+      tableInHeading={tableInHeading}
     />
   );
 }
@@ -582,6 +582,7 @@ export function ReportParts() {
           <Specimen state='While payments load'>
             <div data-bars='While payments load'>
               <LoadingBars
+                tableInHeading
                 count={6}
                 series={[{label: 'Paid', tone: 'out'}]}
                 usual={{label: 'Usually', cents: 1_310}}

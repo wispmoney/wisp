@@ -9,6 +9,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -20,6 +21,7 @@ import {isHeldKey} from '@/utils/is-held-key';
 import {canTakeFocusBack, hasFocusMovedOn} from '@/utils/is-shown';
 
 import {IconButton} from './icon-button';
+import {IntroPlaceContext} from './layer-intro-place';
 import {announceMovedContent} from './moved-content';
 import {ignoresNotices, isInNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
@@ -134,6 +136,7 @@ type HeaderProps = {
   title: string;
   titleRef?: RefObject<HTMLHeadingElement | null>;
   titleId?: string;
+  introId?: string;
   decorative?: boolean;
   onBack?: () => void;
   onClose: () => void;
@@ -147,6 +150,7 @@ export function LayerHeader({
   title,
   titleRef,
   titleId,
+  introId,
   decorative = false,
   onBack,
   onClose,
@@ -186,6 +190,7 @@ export function LayerHeader({
       <h2
         ref={titleRef}
         id={titleId}
+        aria-describedby={introId}
         tabIndex={-1}
         className={cn(
           'min-w-0 font-text text-balance wrap-anywhere text-ink outline-none',
@@ -282,11 +287,18 @@ export function Layer({
   const [canOpen, setCanOpen] = useState(alreadyOpen);
   const allowOpening = useCallback(() => setCanOpen(true), []);
   const popupOpen = open && canOpen;
+  const [introId, setIntroId] = useState<string>();
+  const [firstTitle, setFirstTitle] = useState(title);
+  if (!open && firstTitle !== title) setFirstTitle(title);
   useStepFocus(open, title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
   if (wide && (centred || (tall && panel === undefined))) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
+  const introPlace = useMemo(
+    () => ({centred: presentation !== 'panel', describe: setIntroId}),
+    [presentation],
+  );
   const returnFocus = () => {
     if (hasFocusMovedOn(bodyNode)) return false;
     const wanted = returnTo?.();
@@ -334,6 +346,7 @@ export function Layer({
       presentation={presentation}
       title={title}
       titleRef={titleRef}
+      introId={title === firstTitle ? undefined : introId}
       onBack={onBack}
       onClose={onClose}
       locked={locked}
@@ -362,7 +375,11 @@ export function Layer({
   return (
     <>
       <ClosedFirst onRendered={allowOpening} />
-      {attached && createPortal(children, bodyNode)}
+      {attached &&
+        createPortal(
+          <IntroPlaceContext value={introPlace}>{children}</IntroPlaceContext>,
+          bodyNode,
+        )}
       {presentation === 'sheet' && (
         <Drawer.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
           <Drawer.VirtualKeyboardProvider>
@@ -374,6 +391,7 @@ export function Layer({
                   finalFocus={returnFocus}
                   aria-labelledby={undefined}
                   aria-label={title}
+                  aria-describedby={introId}
                   ref={marksLayerOpen}
                   data-layer='sheet'
                   className={cn(
@@ -401,6 +419,7 @@ export function Layer({
               initialFocus={titleRef}
               finalFocus={returnFocus}
               aria-label={title}
+              aria-describedby={introId}
               ref={marksLayerOpen}
               data-layer='dialog'
               className={cn(
@@ -431,6 +450,7 @@ export function Layer({
                 initialFocus={titleRef}
                 finalFocus={returnFocus}
                 aria-label={title}
+                aria-describedby={introId}
                 ref={marksLayerOpen}
                 data-layer='popover'
                 className={POPOVER_FRAME}
@@ -446,6 +466,7 @@ export function Layer({
           open={open}
           movesIn={!alreadyOpen && !attached}
           title={title}
+          introId={introId}
           titleRef={titleRef}
           host={panel}
           returnTo={opener}
@@ -469,6 +490,7 @@ function Panel({
   open,
   movesIn,
   title,
+  introId,
   titleRef,
   host,
   returnTo,
@@ -479,6 +501,7 @@ function Panel({
   open: boolean;
   movesIn: boolean;
   title: string;
+  introId: string | undefined;
   titleRef: RefObject<HTMLHeadingElement | null>;
   host: HTMLElement;
   returnTo: LayerProps['opener'];
@@ -542,6 +565,7 @@ function Panel({
     <aside
       ref={aside}
       aria-label={title}
+      aria-describedby={introId}
       data-layer='panel'
       className={cn(
         'flex max-h-full min-h-0 flex-col font-text text-ink has-data-fills:flex-1',

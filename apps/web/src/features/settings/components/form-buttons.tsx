@@ -7,7 +7,7 @@ import {SettingsFormActions} from './settings-form-actions';
 
 type FormButtonsProps = {
   failure: FailureInPlace;
-  line: ReactNode;
+  line?: ReactNode;
   busy: boolean;
   busyLabel: string;
   submit: string;

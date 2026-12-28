@@ -7,6 +7,7 @@ import {Button} from '@/components/core/button';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
 import {HoldRoom} from '@/components/core/hold-room';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {StepMovement} from '@/components/core/step-movement';
 import type {Failure} from '@/hooks/use-held-failure';
 import {normalizeEmail} from '@/utils/normalize-email';
@@ -102,16 +103,13 @@ export function EmailChangeForm({
     );
 
   const {errors} = form.formState;
-  const whatHappens = (
-    <>
-      You get a link at your new address.{' '}
-      <span className='wrap-anywhere text-ink'>{currentEmail}</span> keeps working until you open
-      it.
-    </>
-  );
   return (
     <StepMovement step='form' place={0}>
       <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+        <LayerIntro>
+          You get a link at your new address. <span className='text-ink'>{currentEmail}</span> keeps
+          working until you open it.
+        </LayerIntro>
         <TextField
           {...form.register('newEmail')}
           onInput={() => (hasTyped.current = true)}
@@ -137,13 +135,9 @@ export function EmailChangeForm({
         <FormButtons
           failure={failure.inPlace}
           line={
-            <HoldRoom
-              room={[whatHappens, <FailedLineRoom key='failed' title={LONGEST_CHECK_FAILED} />]}
-            >
-              {checkFailure && failure.inPlace.text === undefined ? (
+            <HoldRoom room={[<FailedLineRoom key='failed' title={LONGEST_CHECK_FAILED} />]}>
+              {checkFailure && failure.inPlace.text === undefined && (
                 <FailedLoad size='line' isInForm title={CHECK_FAILED} failure={checkFailure} />
-              ) : (
-                whatHappens
               )}
             </HoldRoom>
           }

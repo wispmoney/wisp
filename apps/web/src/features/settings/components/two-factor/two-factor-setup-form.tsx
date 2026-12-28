@@ -76,7 +76,7 @@ export function TwoFactorSetupForm() {
       <ReauthForm
         passwordOnly
         staysWhileBusy
-        line='Enter your password to set up two-factor authentication.'
+        intro='Enter your password to set up two-factor authentication.'
         failure={[START_FAILED, IS_ON]}
         failureOf={startFailure}
         submit='Continue'
@@ -255,7 +255,6 @@ function AuthenticatorStep({
       />
       <FormButtons
         failure={failure.inPlace}
-        line={null}
         busy={isPending}
         busyLabel='Turning on…'
         submit='Turn on'

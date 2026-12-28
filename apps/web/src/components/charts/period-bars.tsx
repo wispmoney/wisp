@@ -37,7 +37,7 @@ type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'description' | 'onO
   BarsLook & {
     bars: PeriodBar[] | undefined;
     onPoint?: ReadingAreaProps['onPoint'];
-    onTable?: () => void;
+    tableInHeading?: boolean;
   };
 
 const BAR_TOP = 8;
@@ -51,7 +51,7 @@ export function PeriodBars({
   linkLabel,
   by,
   onPoint,
-  onTable,
+  tableInHeading = false,
   ...reading
 }: PeriodBarsProps) {
   const [tableOpen, setTableOpen] = useState(false);
@@ -70,7 +70,6 @@ export function PeriodBars({
       : valueScale(reached, {top: BAR_TOP, smallest: currency === null ? 1 : 100});
   const look = {series, usual, beside, currency, linkLabel, by};
   const openTable: MouseEventHandler<HTMLButtonElement> = (event) => {
-    if (onTable) return onTable();
     setOpener(event.currentTarget);
     setTableOpen(true);
   };
@@ -82,6 +81,7 @@ export function PeriodBars({
         at={shown}
         isLoading={!bars}
         linkRef={link}
+        tableInHeading={tableInHeading}
         onTable={bars && bars.length > 0 ? openTable : undefined}
       >
         {bars ? (
@@ -115,7 +115,7 @@ export function PeriodBars({
           <ChartRoom />
         )}
       </BarsFrame>
-      {bars && !onTable && (
+      {bars && !tableInHeading && (
         <Layer
           open={tableOpen}
           title={PERIODS[by].title}

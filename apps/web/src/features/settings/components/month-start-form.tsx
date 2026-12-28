@@ -1,6 +1,7 @@
 import {useState} from 'react';
 
 import {DayGrid} from '@/components/core/day-grid';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {periodAround} from '@/features/banking/utils/report-period';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {rangeLabel} from '@/utils/day-labels';
@@ -12,7 +13,6 @@ import {useSettingsForm} from './use-settings-form';
 
 const LAST_DAY = 31;
 const DAYS_IN_EVERY_MONTH = 28;
-const EVERY_MONTH = 'Months of spending and income run from this day.';
 const SHORTER_MONTH = 'A shorter month starts on its last day.';
 
 export function MonthStartForm({saved}: {saved: number}) {
@@ -42,6 +42,7 @@ export function MonthStartForm({saved}: {saved: number}) {
         void save();
       }}
     >
+      <LayerIntro>Months of spending and income run from this day.</LayerIntro>
       <p role='status' className='text-center font-text text-choice text-ink tabular-nums'>
         <span className='block text-detail text-ink-quiet'>This month</span>
         {rangeLabel(from, to)}
@@ -53,13 +54,10 @@ export function MonthStartForm({saved}: {saved: number}) {
         busy={isPending}
         onValueChange={setDay}
       />
-      <FormButtons
-        failure={failure.inPlace}
-        line={<span role='status'>{day > DAYS_IN_EVERY_MONTH ? SHORTER_MONTH : EVERY_MONTH}</span>}
-        busy={isPending}
-        busyLabel='Saving…'
-        submit='Save'
-      />
+      <p role='status' className='min-h-lh text-center font-text text-copy text-ink-soft'>
+        {day > DAYS_IN_EVERY_MONTH && SHORTER_MONTH}
+      </p>
+      <FormButtons failure={failure.inPlace} busy={isPending} busyLabel='Saving…' submit='Save' />
     </form>
   );
 }

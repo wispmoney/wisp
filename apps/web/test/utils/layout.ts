@@ -134,6 +134,12 @@ function shifts(before: unknown, after: unknown, path: string): string[] {
   return Object.is(before, after) ? [] : [`${path}: ${String(before)} → ${String(after)}`];
 }
 
+export async function expectOnLineOf(heading: Locator, control: Locator) {
+  const [title, action] = [await boxOf(heading), await boxOf(control)];
+  expect(action.y + action.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+  expect(action.x).toBeGreaterThanOrEqual(title.x + title.width);
+}
+
 export async function expectLoaded(scope: Page | Locator) {
   if (!('goto' in scope)) {
     await expect(scope).toBeVisible();

@@ -212,9 +212,10 @@ async function expectNoAnswerInPlace(page: Page, failing: FailingForm) {
   await expectSaid("Can't reach Wisp. Try again in a moment.");
 }
 
-for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
+for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
   {
     title: 'New access token',
+    intro: 'Create a read-only token for an AI tool.',
     path: '/settings/integrations',
     open: press('New token'),
     field: labelled('Name'),
@@ -229,6 +230,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   },
   {
     title: 'Change email',
+    intro: /^You get a link at your new address\. \S+ keeps working until you open it\.$/,
     path: '/settings/profile',
     open: press(/^Email /),
     field: labelled('New email'),
@@ -243,6 +245,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   },
   {
     title: 'Change password',
+    intro: 'This logs out your other devices, and your access tokens stop working.',
     path: '/settings/security',
     open: press(/^Password/),
     field: labelled('New password'),
@@ -257,6 +260,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   },
   {
     title: 'Two-factor setup',
+    intro: /^Enter your current password/,
     path: '/settings/security',
     open: press(/^Two-factor/),
     field: labelled('Current password'),
@@ -271,7 +275,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   },
 ])
   for (const width of [390, 1440])
-    test(`at ${width}px, "${title}" keeps its place and what was typed while it sends, fails for any reason or is offline, and says why only there`, async ({
+    test(`at ${width}px, "${title}" says what it does under its title, and keeps its place and what was typed while it sends, fails for any reason or is offline, and says why only there`, async ({
       page,
       freshAccount,
     }) => {
@@ -280,6 +284,17 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
       await open(page);
       const form = settingsDialog(page).form(title);
       const input = field(form);
+      await expect(form).toHaveAccessibleDescription(intro);
+      await animationsSettled(form);
+      const [heading, explained, first] = await Promise.all(
+        [
+          form.getByRole('heading', {name: title}),
+          form.getByRole('paragraph').filter({hasText: intro}),
+          form.locator('input').first(),
+        ].map(boxOf),
+      );
+      expect(explained.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+      expect(explained.y + explained.height).toBeLessThanOrEqual(first.y);
       await input.fill(typed);
       await more(form, freshAccount.password);
       await animationsSettled(form);

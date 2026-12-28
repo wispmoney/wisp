@@ -1,7 +1,7 @@
 import type {MerchantGroup} from '@wisp/contracts';
 import {useRef} from 'react';
 
-import {LoadingBars} from '@/components/charts/bars-frame';
+import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
 import {BarsTable, PeriodBars} from '@/components/charts/period-bars';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -59,7 +59,11 @@ export function MerchantOverTime({
     );
   };
   return (
-    <PropertyGroup title='Over time'>
+    <PropertyGroup
+      title='Over time'
+      action={<TableButton by={interval} onTable={bars?.length ? onTable : undefined} />}
+      showsAction={!failure && !isEmpty}
+    >
       <div className='pb-2.5'>
         <Tabs
           label='Group by'
@@ -75,12 +79,13 @@ export function MerchantOverTime({
         }}
       >
         <ChartStage
-          loading={<LoadingBars {...drawing} count={count} />}
+          loading={<LoadingBars tableInHeading {...drawing} count={count} />}
           loadingLabel='Loading spending over time'
           instead={instead()}
         >
           {bars && (
             <PeriodBars
+              tableInHeading
               {...drawing}
               bars={bars}
               at={at}
@@ -88,7 +93,6 @@ export function MerchantOverTime({
               onPick={pick}
               onPoint={point}
               label={captionOf(periods)}
-              onTable={onTable}
             />
           )}
         </ChartStage>
@@ -106,12 +110,16 @@ export function OverTimeBones({
 }) {
   const wide = useWide();
   return (
-    <PropertyGroup title={<WordBone className='w-20' />}>
+    <PropertyGroup
+      title={<WordBone className='w-20' />}
+      action={<TableButton isGrey by={interval} />}
+    >
       <div className='pb-2.5'>
         <TabsBone />
       </div>
       <LoadingBars
         isGrey
+        tableInHeading
         by={interval}
         count={periodsShown(interval, wide)}
         series={[SPENT]}

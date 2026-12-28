@@ -13,7 +13,7 @@ import {pickedBank} from '@/features/file-import/utils/picked-bank';
 import type {Failure} from '@/hooks/use-held-failure';
 import type {Opener} from '@/hooks/use-return-focus';
 
-import {READ_ONLY, SETUP_TITLE, continueWithFile} from '../utils/first-setup-copy';
+import {SETUP_TITLE, continueWithFile} from '../utils/first-setup-copy';
 import {leftImport} from '../utils/left-import';
 
 type StartPageProps = {
@@ -89,16 +89,7 @@ export function StartPage({
           look='way'
           leading={wayMark(<Landmark />)}
           title='Connect a bank'
-          detail={
-            isInSetup ? (
-              <>
-                New transactions arrive by themselves
-                <span className='mt-0.75 block'>{READ_ONLY}</span>
-              </>
-            ) : (
-              'New transactions arrive by themselves'
-            )
-          }
+          detail='New transactions arrive by themselves'
           onClick={onConnect}
         />
         {importState === 'on' && (

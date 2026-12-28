@@ -57,9 +57,10 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Sheets, panels and menus
 
-A phone sheet and a desktop panel or popover share one content and its unfinished input, so crossing 1000 px loses nothing.
+A phone sheet and a desktop panel or popover share one content and its unfinished input.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
+- A form says what it does under its title, read out with it. A choice's effect stands beside that choice.
 - Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
 - **A step's buttons** stay in view and end right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
@@ -117,7 +118,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
 - Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
-- Every chart has a table with the same figures and links.
+- Every chart has a table with the same figures and links, opened on its heading's line, else below.
 - The link under a chart reads "On 27 Dec: €12.40"; an empty day says so, without a link. A bar's link names what it opens ("Open December"), with accounts and comparison.
 - Bars start at zero, in their category's colour. Beside money received spending keeps its own, as green would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
@@ -127,7 +128,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 ## States
 
-Every component and screen handles the states below and long content.
+Every component and screen handles these states and long content.
 
 - **Loading** has the shape, places and sizes of what comes, in one grey. A count or total that comes later has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; Home's lower sections, words beside its total and Trends' tabs, 2 seconds. A first visit's page waits for the main currency's answer. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data** is the page without answers under one message. Real headings and dates stay; no amount is made up. _Nothing yet_, or no main currency: thin, still lines, open circles. _On its way_: grey shapes with one slow sweep; after a bank's silent day, a clock and still lines. _Recalculating_: only waiting amounts are grey. Only the message is read aloud and in the Tab order; dead choosers are dimmed. When data comes the message folds away. A failed bank is named.
@@ -136,7 +137,7 @@ Every component and screen handles the states below and long content.
 - **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the failed control, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. What doesn't fit beside a label goes below the field.
-- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there works. For a field it is the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button it is the line above it, and the button becomes "Try again". The longer text's room is always kept. It has the negative colour and an icon, and gives way on the next try, a change to what failed, or reopening the sheet. If the sheet closed first, it is a message.
+- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once: its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there works. For a field: the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button: the empty line above, and it becomes "Try again". The longer text's room is always kept. It is negative with an icon, and gives way on the next try, a change to it, or reopening. If the sheet closed first: a message.
 - **Unclear** (the connection dropped during a change): a screen that can check whether the change arrived does; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the profile button.

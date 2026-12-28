@@ -7,7 +7,7 @@ export function DataExportForm() {
   const {startExport, isPending} = useStartDataExport();
   return (
     <ReauthForm
-      line="You get a zip file with your transactions, which you can import again, and everything else in your account. Wisp emails you when it's ready."
+      intro="You get a zip file with your transactions, which you can import again, and everything else in your account. Wisp emails you when it's ready."
       failure="Couldn't start the export. Try again."
       submit='Export'
       busyLabel='Starting export…'

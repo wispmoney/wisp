@@ -50,10 +50,16 @@ test('a chosen day shows the month it makes, and Home and Trends then count that
   await expect(row).toContainText('1st');
   await row.click();
   await expect(day('1st')).toBeChecked();
+  await expect(sheet).toHaveAccessibleDescription(
+    'Months of spending and income run from this day.',
+  );
   await expect(sheet).toContainText('1 – 31 Oct');
+  await animationsSettled(sheet);
+  const saveBefore = await boxOf(save);
   await day('31st').click();
   await expect(sheet).toContainText('30 Sep – 30 Oct');
   await expect(sheet).toContainText('A shorter month starts on its last day.');
+  expect(layoutShifts(saveBefore, await boxOf(save))).toEqual([]);
   await day('25th').click();
   await expect(sheet).toContainText('25 Sep – 24 Oct');
   await expect(sheet).not.toContainText('A shorter month');
