@@ -23,7 +23,7 @@ function mutationHarness(response: Record<string, unknown>, reject = false) {
     '@/hooks/use-connection': {useIsOnline: () => true},
   });
   const hook = <T>(filename: string, exportName: string) =>
-    renderHook<T>(`src/features/banking/api/${filename}`, exportName);
+    renderHook<T>(`src/features/${filename}`, exportName);
   return {client, hook};
 }
 
@@ -70,7 +70,7 @@ for (const filters of [
     try {
       const mutation = hook<{
         updateBankTransactionCategory: (input: CategoryInput) => Promise<unknown>;
-      }>('use-update-bank-transaction-category.ts', 'useUpdateBankTransactionCategory');
+      }>('banking/api/use-update-bank-transaction-category.ts', 'useUpdateBankTransactionCategory');
       await mutation.updateBankTransactionCategory({
         id: 'example-transaction',
         category: 'REFUND',
@@ -99,7 +99,7 @@ test('category save refreshes a drill that did not previously contain the transa
   try {
     const mutation = hook<{
       updateBankTransactionCategory: (input: CategoryInput) => Promise<unknown>;
-    }>('use-update-bank-transaction-category.ts', 'useUpdateBankTransactionCategory');
+    }>('banking/api/use-update-bank-transaction-category.ts', 'useUpdateBankTransactionCategory');
     await mutation.updateBankTransactionCategory({
       id: updated.id,
       category: updated.category,
@@ -127,7 +127,7 @@ test('category-only and source-only lists update immediately and are refetched',
   try {
     const mutation = hook<{
       updateBankTransactionCategory: (input: CategoryInput) => Promise<unknown>;
-    }>('use-update-bank-transaction-category.ts', 'useUpdateBankTransactionCategory');
+    }>('banking/api/use-update-bank-transaction-category.ts', 'useUpdateBankTransactionCategory');
     await mutation.updateBankTransactionCategory({
       id: updated.id,
       category: updated.category,
@@ -148,19 +148,19 @@ test('category-only and source-only lists update immediately and are refetched',
 
 for (const [filename, exportName, method, input] of [
   [
-    'use-update-bank-transaction-category.ts',
+    'banking/api/use-update-bank-transaction-category.ts',
     'useUpdateBankTransactionCategory',
     'updateBankTransactionCategory',
     {id: 'example-transaction', category: 'SHOPPING', applyToTransactionIds: []},
   ],
   [
-    'use-update-bank-transaction-own-transfer.ts',
+    'banking/api/use-update-bank-transaction-own-transfer.ts',
     'useUpdateBankTransactionOwnTransfer',
     'updateBankTransactionOwnTransfer',
     {id: 'example-transaction', override: 'MARKED'},
   ],
   [
-    'use-delete-bank-connection.ts',
+    'accounts/api/use-delete-bank-connection.ts',
     'useDeleteBankConnection',
     'deleteBankConnection',
     'example-connection',

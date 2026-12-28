@@ -14,15 +14,13 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {
-  useDeleteBankConnection,
-  useRunningBankRemoval,
-} from '@/features/banking/api/use-delete-bank-connection';
+import {useRunningBankRemoval} from '@/features/banking/api/running-bank-removal';
 import {useBankConnectionRefreshState} from '@/features/banking/api/use-refresh-bank-connection';
 import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
+import {useDeleteBankConnection} from '../api/use-delete-bank-connection';
 import {connectionName} from '../utils/account-labels';
 import {isDestructive, offersKeeping, removalVerb} from '../utils/connection-removal';
 
