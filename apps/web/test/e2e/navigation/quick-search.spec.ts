@@ -553,12 +553,12 @@ test.describe('while an answer is on its way', () => {
       await field.fill('zzqq');
       await expect(layer).toContainText('No matches for "zzqq"');
       const release = await holdRequests(page, url, {when: searches('plumber')});
-      const groups = layer.getByRole('group').filter({has: page.locator('[data-bone-row]')});
+      const greyRows = layer.getByRole('group', {name: slow}).locator('[data-bone-row]');
       try {
         await field.fill('plumber');
         await expect(layer).not.toContainText('No matches');
-        await expect(groups).toHaveCount(1);
-        await expect(groups).toHaveAccessibleName(slow);
+        await expect(greyRows.first()).toBeVisible();
+        await expect(layer.locator('h3')).toHaveText([slow]);
       } finally {
         release();
       }
