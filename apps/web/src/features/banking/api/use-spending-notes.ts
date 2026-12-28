@@ -13,7 +13,9 @@ import {useAccountNames} from './use-account-names';
 import {lastSpending, type useSpendingReading} from './use-spending-reading';
 
 type Reading = ReturnType<typeof useSpendingReading>;
-type Names = ReadonlyMap<string, string>;
+export type AccountNames = ReadonlyMap<string, string>;
+
+export const namesFrom = (names: AccountNames) => (id: string) => names.get(id) ?? 'An account';
 
 type SpendingSet = {
   scopeKey: string;
@@ -22,7 +24,7 @@ type SpendingSet = {
   coverage: DataCoverage | undefined;
   pace: ScopedSpendingPace | undefined;
   all: ScopedSpendingPace | undefined;
-  names: Names;
+  names: AccountNames;
 };
 
 function savedSet(
@@ -123,6 +125,10 @@ export function useSpendingNotes({
   const isReading =
     [reading, all, coverage].some(({fetchStatus}) => fetchStatus === 'fetching') ||
     (needsNames && !areNamesRead);
+  const isAwaited =
+    [reading, all].some(({fetchStatus}) => fetchStatus === 'fetching') ||
+    (coverage.fetchStatus === 'fetching' && coverage.failureCount === 0) ||
+    (needsNames && !areNamesRead);
   const isRoundInTime = useIsInTime(isReading ? scopeKey : null);
   useEffect(() => {
     if (isReading) readRest(queryClient);
@@ -154,18 +160,22 @@ export function useSpendingNotes({
 
   const hasNotes =
     set.isDrawn && all.pace && set.all && set.coverage ? mayHaveNotes(set) : undefined;
-  const hasFigures = set.isDrawn && set.scopeKey === scopeKey && isUsable;
+  const isOfScope = set.scopeKey === scopeKey;
+  const hasFigures = set.isDrawn && isOfScope && isUsable;
   return {
     coverage,
     hasNotes,
     isRoomKnown,
+    hasRoom: isOfScope && set.pace !== undefined,
+    areAnswersIn: !isAwaited,
     isFailureSettled: !expectsNotes || !isInTime || hasNotesOfFailure,
     pace: hasFigures && set.pace && isAccepted(set.pace) ? set.pace : undefined,
     shown: set.isDrawn && isCurrencyKnown ? set.pace : undefined,
-    room: [set.pace, accounts && set.all].filter((of) => of !== undefined),
+    room: set.pace ? [set.pace] : [],
     unscoped: accounts && set.all,
     reachable,
     startedAccounts,
-    names: (id: string) => set.names.get(id) ?? 'An account',
+    accountNames: set.names,
+    names: namesFrom(set.names),
   };
 }
