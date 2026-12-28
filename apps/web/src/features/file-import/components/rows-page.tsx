@@ -11,8 +11,9 @@ import {Row} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {bringIntoView} from '@/utils/bring-into-view';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 
-import {formatCount, plural} from '../utils/import-format';
+import {formatCount} from '../utils/import-format';
 import {ImportFrame} from './import-frame';
 import type {RowsView} from './use-file-import';
 
@@ -123,8 +124,8 @@ export function RowsPage({
             />
             <p role='status' className='pt-2 font-text text-detail text-ink-quiet tabular-nums'>
               {found === null || typed.trim() === ''
-                ? plural(total, 'transaction')
-                : `${formatCount(found)} of ${plural(total, 'transaction')}`}
+                ? countLabel(total, 'transaction')
+                : `${formatCount(found)} of ${countLabel(total, 'transaction')}`}
             </p>
           </div>
           <ListRoom label={title} startsOverWith={typed} placeRef={view.topRef}>

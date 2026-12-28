@@ -84,7 +84,7 @@ import {useWithoutGoneTags} from '../hooks/use-without-gone-tags';
 import {type Chip, SORT_BY, chipsOf} from '../utils/chips';
 import type {Sort} from '../utils/drafts';
 import type {Facet} from '../utils/facets';
-import {countLabel, isWithinYear, missingAmountsOf} from '../utils/lines';
+import {isWithinYear, missingAmountsOf, transactionCount} from '../utils/lines';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
@@ -309,7 +309,7 @@ function Ledger({searchParams: asked}: PageProps) {
   const resultsText = () => {
     if (isEmpty) return emptyResult(state);
     if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : NO_MATCHES;
-    return countLabel(total);
+    return transactionCount(total);
   };
   const isFetched = settled && !isError && pages.fetchStatus !== 'fetching';
   if (announced.view !== view) setAnnounced({view, text: null, isChanged: true});

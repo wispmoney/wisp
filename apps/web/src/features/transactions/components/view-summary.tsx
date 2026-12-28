@@ -11,7 +11,7 @@ import {longestOf} from '@/utils/figure-text';
 import {signedAmount} from '@/utils/format-currency';
 import {formatMoney, toCents} from '@/utils/money';
 
-import {countLabel, missingAmountsOf, summaryFigure} from '../utils/lines';
+import {missingAmountsOf, summaryFigure, transactionCount} from '../utils/lines';
 
 type Totals = Pick<
   BankTransactionTotals,
@@ -34,7 +34,7 @@ export function MetaSummary({
       data-testid='bank-transactions-summary-strip'
       className='flex min-w-0 flex-wrap py-2 whitespace-pre @min-summary:flex-nowrap'
     >
-      <span className='h-summary @max-summary:basis-full'>{countLabel(totals.count)}</span>
+      <span className='h-summary @max-summary:basis-full'>{transactionCount(totals.count)}</span>
       {recalculating && (
         <span data-sweeps>
           <span className='@max-summary:hidden'>{' · '}</span>
@@ -122,7 +122,7 @@ export function ViewTotals({
       </ul>
       {totals && (
         <p className='pt-2 font-text text-meta text-ink-quiet'>
-          {countLabel(totals.count)}
+          {transactionCount(totals.count)}
           {currency &&
             !settling &&
             filters.baseAmount !== 'MISSING' &&

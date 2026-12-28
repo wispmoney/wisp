@@ -8,16 +8,17 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
 import {Layer} from '@/components/core/layer';
 import {RowLink} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {RowBones, type RowWords} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
 import {ADD_DATA_PATH} from '@/features/add-data/utils/add-data-address';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {TransactionLinks} from '@/features/transactions/components/transaction-links';
-import {countLabel} from '@/features/transactions/utils/lines';
+import {transactionCount} from '@/features/transactions/utils/lines';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {countLabel} from '@/utils/count-label';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {TRANSACTIONS, useFound, useRecentTransactions} from '../api/use-found';
+import {type Found, TRANSACTIONS, isNothing, useFound} from '../api/use-found';
 import {type FoundPage, findPages} from '../utils/find-pages';
 import {moveAmongRows} from '../utils/row-keys';
 import {ResultGroup} from './result-group';
@@ -27,19 +28,21 @@ export type SearchPanelProps = {
   opener: HTMLElement | null;
   startText: string;
   onClose: () => void;
+  onClosed: () => void;
 };
 
-type Matches = {pages: number; merchants: number; transactions: number};
+const GREY_MERCHANT: RowWords[] = [{title: 'Example Market', detail: '20 transactions'}];
 
-const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
-
-function spokenMatches({pages, merchants, transactions}: Matches) {
-  const kinds = [
-    pages > 0 && counted(pages, 'page'),
-    merchants > 0 && counted(merchants, 'merchant'),
-    transactions > 0 && countLabel(transactions),
+function spokenMatches({pages, merchants, transactions}: Found) {
+  const counts = [
+    {count: pages.length, one: 'page'},
+    {count: merchants?.total, one: 'merchant'},
+    {count: transactions?.total, one: 'transaction'},
   ];
-  return kinds.filter(Boolean).join(', ') || 'No matches';
+  const matches = counts.flatMap(({count, one}) => (count ? [countLabel(count, one)] : []));
+  if (matches.length) return matches.join(', ');
+  if (!transactions) return merchants && 'No merchants match';
+  return merchants ? 'No matches' : 'No transactions match';
 }
 
 export function SearchPanel({
@@ -48,52 +51,55 @@ export function SearchPanel({
   startText,
   pages,
   onClose,
+  onClosed,
 }: SearchPanelProps & {pages: readonly FoundPage[]}) {
   const [text, setText] = useState(startText);
   const query = text.trim();
-  const isSearching = query !== '';
   const today = useLocalDate();
   const navigate = useNavigate();
   const field = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
-  const recent = useRecentTransactions(open && !isSearching);
-  const {transactions, merchants, areMerchantsLate} = useFound(query);
-  const foundPages = findPages(pages, query);
+  const found = useFound(query, findPages(pages, query), open);
 
-  const recentFailure = recent.answer ? undefined : recent.failure;
-  const shown = isSearching ? transactions.shown : recent.answer;
-  const failure = isSearching ? transactions.failure : recentFailure;
-  const rows = shown?.transactions.slice(0, TRANSACTIONS) ?? [];
-  const matches = transactions.now &&
-    merchants.now && {
-      pages: foundPages.length,
-      merchants: merchants.now.total,
-      transactions: transactions.now.total,
-    };
-  const foundNothing = matches && Object.values(matches).every((count) => count === 0);
-  const all = isSearching ? {search: query} : {};
-  const openAll = (event: KeyboardEvent) => {
+  const isSearching = found.text !== '';
+  const isOfEarlierText = found.text !== query;
+  const {transactions, transactionsFailure, merchantsFailure} = found;
+  const rows = transactions?.transactions.slice(0, TRANSACTIONS) ?? [];
+  const haveBothFailed = Boolean(transactionsFailure && merchantsFailure);
+  const all = query === '' ? {} : {search: query};
+
+  const openFromField = (event: KeyboardEvent) => {
     event.preventDefault();
-    const firstRow = results.current!.querySelector('a');
-    if (transactions.now?.total === 0 && isSearching) return firstRow?.click();
+    const hasNoTransaction =
+      isSearching && !isOfEarlierText && found.isAnswered && transactions?.total === 0;
+    const firstRow = hasNoTransaction && results.current!.querySelector('a');
+    if (firstRow) return firstRow.click();
+    if (hasNoTransaction && isNothing(found)) return;
     onClose();
     void navigate({to: '/transactions', search: all});
   };
   const pressKey = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
     const isInField = event.target instanceof HTMLInputElement;
-    if (isInField && event.key === 'Enter' && !event.repeat) openAll(event);
-    else moveAmongRows(event, results.current);
+    if (isInField && event.key === 'Enter' && !event.repeat) openFromField(event);
+    else moveAmongRows(event, isOfEarlierText ? null : results.current);
   };
   const clear = () => {
     setText('');
     field.current!.focus();
   };
+  const refuseEarlierByKey = (event: MouseEvent) => {
+    const isByKey = event.detail === 0;
+    if (!isOfEarlierText || !isByKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
   const closeAfterLink = (event: MouseEvent) => {
     if ((event.target as Element).closest('a') && !opensNewTab(event)) onClose();
   };
+  const retryBoth = () => Promise.all([transactionsFailure?.retry(), merchantsFailure?.retry()]);
 
-  const merchantGroup = isSearching && <Merchants {...merchants} isAlone={!transactions.failure} />;
+  const merchantGroup = isSearching && !haveBothFailed && <Merchants {...found} />;
 
   return (
     <div role='presentation' className='contents' onKeyDown={pressKey}>
@@ -104,11 +110,12 @@ export function SearchPanel({
         title='Search'
         opener={opener}
         onClose={onClose}
+        onClosed={onClosed}
         search={
           <SearchField
             ref={field}
-            label='Search'
-            placeholder='Transactions, merchants, pages'
+            label='Search pages, merchants and transactions'
+            placeholder='Search'
             value={text}
             maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
             autoComplete='off'
@@ -119,46 +126,67 @@ export function SearchPanel({
         }
       >
         <p role='status' className='sr-only'>
-          {isSearching && matches && spokenMatches(matches)}
+          {isSearching && !isOfEarlierText && found.isAnswered && spokenMatches(found)}
         </p>
-        <div ref={results} role='presentation' onClick={closeAfterLink}>
-          {foundPages.length > 0 && (
+        <div
+          ref={results}
+          role='presentation'
+          onClickCapture={refuseEarlierByKey}
+          onClick={closeAfterLink}
+        >
+          {found.pages.length > 0 && (
             <ResultGroup name='Pages'>
-              <ul>
-                {foundPages.map(({label, icon: Icon, isIn, ...link}) => (
-                  <li key={label}>
+              <RowList>
+                {found.pages.map(({label, icon: Icon, isIn, ...link}) => (
+                  <li key={label} className='@container/rows min-h-row'>
                     <RowLink
-                      look='place'
+                      look='list'
                       {...link}
-                      leading={<Icon aria-hidden />}
+                      leading={
+                        <span className='grid size-mark shrink-0 place-items-center text-ink-soft [&_svg]:size-4.5 [&_svg]:icon-stroke'>
+                          <Icon aria-hidden />
+                        </span>
+                      }
                       title={label}
                       detail={isIn}
                     />
                   </li>
                 ))}
-              </ul>
+              </RowList>
             </ResultGroup>
           )}
-          {!areMerchantsLate && merchantGroup}
-          {foundNothing && (
+          {!found.areMerchantsLast && merchantGroup}
+          {isNothing(found) && (
             <p className='py-4 font-text text-copy text-balance wrap-anywhere text-ink-quiet'>
-              {`No matches for "${query}". Try a merchant, note, date or exact amount.`}
+              {`No matches for "${found.text}". Try a merchant, note, date or exact amount.`}
             </p>
           )}
-          {(failure || !shown || rows.length > 0) && !foundNothing && (
+          {transactions?.total !== 0 && (
             <ResultGroup
               name={isSearching ? 'Transactions' : 'Recent transactions'}
               note={
-                isSearching && shown && shown.total > rows.length && !failure
-                  ? `${shown.total.toLocaleString()} in all`
+                isSearching && transactions && transactions.total > rows.length
+                  ? `${transactions.total.toLocaleString()} in all`
                   : undefined
               }
             >
-              {failure && (
-                <FailedLoad size='line' title="Couldn't load transactions" failure={failure} />
+              {transactionsFailure && (
+                <FailedLoad
+                  size='line'
+                  title={
+                    haveBothFailed
+                      ? "Couldn't load transactions and merchants"
+                      : "Couldn't load transactions"
+                  }
+                  failure={
+                    haveBothFailed
+                      ? {error: transactionsFailure.error, retry: retryBoth}
+                      : transactionsFailure
+                  }
+                />
               )}
-              {!failure && !shown && <RowBones count={TRANSACTIONS} />}
-              {!failure && shown && (
+              {!transactionsFailure && !transactions && <RowBones count={TRANSACTIONS} />}
+              {transactions && (
                 <TransactionLinks
                   transactions={rows}
                   today={today}
@@ -167,66 +195,57 @@ export function SearchPanel({
               )}
             </ResultGroup>
           )}
-          {!isSearching && shown?.total === 0 && (
+          {!isSearching && transactions?.total === 0 && (
             <div className='py-4 font-text text-copy text-ink-quiet'>
               <p className='text-balance'>No transactions yet. Add data to find them here.</p>
               <TextLink to={ADD_DATA_PATH}>Add data</TextLink>
             </div>
           )}
-          {rows.length > 0 && !failure && (
+          {rows.length > 0 && (
             <div className='mt-2 flex justify-center border-t border-rule pt-1'>
               <TextLink to='/transactions' search={all}>
-                {isSearching ? 'See results in Transactions' : 'View all transactions'}
-                <ArrowRight aria-hidden />
+                <span className='[gap:inherit] text-center text-balance'>
+                  {isSearching ? 'See results in ' : 'View all '}
+                  <span className='inline-flex items-center [gap:inherit]'>
+                    {isSearching ? 'Transactions' : 'transactions'}
+                    <ArrowRight aria-hidden />
+                  </span>
+                </span>
               </TextLink>
             </div>
           )}
-          {areMerchantsLate && merchantGroup}
+          {found.areMerchantsLast && merchantGroup}
         </div>
       </Layer>
     </div>
   );
 }
 
-function Merchants({
-  shown,
-  failure,
-  isAwaited,
-  isAlone,
-}: ReturnType<typeof useFound>['merchants'] & {isAlone: boolean}) {
-  if (failure)
-    return (
-      isAlone && (
-        <ResultGroup name='Merchants'>
-          <FailedLoad size='line' title="Couldn't load merchants" failure={failure} />
-        </ResultGroup>
-      )
-    );
-  if (!shown)
-    return (
-      isAwaited && (
-        <ResultGroup name='Merchants'>
-          <RowBones count={1} />
-        </ResultGroup>
-      )
-    );
-  if (shown.merchants.length === 0) return null;
+function Merchants({merchants, merchantsFailure, greyMerchants}: Found) {
+  const count = merchants?.merchants.length ?? greyMerchants;
+  if (count === 0 && !merchantsFailure) return null;
   return (
     <ResultGroup name='Merchants'>
-      <RowList>
-        {shown.merchants.map((merchant) => (
-          <li key={merchant.id} className='@container/rows min-h-row'>
-            <RowLink
-              look='list'
-              to='/trends'
-              search={{merchant: merchant.id}}
-              leading={<MerchantMark merchant={merchant} />}
-              title={merchant.name}
-              detail={countLabel(merchant.count)}
-            />
-          </li>
-        ))}
-      </RowList>
+      {merchantsFailure && (
+        <FailedLoad size='line' title="Couldn't load merchants" failure={merchantsFailure} />
+      )}
+      {!merchantsFailure && !merchants && <RowBones count={count} rows={GREY_MERCHANT} />}
+      {merchants && (
+        <RowList>
+          {merchants.merchants.map((merchant) => (
+            <li key={merchant.id} className='@container/rows min-h-row'>
+              <RowLink
+                look='list'
+                to='/trends'
+                search={{merchant: merchant.id}}
+                leading={<MerchantMark merchant={merchant} />}
+                title={merchant.name}
+                detail={transactionCount(merchant.count)}
+              />
+            </li>
+          ))}
+        </RowList>
+      )}
     </ResultGroup>
   );
 }

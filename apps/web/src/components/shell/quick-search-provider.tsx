@@ -18,24 +18,32 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
     setShownEntry(entry);
     if (asked?.open) setAsked({...asked, open: false});
   }
-  const typedEarly = useRef<string | null>(null);
+  const waiting = useRef<{typed: string} | null>(null);
 
   const actions = useMemo(() => {
     const open = async (opener: HTMLElement | null) => {
-      if (typedEarly.current !== null) return;
-      typedEarly.current = '';
+      if (waiting.current) return;
+      const opening = {typed: ''};
+      waiting.current = opening;
+      const isWanted = () => waiting.current === opening;
       try {
         const {QuickSearch} = await loadPanel();
-        const startText = typedEarly.current;
+        if (!isWanted()) return;
         setPanel(() => QuickSearch);
-        setAsked((last) => ({open: true, opener, startText, visit: (last?.visit ?? 0) + 1}));
+        setAsked((last) => ({
+          open: true,
+          opener,
+          startText: opening.typed,
+          visit: (last?.visit ?? 0) + 1,
+        }));
       } catch {
-        notice.failure("Couldn't open search", {
-          description: 'Reload the page and try again.',
-          id: 'quick-search-failed',
-        });
+        if (isWanted())
+          notice.failure("Couldn't open search", {
+            description: 'Reload the page and try again.',
+            id: 'quick-search-failed',
+          });
       } finally {
-        typedEarly.current = null;
+        if (isWanted()) waiting.current = null;
       }
     };
     return {
@@ -45,10 +53,12 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
   }, []);
 
   const pressKey = useEffectEvent((event: KeyboardEvent) => {
-    if (typedEarly.current !== null) {
+    const opening = waiting.current;
+    if (opening) {
+      if (event.key === 'Escape') waiting.current = null;
       if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
-      typedEarly.current += event.key;
+      opening.typed += event.key;
       return;
     }
     if (asked?.open || !opensWithSlash(event)) return;
@@ -60,9 +70,17 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
   });
   useEffect(() => {
     const press = (event: KeyboardEvent) => pressKey(event);
+    const goElsewhere = () => (waiting.current = null);
     document.addEventListener('keydown', press);
-    return () => document.removeEventListener('keydown', press);
+    document.addEventListener('focusin', goElsewhere);
+    return () => {
+      document.removeEventListener('keydown', press);
+      document.removeEventListener('focusin', goElsewhere);
+    };
   }, []);
+  useEffect(() => {
+    waiting.current = null;
+  }, [entry]);
 
   return (
     <QuickSearchContext value={actions}>
@@ -74,6 +92,7 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
           opener={asked.opener}
           startText={asked.startText}
           onClose={() => setAsked({...asked, open: false})}
+          onClosed={() => setAsked((now) => (now?.open ? now : undefined))}
         />
       )}
     </QuickSearchContext>

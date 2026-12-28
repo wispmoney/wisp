@@ -417,9 +417,10 @@ export function Layer({
               ref={marksLayerOpen}
               data-layer='dialog'
               className={cn(
-                'fixed top-1/2 left-1/2 z-40 flex w-tall-dialog -translate-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
+                'fixed left-1/2 z-40 flex w-tall-dialog -translate-x-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
                 'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
-                tall ? 'h-tall-dialog-height' : 'max-h-tall-dialog-height',
+                search ? 'top-search-top h-search-height' : 'top-1/2 -translate-y-1/2',
+                !search && (tall ? 'h-tall-dialog-height' : 'max-h-tall-dialog-height'),
               )}
             >
               {content}

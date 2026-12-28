@@ -73,7 +73,10 @@ export const SETTINGS_GROUPS: readonly {label: string; sections: readonly Settin
   {label: 'App', sections: [appearance, notifications, categorization, integrations]},
 ];
 
-const SECTIONS = [PROFILE_SECTION, ...SETTINGS_GROUPS.flatMap(({sections}) => sections)];
+export const SETTINGS_SECTIONS = [
+  PROFILE_SECTION,
+  ...SETTINGS_GROUPS.flatMap(({sections}) => sections),
+];
 
 export const sectionAt = (pathname: string) =>
-  SECTIONS.find(({to}) => pathname === to || pathname === `${to}/`);
+  SETTINGS_SECTIONS.find(({to}) => pathname === to || pathname === `${to}/`);

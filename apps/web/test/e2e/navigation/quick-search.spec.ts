@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {BankTransactionsResponse} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
@@ -6,10 +6,12 @@ import {withRows} from '../../data/spending-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {expectAccessible, recordAnnouncements} from '../../utils/accessibility';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {
   animationsSettled,
   atLargeText,
   boxOf,
+  brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
@@ -17,17 +19,28 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
-import {flushPersistence} from '../../utils/saved-data';
+import {flushPersistence, offlineStatus, refocus} from '../../utils/saved-data';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const LIST = /\/bank-transactions\?/;
+const MERCHANTS = /\/merchants\?/;
+const PANEL_CODE = '**/assets/quick-search-*.js';
 
 const BOOKS = Array.from({length: 7}, (_, index) =>
   paid(`2026-10-${10 + index}`, `-${20 + index}.50`, 'Example Bookshop', 'SHOPPING'),
 );
 const withBooks = () => withRows(cashFlowBankData(), ...BOOKS);
+
+const UNBROKEN = 'Donaudampfschifffahrtsgesellschaftskapitaensversicherung';
+const withWorstNames = () =>
+  withRows(
+    cashFlowBankData(),
+    ...Array.from({length: 6}, (_, index) =>
+      paid('2026-11-05', `-${1_234_567 + index}.89`, `${UNBROKEN} ${index}`, 'SHOPPING'),
+    ),
+  );
 
 const searches =
   (text: string) =>
@@ -60,6 +73,39 @@ async function openWithSlash(page: Page) {
   await expect(search.field).toBeFocused();
   return search;
 }
+
+const recordShown = (layer: Locator) =>
+  layer.evaluateHandle((element) => {
+    const shown = () =>
+      JSON.stringify({
+        groups: [...element.querySelectorAll('h3')].map((heading) => heading.textContent),
+        rows: [...element.querySelectorAll('li a')].map((row) => row.textContent),
+        grey: element.querySelectorAll('[data-bone-row]').length,
+        message: element.querySelector('p:not([role])')?.textContent,
+      });
+    const all = [shown()];
+    new MutationObserver(() => {
+      if (all[all.length - 1] !== shown()) all.push(shown());
+    }).observe(element, {childList: true, subtree: true, characterData: true});
+    return all;
+  });
+
+const rowsTooWideOrOver = (group: Locator) =>
+  group.evaluate((element) => {
+    const {left, right} = element.getBoundingClientRect();
+    const rows = [...element.querySelectorAll('li a')];
+    return rows.flatMap((row, index) => {
+      const box = row.getBoundingClientRect();
+      const above = rows[index - 1]?.getBoundingClientRect();
+      const isWide = box.left < left - 0.5 || box.right > right + 0.5;
+      const isOver = above && above.bottom > box.top + 0.5;
+      return isWide || isOver ? [row.textContent] : [];
+    });
+  });
+
+/** Stops the page's timers, so what waits for one stays as it is. */
+const stopTimers = async (page: Page) =>
+  page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 
 test.describe('quick search', () => {
   test.beforeEach(async ({page, bankData}) => {
@@ -106,7 +152,7 @@ test.describe('quick search', () => {
   test('finds a merchant and a page, each opened with the arrow keys and Enter', async ({page}) => {
     await page.goto('/accounts');
     await expectLoaded(page);
-    const {field, merchants, pages} = await openWithSlash(page);
+    const {field, merchants, pages, status} = await openWithSlash(page);
     await page.keyboard.type('bookshop');
     await expect(merchants.getByRole('link')).toHaveText(/Example Bookshop/);
     await page.keyboard.press('ArrowDown');
@@ -125,6 +171,7 @@ test.describe('quick search', () => {
     await page.keyboard.type('i');
     await expect(field).toHaveValue('securi');
     await expect(field).toBeFocused();
+    await expect(status).toHaveText('1 page');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/settings\/security/);
@@ -236,12 +283,47 @@ test.describe('quick search', () => {
     await expect(transactions.getByRole('link')).toHaveCount(5);
   });
 
+  test('when transactions and merchants both fail, one message asks for both again', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    let failing = true;
+    for (const url of [LIST, MERCHANTS])
+      await rateLimited(page, url, {when: (request) => failing && searches('bookshop')(request)});
+    const {field, layer, merchants, transactions} = await openWithSlash(page);
+    await field.fill('bookshop');
+    await expect(layer.getByRole('alert')).toHaveText(
+      /^Couldn't load transactions and merchants\./,
+    );
+    failing = false;
+    await layer.getByRole('button', {name: 'Try again'}).click();
+    await expect(transactions.getByRole('link')).toHaveCount(5);
+    await expect(merchants.getByRole('link')).toHaveText(/Example Bookshop/);
+  });
+
+  test('with merchants failed, the transactions are still counted aloud, and Enter opens Transactions when none matches', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    await rateLimited(page, MERCHANTS);
+    const {field, merchants, status} = await openWithSlash(page);
+    await field.fill('bookshop');
+    await expect(merchants).toContainText("Couldn't load merchants.");
+    await expect(status).toHaveText('7 transactions');
+    await field.fill('nothing like this');
+    await expect(status).toHaveText('No transactions match');
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/transactions\?search=nothing/);
+  });
+
   test('merchants that answer late come below the transactions, which keep their place', async ({
     page,
   }) => {
     await page.goto('/');
     await expectLoaded(page);
-    const release = await holdRequests(page, /\/merchants\?/, {when: searches('bookshop')});
+    const release = await holdRequests(page, MERCHANTS, {when: searches('bookshop')});
     try {
       const {field, layer, merchants, results, transactions} = await openWithSlash(page);
       await field.fill('bookshop');
@@ -285,14 +367,16 @@ test.describe('quick search', () => {
   test('text without a match says so in a panel of the same height, and Clear search returns to the latest transactions', async ({
     page,
   }) => {
+    await page.setViewportSize({width: 1440, height: 1000});
     await page.goto('/');
     await expectLoaded(page);
     const {field, layer, recent} = await openWithSlash(page);
     await animationsSettled(layer);
-    const {height} = await boxOf(layer);
+    const {y, height} = await boxOf(layer);
+    expect(y).toBe(64);
     await field.fill('nothing like this');
     await expect(layer).toContainText('No matches for "nothing like this".');
-    expect((await boxOf(layer)).height).toBe(height);
+    expect(await boxOf(layer)).toMatchObject({y, height});
     await expect(layer.getByRole('link')).toHaveCount(0);
 
     await layer.getByRole('button', {name: 'Clear search'}).click();
@@ -332,6 +416,7 @@ test.describe('quick search', () => {
       await expectLoaded(page);
       const check = async () => {
         const {field, layer, transactions} = await openWithSlash(page);
+        await expect(field).toHaveAttribute('placeholder', 'Search');
         await field.fill('bookshop');
         await expect(transactions.getByRole('link')).toHaveCount(5);
         await animationsSettled(layer);
@@ -371,6 +456,158 @@ test('Escape closes quick search, returns focus and keeps the text nowhere', asy
   expect(stored).toContain('quick-search');
   expect(stored).not.toContain('bookshop');
 });
+
+test.describe('while an answer is on its way', () => {
+  test.beforeEach(async ({page, bankData}) => {
+    await page.clock.install({time: HOME_NOW});
+    await bankData(withBooks());
+    await page.goto('/');
+    await expectLoaded(page);
+  });
+
+  for (const {name, from, to, shows} of [
+    {name: 'fewer pages', from: 't', to: 'tr', shows: /Trends/},
+    {name: 'the same rows', from: 'booksho', to: 'bookshop', shows: /Example Bookshop/},
+    {name: 'no match again', from: 'zzqq', to: 'zzqqw', shows: /No matches for "zzqqw"/},
+  ])
+    test(`one more letter changes everything found once, to ${name}`, async ({page}) => {
+      const {field, layer, status} = await openWithSlash(page);
+      await field.fill(from);
+      await expect(status).not.toBeEmpty();
+      await stopTimers(page);
+      const shown = await recordShown(layer);
+      const answers = [LIST, MERCHANTS].map((url) =>
+        page.waitForResponse((answer) => url.test(answer.url()) && searches(to)(answer.request())),
+      );
+      await field.fill(to);
+      await page.clock.runFor(300);
+      await Promise.all((await Promise.all(answers)).map((answer) => answer.finished()));
+      await expect
+        .poll(async () => {
+          await page.clock.runFor(10);
+          return status.textContent();
+        })
+        .not.toBe('');
+      await expect(layer).toContainText(shows);
+      const changes = new Set(await shown.jsonValue());
+      expect([...changes].slice(1, -1), 'shown between the two answers').toEqual([]);
+    });
+
+  test('a result of the text before cannot be chosen by key, and Enter searches for the new text', async ({
+    page,
+  }) => {
+    const {field, transactions} = await openWithSlash(page);
+    await field.fill('bookshop');
+    await expect(transactions.getByRole('link')).toHaveCount(5);
+    await stopTimers(page);
+    await field.fill('example');
+    await field.press('ArrowDown');
+    await expect(field).toBeFocused();
+    await expect(transactions.getByRole('link')).toHaveCount(5);
+    await transactions.getByRole('link').first().press('Enter');
+    await expect(page).toHaveURL(/\/$/);
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/transactions\?search=example$/);
+  });
+
+  test('a press on a result of the text before opens that result', async ({page}) => {
+    const {field, transactions} = await openWithSlash(page);
+    await field.fill('bookshop');
+    await expect(transactions.getByRole('link')).toHaveCount(5);
+    await stopTimers(page);
+    await field.fill('example');
+    await transactions.getByRole('link').first().click();
+    await expect(page).toHaveURL(/transactionId=/);
+  });
+
+  test('closing right after typing asks for nothing more', async ({page}) => {
+    const asked = recordQueries(page, /\/(bank-transactions|merchants)$/, (query) =>
+      [...query.values()].includes('bookshop'),
+    );
+    const {field, layer} = await openWithSlash(page);
+    await field.fill('bookshop');
+    await field.press('Escape');
+    await page.clock.runFor(2000);
+    await expect(layer).toHaveCount(0);
+    await refocus(page);
+    await openWithSlash(page);
+    expect(asked.all).toEqual([]);
+  });
+
+  test('after closing, the state line keeps the time of the page', async ({page, context}) => {
+    const {layer, recent} = await openWithSlash(page);
+    await expect(recent.getByRole('link')).toHaveCount(5);
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await skipClock(page, '20:00');
+    await refocus(page);
+    await expectLoaded(page);
+    await context.setOffline(true);
+    await expect(offlineStatus(page)).toContainText('updated 13:20');
+  });
+});
+
+for (const [way, leave] of [
+  ['a press on another field', () => Promise.resolve()],
+  ['Escape', (page: Page) => page.keyboard.press('Escape')],
+] as const)
+  test(`${way} before quick search has loaded cancels it`, async ({page, bankData}) => {
+    await bankData(withBooks());
+    await page.goto('/transactions');
+    await expectLoaded(page);
+    const release = await holdRequests(page, PANEL_CODE);
+    const {layer, field} = quickSearch(page);
+    const {search} = transactionList(page);
+    try {
+      await page.getByRole('heading', {level: 1}).click();
+      await page.keyboard.press('/');
+      await expect.poll(() => release.held.length).toBe(1);
+      await leave(page);
+      await search.click();
+      await page.keyboard.type('market');
+      await expect(search).toHaveValue('market');
+      const loaded = page.waitForResponse(PANEL_CODE);
+      release();
+      await (await loaded).finished();
+    } finally {
+      release();
+    }
+    await search.blur();
+    await page.keyboard.press('/');
+    await expect(field).toHaveValue('');
+    await expect(layer).toHaveCount(1);
+  });
+
+for (const width of [320, 1440])
+  test(`worst-case names and amounts stay whole and apart at ${width} px, also at large text`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.clock.setFixedTime(HOME_NOW);
+    await bankData(withWorstNames());
+    await page.goto('/accounts');
+    await expectLoaded(page);
+    const check = async () => {
+      const {field, layer, merchants, recent, transactions} = await openWithSlash(page);
+      const rowsFit = async (group: Locator) => {
+        await expect(group.getByRole('link').first()).toBeVisible();
+        await animationsSettled(layer);
+        expect(await brokenAmounts(layer)).toEqual([]);
+        expect(await rowsTooWideOrOver(group)).toEqual([]);
+      };
+      await expect(recent).toContainText(UNBROKEN);
+      await rowsFit(recent);
+      await field.fill(UNBROKEN);
+      await expect(merchants).toContainText(UNBROKEN);
+      await rowsFit(merchants);
+      await rowsFit(transactions);
+      await expectNoHorizontalOverflow(page);
+      await field.press('Escape');
+    };
+    await check();
+    await atLargeText(page, check);
+  });
 
 test('without any transaction, quick search leads to Add data', async ({
   page,

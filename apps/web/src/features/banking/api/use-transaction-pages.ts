@@ -15,6 +15,14 @@ const PAGE_SIZE = 20;
 const isOnFirstPage = (data: InfiniteData<BankTransactionsResponse> | undefined) =>
   (data?.pages.length ?? 1) <= 1;
 
+const firstOf = ({
+  pages,
+  pageParams,
+}: InfiniteData<BankTransactionsResponse, number>): InfiniteData<
+  BankTransactionsResponse,
+  number
+> => ({pages: pages.slice(0, 1), pageParams: pageParams.slice(0, 1)});
+
 type TransactionPagesOptions = {
   refetchInterval?: number;
   staleTime?: number;
@@ -60,8 +68,11 @@ export const useTransactionPages = (
     staleTime,
     enabled,
     placeholderData: keepPrevious ? keepPreviousData : undefined,
-    initialData: () =>
-      startsFrom && lastRead<InfiniteData<BankTransactionsResponse, number>>(client, startsFrom),
+    initialData: () => {
+      const pages =
+        startsFrom && lastRead<InfiniteData<BankTransactionsResponse, number>>(client, startsFrom);
+      return pages && pageSize !== PAGE_SIZE ? firstOf(pages) : pages;
+    },
     initialDataUpdatedAt: 0,
     refetchOnReconnect: 'always',
     meta: keepsOffDevice ? {background: true} : undefined,

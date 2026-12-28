@@ -20,8 +20,8 @@ import {
   REMOVE_BANK_ACCOUNT_KEY,
   useRemoveBankAccount,
 } from '@/features/file-import/api/use-bank-account-settings';
-import {plural} from '@/features/file-import/utils/import-format';
 import {wasToasted} from '@/utils/api';
+import {countLabel} from '@/utils/count-label';
 
 export type RemovalCounts = {transactions: number; imports: number | null} | null;
 
@@ -78,7 +78,7 @@ function RemoveStep({
     }
     notice(
       counts.transactions > 0
-        ? `${name} removed with its ${plural(counts.transactions, 'transaction')}`
+        ? `${name} removed with its ${countLabel(counts.transactions, 'transaction')}`
         : `${name} removed`,
       {id: `account-removed-${account.id}`},
     );
