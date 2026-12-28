@@ -1,12 +1,4 @@
 import {Link, useLocation} from '@tanstack/react-router';
-import {
-  CalendarDays,
-  ChartNoAxesCombined,
-  House,
-  type LucideIcon,
-  ReceiptText,
-  Wallet,
-} from 'lucide-react';
 import {useEffect, useRef} from 'react';
 
 import {useIsWide} from '@/hooks/use-is-wide';
@@ -14,25 +6,11 @@ import {cn} from '@/utils/cn';
 
 import {marksTyping} from './marks-typing';
 import {NavItemContent} from './nav-item';
+import {NAV_ITEMS, type NavItem} from './nav-items';
 import {NAV, NAV_ITEM} from './nav-look';
 import {NavSurface} from './nav-surface';
 import {useNavBadges} from './use-nav-badges';
 import {useShrinkWhileScrolling} from './use-shrink-while-scrolling';
-
-type NavItem = {
-  label: string;
-  to: '/' | '/transactions' | '/trends' | '/upcoming' | '/accounts';
-  icon: LucideIcon;
-  wideOnly?: boolean;
-};
-
-const NAV_ITEMS: NavItem[] = [
-  {label: 'Home', to: '/', icon: House},
-  {label: 'Transactions', to: '/transactions', icon: ReceiptText},
-  {label: 'Trends', to: '/trends', icon: ChartNoAxesCombined},
-  {label: 'Upcoming', to: '/upcoming', icon: CalendarDays},
-  {label: 'Accounts', to: '/accounts', icon: Wallet, wideOnly: true},
-];
 
 function useIsCurrent() {
   const pathname = useLocation({select: (location) => location.pathname});

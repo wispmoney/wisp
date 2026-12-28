@@ -13,9 +13,9 @@ import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useWide} from '@/components/core/use-wide';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {countLabel} from '@/utils/count-label';
 
 import {type CategorizeList, transactionsToCategorize} from '../../api/every-transaction';
 import {type Filing, useCategorizeSave} from '../../hooks/use-categorize-save';

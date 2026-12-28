@@ -19,14 +19,14 @@ The phone comes first: held in one hand, often for ten seconds.
 - **Neutrals** are near-white and near-black with a trace of warmth.
 - **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
 - **Both themes are finished designs**.
-- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
+- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour, never the spending colour.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
 
 ## Type
 
-- **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
+- **Newsreader** gives titles, section headings and the few large totals weight without colour or boxes.
 - **Geist** is for everything else, with Inter for Greek, which both lack. Controls and rows are heavier, to read as pressable.
 - Amounts in lists use equal-width figures, lined up right. Screen readers get the full amount.
 - A title's last two words stay together where possible. A short one shrinks up to 15% for one line, else breaks evenly.
@@ -64,14 +64,14 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - **A step's buttons** stay in view right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title or field moves between them, room for the Terms line included.
 - From 1000 px a button without a field above starts level with the title.
-- Short texts are balanced; a link's words stay together.
+- Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A double press's second press does nothing in what the first opened. A sheet never opens another.
-- **A searchable list** marks the row Enter would take only once the keyboard is used.
+- **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
-- A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a button that waits needs none. Failures, warnings and waits have an icon.
+- A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
 - A dialog is for a decision that must come first, such as deleting.
 - A popover keeps its side of the button; a second press closes it. Without room a searchable list slides over the button and stays put while typing.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
@@ -98,9 +98,9 @@ A round mark starts a row and only decorates.
 
 ## Transactions
 
-A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. Only what the page fixes for every row is left out, like a category page's category.
+A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row, like a category page's category.
 
-- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. In a narrow list sorted by amount, at large text or below 320 px it has its own line, and only that row grows.
+- A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. In a narrow list sorted by amount, at large text or below 320 px it has its own line; only that row grows.
 - A row's signs never add a line or push the category away (`RowSigns`). A clock right after the name means pending and always stays. With columns, note, first tag by name, "+2" and recurring sign stand by the name; elsewhere after the category, tags as icon and count.
 - Without room the recurring sign goes first, then the tag's name (ellipsis, then icon and count), then the account. No sign is cut.
 - A sign can't be pressed. It says what it is under the pointer, on keyboard focus and in the row's name; on a phone the details do.
