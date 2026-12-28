@@ -1,13 +1,17 @@
-import {Button} from '@/components/ui/button';
+import {Button} from '@/components/core/button';
 
-import {AccountDeleteDialog} from './account-delete-dialog';
+import {useOpenSettingsForm} from '../use-settings-form';
 
 export function AccountDelete() {
+  const openForm = useOpenSettingsForm();
   return (
-    <AccountDeleteDialog>
-      <Button variant='destructiveGhost' className='-ml-3' data-testid='delete-account-button'>
-        Delete account
-      </Button>
-    </AccountDeleteDialog>
+    <Button
+      variant='text'
+      tone='negative'
+      data-setting='delete-account'
+      onClick={({currentTarget}) => openForm({form: 'delete-account'}, currentTarget)}
+    >
+      Delete account
+    </Button>
   );
 }

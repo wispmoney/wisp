@@ -1,134 +1,139 @@
 import type {DataExport} from '@wisp/contracts';
 import {format} from 'date-fns';
-import {useState} from 'react';
+import {CircleAlert, FileCheck, LoaderCircle} from 'lucide-react';
+import {useId} from 'react';
 
-import {LoadingShape} from '@/components/shared/list-bones';
-import {Bone, SentenceBone, TextBone} from '@/components/shared/loading';
-import {PendingLabel} from '@/components/shared/pending-label';
-import {PropertyGroup} from '@/components/shared/property-list';
-import {LoadErrorState} from '@/components/shared/state-message';
-import {TextAction} from '@/components/shared/text-action';
-import {Button} from '@/components/ui/button';
-import {useKnownSize} from '@/hooks/use-known-size';
-import {cn} from '@/utils/cn';
+import {Button} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
+import {PropertyGroup} from '@/components/core/property-row';
+import {RowBones} from '@/components/core/row-bones';
+import {TaskRow} from '@/components/core/task-row';
+import {useIsOnline} from '@/hooks/use-connection';
+import {useHeldFailure} from '@/hooks/use-held-failure';
+import {offlineReason} from '@/utils/offline-reason';
 
 import {useDownloadDataExport, useLatestDataExport} from '../../api/use-data-export';
-import {DataExportDialog} from './data-export-dialog';
+import {useOpenSettingsForm} from '../use-settings-form';
 
 const until = (iso: string) => format(new Date(iso), 'EEE d MMM, HH:mm');
+const LONGEST_UNTIL = '2026-09-30T00:00:00';
+const OFFLINE = offlineReason('download');
 
-const ROW = 'flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 py-2';
+const WORDS: Record<DataExport['status'], {title: string; detail?: string}> = {
+  building: {title: 'Preparing your file…'},
+  failed: {title: "Couldn't prepare your file", detail: 'Export your data again.'},
+  ready: {title: 'Your file is ready'},
+};
+const said = ({title, detail}: {title: string; detail?: string}) =>
+  detail ? `${title}. ${detail}` : title;
 
-function LatestExport({latest}: {latest: DataExport}) {
-  const download = useDownloadDataExport();
-  if (latest.status === 'building')
-    return (
-      <div role='status' className={ROW}>
-        <span className='flex items-center text-body'>
-          <PendingLabel>Preparing your file…</PendingLabel>
-        </span>
-      </div>
-    );
-  if (latest.status === 'failed')
-    return (
-      <div role='status' className={ROW}>
-        <span className='min-w-0'>
-          <span className='block text-body'>Couldn&apos;t prepare your file</span>
-          <span className='block text-body-small text-muted-foreground'>
-            Export your data again.
-          </span>
-        </span>
-      </div>
-    );
+const EXPLAINED = (
+  <p className='flex h-full items-center text-copy text-balance text-ink-quiet'>
+    A copy of everything in your account, to keep or to take elsewhere.
+  </p>
+);
+const PREPARING = (
+  <TaskRow icon={<LoaderCircle className='motion-safe:animate-spin' />} {...WORDS.building} />
+);
+const FAILED = <TaskRow urgent icon={<CircleAlert />} {...WORDS.failed} />;
+
+function Ready({
+  expiresAt,
+  busy = false,
+  onDownload,
+}: {
+  expiresAt: string;
+  busy?: boolean;
+  onDownload?: () => void;
+}) {
+  const online = useIsOnline();
+  const available = `Available until ${until(expiresAt)}.`;
   return (
-    <div className={ROW}>
-      <span role='status' className='min-w-0 flex-1'>
-        <span className='block text-body'>Your file is ready</span>
-        <span
-          className={cn(
-            'block text-body-small text-muted-foreground',
-            download.isPending && 'truncate',
-          )}
+    <TaskRow
+      icon={<FileCheck />}
+      {...WORDS.ready}
+      detail={
+        <HoldRoom as='text' room={[available, OFFLINE]}>
+          {online ? available : OFFLINE}
+        </HoldRoom>
+      }
+      action={
+        <Button
+          variant='text'
+          bleeds='end'
+          waitsAt='middle'
+          busy={busy}
+          busyLabel='Downloading…'
+          locked={!online}
+          onClick={onDownload}
         >
-          Available until {until(latest.expiresAt!)}.
-        </span>
-      </span>
-      <Button
-        type='button'
-        disabled={download.isPending}
-        onClick={() => download.mutate(latest)}
-        data-testid='data-export-download'
-      >
-        {download.isPending ? <PendingLabel>Downloading…</PendingLabel> : 'Download'}
-      </Button>
-    </div>
+          Download
+        </Button>
+      }
+    />
   );
 }
 
-function LatestExportBone() {
+const EXPORT_WORDS = [{...WORDS.ready, detail: 'Available until Wed 30 Sep, 00:00.'}];
+const ROOM = [EXPLAINED, PREPARING, FAILED, <Ready key='ready' expiresAt={LONGEST_UNTIL} />];
+
+function LatestExport({latest}: {latest: DataExport | null}) {
+  const download = useDownloadDataExport();
+  if (!latest) return EXPLAINED;
+  if (latest.status === 'building') return PREPARING;
+  if (latest.status === 'failed') return FAILED;
   return (
-    <LoadingShape label='Loading your export'>
-      <div aria-hidden='true' className={ROW}>
-        <span className='min-w-0 flex-1'>
-          <span className='block text-body'>
-            <TextBone className='w-[9em]' />
-          </span>
-          <span className='block text-body-small'>
-            <SentenceBone>Available until Wed 30 Sep, 00:00.</SentenceBone>
-          </span>
-        </span>
-        <Bone className='h-8 w-21.5 rounded-md max-sm:h-11 pointer-coarse:h-11' />
-      </div>
-    </LoadingShape>
+    <Ready
+      expiresAt={latest.expiresAt!}
+      busy={download.isPending}
+      onDownload={() => download.mutate(latest)}
+    />
   );
-}
-
-const HOUR = 60 * 60 * 1000;
-
-function useExpectedExport(latest: DataExport | null | undefined) {
-  const [now] = useState(() => Date.now());
-  const expectedUntil = () => {
-    if (latest === undefined) return undefined;
-    if (latest === null) return 0;
-    return latest.expiresAt ? Date.parse(latest.expiresAt) : now + HOUR;
-  };
-  return (useKnownSize('export-until', expectedUntil()) ?? 0) > now;
 }
 
 export function DataExportSettings() {
-  const {data: latest, isPending, isError, error, refetch} = useLatestDataExport();
-  const expected = useExpectedExport(latest);
+  const read = useLatestDataExport();
+  const {data: latest} = read;
+  const failure = useHeldFailure(read);
+  const openForm = useOpenSettingsForm();
+  const stateId = useId();
+  const statusId = useId();
+  const isOff = latest === undefined || latest?.status === 'building';
+  const whyOffId = latest === undefined && failure ? stateId : statusId;
+  const status = () => {
+    if (latest) return said(WORDS[latest.status]);
+    return latest === undefined && !failure ? 'Loading your export' : undefined;
+  };
 
+  const state = () => {
+    if (latest !== undefined) return <LatestExport latest={latest} />;
+    if (failure)
+      return <FailedLoad size='line' title="Couldn't load your export" failure={failure} />;
+    return <RowBones look='wrapped' rows={EXPORT_WORDS} count={1} />;
+  };
   return (
-    <PropertyGroup title='Export'>
-      {isError && (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load your export"
-          error={error}
-          onRetry={refetch}
-        />
-      )}
-      {!isError && (
-        <>
-          {isPending && expected && <LatestExportBone />}
-          {latest && <LatestExport latest={latest} />}
-          <div className={ROW}>
-            <p className='min-w-0 flex-1 text-body-small text-muted-foreground'>
-              A copy of everything in your account, to keep or to take elsewhere.
-            </p>
-            <DataExportDialog>
-              <TextAction
-                className='-mr-2 shrink-0'
-                disabled={latest?.status === 'building'}
-                data-testid='data-export-button'
-              >
-                Export all data
-              </TextAction>
-            </DataExportDialog>
-          </div>
-        </>
-      )}
+    <PropertyGroup
+      title='Export'
+      action={
+        <Button
+          variant='text'
+          locked={isOff}
+          aria-describedby={isOff ? whyOffId : undefined}
+          onClick={({currentTarget}) => openForm({form: 'export-data'}, currentTarget)}
+        >
+          Export all data
+        </Button>
+      }
+    >
+      <HoldRoom room={ROOM}>
+        <div id={stateId} className='h-full'>
+          {state()}
+        </div>
+      </HoldRoom>
+      <p id={statusId} role='status' className='sr-only'>
+        {status()}
+      </p>
     </PropertyGroup>
   );
 }

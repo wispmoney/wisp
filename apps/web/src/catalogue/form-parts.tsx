@@ -33,6 +33,7 @@ import {CountryFlag} from '@/features/banking/components/country-flag';
 import {BannerText} from '@/features/support/components/support-banner';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {HttpError, NetworkError} from '@/utils/api';
+import {offlineReason} from '@/utils/offline-reason';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
@@ -1340,6 +1341,27 @@ function BlockedDemo() {
   );
 }
 
+function OfflineConfirmation() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button data-sample='offline-confirm-open' variant='soft' onClick={() => setOpen(true)}>
+        Log out a device
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        negative
+        title='Log out Example Phone?'
+        detail='Active now'
+        confirm='Log out'
+        whyOff={offlineReason('log out')}
+        onConfirm={nothing}
+      />
+    </>
+  );
+}
+
 function FailedConfirmation() {
   const [open, setOpen] = useState(false);
   return (
@@ -1421,6 +1443,9 @@ export function FormParts() {
           </Specimen>
           <Specimen state='A confirmation that fails once'>
             <ConfirmationDemo />
+          </Specimen>
+          <Specimen state='A confirmation while offline'>
+            <OfflineConfirmation />
           </Specimen>
           <Specimen state='A confirmation that failed'>
             <FailedConfirmation />

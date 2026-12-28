@@ -305,7 +305,7 @@ test.describe('Settings screens', () => {
     await expect(settings.form('New tag')).toHaveCount(0);
     await expect(page).toHaveTitle('Settings · Wisp');
     await expect(settings.close).toHaveText('Home');
-    await settings.root.getByRole('button', {name: 'Change password'}).click();
+    await securitySettings(page).changePassword.click();
     await expect(settings.form('Change password')).toBeVisible();
     await page.goBack();
     await expect(settings.form('Change password')).toBeHidden();
