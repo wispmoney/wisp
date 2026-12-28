@@ -333,7 +333,7 @@ test.describe('Add data', () => {
       await expect(root.getByRole('button', {name: 'Change columns'})).toBeVisible();
       await expectWhole(page);
       await back.click();
-      await expect(alert).toContainText("This file's layout isn't known yet");
+      await expect(alert).toContainText('This file is new to Wisp');
       await expectWhole(page);
 
       await choose();
