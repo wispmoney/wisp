@@ -91,7 +91,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 - Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Never add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
-- A long list asks for more rows before its end, where a failed page offers another try. One loaded whole uses `LoadedListEnd` with `useGrownList`; opened lists too. A failed first page shows the error state. Older lists: `LoadMore`.
+- A long list asks for more rows before its end, where a failed page can be retried. One loaded whole uses `LoadedListEnd` with `useGrownList`; opened lists too. A failed first page shows the error state. Older lists: `LoadMore`.
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.
 - Optional columns keep their grid track, so the next column's x never changes.
 - Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`); its heading and rows pad 16px (`px-4`).
@@ -117,7 +117,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back to it. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room.
 - A yes/no confirmation is a core `Dialog`; closed while running, it reports a failure as a message (`src/features/settings/components/session/log-out-dialog.tsx`).
 - A form that shows something once (backup codes, a new token) calls `hold` while its request runs, blocking every way out. The secret lives only in the form's state (requests: "Query caches"). Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
-- A managed list comes before its setup steps. The create action sits in the list's heading line. Row buttons name their item (`Revoke <name>`).
+- A managed list comes before its setup steps. Create sits in the list's heading line. Row buttons name their item (`Revoke <name>`).
 - A long list's heading stays in view, except in a short window (`PropertyGroup pinned`). A loading list keeps its row count (`useKnownSize`).
 - AI tool logos: Simple Icons (CC0), in `src/assets/icons/ai-tools/`.
 
