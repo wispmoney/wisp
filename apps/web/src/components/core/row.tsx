@@ -578,17 +578,18 @@ export function RowCheckbox({
 
 export function RowCheckboxBones({count}: {count: number}) {
   return (
-    <div aria-hidden className='divide-y divide-rule'>
+    <ul aria-hidden className='divide-y divide-rule'>
       {Array.from({length: count}, (_, index) => (
-        <RowShape
-          key={index}
-          look='wrapped'
-          leading={<LineBone className='size-check rounded-check' />}
-          title={<WordBone className='w-40' />}
-          detail={<WordBone className='w-16' />}
-          value={<WordBone className='w-14' />}
-        />
+        <li key={index}>
+          <RowShape
+            look='wrapped'
+            leading={<LineBone className='size-check rounded-check' />}
+            title={<WordBone className='w-40' />}
+            detail={<WordBone className='w-16' />}
+            value={<WordBone className='w-14' />}
+          />
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

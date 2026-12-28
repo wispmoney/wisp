@@ -148,7 +148,8 @@ test.describe('what stays in place after an import, against a mocked API', () =>
       await neverSent.tick(/^Example Pocket 3 transactions/).click();
       await expect(neverSent.add).toHaveText(/Add 3 transactions/);
       expect(layoutShifts(before, await places())).toEqual([]);
-      await neverSent.add.click();
+      const {x, y, width: across, height} = await boxOf(neverSent.add);
+      await page.mouse.click(x + across / 2, y + height / 2);
       await expect(alert).toHaveText("Couldn't add 3 transactions. Try again.");
       expect(layoutShifts(before, await places())).toEqual([]);
     });

@@ -30,7 +30,7 @@ import {
   openImport,
   statement,
 } from '../../utils/file-import';
-import {wheelIntoView} from '../../utils/layout';
+import {boxOf, wheelIntoView} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -358,7 +358,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     }
     await expect(alert).toHaveText("Couldn't add 1 transaction. Try again.");
     await expect(neverSent.rows).toHaveCount(1);
-    await expect(neverSent.tick(/^Round-up/)).toBeChecked();
+    await expect(neverSent.tick(/^Example Pocket/)).toBeChecked();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect.poll(() => api.neverSentReads).toBe(2);
     await neverSent.again.click();
@@ -542,5 +542,110 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await expect(toasts(page)).toContainText('1 transaction added');
     await expect(neverSent.way).toHaveCount(0);
     await expect(sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
+  });
+
+  const missing = (index: number, name: string): BankImportNeverSentRow => ({
+    id: `00000000-0000-4000-8000-00000000097${index}`,
+    kind: 'not_in_bank',
+    bankAccountId: CHECKING.id,
+    row: fileRow({date: `2026-06-0${index}`, amount: '-5.00', description: name}),
+  });
+
+  test('a list opened again while its transactions are being added waits, and drops the added ones', async ({
+    page,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
+    const api = await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: [missing(1, 'Example Gift'), missing(2, 'Example Fee')],
+    });
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {neverSent, back} = statementImport(page);
+    await neverSent.way.click();
+    await neverSent.tick(/^Example Gift/).click();
+    try {
+      await neverSent.add.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await back.click();
+      await neverSent.way.click();
+      await expect(neverSent.rows).toHaveCount(2);
+      await expect(neverSent.tick(/^Example Fee/)).toBeDisabled();
+      await expect(neverSent.add).toHaveText(/Adding…/);
+    } finally {
+      release();
+    }
+    await expect(neverSent.heading).toHaveText('1 transaction not added');
+    await expect(neverSent.rows).toHaveText([/^Example Fee/]);
+    await neverSent.tick(/^Example Fee/).click();
+    await neverSent.add.click();
+    await expect(neverSent.way).toHaveCount(0);
+    expect(api.adds).toHaveLength(2);
+  });
+
+  test('transactions that turn up while others are added join the list, and ticks stay', async ({
+    page,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
+    const listed = [missing(1, 'Example Gift'), missing(2, 'Example Fee')];
+    const api = await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: listed,
+      failAdds: {0: 409},
+    });
+    const turnsUp = (row: BankImportNeverSentRow) => {
+      listed.push(row);
+      const [current] = api.imports;
+      api.imports = [{...current, rowsNotInBank: current.rowsNotInBank + 1}];
+    };
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {neverSent, alert} = statementImport(page);
+    await neverSent.way.click();
+    await neverSent.tick(/^Example Gift/).click();
+    await neverSent.tick(/^Example Fee/).click();
+    turnsUp(missing(3, 'Example Shop'));
+    await neverSent.add.click();
+    await expect(alert).toHaveText("Couldn't add 2 transactions. Try again.");
+    await expect(neverSent.heading).toHaveText('3 transactions not added');
+    await expect(neverSent.tick(/^Example Gift/)).toBeChecked();
+    await expect(neverSent.tick(/^Example Fee/)).toBeChecked();
+    await expect(neverSent.tick(/^Example Shop/)).not.toBeChecked();
+
+    await neverSent.tick(/^Example Shop/).click();
+    turnsUp(missing(4, 'Example Market'));
+    await neverSent.add.click();
+    await expect(toasts(page)).toContainText('3 transactions added');
+    await expect(neverSent.heading).toHaveText('1 transaction not added');
+    await expect(neverSent.rows).toHaveText([/^Example Market/]);
+  });
+
+  test('on a computer a long list ends inside a row, so it reads as one that goes on', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1480, height: 1000});
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 40});
+    await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: Array.from({length: 40}, (_, index) => ({
+        ...missing(1, `Example Shop ${index}`),
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      })),
+    });
+    await page.goto(`/add-data?step=not-added&import=${summary.id}`);
+    const {neverSent, sheet} = statementImport(page);
+    await expect(neverSent.rows).toHaveCount(40);
+    const list = await boxOf(sheet.getByRole('group', {name: '40 transactions not added'}));
+    const end = list.y + list.height;
+    const parts = await neverSent.rows.evaluateAll(
+      (rows, bottom) =>
+        rows.map((row) => {
+          const {top, height} = row.getBoundingClientRect();
+          return (bottom - top) / height;
+        }),
+      end,
+    );
+    const last = parts.find((part) => part > 0 && part <= 1.02);
+    expect(last).toBeGreaterThan(0.2);
+    expect(last).toBeLessThan(0.8);
   });
 });

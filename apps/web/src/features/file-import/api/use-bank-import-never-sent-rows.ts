@@ -1,4 +1,11 @@
-import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  type QueryClient,
+  queryOptions,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   type AddBankImportNeverSentRowsRequest,
   BANK_IMPORT_MAX_ROWS_PER_ADD,
@@ -9,6 +16,7 @@ import {
 import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {api} from '@/utils/api';
 
+import {NEVER_SENT_KINDS, neverSentCount, rowsOfKind} from '../utils/never-sent-rows';
 import {
   bankImportQueryKeys,
   invalidateAfterImportChange,
@@ -29,27 +37,59 @@ const neverSentRowsQueryOptions = (importId: string) =>
 export const useBankImportNeverSentRows = (importId: string) =>
   useQuery(neverSentRowsQueryOptions(importId));
 
-export function useFindAddedNeverSentRows(importId: string) {
+const addKey = (importId: string) => [...bankImportQueryKeys.neverSentRows(importId), 'add'];
+
+export const useIsAddingNeverSentRows = (importId: string) =>
+  useIsMutating({mutationKey: addKey(importId)}) > 0;
+
+function storeRows(queryClient: QueryClient, importId: string, rows: BankImportNeverSentRow[]) {
+  const {queryKey} = neverSentRowsQueryOptions(importId);
+  if (queryClient.getQueryState(queryKey)) queryClient.setQueryData(queryKey, rows);
+}
+
+async function takeOffList(
+  queryClient: QueryClient,
+  summary: BankImportSummary,
+  added: readonly string[],
+) {
+  const {queryKey} = neverSentRowsQueryOptions(summary.id);
+  await queryClient.cancelQueries({queryKey});
+  if (!queryClient.getQueryState(queryKey)) return;
+  const gone = new Set(added);
+  const left = queryClient.getQueryData(queryKey)?.filter(({id}) => !gone.has(id));
+  const isWhole =
+    left &&
+    NEVER_SENT_KINDS.every(
+      (kind) => rowsOfKind(left, kind).length === neverSentCount(summary, kind),
+    );
+  const rows = isWhole ? left : await readNeverSentRows(summary.id).catch(() => left);
+  if (rows) storeRows(queryClient, summary.id, rows);
+  else void queryClient.invalidateQueries({queryKey});
+}
+
+export function useRereadNeverSentRows(importId: string) {
+  const queryClient = useQueryClient();
   const read = useAwaitedRead(readNeverSentRows);
-  return async (asked: readonly string[]): Promise<string[]> => {
+  return async () => {
     try {
-      const listed = new Set((await read(importId)).map(({id}) => id));
-      return asked.filter((id) => !listed.has(id));
+      const rows = await read(importId);
+      await queryClient.cancelQueries({queryKey: neverSentRowsQueryOptions(importId).queryKey});
+      storeRows(queryClient, importId, rows);
+      return rows;
     } catch {
-      return [];
+      return undefined;
     }
   };
 }
 
-export function useAddNeverSentRows() {
+export function useAddNeverSentRows(importId: string) {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({
+    mutationKey: addKey(importId),
     mutationFn: async ({
-      importId,
       rowIds,
       onAdded,
     }: {
-      importId: string;
       rowIds: string[];
       onAdded: (rowIds: string[]) => void;
     }) => {
@@ -63,6 +103,7 @@ export function useAddNeverSentRows() {
         );
         storeImportSummary(queryClient, summary);
         onAdded(chunk);
+        await takeOffList(queryClient, summary, chunk);
       }
       return summary!;
     },

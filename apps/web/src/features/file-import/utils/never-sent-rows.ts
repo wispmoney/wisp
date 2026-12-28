@@ -66,13 +66,14 @@ const groupName = ({row}: BankImportNeverSentRow) =>
       'No description',
   );
 
-export function neverSentRowTitle(row: BankImportNeverSentRow) {
-  return withoutIbans(
-    row.row.description?.trim() ||
-      row.row.remittanceInformation?.trim() ||
-      row.row.counterpartyName?.trim() ||
-      'Transaction',
-  );
+export const rowsOfKind = (
+  rows: readonly BankImportNeverSentRow[],
+  kind: BankImportNeverSentKind,
+) => rows.filter((row) => row.kind === kind);
+
+export function neverSentRowTitle({row}: BankImportNeverSentRow, group: NeverSentGroup) {
+  if (group.rows.length === 1) return group.label;
+  return withoutIbans(row.description?.trim() || row.remittanceInformation?.trim() || group.label);
 }
 
 export function neverSentGroups(rows: readonly BankImportNeverSentRow[]): NeverSentGroup[] {

@@ -27,7 +27,8 @@ import {signedAmount} from '@/utils/format-currency';
 import {
   useAddNeverSentRows,
   useBankImportNeverSentRows,
-  useFindAddedNeverSentRows,
+  useIsAddingNeverSentRows,
+  useRereadNeverSentRows,
 } from '../api/use-bank-import-never-sent-rows';
 import {
   NEVER_SENT_COPY,
@@ -36,6 +37,7 @@ import {
   neverSentCount,
   neverSentGroups,
   neverSentRowTitle,
+  rowsOfKind,
 } from '../utils/never-sent-rows';
 import {ImportFrame} from './import-frame';
 
@@ -53,13 +55,14 @@ export function NeverSentStep({
   const copy = NEVER_SENT_COPY[kind];
   const read = useBankImportNeverSentRows(summary.id);
   const loadFailure = useHeldFailure(read);
-  const {addNeverSentRows} = useAddNeverSentRows();
-  const findAddedRows = useFindAddedNeverSentRows(summary.id);
+  const {addNeverSentRows} = useAddNeverSentRows(summary.id);
+  const rereadRows = useRereadNeverSentRows(summary.id);
+  const isAddingAnywhere = useIsAddingNeverSentRows(summary.id);
   const isHere = useMounted();
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
-  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
-  const [isAdding, setIsAdding] = useState(false);
-  const rows = read.data?.filter((row) => row.kind === kind && !gone.has(row.id));
+  const [isAddingHere, setIsAddingHere] = useState(false);
+  const isAdding = isAddingHere || isAddingAnywhere;
+  const rows = read.data && rowsOfKind(read.data, kind);
   const count = rows?.length ?? neverSentCount(summary, kind);
   const [most] = useState(count);
   const failure = useFailureInPlace(copy.failed(most));
@@ -88,13 +91,14 @@ export function NeverSentStep({
   const add = async () => {
     const report = failure.attempt();
     const landed = new Set<string>();
-    setIsAdding(true);
+    let left: number;
+    setIsAddingHere(true);
     try {
-      await addNeverSentRows({
-        importId: summary.id,
+      const latest = await addNeverSentRows({
         rowIds: ticked,
         onAdded: (ids) => ids.forEach((id) => landed.add(id)),
       });
+      left = neverSentCount(latest, kind);
     } catch (error) {
       if (errorCode(error, ['import_not_found'])) {
         const {title, description} = BANK_IMPORT_REQUEST_ERROR_COPY.import_not_found;
@@ -103,20 +107,16 @@ export function NeverSentStep({
       }
       if (error instanceof SessionChangedError) return;
       const isGone = error instanceof HttpError && error.status === 404;
-      const listed = rows!.map(({id}) => id);
-      const addedElsewhere = isGone ? [] : await findAddedRows(listed);
-      for (const id of addedElsewhere) landed.add(id);
-      const missed = ticked.filter((id) => !landed.has(id)).length;
-      if (missed > 0) {
-        setGone(new Set([...gone, ...landed]));
-        return report(error, {said: copy.failed(missed)});
-      }
+      const fresh = isGone ? undefined : await rereadRows();
+      const listed = new Set(fresh?.map(({id}) => id) ?? ticked);
+      const missed = ticked.filter((id) => !landed.has(id) && listed.has(id)).length;
+      if (!fresh || missed > 0) return report(error, {said: copy.failed(missed)});
+      left = rowsOfKind(fresh, kind).length;
     } finally {
-      setIsAdding(false);
+      setIsAddingHere(false);
     }
     notice(copy.added(ticked.length));
-    if (rows!.some(({id}) => !landed.has(id))) setGone(new Set([...gone, ...landed]));
-    else if (isHere.current) onDone();
+    if (left === 0 && isHere.current) onDone();
   };
 
   return (
@@ -210,7 +210,7 @@ function GroupRows({
               isPartOfAbove={isGroup}
               checked={marked.has(row.id)}
               busy={busy}
-              title={neverSentRowTitle(row)}
+              title={neverSentRowTitle(row, group)}
               detail={formatBankTransactionCompactDate(bookingDate ?? valueDate)}
               value={signedAmount(Number(amount), currency)}
               incoming={Number(amount) > 0}
