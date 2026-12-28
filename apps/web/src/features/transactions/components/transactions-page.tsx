@@ -31,6 +31,7 @@ import {OpenMessage} from '@/components/core/open-message';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
+import {TitleLine} from '@/components/core/title-line';
 import {useLowAndWide, useWide} from '@/components/core/use-wide';
 import {GroupBones} from '@/components/shared/group-bones';
 import {MessagePlace} from '@/components/shared/message-place';
@@ -467,25 +468,28 @@ function Ledger({searchParams: asked}: PageProps) {
   );
 
   const header = (
-    <header className='flex flex-wrap items-center justify-between gap-x-0.5'>
-      <PageTitle ref={heading} tabIndex={-1} data-details-fallback>
-        Transactions
-      </PageTitle>
-      {!isEmpty && (
-        <div className='ml-auto'>
-          <MoreMenu
-            filters={filters}
-            isEmpty={rows.length === 0}
-            canSelect={isListCurrent}
-            disabled={picking}
-            onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
-            sort={sort}
-            onSort={applySort}
-            onOrganize={organize.open}
-            triggerRef={moreButton}
-          />
-        </div>
-      )}
+    <header className='flex'>
+      <TitleLine
+        tools={
+          !isEmpty && (
+            <MoreMenu
+              filters={filters}
+              isEmpty={rows.length === 0}
+              canSelect={isListCurrent}
+              disabled={picking}
+              onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
+              sort={sort}
+              onSort={applySort}
+              onOrganize={organize.open}
+              triggerRef={moreButton}
+            />
+          )
+        }
+      >
+        <PageTitle ref={heading} tabIndex={-1} data-details-fallback>
+          Transactions
+        </PageTitle>
+      </TitleLine>
     </header>
   );
 

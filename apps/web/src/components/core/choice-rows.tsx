@@ -22,9 +22,8 @@ type ChoiceRowsProps<Value extends string> = {
   onValueChange: (value: Value) => void;
   busy?: boolean;
   disabled?: boolean;
-  failure?: FailureInPlace;
   ref?: Ref<HTMLElement>;
-};
+} & ({failure: FailureInPlace; hint?: ReactNode} | {failure?: undefined; hint?: undefined});
 
 export function ChoiceRows<Value extends string>({
   rows,
@@ -34,6 +33,7 @@ export function ChoiceRows<Value extends string>({
   busy = false,
   disabled = false,
   failure,
+  hint,
   ref,
 }: ChoiceRowsProps<Value>) {
   const id = useId();
@@ -53,7 +53,7 @@ export function ChoiceRows<Value extends string>({
       aria-label={failure ? undefined : label}
       aria-labelledby={failure ? labelId : undefined}
       aria-invalid={failed || undefined}
-      aria-describedby={failed ? lineId : undefined}
+      aria-describedby={failed || hint !== undefined ? lineId : undefined}
       className='flex flex-col'
     >
       {rows.map((row, index) => (
@@ -71,9 +71,14 @@ export function ChoiceRows<Value extends string>({
   return (
     <FieldFrame
       label={label}
+      hint={hint}
       failure={failure}
       lineId={lineId}
-      name={(text) => <span id={labelId}>{text}</span>}
+      name={(text) => (
+        <span id={labelId} className='font-display text-heading text-balance text-ink'>
+          {text}
+        </span>
+      )}
     >
       {group}
     </FieldFrame>
@@ -88,7 +93,11 @@ function RowChoice<Value extends string>({
   checked,
   busy,
   ref,
-}: ChoiceRow<Value> & {checked: boolean; busy: boolean; ref?: Ref<HTMLElement>}) {
+}: ChoiceRow<Value> & {
+  checked: boolean;
+  busy: boolean;
+  ref?: Ref<HTMLElement>;
+}) {
   const titleId = useId();
   const detailId = useId();
   return (

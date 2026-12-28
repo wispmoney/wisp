@@ -330,10 +330,10 @@ test.describe('Add data', () => {
         root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
       await choose();
       await root.getByRole('button', {name: 'Work out the columns'}).click();
-      await expect(root.getByRole('button', {name: 'Not right'})).toBeVisible();
+      await expect(root.getByRole('button', {name: 'Change columns'})).toBeVisible();
       await expectWhole(page);
-      await root.getByRole('button', {name: 'Not right'}).click();
-      await expect(alert).toContainText('Nothing was imported');
+      await back.click();
+      await expect(alert).toContainText("This file's layout isn't known yet");
       await expectWhole(page);
 
       await choose();

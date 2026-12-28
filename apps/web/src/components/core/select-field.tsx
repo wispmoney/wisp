@@ -207,13 +207,14 @@ function LongOptions({
   value: string | null;
   onChoose: (value: string) => void;
 }) {
+  const [loadsAtFirst] = useState(state !== undefined && 'loading' in state);
   const instead = () => {
     if (state && 'loading' in state) return <ChoiceBones label={state.loading} count={5} />;
     if (state) return <FailedLoad size='line' title={state.failed} failure={state.failure} />;
     return undefined;
   };
   return (
-    <div className='min-h-picker-list'>
+    <div data-fills={loadsAtFirst || undefined} className='min-h-picker-list'>
       <SearchList
         clearable
         label={label}

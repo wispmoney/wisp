@@ -71,14 +71,6 @@ export function useConfirmLayout() {
   return {confirmLayout: mutateAsync};
 }
 
-export function useRejectLayout() {
-  const {mutateAsync} = useMutation({
-    mutationFn: (proposalId: string) =>
-      api.post<null>(`/bank-imports/layout-proposals/${proposalId}/reject`),
-  });
-  return {rejectLayout: mutateAsync};
-}
-
 export const bankImportLayoutsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.layouts,
   queryFn: () => api.get<BankImportLayout[]>('/bank-imports/layouts'),

@@ -13,7 +13,11 @@ export function columnCheck(page: Page) {
     leftOut: lines.filter({hasText: / more$/}),
     dates: root.getByRole('table', {name: 'Dates'}),
     totals: root.getByRole('group', {name: 'Totals'}),
-    dateCheck: root.getByRole('note', {name: 'Date check'}),
+    dateQuestion: {
+      group: root.getByRole('radiogroup', {name: /^Is .* or .*\?$/}),
+      april: root.getByRole('radio', {name: '3 April 2026'}),
+      march: root.getByRole('radio', {name: '4 March 2026'}),
+    },
     endCheck: root.getByRole('note', {name: 'End of file check'}),
     howRead: root.getByRole('button', {name: 'How this file is read'}),
     fact: (label: string) =>
@@ -27,7 +31,6 @@ export function columnCheck(page: Page) {
     currency: root.getByRole('button', {name: /^Currency /}),
     failure: root.getByRole('alert').filter({hasText: /./}),
     confirm: root.getByRole('button', {name: 'Looks right'}),
-    discard: root.getByRole('button', {name: 'Not right'}),
     async chooseBank(name: string) {
       await this.bank.click();
       await page.getByRole('menuitemradio', {name, exact: true}).click();

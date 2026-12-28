@@ -1,13 +1,17 @@
+export const hasFont = (family: string) => document.fonts.check(`1em "${family}"`);
+
 export const startFont = (family: string) =>
   document.fonts.load(`1em "${family}"`).then(
     () => undefined,
     () => undefined,
   );
 
-const PAGE_WAIT_MS = 300;
-
-export const withinPageWait = (work: Promise<unknown>) =>
+const within = (ms: number) => (work: Promise<unknown>) =>
   Promise.race([
     work.then(() => undefined),
-    new Promise<void>((resolve) => window.setTimeout(resolve, PAGE_WAIT_MS)),
+    new Promise<void>((resolve) => window.setTimeout(resolve, ms)),
   ]);
+
+export const withinPageWait = within(300);
+
+export const withinTitleWait = within(100);
