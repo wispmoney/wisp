@@ -20,6 +20,8 @@ const IPHONE_SAFARI =
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36';
 
+const ANDROID_EDGE =
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36 EdgA/150.0.0.0';
 const SAMSUNG_INTERNET =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36';
 
@@ -265,5 +267,24 @@ test.describe('Installing Wisp from Samsung Internet', () => {
       'Open Wisp in Chrome instead, log in there and install it.',
     );
     expect(await installPrompts(page)).toEqual([]);
+  });
+});
+
+test.describe('Adding Wisp from an Android browser that may only make a shortcut', () => {
+  test.use({
+    timezoneId: 'Europe/Amsterdam',
+    userAgent: ANDROID_EDGE,
+    viewport: {width: 390, height: 844},
+  });
+
+  test('Home and the steps promise its own icon and nothing about the address bar', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const card = needRows(page).nth(1);
+    await expect(card).toContainText('Opens from its own icon');
+    await card.getByRole('button', {name: 'Add'}).click();
+    await expect(page.getByRole('dialog', {name: STEPS}).getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByText(/address bar/)).toHaveCount(0);
   });
 });

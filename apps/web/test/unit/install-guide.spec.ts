@@ -168,6 +168,7 @@ test.each([
       "Open the browser's menu.",
       'Tap {Add to Home screen} or {Install}. It may be under More.',
     ],
+    mayBeShortcut: true,
     noNotifications: true,
   },
   {
@@ -177,6 +178,7 @@ test.each([
       "Open the browser's menu.",
       'Tap {Add to Home screen} or {Install}. It may be under More.',
     ],
+    mayBeShortcut: true,
   },
 ])('$browser', ({browser: _browser, userAgent, ...guide}) => {
   expect(installGuide({userAgent, maxTouchPoints: 5})).toEqual(guide);

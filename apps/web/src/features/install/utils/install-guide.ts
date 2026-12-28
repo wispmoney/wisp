@@ -4,6 +4,7 @@ export type InstallGuide = {
   steps: string[];
   note?: string;
   elsewhere?: true;
+  mayBeShortcut?: true;
   noNotifications?: true;
 };
 
@@ -82,14 +83,17 @@ const ANDROID_BROWSERS: Row<InstallGuide>[] = [
       noNotifications: true,
     },
   },
-  {is: /Ddg\/|DuckDuckGo\//, shows: {steps: ANY_ANDROID_BROWSER, noNotifications: true}},
+  {
+    is: /Ddg\/|DuckDuckGo\//,
+    shows: {steps: ANY_ANDROID_BROWSER, mayBeShortcut: true, noNotifications: true},
+  },
   {
     is: CHROME,
     from: 150,
     shows: {steps: [ANDROID_MENU, 'Tap {Install and create shortcut}.', 'Tap Install.']},
   },
   {is: CHROME, shows: {steps: [ANDROID_MENU, 'Tap {Add to Home screen}.', 'Tap Install.']}},
-  {is: /(?:)/, shows: {steps: ANY_ANDROID_BROWSER}},
+  {is: /(?:)/, shows: {steps: ANY_ANDROID_BROWSER, mayBeShortcut: true}},
 ];
 
 function rowFor<T>(rows: Row<T>[], userAgent: string) {

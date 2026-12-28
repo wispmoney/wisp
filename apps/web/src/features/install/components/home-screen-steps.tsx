@@ -51,9 +51,11 @@ export function HomeScreenSteps() {
   if (!guide) return null;
   return (
     <div className='flex flex-col gap-4 font-text text-copy text-ink'>
-      <p className='text-balance text-ink-quiet'>
-        It opens from its own icon, without the browser&apos;s address bar.
-      </p>
+      {!guide.mayBeShortcut && (
+        <p className='text-balance text-ink-quiet'>
+          It opens from its own icon, without the browser&apos;s address bar.
+        </p>
+      )}
       {guide.steps.length > 0 && (
         // Safari: a list without markers loses its list role unless the role is set.
         <ol role='list' className='flex flex-col gap-3.5'>
