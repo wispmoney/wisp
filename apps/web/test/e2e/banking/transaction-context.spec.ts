@@ -229,7 +229,7 @@ for (const {side, bound} of [
     page,
     bankData,
   }) => {
-    await page.setViewportSize({width: 1280, height: 900});
+    await page.setViewportSize({width: 1280, height: 1600});
     await setTextSize(page, '150%');
     const {bankAccounts} = await bankData(fetchedThrough(TODAY, SERIES));
     let failing = true;
@@ -244,11 +244,9 @@ for (const {side, bound} of [
     const {around, aroundRows, root} = transactionDetails(page);
     await expect(around.getByText("Couldn't load the payments around this one")).toBeVisible();
     await animationsSettled(root);
-    const again = around.getByRole('button', {name: 'Try again'});
-    await again.scrollIntoViewIfNeeded();
     const before = await boxOf(around);
     failing = false;
-    await again.click();
+    await around.getByRole('button', {name: 'Try again'}).click();
     await expect(aroundRows).toHaveCount(3);
     expect(layoutShifts(before, await boxOf(around))).toEqual([]);
   });
