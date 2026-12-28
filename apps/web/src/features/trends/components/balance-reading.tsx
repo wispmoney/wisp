@@ -5,6 +5,7 @@ import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {withoutRate} from '@/features/banking/utils/known-accounts';
+import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
@@ -18,7 +19,6 @@ import {useSettledOnce} from '../hooks/use-settled-once';
 import {areOfOneMoment, balanceComparison} from '../utils/balance-comparison';
 import {balanceDays, balanceInterval} from '../utils/balance-days';
 import type {KnownBalance} from '../utils/known-balances';
-import {TABLES, readingRoom, transactionsIn} from '../utils/reading-room';
 import {LeftOverRoom} from './in-and-out';
 import {balanceAgainstOf} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps} from './report-frame';
@@ -133,9 +133,9 @@ export function BalanceReading(figures: ReadingProps) {
         spoken: (amount) => `balance ${amount}`,
         compared: against.name,
         only: transactionsIn(today),
-        ...readingRoom(today),
+        ...reportLineRoom(figures.calendar),
         table: {
-          title: TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
+          title: POINT_TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
           caption: `Balance at the end of each ${interval}`,
           columns: {through: 'Balance'},
           noData: 'Not known',

@@ -8,7 +8,8 @@ import {type LineWords, ReadingLine} from '@/features/banking/components/reading
 import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {periodDrill} from '@/features/banking/utils/drill-links';
-import {type ReadingDay, sampleDay} from '@/features/banking/utils/reading-days';
+import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
+import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {ROOM_CENTS} from '@/features/banking/utils/spending-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -20,6 +21,7 @@ import {datedRangeLabel} from '@/utils/day-labels';
 
 import {type BalanceRange, trendWindow} from '../utils/balance-range';
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
+import {HeldBackLine} from './held-back-line';
 
 const RANGES = [
   {value: '3m', label: '3M', spokenLabel: '3M, 3 months'},
@@ -55,7 +57,8 @@ export function useBalanceOverTime({
 }: BalanceOverTime) {
   useFocusOpener();
   const today = useLocalDate();
-  const {interval, from} = trendWindow(range, today, useMonthStartDay());
+  const startDay = useMonthStartDay();
+  const {interval, from} = trendWindow(range, today, startDay);
   const asksAlone = account?.isAskedAlone ?? false;
   const alone = useGetBankBalanceTrend(interval, from, today, today, {
     enabled: !isWaiting && asksAlone,
@@ -82,8 +85,6 @@ export function useBalanceOverTime({
 
   const dateLabel = (date: string) => datedRangeLabel(date, date, today);
   const soFar = (day: ReadingDay) => (day.isRunning ? ' so far' : '');
-  const spanOf = (day: ReadingDay) =>
-    datedRangeLabel(day.from ?? day.date, day.date, today) + soFar(day);
 
   const comparison = (through: number, compared: number, since: string, unit: string) => (
     <Comparison
@@ -121,22 +122,16 @@ export function useBalanceOverTime({
     </HoldRoom>
   );
 
-  const longestIn = (year: string) => sampleDay(`${year}-09-28`, {from: `${year}-09-20`});
-  const only = (day: ReadingDay) => `Transactions, ${spanOf(day)}`;
   const words: LineWords = {
     chart: `${subject} at the end of each ${interval}`,
     spoken: (amount) => `${subject.toLowerCase()} ${amount}`,
     compared: since ? `on ${dateLabel(since)}` : '',
-    only,
-    longest: [
-      {day: longestIn('2025'), only},
-      {day: {...longestIn(today.slice(0, 4)), isRunning: true}, only},
-    ],
+    only: transactionsIn(today),
+    ...balancesLineRoom({today, startDay}),
     row: (day) => dateLabel(day.date) + soFar(day),
-    tableTitles: ['Day by day', 'Month by month'],
     noChart: account && 'No balance known yet',
     table: {
-      title: interval === 'day' ? 'Day by day' : 'Month by month',
+      title: POINT_TABLES[interval],
       caption: `${subject} at the end of each ${interval}`,
       columns: {through: 'Balance', change: 'Change'},
       noData: 'Not known',
@@ -178,7 +173,6 @@ export function useBalanceOverTime({
     );
 
   return {
-    scope: days.length > 0 ? trend?.scope : undefined,
     day,
     days,
     reading,
@@ -198,6 +192,12 @@ export function useBalanceOverTime({
           }}
           items={RANGES}
         />
+        {(!account || !isAnsweredAlone) && (
+          <HeldBackLine
+            scope={isKnownAtAll ? trend?.scope : undefined}
+            isOfOneAccount={account !== undefined}
+          />
+        )}
       </>
     ),
   };

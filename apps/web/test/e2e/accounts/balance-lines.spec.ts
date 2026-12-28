@@ -137,37 +137,39 @@ for (const width of [390, 1280])
     await expect(accounts.transactionsOf(total)).toHaveText(/ so far/);
   });
 
-test('at 390px with 150% text, the range buttons stay where they are while the line loads and as months are read', async ({
-  page,
-  bankData,
-}) => {
-  const {label, chart, range} = await totalBalanceLine(page, bankData, 390);
-  const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
-  await page.goto('/accounts');
-  await expect(label).toBeVisible();
-  await atLargeText(page, async () => {
-    const loading = await boxOf(range);
-    release();
-    await expect(chart).toBeVisible();
-    const places = [await boxOf(range)];
-    await chart.focus();
-    for (const key of ['Home', 'ArrowRight', 'End']) {
-      await page.keyboard.press(key);
-      await expect(label).toHaveText(/ on /);
-      places.push(await boxOf(range));
-    }
-    for (const name of ['3 months', 'All time', '1 year']) {
-      const tab = range.getByRole('tab', {name});
-      await tab.click();
-      await expect(tab).toHaveAttribute('aria-selected', 'true');
+for (const startDay of [1, 25])
+  test(`at 390px with 150% text and months from day ${startDay}, the range buttons stay where they are while the line loads and as months are read`, async ({
+    page,
+    bankData,
+  }) => {
+    const {label, chart, range} = await totalBalanceLine(page, bankData, 390);
+    await startMonthOn(page, startDay);
+    const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
+    await page.goto('/accounts');
+    await expect(label).toBeVisible();
+    await atLargeText(page, async () => {
+      const loading = await boxOf(range);
+      release();
       await expect(chart).toBeVisible();
-      places.push(await boxOf(range));
-    }
-    for (const place of places) expect(layoutShifts(loading, place)).toEqual([]);
+      const places = [await boxOf(range)];
+      await chart.focus();
+      for (const key of ['Home', ...Array.from({length: 11}, () => 'ArrowRight')]) {
+        await page.keyboard.press(key);
+        await expect(label).toHaveText(/ on /);
+        places.push(await boxOf(range));
+      }
+      for (const name of ['3 months', 'All time', '1 year']) {
+        const tab = range.getByRole('tab', {name});
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
+        await expect(chart).toBeVisible();
+        places.push(await boxOf(range));
+      }
+      for (const place of places) expect(layoutShifts(loading, place)).toEqual([]);
+    });
   });
-});
 
-test("an import that ends the total's line early is named under it with its last day, and the list below keeps its place while the line loads", async ({
+test("an import that ends the total's line early is named under it with its last day, also in the details of an account without covered days, and the list below keeps its place while the line loads", async ({
   page,
   bankData,
 }) => {
@@ -184,6 +186,7 @@ test("an import that ends the total's line early is named under it with its last
       },
     ],
   });
+  const sentence = `Example Card has no data after ${shortLabel(lastDay, now)}`;
   const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
   const releaseCovered = await holdRequests(page, `${API_URL}/bank-connections/coverage?**`);
   try {
@@ -197,16 +200,27 @@ test("an import that ends the total's line early is named under it with its last
     const loading = await places();
     release();
     await expect(chart).toBeVisible();
-    await expect(
-      total.getByRole('paragraph').filter({
-        hasText: `Example Card has no data after ${shortLabel(lastDay, now)}`,
-      }),
-    ).toBeVisible();
+    await expect(total.getByRole('paragraph').filter({hasText: sentence})).toBeVisible();
     expect(await places()).toEqual(loading);
   } finally {
     releaseCovered();
     release();
   }
+
+  const {bankAccounts} = await bankData({
+    bankName: 'Example Savings Bank',
+    accounts: [
+      {
+        name: 'Example Savings',
+        balance: '300.00',
+        transactions: [{amount: '20.00', bookingDate: iso(subDays(now, 40))}],
+      },
+    ],
+  });
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+  await expect(accounts.balanceLine(accounts.panel)).toBeVisible();
+  await expect(accounts.panel.getByRole('paragraph').filter({hasText: sentence})).toBeVisible();
 });
 
 test('a read month opens its transactions from the line and from the table, and Back returns to the same month and place', async ({

@@ -1,4 +1,4 @@
-import type {BankAccountJoinCandidate, BankConnection, DataCoverageAccount} from '@wisp/contracts';
+import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {Clock3, EyeOff} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, useState} from 'react';
 
@@ -35,7 +35,6 @@ export function AccountsList({
   bankFailure,
   candidates,
   awaitsCoverage,
-  covered,
   line,
   totalRef,
   ...list
@@ -47,7 +46,6 @@ export function AccountsList({
   bankFailure: ReactNode;
   candidates: BankAccountJoinCandidate[];
   awaitsCoverage: boolean;
-  covered?: DataCoverageAccount[];
   line: LineOfTotal;
   totalRef?: Ref<HTMLDivElement>;
 }) {
@@ -92,7 +90,6 @@ export function AccountsList({
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,
-    covered,
     ...line,
   };
   if (awaitsCoverage)

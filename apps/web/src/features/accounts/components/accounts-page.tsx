@@ -225,7 +225,6 @@ function Accounts({search}: AccountsPageProps) {
         connections={connections}
         isPending={waits}
         awaitsCoverage={awaitsCoverage}
-        covered={coverage?.accounts}
         coveredThrough={coveredThrough}
         bankSync={bankSync}
         now={now}
