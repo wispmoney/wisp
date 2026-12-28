@@ -178,7 +178,7 @@ for (const width of [390, 1440])
     await page.keyboard.press('ArrowLeft');
     const transactions = accounts.transactionsOf(panel);
     await transactions.click();
-    await expect(page).toHaveURL(/\/transactions\?/);
+    await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
     await page.goBack();
     await expect(accounts.readLabel(panel)).toHaveText(`Balance on ${label(daysAgo(40))}`);
     await expect(transactions).toBeFocused();

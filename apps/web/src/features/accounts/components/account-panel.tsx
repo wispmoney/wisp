@@ -46,6 +46,7 @@ import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-
 import {AccountBalanceAction} from '@/features/file-import/components/account-balance';
 import {ImportRow} from '@/features/file-import/components/imports-list';
 import {balanceActionOf} from '@/features/file-import/utils/balance-copy';
+import {useShownEntry} from '@/hooks/use-shown-entry';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -82,9 +83,13 @@ export type AccountPanelProps = {
 export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelProps) {
   const headingRef = useRef<HTMLDivElement>(null);
   const id = entry?.account.id;
+  const {opener} = useShownEntry();
+  const shownId = useRef<string | null | undefined>(null);
   useEffect(() => {
-    if (pinClose) headingRef.current?.focus({preventScroll: true});
-  }, [pinClose, id]);
+    if (!pinClose || shownId.current === id) return;
+    shownId.current = id;
+    if (!opener) headingRef.current?.focus({preventScroll: true});
+  }, [pinClose, id, opener]);
   const closeButton = (
     <PanelCornerButton
       action='close'
