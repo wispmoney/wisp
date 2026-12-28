@@ -24,6 +24,7 @@ import {
 } from '../../utils/api-mocks';
 import {mockReminders, reminder} from '../../utils/import-reminders';
 import {
+  animationsSettled,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -297,8 +298,8 @@ test('a new day that saves for only some accounts is reported once, the days dif
   const ids = await statementFiles(bankData);
   await remindOnThe5th(page, ids.slice(0, 2));
   let listFails = false;
-  await errorReply(page, `${API_URL}/import-reminders`, {
-    body: {statusCode: 500, message: 'Example failure'},
+  await rateLimited(page, `${API_URL}/import-reminders`, {
+    body: {statusCode: 429, message: 'Too Many Requests'},
     when: () => listFails,
   });
   await page.goto('/settings/notifications');
@@ -427,6 +428,7 @@ test('offline, the reminders keep their dates, one line says why nothing can be 
   await expectNextEmail(page, 'Example Savings', ids[1], 5, 'Last imported 36 days ago');
   await sendOn(page).click();
   const days = page.getByRole('dialog', {name: 'Day of the month'});
+  await animationsSettled(days);
   const before = await boxOf(days);
 
   await context.setOffline(true);
