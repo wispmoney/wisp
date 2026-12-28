@@ -241,7 +241,7 @@ for (const {device, width, minTouchHeight, drawer} of [
     await animationsSettled(dialog);
     const [fieldBox, copyBox] = await Promise.all([
       field.boundingBox(),
-      copyButton.locator('svg').boundingBox(),
+      copyButton.locator('svg:visible').boundingBox(),
     ]);
     expect(fieldBox!.height).toBeLessThanOrEqual(48);
     expect(copyBox!.x).toBeGreaterThanOrEqual(fieldBox!.x + fieldBox!.width);
