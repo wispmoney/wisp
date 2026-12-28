@@ -2,6 +2,7 @@ import type {BankTransaction} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
 import {inTotalsLabel, totalsChoices} from '@/features/transactions/utils/details';
+import {formatMoney} from '@/utils/money';
 
 const payment = (values: Partial<BankTransaction>) =>
   ({
@@ -18,13 +19,13 @@ for (const {what, values, label, detail} of [
     what: 'an amount of zero',
     values: {amount: '0.00', amountInBaseCurrency: '0.00'},
     label: 'No effect',
-    detail: "An amount of €0.00 doesn't change your totals.",
+    detail: `An amount of ${formatMoney(0, 'EUR')} doesn't change your totals.`,
   },
   {
     what: 'an amount of zero without an exchange rate',
     values: {amount: '-0.00', amountInBaseCurrency: null, currency: 'GBP'},
     label: 'No effect',
-    detail: "An amount of £0.00 doesn't change your totals.",
+    detail: `An amount of ${formatMoney(0, 'GBP')} doesn't change your totals.`,
   },
   {
     what: 'money out without an exchange rate',
