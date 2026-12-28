@@ -3,7 +3,6 @@ import {BANK_TRANSACTION_BULK_MAX_IDS, BANK_TRANSACTION_SEARCH_MAX_LENGTH} from 
 import {
   ArrowDownUp,
   CircleCheck,
-  Clock3,
   Download,
   Ellipsis,
   Layers,
@@ -13,12 +12,11 @@ import {
   SlidersHorizontal,
   Tag,
   Undo2,
-  X,
 } from 'lucide-react';
 import {type RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
-import {Button, InlineLink} from '@/components/core/button';
+import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
 import {GroupTop} from '@/components/core/group-top';
@@ -27,7 +25,6 @@ import {Layer} from '@/components/core/layer';
 import {ListEnd} from '@/components/core/list-end';
 import {MenuItem, StepMenu} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
-import {OpenMessage} from '@/components/core/open-message';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
@@ -56,7 +53,6 @@ import {
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
-import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
 import {type PageState, outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
@@ -98,6 +94,7 @@ import {ListMeta} from './list-meta';
 import {Organize} from './organize/organize';
 import {TransactionList} from './transaction-list';
 import {MetaSummary, ViewTotals} from './view-summary';
+import {WaitingNote} from './waiting-note';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -272,6 +269,10 @@ function Ledger({searchParams: asked}: PageProps) {
   const showFlow = (cashFlow: 'SPENDING' | 'INCOME') =>
     void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow]})});
 
+  const closeNote = () => {
+    const through = reviewCounts?.waitingLast ?? reviewCounts?.waitingUntil;
+    if (through) dismissWaitingNote(through);
+  };
   const showWaiting = () =>
     void navigate({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
   const showUncategorized = () =>
@@ -299,12 +300,20 @@ function Ledger({searchParams: asked}: PageProps) {
     reviewCounts !== undefined ||
     countsRead.failureCount > 0 ||
     countsRead.fetchStatus === 'paused';
-  const {isTogether, showsNote} = useNoteWithList({
+  const {
+    isTogether,
+    note,
+    room: noteRoom,
+  } = useNoteWithList({
     round: JSON.stringify({filters, sort}),
     isListIn,
     isListCurrent,
     isAnswered: areCountsAnswered || Boolean(filters.uncategorized),
-    hasNote: Boolean(reviewCounts?.waitingUntil) && !waitingClosed,
+    isClosed: waitingClosed,
+    waiting:
+      reviewCounts?.waitingUntil && !filters.uncategorized
+        ? {count: reviewCounts.waiting, until: reviewCounts.waitingUntil}
+        : null,
   });
   const isPending = isUnread || isTogether;
   const isEmpty = isListEmpty && state.is !== 'unread';
@@ -651,34 +660,12 @@ function Ledger({searchParams: asked}: PageProps) {
             >
               {metaStart()}
             </ListMeta>
-            {!filters.uncategorized && showsNote && reviewCounts?.waitingUntil && (
-              <OpenMessage
-                data-testid='waiting-note'
-                icon={<Clock3 aria-hidden />}
-                className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
-                title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
-                detail={
-                  <>
-                    {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
-                    <InlineLink to='/settings/categorization'>AI allowance</InlineLink>
-                  </>
-                }
-                action={
-                  <>
-                    {!filters.waiting && (
-                      <Button variant='soft' onClick={showWaiting}>
-                        Show
-                      </Button>
-                    )}
-                    <IconButton
-                      label='Close'
-                      icon={<X />}
-                      onClick={() =>
-                        dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
-                      }
-                    />
-                  </>
-                }
+            {(note ?? noteRoom) && (
+              <WaitingNote
+                note={note}
+                room={noteRoom}
+                onShow={filters.waiting ? undefined : showWaiting}
+                onClose={closeNote}
               />
             )}
             {bulkEditing}

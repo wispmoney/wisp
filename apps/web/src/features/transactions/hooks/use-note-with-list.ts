@@ -1,38 +1,45 @@
 import {useState} from 'react';
 
+import {useIsOnline} from '@/hooks/use-connection';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 
-type Drawn = {owner: string | undefined; round: string; hasNote: boolean};
+export type Waiting = {count: number; until: string};
+
+type Drawn = {owner: string | undefined; round: string; room: Waiting | null};
 
 export function useNoteWithList({
   round,
   isListIn,
   isListCurrent,
   isAnswered,
-  hasNote,
+  isClosed,
+  waiting,
 }: {
   round: string;
   isListIn: boolean;
   isListCurrent: boolean;
   isAnswered: boolean;
-  hasNote: boolean;
+  isClosed: boolean;
+  waiting: Waiting | null;
 }) {
   const owner = useCurrentAccountId();
-  const latest = {owner, round, hasNote};
+  const isOnline = useIsOnline();
+  const latest = {owner, round, room: isClosed ? null : waiting};
   const [last, setLast] = useState<Drawn | null>(isListIn ? latest : null);
   const drawn = last?.owner === owner ? last : null;
   const isInTime = useIsInTime(isListIn && !drawn ? 'list' : null);
   const next = (): Drawn | null => {
     if (!isListIn) return null;
-    if (!drawn) return isAnswered || !isInTime ? latest : null;
+    if (!drawn) return isAnswered || !isOnline || !isInTime ? latest : null;
     if (isListCurrent && drawn.round !== round) return latest;
-    return drawn.hasNote && !hasNote ? {...drawn, hasNote} : drawn;
+    return drawn.room && isClosed ? {...drawn, room: null} : drawn;
   };
   const now = next();
   if (now !== last) setLast(now);
   return {
     isTogether: isListIn && !now,
-    showsNote: hasNote && (now?.hasNote ?? true),
+    note: isClosed || (now && !now.room) ? null : waiting,
+    room: now?.room ?? null,
   };
 }

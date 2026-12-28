@@ -26,6 +26,7 @@ import {
   visibleText,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
+import {refocus} from '../../utils/saved-data';
 import {pressUntil} from '../../utils/transaction-category';
 import {chooseCategory} from '../../utils/transaction-details';
 import {
@@ -497,6 +498,62 @@ test('with nothing over the AI limit, late counts bring the rows in where the gr
   expect(layoutShifts({x: grey.x, y: grey.y}, {x, y})).toEqual([]);
 });
 
+test('going offline ends the wait for the waiting note, and the rows show at once', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {list} = await waitingHistory(page, bankData);
+  await page.clock.install({time: TODAY});
+  const releaseCounts = await holdRequests(page, REVIEW_COUNTS);
+  const releaseList = await holdRequests(page, /\/bank-transactions\?/);
+  let areRowsIn = false;
+  page.on('request', (request) => (areRowsIn ||= request.url().includes('/day-totals?')));
+  try {
+    await page.goto('/transactions');
+    await expect.poll(() => releaseList.held.length).toBeGreaterThan(0);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    releaseList();
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(20);
+        return areRowsIn;
+      })
+      .toBe(true);
+    await expect(loadingHeading(page)).toBeVisible();
+    await expect(list.rows).toHaveCount(0);
+    await context.setOffline(true);
+    await expect(list.rows).toHaveCount(50);
+  } finally {
+    releaseList();
+    releaseCounts();
+  }
+});
+
+for (const width of [320, 390, 1440])
+  test(`at ${width}px a waiting note whose rows were categorized elsewhere loses its words but keeps its room until the next visit`, async ({
+    page,
+    bankData,
+  }) => {
+    const {ids, list, note, categorize} = await waitingHistory(page, bankData);
+    await page.clock.setFixedTime(TODAY);
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/transactions');
+    await expect(list.rows).toHaveCount(50);
+    await expect(note.getByRole('heading')).toBeVisible();
+    const place = await boxOf(list.dayHeadings.first());
+    for (const id of [ids[2], ids[3]]) expect((await categorize(id)).status()).toBe(200);
+    await page.clock.setFixedTime(new Date(TODAY).getTime() + 5 * 60_000);
+    await refocus(page);
+    await expect(transactionsUncategorized(page, 3)).toBeVisible();
+    await expect(note).toHaveCount(0);
+    await nextFrames(page);
+    expect(layoutShifts(place, await boxOf(list.dayHeadings.first()))).toEqual([]);
+    await page.reload();
+    await expect(list.rows).toHaveCount(50);
+    expect((await boxOf(list.dayHeadings.first())).y).toBeLessThan(place.y - 40);
+  });
+
 test('the waiting note’s Show lists the waiting rows under a Waiting chip and keeps the note', async ({
   page,
   bankData,
@@ -551,15 +608,19 @@ test('a waiting row given a category in the rail leaves the waiting list, and th
   await expect(note).toContainText('You can choose its category yourself now. AI allowance');
 });
 
-test('a closed waiting note stays closed over reloads while the rows it counted are categorized, and shows again for a row that waits later', async ({
+test('a closed waiting note gives its room back and stays closed over reloads while the rows it counted are categorized, and shows again for a row that waits later', async ({
   page,
   bankData,
 }) => {
   const {ids, list, note, categorize, addWaiting} = await waitingHistory(page, bankData);
   expect((await categorize(ids[2])).status()).toBe(200);
   await openList(page, '/transactions?waiting=true');
+  await expect(list.rows).toHaveCount(1);
+  const heading = list.dayHeadings.first();
+  const {y: under} = await boxOf(heading);
   await note.getByRole('button', {name: 'Close'}).click();
   await expect(note).toHaveCount(0);
+  await expect.poll(async () => (await boxOf(heading)).y).toBeLessThan(under - 40);
   await page.reload();
   await expect(list.rows).toHaveCount(1);
   await expect(note).toHaveCount(0);
