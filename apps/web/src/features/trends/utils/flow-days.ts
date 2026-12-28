@@ -29,7 +29,9 @@ const FLOWS: Record<Flow, BankTransactionCashFlowFilterValue[]> = {
 };
 
 function amountsByDay({daily, incomeDays}: ScopedSpendingPace, flow: Flow) {
-  const incomeOn = new Map(incomeDays.map(({day, income}) => [day, toCents(income)]));
+  const incomeOn = new Map<number, number>();
+  for (const {day, income} of incomeDays)
+    incomeOn.set(day, (incomeOn.get(day) ?? 0) + toCents(income));
   return daily.map(
     ({spending}, index) =>
       (incomeOn.get(index + 1) ?? 0) - (flow === 'income' ? 0 : toCents(spending)),
