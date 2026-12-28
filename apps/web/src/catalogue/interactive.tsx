@@ -1687,7 +1687,7 @@ const NOTICES = [
     raise: () =>
       notice.warning("Can't save data for offline use", {
         id: 'catalogue-stays',
-        description: 'The browser refused to store it. What you open now may not work offline.',
+        description: "Your browser didn't allow it. What you open now may not work offline.",
         stays: true,
       }),
   },

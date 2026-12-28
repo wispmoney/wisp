@@ -230,7 +230,8 @@ test.describe('Signup', () => {
 
     test('should show a required error for each empty field', async ({page}) => {
       await signupForm(page).submit.click();
-      await expect(page.getByText('Fill this in.')).toHaveCount(2);
+      await expect(page.getByText('Enter your email address.')).toBeVisible();
+      await expect(page.getByText('Enter your password.')).toBeVisible();
     });
 
     for (const {name, field, value, error} of [

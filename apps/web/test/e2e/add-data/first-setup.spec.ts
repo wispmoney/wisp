@@ -184,9 +184,7 @@ test.describe('an open setup', () => {
     await loseConnection(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
     await skip.click();
     await home(page).arrived();
-    await expect(
-      page.getByText("Can't reach Wisp, so your change wasn't confirmed."),
-    ).toBeVisible();
+    await expect(page.getByText("Couldn't confirm the change was saved.")).toBeVisible();
     await expect(failed).toHaveCount(0);
 
     await page.setViewportSize({width: 390, height: 844});

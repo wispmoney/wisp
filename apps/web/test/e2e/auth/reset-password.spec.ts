@@ -219,7 +219,7 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword('');
-      await expect(page.getByText('Fill this in.')).toBeVisible();
+      await expect(page.getByText('Enter your new password.')).toBeVisible();
 
       await resetPassword(page).setNewPassword('123');
       await expect(

@@ -558,7 +558,7 @@ test.describe('Email Verification', () => {
       }) => {
         await page.goto(verifyEmailUrl({email: EmailUtils.uniqueAddress(), code: '000000'}));
 
-        await expect(page.getByText('Your email has already been verified')).toBeVisible();
+        await expect(page.getByText('Your email is already confirmed')).toBeVisible();
         await home(page).arrived();
       });
 
@@ -568,7 +568,7 @@ test.describe('Email Verification', () => {
           freshAccount: _account,
         }) => {
           await page.goto(verifyEmailUrl(params));
-          await expect(page.getByText('Your email has already been verified')).toBeVisible();
+          await expect(page.getByText('Your email is already confirmed')).toBeVisible();
           await home(page).arrived();
         });
       }
