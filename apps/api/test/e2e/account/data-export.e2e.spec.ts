@@ -211,6 +211,10 @@ describe('Export all data', () => {
 				},
 			]);
 
+		await app
+			.get(DataSource)
+			.query('UPDATE "accounts" SET "name" = $1 WHERE "id" = $2', ['Example Name', owner.id]);
+
 		expectInvalidField(await owner.agent.post('/data-exports').send({}).expect(400), 'password');
 		const refused = await owner.agent
 			.post('/data-exports')
@@ -294,6 +298,7 @@ describe('Export all data', () => {
 			status: 'booked',
 		});
 		expect(JSON.stringify(data)).not.toMatch(/password|twoFactor|providerSessionId|importReminderToken/i);
+		expect(JSON.stringify(data)).not.toContain('Example Name');
 
 		expect((await other.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 		await other.agent.get(`/data-exports/${ready.id}/file`).expect(404);

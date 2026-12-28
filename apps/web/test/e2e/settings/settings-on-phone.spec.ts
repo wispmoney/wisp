@@ -1,20 +1,16 @@
-import type {Page} from '@playwright/test';
 import {type Session} from '@wisp/contracts';
 
-import {expect, profileSettings, securitySettings, settingsDialog, test} from '../../fixtures';
-import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {expect, securitySettings, settingsDialog, test} from '../../fixtures';
+import {mockApi} from '../../utils/api-mocks';
 import {pauseInstalledClock} from '../../utils/clock';
 import {animationsSettled, boxOf, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
-import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.use({
   viewport: {width: 320, height: 850},
   hasTouch: true,
   isMobile: true,
 });
-
-const holdNameSave = (page: Page) => holdRequests(page, '**/accounts/me', {method: 'PATCH'});
 
 test('a logged-in device and its log-out confirmation wrap long IPv6 and location values on a phone', async ({
   page,
@@ -67,77 +63,29 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   await expect(logOut).toBeFocused();
 });
 
-test('a pending name save keeps running when its form is left, and the form opened again waits for it', async ({
+test('a double tap on a row opens its sheet and leaves it open, though the second tap lands beside it', async ({
   page,
   freshAccount: _account,
 }) => {
-  const release = await holdNameSave(page);
-  const profile = profileSettings(page);
+  await page.clock.install();
   await page.goto('/settings/profile');
-  const settings = settingsDialog(page).root;
-  await expect(profile.changeName).toBeVisible();
-  await animationsSettled(settings);
-  expect((await profile.changeName.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await profile.changeName.tap();
-  await expect(profile.nameForm).toBeVisible();
-  await profile.nameInput.fill('Another Example');
-  expect((await profile.saveName.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  const saving = profile.nameForm.getByRole('button', {name: 'Saving…'});
-  try {
-    await profile.saveName.tap();
-    await expect(saving).toBeDisabled();
-    expect(await countAfterToasts(page, toasts(page))).toBe(0);
-    await settingsDialog(page).closeForm.tap();
-    await expect(profile.nameForm).toBeHidden();
-    await profile.changeName.tap();
-    await expect(saving).toBeDisabled();
-  } finally {
-    release();
-  }
-  await expect(profile.saveName).toBeEnabled();
-  await expect(profile.nameInput).toHaveValue('Another Example');
-  await settingsDialog(page).closeForm.tap();
-  await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
-  await expect(profile.name).toContainText('Another Example');
-  await expect(profile.changeName).toBeFocused();
-});
-
-for (const title of ['Change name', 'Month start'])
-  test(`a double tap on a row opens ${title} and leaves it open, though the second tap lands beside it`, async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await page.clock.install();
-    await page.goto('/settings/profile');
-    const row = settingsDialog(page).root.getByRole('button', {
-      name: title === 'Month start' ? /^Month start / : /^Name /,
-    });
-    await row.click({trial: true});
-    const {x, y, width, height} = await boxOf(row);
-    const [atX, atY] = [x + width / 2, y + height / 2];
-    await pauseInstalledClock(page);
-    await page.touchscreen.tap(atX, atY);
-    await page.clock.runFor(150);
-    await page.touchscreen.tap(atX, atY);
-    const sheet = page.getByRole('dialog', {name: title, exact: true});
-    await animationsSettled(sheet);
-    expect((await boxOf(sheet)).y).toBeGreaterThan(atY);
-    await page.clock.runFor(1_000);
-    await page.touchscreen.tap(atX, atY);
-    await page.clock.resume();
-    await expect(sheet).toBeHidden();
+  const row = settingsDialog(page).root.getByRole('button', {
+    name: /^Month start /,
   });
-
-test('a successful name save returns keyboard focus to Change name', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  const profile = profileSettings(page);
-  await page.goto('/settings/profile');
-  await profile.rename('Another Example');
-  await expect(profile.nameForm).toBeHidden();
-  await expect(profile.changeName).toBeFocused();
-  await expect(profile.name).toContainText('Another Example');
+  await row.click({trial: true});
+  const {x, y, width, height} = await boxOf(row);
+  const [atX, atY] = [x + width / 2, y + height / 2];
+  await pauseInstalledClock(page);
+  await page.touchscreen.tap(atX, atY);
+  await page.clock.runFor(150);
+  await page.touchscreen.tap(atX, atY);
+  const sheet = page.getByRole('dialog', {name: 'Month start', exact: true});
+  await animationsSettled(sheet);
+  expect((await boxOf(sheet)).y).toBeGreaterThan(atY);
+  await page.clock.runFor(1_000);
+  await page.touchscreen.tap(atX, atY);
+  await page.clock.resume();
+  await expect(sheet).toBeHidden();
 });
 
 for (const theme of ['light', 'dark'] as const) {

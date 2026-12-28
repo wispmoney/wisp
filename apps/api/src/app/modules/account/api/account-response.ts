@@ -5,7 +5,7 @@ import {Account} from '../account.entity';
 export function toAccountResponse(account: Account): AccountResponse {
 	return {
 		id: account.id,
-		name: account.name,
+		name: '',
 		email: account.email,
 		isEmailVerified: account.isEmailVerified,
 		// TypeORM: a freshly saved sign-up entity omits the column.

@@ -34,24 +34,23 @@ function Identity({current}: {current: SettingsSectionKey | undefined}) {
   const link = useSectionLink(current)(PROFILE_SECTION);
   const wide = useIsWide();
   if (!currentAccount) return null;
-  const {name, email} = currentAccount;
-  const under = wide ? <span aria-hidden>Profile</span> : email;
+  const {email} = currentAccount;
   return (
     <RowLink
       look='place'
       {...link}
       leading={
         <span aria-hidden className={PROFILE_INITIAL}>
-          {initialOf(name) ?? <PROFILE_SECTION.icon />}
+          {initialOf(email)}
         </span>
       }
       title={
         <>
-          {name || email}
+          {email}
           <span className='sr-only'> Profile</span>
         </>
       }
-      detail={wide || name ? under : undefined}
+      detail={wide ? <span aria-hidden>Profile</span> : undefined}
     />
   );
 }
