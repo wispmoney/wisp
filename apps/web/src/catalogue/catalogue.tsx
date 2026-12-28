@@ -1368,8 +1368,7 @@ export function Catalogue() {
                   label='Settings'
                   icon={<Settings aria-hidden />}
                   mark={<PlaceMark />}
-                  to='.'
-                  hash='navigation'
+                  to='/settings'
                   data-sample={state ? `settings-${state}` : 'settings'}
                   data-force={state}
                   aria-current={state === 'current' ? 'page' : undefined}
