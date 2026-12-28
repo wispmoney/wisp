@@ -1,4 +1,7 @@
+import {OTHER_BANK_ID} from '@wisp/contracts';
+
 import {addDataReminderEmail} from '../src/app/modules/add-data-reminder/add-data-reminder-email';
+import {computerLinkEmail} from '../src/app/modules/computer-link/computer-link-email';
 
 type EmailSample = {typical: object; long: object};
 
@@ -96,6 +99,7 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 		long: {oldEmail: LONG_EMAIL, newEmail: `new.${LONG_EMAIL}`, ...longMoment},
 	},
 	'add-data-reminder': {typical: addDataReminderEmail('rabobank', APP), long: addDataReminderEmail(null, APP)},
+	'computer-link': {typical: computerLinkEmail('rabobank', APP), long: computerLinkEmail(OTHER_BANK_ID, APP)},
 	'import-reminder': {
 		typical: importReminder('Example Savings', 18),
 		long: importReminder(

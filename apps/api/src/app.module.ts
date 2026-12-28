@@ -17,6 +17,7 @@ import {AddDataReminderModule} from '@modules/add-data-reminder/add-data-reminde
 import {AuthModule} from '@modules/auth/auth.module';
 import {McpExceptionFilter} from '@modules/banking/api/mcp-exception.filter';
 import {BankingModule} from '@modules/banking/banking.module';
+import {ComputerLinkModule} from '@modules/computer-link/computer-link.module';
 import {DataExportModule} from '@modules/data-export/data-export.module';
 import {FileImportModule} from '@modules/file-import/file-import.module';
 import {ImportRemindersModule} from '@modules/import-reminders/import-reminders.module';
@@ -43,6 +44,7 @@ import {WebVitalsModule} from '@modules/web-vitals/web-vitals.module';
 		FileImportModule,
 		ImportRemindersModule,
 		AddDataReminderModule,
+		ComputerLinkModule,
 		DataExportModule,
 		NotificationsModule,
 		OperatorModule,
