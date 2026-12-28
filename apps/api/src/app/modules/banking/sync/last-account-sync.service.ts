@@ -13,7 +13,7 @@ import {BankAccountBalance} from './bank-account-balance.entity';
 import {BankSyncRun} from './bank-sync-run.entity';
 import {type RemovedBankPeriod, periodsWithPayments} from './removed-bank-periods';
 
-type PeriodBalance = {amount: string; day: string; booked: boolean};
+type PeriodBalance = {amount: string; day: string; type: string; booked: boolean};
 
 export type SyncedPeriod = {from: string; through: string; balances: PeriodBalance[]};
 
@@ -92,7 +92,8 @@ export class LastAccountSyncService {
 		shownOn: string | undefined,
 	): Promise<{isInOwnCurrency: boolean; booked: string | null}> {
 		const balances = await this.findNewestBalances(manager, ownerId, account.id);
-		const own = shownOn ? periodBalances({through: shownOn, balances}, account) : [];
+		const observedOn = balances.map(({observedAt}) => dateInAppTimeZone(observedAt)).at(0);
+		const own = observedOn ? periodBalances({through: observedOn, balances}, account) : [];
 		return {
 			isInOwnCurrency: selectPreferredBalance(balances)?.currency === account.currency,
 			booked: own.find(({booked, day}) => booked && day === shownOn)?.amount ?? null,
@@ -191,7 +192,12 @@ function periodBalances(
 	const available = shown && !countsOnlyBookedPayments(shown) ? shown : undefined;
 	return [booked, available].flatMap((balance) =>
 		balance
-			? [{amount: balance.amount, day: balanceDay(balance, through), booked: countsOnlyBookedPayments(balance)}]
+			? {
+					amount: balance.amount,
+					day: balanceDay(balance, through),
+					type: balance.balanceType,
+					booked: countsOnlyBookedPayments(balance),
+				}
 			: [],
 	);
 }

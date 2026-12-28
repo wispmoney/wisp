@@ -1,14 +1,12 @@
 import {calendarDate} from '@wisp/contracts';
 
-import type {HeldPending} from '../transactions/imported-row-records';
-
-export type StoredBalance = {amount: string; holds: HeldPending; kind: 'booked' | 'available'};
+export type OwnBalance = {opening: string; closing: string; kind: 'booked' | 'available'};
 
 export type RemovedBankPeriod = {
 	from: string | null;
 	through: string;
-	shown: StoredBalance | null;
-	settled: StoredBalance | null;
+	shown: string | null;
+	own: OwnBalance | null;
 	removedAt: string;
 	holdsCurrent: boolean;
 };
@@ -21,10 +19,10 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 export function readRemovedBankPeriods(stored: unknown): RemovedBankPeriod[] {
 	if (!Array.isArray(stored)) return [];
-	return stored.map(asRecord).flatMap(({from, through, shown, settled, removedAt, holdsCurrent}) => {
+	return stored.map(asRecord).flatMap(({from, through, shown, own, removedAt, holdsCurrent}) => {
 		if (!isDay(through) || !isInstant(removedAt)) return [];
 		if (from !== null && (!isDay(from) || from > through)) return [];
-		const balances = {shown: readBalance(shown), settled: readBalance(settled)};
+		const balances = {shown: isAmount(shown) ? shown : null, own: readOwn(own)};
 		return {from, through, ...balances, removedAt, holdsCurrent: holdsCurrent === true};
 	});
 }
@@ -53,19 +51,15 @@ export function withoutPeriods(
 	return left;
 }
 
-function periodKey({from, through, shown, settled, removedAt}: RemovedBankPeriod): string {
-	return JSON.stringify([from, through, shown, settled, removedAt]);
+function periodKey({from, through, shown, own, removedAt}: RemovedBankPeriod): string {
+	return JSON.stringify([from, through, shown, own, removedAt]);
 }
 
-function readBalance(stored: unknown): StoredBalance | null {
-	const {amount, holds, kind} = asRecord(stored);
-	return isAmount(amount) && isHeldPending(holds) && (kind === 'booked' || kind === 'available')
-		? {amount, holds, kind}
+function readOwn(stored: unknown): OwnBalance | null {
+	const {opening, closing, kind} = asRecord(stored);
+	return isAmount(opening) && isAmount(closing) && (kind === 'booked' || kind === 'available')
+		? {opening, closing, kind}
 		: null;
-}
-
-function isHeldPending(value: unknown): value is HeldPending {
-	return value === 'all' || (Array.isArray(value) && value.every((id) => typeof id === 'string'));
 }
 
 function isAmount(value: unknown): value is string {

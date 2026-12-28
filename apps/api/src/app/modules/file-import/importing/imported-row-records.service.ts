@@ -199,7 +199,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		} = await rawQuery<StatementClosingBalance>(
 			manager,
 			`SELECT closing->>'date' AS "date", closing->>'amount' AS "amount",
-				${instantSql('bank_import."createdAt"')} AS "importedAt"
+				${instantSql('bank_import."createdAt"')} AS "importedAt", closing->>'opening' IS NOT NULL AS "isComplete"
 			FROM "bank_imports" bank_import
 			CROSS JOIN LATERAL jsonb_array_elements(bank_import."closingBalances") WITH ORDINALITY stored(closing, position)
 			WHERE bank_import."accountId" = $2 AND ${ownedBankAccountSql('$2', '$1::uuid')}

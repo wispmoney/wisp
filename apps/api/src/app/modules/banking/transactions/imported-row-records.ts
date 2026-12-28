@@ -22,7 +22,7 @@ export type AccountRecordsCopy = {
 // apps/api/docs/totals-and-reports.md, "Balances over time": a payment the bank left pending is booked on the day a file lists it.
 export type PendingPaymentInFile = {transactionId: BankTransaction['id']; bookedOn: string};
 
-export type StatementClosingBalance = {date: string; amount: string; importedAt: string};
+export type StatementClosingBalance = {date: string; amount: string; importedAt: string; isComplete: boolean};
 
 export type AccountImportCoverage = {
 	bankAccountId: BankAccount['id'];
@@ -32,7 +32,7 @@ export type AccountImportCoverage = {
 	olderFrom: string | null;
 };
 
-export type BalanceUse = 'restarts' | 'confirms' | 'decides alone';
+export type BalanceUse = 'restarts' | 'confirms';
 
 // apps/api/docs/totals-and-reports.md, "Balances over time": the pending payments a balance holds are all of them, none, or those a statement's proof takes.
 export type HeldPending = 'all' | readonly string[];

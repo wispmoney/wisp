@@ -1,4 +1,4 @@
-import {addDays} from '@core/time/days';
+import {addDays, daysApart} from '@core/time/days';
 import {
 	type FileAnchor,
 	type StatedAnchor,
@@ -7,14 +7,10 @@ import {
 	newestFileAnchor,
 	toUnits,
 } from '@modules/banking/connections/file-account-balance';
+import type {AccountHistory, Balance} from '@modules/banking/reports/balance-sources';
 import {linkedDays} from '@modules/banking/reports/balances-across-gaps';
-import {paymentsOf} from '@modules/banking/reports/payments-between';
-import {
-	type AccountHistory,
-	balanceOn,
-	periodsOnceRemoved,
-	withoutPending,
-} from '@modules/banking/reports/removed-bank-balances';
+import {type Payments, paymentsOf} from '@modules/banking/reports/payments-between';
+import {accountStretches, ownBalance, periodsOnceRemoved} from '@modules/banking/reports/removed-bank-balances';
 import {settledPeriods} from '@modules/banking/sync/removed-bank-periods';
 import {
 	type MatchOutcome,
@@ -22,12 +18,11 @@ import {
 	storedMatchCandidate,
 	storedMatchRow,
 } from '@modules/banking/transactions/bank-transaction-matcher';
+import type {CoveredPeriod} from '@modules/banking/transactions/imported-row-records';
 
 import type {Told} from './balance-ledger';
 
 export type Payment = {day: string; amount: number; isPending?: boolean; bookedOn?: string; isGone?: boolean};
-
-type Value = {amount: number; holds: 'all' | readonly Payment[]};
 
 type Balances = {booked?: number; available?: number};
 
@@ -37,17 +32,23 @@ export type Link = Balances & {
 	payments?: Payment[];
 	failed?: boolean;
 	dated?: string;
-	before?: {from: string; through: string; booked: number};
-	balanceOnly?: Balances & {day: string};
+	before?: {from: string; through: string; booked: number; available?: number};
+	balanceOnly?: Balances & {day: string; dated?: string};
 	runningOn?: string;
 	replaced?: Payment[];
 };
 
 const units = (amount: number) => toUnits(String(amount));
 const instant = (step: number) => new Date(Date.UTC(2021, 0, 1 + step)).toISOString();
-const shownOf = ({booked, available}: Balances): Value => ({amount: (available ?? booked)!, holds: 'all'});
-const ownOf = ({booked, available}: Balances): Value =>
-	booked === undefined ? {amount: available!, holds: 'all'} : {amount: booked, holds: []};
+const shownOf = ({booked, available}: Balances) => (available ?? booked)!;
+
+function coveredBefore({from, through, booked, available}: NonNullable<Link['before']>): CoveredPeriod[] {
+	const days = {...linkedDays(from), through};
+	const booking = {day: through, amount: String(booked), use: 'restarts' as const, holds: []};
+	const shown = {day: through, amount: String(available), use: 'confirms' as const, holds: 'all' as const};
+	return [{...days, stated: booking}, ...(available === undefined ? [] : [{...days, stated: shown}])];
+}
+
 const matchFields = ({day, amount}: Payment) => ({
 	amount: String(amount),
 	currency: 'EUR',
@@ -57,9 +58,9 @@ const matchFields = ({day, amount}: Payment) => ({
 });
 
 export class BalanceStory {
-	private history: AccountHistory = {current: null, linked: [], removed: [], statements: []};
+	private history: AccountHistory = {current: null, linked: [], linkedPeriods: [], removed: [], statements: []};
 	private payments: Payment[] = [];
-	private readonly storedAt = new Map<Payment, string>();
+	private readonly fromFiles = new Set<Payment>();
 	private step = 0;
 	private bank: Link | null = null;
 	private stated: (StatedAnchor & {removedAt?: string}) | null = null;
@@ -80,52 +81,44 @@ export class BalanceStory {
 		} = bank;
 		this.step++;
 		this.bank = bank;
-		for (const payment of replaced) payment.isGone = true;
+		for (const {day, amount} of replaced) {
+			const alike = this.payments.filter((each) => !each.isGone && each.amount === amount);
+			const [nearest] = alike.sort((one, other) => daysApart(one.day, day) - daysApart(other.day, day));
+			nearest.isGone = true;
+		}
 		this.store(this.notStored(payments));
 		const shown = shownOf(balanceOnly ?? bank);
-		if (runningOn) this.row = {date: runningOn, amount: String(shownOf(bank).amount)};
-		const earlier = before && {
-			...linkedDays(before.from),
-			through: before.through,
-			stated: {day: before.through, amount: String(before.booked), use: 'restarts' as const, holds: []},
-		};
+		if (runningOn) this.row = {date: runningOn, amount: String(shownOf(bank))};
+		const isFirst = this.history.removed.length === 0;
+		const earlier = before ? coveredBefore(before) : [];
 		this.history = {
 			...this.history,
 			removed: settledPeriods(this.history.removed),
-			current: {day: balanceOnly?.day ?? dated, units: units(shown.amount), source: 'bank'},
-			linked: [...(earlier ? [earlier] : []), ...(failed ? [] : [linkedDays(from)])],
+			current: {day: balanceOnly?.dated ?? balanceOnly?.day ?? dated, units: units(shown), source: 'bank'},
+			linkedPeriods: isFirst ? [] : this.ownPeriods(bank),
+			linked: [...(isFirst ? earlier : []), ...(failed ? [] : [linkedDays(from)])],
 		};
 		return this;
 	}
 
 	remove(): this {
-		const {from, through, booked, available, failed, before, balanceOnly} = this.bank!;
-		const lastBalances = balanceOnly ?? {booked, available};
+		const {booked, available, balanceOnly} = this.bank!;
+		const last = balanceOnly ?? {booked, available};
 		this.step++;
+		const periods = this.ownPeriods(this.bank!);
 		this.bank = null;
-		const settledBy = (balances: Balances) => {
-			const {amount, holds} = ownOf(balances);
-			const isAvailable = holds === 'all';
-			return {
-				amount: String(amount),
-				holds: isAvailable ? holds : [],
-				kind: isAvailable ? ('available' as const) : ('booked' as const),
-			};
-		};
-		const stored = this.storedPayments();
-		const ownPeriod = (days: {from: string; through: string}, balances: Balances) => ({
-			...days,
-			settled: withoutPending(settledBy(balances), days, stored),
-		});
-		const periods = [
-			...(before ? [ownPeriod({from: before.from, through: before.through}, before)] : []),
-			...(failed ? [] : [ownPeriod({from, through}, {booked, available})]),
-		];
-		const ofCurrentDay = settledBy(lastBalances);
-		const removed = periodsOnceRemoved(this.history, {periods, ofCurrentDay}, instant(this.step), stored);
+		const isOfShownDay = last.booked !== undefined && !balanceOnly?.dated;
+		const ofDay = isOfShownDay ? formatUnits(units(last.booked!)) : null;
+		const ofCurrentDay = ofDay === null ? null : {opening: ofDay, closing: ofDay, kind: 'booked' as const};
+		const removed = periodsOnceRemoved(
+			this.history,
+			{periods, ofCurrentDay},
+			instant(this.step),
+			this.storedPayments(),
+		);
 		const {day, units: left} = this.history.current!;
 		this.stated = {date: day, amount: formatUnits(left), removedAt: instant(this.step)};
-		this.history = {...this.history, linked: [], removed};
+		this.history = {...this.history, linked: [], linkedPeriods: [], removed};
 		return this.recompute();
 	}
 
@@ -139,12 +132,12 @@ export class BalanceStory {
 	statement(from: string, through: string, opening: number, rows: Payment[] = [], stated?: number): this {
 		this.step++;
 		const {added: addedRows, pending} = this.importedRows(rows);
-		this.store(addedRows);
+		this.store(addedRows, 'file');
 		const early = pending.filter(({day}) => day < from).reduce((sum, {amount}) => sum + amount, 0);
 		const closing = stated ?? opening + early + paidBetween(this.payments, addDays(from, -1), through, pending);
 		const importedAt = instant(this.step);
-		if (!this.bank && through >= (this.statementAnchor?.date ?? ''))
-			this.statementAnchor = {date: through, amount: String(closing), importedAt};
+		if (through >= (this.statementAnchor?.date ?? ''))
+			this.statementAnchor = {date: through, amount: String(closing), importedAt, isComplete: true};
 		const firstPayment = stated === undefined ? from : (rows.map(({day}) => day).sort()[0] ?? null);
 		const balance = {day: through, amount: String(closing), holds: 'as proven' as const};
 		const added = {from, through, firstPayment, opening: String(opening), importedAt, stated: balance};
@@ -156,13 +149,16 @@ export class BalanceStory {
 		if ('link' in told) return this.link(told.link);
 		if ('remove' in told) return this.remove();
 		if ('typed' in told) return this.type(told.typed.day, told.typed.amount);
+		if ('csv' in told) return this.csv(told.csv.rows, told.csv.balance);
 		const {from, through, opening, closing, rows} = told.statement;
 		return this.statement(from, through, opening, rows, closing);
 	}
 
-	csvWithoutBalances(rows: Payment[]): this {
+	csv(rows: Payment[], balance?: Payment): this {
 		this.step++;
-		this.store(this.importedRows(rows).added);
+		this.store(this.importedRows(rows).added, 'file');
+		if (balance && balance.day >= (this.row?.date ?? ''))
+			this.row = {date: balance.day, amount: String(balance.amount), importedAt: instant(this.step)};
 		return this.recompute();
 	}
 
@@ -180,9 +176,9 @@ export class BalanceStory {
 
 	shown(day: string): number | null {
 		const {current} = this.history;
-		const found = balanceOn(this.history, day, this.storedPayments());
+		const found = balancesOf(this.history, this.storedPayments())(day);
 		if (!found) return null;
-		const paidSince = units(paidBetween(this.payments, current!.day, day, 'all'));
+		const paidSince = this.bank ? 0n : units(paidBetween(this.payments, current!.day, day, 'all'));
 		return Number(formatUnits(found.units + paidSince));
 	}
 
@@ -196,9 +192,28 @@ export class BalanceStory {
 		return this;
 	}
 
-	private store(payments: readonly Payment[]) {
-		this.payments = [...this.payments, ...payments];
-		for (const payment of payments) this.storedAt.set(payment, instant(this.step));
+	private store(payments: readonly Payment[], source?: 'file') {
+		const stored = payments.map((payment) => ({...payment}));
+		this.payments = [...this.payments, ...stored];
+		if (source) for (const payment of stored) this.fromFiles.add(payment);
+	}
+
+	private ownPeriods({from, through, booked, available, failed, before}: Link) {
+		return [
+			...(before ? [this.ownPeriod(before, before)] : []),
+			...(failed ? [] : [this.ownPeriod({from, through}, {booked, available})]),
+		];
+	}
+
+	private ownPeriod({from, through}: {from: string; through: string}, {booked, available}: Balances) {
+		const kind = booked === undefined ? 'available' : 'booked';
+		const sent = {day: through, units: units((booked ?? available)!)};
+		return {
+			from,
+			through,
+			available: available === undefined ? null : {day: through, units: units(available)},
+			own: ownBalance({from, through}, sent, kind, this.storedPayments()),
+		};
 	}
 
 	private notStored(payments: readonly Payment[]): Payment[] {
@@ -254,20 +269,34 @@ export class BalanceStory {
 			this.payments.flatMap((payment, index) => {
 				const {day, amount, isPending, isGone, bookedOn = null} = payment;
 				const pending = isPending ? {id: String(index), bookedOn} : null;
-				return isGone ? [] : {day, units: units(amount), pending, storedAt: this.storedAt.get(payment)!};
+				return isGone ? [] : {day, units: units(amount), pending, isFromFile: this.fromFiles.has(payment)};
 			}),
 		);
 	}
 }
 
-export function paidBetween(
+function paidBetween(
 	payments: readonly Payment[],
 	after: string,
 	through: string,
-	holds: Value['holds'] = [],
+	holds: 'all' | readonly Payment[] = [],
 ): number {
 	return payments
 		.filter((payment) => !payment.isPending || holds === 'all' || holds.includes(payment))
 		.filter(({day, isGone}) => !isGone && day > after && day <= through)
 		.reduce((sum, {amount}) => sum + amount, 0);
+}
+
+export function balancesOf(history: AccountHistory, payments: Payments): (day: string) => Balance | null {
+	const stretches = accountStretches(history, payments).sort((one, other) =>
+		one.through.localeCompare(other.through),
+	);
+	const {current} = history;
+	const newest = current && {through: current.day, units: current.units, holds: 'all' as const};
+	return (day) => {
+		const counted = stretches.find(({through}) => through >= day) ?? newest;
+		if (!counted || counted.units === null) return null;
+		const {holds} = counted;
+		return {units: counted.units - payments.between(day, counted.through, holds), holds};
+	};
 }

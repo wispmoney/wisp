@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import type TestAgent from 'supertest/lib/agent';
-import {IsNull, MoreThan, Not} from 'typeorm';
+import {MoreThan} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {addDays} from '@core/time/days';
@@ -130,11 +130,6 @@ export async function linkBankTo({id: ownerId, agent}: {id: string; agent: TestA
 				});
 			await writer.recordBalances(write, {bankAccount, runId: run.id, balances, observedAt});
 		});
-		const isAfterRemoval = await bankingRepositories().accountRows.existsBy({
-			bankConnection: {accountId: ownerId},
-			removedBankPeriods: Not(IsNull()),
-		});
-		if (isAfterRemoval) return;
 		await bankingRepositories().transactionRows.update(
 			{bankAccountId, createdAt: MoreThan(observedAt)},
 			{createdAt: observedAt},

@@ -590,7 +590,8 @@ for (const {width, period} of [
     );
     try {
       await page.goto(`/trends/categories/GROCERIES?${period}`);
-      await expect(categorySpent(page).region).toContainText('Spent');
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await expect(categorySpent(page).region).toBeVisible();
       await expect(categorySpent(page).amount).toHaveCount(0);
       const loading = await places();
       release();

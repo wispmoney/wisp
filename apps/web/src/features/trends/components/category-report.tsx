@@ -38,6 +38,7 @@ import {
 } from '../api/report-reads';
 import {useUncountedInCategory} from '../api/use-category-transactions';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
+import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {CategorySearch} from '../types/trends-search';
 import {categoryFigures} from '../utils/category-figures';
 import {categoryPeriod, datesShown, periodChoices} from '../utils/category-periods';
@@ -94,9 +95,11 @@ export function CategoryReport({
     pace,
     shown: counted,
     hasNotes,
-    reachable,
     isRoomKnown,
-    names,
+    areAnswersIn,
+    reachable: reachableNow,
+    hasRoom,
+    accountNames,
   } = useSpendingNotes({
     today,
     scope: choice,
@@ -149,8 +152,18 @@ export function CategoryReport({
     return noData({...pace, through: months.scope.through}, period, {isAwaited});
   };
   const missing = missingIn();
-  const [waitsForNotes] = useState(!isRoomKnown);
-  const isTogether = waitsForNotes && isVisitInTime && !(months ?? failed);
+  const {isTogether, names, reachable} = useWaitsForNotes({
+    round,
+    isRoomKnown,
+    hasRoom,
+    hasTotal: reading.pace !== undefined && history.data !== undefined,
+    hasFigures: months !== undefined,
+    hasFailed: failed !== undefined,
+    areAnswersIn,
+    total: pace,
+    accountNames,
+    basis: {reachable: reachableNow},
+  });
 
   const closeMerchant = () => {
     if (!shown.merchantOpened) return onChange({merchant: undefined}, {replace: true});
@@ -206,8 +219,9 @@ export function CategoryReport({
   );
 
   const lists = () => {
-    if (!drill && wide) return <LoadingCategoryTransactions from={period.start} today={today} />;
-    if (!drill || (!wide && !areMerchantsSettled))
+    const isReady = drill && !isTogether;
+    if (!isReady && wide) return <LoadingCategoryTransactions from={period.start} today={today} />;
+    if (!isReady || (!wide && !areMerchantsSettled))
       return (
         <LoadingTogether
           label='Loading merchants and transactions'
