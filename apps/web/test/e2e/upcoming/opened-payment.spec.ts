@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {
+  BankTransactionsResponse,
   TestBankDataRequest,
   TestBankDataResponse,
   TestBankTransactionInput,
@@ -44,6 +45,18 @@ const listed = (page: Page) =>
   detail(page)
     .getByRole('list', {name: `Payments to ${MERCHANT}`})
     .getByRole('listitem');
+
+const isPaymentList = ({searchParams}: URL) =>
+  searchParams.has('filter[recurringSeriesKey]') &&
+  ![...searchParams.keys()].some((key) => key.startsWith('filter[date]'));
+
+const listOf = (page: Page, count: number) =>
+  page.waitForResponse(
+    async (response) =>
+      isPaymentList(new URL(response.url())) &&
+      response.request().method() === 'GET' &&
+      ((await response.json()) as BankTransactionsResponse).total === count,
+  );
 
 async function openRecurring(page: Page, bankData: BankData, transactions = paid()) {
   const {bankAccounts} = await bankData(fetchedThrough(TODAY, transactions));
@@ -97,8 +110,12 @@ for (const {width, layer} of [
     await details.undo.click();
     await expect(details.category).toContainText('Entertainment');
     await saveNote(page, 'Family plan');
+    const listedWithout = listOf(page, PAID.length - 1);
     await setInTotals(page, 'Left out');
+    await listedWithout;
+    const listedAgain = listOf(page, PAID.length);
     await setInTotals(page, 'Spending');
+    await listedAgain;
     await expect(layers).toHaveCount(1);
     await expect(layers).toHaveAttribute('data-first', '');
 
