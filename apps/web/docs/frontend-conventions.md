@@ -57,6 +57,11 @@ Code imports only from its own folder and from lower layers.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) also need a lasting way back on the affected row (for a hidden account, its page).
 - A page of steps uses one `StepFrame` with a `StepPage` per step (`src/components/core/step-page.tsx`). Logged-out pages use `AccessPage`.
 
+## Hidden amounts
+
+- `src/utils/money.ts` and `src/utils/format-currency.ts` write every amount and decide whether it is hidden, so a screen never asks. It asks `areAmountsHidden` (`src/utils/hidden-amounts.ts`) only when its sentence must change. Lint refuses an amount written elsewhere. A count uses `src/utils/count.ts`.
+- `src/utils/redraw-pages.ts` draws every page again in place when the choice changes, here or in another tab. An amount kept in `useMemo` or state goes stale: work it out while drawing.
+
 ## Merchant logos
 
 - `DESIGN.md`, "Marks", says which mark a row gets. `src/features/banking/components/merchant-mark.tsx` draws them; a recurring payment's is `SeriesMark`.

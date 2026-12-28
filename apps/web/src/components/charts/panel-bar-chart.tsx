@@ -13,8 +13,10 @@ import {
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
+import {formatCompactCount} from '@/utils/count';
+import {formatAxisMoney} from '@/utils/money';
 
-import {axisFormatter, axisTicks} from './chart-axis';
+import {axisTicks} from './chart-axis';
 import {Scrub} from './chart-scrub';
 import {PANEL_CHART_HEIGHTS, type PanelChartSize} from './panel-chart-heights';
 import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
@@ -151,8 +153,9 @@ export function PanelBarChart({
       Math.round((usual ?? 0) * 100),
     ),
   );
-  const axis = axisFormatter(currency);
-  const {width: labelWidth, measurer} = useLabelWidth(ticks.map((value) => axis.format(value)));
+  const axisLabel = (value: number) =>
+    currency === null ? formatCompactCount(value) : formatAxisMoney(value, currency);
+  const {width: labelWidth, measurer} = useLabelWidth(ticks.map(axisLabel));
   const yWidth = labelWidth + Y_GAP + 1;
   const {ref: chart, width: chartWidth} = useWidth();
   const {width: xWidth, measurer: xMeasurer} = useLabelWidth([xTicks.map(xLabel).join('')], X_TICK);
@@ -205,7 +208,7 @@ export function PanelBarChart({
             ticks={ticks}
             interval={0}
             tick={{className: cn(Y_TICK, 'fill-muted-foreground')}}
-            tickFormatter={(value: number) => axis.format(value)}
+            tickFormatter={axisLabel}
           />
           <ChartTooltip
             cursor={{fill: 'var(--color-foreground)', fillOpacity: 0.05, stroke: 'none'}}

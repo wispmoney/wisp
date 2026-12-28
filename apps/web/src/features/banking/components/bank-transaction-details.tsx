@@ -13,6 +13,7 @@ import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
+import {formatMoneyWithCode} from '@/utils/money';
 import {toastRequest} from '@/utils/toast-request';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
@@ -150,7 +151,10 @@ export function BankTransactionDetails({
                   label='Balance after transaction'
                   value={
                     transaction.balanceAfterAmount && transaction.balanceAfterCurrency
-                      ? `${Number(transaction.balanceAfterAmount).toFixed(2)} ${transaction.balanceAfterCurrency}`
+                      ? formatMoneyWithCode(
+                          transaction.balanceAfterAmount,
+                          transaction.balanceAfterCurrency,
+                        )
                       : null
                   }
                 />
@@ -158,7 +162,10 @@ export function BankTransactionDetails({
                   label='Original amount'
                   value={
                     transaction.instructedAmount && transaction.instructedCurrency
-                      ? `${Number(transaction.instructedAmount).toFixed(2)} ${transaction.instructedCurrency}`
+                      ? formatMoneyWithCode(
+                          transaction.instructedAmount,
+                          transaction.instructedCurrency,
+                        )
                       : null
                   }
                 />

@@ -8,6 +8,7 @@ import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {StepHint} from '@/components/core/step-page';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
 
 import {
   type DuplicateAnswer,
@@ -18,7 +19,6 @@ import {
   matchDate,
   matchName,
 } from '../utils/duplicate-answers';
-import {formatCount} from '../utils/import-format';
 import {ImportFrame} from './import-frame';
 
 function matchesTitle({candidates, importedTransactionId}: BankImportDoubtfulRow) {

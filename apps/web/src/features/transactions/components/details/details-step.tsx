@@ -36,6 +36,7 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {signedAmount} from '@/utils/format-currency';
+import {formatMoneyWithCode} from '@/utils/money';
 
 import {
   type DetailsMessage,
@@ -379,7 +380,7 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
   const {accountNameOf} = useActiveBankAccounts();
   const exchangeRate = formatBankTransactionExchangeRate(transaction);
   const money = (amount: string | null, currency: string | null) =>
-    amount && currency ? `${Number(amount).toFixed(2)} ${currency}` : null;
+    amount && currency ? formatMoneyWithCode(amount, currency) : null;
   const withScheme = (value: string | null, scheme: string | null) =>
     value && (scheme ? `${value} · ${scheme}` : value);
   const facts: [string, string | null][] = [

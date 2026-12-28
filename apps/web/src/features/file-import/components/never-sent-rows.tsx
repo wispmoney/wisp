@@ -21,6 +21,7 @@ import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {HttpError, SessionChangedError, errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
 import {formatCurrency} from '@/utils/format-currency';
 import {saveFailureTexts} from '@/utils/save-failure';
 
@@ -29,7 +30,7 @@ import {
   useBankImportNeverSentRows,
   useFindAddedNeverSentRows,
 } from '../api/use-bank-import-never-sent-rows';
-import {formatCount, plural} from '../utils/import-format';
+import {plural} from '../utils/import-format';
 import {
   NEVER_SENT_COPY,
   type NeverSentGroup,

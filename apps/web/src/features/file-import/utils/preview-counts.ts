@@ -1,6 +1,8 @@
 import type {BankImportPreviewCounts} from '@wisp/contracts';
 
-import {formatCount, plural, possibleDuplicates} from './import-format';
+import {formatCount} from '@/utils/count';
+
+import {plural, possibleDuplicates} from './import-format';
 
 const LABELS = [
   ['rowsAdded', 'New'],

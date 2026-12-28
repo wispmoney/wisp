@@ -11,8 +11,9 @@ import {Row} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
 import {bringIntoView} from '@/utils/bring-into-view';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
 
-import {formatCount, plural} from '../utils/import-format';
+import {plural} from '../utils/import-format';
 import {ImportFrame} from './import-frame';
 import type {RowsView} from './use-file-import';
 

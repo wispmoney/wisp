@@ -5,10 +5,10 @@ import {PreviewRow} from '@/components/core/preview-row';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {formatCount} from '@/utils/count';
 import {signedAmount} from '@/utils/format-currency';
 import {formatMoney} from '@/utils/money';
 
-import {formatCount} from '../utils/import-format';
 import {previewRowTitle, previewWords} from '../utils/layout-mapping';
 
 type Preview = {preview: BankImportLayoutPreview; currency: string | null};

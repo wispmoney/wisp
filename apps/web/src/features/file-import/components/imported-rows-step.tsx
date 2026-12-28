@@ -11,9 +11,10 @@ import {describeFailure} from '@/components/shared/load-failure';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {formatCount} from '@/utils/count';
 
 import {useImportedTransactions} from '../api/use-imported-transactions';
-import {IMPORTED_ROWS_TITLE, formatCount, plural} from '../utils/import-format';
+import {IMPORTED_ROWS_TITLE, plural} from '../utils/import-format';
 import {PaymentPreview} from './preview-rows';
 import {RowsPage} from './rows-page';
 import type {RowsView} from './use-file-import';

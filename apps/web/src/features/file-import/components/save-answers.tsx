@@ -15,6 +15,7 @@ import {useGrownList} from '@/hooks/use-grown-list';
 import {useMounted} from '@/hooks/use-mounted';
 import {HttpError, NetworkError, SessionChangedError, errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
 
 import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
 import {
@@ -26,7 +27,7 @@ import {
   fileRowDate,
   fileRowName,
 } from '../utils/duplicate-answers';
-import {formatCount, plural} from '../utils/import-format';
+import {plural} from '../utils/import-format';
 import {ImportFrame} from './import-frame';
 
 const hasNoSuchMatch = (error: unknown) => errorCode(error, ['not_a_candidate']) !== undefined;

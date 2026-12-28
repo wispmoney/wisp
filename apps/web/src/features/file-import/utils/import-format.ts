@@ -8,13 +8,8 @@ import {
   parseISO,
 } from 'date-fns';
 
+import {formatCount} from '@/utils/count';
 import {formatCurrency} from '@/utils/format-currency';
-
-const countFormat = new Intl.NumberFormat();
-
-export function formatCount(value: number) {
-  return countFormat.format(value);
-}
 
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${formatCount(count)} ${count === 1 ? one : many}`;

@@ -11,6 +11,7 @@ import apiErrorText from './eslint-rules/api-error-text.js';
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
 import layers from './eslint-rules/layers.js';
+import money from './eslint-rules/money.js';
 import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
 import queries from './eslint-rules/queries.js';
 
@@ -76,6 +77,15 @@ const SOURCE_SYNTAX = [
     message:
       'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
   },
+];
+const MONEY_WRITTEN_ELSEWHERE = [
+  // The formatters themselves.
+  'src/utils/money.ts',
+  'src/utils/format-currency.ts',
+  // Sample data in the shape the API sends.
+  'src/catalogue/**',
+  // A page's layout shift, which has two decimals.
+  'src/features/operator/components/operator-panels.tsx',
 ];
 const TEST_CALL = /^(test|it|describe)$/;
 const NO_STILL_TEST_NAME = {
@@ -259,6 +269,12 @@ export default [
       'layers/imports': ['error', {partImports: PART_IMPORTS}],
       'queries/shared-options': 'error',
     },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: MONEY_WRITTEN_ELSEWHERE,
+    plugins: {money},
+    rules: {'money/formatters': 'error'},
   },
   {
     files: ['src/**/*.{ts,tsx}'],

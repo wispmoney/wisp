@@ -15,7 +15,7 @@ import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import type {ConnectingBank} from '@/utils/connecting-bank';
-import {getCurrencyFormatter} from '@/utils/format-currency';
+import {formatCurrency} from '@/utils/format-currency';
 
 import {CONNECTED_INTRO} from '../utils/returned-words';
 import {BankMarkOf, Joined, type StartProps} from './connect-steps';
@@ -253,6 +253,6 @@ function accountRows({bankAccounts}: BankConnection) {
     balance:
       account.currentBalanceAmount === null
         ? null
-        : getCurrencyFormatter(account.currency).format(Number(account.currentBalanceAmount)),
+        : formatCurrency(Number(account.currentBalanceAmount), account.currency),
   }));
 }

@@ -5,9 +5,10 @@ import {CountStrip} from '@/components/core/count-strip';
 import {FailingLine} from '@/components/core/gives-way';
 import {StepHint} from '@/components/core/step-page';
 import {bringIntoView} from '@/utils/bring-into-view';
+import {formatCount} from '@/utils/count';
 
 import {namesIn} from '../utils/found-accounts';
-import {fileRowsTitle, formatCount, formatDateRange, plural} from '../utils/import-format';
+import {fileRowsTitle, formatDateRange, plural} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {countsIn, hasNothingNew, totalIn} from '../utils/preview-counts';
 import {type ShownFailure, problemWords} from '../utils/refusal-copy';

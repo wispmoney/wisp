@@ -2,8 +2,9 @@ import type {ReactNode} from 'react';
 
 import {Fold} from '@/components/core/fold';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
 
-import {formatCount, formatFileSize, plural} from '../utils/import-format';
+import {formatFileSize, plural} from '../utils/import-format';
 import {FileList, FileName} from './file-choice';
 
 export function FileWords({files, children}: {files: readonly File[]; children?: ReactNode}) {
