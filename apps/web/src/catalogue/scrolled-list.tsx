@@ -96,6 +96,15 @@ export const FadedLists = () => (
         <Shops />
       </ScrollArea>
     </div>
+    <div data-sample='fades-none'>
+      <ScrollArea
+        label='Scrolls with the page'
+        className='h-12'
+        viewportClassName='overflow-visible!'
+      >
+        <p className='-mr-2 h-12 font-text text-row'>Reaches past its area</p>
+      </ScrollArea>
+    </div>
     <div data-sample='fades-sideways'>
       <ScrollArea sideways label='Wide line'>
         <p className='w-500 py-4 font-text text-row'>{SHOPS.join(', ')}</p>

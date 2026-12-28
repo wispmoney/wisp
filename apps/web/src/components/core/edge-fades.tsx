@@ -8,6 +8,10 @@ type Edge = (typeof EDGES)[number];
 const ENDS_WITHIN = 1;
 const CLEAR_SHARE = 0.5;
 
+const scrolls = (view: HTMLElement) => getComputedStyle(view).overflowY !== 'visible';
+
+const NOTHING: Record<Edge, number> = {top: 0, bottom: 0, left: 0, right: 0};
+
 const beyond = ({
   scrollTop,
   scrollLeft,
@@ -33,8 +37,9 @@ export function EdgeFades({scroller, hasPinned = false}: EdgeFadesProps) {
     );
     const mostIn = (size: number) => Math.min(deepest, (size * (1 - CLEAR_SHARE)) / 2);
     const drawn: Partial<Record<Edge, number>> = {};
+    let isScroller = scrolls(view);
     const draw = () => {
-      const hidden = beyond(view);
+      const hidden = isScroller ? beyond(view) : NOTHING;
       const most = {
         top: mostIn(view.clientHeight),
         bottom: mostIn(view.clientHeight),
@@ -51,7 +56,10 @@ export function EdgeFades({scroller, hasPinned = false}: EdgeFadesProps) {
       }
     };
     draw();
-    const sizes = new ResizeObserver(draw);
+    const sizes = new ResizeObserver(() => {
+      isScroller = scrolls(view);
+      draw();
+    });
     const watchContent = () => {
       sizes.disconnect();
       for (const part of [view, ...view.children]) sizes.observe(part);

@@ -52,7 +52,8 @@ for (const width of [390, 1440]) {
       await scrollTo(page, sample, 1);
       expect(await fadesOf(page, sample)).toEqual({[before]: depth});
     }
-    expect(await fadesOf(page, 'scroll-beside')).toEqual({});
+    for (const sample of ['scroll-beside', 'fades-none'])
+      expect(await fadesOf(page, sample)).toEqual({});
   });
 
   test(`at ${width} px, the fade starts under a pinned heading`, async ({page}) => {
@@ -73,6 +74,7 @@ test('a row under a fade can be pressed, and a row reached with Tab is clear of 
   await openAt(page, 1440);
   const area = areaOf(page, 'fades');
   await scrollTo(page, 'fades', MIDDLE);
+  await area.scrollIntoViewIfNeeded();
   const {x, y, height} = (await area.boundingBox())!;
   const pressed = await page.evaluate(
     ([left, top]) => document.elementFromPoint(left, top)?.closest('button')?.textContent,
