@@ -55,6 +55,7 @@ export function useStepFocus(
     }
     const earlier = steps.current.findIndex((step) => step.title === title);
     let target: HTMLElement | null = null;
+    let field: HTMLElement | null = null;
     let pressedAt: number | undefined;
     if (earlier >= 0) {
       target = findOpener(body, steps.current[earlier].opener);
@@ -64,9 +65,10 @@ export function useStepFocus(
       const opener = pressed.current ?? openedFrom.current.get(title);
       if (opener) openedFrom.current.set(title, opener);
       steps.current.push({title: shown.current, opener});
+      field = focusedFieldIn(body);
     }
     shown.current = title;
-    const place = target ?? titleRef.current;
+    const place = target ?? field ?? titleRef.current;
     place?.focus({preventScroll: true});
     const showPlace = () => {
       const standsWherePressed =
@@ -83,6 +85,9 @@ export function useStepFocus(
     return () => cancelAnimationFrame(frame);
   }, [open, title, titleRef, body]);
 }
+
+const focusedFieldIn = (body: HTMLElement | null) =>
+  body?.querySelector<HTMLElement>('input:focus, textarea:focus') ?? null;
 
 type StepOpener = {control: HTMLElement; name: string | null; index: number; top: number};
 

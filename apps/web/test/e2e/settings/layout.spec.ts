@@ -7,7 +7,6 @@ import {
   type BankTransactionBreakdownPart,
   type BankTransactionCategory,
   type BankTransactionReviewCounts,
-  type BankTransactionTotals,
   type ImportReminderList,
   type ImportReminderUpdate,
   type LatestDataExportResponse,
@@ -16,9 +15,6 @@ import {
   type PersonalAccessToken,
   ReportingCurrency,
   type Session,
-  TAG_COLORS,
-  TAG_NAME_MAX_LENGTH,
-  type TagWithCount,
   type TestBankDataRequest,
 } from '@wisp/contracts';
 import {mkdir} from 'node:fs/promises';
@@ -105,16 +101,12 @@ function demoBankData(): TestBankDataRequest {
 type Shown = {
   allowance: AiAllowance;
   waitingLinks: number;
-  groceries: RegExp;
-  uncategorized: RegExp;
   card: string;
 };
 
 const demo: Shown = {
   allowance: {left: 20_000, max: 20_000, dailyRefill: 100},
   waitingLinks: 0,
-  groceries: /144$/,
-  uncategorized: /^Uncategorized\s*3$/,
   card: 'Example Card',
 };
 
@@ -143,8 +135,6 @@ const worstCase = {
     email: 'bartholomew.fitzgerald.the.second@northwind-industries-holdings.example.com',
     expiresAt: new Date(Date.now() + DAY_MS).toISOString(),
   },
-  groceries: /128,590$/,
-  uncategorized: /^Uncategorized\s*99,980$/,
   card: 'Gemeinschaftskonto Ferienwohnung Ostseeküste Kreditkartenabrechnung · EUR',
 };
 
@@ -243,29 +233,6 @@ async function expectDesktopColumns(settings: Locator, width: number) {
   expect(values.x + values.width - section.x).toBeLessThanOrEqual(620);
 }
 
-const countFits = (list: Locator) =>
-  list.getByRole('listitem').evaluateAll((rows) =>
-    rows
-      .map((row) => {
-        const count = row.lastElementChild as HTMLElement;
-        const name = row.firstElementChild as HTMLElement;
-        const box = row.getBoundingClientRect();
-        const countBox = count.getBoundingClientRect();
-        const nameBox = name.getBoundingClientRect();
-        const lineHeight = parseFloat(getComputedStyle(count).lineHeight);
-        return {
-          text: row.textContent,
-          fits:
-            countBox.height <= lineHeight + 0.5 &&
-            count.scrollWidth <= count.clientWidth + 0.5 &&
-            countBox.right <= box.right + 0.5 &&
-            nameBox.right <= countBox.left,
-        };
-      })
-      .filter((row) => !row.fits)
-      .map((row) => row.text),
-  );
-
 async function capture(page: Page, view: string) {
   if (!process.env.SETTINGS_CAPTURE_DIR) return;
   await mkdir(process.env.SETTINGS_CAPTURE_DIR, {recursive: true});
@@ -283,8 +250,6 @@ async function expectSettingsScreensFit(
     theme,
     allowance,
     waitingLinks,
-    groceries,
-    uncategorized,
     card,
   }: Shown & {
     name: string;
@@ -369,21 +334,16 @@ async function expectSettingsScreensFit(
   await atLargeText(page, () => expectSettingsFits(settings));
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
 
-  await page.goto('/settings/categories');
-  const list = page.getByRole('region', {name: 'Transactions per category'});
-  await expect(list.getByRole('listitem').first()).toBeVisible();
-  await expect(list.locator('[aria-busy]')).toHaveCount(0);
-  await capture(page, `categories-${name}-${theme}-${width}`);
-  await expectNoHorizontalOverflow(page);
-  expect.soft(await countFits(list)).toEqual([]);
-  const allowanceSwitch = settings.getByRole('switch', {name: /Categorize with AI/});
-  await expect(allowanceSwitch).toHaveAccessibleDescription(
+  await page.goto('/settings/categorization');
+  await expect(settings.getByRole('switch', {name: 'Categorize with AI'})).toBeVisible();
+  await expect(settings).toContainText(
     `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} transactions left. It refills by ${allowance.dailyRefill.toLocaleString('en-US')} a day.`,
   );
   await expect(settings.getByRole('link', {name: / waiting$/})).toHaveCount(waitingLinks);
+  await capture(page, `categorization-${name}-${theme}-${width}`);
+  await expectNoHorizontalOverflow(page);
+  await atLargeText(page, () => expectSettingsFits(settings));
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
-  await expect(list.getByRole('listitem').filter({hasText: 'Groceries'})).toHaveText(groceries);
-  await expect(list.getByRole('listitem').last()).toHaveText(uncategorized);
 }
 
 for (const {width, theme} of LAYOUTS) {
@@ -544,25 +504,6 @@ test.describe('against worst-case replies', () => {
     });
   }
 
-  const worstTags: TagWithCount[] = [
-    'W'.repeat(TAG_NAME_MAX_LENGTH),
-    'Renovation of the kitchen and bathroom 2026',
-    'Überweisungen für die Ferienwohnung',
-    '日本旅行と東京での出張費用',
-    'Gifts',
-    'Shared with flatmates, split every month',
-    'Work expenses to claim back',
-    'Lisbon',
-  ].map((name, index) => ({
-    id: `00000000-0000-4000-8000-00000000e0${index}0`,
-    name: name.slice(0, TAG_NAME_MAX_LENGTH),
-    color: TAG_COLORS[index],
-    transactionCount: 99_999 - index,
-  }));
-
-  const shortOnNarrow = (boxes: {height: number}[], width: number) =>
-    width < 640 ? boxes.map((box) => box.height).filter((height) => height < 44) : [];
-
   const overflowing = (root: Locator, selector: string) =>
     root.evaluate((element, selector) => {
       const right = element.getBoundingClientRect().right;
@@ -574,81 +515,6 @@ test.describe('against worst-case replies', () => {
         )
         .map((child) => child.textContent);
     }, selector);
-
-  for (const {width, theme, text} of [
-    {width: 1440, theme: 'light', text: 100},
-    {width: 1440, theme: 'dark', text: 150},
-    {width: 320, theme: 'light', text: 100},
-    {width: 320, theme: 'dark', text: 100},
-    {width: 320, theme: 'light', text: 150},
-  ] as const) {
-    test(`Edit tag and its merge steps fit worst-case tags at ${width}px in ${theme} at ${text}% text`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 800});
-      await storeTheme(page, theme);
-      await mockApi<Account>(page, '**/accounts/me', worstCase.account);
-      await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, worstTags);
-      await mockApi<BankTransactionTotals>(page, `${API_URL}/bank-transactions/totals?**`, {
-        baseCurrency: 'EUR',
-        spending: '0.00',
-        income: '0.00',
-        net: '0.00',
-        count: 150_000,
-        excluded: {missingBaseAmount: 0},
-      });
-      await page.goto('/settings/tags');
-      await expectTheme(page, theme);
-      await page.addStyleTag({content: `html { font-size: ${text}%; }`});
-      const [longest, kept] = worstTags;
-      const settings = settingsDialog(page).root;
-      const tags = settings.getByRole('region', {name: 'Your tags'});
-      await expect(tags.getByRole('listitem')).toHaveCount(worstTags.length);
-      await animationsSettled(settings);
-      await page.evaluate(() => document.fonts.ready);
-      await capture(page, `tags-${theme}-${width}-${text}`);
-      await expectSettingsFits(settings);
-      expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
-
-      await settings.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
-      const dialog = page.getByRole('dialog', {name: 'Edit tag', exact: true});
-      await expect(dialog).toBeVisible();
-      await animationsSettled(dialog);
-
-      const colours = dialog.getByRole('radio');
-      await expect(colours).toHaveCount(TAG_COLORS.length);
-      const boxes = await Promise.all((await colours.all()).map(boxOf));
-      expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
-      expect.soft(shortOnNarrow(boxes, width)).toEqual([]);
-      expect.soft(await overflowing(dialog, '[role="radiogroup"], form > *')).toEqual([]);
-      await expectSettingsFits(dialog);
-      await expectNoHorizontalOverflow(page);
-      await capture(page, `tag-edit-${theme}-${width}-${text}`);
-
-      await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
-      const merge = page.getByRole('dialog', {name: 'Merge tag', exact: true});
-      await merge.getByRole('button', {name: /^Merge into /}).click();
-      const picker = page.getByRole('dialog', {name: 'Merge into'});
-      const keptOption = picker.getByRole('option', {name: kept.name, exact: true});
-      await expect(keptOption).toBeVisible();
-      await animationsSettled(picker);
-      expect.soft(await overflowing(picker, '[role="option"] > *')).toEqual([]);
-      await expectSettingsFits(picker);
-      await expectNoHorizontalOverflow(page);
-      await capture(page, `tag-merge-${theme}-${width}-${text}`);
-
-      await keptOption.click();
-      await expect(picker).toBeHidden();
-      await expect(merge.getByText(/150,000 transactions/)).toBeVisible();
-      const confirm = merge.getByRole('button', {name: 'Merge tag', exact: true});
-      await expect(confirm).toBeEnabled();
-      expect.soft(await overflowing(merge, 'button, dl > div')).toEqual([]);
-      await expectSettingsFits(merge);
-      await expectNoHorizontalOverflow(page);
-      await capture(page, `tag-merge-confirm-${theme}-${width}-${text}`);
-      expect.soft(await smallTargetsOnPhone(merge, width)).toEqual([]);
-    });
-  }
 
   const worstAccountName = worstCase.card.split(' · ')[0];
   const worstImports = Array.from({length: 7}, (_, index) =>

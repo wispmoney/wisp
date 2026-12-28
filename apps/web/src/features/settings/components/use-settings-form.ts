@@ -96,12 +96,7 @@ const over = (opening: Opening | undefined) =>
 function useOpening(asked: OpenedForm | undefined) {
   const {history} = useRouter();
   const [opening, setOpening] = useState<Opening>();
-  const isSame =
-    opening &&
-    asked &&
-    !opening.isOver &&
-    opening.form.form === asked.form &&
-    opening.form.tag === asked.tag;
+  const isSame = opening && asked && !opening.isOver && opening.form.form === asked.form;
   if (asked && !isSame) {
     const id = (opening?.id ?? 0) + 1;
     const firstId = opening && !opening.isOver ? opening.firstId : id;
