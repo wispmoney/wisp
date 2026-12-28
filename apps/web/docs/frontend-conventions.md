@@ -89,7 +89,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Scrolling and secondary disclosures
 
-- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Never add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
+- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Never add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. A surface that scrolls names its colour with `ground-*`.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
 - A long list asks for more rows before its end, where a failed page can be retried. One loaded whole uses `LoadedListEnd` with `useGrownList`; opened lists too. A failed first page shows the error state. Older lists: `LoadMore`.
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.

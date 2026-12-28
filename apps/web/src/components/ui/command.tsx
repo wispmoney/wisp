@@ -70,11 +70,7 @@ const CommandList = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
 >(({className, ...props}, ref) => (
-  <CommandPrimitive.List
-    ref={ref}
-    className={cn('max-h-75 overflow-x-hidden overflow-y-auto', className)}
-    {...props}
-  />
+  <CommandPrimitive.List ref={ref} className={className} {...props} />
 ));
 
 CommandList.displayName = CommandPrimitive.List.displayName;

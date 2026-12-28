@@ -168,6 +168,19 @@ const SEEDED_EMAILS = [
   ).matchAll(/_EMAIL = '([^']+)'/g),
 ].map(([, email]) => email);
 
+const MAY_SCROLL_BY_THEMSELVES = {
+  'draws the fades itself': [
+    ...['scroll-area', 'menu', 'popup-content', 'tabs'].map(
+      (name) => `src/components/core/${name}.tsx`,
+    ),
+    'src/components/ui/scroll-area.tsx',
+  ],
+  'the older sheet is the box that scrolls, so nothing can lie over its edges': [
+    'src/components/ui/drawer.tsx',
+  ],
+  'shows a part inside a stand-in for the page': ['src/catalogue/**'],
+};
+
 export default [
   ...compat.config({
     env: {browser: true, es2020: true},
@@ -244,6 +257,12 @@ export default [
     ignores: ['src/routeTree.gen.ts', 'src/components/ui/**'],
     plugins: {design},
     rules: {'design/values': 'error'},
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: Object.values(MAY_SCROLL_BY_THEMSELVES).flat(),
+    plugins: {design},
+    rules: {'design/scrollers': 'error'},
   },
   {
     files: ['src/**/*.tsx'],

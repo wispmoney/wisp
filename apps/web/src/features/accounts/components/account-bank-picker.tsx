@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/command';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
-import {ScrollArea} from '@/components/ui/scroll-area';
+import {NativeScroller, ScrollArea} from '@/components/ui/scroll-area';
 import {type BankArtworkLookup, useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankLogo} from '@/features/banking/components/bank-logo';
 import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-settings';
@@ -155,12 +155,7 @@ function BankChoices({
   const typed = search.trim();
   const listed = banks.some((bank) => bankNameKey(bank) === bankNameKey(typed));
   const list = (
-    <CommandList
-      className={cn(
-        'max-h-none',
-        sheet ? 'min-h-0 flex-1 overscroll-contain p-1' : 'overflow-visible',
-      )}
-    >
+    <CommandList className={cn(sheet && 'p-1')}>
       <CommandEmpty>Type the name of the bank.</CommandEmpty>
       <CommandGroup>
         {typed && !listed && (
@@ -200,7 +195,7 @@ function BankChoices({
         maxLength={BANK_ACCOUNT_BANK_NAME_MAX_LENGTH}
       />
       {sheet ? (
-        list
+        <NativeScroller className='flex-1'>{list}</NativeScroller>
       ) : (
         <ScrollArea
           type='auto'

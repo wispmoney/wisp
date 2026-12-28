@@ -122,6 +122,31 @@ ruleTester.run('design/tokens', design.rules.tokens, {
   ],
 });
 
+ruleTester.run('design/scrollers', design.rules.scrollers, {
+  valid: [
+    {
+      name: 'a shared scroll area',
+      code: `const a = <ScrollArea label='Banks' className='h-60' />;`,
+    },
+    {
+      name: 'a box that clips',
+      code: `const a = 'overflow-hidden overflow-x-clip overflow-visible';`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'a box that scrolls by itself',
+      code: `const a = <div className='max-h-60 overflow-y-auto' />;`,
+      errors: [{messageId: 'own', data: {value: 'overflow-y-auto'}}],
+    },
+    {
+      name: 'a box that scrolls sideways on wide screens',
+      code: `const a = cn('p-2', wide && 'wide:overflow-x-scroll');`,
+      errors: [{messageId: 'own', data: {value: 'wide:overflow-x-scroll'}}],
+    },
+  ],
+});
+
 ruleTester.run('design/bans', design.rules.bans, {
   valid: [
     {

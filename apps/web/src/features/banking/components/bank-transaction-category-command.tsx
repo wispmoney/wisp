@@ -34,7 +34,7 @@ export function BankTransactionCategoryCommand({
         className='grid [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:max-h-72'
         data-testid='category-command-scroll'
       >
-        <CommandList className='max-h-none overflow-visible'>
+        <CommandList>
           <CommandEmpty>No categories found.</CommandEmpty>
           {groupCategories(PICKABLE_CATEGORIES).map((group) => (
             <CommandGroup key={group.label ?? 'categories'} heading={group.label ?? undefined}>
