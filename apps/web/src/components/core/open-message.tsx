@@ -24,18 +24,25 @@ export function OpenMessage({
   ...props
 }: OpenMessageProps) {
   const {icon: Icon, tone, titleTone} = MESSAGE_KINDS[kind];
+  const isTitleBesideButton = Boolean(action) && !detail;
   return (
     <section className={cn('flex items-center gap-x-2.5 py-2 font-text', className)} {...props}>
       <span
         className={cn(
           'mt-2 flex h-lh shrink-0 items-center self-start text-row [&_svg]:size-4.5 [&_svg]:icon-stroke',
+          isTitleBesideButton && 'mt-link-line',
           tone,
         )}
       >
         {icon ?? <Icon aria-hidden />}
       </span>
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5'>
-        <div className='min-w-0 grow-999 basis-3/5 py-2'>
+        <div
+          className={cn(
+            'min-w-0 grow-999 basis-3/5 py-2 text-row',
+            isTitleBesideButton && 'py-link-line',
+          )}
+        >
           <h3
             ref={titleRef}
             tabIndex={titleRef ? -1 : undefined}
