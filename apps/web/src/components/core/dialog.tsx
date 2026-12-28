@@ -11,7 +11,7 @@ import {
 
 import {useSpaceBelowView} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
-import {canTakeFocusBack} from '@/utils/is-shown';
+import {canTakeFocusBack, hasFocusMovedOn} from '@/utils/is-shown';
 
 import {Button} from './button';
 import {FailingLine, type FailureInPlace} from './gives-way';
@@ -97,12 +97,13 @@ export function Dialog({
   const shownFailure = eitherFailure(failure, other?.failure);
   const line = (words: ReactNode) =>
     shownFailure ? <FailingLine failure={shownFailure}>{words}</FailingLine> : words;
+  const form = useRef<HTMLFormElement>(null);
   const returnFocus = () => {
+    if (hasFocusMovedOn(form.current)) return false;
     const target = returnTo?.();
     return canTakeFocusBack(target) ? target : true;
   };
   const keyboard = useSpaceBelowView();
-  const form = useRef<HTMLFormElement>(null);
   const focusFromTheTop = (openedBy: string) => {
     const place =
       openedBy === 'touch'

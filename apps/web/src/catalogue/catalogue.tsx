@@ -78,6 +78,7 @@ import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
 import {CalendarParts, DayGrids} from './calendar-parts';
+import {ColorChoices} from './color-choices';
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {MarkParts} from './marks';
@@ -2301,6 +2302,7 @@ export function Catalogue() {
       <CalendarParts />
       <DayGrids />
       <PictureChoices />
+      <ColorChoices />
 
       <RecurringParts />
 
