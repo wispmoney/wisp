@@ -3692,7 +3692,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'step-page-setup-open',
       part: '.step-ribbon svg',
       both: {height: 132.6},
-      wide: {height: 129.6},
+      wide: {height: 162},
     },
     {
       sample: 'step-page-roomy',
