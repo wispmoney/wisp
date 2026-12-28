@@ -342,12 +342,14 @@ for (const width of [390, 1280]) {
     await transactionDetails(page).back.click();
     await expect(page).not.toHaveURL(/[?&]payment=/);
     await expect(link).toBeFocused();
+    await animationsSettled(detail(page));
     expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
 
     await link.press('Enter');
     await expect(payment.amount).toHaveText('-€11.00');
     await page.goBack();
     await expect(link).toBeFocused();
+    await animationsSettled(detail(page));
     expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
     await page.goBack();
     await expect(detail(page)).toBeHidden();
