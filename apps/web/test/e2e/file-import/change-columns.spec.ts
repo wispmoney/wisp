@@ -109,7 +109,7 @@ async function openColumns(
   });
   await page.goto('/accounts');
   const dialog = await openImport(page);
-  await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
+  await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('NL91ABNA0417164300_export.csv')]);
   await dialog.getByRole('button', {name: 'Work out the columns'}).click();
   const [check, changes] = [columnCheck(page), columnChanges(page)];
   await changes.open.click();
@@ -166,7 +166,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(check.heading).toBeFocused();
     await expect(check.rows.first()).toContainText('Sample Books');
     await expect(check.bank).toHaveText('Example Bank');
-    expect(sentForm(corrections[0]).files).toEqual(['export.csv']);
+    expect(sentForm(corrections[0]).files).toEqual(['NL91ABNA0417164300_export.csv']);
     expect(mappingIn(corrections[0])).toEqual({
       ...mapping,
       columns: expect.arrayContaining(
@@ -184,25 +184,32 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     page,
   }) => {
     await setAmountsHidden(page);
-    const {preview, fileColumns} = layoutProposal();
-    const {check, changes} = await openColumns(page, {
-      fileColumns: fileColumns.map((column) =>
-        column.header === 'Verwendungszweck'
-          ? {...column, example: withIban('Card payment')}
-          : column,
-      ),
+    const {preview, mapping, fileColumns, dateExample} = layoutProposal();
+    const ownWords: Record<number, object> = {
+      3: {example: `${withIban('Example Shop').slice(0, -1)}…`},
+      4: {example: withIban('Card payment')},
+      6: {header: withIban('Haben')},
+    };
+    const withOwn = <Column extends {column: number}>(column: Column) =>
+      Object.assign(column, ownWords[column.column]);
+    const {dialog, check, changes} = await openColumns(page, {
+      mapping: {...mapping, columns: mapping.columns.map(withOwn)},
+      fileColumns: fileColumns.map(withOwn),
+      dateExample: {...dateExample, written: withIban('02.03.2026')},
       preview: {
         ...preview,
         firstRows: preview.firstRows.map((row) => ({...row, balanceAfter: '1250.00'})),
       },
     });
-    const line = addDataPage(page).root.getByText(
-      'Amounts are visible here so you can check them.',
-      {exact: true},
-    );
+    const line = dialog.getByText('Amounts are visible here so you can check them.');
     await expect(changes.row('Soll')).toContainText('12,50');
-    await expect(changes.row('Verwendungszweck')).toContainText('Card payment ••4300');
+    await expect(changes.row('Auftraggeber/Empfänger')).toContainText('Example Shop ••…');
+    await expect(changes.choice('Haben ••4300')).toBeVisible();
     await expect(line).toBeVisible();
+    await changes.choose('Verwendungszweck', 'Date');
+    await expect(changes.dates).toContainText('Card payment ••4300');
+    await expect(dialog).toContainText("Card payment ••4300 doesn't fit this date order.");
+    await expect(dialog).not.toContainText(/NL91/);
     await page.goBack();
     await expect(check.heading).toBeVisible();
     await expect(line).toBeVisible();
@@ -210,6 +217,10 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(check.rows.first()).toContainText('Balance €1,250.00');
     await expect(check.rows.nth(2)).toContainText('+€2,500.00');
     await expect(check.totals).toContainText('+€••••');
+    await expect(check.dates).toContainText('02.03.2026 ••4300');
+    await check.howRead.click();
+    await expect(check.fact('Money in')).toHaveText('Column 6 "Haben ••4300"');
+    await expect(dialog).not.toContainText(/NL91/);
     const [said, firstRow] = [await boxOf(line), await boxOf(check.rows.first())];
     expect(said.y + said.height).toBeLessThanOrEqual(firstRow.y);
   });

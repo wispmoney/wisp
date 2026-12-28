@@ -58,10 +58,23 @@ test("the bank's own text loses only a valid IBAN", () => {
   hideAmounts(true);
   expect(withoutIbans('To NL91ABNA0417164300 ref 1234567890')).toBe('To ••4300 ref 1234567890');
   expect(withoutIbans('To NL91\u00a0ABNA\u00a00417\u00a01643\u00a000')).toBe('To ••4300');
+  expect(withoutIbans('NL91ABNA0417164300_2026.csv')).toBe('••4300_2026.csv');
   expect(withoutIbans('To NL92ABNA0417164300')).toBe('To NL92ABNA0417164300');
   expect(
     resolveBankTransactionDisplayTitle({description: 'SEPA NL91ABNA0417164300 Example Shop'}),
   ).toBe('SEPA ••4300 Example Shop');
+});
+
+test('a valid IBAN that a text is cut in loses all of it', () => {
+  hideAmounts(true);
+  expect(withoutIbans('Ref 1234 NL91ABNA041716430…')).toBe('Ref 1234 ••…');
+  expect(withoutIbans('Ref 1234 NL91 ABNA 0417 1643 …')).toBe('Ref 1234 ••…');
+  expect(withoutIbans('To NL91ABNA0417164300…')).toBe('To ••4300…');
+  expect(withoutIbans('Invoice 1234567890 for the month of Mar…')).toBe(
+    'Invoice 1234567890 for the month of Mar…',
+  );
+  hideAmounts(false);
+  expect(withoutIbans('NL91ABNA041716430…')).toBe('NL91ABNA041716430…');
 });
 
 test('a text of 10,000 characters that looks like account numbers loses the real one', () => {

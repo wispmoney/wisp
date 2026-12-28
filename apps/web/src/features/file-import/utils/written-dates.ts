@@ -1,12 +1,12 @@
 import {
   BANK_IMPORT_DATE_FORMATS,
-  type BankImportDateExample,
   type BankImportDateFormat,
+  type BankImportDateReadings,
 } from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
 export type DateReading = {written: string | null; read: string | null; fits: boolean};
-export type DateCell = Pick<BankImportDateExample, 'written' | 'readAs' | 'isDayCount'>;
+export type DateCell = {written: string; readAs: BankImportDateReadings; isDayCount: boolean};
 
 const inDay = (date: string) => format(parseISO(date), 'd\u00a0MMMM');
 const inFull = (date: string) => format(parseISO(date), 'd MMMM yyyy');

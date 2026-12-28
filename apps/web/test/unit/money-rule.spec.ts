@@ -1,5 +1,7 @@
 import tsParser from '@typescript-eslint/parser';
 import {ESLint, Linter, RuleTester} from 'eslint';
+import {readdirSync} from 'node:fs';
+import {resolve} from 'node:path';
 import {describe, expect, test} from 'vitest';
 
 import money from '../../eslint-rules/money.js';
@@ -54,14 +56,23 @@ test('the rule covers the source, except the formatters and the sample data', ()
   const linter = new Linter();
   const scope = config.flatMap(({rules, ...entry}) => {
     const formatters = rules?.['money/formatters'];
-    return formatters ? {...entry, rules: {'money/formatters': formatters}} : [];
+    if (formatters !== undefined) return {...entry, rules: {'money/formatters': formatters}};
+    return !rules && entry.ignores && !entry.files && !entry.plugins ? entry : [];
   });
   const reportsIn = (filename: string) =>
     linter
-      .verify("amount.toLocaleString('en', {style: 'currency'});", scope, {filename})
+      .verify("amount.toLocaleString('en', {style: 'currency'});", scope, {
+        filename: resolve(filename),
+      })
       .map(({ruleId}) => ruleId);
-  for (const path of ['src/features/home/utils/stands-out.ts', 'src/routes/__root.tsx'])
-    expect(reportsIn(path), path).toEqual(['money/formatters']);
+  const folders = ['src', 'src/features'].flatMap((parent) =>
+    readdirSync(parent, {withFileTypes: true})
+      .filter((entry) => entry.isDirectory())
+      .map(({name}) => `${parent}/${name}`),
+  );
+  for (const folder of folders.filter((name) => name !== 'src/catalogue'))
+    for (const path of [`${folder}/example.ts`, `${folder}/components/example.tsx`])
+      expect(reportsIn(path), path).toEqual(['money/formatters']);
   for (const path of [
     'src/utils/money.ts',
     'src/utils/format-currency.ts',

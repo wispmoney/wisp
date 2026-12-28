@@ -1,7 +1,6 @@
 import {
   BANK_IMPORT_DATE_FORMATS,
   type BankImportDateFormat,
-  type BankImportFileColumn,
   type BankImportLayoutMapping,
   type CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
@@ -15,7 +14,6 @@ import {Select, type ShortOption} from '@/components/core/select';
 import {StepAction} from '@/components/core/step-form';
 import {StepHint} from '@/components/core/step-page';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {realText, withoutIbans} from '@/utils/account-numbers';
 import {NetworkError} from '@/utils/api';
 
 import {
@@ -33,6 +31,7 @@ import {
   misfitWords,
 } from '../utils/columns-draft';
 import {readingWords} from '../utils/import-format';
+import {type ShownProposal, shownProposal} from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
 import {type DateCell, countsDays, readDate} from '../utils/written-dates';
@@ -57,11 +56,11 @@ const BALANCE_SIDES = [
   {value: 'before', label: 'Before each transaction'},
 ];
 
-function dateCell({proposal}: ChangeColumnsStepState, draft: ColumnsDraft): DateCell | null {
+function dateCell({fileColumns}: ShownProposal, draft: ColumnsDraft): DateCell | null {
   const column = columnOf(draft, 'date');
   if (column === null) return null;
-  const cell = proposal.fileColumns[column - 1];
-  return cell.example === null ? null : {...cell, written: realText(cell.example)};
+  const cell = fileColumns[column - 1];
+  return cell.example === null ? null : {...cell, written: cell.example};
 }
 
 export function ChangeColumnsStep({
@@ -76,7 +75,8 @@ export function ChangeColumnsStep({
   onShow: (mapping: CorrectBankImportLayoutProposalRequest) => Promise<void>;
 }) {
   const formId = useId();
-  const {proposal, files} = step;
+  const {files} = step;
+  const proposal = shownProposal(step.proposal);
   const file = files[step.file - 1];
   const draft = step.draft ?? draftOf(proposal.mapping);
   const [busy, setBusy] = useState(false);
@@ -85,8 +85,8 @@ export function ChangeColumnsStep({
     toastId: 'bank-import-columns-failed',
     toast: {title: READ_FAILED, description: 'Try again in a moment.'},
   });
-  const cell = dateCell(step, draft);
-  const shape = cell ?? dateCell(step, draftOf(proposal.mapping));
+  const cell = dateCell(proposal, draft);
+  const shape = cell ?? dateCell(proposal, draftOf(proposal.mapping));
   const reading = cell && readDate(cell, draft.dateFormat);
   const dateOrders = BANK_IMPORT_DATE_FORMATS.map((value) => ({
     value,
@@ -235,14 +235,13 @@ function ColumnRow({
   busy,
   onChange,
 }: {
-  column: BankImportFileColumn;
+  column: ShownProposal['fileColumns'][number];
   draft: ColumnsDraft;
   proposed: BankImportLayoutMapping;
   busy: boolean;
   onChange: (draft: ColumnsDraft) => void;
 }) {
-  const {column, header} = cell;
-  const example = cell.example === null ? null : withoutIbans(cell.example);
+  const {column, header, example} = cell;
   const isDate = cell.isDayCount || holdsDate(draft, column);
   const {written, read} =
     example !== null && isDate

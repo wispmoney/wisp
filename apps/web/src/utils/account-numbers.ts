@@ -5,6 +5,10 @@ const IBAN_START = new RegExp(
   String.raw`(?<![A-Z\d])[A-Z]{2}\d{2}(?:(?:${APART})?[A-Z\d]){11,30}`,
   'gi',
 );
+const CUT_IBAN = new RegExp(
+  String.raw`(?<![A-Z\d])[A-Z]{2}\d{2}(?:(?:${APART})?[A-Z\d]){0,30}(?:${APART})?…$`,
+  'i',
+);
 const SHORTEST_IBAN = 15;
 const DIGITS = new RegExp(String.raw`\d(?:(?:${APART})?\d){6,}`, 'g');
 const DAY = String.raw`\d{1,2}${APART}\d{1,2}${APART}(?:19|20)\d{2}`;
@@ -41,7 +45,7 @@ function maskIbans(text: string) {
     shown += text.slice(at, found.index) + endOfNumber(number);
     at = start.lastIndex;
   }
-  return shown + text.slice(at);
+  return shown + text.slice(at).replace(CUT_IBAN, '••…');
 }
 
 export const realText = <Text extends string | null | undefined>(text: Text) => text;

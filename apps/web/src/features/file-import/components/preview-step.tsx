@@ -26,6 +26,7 @@ import {
   guessedBankChoice,
   mappingFacts,
   previewWords,
+  shownProposal,
 } from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
@@ -64,7 +65,8 @@ export function PreviewStep({
 }) {
   const formId = useId();
   const listId = useId();
-  const {proposal, typed, files} = step;
+  const {typed, files} = step;
+  const proposal = shownProposal(step.proposal);
   const {preview, mapping, banks, currencyNeeded, defaultCurrency} = proposal;
   const [isSaving, setIsSaving] = useState(false);
   const [bankRefusal, setBankRefusal] = useState<string>();
