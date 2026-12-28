@@ -15,6 +15,6 @@ export function currencyLabel(code: string) {
 
 export function missingAmountsLabel(count: number, currency: string) {
   return count === 1
-    ? `1 transaction isn't included in ${currency} totals`
-    : `${count.toLocaleString()} transactions aren't included in ${currency} totals`;
+    ? `1 transaction isn't in ${currency} totals`
+    : `${count.toLocaleString()} transactions aren't in ${currency} totals`;
 }

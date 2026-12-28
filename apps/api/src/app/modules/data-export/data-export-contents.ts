@@ -43,7 +43,7 @@ export async function buildDataExport(
 	] = await Promise.all([
 		dataSource
 			.createQueryBuilder()
-			.select(['"email"', '"name"', '"timeZone"'])
+			.select(['"email"', '"timeZone"'])
 			.addSelect('"baseCurrency"', 'reportingCurrency')
 			.addSelect(['"aiCategorizationEnabled"', '"monthStartDay"', '"createdAt"'])
 			.from('accounts', 'account')

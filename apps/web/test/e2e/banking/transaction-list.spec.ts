@@ -224,6 +224,47 @@ test('scrolling loads fifty more at a time down to the oldest day, with a pendin
   ).toBeVisible();
 });
 
+for (const width of [390, 1440])
+  test(`at ${width}px, End pressed again and again reaches the oldest row`, async ({
+    page,
+    bankData,
+  }) => {
+    const transactions = Array.from({length: 400}, (_, index) => shopRow(index, '2026-11-08'));
+    await bankData({accounts: [{transactions}]});
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/transactions');
+    const {rows} = transactionList(page);
+    await expect(rows).toHaveCount(50);
+    await rows.first().getByRole('button').focus();
+    await expect(async () => {
+      for (let press = 0; press < 20; press++) await page.keyboard.press('End');
+      await expect(rows).toHaveCount(400, {timeout: 300});
+    }).toPass({intervals: [0]});
+  });
+
+test('while the loaded rows are read again, the end of the list shows that more are coming', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {list} = await groupedHistory(page, bankData);
+  const more = page.locator('[data-list-end] [data-bone-row]').first();
+  await expect(list.rows).toHaveCount(50);
+  const release = await holdRequests(page, LIST);
+  try {
+    await page.clock.setFixedTime(new Date(TODAY).getTime() + 5 * 60_000);
+    for (const isOffline of [true, false]) await context.setOffline(isOffline);
+    await expect.poll(() => release.held.length).toBe(1);
+    await list.rows.first().getByRole('button').focus();
+    await page.keyboard.press('End');
+    await expect(more).toBeInViewport();
+  } finally {
+    release();
+  }
+  await expect(list.rows).toHaveCount(100);
+  await expect(more).toHaveCount(0);
+});
+
 test('a row from a later page opens its details, and both name its account by the bank’s detail', async ({
   page,
   bankData,
@@ -496,10 +537,8 @@ test('names the rows a total leaves out without an amount in the reporting curre
   const allDates = 'In this view Spending €370.00 Income €0.00 Left over -€370.00 40 transactions';
   await expect
     .poll(() => visibleText(list.totals))
-    .toBe(`${allDates} · 3 transactions aren't included in EUR totals`);
-  await expect(list.missingAmounts).toHaveAccessibleName(
-    "3 transactions aren't included in EUR totals",
-  );
+    .toBe(`${allDates} · 3 transactions aren't in EUR totals`);
+  await expect(list.missingAmounts).toHaveAccessibleName("3 transactions aren't in EUR totals");
 
   const release = await holdRequests(page, TOTALS);
   try {
@@ -519,7 +558,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => visibleText(list.totals))
     .toBe(
-      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't included in EUR totals",
+      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't in EUR totals",
     );
   expect(requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-01');
   expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-10');
@@ -558,9 +597,7 @@ test('the note on the rows a total leaves out lists them under the other filters
   await expect(list.missingAmounts).toHaveCount(0);
   await filterChip(page, 'Not in EUR totals').click();
   await expect(page).not.toHaveURL(/baseAmount/);
-  await expect(list.totalsCount).toHaveText(
-    "2 transactions · 1 transaction isn't included in EUR totals",
-  );
+  await expect(list.totalsCount).toHaveText("2 transactions · 1 transaction isn't in EUR totals");
 });
 
 test('a later page that fails keeps the loaded rows and offers Try again at the end, which loads that page with no row twice or missed', async ({

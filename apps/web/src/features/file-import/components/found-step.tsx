@@ -5,9 +5,11 @@ import {CountStrip} from '@/components/core/count-strip';
 import {FailingLine} from '@/components/core/gives-way';
 import {StepHint} from '@/components/core/step-page';
 import {bringIntoView} from '@/utils/bring-into-view';
+import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
 
 import {namesIn} from '../utils/found-accounts';
-import {fileRowsTitle, formatCount, formatDateRange, plural} from '../utils/import-format';
+import {fileRowsTitle, formatDateRange} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {countsIn, hasNothingNew, totalIn} from '../utils/preview-counts';
 import {type ShownFailure, problemWords} from '../utils/refusal-copy';
@@ -65,7 +67,7 @@ export function FoundStep({
       art={<ImportBankMark large bank={pickedBank(step.bankId)} />}
       description={
         <FileWords files={files}>
-          {[counts.length < 2 && plural(totalIn(preview), 'transaction'), range]
+          {[counts.length < 2 && countLabel(totalIn(preview), 'transaction'), range]
             .filter(Boolean)
             .join(' · ')}
         </FileWords>

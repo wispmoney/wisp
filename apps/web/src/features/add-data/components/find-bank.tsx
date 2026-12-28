@@ -97,9 +97,7 @@ export function FindBank({
           banks={banks.map((bank) => ({
             value: bankKey(bank),
             label: bank.name,
-            mark: (
-              <BankMark round name={bank.name} artwork={{logo: bank.logo, logoUrl: bank.logoUrl}} />
-            ),
+            mark: <BankMark name={bank.name} artwork={{logo: bank.logo, logoUrl: bank.logoUrl}} />,
             note: everywhere ? countryName(bank.country) : undefined,
           }))}
           countries={countries}

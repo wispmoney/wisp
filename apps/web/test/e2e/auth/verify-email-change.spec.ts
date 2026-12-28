@@ -24,9 +24,7 @@ test.describe('Email Change Verification', () => {
           verifyEmailChangeUrl({email: EmailUtils.uniqueAddress(), token: UNKNOWN_TOKEN}),
         );
 
-        await expect(
-          page.getByText("This verification link doesn't work or has expired"),
-        ).toBeVisible();
+        await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
         await expect(
           page.getByText('Change your email again in Settings › Profile to get a new link.'),
         ).toBeVisible();
@@ -34,13 +32,13 @@ test.describe('Email Change Verification', () => {
       });
 
       for (const {name, params} of invalidEmailChangeVerifySearchParams) {
-        test(`should redirect to Home and show "Invalid verification link" with ${name}`, async ({
+        test(`should redirect to Home and show "This link doesn't work" with ${name}`, async ({
           page,
           freshAccount: _account,
         }) => {
           await page.goto(verifyEmailChangeUrl(params));
           await home(page).arrived();
-          await expect(page.getByText('This verification link is invalid.')).toBeVisible();
+          await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
         });
       }
     });
@@ -85,13 +83,13 @@ test.describe('Email Change Verification', () => {
       });
 
       for (const {name, params} of invalidEmailChangeVerifySearchParams) {
-        test(`should redirect to Login and show "Invalid verification link" with ${name}`, async ({
+        test(`should redirect to Login and show "This link doesn't work" with ${name}`, async ({
           page,
         }) => {
           await page.goto(verifyEmailChangeUrl(params));
           await expect(page).toHaveURL('/login');
           await expect(loginForm(page).email).toBeVisible();
-          await expect(page.getByText('This verification link is invalid.')).toBeVisible();
+          await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
         });
       }
     });

@@ -7,6 +7,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
 import {longDayLabel} from '@/utils/day-labels';
+import {areAmountsHidden, unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
@@ -208,7 +209,10 @@ export function Comparison({
               <MoneyWords size='delta'>
                 {difference === 0
                   ? same
-                  : `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`}
+                  : unlessHidden(
+                      `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`,
+                      more ? 'More' : 'Less',
+                    )}
               </MoneyWords>
             </b>
           </span>
@@ -218,13 +222,15 @@ export function Comparison({
           {after}
         </span>
       </span>{' '}
-      {isCompared && (
+      {isCompared && (isDrawn || !areAmountsHidden()) && (
         <span className='inline-flex items-baseline gap-1.5'>
           {isDrawn && (
             <i aria-hidden className='w-4.25 self-center border-t-2 border-dashed border-usual' />
           )}
           <span>
-            <MoneyWords size='delta'>{`${title} ${centsMoney(compared, currency)}`}</MoneyWords>
+            <MoneyWords size='delta'>
+              {unlessHidden(`${title} ${centsMoney(compared, currency)}`, title)}
+            </MoneyWords>
           </span>
         </span>
       )}

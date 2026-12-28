@@ -138,7 +138,7 @@ function watchSessionWarning(page: Page) {
   page.on('requestfailed', track(-1));
   return async () => {
     await expect.poll(() => inFlight === 0 && Date.now() - lastActivity >= 500).toBe(true);
-    expect(await countAfterToasts(page, page.getByText('Your session has expired'))).toBe(0);
+    expect(await countAfterToasts(page, page.getByText('You were logged out'))).toBe(0);
   };
 }
 

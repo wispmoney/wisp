@@ -119,7 +119,6 @@ export async function mockWorstHome(page: Page) {
     page,
     '**/accounts/me',
     createAccount({
-      name: 'Maximiliaan-Bartholomeus Wiśniewska-Kowalczyk',
       email: 'owner@example.com',
     }),
   );

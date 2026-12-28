@@ -228,8 +228,6 @@ const CATEGORY_GROUP_OF: Partial<Record<BankTransactionCategory, string>> = {
   TRANSFER_OUT: 'Transfers',
 };
 
-export const CATEGORY_GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
-
 export function groupCategories(categories: readonly BankTransactionCategory[]) {
   const groups: {label: string | null; categories: BankTransactionCategory[]}[] = [];
   for (const category of categories) {
