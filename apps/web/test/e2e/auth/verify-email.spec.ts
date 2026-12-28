@@ -542,6 +542,8 @@ test.describe('Email Verification', () => {
       document.dispatchEvent(new Event('visibilitychange', {bubbles: true})),
     );
 
+    await addDataPage(page).setupArrived();
+    await addDataPage(page).skip.click();
     await home(page).arrived();
     await sidebar(page).settings.click();
     await expect(page).toHaveURL(/\/settings\/profile$/);

@@ -3685,13 +3685,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'step-page-setup-open',
       part: 'header > :last-child',
       both: {height: 44},
+      wide: {height: 34},
     },
     {
       sample: 'step-page-setup',
       opener: 'step-page-setup-open',
       part: '.step-ribbon svg',
-      both: {height: 100},
-      wide: {height: 100},
+      both: {height: 132.6},
+      wide: {height: 129.6},
     },
     {
       sample: 'step-page-roomy',

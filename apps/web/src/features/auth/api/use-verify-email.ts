@@ -20,6 +20,9 @@ import {
 const ASK_AGAIN_MS = 1000;
 const ANSWER_WAIT_MS = {answer: 1000, result: 10_000};
 
+export const firstPageOf = (account: Account | null | undefined) =>
+  account?.setupDoneAt === null ? '/add-data' : '/';
+
 export const useContinueVerified = () => {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -31,7 +34,7 @@ export const useContinueVerified = () => {
     });
     await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
     const account = queryClient.getQueryData<Account>(CURRENT_ACCOUNT_KEY);
-    await navigate({to: account?.setupDoneAt === null ? '/add-data' : '/', replace: true});
+    await navigate({to: firstPageOf(account), replace: true});
     requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
   }, [navigate, queryClient, router]);
 };
