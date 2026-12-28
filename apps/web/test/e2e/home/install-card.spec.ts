@@ -5,7 +5,7 @@ import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {expect, home, settingsDialog, sidebar, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {installPrompts, offerInstall} from '../../utils/install-offer';
+import {installPrompts, offerInstall, offerInstallNow} from '../../utils/install-offer';
 import {
   animationsSettled,
   atLargeText,
@@ -216,23 +216,14 @@ test.describe('Installing Wisp on Android', () => {
     ]);
     await expectStepsWhole(page, steps);
 
-    await page.evaluate(() => {
-      const event = Object.assign(new Event('beforeinstallprompt', {cancelable: true}), {
-        prompt: () => {
-          document.title = 'Install dialog';
-          return Promise.resolve();
-        },
-        userChoice: Promise.resolve({outcome: 'dismissed'}),
-      });
-      window.dispatchEvent(event);
-    });
+    await offerInstallNow(page, 'dismissed');
     await nextFrames(page);
     await expect(steps).toBeVisible();
     await steps.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(steps).toBeHidden();
 
     await add.click();
-    await expect(page).toHaveTitle('Install dialog');
+    await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     await expect(steps).toBeHidden();
     await add.click();
     await expect(steps).toBeVisible();
@@ -264,7 +255,7 @@ test.describe('Installing Wisp from Samsung Internet', () => {
 
     await needRows(page).nth(1).getByRole('button', {name: 'Add'}).click();
     await expect(page.getByRole('dialog', {name: STEPS})).toContainText(
-      'Open Wisp in Chrome instead, log in there and install it.',
+      'Open Wisp in Chrome, log in there and install it.',
     );
     expect(await installPrompts(page)).toEqual([]);
   });

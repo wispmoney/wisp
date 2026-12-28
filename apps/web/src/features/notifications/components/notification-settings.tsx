@@ -26,9 +26,6 @@ const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
   unsupported: "This browser can't show notifications.",
 };
 
-const NO_NOTIFICATIONS_HERE =
-  'Notifications need Wisp installed with Chrome. Open Wisp in Chrome, log in there and install it.';
-
 const LABEL = 'Bank connections';
 const STATUS = 'When a bank stops syncing or is about to';
 
@@ -56,9 +53,10 @@ function BankAlerts({settings}: {settings?: Settings}) {
   const publicKey = settings?.publicKey;
   if (settings && !publicKey) return deviceNote("This server isn't set up to send notifications.");
   if (support !== 'supported') {
+    const noNotifications = support === 'needs-install' && installGuide()?.noNotifications;
+    if (noNotifications) return deviceNote(noNotifications);
     const canInstall =
       support === 'needs-install' && (installWay === 'steps' || installWay === 'prompt');
-    if (canInstall && installGuide()?.noNotifications) return deviceNote(NO_NOTIFICATIONS_HERE);
     return canInstall ? (
       <InstallButton
         way={installWay}

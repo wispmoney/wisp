@@ -1,6 +1,8 @@
 import {Ellipsis, EllipsisVertical, type LucideIcon, Menu, Share, SquarePlus} from 'lucide-react';
 import {Fragment} from 'react';
 
+import {cn} from '@/utils/cn';
+
 import {installGuide} from '../utils/install-guide';
 
 const ICONS: Partial<Record<string, LucideIcon>> = {
@@ -75,7 +77,7 @@ export function HomeScreenSteps() {
         </ol>
       )}
       {guide.note && (
-        <p className={guide.elsewhere ? undefined : 'text-balance text-ink-quiet'}>{guide.note}</p>
+        <p className={cn('text-balance', !guide.elsewhere && 'text-ink-quiet')}>{guide.note}</p>
       )}
     </div>
   );

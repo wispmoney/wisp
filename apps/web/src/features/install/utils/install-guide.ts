@@ -5,7 +5,7 @@ export type InstallGuide = {
   note?: string;
   elsewhere?: true;
   mayBeShortcut?: true;
-  noNotifications?: true;
+  noNotifications?: string;
 };
 
 type IosRelease = 'before 16.4' | 'before 26' | '26' | '27' | 'unknown';
@@ -59,6 +59,9 @@ const IOS_BROWSERS: Row<{first?: string; share?: string; note?: string}>[] = [
   },
 ];
 
+const IN_CHROME = 'Open Wisp in Chrome, log in there and install it.';
+const NOTIFICATIONS_NEED_CHROME = `Notifications need Wisp installed with Chrome. ${IN_CHROME}`;
+
 const ANDROID_MENU = "Open the browser's menu {⋮}.";
 const CHROME = /like Gecko\) Chrome\/(\d+)\S* (?:Mobile )?Safari\/[\d.]+$/;
 const ANY_ANDROID_BROWSER = [
@@ -71,21 +74,26 @@ const ANDROID_BROWSERS: Row<InstallGuide>[] = [
     is: /SamsungBrowser\//,
     shows: {
       steps: [],
-      note: 'Android may block Wisp when Samsung Internet installs it. Open Wisp in Chrome instead, log in there and install it.',
+      note: `Android may block Wisp when Samsung Internet installs it. ${IN_CHROME}`,
       elsewhere: true,
-      noNotifications: true,
+      noNotifications: NOTIFICATIONS_NEED_CHROME,
     },
   },
   {
     is: /Firefox\//,
     shows: {
       steps: [ANDROID_MENU, 'Tap {More}.', 'Tap {Add app to Home screen}.'],
-      noNotifications: true,
+      mayBeShortcut: true,
+      noNotifications: NOTIFICATIONS_NEED_CHROME,
     },
   },
   {
     is: /Ddg\/|DuckDuckGo\//,
-    shows: {steps: ANY_ANDROID_BROWSER, mayBeShortcut: true, noNotifications: true},
+    shows: {
+      steps: ANY_ANDROID_BROWSER,
+      mayBeShortcut: true,
+      noNotifications: NOTIFICATIONS_NEED_CHROME,
+    },
   },
   {
     is: CHROME,

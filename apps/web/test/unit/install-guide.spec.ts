@@ -30,6 +30,8 @@ const ANY_RELEASE = [
 ];
 
 const FROM_ANOTHER_APP = 'Opened from another app? Open it in Safari first.';
+const IN_CHROME = 'Open Wisp in Chrome, log in there and install it.';
+const NEEDS_CHROME = `Notifications need Wisp installed with Chrome. ${IN_CHROME}`;
 const ONLY_SAFARI =
   'On this iOS version, only Safari can do this. If you use another browser, open this page in Safari.';
 
@@ -151,15 +153,16 @@ test.each([
     browser: 'Firefox on Android',
     userAgent: 'Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0',
     steps: ["Open the browser's menu {⋮}.", 'Tap {More}.', 'Tap {Add app to Home screen}.'],
-    noNotifications: true,
+    mayBeShortcut: true,
+    noNotifications: NEEDS_CHROME,
   },
   {
     browser: 'Samsung Internet',
     userAgent: android('SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36'),
     steps: [],
-    note: 'Android may block Wisp when Samsung Internet installs it. Open Wisp in Chrome instead, log in there and install it.',
+    note: `Android may block Wisp when Samsung Internet installs it. ${IN_CHROME}`,
     elsewhere: true,
-    noNotifications: true,
+    noNotifications: NEEDS_CHROME,
   },
   {
     browser: 'DuckDuckGo on Android',
@@ -169,7 +172,7 @@ test.each([
       'Tap {Add to Home screen} or {Install}. It may be under More.',
     ],
     mayBeShortcut: true,
-    noNotifications: true,
+    noNotifications: NEEDS_CHROME,
   },
   {
     browser: 'Edge on Android',

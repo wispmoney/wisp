@@ -18,7 +18,8 @@ import {
   rateLimited,
   stackSetting,
 } from '../../utils/api-mocks';
-import {installPrompts, offerInstall} from '../../utils/install-offer';
+import {nextFrames} from '../../utils/bank-refresh';
+import {installPrompts, offerInstall, reportInstalled} from '../../utils/install-offer';
 import {
   ENDPOINT,
   KEYS,
@@ -414,49 +415,32 @@ test.describe('Notification settings', () => {
     await expect(deviceGroup(page)).toHaveCount(0);
   });
 
-  for (const {device, userAgent, status} of [
-    {
-      device: 'an iPhone before iOS 16.4',
-      userAgent:
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1',
-      status: 'Notifications need iOS 16.4 or later. Update this device to turn them on.',
-    },
-    {
-      device: 'Android in Firefox',
-      userAgent: 'Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0',
-      status:
-        'Notifications need Wisp installed with Chrome. Open Wisp in Chrome, log in there and install it.',
-    },
-  ]) {
-    test.describe(`on ${device}`, () => {
-      test.use({userAgent});
-
-      test('explains what to do instead of offering the switch, and subscribes nothing on its own', async ({
-        page,
-      }) => {
-        await stubPush(page, {permission: 'granted'});
-        await withPushKey(page);
-        const requests = await recordSubscriptionRequests(page);
-
-        await page.goto('/settings/notifications');
-
-        await expect(deviceNote(page)).toHaveText(status);
-        await expect(deviceSwitch(page)).toHaveCount(0);
-        expect((await pushState(page)).subscribeCalls).toBe(0);
-        expect(requests).toEqual([]);
-
-        await page.goto('/settings/appearance');
-        await expect(
-          settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'}),
-        ).toBeVisible();
-      });
-    });
-  }
-
   test.describe('on an iPhone before iOS 16.4', () => {
     test.use({
       userAgent:
         'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1',
+    });
+
+    test('explains what to do instead of offering the switch, and subscribes nothing on its own', async ({
+      page,
+    }) => {
+      await stubPush(page, {permission: 'granted'});
+      await withPushKey(page);
+      const requests = await recordSubscriptionRequests(page);
+
+      await page.goto('/settings/notifications');
+
+      await expect(deviceNote(page)).toHaveText(
+        'Notifications need iOS 16.4 or later. Update this device to turn them on.',
+      );
+      await expect(deviceSwitch(page)).toHaveCount(0);
+      expect((await pushState(page)).subscribeCalls).toBe(0);
+      expect(requests).toEqual([]);
+
+      await page.goto('/settings/appearance');
+      await expect(
+        settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'}),
+      ).toBeVisible();
     });
 
     test("Appearance's Home Screen steps say that only Safari can add Wisp", async ({page}) => {
@@ -505,6 +489,71 @@ test.describe('Notification settings', () => {
         await expect(steps.getByRole('listitem').first()).toHaveText(firstStep);
         expect((await pushState(page)).subscribeCalls).toBe(0);
         expect(requests).toEqual([]);
+      });
+    });
+  }
+
+  test.describe('installing from Chrome on Android', () => {
+    test.use({
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36',
+    });
+
+    test("accepting the browser's dialog says to open Wisp from the home screen", async ({
+      page,
+    }) => {
+      await stubPush(page, {permission: 'granted'});
+      await withPushKey(page);
+      await offerInstall(page);
+
+      await page.goto('/settings/notifications');
+      await deviceGroup(page)
+        .getByRole('button', {name: /^Install Wisp to get notifications/})
+        .click();
+
+      await expect(deviceNote(page)).toHaveText(
+        'Open Wisp from your home screen to turn on notifications.',
+      );
+      expect(await installPrompts(page)).toEqual(['prompt']);
+      expect((await pushState(page)).subscribeCalls).toBe(0);
+    });
+  });
+
+  for (const {browser, userAgent} of [
+    {
+      browser: 'Firefox',
+      userAgent: 'Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0',
+    },
+    {
+      browser: 'Samsung Internet',
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36',
+    },
+  ]) {
+    test.describe(`in ${browser} on Android`, () => {
+      test.use({userAgent});
+
+      test('points to Chrome, also once the browser reports an install', async ({page}) => {
+        await stubPush(page, {permission: 'granted'});
+        await withPushKey(page);
+        const requests = await recordSubscriptionRequests(page);
+        const inChrome =
+          'Notifications need Wisp installed with Chrome. Open Wisp in Chrome, log in there and install it.';
+
+        await page.goto('/settings/notifications');
+        await expect(deviceNote(page)).toHaveText(inChrome);
+        await expect(deviceSwitch(page)).toHaveCount(0);
+
+        await reportInstalled(page);
+        await nextFrames(page);
+        await expect(deviceNote(page)).toHaveText(inChrome);
+        expect((await pushState(page)).subscribeCalls).toBe(0);
+        expect(requests).toEqual([]);
+
+        await page.goto('/settings/appearance');
+        await expect(
+          settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'}),
+        ).toBeVisible();
       });
     });
   }
