@@ -444,7 +444,7 @@ test('offline, the reminders keep their dates, one line says why nothing can be 
   const savings = reminderSwitch(page, 'Example Savings');
   await expect(savings).toBeDisabled();
   await expect(savings).toHaveAccessibleDescription(
-    /^Next email on 5 .* · Last imported 36 days ago$/,
+    /^Next email on 5 .*\s· Last imported 36 days ago$/,
   );
   await expect(sendOn(page)).toBeDisabled();
   expect(saves).toEqual([]);
