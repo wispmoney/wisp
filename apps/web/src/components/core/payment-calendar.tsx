@@ -58,8 +58,8 @@ const FILLS = {
 
 const ROOMS = {wide: 'px-0.5 py-1.5', compact: 'px-px py-0.5'} as const;
 const DATES = {
-  wide: 'min-h-lh w-full gap-x-1 text-chip whitespace-nowrap',
-  compact: 'w-full gap-px text-day',
+  wide: 'w-full text-chip',
+  compact: 'w-full text-day',
 } as const;
 const AMOUNTS = {wide: 'text-pin', compact: 'text-axis font-semibold'} as const;
 
@@ -248,7 +248,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         {text: 'Today'},
       ];
     else if (isToday) texts = [{text: 'Today'}, {text: number}];
-    else if (isFirst || (isWide && payment?.isLate)) texts = [{text: dated}, {text: number}];
+    else if (isFirst) texts = [{text: dated}, {text: number}];
     return (
       <button
         key={day}
@@ -280,16 +280,19 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         <span className='sr-only'>{spoken}</span>
         <span aria-hidden className='contents'>
           <span className={cn('flex items-center justify-center', DATES[look], isToday && TODAY)}>
-            {payment?.isLate && <LateIcon />}
-            <span
-              data-longest={texts[0].text}
-              className={cn(
-                'min-w-0 before:invisible before:block before:h-0 before:whitespace-nowrap before:content-[attr(data-longest)]',
-                !payment?.isLate && 'w-full',
-              )}
-            >
-              <FittingText texts={texts} />
-            </span>
+            {payment?.isLate ? (
+              <span className='flex h-lh flex-wrap justify-center gap-x-1 overflow-hidden'>
+                <span className='flex items-center gap-px wide:gap-x-1'>
+                  <LateIcon />
+                  {number}
+                </span>
+                {isWide && <span>{month}</span>}
+              </span>
+            ) : (
+              <span className='w-full'>
+                <FittingText texts={texts} />
+              </span>
+            )}
           </span>
           {payment && !low && (
             <>
