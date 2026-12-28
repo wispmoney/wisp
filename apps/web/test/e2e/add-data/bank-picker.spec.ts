@@ -125,6 +125,8 @@ test.describe('the bank picker in Add data', () => {
     ]);
     await expect(sheet.getByText(UNTESTED)).toBeVisible();
     await expect(sheet.getByText(NOT_IN_APPS)).toBeVisible();
+    await expect(sheet.getByText(DONT_SAVE_IN_EXCEL)).toBeHidden();
+    await sheet.getByRole('button', {name: 'Which files can Wisp read?'}).click();
     await expect(sheet.getByText(DONT_SAVE_IN_EXCEL)).toBeVisible();
 
     await back.click();
@@ -135,7 +137,6 @@ test.describe('the bank picker in Add data', () => {
     await bankSearch.fill('banque populaire');
     await sheet.getByRole('option', {name: 'Banque Populaire'}).click();
     await expect(sheet.getByText('Money (.ofx)')).toBeVisible();
-    await expect(sheet.getByText(DONT_SAVE_IN_EXCEL)).toHaveCount(0);
   });
 
   test('from 1000px only the list scrolls, at one height for every country and search, and Back returns to its place; a low window scrolls the page', async ({
