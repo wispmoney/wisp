@@ -20,6 +20,7 @@ import type {Calendar} from '@/features/banking/utils/shown-period';
 import {useMerchantName} from '@/features/merchants/api/use-merchant-name';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
+import {withoutIbans} from '@/utils/account-numbers';
 import {datedDayLabel, hasFourDigitYear} from '@/utils/day-labels';
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
@@ -138,7 +139,7 @@ export function useBankTransactionFilterLabels(
   if (filters.recurringSeriesKey) chips.push(one('recurringSeriesKey', 'One recurring payment'));
   if (filters.merchantGroup) chips.push(one('merchantGroup', merchantName ?? 'One merchant'));
   if (filters.incomeSource)
-    chips.push(one('incomeSource', filters.incomeSource.replace(/^INCOME:/, '')));
+    chips.push(one('incomeSource', withoutIbans(filters.incomeSource.replace(/^INCOME:/, ''))));
   if (filters.tagIds?.length)
     chips.push(
       several(

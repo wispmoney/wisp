@@ -1,6 +1,7 @@
 import type {RecurringPaidSince, RecurringSeries} from '@wisp/contracts';
 
 import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {paymentsLabel} from './words';
@@ -27,9 +28,10 @@ export function paidSinceSentence(series: RecurringSeries, today: string) {
   const cancelledOn = `You cancelled this on ${dayLabelSeenFrom(series.cancellation!.on, today)}.`;
   const paid = payments.map(
     ({date, amount}) =>
-      `${formatMoney(amount, series.currency)} on ${dayLabelSeenFrom(date, today)}`,
+      unlessHidden(`${formatMoney(amount, series.currency)} on `, '') +
+      dayLabelSeenFrom(date, today),
   );
   const last = paid.pop()!;
   const listed = paid.length > 0 ? `${paid.join(', ')} and ${last}` : last;
-  return `${cancelledOn} Since then you paid ${listed}.`;
+  return `${cancelledOn} Since then you paid ${unlessHidden('', 'on ')}${listed}.`;
 }

@@ -8,14 +8,10 @@ import {
   parseISO,
 } from 'date-fns';
 
+import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 import {formatCurrency} from '@/utils/format-currency';
-
-const countFormat = new Intl.NumberFormat();
-
-export function formatCount(value: number) {
-  return countFormat.format(value);
-}
+import {unlessHidden} from '@/utils/hidden-amounts';
 
 export function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${formatCount(bytes)} bytes`;
@@ -73,7 +69,7 @@ export const STATEMENT_GAPS_COPY = {
 };
 
 export function missingAmount(amount: string, currency: string) {
-  return `${formatCurrency(Number(amount), currency)} not in Wisp`;
+  return unlessHidden(`${formatCurrency(Number(amount), currency)} not in Wisp`, 'Not in Wisp');
 }
 
 export const IMPORTED_ROWS_TITLE = 'Imported transactions';

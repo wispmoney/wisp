@@ -4,6 +4,7 @@ import {differenceInCalendarMonths, format} from 'date-fns';
 import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {chartMonth} from '@/features/banking/utils/recurring-format';
+import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, formatWholeMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
@@ -60,10 +61,12 @@ export function chartSummary(series: RecurringSeries, points: readonly PaymentPo
   const amounts = points.map(({cents}) => cents);
   const [first, last] = [points[0], points[points.length - 1]];
   const day = formatBankTransactionCompactDate;
-  return [
-    `${points.length} payments from ${day(first?.date ?? null)} to ${day(last?.date ?? null)},`,
+  const payments = `${points.length} payments from ${day(first?.date ?? null)} to ${day(last?.date ?? null)}`;
+  const written = [
+    `${payments},`,
     `between ${centsMoney(Math.min(...amounts), series.currency)}`,
     `and ${centsMoney(Math.max(...amounts), series.currency)}.`,
     `The dashed line marks the usual amount, ${formatWholeMoney(series.typicalAmount, series.currency)}.`,
   ].join(' ');
+  return unlessHidden(written, `${payments}. The dashed line marks the usual amount.`);
 }

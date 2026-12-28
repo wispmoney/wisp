@@ -3,6 +3,7 @@ import type {RecurringChange} from '@wisp/contracts';
 import type {FittingTexts} from '@/components/core/fitting-text';
 import {formatAmount} from '@/features/banking/utils/recurring-format';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, toCents} from '@/utils/money';
 
 import {type Hint, riseHintTone} from './price-hint';
@@ -22,13 +23,17 @@ export function changeRow(
   }
   const difference = toCents(change.priceChange.amount);
   const money = (cents: number) => centsMoney(cents, series.currency);
-  const was = `Was ${money(toCents(amount) - difference)}`;
+  const since = dayLabelSeenFrom(change.priceChange.since, today);
+  const was = `Was ${money(toCents(amount) - difference)} · since ${since}`;
   return {
-    detail: [{text: `${was} · since ${dayLabelSeenFrom(change.priceChange.since, today)}`}],
+    detail: [{text: unlessHidden(was, `Since ${since}`)}],
     amount: money(toCents(amount)),
     hint:
       difference > 0
-        ? {text: `${money(difference)} more`, tone: riseHintTone(series)}
-        : {text: `${money(-difference)} less`},
+        ? {
+            text: unlessHidden(`${money(difference)} more`, 'More than before'),
+            tone: riseHintTone(series),
+          }
+        : {text: unlessHidden(`${money(-difference)} less`, 'Less than before')},
   };
 }
