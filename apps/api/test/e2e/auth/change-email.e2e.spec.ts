@@ -372,6 +372,20 @@ describe('AuthController - Change email', () => {
 			await expectAccountEmail(owner, newerEmail);
 		});
 
+		it('leaves no pending change and sends no email when the address asked for became the account’s own in an in-flight confirmation', async () => {
+			const change = await startChange();
+			const {owner, newEmail} = change;
+			await EmailUtils.clearEmails(MAILPIT_API_URL);
+			const {confirming, release} = await confirmHeldAtLinkCheck(change);
+			const asking = requestChange(owner, {newEmail}).then(({status}) => status);
+			await requestWaitsOnLock();
+			release();
+
+			expect(await Promise.all([confirming, asking])).toEqual([204, 204]);
+			expect(await pendingChange(owner)).toBeNull();
+			expect(await EmailUtils.findEmailsByRecipient(newEmail, MAILPIT_API_URL)).toEqual([]);
+		});
+
 		it('should consume a token only once under concurrent confirmations', async () => {
 			const {owner, newEmail, token} = await startChange();
 			await listenOnLoopback();

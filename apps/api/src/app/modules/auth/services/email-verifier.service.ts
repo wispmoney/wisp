@@ -157,11 +157,12 @@ export class EmailVerifierService {
 	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, currentPassword, twoFactorCode);
 		await this.emailLimits.takeEmailChange(account.id, newEmail);
-		if (newEmail === account.email) return;
 
-		const token = await this.accountService.withLockedAccount(account.id, () =>
-			this._createEmailChangeToken(account.id, newEmail),
+		const token = await this.accountService.withLockedAccount(account.id, async (current) =>
+			current.email === newEmail ? null : this._createEmailChangeToken(account.id, newEmail),
 		);
+		if (!token) return;
+
 		this.afterAnswer.run('the email about an email change', async () => {
 			const owner = await this.accountService.findByEmail(newEmail);
 			if (owner) await this.sendAddressInUseNotice(owner, 'email-change');
