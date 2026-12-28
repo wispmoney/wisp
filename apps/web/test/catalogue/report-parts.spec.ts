@@ -265,20 +265,20 @@ test.describe('reading a chart', () => {
     ['usual text', atUsualText],
     ['150% text', atLargeText],
   ] as const)
-    test(`pointing along the bars moves no name, amount or link above them, at ${text}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width: 1000, height: 722});
-      await openCatalogue(page, {sections: ['period-bars']});
-      await atText(page, async () => {
-        for (const [state, figures, widths] of [
-          ['Every state', 1, [300, 480]],
-          ['Twelve months, money out and in', 2, [480]],
-          ['Twenty-six weeks', 1, [480]],
-          ['A long first year with missing days', 1, [300, 480]],
-        ] as const)
+    for (const [state, figures, widths] of [
+      ['Every state', 1, [300, 480]],
+      ['Twelve months, money out and in', 2, [480]],
+      ['Twenty-six weeks', 1, [480]],
+      ['A long first year with missing days', 1, [300, 480]],
+    ] as const)
+      test(`pointing along the bars moves no name, amount or link above them, at ${text}: ${state}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({width: 1000, height: 722});
+        await openCatalogue(page, {sections: ['period-bars']});
+        const part = bars(page, state);
+        await atText(page, async () => {
           for (const width of widths) {
-            const part = bars(page, state);
             await part.evaluate((element, px) => (element.style.width = `${px}px`), width);
             const chart = slider(part);
             const at = await inside(chart);
@@ -288,10 +288,10 @@ test.describe('reading a chart', () => {
               await page.mouse.move(at((bar + 0.5) / count).x, at(0).y);
               for (const place of await readingPlaces(part)) places.add(place);
             }
-            expect([...places].sort(), `${state}, ${width} px`).toHaveLength(figures + 3);
+            expect([...places].sort(), `${width} px`).toHaveLength(figures + 3);
           }
+        });
       });
-    });
 
   test('the amount stands near a short name also when another period has missing days', async ({
     page,

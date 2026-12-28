@@ -1,8 +1,13 @@
 import {useQuery} from '@tanstack/react-query';
 import type {BankImportList} from '@wisp/contracts';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
+
+import {useMeasured} from '@/components/core/use-measured';
+import {useKnownSize} from '@/hooks/use-known-size';
+import {useWidth} from '@/hooks/use-width';
 
 import {type OwnBank, ownBanks} from '../utils/own-banks';
+import {heightLaidOutAs, readOwnBanksRoom, rememberOwnBanksRoom} from '../utils/own-banks-room';
 import {bankImportsQueryOptions} from './use-bank-imports';
 
 const banksOf = ({imports}: BankImportList) => ownBanks(imports);
@@ -15,10 +20,26 @@ export function useOwnBanksOnArrival(): readonly OwnBank[] {
   return known;
 }
 
-export function useOwnBanks(): readonly OwnBank[] | null {
-  const {data, fetchStatus, failureCount} = useQuery(KNOWN);
-  const [held, setHeld] = useState<readonly OwnBank[] | null>(null);
-  const isWaiting = !data && fetchStatus === 'fetching' && failureCount === 0;
-  if (held === null && !isWaiting) setHeld(data ?? []);
-  return held;
+export function useOwnBanks() {
+  const {data, isError, fetchStatus} = useQuery(KNOWN);
+  const isUnreadable = fetchStatus === 'paused' || (isError && fetchStatus !== 'fetching');
+  const count = useKnownSize('own-banks', data?.length) ?? 0;
+  const [room] = useState(!data && isUnreadable ? 0 : count);
+  const {ref, width} = useWidth();
+  const content = useRef<HTMLDivElement>(null);
+  const [saved] = useState(readOwnBanksRoom);
+  const isWhole = room > 0 && data?.length === room;
+  useMeasured(
+    content,
+    isWhole ? 'own-banks' : null,
+    () => [],
+    (element) => rememberOwnBanksRoom(room, element),
+  );
+  return {
+    own: data?.slice(0, room) ?? (isUnreadable ? [] : undefined),
+    room,
+    ref,
+    content,
+    minHeight: heightLaidOutAs(saved, {rows: room, width}),
+  };
 }

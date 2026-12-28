@@ -33,6 +33,14 @@ function fillOrLeave(room: HTMLElement, page: HTMLElement) {
   page.scrollTop = top;
 }
 
+function elementsAbove(room: HTMLElement, column: HTMLElement) {
+  const above: Element[] = [];
+  for (let part: Element = room; part !== column; part = part.parentElement!)
+    for (let one = part.previousElementSibling; one; one = one.previousElementSibling)
+      above.push(one);
+  return above;
+}
+
 export function ListRoom({
   label,
   startsOverWith,
@@ -56,8 +64,7 @@ export function ListRoom({
     if (list) list.scrollTop = placeRef?.current ?? 0;
     const observer = new ResizeObserver(fit);
     observer.observe(page);
-    const above = room.previousElementSibling;
-    if (above) observer.observe(above);
+    for (const above of elementsAbove(room, column)) observer.observe(above);
     const wheel = (event: WheelEvent) => {
       const list = listScrollerIn(column);
       if (!list || event.ctrlKey || list.contains(event.target as Node)) return;
