@@ -320,6 +320,7 @@ test.describe('an open setup', () => {
       freshAccount,
     }) => {
       const secret = await turnOnThroughApi(page.request, freshAccount.password);
+      await setTextSize(page, '150%');
       await page.goto('/add-data?step=file&bank=bunq');
       const {root} = addDataPage(page);
       await expect(root.getByRole('button', {name: 'Choose file'})).toHaveAttribute(
@@ -328,7 +329,6 @@ test.describe('an open setup', () => {
       );
       await expect(linkButton(page)).toHaveAttribute('data-variant', 'text');
 
-      await setTextSize(page, '150%');
       const roomForLink = async () => {
         const above = await boxOf(root.getByRole('button', {name: 'On a computer instead'}));
         const below = await boxOf(root.getByRole('button', {name: 'Change bank'}));
