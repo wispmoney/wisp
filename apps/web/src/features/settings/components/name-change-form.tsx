@@ -59,8 +59,6 @@ export function NameChangeForm() {
         busy={isPending}
         busyLabel='Saving…'
         submit='Save'
-        leave={isPending ? 'Close' : 'Cancel'}
-        onLeave={close}
       />
     </form>
   );

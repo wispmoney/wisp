@@ -477,7 +477,9 @@ test('a later page of payments that fails keeps the listed ones and waits for Tr
   const listed = listedPayments(page, longHistory);
   const tryAgain = detail(page).getByRole('button', {name: 'Try again'});
   await wheelDetailsTo(page, tryAgain, 1500);
-  await expect(detail(page).getByText(/^Too many requests/)).toBeVisible();
+  await expect(
+    detail(page).getByText(/^Couldn't load more payments\. Too many requests/),
+  ).toBeVisible();
   await expect(listed).toHaveCount(20);
   const asked = later.pages.length;
   await page.mouse.wheel(0, -3000);

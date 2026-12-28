@@ -999,6 +999,16 @@ function FailedLoads() {
           />
         </div>
       </Specimen>
+      <Specimen state='One line in a form'>
+        <div data-sample='failed-line-in-form'>
+          <FailedLoad
+            size='line'
+            isInForm
+            title="Couldn't load your tags"
+            failure={{error: REFUSED, retry: waits}}
+          />
+        </div>
+      </Specimen>
       <Specimen state='One line in a row'>
         <div data-sample='failed-line-in-row'>
           <FailedLoad

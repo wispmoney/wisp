@@ -4,8 +4,9 @@ import {ArrowLeft, FileQuestion} from 'lucide-react';
 import {ButtonLink} from '@/components/core/button';
 import {IconLink} from '@/components/core/icon-button';
 import {PageFrame, TitleRow, UnderTitleRow} from '@/components/core/page-columns';
-import {PageTitle} from '@/components/core/page-title';
+import {LongPageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
+import {TitleLine} from '@/components/core/title-line';
 import {useWide} from '@/components/core/use-wide';
 import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {isBankTransactionCategoryFilterValue} from '@/features/banking/types/bank-transaction';
@@ -40,15 +41,18 @@ export function CategoryPage({category, search}: {category: string; search: Cate
   const isCategory = isBankTransactionCategoryFilterValue(category);
   const trends = {to: '/trends', search: trendsOf(search, calendar)} as const;
   const title = (
-    <>
-      <IconLink variant='soft' label='Back to Trends' icon={<ArrowLeft />} {...trends} />
-      <PageTitle>{isCategory ? categoryLabel(category) : 'Category not found'}</PageTitle>
-      {isCategory && (
-        <div className='-mr-1.5 ml-auto'>
-          <AccountsButton chosen={search.accounts} onChoose={(accounts) => change({accounts})} />
-        </div>
-      )}
-    </>
+    <TitleLine
+      lead={<IconLink variant='soft' label='Back to Trends' icon={<ArrowLeft />} {...trends} />}
+      tools={
+        isCategory && (
+          <div className='-mr-1.5'>
+            <AccountsButton chosen={search.accounts} onChoose={(accounts) => change({accounts})} />
+          </div>
+        )
+      }
+    >
+      <LongPageTitle>{isCategory ? categoryLabel(category) : 'Category not found'}</LongPageTitle>
+    </TitleLine>
   );
   return (
     <PageFrame className='mb-6' phoneRow={!wide && title}>
