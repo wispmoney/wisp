@@ -331,7 +331,7 @@ test.describe('Email Verification', () => {
       await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
       await form.code.fill(await EmailUtils.getVerificationCode(email));
       await form.enterPassword(PASSWORD);
-      await home(page).arrived();
+      await addDataPage(page).setupArrived();
     });
 
     test('a session that ended on the server ends the sign-up, so a link asks for the password', async ({
