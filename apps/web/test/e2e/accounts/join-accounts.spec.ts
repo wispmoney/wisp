@@ -379,7 +379,7 @@ for (const width of [1440, 390])
       body: {statusCode: 500, message: 'Internal server error'},
     });
     await undo.click();
-    await expect(accounts.panel.getByRole('alert')).toHaveText("Couldn't undo. Try again.");
+    await expect(accounts.panel.getByRole('alert').filter({hasText: /./})).toHaveText("Couldn't undo. Try again.");
     await accounts.panel.getByRole('button', {name: 'Try again'}).click();
     await expect(offer).toHaveCount(0);
     await expect(page.getByText('The accounts are separate again', {exact: true})).toHaveCount(1);
@@ -397,7 +397,7 @@ for (const [code, why] of Object.entries(BANK_ACCOUNT_JOIN_UNDO_ERROR_MESSAGES))
     const {accounts, offer, undo} = await joinedCard(page, bankData);
     await errorReply(page, UNDO_URL, {body: {statusCode: 410, message: why, code}});
     await undo.click();
-    await expect(accounts.panel.getByRole('alert')).toHaveText(why);
+    await expect(accounts.panel.getByRole('alert').filter({hasText: /./})).toHaveText(why);
     await expect(offer).toHaveCount(0);
     await expect(undo).toHaveCount(0);
   });
