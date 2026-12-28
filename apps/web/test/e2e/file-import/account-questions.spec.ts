@@ -399,9 +399,7 @@ test.describe('a saved layout question, against a mocked API', () => {
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 844});
       await animationsSettled(dialog);
-      await expect
-        .poll(async () => (await rows.last().boundingBox())?.height)
-        .toBe(56);
+      await expect.poll(async () => (await rows.last().boundingBox())?.height).toBe(56);
       await expectNoHorizontalOverflow(page);
     }
     await question.getByText('A new account').click();
