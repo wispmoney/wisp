@@ -18,9 +18,9 @@ import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {toCents} from '@/utils/money';
 
 import {summaryQuery} from '../api/report-reads';
-import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import {useSettledOnce} from '../hooks/use-settled-once';
 import {type Flow, flowDays} from '../utils/flow-days';
+import {missingRateRooms} from '../utils/missing-rate-rooms';
 import {LeftOverRoom, LeftOverSoFar} from './in-and-out';
 import {comparedOnceEnded, flowAgainst} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps, UnfinishedNote} from './report-frame';
@@ -199,7 +199,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
         isLeftOver && period.isRunning && pace && <LeftOverSoFar pace={pace} chosen={accounts} />
       }
       figureRoom={<LeftOverRoom {...figures} />}
-      reasonRoom={useMissingRateRooms(figures).map(noTotal)}
+      reasonRoom={missingRateRooms(figures).map(noTotal)}
       delta={(day) => (
         <EarlierDelta
           figures={figures}
