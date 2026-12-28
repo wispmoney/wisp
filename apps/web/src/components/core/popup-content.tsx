@@ -10,6 +10,18 @@ const lengthOf = (styles: CSSStyleDeclaration, names: string[]) =>
 const heightOf = (part: HTMLElement | null) =>
   part ? part.offsetHeight + lengthOf(getComputedStyle(part), ['margin-top', 'margin-bottom']) : 0;
 
+const hiddenIn = (scroller: Element) => scroller.scrollHeight - scroller.clientHeight;
+
+function listHeight(content: HTMLElement) {
+  if (!content.querySelector('[data-search-list]')) return 0;
+  if (content.querySelector('[data-fills]')) return Infinity;
+  const scrollers = [
+    content,
+    ...content.querySelectorAll('[data-popup-body], [data-popup-body] > *'),
+  ];
+  return content.parentElement!.offsetHeight + Math.max(...scrollers.map(hiddenIn));
+}
+
 function partsOf(content: HTMLElement): PopupParts {
   const frame = getComputedStyle(content.parentElement!);
   return {
@@ -22,12 +34,13 @@ function partsOf(content: HTMLElement): PopupParts {
       'border-top-width',
       'border-bottom-width',
     ]),
+    list: listHeight(content),
   };
 }
 
 type PopupContentProps = {
   whole: boolean;
-  onParts: (parts: PopupParts) => void;
+  onParts: ((parts: PopupParts) => void) | undefined;
   className?: string;
   children: ReactNode;
 };
@@ -35,7 +48,7 @@ type PopupContentProps = {
 export function PopupContent({whole, onParts, className, children}: PopupContentProps) {
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    onParts(partsOf(content.current!));
+    onParts?.(partsOf(content.current!));
   }, [onParts, children]);
   useEffect(() => {
     const scroller = content.current!;

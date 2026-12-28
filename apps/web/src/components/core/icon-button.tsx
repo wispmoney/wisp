@@ -9,8 +9,12 @@ const ICON_BUTTON = cn(
   'focus-inside hit-area press disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:icon-stroke',
 );
 
+const BARE = 'size-control hover-fill [&_svg]:size-glyph';
+
 const VARIANTS = {
-  bare: 'size-control hover-fill [&_svg]:size-glyph',
+  bare: BARE,
+  step: cn(BARE, 'max-wide:text-ink-quiet'),
+  chosen: cn(BARE, 'max-wide:bg-tint max-wide:bg-clip-content max-wide:p-1 max-wide:text-action'),
   inverse:
     'size-control hover-fill text-paper [--color-row-hover:var(--color-inverse-hover)] [&_svg]:size-notice-glyph',
   field:

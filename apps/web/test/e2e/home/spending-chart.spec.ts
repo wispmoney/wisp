@@ -198,7 +198,10 @@ for (const {width, height, at, text} of [
       name: 'A. Example',
       details: 'Example Joint Household Current Account for Rent and Utilities',
       transactionsFetchedThrough: current.accounts[0].transactionsFetchedThrough,
-      transactions: [toCategorize('2026-10-13', '-3.00', 'Example Kiosk')],
+      transactions: [
+        toCategorize('2026-10-13', '-3.00', 'Example Kiosk'),
+        toCategorize('2026-10-19', '-3.00', 'Example Kiosk'),
+      ],
     });
     await bankData(current);
     await bankData(savings);

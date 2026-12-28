@@ -14,6 +14,30 @@ test('a finished period’s last day is compared with whole periods, and its ear
   }
 });
 
+test('a day is empty only without any payment: not after a full refund, nor while a payment without an amount may be on it', () => {
+  const emptyDays = (missingBaseAmount: number) =>
+    spendingDays(
+      {
+        ...april(3),
+        daily: april(3).daily.map((day) => ({...day, spending: day.day === 1 ? '1.00' : '0.00'})),
+        categories: [
+          {
+            category: 'SHOPPING',
+            spending: '1.00',
+            days: [
+              {day: 1, spending: '1.00'},
+              {day: 2, spending: '0.00'},
+            ],
+          },
+        ],
+        excluded: {missingBaseAmount},
+      },
+      {against: 'previous', today: '2026-04-04'},
+    ).days.map(({hasNothing}) => hasNothing);
+  expect(emptyDays(0)).toEqual([false, false, true]);
+  expect(emptyDays(1)).toEqual([false, false, false]);
+});
+
 test('a period that still runs or whose data stops early is compared with the same day', () => {
   const comparedAtEnd = (through: number, today: string) =>
     spendingDays(april(through), {against: 'previous', today}).counted?.compared;

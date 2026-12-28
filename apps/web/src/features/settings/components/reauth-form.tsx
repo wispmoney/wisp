@@ -39,7 +39,7 @@ export function ReauthForm({
   staysWhileBusy = false,
   onSubmit,
 }: ReauthFormProps) {
-  const {close, hold, isLive} = useSettingsForm();
+  const {hold, isLive} = useSettingsForm();
   const form = useForm<PasswordReauthDto>({
     resolver: zodResolver(passwordReauthDtoSchema),
     mode: 'onSubmit',
@@ -74,9 +74,6 @@ export function ReauthForm({
         submit={submit}
         action={action}
         negative={negative}
-        leave={isPending && !staysWhileBusy ? 'Close' : 'Cancel'}
-        leaveLocked={isPending && staysWhileBusy}
-        onLeave={close}
       />
     </form>
   );

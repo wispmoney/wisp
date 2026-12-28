@@ -12,7 +12,7 @@ Screens keep old components until rebuilt.
 
 Wisp is calm, warm and exact. The page is nearly empty paper, so the person's own figures stand out: one large serif total, one thin line, a list that reads easily. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon: above login and sign-up, and where adding data opens.
 
-The phone comes first: held in one hand, often for ten seconds. Desktop shows list and details side by side.
+The phone comes first: held in one hand, often for ten seconds.
 
 ## Colour
 
@@ -28,17 +28,19 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Newsreader**, a serif, gives titles, section headings and the few large totals weight without colour or boxes.
 - **Geist** is for everything else, with Inter's letters for Greek, which it and Newsreader lack. Controls and rows are heavier than body text, to read as pressable.
-- Amounts in lists use equal-width figures, lined up right. Only a large total shrinks its cents, on the same baseline. Screen readers get the full amount.
+- Amounts in lists use equal-width figures, lined up right. Screen readers get the full amount.
 - A title's last two words stay together where possible. A short one shrinks up to 15% for one line, else breaks evenly.
-- Named values adapt sizes to the window, never a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
+- Named values adapt sizes to the window, never a component. `Figure` fits an amount to its room; amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
 
 ## Space and shape
 
 - Space separates before lines do, and lines before boxes. A box is one thing to act on, never inside another box.
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
+- Phone content fades under pinned parts and the dock, without blur.
+- A phone title's controls share its line or drop together.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Loading, missing, empty and failed states take its room.
-- Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none.
+- Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none. Back stands 12 px before its title.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
 - A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself. Search lines and day headings scroll up first.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and reads; small flaws are fine.
@@ -49,8 +51,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
-- **The dock shrinks** after some scrolling down, past the top of the page: names fade, icons move to the middle, counts stay. Scrolling up a little, nearing the top, changing page or keyboard focus in it restores it. A list that grows or shrinks doesn't count. Tabs stay 48 px high to press.
-- **The highlight slides** to the open page's tab.
+- **The dock shrinks** to icons and counts on scrolling down; scrolling up, a new page or keyboard focus brings names back.
 - **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction or merchant opens beside the list, which stays.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
@@ -63,17 +64,18 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - **A step's buttons** stay in view and end right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame, with a fixed start and equal gaps, so changing page moves no title or field; login and sign-up keep room for the Terms line.
 - From 1000 px a button without a field above starts level with the title.
-- Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
-- Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. The second press of a double click that opened a step does nothing. A sheet never opens another.
+- Short texts are balanced; a link's words stay together.
+- Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A double press's second press does nothing in what the first opened. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used.
 - **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
-- A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, for four seconds, or six for a failure, warning or action; a waiting or lasting one until it is over. A swipe left, right or down dismisses it. Failures, warnings and waiting messages have an icon.
+- A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, waiting ones until over; a button that waits needs none. Failures, warnings and waiting messages have an icon.
 - A dialog is for a decision that must come first, such as deleting.
-- A popover keeps its side of the button; a second press closes it.
+- A popover keeps its side of the button; a second press closes it. Without room a searchable list slides over the button and stays put while typing.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
+- A layer's form with an X has one full-width button, beside it at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls
@@ -82,7 +84,6 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them, but never over the next word. An unusable one keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
-- The mouse pointer is a hand only on what a click acts on.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Tags and a note have none. Facts are plain ink.
 
@@ -90,7 +91,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 A round mark starts a row and only decorates. One shared part draws each kind.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, so it weighs as much as a logo beside it. A payment has its category's icon on it, a merchant the first letter or digit of its name. The colour is that of the merchant's main category. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
 - **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
 - **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). Without room for names, an icon in the first tag's colour stands for them, with their number from two on. The list of tags has that icon on a pale circle (`TagMark`).
 - **An account** has its bank's logo, or the bank's initials.
@@ -117,11 +118,12 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
 - Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
+- The link under a chart reads "On 27 Dec: €12.40"; an empty day says so, without a link. A bar's link names what it opens ("Open December"), with accounts and comparison.
 - Bars start at zero, in their category's colour. Beside money received spending keeps its own, as green would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
 - Lines and markers never stretch.
 - A chart that needs a sentence to explain it is wrong.
-- A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Rows are equally high, a first or last week without payments low, all visit. Amounts share one notation, or all go. A pressed day narrows only the list.
+- A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Amounts share one notation, or all go. A pressed day narrows only the list.
 
 ## States
 
@@ -156,4 +158,4 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Enforcement
 
 - Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, components restyled in use and the older colours, type styles and corners. Only `src/components/ui` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out` without the dock, `?section=buttons,tabs`). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out` without the dock, `?section=buttons,tabs`). Measurements: `npx playwright test --project=catalogue`.

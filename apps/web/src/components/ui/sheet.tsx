@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import {keepOpenForNotices} from '@/components/core/notice';
 import {cn} from '@/utils/cn';
+import {guardsOpenedWith} from '@/utils/double-press';
 
 const Sheet = SheetPrimitive.Root;
 
@@ -62,7 +63,7 @@ const SheetContent = React.forwardRef<
   <SheetPortal>
     <SheetOverlay />
     <SheetPrimitive.Content
-      ref={ref}
+      ref={guardsOpenedWith(ref)}
       onInteractOutside={keepOpenForNotices}
       onEscapeKeyDown={keepOpenForNotices}
       className={cn(sheetVariants({side}), className)}
