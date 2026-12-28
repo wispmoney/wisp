@@ -12,6 +12,8 @@ import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
 import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
+import {reportLineRoom} from '@/features/banking/utils/line-room';
+import {noTotal} from '@/features/banking/utils/missing-rates';
 import {type DataWords, noData, noPaceData} from '@/features/banking/utils/no-data';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
@@ -29,7 +31,6 @@ import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
 import {currenciesOf, missingRateRooms} from '../utils/missing-rate-rooms';
-import {noTotal} from '../utils/missing-rates';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
 import {BalanceReading} from './balance-reading';
@@ -271,6 +272,7 @@ function PeriodSpending(figures: ReadingProps) {
       pickedDay={pickedDay}
       isRoomKnown={figures.isRoomKnown}
       noData={`No data for ${period.name} yet`}
+      lineRoom={reportLineRoom(figures.calendar)}
       against={flowAgainst(figures)}
       figureRoom={<LeftOverRoom {...figures} />}
       reasonRoom={missingRateRooms(figures).map(noTotal)}

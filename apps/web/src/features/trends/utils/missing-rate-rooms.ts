@@ -1,7 +1,8 @@
 import type {BankConnection} from '@wisp/contracts';
 
+import {lacksRateFor} from '@/features/banking/utils/missing-rates';
+
 import type {ReportFigures} from '../components/report-frame';
-import {lacksRateFor} from './missing-rates';
 
 const WIDEST_CODE = 'MWK';
 

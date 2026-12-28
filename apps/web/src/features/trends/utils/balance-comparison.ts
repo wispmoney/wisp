@@ -1,8 +1,9 @@
 import type {ReportScope} from '@wisp/contracts';
 
+import {knowsSameAccounts} from '@/features/banking/utils/known-accounts';
 import {indexOfDay} from '@/features/banking/utils/reading-days';
 
-import {type KnownBalance, type KnownBalances, knowsSameAccounts} from './known-balances';
+import type {KnownBalance, KnownBalances} from './known-balances';
 
 export type Asked = {
   answer: KnownBalances | undefined;
