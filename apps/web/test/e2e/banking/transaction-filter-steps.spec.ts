@@ -1,7 +1,11 @@
 import type {Locator} from '@playwright/test';
-import type {BankLogo, MerchantGroupsResponse} from '@wisp/contracts';
+import {
+  BANK_TRANSACTION_CATEGORIES,
+  type BankLogo,
+  type MerchantGroupsResponse,
+} from '@wisp/contracts';
 
-import {history, paying} from '../../data/test-bank-data.data';
+import {history, paying, shopRow} from '../../data/test-bank-data.data';
 import {
   API_URL,
   expect,
@@ -477,4 +481,23 @@ test.describe('on a phone', () => {
     await sort.more.tap();
     await expect(sort.item).toHaveAccessibleName('Sort by Largest in first');
   });
+});
+
+test('a link with twenty categories takes one more in Filters, and the list shows their transactions', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {transactions: [shopRow(0, '2026-08-20', {amount: '10.00', category: 'TRANSFER_IN'})]},
+    ],
+  });
+  const twenty = JSON.stringify(BANK_TRANSACTION_CATEGORIES.slice(0, 20));
+  await openHistory(page, undefined, `?categories=${encodeURIComponent(twenty)}`);
+  const layer = await openLayer(page);
+  await layer.open('Category');
+  await layer.option('Transfer in').click();
+  await expect(layer.show).toHaveText('Show 1 transaction');
+  await layer.close();
+  await expect(transactionList(page).rows).toHaveCount(1);
 });
