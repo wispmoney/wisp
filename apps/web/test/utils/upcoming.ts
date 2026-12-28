@@ -57,7 +57,7 @@ export const paymentChart = (page: Page) =>
   detail(page).getByRole('slider', {name: /^\d+ payments from /});
 export const paymentReadout = (page: Page) => detail(page).locator('[data-chart-reading]');
 export const monthLabels = (page: Page) =>
-  detail(page).locator('[data-chart-labels] span').filter({visible: true});
+  detail(page).locator('[data-chart-labels] span, [data-chart-pin]').filter({visible: true});
 
 export const wheelDetailsTo = (page: Page, target: Locator, by = 400) =>
   wheelTo(detail(page), target, by);

@@ -27,17 +27,28 @@ const labelFaults = (page: Page) =>
         [...part.querySelectorAll<HTMLElement>(selector)]
           .filter((one) => getComputedStyle(one).visibility === 'visible')
           .map((one) => ({text: one.textContent, box: one.getBoundingClientRect()}));
-      const rows = visible('[data-chart-labels] > *');
+      const rows = visible('[data-chart-labels] > *, [data-bars] [data-chart-pin]').sort(
+        (one, other) => one.box.left - other.box.left,
+      );
       const axis = visible('[data-chart-axis] > span');
       const plot = part.querySelector('[role="slider"], [role="img"]')?.getBoundingClientRect();
+      const names = visible('[data-usual-name]');
+      const drawn = [...part.querySelectorAll('[data-bar]')].map((bar) =>
+        bar.getBoundingClientRect(),
+      );
       return [
+        ...names.flatMap(({text, box}) =>
+          drawn.some((bar) => bar.top < box.bottom && bar.right > box.left && bar.left < box.right)
+            ? [`${state}: ${text} covers a bar`]
+            : [],
+        ),
         ...rows.flatMap(({text, box}, i) =>
           i > 0 && box.left < rows[i - 1].box.right + 3 ? [`${state}: ${text} touches`] : [],
         ),
         ...axis.flatMap(({text, box}, i) =>
           i > 0 && box.bottom > axis[i - 1].box.top + 3 ? [`${state}: ${text} touches`] : [],
         ),
-        ...[...rows, ...axis].flatMap(({text, box}) =>
+        ...[...rows, ...axis, ...names].flatMap(({text, box}) =>
           box.left < edge.left - 1 || box.right > edge.right + 1
             ? [`${state}: ${text} is cut`]
             : [],
@@ -118,9 +129,12 @@ test.describe('reading a chart', () => {
       'October 2026, so far, Spent €610.10, Average month €1,035.00',
     );
     await expect(reading).toContainText('October 2026, so far €610.10');
+    const pin = part.locator('[data-chart-pin]');
+    await expect(pin).toHaveText('Oct');
 
     await page.mouse.click(at(2.5 / 7).x, at(0).y);
-    await expect(reading).toContainText('June 2026, some days missing €1,120.50');
+    await expect(reading).toContainText(/June 2026\s*€1,120\.50\s*some days missing/);
+    await expect(pin).toHaveText('Jun');
     await page.mouse.move(at(2.5 / 7).x, at(0).y);
     await page.mouse.down();
     await page.mouse.move(at(3.5 / 7).x, at(0).y, {steps: 4});
@@ -261,6 +275,7 @@ test.describe('reading a chart', () => {
           ['Every state', 1, [300, 480]],
           ['Twelve months, money out and in', 2, [480]],
           ['Twenty-six weeks', 1, [480]],
+          ['A long first year with missing days', 1, [300, 480]],
         ] as const)
           for (const width of widths) {
             const part = bars(page, state);
@@ -277,6 +292,23 @@ test.describe('reading a chart', () => {
           }
       });
     });
+
+  test('the amount stands near a short name also when another period has missing days', async ({
+    page,
+  }) => {
+    await openCatalogue(page, {sections: ['period-bars']});
+    const part = bars(page, 'A long first year with missing days');
+    const reading = part.locator('[data-chart-reading]');
+    await slider(part).press('ArrowLeft');
+    await expect(reading).toContainText(/2021\s*€1,150\.00/);
+    await expect(reading).not.toContainText('some days missing');
+    const [name, amount] = (await readingPlaces(part))
+      .filter((place) => /^(name|amount)/.test(place))
+      .map((place) => Number(place.match(/(\d+), \d+$/)![1]));
+    expect(amount - name).toBeLessThan(130);
+    await slider(part).press('Home');
+    await expect(reading).toContainText(/1 – 31 Dec 2019\s*€310\.00\s*some days missing/);
+  });
 
   test('a pen held over a chart reads nothing until it touches it', async ({page}) => {
     await openCatalogue(page, {sections: ['period-bars']});
@@ -467,7 +499,7 @@ test('a flat line and a day alone have ink, and a value carried on has a fainter
 });
 
 for (const theme of THEMES)
-  test(`${theme}: the keyboard outline lies whole above the bars, and the usual line has an edge on them`, async ({
+  test(`${theme}: the keyboard outline lies whole above the bars, and the usual line passes behind them`, async ({
     page,
   }) => {
     await openCatalogue(page, {sections: ['period-bars'], theme});
@@ -495,18 +527,19 @@ for (const theme of THEMES)
         ).toBe(true);
       }
     }
-    const paper = await tokenOf(page, 'paper');
-    const usual = await boxOf(bars(page, 'Every state').getByTestId('usual-line'));
-    const bar = await boxOf(bars(page, 'Every state').locator('[data-bar="complete"]').last());
-    const across = await coloursIn(page, {
-      x: Math.round(bar.x + bar.width / 2),
-      y: Math.round(usual.y + usual.height / 2) - 5,
-      width: 1,
-      height: 10,
-    });
-    expect(across.some((pixel) => isLike(pixel, paper))).toBe(true);
-    expect(isLike(across[0], paper)).toBe(false);
-    expect(isLike(across[9], paper)).toBe(false);
+    const part = bars(page, 'Every state');
+    const usual = await tokenOf(page, 'usual');
+    const lineBox = await boxOf(part.getByTestId('usual-line'));
+    const hasLine = async (x: number, width: number) => {
+      const y = Math.round(lineBox.y + lineBox.height / 2) - 5;
+      const pixels = await coloursIn(page, {x: Math.round(x), y, width, height: 10});
+      return pixels.some((pixel) => isLike(pixel, usual));
+    };
+    const bar = await boxOf(part.locator('[data-bar="complete"]').last());
+    expect(await hasLine(bar.x + 6, Math.floor(bar.width) - 12)).toBe(false);
+    expect(await hasLine(bar.x + bar.width + 2, 9)).toBe(true);
+    await expect(part.locator('[data-usual-name]')).toHaveText('Average month');
+    await expect(part.getByRole('list')).toHaveCount(0);
   });
 
 for (const width of [320, 1440])
@@ -532,8 +565,9 @@ test('labels and bars are there as soon as a chart is', async ({page}) => {
         if (!seen.has(row))
           seen.set(
             row,
-            [...row.children].filter((label) => getComputedStyle(label).visibility === 'visible')
-              .length,
+            [...row.children, ...row.parentElement!.querySelectorAll('[data-chart-pin]')].filter(
+              (label) => getComputedStyle(label).visibility === 'visible',
+            ).length,
           );
     }).observe(document, {childList: true, subtree: true});
   });
@@ -546,22 +580,25 @@ test('labels and bars are there as soon as a chart is', async ({page}) => {
   expect(drawn).not.toContain(false);
 });
 
-test('the mark of a period still running is whole on all four sides', async ({page}) => {
+test('a period still running is as wide as the others with its outline, and is seen when nearly zero', async ({
+  page,
+}) => {
   await openCatalogue(page, {sections: ['period-bars']});
-  const mark = bars(page, 'Every state').locator('[data-bar-mark="so-far"]').first();
-  const [whole, stroked] = await mark.evaluate((svg) => {
-    const path = svg.querySelector('path')!;
-    const {x, y, width, height} = path.getBBox();
-    const half = parseFloat(getComputedStyle(path).strokeWidth) / 2;
-    return [
-      [svg.clientWidth, svg.clientHeight],
-      [x - half, y - half, x + width + half, y + height + half],
-    ];
-  });
-  expect(stroked[0]).toBeGreaterThanOrEqual(0);
-  expect(stroked[1]).toBeGreaterThanOrEqual(0);
-  expect(stroked[2]).toBeLessThanOrEqual(whole[0]);
-  expect(stroked[3]).toBeLessThanOrEqual(whole[1]);
+  const outlined = (state: string) =>
+    bars(page, state)
+      .locator('[data-bar="so-far"] path')
+      .evaluate((path: SVGPathElement) => {
+        const {width, height} = path.getBBox();
+        const edge = parseFloat(getComputedStyle(path).strokeWidth);
+        return {width: width + edge, height, hollow: height - edge};
+      });
+  const finished = await boxOf(
+    bars(page, 'Every state').locator('[data-bar="complete"] path').last(),
+  );
+  expect((await outlined('Every state')).width).toBeCloseTo(finished.width, 0);
+  const small = await outlined('Sixty months in a category, the last one nearly zero');
+  expect(small.height).toBeLessThan(6);
+  expect(small.hollow).toBeGreaterThan(1);
 });
 
 test('bars take their room before they load, without periods and in every state', async ({
@@ -615,7 +652,7 @@ test('bars stand on zero, go below it for a refund, and stay under a usual line 
 });
 
 for (const width of [320, 390, 1000, 1440])
-  test(`at ${width}px, axis and period labels never touch and are never cut off, at usual and 150% text`, async ({
+  test(`at ${width}px, axis and period labels never touch and are never cut off, and the average’s name covers no bar, at usual and 150% text`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
