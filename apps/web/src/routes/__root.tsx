@@ -37,8 +37,9 @@ function EarlyReads() {
 function Root() {
   const {isAuthenticated, isEmailVerified} = Route.useRouteContext();
   const isAddingData = useMatch({from: '/add-data', shouldThrow: false}) !== undefined;
+  const isConfirmingEmail = useMatch({from: '/verify-email', shouldThrow: false}) !== undefined;
 
-  if (!isAuthenticated || !isEmailVerified) {
+  if (!isAuthenticated || !isEmailVerified || isConfirmingEmail) {
     return (
       <>
         <HeadContent />
