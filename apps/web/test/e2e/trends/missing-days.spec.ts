@@ -82,8 +82,8 @@ for (const {width, text, hasTouch} of [
     }) => {
       await importWithMissingDays(page, LONG_NAMES);
       await page.clock.setFixedTime(OCTOBER_NOW);
-      await page.goto('/');
       await setTextSize(page, text);
+      await page.goto('/');
       const {chart, delta, heldBack, spending} = home(page);
       const toChart = async () =>
         (await boxOf(chart)).y - (await boxOf(spending.getByRole('heading', {name: 'Spending'}))).y;
@@ -152,8 +152,8 @@ for (const {report, open} of [
     await page.setViewportSize({width: 320, height: 1000});
     const accounts = await importWithMissingDays(page, LONG_NAMES);
     await page.clock.setFixedTime(OCTOBER_NOW);
-    await open(page, accounts);
     await setTextSize(page, '150%');
+    await open(page, accounts);
     const chart = page.getByRole('main').getByRole('slider');
     await chart.press('Home');
     for (let day = 1; day < 9; day++) await chart.press('ArrowRight');
