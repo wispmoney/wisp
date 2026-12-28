@@ -1,5 +1,5 @@
 import type {MerchantGroup} from '@wisp/contracts';
-import {useRef} from 'react';
+import {type FocusEvent, useRef} from 'react';
 
 import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
@@ -46,8 +46,14 @@ export function MerchantOverTime({
   const {interval, count, bars, failure, isEmpty, at, isPicked, pick, point, change} = periods;
   const drawing = drawingOf(merchant, periods);
   const chart = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLSpanElement>(null);
+  const isPart = (target: Node) =>
+    [chart, table].some(({current}) => current?.contains(target) ?? false);
   const release = () => pick(null);
-  usePinRelease(isPicked, chart, release);
+  usePinRelease(isPicked, isPart, release);
+  const releaseOnLeave = ({relatedTarget}: FocusEvent) => {
+    if (relatedTarget && !isPart(relatedTarget)) release();
+  };
   const instead = () => {
     if (failure)
       return <FailedLoad titleAs='h3' title="Couldn't load spending over time" failure={failure} />;
@@ -61,7 +67,11 @@ export function MerchantOverTime({
   return (
     <PropertyGroup
       title='Over time'
-      action={<TableButton by={interval} onTable={bars?.length ? onTable : undefined} />}
+      action={
+        <span ref={table} onBlur={releaseOnLeave}>
+          <TableButton by={interval} onTable={bars?.length ? onTable : undefined} />
+        </span>
+      }
       showsAction={!failure && !isEmpty}
     >
       <div className='pb-2.5'>
@@ -72,12 +82,7 @@ export function MerchantOverTime({
           items={INTERVALS}
         />
       </div>
-      <div
-        ref={chart}
-        onBlur={({relatedTarget, currentTarget}) => {
-          if (relatedTarget && !currentTarget.contains(relatedTarget)) release();
-        }}
-      >
+      <div ref={chart} onBlur={releaseOnLeave}>
         <ChartStage
           loading={<LoadingBars tableInHeading {...drawing} count={count} />}
           loadingLabel='Loading spending over time'

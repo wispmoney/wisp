@@ -260,7 +260,7 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
   },
   {
     title: 'Two-factor authentication',
-    intro: /^Enter your current password/,
+    intro: 'Enter your password to set up two-factor authentication.',
     path: '/settings/login',
     open: press(/^Two-factor/),
     field: labelled('Current password'),
