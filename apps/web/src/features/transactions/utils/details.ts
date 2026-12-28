@@ -7,7 +7,7 @@ import type {
 } from '@/features/banking/api/use-category-correction';
 import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
 import {
-  formatBankTransactionCategoryStatus,
+  formatBankTransactionCategorySource,
   formatBankTransactionCompactDate,
   formatOwnTransferEvidence,
 } from '@/features/banking/utils/formatters';
@@ -18,12 +18,6 @@ export const isMovement = (transaction: BankTransaction) =>
 export const movementLabel = ({financialEventType}: BankTransaction) =>
   financialEventType === 'CURRENCY_EXCHANGE' ? 'Currency exchange' : 'Own transfer';
 
-const CATEGORY_SOURCES = {
-  AI: 'Suggested by AI',
-  HISTORY: 'From your history',
-  MANUAL: null,
-} as const;
-
 export function categoryReason({
   categoryStatus,
   categorySource,
@@ -31,8 +25,8 @@ export function categoryReason({
 }: BankTransaction) {
   if (categoryWaitingUntil)
     return `Waiting until ${formatBankTransactionCompactDate(categoryWaitingUntil)}`;
-  if (categoryStatus === 'FAILED') return formatBankTransactionCategoryStatus(categoryStatus);
-  return categorySource && CATEGORY_SOURCES[categorySource];
+  if (categoryStatus === 'FAILED') return 'Categorization failed. Choose a category.';
+  return categorySource === 'MANUAL' ? null : formatBankTransactionCategorySource(categorySource);
 }
 
 export const canSetCategory = (transaction: BankTransaction) =>

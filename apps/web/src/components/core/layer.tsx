@@ -37,7 +37,7 @@ export type LayerProps = {
   open: boolean;
   alreadyOpen?: boolean;
   title: string;
-  about?: string;
+  stepId?: string;
   onClose: () => void;
   onBack?: () => void;
   opener: Opener | (() => Opener);
@@ -261,7 +261,7 @@ export function Layer({
   open,
   alreadyOpen = false,
   title,
-  about,
+  stepId,
   onClose,
   onBack,
   opener,
@@ -290,7 +290,7 @@ export function Layer({
   const [canOpen, setCanOpen] = useState(alreadyOpen);
   const allowOpening = useCallback(() => setCanOpen(true), []);
   const popupOpen = open && canOpen;
-  useStepFocus(open, title, titleRef, bodyNode, about);
+  useStepFocus(open, title, titleRef, bodyNode, stepId);
 
   let presentation: Presentation = 'sheet';
   if (wide && (centred || (tall && panel === undefined))) presentation = 'dialog';

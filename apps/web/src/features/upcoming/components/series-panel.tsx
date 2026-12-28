@@ -118,7 +118,7 @@ export function SeriesPanel({
         open={last.open}
         alreadyOpen={last.alreadyOpen}
         title={payment.id ? 'Transaction' : (tableTitle ?? title)}
-        about={payment.id ? step.name : undefined}
+        stepId={payment.id ? step.name : undefined}
         panel={host}
         tall={last.view !== undefined}
         opener={opener}

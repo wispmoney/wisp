@@ -18,7 +18,7 @@ export function useStepFocus(
   title: string,
   titleRef: RefObject<HTMLHeadingElement | null>,
   body: HTMLElement | null,
-  about?: string,
+  stepId?: string,
 ) {
   const pressed = useRef<StepOpener | null>(null);
   useEffect(() => {
@@ -42,8 +42,8 @@ export function useStepFocus(
     };
   }, [body]);
   const openedFrom = useRef(new Map<string, StepOpener>());
-  const shown = useRef<{title: string; about?: string} | null>(null);
-  const steps = useRef<{title: string; about?: string; opener: StepOpener | undefined}[]>([]);
+  const shown = useRef<{title: string; stepId?: string} | null>(null);
+  const steps = useRef<{title: string; stepId?: string; opener: StepOpener | undefined}[]>([]);
   useEffect(() => {
     if (!open) {
       steps.current = [];
@@ -51,15 +51,15 @@ export function useStepFocus(
       return;
     }
     const last = shown.current;
-    shown.current = {title, about};
-    if (last === null || (last.title === title && last.about === about)) return;
+    shown.current = {title, stepId};
+    if (last === null || (last.title === title && last.stepId === stepId)) return;
     const earlier = steps.current.findIndex((step) => step.title === title);
     let target: HTMLElement | null = null;
     let field: HTMLElement | null = null;
     let pressedAt: number | undefined;
     if (earlier >= 0) {
-      const {opener, about: openedAbout} = steps.current[earlier];
-      if (openedAbout === about) {
+      const {opener, stepId: openedStepId} = steps.current[earlier];
+      if (openedStepId === stepId) {
         target = findOpener(body, opener);
         pressedAt = opener?.top;
       }
@@ -85,7 +85,7 @@ export function useStepFocus(
     let frame = 0;
     queueMicrotask(() => (frame = requestAnimationFrame(showPlace)));
     return () => cancelAnimationFrame(frame);
-  }, [open, title, titleRef, body, about]);
+  }, [open, title, titleRef, body, stepId]);
 }
 
 const focusedFieldIn = (body: HTMLElement | null) =>
