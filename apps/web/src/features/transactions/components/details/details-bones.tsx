@@ -4,6 +4,8 @@ import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {RuledRowBones} from '@/components/core/row';
 
+import {PaymentsAroundBones} from './payments-around';
+
 export function DetailsBones() {
   return (
     <div role='status' aria-label='Loading transaction'>
@@ -15,6 +17,7 @@ export function DetailsBones() {
       </PropertyGroup>
       <RuledRowBones />
       <FoldBones />
+      <PaymentsAroundBones />
     </div>
   );
 }

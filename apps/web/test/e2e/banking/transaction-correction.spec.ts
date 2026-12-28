@@ -63,7 +63,9 @@ for (const {name, viewport} of [
       const [first, second, third] = ids;
       await chooseCategory(page, 'Groceries');
       await expect(details.similar).toHaveAccessibleName('2 similar transactions');
-      await expect(details.similar.getByRole('checkbox', {checked: false})).toHaveCount(2);
+      await expect(details.similar.getByRole('checkbox', {name: /€/, checked: false})).toHaveCount(
+        2,
+      );
       await expect(details.update).toHaveAccessibleName('Update 1 transaction');
       await expect(details.effect).toHaveAccessibleName('December 2026 · All visible accounts');
       for (const heading of [details.similar, details.effect])
@@ -110,7 +112,9 @@ for (const {name, viewport} of [
         release();
       }
       await expect(details.root.getByRole('status')).toHaveText('Change undone');
-      await expect(details.category).toHaveText('UndoneChoose category');
+      await expect(details.category).toHaveText(
+        'UndoneChoose categoryCategorization failed. Choose a category.',
+      );
       await expect(details.undo).toBeHidden();
       expect(await stored(page, ids.slice(0, 3))).toEqual([
         UNCATEGORIZED,

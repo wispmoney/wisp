@@ -10,6 +10,7 @@ import {
   formatBankTransactionCategorySource,
   formatBankTransactionCompactDate,
   formatOwnTransferEvidence,
+  isUncategorized,
 } from '@/features/banking/utils/formatters';
 
 export const isMovement = (transaction: BankTransaction) =>
@@ -18,14 +19,12 @@ export const isMovement = (transaction: BankTransaction) =>
 export const movementLabel = ({financialEventType}: BankTransaction) =>
   financialEventType === 'CURRENCY_EXCHANGE' ? 'Currency exchange' : 'Own transfer';
 
-export function categoryReason({
-  categoryStatus,
-  categorySource,
-  categoryWaitingUntil,
-}: BankTransaction) {
+export function categoryReason(transaction: BankTransaction) {
+  const {categoryStatus, categorySource, categoryWaitingUntil} = transaction;
   if (categoryWaitingUntil)
     return `Waiting until ${formatBankTransactionCompactDate(categoryWaitingUntil)}`;
   if (categoryStatus === 'FAILED') return 'Categorization failed. Choose a category.';
+  if (isUncategorized(transaction)) return null;
   return categorySource === 'MANUAL' ? null : formatBankTransactionCategorySource(categorySource);
 }
 

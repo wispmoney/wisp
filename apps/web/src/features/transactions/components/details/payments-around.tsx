@@ -53,9 +53,9 @@ export function PaymentsAround({transaction, onOpen}: PaymentsAroundProps) {
     );
   if (transaction.recurring && read.isPending && !failure)
     return (
-      <PropertyGroup title={TITLE}>
-        <PaymentBones />
-      </PropertyGroup>
+      <div role='status' aria-label='Loading payments'>
+        <PaymentsAroundBones />
+      </div>
     );
   if (!merchantGroupId) return null;
   return (
@@ -66,6 +66,12 @@ export function PaymentsAround({transaction, onOpen}: PaymentsAroundProps) {
     />
   );
 }
+
+export const PaymentsAroundBones = () => (
+  <PropertyGroup title={TITLE}>
+    <RowBones count={SHOWN} />
+  </PropertyGroup>
+);
 
 const PaymentBones = () => (
   <div role='status' aria-label='Loading payments'>

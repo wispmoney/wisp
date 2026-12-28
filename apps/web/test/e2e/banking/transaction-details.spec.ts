@@ -481,7 +481,7 @@ for (const viewport of [
         [
           details.root,
           loading.locator('span > span').first(),
-          loading.locator('> :last-child'),
+          loading.locator('> :nth-last-child(2)'),
         ].map(boxOf),
       );
       release();

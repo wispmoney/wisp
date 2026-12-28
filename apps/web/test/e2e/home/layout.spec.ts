@@ -543,7 +543,11 @@ for (const width of [1440, 1024]) {
     await expect(railOf(payment)).toBeInViewport();
     await expectNoHorizontalOverflow(page);
     await page.goto(`${payment.path}&payment=${details.id}`);
-    await expectPanelBesidePage(page, railOf(payment), 'a payment opened from it');
+    await expectPanelBesidePage(
+      page,
+      page.getByRole('complementary', {name: 'Transaction'}),
+      'a payment opened from it',
+    );
     await expectNoHorizontalOverflow(page);
   });
 }

@@ -355,7 +355,7 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         const details = transactionDetails(page);
         const transactionTrigger = transactionRow(page, 'Example Market').open;
         await transactionTrigger.click();
-        await expect(details.category).toHaveText('CategoryGroceries');
+        await expect(details.category).toHaveText('CategoryGroceriesSuggested by AI');
         await expectLogo(identityMark(page), LOGO);
         await animationsSettled(details.root);
         expect(await boxOf(identityMark(page))).toMatchObject({
