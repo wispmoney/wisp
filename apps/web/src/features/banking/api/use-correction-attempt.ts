@@ -27,11 +27,6 @@ export class UnconfirmedSaveError extends Error {
   }
 }
 
-export function toastSaveFailure(error: unknown, nothingSaved: string) {
-  if (error instanceof UnconfirmedSaveError) notice.failure(error.message, {id: error.saveId});
-  else notice.failure(nothingSaved);
-}
-
 export const NO_CHANGES = 'No transactions changed';
 
 export type SendOptions = {quiet?: boolean; onLost?: () => void};

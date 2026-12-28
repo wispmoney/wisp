@@ -4,9 +4,10 @@ import {useMemo} from 'react';
 import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
+import {groupBy} from '@/utils/group-by';
 
 import {dayAmount} from '../utils/amount-texts';
-import {type Schedule, byKind, groupBy, shownItems} from '../utils/schedule';
+import {type Schedule, byKind, shownItems} from '../utils/schedule';
 import {spokenPayments} from '../utils/words';
 
 function dayOf(
