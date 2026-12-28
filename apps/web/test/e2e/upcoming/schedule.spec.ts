@@ -100,6 +100,8 @@ for (const {today, paidThrough, days, late, to} of [
     expect(inWindow).toBeGreaterThan(0);
     const total = await figureOf(page).locator('.figure').first().textContent();
     expect(centsIn(total!)).toBe(inWindow);
+    await page.reload();
+    await expect(listed.first()).toBeVisible();
     const shown = await calendar(page)
       .getByRole('button')
       .evaluateAll((all) => all.map((day) => day.dataset.day!));

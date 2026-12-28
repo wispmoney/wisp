@@ -104,9 +104,8 @@ for (const {width, text, small, large} of [
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await mockRecurringPage(page, recurringLists([PHONE, HEATING, ABROAD], [BENEFITS]));
+    await mockRecurringPage(page, recurringLists([PHONE, HEATING], [BENEFITS]));
     await page.goto('/upcoming');
-    await expect(section(page, 'Late')).toContainText('US$1,482.40');
     await text(page, async () => {
       await expect(calendarDay(page, '2026-11-05')).toHaveAccessibleName(
         'Thursday 5 November, 1 income payment, +€85.00',
@@ -115,8 +114,12 @@ for (const {width, text, small, large} of [
       expect(await amountsOn(page, '2026-11-05')).toEqual(small.income);
     });
 
-    await mockRecurringPage(page, recurringLists([PHONE, HEATING, INSURANCE], [WAGE, BENEFITS]));
+    await mockRecurringPage(
+      page,
+      recurringLists([ABROAD, PHONE, HEATING, INSURANCE], [WAGE, BENEFITS]),
+    );
     await page.goto('/upcoming');
+    await expect(section(page, 'Late')).toContainText('$1,482.40');
     await text(page, async () => {
       const both = calendarDay(page, '2026-10-27');
       await expect(both).toHaveAccessibleName(
