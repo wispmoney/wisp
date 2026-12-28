@@ -24,7 +24,7 @@ import {
   mockBankRefresh,
   stackSetting,
 } from '../../utils/api-mocks';
-import {expectLogoPlate} from '../../utils/bank-connections';
+import {chooseDeleteEverything, expectLogoPlate} from '../../utils/bank-connections';
 import {connectThroughPicker} from '../../utils/bank-picker';
 import {watchConnections} from '../../utils/bank-refresh';
 import {
@@ -452,8 +452,7 @@ for (const {width, theme} of [
     await row.click();
     await expect(accounts.property('Access until')).toContainText('1 Jan 2030');
     await accounts.removeBank(BANK).click();
-    await accounts.removal.getByText('Delete everything', {exact: true}).click();
-    await expect(accounts.removalChoice('Delete everything')).toBeChecked();
+    await chooseDeleteEverything(accounts.removal);
     try {
       await expect.poll(() => refreshRequests).toBe(1);
       await expect(accounts.removal.getByRole('status')).toHaveText(SYNC_IN_PROGRESS_REMOVAL);
@@ -466,9 +465,7 @@ for (const {width, theme} of [
     await page.keyboard.press('Escape');
     await expect(accounts.removal).toBeHidden();
     await expect(accounts.panelBalance).toHaveText('€1,000.00');
-    await expect(
-      accounts.panel.locator('header').getByText('Account', {exact: true}),
-    ).toBeVisible();
+    await expect(accounts.property('Type')).toHaveText('Account');
     await expectNoHorizontalOverflow(page);
     expect(refreshRequests).toBe(1);
   });
@@ -483,7 +480,7 @@ for (const {width, theme} of [
     await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
     const accounts = accountsPage(page);
     await accounts.removeBank(BANK).click();
-    await accounts.removal.getByText('Delete everything', {exact: true}).click();
+    await chooseDeleteEverything(accounts.removal);
     await accounts.confirmRemoval.click();
 
     await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();

@@ -17,7 +17,7 @@ import {type AccountContext, type EditedPart, Overview} from './overview';
 type Step = 'details' | EditedPart;
 
 const TITLES: Record<Step, string> = {
-  details: 'Account details',
+  details: 'Account',
   name: 'Name',
   bank: 'Bank',
   balance: 'Balance today',
@@ -110,7 +110,7 @@ function Session({
       onBack={step === 'details' ? undefined : back}
       footer={saves && <div ref={setFooter} className='w-full' />}
     >
-      <div {...openers} data-testid='account-details'>
+      <div {...openers}>
         <StepMovement step={step} place={step === 'details' ? 0 : 1} className='flex flex-col'>
           {body()}
         </StepMovement>

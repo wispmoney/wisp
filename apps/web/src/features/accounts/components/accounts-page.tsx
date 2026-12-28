@@ -237,7 +237,10 @@ function Accounts({search}: AccountsPageProps) {
           side={
             wide &&
             panelOpen && (
-              <div ref={setDetailsHost} className='flex max-h-side-height min-h-0 flex-1 flex-col has-data-fills:h-side-height has-data-fills:flex-none' />
+              <div
+                ref={setDetailsHost}
+                className='flex max-h-side-height min-h-0 flex-1 flex-col has-data-fills:h-side-height has-data-fills:flex-none'
+              />
             )
           }
           sideLabel='Account details'

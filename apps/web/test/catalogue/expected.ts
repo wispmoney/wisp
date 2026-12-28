@@ -3382,6 +3382,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: '[data-layer="dialog"]',
+      opener: 'blocked-open',
+      part: 'button:last-child',
+      both: {height: 48, opacity: '0.5'},
+      wide: {height: 40},
+      ...paints(paint('backgroundColor', COLOURS.negative), paint('color', PAPER)),
+    },
+    {
+      sample: '[data-layer="dialog"]',
       opener: 'running-open',
       part: 'button:last-child',
       both: {height: 48},

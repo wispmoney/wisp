@@ -90,11 +90,7 @@ export function Overview({
         title={name}
         caption={[bank, accountDetail(account, name)].filter(Boolean).join(' · ')}
         amount={
-          <Figure
-            size='figure'
-            longest={line.longest ?? {text: balance}}
-            data-testid='account-balance'
-          >
+          <Figure size='figure' longest={line.longest ?? {text: balance}}>
             {balance}
           </Figure>
         }
@@ -106,16 +102,11 @@ export function Overview({
         {isImported && importOn && (
           <PropertyRow
             label='Balance'
-            data-testid='account-balance-source'
             value={balanceSource(account)}
             onClick={() => onEdit('balance')}
           />
         )}
-        <PropertyRow
-          label='Status'
-          data-testid='account-status'
-          value={<Status freshness={freshness} />}
-        />
+        <PropertyRow label='Status' value={<Status freshness={freshness} />} />
         {!isImported && bankSync && (
           <PropertyRow
             label='Access until'

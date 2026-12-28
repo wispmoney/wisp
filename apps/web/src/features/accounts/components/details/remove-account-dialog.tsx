@@ -123,7 +123,6 @@ export function RemoveAccountDialog({
       }}
     >
       <FactsList
-        data-testid='remove-account-summary'
         facts={[
           ['The account', name],
           ['Transactions', count(counts?.transactions)],

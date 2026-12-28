@@ -48,7 +48,6 @@ export function RecentTransactions({
   return (
     <PropertyGroup
       title='Transactions'
-      data-testid='account-transactions'
       showsAction={rows?.length !== 0}
       action={
         <TextLink to='/transactions' search={{bankAccountIds: [account.id]}}>
@@ -106,7 +105,6 @@ export function AccountImports({
   return (
     <PropertyGroup
       title='Imports'
-      data-testid='account-imports'
       action={
         <Button variant={isStale ? 'soft' : 'text'} onClick={onImport}>
           {isStale || imports.length > 0 ? 'Import a newer file' : 'Import a file'}

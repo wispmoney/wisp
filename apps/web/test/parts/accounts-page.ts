@@ -6,15 +6,13 @@ const startingWith = (name: string) =>
 const BALANCE_NOTE = /( (more|less) than on |^Same as on |^No data after |^No balance known for )/;
 const MONEY_ALONE = /^\P{L}*\p{Sc}[\d,.]+$/u;
 
+const STEP = /^(Account|Name|Bank|Balance today)$/;
+
 export function accountsPage(page: Page) {
   const main = page.getByRole('main');
   const panel = page
     .getByRole('complementary', {name: 'Account details'})
-    .or(
-      page
-        .getByRole('dialog')
-        .filter({has: page.getByText("The account's balance, details, transactions and imports")}),
-    );
+    .or(page.getByRole('dialog', {name: STEP}));
   const total = main.getByRole('region', {name: 'Total balance', includeHidden: true});
   const removal = page.getByRole('dialog', {name: /^(Remove|Delete) .+\?$/});
   return {
@@ -38,18 +36,29 @@ export function accountsPage(page: Page) {
       scope.getByRole('button', {name: /^(Day by day|Month by month)$/}),
     balanceTable: page.getByRole('table', {name: /^(Total balance|Balance) at the end of each /}),
     panel,
-    panelBalance: panel.locator('header').getByRole('paragraph').nth(1),
+    panelName: (name: string) => panel.getByRole('heading', {level: 3, name, exact: true}),
+    panelBalance: panel
+      .getByRole('heading', {level: 3})
+      .first()
+      .locator('xpath=following-sibling::p[2]'),
+    edit: (label: 'Name' | 'Bank' | 'Balance') =>
+      panel.getByRole('button', {name: new RegExp(`^${label}`)}),
+    accountName: panel.getByRole('textbox', {name: 'Account name'}),
+    balanceToday: panel.getByRole('textbox', {name: /^Balance of .+ today$/}),
+    findBank: panel.getByRole('combobox', {name: 'Search or type a bank'}),
+    back: panel.getByRole('button', {name: 'Back', exact: true}),
     property: (label: string) =>
       panel
-        .locator('div')
-        .filter({has: page.getByRole('term').getByText(label, {exact: true})})
-        .last(),
+        .getByRole('term')
+        .getByText(label, {exact: true})
+        .locator('xpath=following-sibling::dd'),
     hideSwitch: panel.getByRole('switch', {name: 'Hide from lists and totals'}),
-    closePanel: panel.getByRole('button', {name: 'Close account'}),
+    closePanel: panel.getByRole('button', {name: 'Close', exact: true}),
     removeBank: (bankName: string) => panel.getByRole('button', {name: `Remove ${bankName}`}),
     removal,
     removalChoice: (choice: 'Keep accounts and history' | 'Delete everything') =>
       removal.getByRole('radio', {name: new RegExp(`^${choice}`)}),
+    typedDelete: removal.getByRole('textbox', {name: 'Type DELETE to confirm'}),
     confirmRemoval: removal.getByRole('button', {
       name: /^(Remove connection|Delete everything|Removing…|Deleting…)$/,
     }),

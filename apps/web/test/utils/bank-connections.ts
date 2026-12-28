@@ -93,14 +93,10 @@ export async function expectLogoPlate(plates: Locator) {
     .toEqual(Array.from({length: shown}, () => plate));
 }
 
-export const panelRow = (panel: Locator, label: string) =>
-  panel
-    .locator('dl > div')
-    .filter({has: panel.page().locator('dt', {hasText: new RegExp(`^${label}`)})});
-
 export async function chooseDeleteEverything(dialog: Locator) {
   await dialog.getByText('Delete everything', {exact: true}).click();
   await expect(dialog.getByRole('radio', {name: /^Delete everything/})).toBeChecked();
+  await dialog.getByRole('textbox', {name: 'Type DELETE to confirm'}).fill('DELETE');
 }
 
 export async function routeMockedBankApp(page: Page, baseURL: string | undefined) {

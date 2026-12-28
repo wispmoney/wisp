@@ -165,7 +165,7 @@ test('opens an account in the panel without moving its row, and closing it by it
   await animationsSettled(row);
   expect((await boxOf(row)).y).toBeCloseTo(rowTop, 0);
   const {panel} = accounts;
-  await expect(panel.getByRole('heading', {name: 'Daily spending'})).toBeVisible();
+  await expect(accounts.panelName('Daily spending')).toBeVisible();
   await expect(accounts.panelBalance).toHaveText('€123.45');
   for (const [label, value] of [
     ['Status', 'Synced 35 days ago'],
@@ -517,39 +517,28 @@ test('changes an imported account’s bank from its panel, which moves it under 
   const ing = accounts.bank('ING');
   const staleLine = ing.getByText(/^Imported · up to .+ · 40 days ago$/);
   await expect(accounts.panel).toContainText('Unknown bank');
-  const picker = accounts.panel.getByRole('combobox', {name: 'Bank'});
-  await expect(picker).toHaveText('Choose a bank');
-  await picker.click();
-  const choices = page.getByRole('listbox');
-  await expect(choices.getByRole('option')).toHaveCount(2);
-  await expect(choices.getByRole('option', {name: BANK, exact: true})).toBeVisible();
-  await expect(choices.getByRole('option', {name: 'ING', exact: true})).toBeVisible();
-  const corners = await choices
-    .getByTestId('bank-logo')
-    .first()
-    .evaluate((logo) => getComputedStyle(logo).borderRadius);
-  for (const logo of await choices.getByTestId('bank-logo').all())
-    await expect(logo).toHaveCSS('border-radius', corners);
-  await expect(
-    choices.getByRole('option', {name: BANK, exact: true}).locator('img:visible'),
-  ).toHaveAttribute('src', LOGO_URL);
-  await expect(
-    choices.getByRole('option', {name: 'ING', exact: true}).locator('img:visible'),
-  ).toHaveAttribute('src', ING_LOGO_URL);
+  const bank = accounts.edit('Bank');
+  await expect(bank).toHaveText('BankChoose a bank');
+  await bank.click();
+  const choices = accounts.panel.getByRole('option');
+  const choice = (name: string) => accounts.panel.getByRole('option', {name, exact: true});
+  await expect(choices).toHaveCount(2);
+  await expect(choice(BANK).locator('img:visible')).toHaveAttribute('src', LOGO_URL);
+  await expect(choice('ING').locator('img:visible')).toHaveAttribute('src', ING_LOGO_URL);
   await expect(
     page.getByText('Files you import into this account later need to come from this bank.'),
   ).toBeVisible();
-  await page.getByRole('combobox', {name: 'Search banks'}).fill('Example Savings Bank');
-  await choices.getByRole('option', {name: 'Use "Example Savings Bank"'}).click();
-  await expect(picker).toHaveText('ESExample Savings Bank');
-  await expect(picker.getByTestId('bank-logo')).toHaveCSS('border-radius', corners);
+  await accounts.findBank.fill('Example Savings Bank');
+  await accounts.panel.getByRole('button', {name: 'Use "Example Savings Bank"'}).click();
+  await expect(bank).toHaveText('BankExample Savings Bank');
+  await expect(bank).toBeFocused();
   await expect(
     accounts.bank('Example Savings Bank').getByRole('button', {name: /^Example Pocket/}),
   ).toBeVisible();
   await expect(accounts.bank('Unknown bank')).toHaveCount(0);
 
-  await picker.click();
-  await choices.getByRole('option', {name: 'ING', exact: true}).click();
+  await bank.click();
+  await choice('ING').click();
   await expect(ing.getByRole('button', {name: /^Example Pocket/})).toBeVisible();
   await expect(staleLine).toBeVisible();
   await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
