@@ -22,6 +22,7 @@ import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
   formatAmount,
+  formatEstimate,
   formatRelativeDays,
   riseTone,
   signed,
@@ -29,8 +30,10 @@ import {
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import type {Failure} from '@/hooks/use-held-failure';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
+import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, formatMoney, formatWholeMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -53,7 +56,12 @@ export type PanelBanks = {
   isLoading: boolean;
   isReading: boolean;
 };
-export type PressedPayment = {id: string; top: number};
+export type PressedPayment = {
+  id: string;
+  order: string[];
+  top: number;
+  returnedTo?: HTMLElement | null;
+};
 
 export function RecurringSeriesDetail({
   pressedRef,
@@ -84,16 +92,30 @@ export function RecurringSeriesDetail({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const main = useKnownCurrency();
+  const {loaded} = payments;
+  const isReading = payments.query.isFetching;
   useLayoutEffect(() => {
-    if (!pressedRef.current) return;
-    const {id, top} = pressedRef.current;
-    pressedRef.current = null;
-    const scroller = scrollerOf(root.current!);
-    if (scroller) scroller.scrollTop = top;
-    root
-      .current!.querySelector<HTMLElement>(`[data-transaction-id="${id}"] a`)
-      ?.focus({preventScroll: true});
-  }, [pressedRef]);
+    const pressed = pressedRef.current;
+    if (!pressed) return;
+    const {id, order, top} = pressed;
+    const rowOf = (listed: string) =>
+      root.current!.querySelector<HTMLElement>(`[data-transaction-id="${listed}"] a`);
+    const at = order.indexOf(id);
+    const nearest = [...order.slice(at + 1), ...order.slice(0, at).reverse()];
+    const row = rowOf(id) ?? (isReading ? null : nearest.map(rowOf).find(Boolean)) ?? null;
+    if (row !== pressed.returnedTo) {
+      const scroller = scrollerOf(root.current!);
+      if (scroller) scroller.scrollTop = top;
+      row?.focus({preventScroll: true});
+      pressed.returnedTo = row;
+    }
+    const forget = () => (pressedRef.current = null);
+    const moves = ['keydown', 'pointerdown', 'wheel'];
+    for (const move of moves) document.addEventListener(move, forget, true);
+    return () => {
+      for (const move of moves) document.removeEventListener(move, forget, true);
+    };
+  }, [pressedRef, loaded, isReading]);
   const [picked, setPicked] = useState<number | null>(null);
   const charted = pointsShown(series, payments.query.data && points);
   const [pointed, setPointed] = useState<number | null>(null);
@@ -109,7 +131,7 @@ export function RecurringSeriesDetail({
     <div ref={root} className='flex flex-col'>
       <Identity
         mark={<SeriesMark series={series} size='identity' />}
-        title={series.name}
+        title={withoutIbans(series.name)}
         caption={
           <HoldRoom
             as='text'
@@ -171,7 +193,7 @@ export function RecurringSeriesDetail({
             withoutRecurring
             title='Payments'
             noun='payments'
-            label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}
+            label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${withoutIbans(series.name)}`}
             count={series.transactionCount}
             main={main}
             payments={payments}
@@ -183,7 +205,11 @@ export function RecurringSeriesDetail({
             onPress={(id, event) => {
               if (opensNewTab(event)) return;
               event.preventDefault();
-              pressedRef.current = {id, top: scrollerOf(root.current!)?.scrollTop ?? 0};
+              pressedRef.current = {
+                id,
+                order: payments.listed.map((payment) => payment.id),
+                top: scrollerOf(root.current!)?.scrollTop ?? 0,
+              };
               onOpenPayment(id);
             }}
           />
@@ -305,8 +331,10 @@ function PriceHistory({series}: {series: RecurringSeries}) {
                       change > 0 ? RISE[riseTone(series)] : 'text-ink-quiet',
                     )}
                   >
-                    {change > 0 ? '+' : '−'}
-                    {centsMoney(Math.abs(change), series.currency)}
+                    {unlessHidden(
+                      `${change > 0 ? '+' : '−'}${centsMoney(Math.abs(change), series.currency)}`,
+                      change > 0 ? 'More than before' : 'Less than before',
+                    )}
                   </span>
                 )}
               </span>
@@ -367,6 +395,7 @@ function FactRows({
 }: FactsProps & {loading?: boolean}) {
   const {currency, typicalAmount, monthlyEquivalent, flags} = series;
   const isVariable = series.amountKind === 'VARIABLE';
+  const yearly = isVariable ? formatEstimate : formatWholeMoney;
   const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
   return (
     <>
@@ -382,7 +411,10 @@ function FactRows({
           label='Latest payment'
           value={
             <span className={RISE[riseTone(series)]}>
-              {formatMoney(series.latestAmount, currency)} · higher than usual
+              {unlessHidden(
+                `${formatMoney(series.latestAmount, currency)} · higher than usual`,
+                'Higher than usual',
+              )}
             </span>
           }
         />
@@ -391,7 +423,7 @@ function FactRows({
         <Fact
           loading={loading}
           label='Per year'
-          value={`${isVariable ? 'about ' : ''}${formatWholeMoney(Number(monthlyEquivalent) * 12, baseCurrency)}`}
+          value={yearly(Number(monthlyEquivalent) * 12, baseCurrency)}
         />
       )}
       <Fact

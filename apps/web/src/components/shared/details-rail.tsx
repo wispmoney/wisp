@@ -1,27 +1,19 @@
-import {type ReactNode, useEffect, useRef} from 'react';
+import type {ReactNode} from 'react';
 
 import {useEscape} from '@/hooks/use-escape';
 
 export function DetailsRail({
   label,
   onClose,
-  focusOnOpen = false,
   children,
 }: {
   label: string;
   onClose: () => void;
-  focusOnOpen?: boolean;
   children: ReactNode;
 }) {
   useEscape(onClose);
-  const rail = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (focusOnOpen) rail.current!.focus({preventScroll: true});
-  }, [focusOnOpen]);
   return (
     <aside
-      ref={rail}
-      tabIndex={focusOnOpen ? -1 : undefined}
       aria-label={label}
       data-side-sheet=''
       data-state='open'

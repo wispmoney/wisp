@@ -38,6 +38,7 @@ export type LayerProps = {
   open: boolean;
   alreadyOpen?: boolean;
   title: string;
+  stepId?: string;
   onClose: () => void;
   onBack?: () => void;
   opener: Opener | (() => Opener);
@@ -150,6 +151,8 @@ export function LayerHeader({
   headerRef,
 }: HeaderProps) {
   const centred = presentation !== 'panel';
+  const isFull = centred && Boolean(onBack && action);
+  const isPinned = centred && !isFull && !search;
   const close = (
     <IconButton
       variant='soft'
@@ -157,9 +160,15 @@ export function LayerHeader({
       icon={<X />}
       locked={locked}
       tabIndex={decorative ? -1 : undefined}
-      className={cn(centred && !search && 'absolute right-0')}
+      className={cn(isPinned && 'absolute right-0')}
     />
   );
+  const closeButton =
+    presentation === 'popover' && !decorative ? (
+      <Popover.Close render={close} />
+    ) : (
+      <IconButton {...close.props} onClick={onClose} />
+    );
   if (search)
     return (
       <header
@@ -171,16 +180,17 @@ export function LayerHeader({
         )}
       >
         <span className='min-w-0 flex-1'>{search}</span>
-        <IconButton {...close.props} onClick={onClose} />
+        {closeButton}
       </header>
     );
   return (
     <header
       aria-hidden={decorative || undefined}
       className={cn(
-        'flex shrink-0 items-center [--lid-past:var(--spacing-past-pinned)]',
+        '@container/header flex shrink-0 items-center [--lid-past:var(--spacing-past-pinned)]',
         GROUND[ground],
         HEADER[presentation],
+        isFull && 'grid grid-cols-[minmax(min-content,1fr)_auto_minmax(min-content,1fr)] gap-x-1',
       )}
     >
       {onBack && (
@@ -190,7 +200,7 @@ export function LayerHeader({
           icon={<ArrowLeft />}
           locked={locked}
           onClick={onBack}
-          className={cn(centred && 'absolute left-0')}
+          className={cn(isPinned ? 'absolute left-0' : isFull && 'justify-self-start')}
         />
       )}
       <h2
@@ -201,20 +211,28 @@ export function LayerHeader({
           'min-w-0 font-text text-balance wrap-anywhere text-ink outline-none',
           presentation === 'panel'
             ? 'flex-1 text-panel-title'
-            : 'px-[calc(var(--spacing-layer-button)+--spacing(1))] text-center text-sheet-title',
+            : [
+                'text-center text-sheet-title',
+                !isFull && 'px-[calc(var(--spacing-layer-button)+--spacing(1))]',
+              ],
         )}
       >
         {title}
       </h2>
-      {action && !(centred && onBack) && (
-        <span className={cn('flex shrink-0', centred ? 'absolute left-0' : '-mr-0.5')}>
+      {isFull ? (
+        <span className='flex items-center justify-end gap-1'>
           {action}
+          {closeButton}
         </span>
-      )}
-      {presentation === 'popover' && !decorative ? (
-        <Popover.Close render={close} />
       ) : (
-        <IconButton {...close.props} onClick={onClose} />
+        <>
+          {action && (
+            <span className={cn('flex shrink-0', centred ? 'absolute left-0' : '-mr-0.5')}>
+              {action}
+            </span>
+          )}
+          {closeButton}
+        </>
       )}
     </header>
   );
@@ -264,6 +282,7 @@ export function Layer({
   open,
   alreadyOpen = false,
   title,
+  stepId,
   onClose,
   onBack,
   opener,
@@ -294,7 +313,7 @@ export function Layer({
   const [canOpen, setCanOpen] = useState(alreadyOpen);
   const allowOpening = useCallback(() => setCanOpen(true), []);
   const popupOpen = open && canOpen;
-  useStepFocus(open, title, titleRef, bodyNode);
+  useStepFocus(open, title, titleRef, bodyNode, stepId);
 
   let presentation: Presentation = 'sheet';
   if (search || (wide && (centred || (tall && panel === undefined)))) presentation = 'dialog';

@@ -148,9 +148,6 @@ const CommandShortcut = ({className, ...props}: React.HTMLAttributes<HTMLSpanEle
 CommandShortcut.displayName = 'CommandShortcut';
 
 export {
-  COMMAND_INPUT_FIELD,
-  COMMAND_INPUT_ICON,
-  COMMAND_INPUT_ROW,
   Command,
   CommandDialog,
   CommandInput,

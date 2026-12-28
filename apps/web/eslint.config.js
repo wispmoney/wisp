@@ -11,6 +11,7 @@ import apiErrorText from './eslint-rules/api-error-text.js';
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
 import layers from './eslint-rules/layers.js';
+import money from './eslint-rules/money.js';
 import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
 import queries from './eslint-rules/queries.js';
 
@@ -78,6 +79,20 @@ const SOURCE_SYNTAX = [
       'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
   },
 ];
+const MONEY_WRITTEN_ELSEWHERE = {
+  'src/utils/money.ts': 'the formatters',
+  'src/utils/format-currency.ts': 'the formatters',
+  'src/catalogue/**': 'sample data in the shape the API sends',
+};
+const NEVER_HOLDS_IBAN = {
+  Account: "the person's own name",
+  Bank: 'a bank in the list Wisp ships',
+  BankConnectionAspsp: "a bank in the provider's list",
+  ErrorCopy: "Wisp's own words",
+  PersonalAccessToken: 'a name the person gives a token',
+  Session: 'a browser and a device',
+  Tag: 'a name the person gives a tag',
+};
 const TEST_CALL = /^(test|it|describe)$/;
 const NO_STILL_TEST_NAME = {
   selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
@@ -278,6 +293,15 @@ export default [
     rules: {
       'layers/imports': ['error', {partImports: PART_IMPORTS}],
       'queries/shared-options': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: Object.keys(MONEY_WRITTEN_ELSEWHERE),
+    plugins: {money},
+    rules: {
+      'money/formatters': 'error',
+      'money/personal-text': ['error', {neverHoldsIban: NEVER_HOLDS_IBAN}],
     },
   },
   {
