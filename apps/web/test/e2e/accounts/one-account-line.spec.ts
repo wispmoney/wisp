@@ -87,6 +87,9 @@ test('the details of a hidden account that is far out of date run on faint to to
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(parts.readLabel(panel)).toHaveText(`Balance on ${label(lastDay)}`);
+  const transactions = parts.transactionsOf(panel);
+  await expect(transactions).toHaveText(`Transactions, ${label(lastDay)}`);
+  expect(new URL((await transactions.getAttribute('href'))!, page.url()).search).toContain(lastDay);
   await expect(parts.panelBalance).toHaveText('€300.00');
   const spoken = (date: string) => format(parseISO(date), 'd MMMM');
   await expect(chart).toHaveAttribute(

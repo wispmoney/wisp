@@ -46,6 +46,13 @@ export type ReadingDays<Day extends ReadingDay = ReadingDay> = {
 export const indexOfDay = (days: Pick<ReadingDay, 'from' | 'date'>[], day: string | undefined) =>
   day === undefined ? -1 : days.findIndex(({from, date}) => (from ?? date) <= day && day <= date);
 
+export function lastCoveredPeriod(days: readonly ReadingDay[], day: ReadingDay): ReadingDay {
+  const {carriedFrom} = day;
+  if (!carriedFrom) return day;
+  const covered = days.find(({from, date}) => (from ?? date) <= carriedFrom && carriedFrom <= date);
+  return {...(covered ?? {...day, from: carriedFrom, isRunning: false}), date: carriedFrom};
+}
+
 export function longestFigure(
   currency: string | null,
   days: Pick<ReadingDay, 'through'>[],
