@@ -80,9 +80,6 @@ export function previewRowTitle(row: BankImportLayoutPreviewRow) {
 export const PREVIEW_COPY =
   'These are the first and last transactions of your file, as they would be imported.';
 
-export const DATE_CHECK_COPY =
-  "This date can be read two ways. Check it matches your bank's statement before you continue.";
-
 export const END_CHECK_COPY: Record<NonNullable<BankImportLayoutProposal['endCheck']>, string> = {
   lastLine:
     "The last line of this file isn't read as a transaction. If it should be one, download the file again.",

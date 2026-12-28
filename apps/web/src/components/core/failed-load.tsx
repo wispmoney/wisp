@@ -18,7 +18,8 @@ type FailedLoadProps = {
   failure: Failure;
   className?: string;
 } & (
-  | {size: 'line'; isInRow?: boolean}
+  | {size: 'line'; isInRow?: boolean; isInForm?: undefined}
+  | {size: 'line'; isInRow?: undefined; isInForm: true}
   | {size: 'header'}
   | ({size: 'page'; isBesideClose?: undefined} & TitledLook)
   | ({size?: 'section'; isBesideClose?: boolean} & TitledLook)
@@ -43,7 +44,7 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
   const {retrying, tries, retry} = useRetry(root, failure.retry);
   if (look.size === 'line')
     return (
-      <div ref={root} className={cn(LINE, !look.isInRow && 'py-3.5', className)}>
+      <div ref={root} className={cn(LINE, !look.isInRow && !look.isInForm && 'py-3.5', className)}>
         <span key={tries} role='alert'>
           {look.isInRow ? `${title}.` : loadFailureText(title, failure.error)}
         </span>
@@ -119,7 +120,9 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
     >
       <div role='alert' className='flex flex-col gap-1'>
         <Title className='font-text text-copy text-balance wrap-anywhere text-ink'>{words}</Title>
-        <p className='text-detail text-balance wrap-anywhere text-ink-quiet'>{description}</p>
+        {description && (
+          <p className='text-detail text-balance wrap-anywhere text-ink-quiet'>{description}</p>
+        )}
       </div>
       <div className='flex flex-wrap items-center gap-x-6'>
         {tryAgain}

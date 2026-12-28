@@ -68,6 +68,17 @@ export const hasEndedWhole = (
   today: string,
 ) => spending !== null && daily.length === daysInMonth && end < today;
 
+export function daysWithout(pace: ScopedSpendingPace, flows: BankTransactionCashFlowFilterValue[]) {
+  const mayHideOnAnyDay = pace.excluded.missingBaseAmount > 0;
+  const paid = new Set(
+    [
+      ...(flows.includes('SPENDING') ? pace.categories.flatMap(({days}) => days) : []),
+      ...(flows.includes('INCOME') ? pace.incomeDays : []),
+    ].map(({day}) => day),
+  );
+  return (day: number) => !mayHideOnAnyDay && !paid.has(day);
+}
+
 export function spendingDays(
   pace: ScopedSpendingPace,
   {against, today}: {against: SpendingComparison; today: string},
@@ -85,6 +96,7 @@ export function spendingDays(
   const comparedAt = (day: number) =>
     isComplete && day === counted ? other?.whole : other?.daily[day - 1];
   const last = Math.min(pace.daysInMonth, Math.max(counted, ...pace.uncovered.map(({to}) => to)));
+  const isEmpty = daysWithout(pace, ['SPENDING']);
   const days = Array.from({length: last}, (_, index): SpendingDay => {
     const day = index + 1;
     const entry = day <= counted ? pace.daily[index] : undefined;
@@ -95,6 +107,7 @@ export function spendingDays(
       known,
       through: known ? toCents(entry.cumulative) : null,
       only: known ? toCents(entry.spending) : null,
+      hasNothing: known && isEmpty(day),
       compared: known && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
     };
   });

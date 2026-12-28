@@ -1,6 +1,7 @@
 import {type ReactNode, useState} from 'react';
 
 import {keepFocusClear} from '@/components/core/keep-focus-clear';
+import {ScrollEdge} from '@/components/core/scroll-edge';
 import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
@@ -8,6 +9,7 @@ import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
+import {pageScroller} from '@/utils/page-scroller';
 
 import {AppNav} from './app-nav';
 import {AppStateLine} from './app-state-line';
@@ -58,6 +60,7 @@ export function AppShell({children}: {children: ReactNode}) {
           <div ref={setPageTop} className='contents' />
           <InAppContext value={true}>{children}</InAppContext>
         </ScrollArea>
+        <ScrollEdge scrollerOf={pageScroller} />
         {!isDockless && <div aria-hidden className='dock-fade z-15' />}
       </main>
     </div>

@@ -1,5 +1,7 @@
 import {useSyncExternalStore} from 'react';
 
+import {guardsOpened} from '@/utils/double-press';
+
 function holds(onChange: (isHeld: boolean) => void) {
   let holders = 0;
   const change = (by: 1 | -1) => {
@@ -28,12 +30,17 @@ const notePress = (event: Event) => void pressesOverLayer.add(event);
 
 export const wasPressedOverLayer = (press: Event) => pressesOverLayer.has(press);
 
-export const marksLayerOpen = holds((isOpen) => {
+const holdsLayerOpen = holds((isOpen) => {
   isLayerOpen = isOpen;
   if (isOpen) window.addEventListener('pointerdown', notePress, true);
   else window.removeEventListener('pointerdown', notePress, true);
   layerListeners.forEach((listener) => listener());
 });
+
+export function marksLayerOpen(layer: Element | null) {
+  guardsOpened(layer);
+  return holdsLayerOpen();
+}
 
 const followLayers = (listener: () => void) => {
   layerListeners.add(listener);

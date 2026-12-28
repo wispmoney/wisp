@@ -119,8 +119,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
             ))}
           </div>
           <p className='pt-3 font-text text-detail text-balance text-ink-quiet'>
-            Your file isn&apos;t sent. Only the bank&apos;s name, country and file type are. You
-            won&apos;t get a reply.
+            Your file isn&apos;t sent. Only the bank&apos;s name, country and file type are.
           </p>
         </form>
       }

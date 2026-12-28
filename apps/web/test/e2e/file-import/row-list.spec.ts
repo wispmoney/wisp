@@ -1,3 +1,4 @@
+import type {Locator} from '@playwright/test';
 import type {BankTransactionsResponse} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
@@ -75,6 +76,15 @@ const STATEMENTS = [
   ),
 ];
 
+async function expectNoMarks(rows: Locator) {
+  await expect(rows.locator('svg, img')).toHaveCount(0);
+  const [row, name] = [
+    await boxOf(rows.first()),
+    await boxOf(rows.first().getByText('Example Cafe')),
+  ];
+  expect(name.x).toBe(row.x);
+}
+
 test('the rows of chosen files are found by name, date and amount before importing, and Back leads to the check with the search kept and nothing of it saved', async ({
   page,
   bankData,
@@ -97,6 +107,8 @@ test('the rows of chosen files are found by name, date and amount before importi
     'Example Market',
     'Example Employer',
   ]);
+  await animationsSettled(files.sheet);
+  await expectNoMarks(rows);
   for (const [text, row] of [
     ['market', /Example Market.*Already in Wisp/],
     ['10-06-2026', /Example Shop.*Possible duplicate/],
@@ -145,6 +157,7 @@ test('the transactions an import added are found by name, date and amount from i
   await expect(heading).toBeFocused();
   await expect(count).toHaveText('3 transactions');
   await expect(rows).toContainText(['Example Cafe', 'Example Kiosk', 'Example Employer']);
+  await expect(rows.first().locator('svg')).toHaveCount(1);
   for (const [text, name] of [
     ['kiosk', 'Example Kiosk'],
     ['20 July 2026', 'Example Cafe'],
@@ -276,7 +289,7 @@ test('the transactions of an import load as they are scrolled, after a refused p
   await expect(rows).toHaveCount(50);
   await wheelIntoView(page, rows.nth(49));
   const tryAgain = files.sheet.getByRole('button', {name: 'Try again'});
-  await expect(tryAgain).toBeVisible();
+  await expect(files.alert).toContainText("Couldn't load more transactions.");
   later.failing = false;
   await tryAgain.click();
   await expect(rows).toHaveCount(60);

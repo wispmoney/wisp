@@ -1,8 +1,12 @@
-import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
+import type {
+  BankTransactionCashFlowFilterValue,
+  ScopedSpendingPace,
+  SpendingComparison,
+} from '@wisp/contracts';
 import {differenceInCalendarDays, parseISO, subYears} from 'date-fns';
 
 import type {ReadingDays} from '@/features/banking/utils/reading-days';
-import {hasEndedWhole, spendingDays} from '@/features/banking/utils/spending-days';
+import {daysWithout, hasEndedWhole, spendingDays} from '@/features/banking/utils/spending-days';
 import {toCents} from '@/utils/money';
 
 export type Flow = 'income' | 'left-over';
@@ -17,6 +21,11 @@ type Amounts = {
   earlier?: ScopedSpendingPace;
   usual?: InAndOut | null;
   today: string;
+};
+
+const FLOWS: Record<Flow, BankTransactionCashFlowFilterValue[]> = {
+  income: ['INCOME'],
+  'left-over': ['INCOME', 'SPENDING'],
 };
 
 function amountsByDay({daily, incomeDays}: ScopedSpendingPace, flow: Flow) {
@@ -47,6 +56,7 @@ export function flowDays(
 ): FlowDays {
   const {days, counted, comparison} = spendingDays(pace, {against, today});
   const amounts = amountsByDay(pace, flow);
+  const isEmpty = daysWithout(pace, FLOWS[flow]);
   const through = addedUp(amounts);
   const before = earlier && addedUp(amountsByDay(earlier, flow));
   const isWhole = hasEndedWhole(pace, today);
@@ -67,6 +77,7 @@ export function flowDays(
     known,
     through: known ? through[index] : null,
     only: known ? amounts[index] : null,
+    hasNothing: known && isEmpty(index + 1),
     compared: known && comparison === 'compared' ? comparedOn(index, date) : null,
   }));
   const other = against === 'usual' ? usual : earlier && inAndOutOf(earlier);

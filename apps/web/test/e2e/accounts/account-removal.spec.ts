@@ -21,6 +21,7 @@ import {
   rateLimited,
 } from '../../utils/api-mocks';
 import {reopenTab, watchConnections} from '../../utils/bank-refresh';
+import {pauseInstalledClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -90,6 +91,54 @@ test.use({serviceWorkers: 'block'});
 test.beforeEach(async ({page}) => {
   await mockBankRefresh(page);
 });
+
+for (const {press, hasTouch, viewport, pressAt} of [
+  {
+    press: 'tap',
+    hasTouch: true,
+    viewport: {width: 390, height: 844},
+    pressAt: (page: Page, x: number, y: number) => page.touchscreen.tap(x, y),
+  },
+  {
+    press: 'click',
+    hasTouch: false,
+    viewport: {width: 1280, height: 800},
+    pressAt: async (page: Page, x: number, y: number, clickCount: number) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down({clickCount});
+      await page.mouse.up({clickCount});
+    },
+  },
+])
+  test.describe(`by ${press}`, () => {
+    test.use({hasTouch, viewport});
+
+    test(`a double ${press} on Remove opens its question and leaves it open, and a later ${press} beside it closes it`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData({bankName: BANK, accounts: [checking]});
+      await page.clock.install();
+      await page.goto('/accounts');
+      const accounts = accountsPage(page);
+      await accounts.account('Example Checking').click();
+      const remove = accounts.removeBank(BANK);
+      await remove.click({trial: true});
+      const {x, y, width, height} = await boxOf(remove);
+      const pressIt = (clickCount: number) =>
+        pressAt(page, x + width / 2, y + height / 2, clickCount);
+      await pauseInstalledClock(page);
+      await pressIt(1);
+      await page.clock.runFor(150);
+      await expect(accounts.removal).toHaveAttribute('data-state', 'open');
+      await pressIt(2);
+      await page.clock.runFor(1_000);
+      await expect(accounts.removal).toHaveAttribute('data-state', 'open');
+      await pressAt(page, 5, 5, 1);
+      await page.clock.resume();
+      await expect(accounts.removal).toBeHidden();
+    });
+  });
 
 test.describe('removing a bank connection', () => {
   test('requires explicit confirmation before deleting a connected bank and its accounts', async ({
