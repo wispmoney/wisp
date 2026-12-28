@@ -106,18 +106,58 @@ export const startedInWindow = ({from, accounts}: DataCoverage): ReportScope['ne
 type Names = (id: string) => string;
 export type ListNames = (id: string) => string | undefined;
 
-export const missingDaysNote = (
-  {bankAccountId, from, to}: ReportScope['missingDays'][number],
-  names: Names,
-  today?: string,
-) =>
-  `${names(bankAccountId)} has no data for ${today ? datedRangeLabel(from, to, today) : rangeLabel(from, to)}`;
+export type MissingRuns = ReportScope['missingDays'];
+type MissingRun = MissingRuns[number];
+type On = {on?: string; today?: string};
 
-export const missingDaysNotes = (missingDays: ReportScope['missingDays'], names: Names) =>
-  missingDays.map((run) => missingDaysNote(run, names)).join('. ');
+const runLabel = ({from, to}: MissingRun, today?: string) =>
+  today ? datedRangeLabel(from, to, today) : rangeLabel(from, to);
 
-export const missingDayTitle = (missingDays: ReportScope['missingDays'], day: string) =>
-  `${missingDays.length} accounts have no data for ${rangeLabel(day, day)}`;
+export function missingDaysWords(days: MissingRuns, names: Names, {on, today}: On = {}) {
+  const ids = new Set(idsOf(days));
+  const who = ids.size === 1 ? `${names(days[0].bankAccountId)} has` : `${ids.size} accounts have`;
+  const which = on ? rangeLabel(on, on) : 'some days';
+  return `${who} no data for ${days.length === 1 ? runLabel(days[0], today) : which}`;
+}
+
+export const listedMissingDays = (
+  days: MissingRuns,
+  names: ListNames,
+  {on, today}: On = {},
+): ListedAccount[] =>
+  [...new Set(idsOf(days))].map((id) => ({
+    id,
+    name: names(id),
+    detail: on
+      ? undefined
+      : days
+          .filter(({bankAccountId}) => bankAccountId === id)
+          .map((run) => runLabel(run, today))
+          .join(', '),
+  }));
+
+export function reachableMissingDays(
+  covered: readonly DataCoverageAccount[],
+  reachable: ScopeNotes[],
+  {start, end}: {start: string; end: string},
+): MissingRuns[] {
+  const missingIn = ({behind, others}: ScopeNotes) => {
+    const ids = [...idsOf(behind), ...others];
+    const through = behind[0]?.coveredThrough ?? end;
+    const last = through < end ? through : end;
+    return covered
+      .filter(({bankAccountId}) => ids.includes(bankAccountId))
+      .flatMap(({bankAccountId, ranges}) =>
+        ranges.slice(1).map((range, i) => {
+          const from = daysAfter(ranges[i].to, 1);
+          const to = daysAfter(range.from, -1);
+          return {bankAccountId, from: from > start ? from : start, to: to < last ? to : last};
+        }),
+      )
+      .filter(({from, to}) => from <= to);
+  };
+  return reachable.map(missingIn).filter((days) => days.length > 0);
+}
 
 type NewAccount = ReportScope['newAccounts'][number];
 
@@ -153,7 +193,7 @@ export type ListedGroup = {
   title?: string;
   accounts: ListedAccount[];
   note?: string;
-  action?: {label: string; onPress: () => void};
+  action?: {label: string; spoken?: string; onPress: () => void};
 };
 
 const lastDayOf = ({coveredThrough}: HeldBack, today: string) =>
@@ -171,10 +211,18 @@ export function missingDataTitle({behind, old, empty}: MissingData, names: Names
     : `${all.length} accounts have ${missing()}`;
 }
 
-export function leaveOutWords(behind: HeldBack[], names: ListNames) {
-  if (behind.length > 1) return 'Leave them out';
+const LONG_NAME = 24;
+
+export function leaveOutWords(
+  behind: HeldBack[],
+  names: ListNames,
+): {label: string; spoken?: string} {
+  if (behind.length > 1) return {label: 'Leave them out'};
   const name = names(behind[0].bankAccountId);
-  return name ? `Leave out ${name}` : 'Leave it out';
+  if (!name) return {label: 'Leave it out'};
+  return name.length > LONG_NAME
+    ? {label: 'Leave it out', spoken: `Leave it out, ${name}`}
+    : {label: `Leave out ${name}`};
 }
 
 export function missingDataGroups(
@@ -193,7 +241,7 @@ export function missingDataGroups(
     groups.push({
       title: `Your totals stop at ${lastDayOf(behind[0], today)}`,
       accounts: behind.map(dated),
-      action: onLeaveOut && {label: leaveOutWords(behind, names), onPress: onLeaveOut},
+      action: onLeaveOut && {...leaveOutWords(behind, names), onPress: onLeaveOut},
     });
   if (old.length > 0)
     groups.push({
@@ -210,4 +258,20 @@ export function missingDataGroups(
       accounts: empty.map(named),
     });
   return groups;
+}
+
+export function chosenGroups(
+  accounts: string[],
+  {old, empty}: Pick<MissingData, 'old' | 'empty'>,
+  names: ListNames,
+  today: string,
+): ListedGroup[] {
+  const apart = idsOf([...old, ...empty]);
+  const current = accounts.filter((id) => !apart.includes(id));
+  const missing = missingDataGroups({behind: [], old, empty}, names, today);
+  if (current.length === 0) return missing;
+  return [
+    {accounts: current.map((id) => ({id, name: names(id)}))},
+    ...missing.map((group) => ({...group, title: group.title ?? 'No data yet'})),
+  ];
 }

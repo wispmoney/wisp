@@ -9,7 +9,6 @@ import type {Against} from '@/features/banking/utils/against';
 import {reportLineRoom} from '@/features/banking/utils/line-room';
 import {noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import {comparedPeriod} from '@/features/banking/utils/shown-period';
 import {comparedPace, flowLinks, newAccountsOf} from '@/features/banking/utils/spending-days';
 import {uncomparedIn} from '@/features/banking/utils/uncompared';
@@ -142,7 +141,8 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
               ? comparedOnceEnded(period)
               : `Your data ends on ${longDayLabel(through)}`
           }
-          missing={missingDaysNotes(pace.scope.missingDays, notes.names)}
+          missingDays={pace.scope.missingDays}
+          names={notes.names}
         />
       );
     const isOnlyTheTotal =
@@ -151,9 +151,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
     return (
       <Comparison
         moreIsGood
-        uncompared={
-          (waits ? asked : settled) ?? uncomparedIn(reading.comparison, pace.scope, notes.names)
-        }
+        uncompared={(waits ? asked : settled) ?? uncomparedIn(reading.comparison, pace.scope)}
         compared={day.compared}
         through={day.through}
         newAccounts={newAccountsOf(pace, against.value)}

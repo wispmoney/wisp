@@ -1,5 +1,4 @@
 import {FailedLoad} from '@/components/core/failed-load';
-import {MissingDay} from '@/features/banking/components/missing-day';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {periodDrill} from '@/features/banking/utils/drill-links';
@@ -7,7 +6,6 @@ import {withoutRate} from '@/features/banking/utils/known-accounts';
 import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import {missingDayTitle, missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
@@ -71,8 +69,7 @@ export function BalanceReading(figures: ReadingProps) {
       ? atRest.missing
       : undefined;
   const isSentenceKnown = useSettledOnce(comparison.is !== 'loading');
-  const wordsOf = ({days, on}: MissingOn) =>
-    days.length > 1 ? missingDayTitle(days, on) : missingDaysNotes(days, names);
+  const missingOn = ({days, on}: MissingOn, opens = true) => ({missingDays: days, on, opens});
   const missingRate = (on: KnownBalance | undefined) =>
     lacksRateFor(
       withoutRate(on?.accounts ?? []).flatMap(({id}) => figures.currencies.get(id) ?? []),
@@ -82,15 +79,7 @@ export function BalanceReading(figures: ReadingProps) {
     if (comparison.is === 'failed') return 'failed';
     if (comparison.is !== 'not-comparable') return undefined;
     const {missing, lacksRate, isUnknown} = comparison;
-    if (missing)
-      return {
-        missingDays:
-          listed && missing.days.length > 1 ? (
-            <MissingDay {...missing} names={names} />
-          ) : (
-            wordsOf(missing)
-          ),
-      };
+    if (missing) return missingOn(missing, listed !== undefined);
     if (isUnknown) return 'no-balance';
     return lacksRate && {missingRate: missingRate(lacksRate)};
   };
@@ -174,7 +163,7 @@ export function BalanceReading(figures: ReadingProps) {
         <EarlierDelta
           figures={figures}
           {...(comparison.is === 'failed' && day?.through != null && failures[comparison.request])}
-          listed={listed && {missingDays: <MissingDay {...listed} names={names} live={false} />}}
+          listed={listed && missingOn(listed)}
           data-testid='balance-delta'
         >
           {words(day)}

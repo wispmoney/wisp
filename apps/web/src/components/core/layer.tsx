@@ -62,6 +62,12 @@ const FOCUS_TRAP = '[role="dialog"]:not([data-layer])';
 const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
 
+function seenBox(opener: HTMLElement, isFromStart: boolean) {
+  const {x, y, width, height} = opener.getBoundingClientRect();
+  const bleed = isFromStart ? Math.max(0, -parseFloat(getComputedStyle(opener).marginLeft)) : 0;
+  return new DOMRect(x + bleed, y, width - bleed, height);
+}
+
 const MEANT_TO_CLOSE = new Set(['close-press', 'escape-key']);
 
 type ChangeDetails = {reason: string; event: Event; cancel: () => void};
@@ -302,7 +308,7 @@ export function Layer({
     contextElement: openerOf(opener) ?? undefined,
     getBoundingClientRect: () => {
       const target = openerOf(opener);
-      if (open && target?.isConnected) openerBox.current = target.getBoundingClientRect();
+      if (open && target?.isConnected) openerBox.current = seenBox(target, startsAtOpener);
       return openerBox.current ?? new DOMRect();
     },
   };

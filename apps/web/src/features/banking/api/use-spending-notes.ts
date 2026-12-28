@@ -4,7 +4,12 @@ import {useEffect, useMemo, useState} from 'react';
 
 import {TOGETHER_FOR_MS, useIsInTime} from '@/hooks/use-is-in-time';
 
-import {missingDataOf, reachableNotes, startedInWindow} from '../utils/scope-notes';
+import {
+  missingDataOf,
+  reachableMissingDays,
+  reachableNotes,
+  startedInWindow,
+} from '../utils/scope-notes';
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {dataCoverageQueryOptions, lastCoverage} from './data-coverage';
 import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
@@ -156,6 +161,14 @@ export function useSpendingNotes({
     () => (covered ? reachableNotes(covered.accounts, accounts, covered.to, periodEnd) : []),
     [covered, accounts, periodEnd],
   );
+  const {start, end} = set.pace ?? {};
+  const missingRooms = useMemo(
+    () =>
+      covered && start && end
+        ? reachableMissingDays(covered.accounts, reachable, {start, end})
+        : [],
+    [covered, reachable, start, end],
+  );
   const startedAccounts = useMemo(() => (covered ? startedInWindow(covered) : []), [covered]);
 
   const hasNotes =
@@ -174,6 +187,7 @@ export function useSpendingNotes({
     room: set.pace ? [set.pace] : [],
     unscoped: accounts && set.all,
     reachable,
+    missingRooms,
     startedAccounts,
     accountNames: set.names,
     names: namesFrom(set.names),

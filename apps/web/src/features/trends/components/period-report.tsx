@@ -171,6 +171,7 @@ export function PeriodReport({
     accountNames: answered.accountNames,
     basis: {
       reachable: answered.reachable,
+      missingRooms: answered.missingRooms,
       startedAccounts: answered.startedAccounts,
       unscoped: answered.unscoped,
       currencies: currenciesOf(connections.bankConnections),
@@ -263,6 +264,7 @@ function PeriodSpending(figures: ReadingProps) {
       pace={pace}
       unscoped={notes.unscoped}
       room={notes.room}
+      missingRooms={notes.missingRooms}
       startedAccounts={notes.startedAccounts}
       fallbackCurrency={figures.fallbackCurrency}
       names={notes.names}

@@ -307,6 +307,10 @@ function drawFree({
   attention = false,
 }: Drawing & {look: keyof typeof FREE_LOOKS}): Drawn {
   const gap = FREE_GAPS[look];
+  const titleBeside =
+    look === 'wrapped' && typeof title === 'string'
+      ? {flexBasis: `max(var(--spacing-title-room), ${Math.ceil(title.length / 2)}ch)`}
+      : undefined;
   const text = (
     <>
       {leading}
@@ -342,6 +346,7 @@ function drawFree({
         {amount ? (
           <span className={cn('flex min-w-0 flex-1 flex-wrap items-center', gap)}>
             <span
+              style={leading ? undefined : titleBeside}
               className={cn(
                 'flex min-w-0 items-center',
                 gap,

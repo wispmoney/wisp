@@ -10,6 +10,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 import {
   type MissingData,
   type ScopeNotes,
+  chosenGroups,
   leaveOutWords,
   missingDataGroups,
   missingDataOf,
@@ -34,12 +35,19 @@ type NotesProps = {
 
 function Notes({notes, names, choice, live}: NotesProps) {
   const missing = missingDataOf(notes);
+  const isInList = (notes.chosen?.length ?? 0) > 1 && missing?.behind.length === 0;
   return (
     <>
       {notes.chosen && choice && (
-        <ChosenLine accounts={notes.chosen} names={names} live={live} {...choice} />
+        <ChosenLine
+          accounts={notes.chosen}
+          missing={isInList ? missing : undefined}
+          names={names}
+          live={live}
+          {...choice}
+        />
       )}
-      {missing && (
+      {missing && !isInList && (
         <MissingLine
           missing={missing}
           names={names}
@@ -53,18 +61,24 @@ function Notes({notes, names, choice, live}: NotesProps) {
 
 function ChosenLine({
   accounts,
+  missing = {old: [], empty: []},
   names,
   showAll,
   onShowAll,
   live,
-}: Pick<NotesProps, 'names' | 'live'> & Omit<Choice, 'onLeaveOut'> & {accounts: string[]}) {
+}: Pick<NotesProps, 'names' | 'live'> &
+  Omit<Choice, 'onLeaveOut'> & {
+    accounts: string[];
+    missing?: Pick<MissingData, 'old' | 'empty'>;
+  }) {
+  const today = useLocalDate();
   return (
     <p className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}>
       {accounts.length > 1 ? (
         <AccountsButton
           title={`${accounts.length} accounts chosen`}
           names={names}
-          groups={(listNames) => [{accounts: accounts.map((id) => ({id, name: listNames(id)}))}]}
+          groups={(listNames) => chosenGroups(accounts, missing, listNames, today)}
           live={live}
         />
       ) : (
@@ -96,6 +110,7 @@ function MissingLine({
   const title = missingDataTitle(missing, names, today);
   const isHeldBack = behind.length > 0;
   const opener = live && isHeldBack && onLeaveOut ? 'leave-out' : undefined;
+  const leaveOut = leaveOutWords(behind, names);
   const isOne = behind.length + old.length + empty.length === 1;
   return (
     <p
@@ -122,8 +137,13 @@ function MissingLine({
       {isOne && isHeldBack && onLeaveOut && (
         <>
           {' '}
-          <Button variant='text' data-report-opener={opener} onClick={onLeaveOut}>
-            {leaveOutWords(behind, names)}
+          <Button
+            variant='text'
+            aria-label={leaveOut.spoken}
+            data-report-opener={opener}
+            onClick={onLeaveOut}
+          >
+            {leaveOut.label}
           </Button>
         </>
       )}

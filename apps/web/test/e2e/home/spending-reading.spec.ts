@@ -249,11 +249,11 @@ for (const {width, height, texts} of [
     };
     const leaveOutAndShowAll = async () => {
       const all = await places();
-      await heldBack.getByRole('button', {name: `Leave out ${LONG_SAVINGS}`}).click();
+      await heldBack.getByRole('button', {name: `Leave it out, ${LONG_SAVINGS}`}).click();
       await expect(scopeBand).toContainText('2 accounts chosen');
       await expect(heldBack).toContainText(`${LONG_CARD} has no data after 8 Oct`);
       expect(layoutShifts(all, await places())).toEqual([]);
-      await heldBack.getByRole('button', {name: `Leave out ${LONG_CARD}`}).click();
+      await heldBack.getByRole('button', {name: `Leave it out, ${LONG_CARD}`}).click();
       await expect(heldBack).toHaveCount(0);
       await expect(scopeBand).toContainText(LONG_JOINT);
       await expect(figure).toHaveText('€1,109.09');
@@ -299,7 +299,7 @@ for (const width of [390, 1280])
         late,
         {...late, alias: 'Holiday savings', transactions: []},
         {...old, alias: 'Old card'},
-        {...old, alias: 'Old savings'},
+        {...old, alias: LONG_SAVINGS},
       ],
     });
     await bankData({bankName: 'Example Second Bank', accounts: [{name: 'Example Shared'}]});
@@ -308,6 +308,9 @@ for (const width of [390, 1280])
     const dialog = (name: string) => page.getByRole('dialog', {name});
     await expect(noRecentData).toHaveText('5 accounts have no recent data');
     await expectLoaded(page);
+    const line = noRecentData.locator('xpath=ancestor::p');
+    const room = line.locator('xpath=../..');
+    expect((await boxOf(room)).height).toBeCloseTo((await boxOf(line)).height, 0);
     const heading = spending.getByRole('heading', {name: 'Spending'});
     const toChart = async () => (await boxOf(chart)).y - (await boxOf(heading)).y;
     const before = await toChart();
@@ -329,9 +332,13 @@ for (const width of [390, 1280])
     ]);
     const longAgo = group('No data for over a month');
     await expect(longAgo.getByRole('listitem')).toHaveText([
+      `${LONG_SAVINGS}No data after 31 Aug`,
       'Old cardNo data after 31 Aug',
-      'Old savingsNo data after 31 Aug',
     ]);
+    const longName = longAgo.getByText(LONG_SAVINGS);
+    await atLargeText(page, async () =>
+      expect(await longName.evaluate((name) => name.scrollHeight <= name.clientHeight)).toBe(true),
+    );
     await expect(longAgo).toContainText(
       "These don't hold your totals back. Their older transactions still count.",
     );
@@ -345,9 +352,9 @@ for (const width of [390, 1280])
     await page.getByRole('button', {name: '4 accounts chosen'}).click();
     await expect(dialog('4 accounts chosen').getByRole('listitem')).toHaveText([
       'Current account',
+      `${LONG_SAVINGS}No data after 31 Aug`,
+      'Old cardNo data after 31 Aug',
       'Example Shared',
-      'Old card',
-      'Old savings',
     ]);
     await page.keyboard.press('Escape');
     await page.goBack();

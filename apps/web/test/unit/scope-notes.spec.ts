@@ -2,11 +2,15 @@ import {describe, expect, test} from 'vitest';
 
 import {
   type ScopeNotes,
+  leaveOutWords,
+  listedMissingDays,
   listedNewAccounts,
   missingDataGroups,
   missingDataOf,
   missingDataTitle,
+  missingDaysWords,
   newAccountsWords,
+  reachableMissingDays,
 } from '../../src/features/banking/utils/scope-notes';
 
 const TODAY = '2026-11-12';
@@ -107,6 +111,67 @@ describe('the line above a report about accounts without recent data', () => {
   test('its list of accounts that all have no data yet has no heading', () => {
     expect(listed({outOfDate: [empty('Shared'), empty('Holiday')]})).toEqual([
       {title: undefined, accounts: ['Shared', 'Holiday'], note: undefined, action: undefined},
+    ]);
+  });
+});
+
+test('a button that leaves out an account with a long name says so shortly, and in full to a screen reader', () => {
+  const name = 'Example Joint Household Account';
+  expect(leaveOutWords([late(name)], same)).toEqual({
+    label: 'Leave it out',
+    spoken: `Leave it out, ${name}`,
+  });
+});
+
+describe('the note on days without data between two statements', () => {
+  const run = (bankAccountId: string, from: string, to = from) => ({bankAccountId, from, to});
+  const one = run('Savings', '2026-10-05', '2026-10-06');
+  const later = run('Savings', '2026-10-09');
+  const other = run('Card', '2026-10-06');
+
+  test('names the days of one account, and counts any more, which its list names with their days', () => {
+    expect(missingDaysWords([one], same)).toBe('Savings has no data for 5 – 6 Oct');
+    expect(missingDaysWords([one, later], same)).toBe('Savings has no data for some days');
+    expect(missingDaysWords([one, later, other], same)).toBe(
+      '2 accounts have no data for some days',
+    );
+    expect(listedMissingDays([one, later, other], same)).toEqual([
+      {id: 'Savings', name: 'Savings', detail: '5 – 6 Oct, 9 Oct'},
+      {id: 'Card', name: 'Card', detail: '6 Oct'},
+    ]);
+  });
+
+  test('about one day, it says that day, which its list leaves out', () => {
+    const on = '2026-10-06';
+    expect(missingDaysWords([one, other], same, {on})).toBe('2 accounts have no data for 6 Oct');
+    expect(listedMissingDays([one, other], same, {on})).toEqual([
+      {id: 'Savings', name: 'Savings', detail: undefined},
+      {id: 'Card', name: 'Card', detail: undefined},
+    ]);
+  });
+
+  test('leaving out the account behind can bring up days it kept out of the totals', () => {
+    const gapped = {
+      bankAccountId: 'Card',
+      source: 'file' as const,
+      coveredThrough: '2026-10-14',
+      ranges: [
+        {from: '2026-09-01', to: '2026-10-09'},
+        {from: '2026-10-12', to: '2026-10-14'},
+      ],
+    };
+    const behind = {
+      bankAccountId: 'Savings',
+      source: 'file' as const,
+      coveredThrough: '2026-10-08',
+      ranges: [{from: '2026-09-01', to: '2026-10-08'}],
+    };
+    const all = {...NONE, behind: [{...behind}], others: ['Card']};
+    const rest = {...NONE, chosen: ['Card'], others: ['Card']};
+    const october = {start: '2026-10-01', end: '2026-10-31'};
+    expect(reachableMissingDays([gapped, behind], [all], october)).toEqual([]);
+    expect(reachableMissingDays([gapped, behind], [all, rest], october)).toEqual([
+      [run('Card', '2026-10-10', '2026-10-11')],
     ]);
   });
 });

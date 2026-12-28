@@ -1,8 +1,8 @@
 import type {Page} from '@playwright/test';
-import type {BankConnection, TestBankDataRequest, UpdateBankAccountRequest} from '@wisp/contracts';
+import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {HOME_NOW, OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
-import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {runClock} from '../../utils/clock';
@@ -14,6 +14,7 @@ import {
   OTHER_IBAN,
   camt053,
   importStatements,
+  nameNewAccounts,
   statementFile,
 } from '../../utils/statement-files';
 import {categorySpent, chosenAddress, openReport, spent, viewed} from '../../utils/trends';
@@ -399,18 +400,7 @@ async function importWithoutEarlierDay(
       ),
     ]),
   );
-  const connections = await page.request.get(`${API_URL}/bank-connections`);
-  const banks = (await connections.json()) as BankConnection[];
-  const unnamed = banks.flatMap(({id, bankAccounts}) =>
-    bankAccounts.filter(({alias}) => !alias).map((account) => ({id, account})),
-  );
-  for (const [i, {id, account}] of unnamed.entries())
-    await expect(
-      await page.request.patch(`${API_URL}/bank-connections/${id}/accounts/${account.id}`, {
-        data: {alias: names[i]} satisfies UpdateBankAccountRequest,
-        headers: APP_ORIGIN_HEADERS,
-      }),
-    ).toBeOK();
+  await nameNewAccounts(page.request, names);
 }
 
 const EARLIER_WEEK = '/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14';

@@ -80,7 +80,7 @@ function AccountGroup({
             <RowLine
               look='wrapped'
               title={name ?? <WordBone words='Example Account' />}
-              value={<span className='text-detail text-ink-quiet'>{detail}</span>}
+              value={<span className='text-detail whitespace-normal text-ink-quiet'>{detail}</span>}
             />
           </li>
         ))}
@@ -90,6 +90,7 @@ function AccountGroup({
         <div className='pt-1'>
           <Button
             variant='soft'
+            aria-label={action.spoken}
             onClick={() => {
               onLeave();
               action.onPress();
