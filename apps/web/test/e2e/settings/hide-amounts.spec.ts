@@ -13,13 +13,18 @@ import {
 import {filterPanel} from '../../parts/filter-panel';
 import {paymentDetails} from '../../parts/payment-details';
 import {transactionList} from '../../parts/transaction-list';
-import {holdRequests} from '../../utils/api-mocks';
-import {expectNoAmounts, setAmountsHidden} from '../../utils/hidden-amounts';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {
+  expectNoAmounts,
+  hideAmountsElsewhere,
+  setAmountsHidden,
+  showAmountsElsewhere,
+} from '../../utils/hidden-amounts';
 import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 import {paymentPath} from '../../utils/payment-details';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
-import {merchantIdOf} from '../../utils/trends';
+import {type BankData, merchantIdOf} from '../../utils/trends';
 import {cancelSwitch, detail, openSeries} from '../../utils/upcoming';
 
 const NUMBER = '0417164300';
@@ -161,10 +166,7 @@ test("a merchant's filter, chip and bank details show only the end of an account
   await expectNoAmounts(page);
 });
 
-test('linking, unlinking and cancelling a recurring payment say only the end of an account number in its names', async ({
-  page,
-  bankData,
-}) => {
+async function joinedPayments(page: Page, bankData: BankData) {
   await bankData(
     fetchedThrough('2026-10-15', [
       ...payments(
@@ -180,12 +182,20 @@ test('linking, unlinking and cancelling a recurring payment say only the end of 
     ]),
   );
   await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
+}
+
+const joinedSwitch = (page: Page, older: string) =>
+  detail(page).getByRole('switch', {name: `Count ${older} as the same payment`});
+
+test('linking, unlinking and cancelling a recurring payment say only the end of an account number in its names', async ({
+  page,
+  bankData,
+}) => {
   await setAmountsHidden(page);
+  await joinedPayments(page, bankData);
   await page.goto('/upcoming');
   await openSeries(page, 'Example Motion ••4300 Exampletown');
-  const joined = detail(page).getByRole('switch', {
-    name: 'Count Example Motion ••4300 as the same payment',
-  });
+  const joined = joinedSwitch(page, 'Example Motion ••4300');
   await joined.click();
   await expect(toasts(page)).toContainText('Unlinked from Example Motion ••4300.');
   await expectNoAmounts(page);
@@ -196,6 +206,31 @@ test('linking, unlinking and cancelling a recurring payment say only the end of 
   await expect(toasts(page)).toContainText(
     'Example Motion ••4300 Exampletown is marked as cancelled.',
   );
+  await expectNoAmounts(page);
+});
+
+test('a notice that stands goes, and a failure that stands shows only the end of an account number, once another tab hides amounts', async ({
+  page,
+  bankData,
+}) => {
+  await joinedPayments(page, bankData);
+  await page.goto('/upcoming');
+  await openSeries(page, `${withIban('Example Motion')} Exampletown`);
+  let failing = true;
+  await errorReply(page, /\/recurring-series\/[^/]+\/continuation/, {when: () => failing});
+  await joinedSwitch(page, withIban('Example Motion')).click();
+  const alert = detail(page).getByRole('alert').filter({hasText: /./});
+  await expect(alert).toHaveText(`Couldn't unlink from ${withIban('Example Motion')}. Try again.`);
+  await hideAmountsElsewhere(page);
+  await expect(alert).toHaveText("Couldn't unlink from Example Motion ••4300. Try again.");
+  await expectNoAmounts(page);
+
+  failing = false;
+  await showAmountsElsewhere(page);
+  await joinedSwitch(page, withIban('Example Motion')).click();
+  await expect(toasts(page)).toContainText(`Unlinked from ${withIban('Example Motion')}.`);
+  await hideAmountsElsewhere(page);
+  await expect(toasts(page)).toBeHidden();
   await expectNoAmounts(page);
 });
 

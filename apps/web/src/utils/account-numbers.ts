@@ -1,11 +1,15 @@
 import {areAmountsHidden} from './hidden-amounts';
 
-const IBAN_START = /(?<![A-Z\d])[A-Z]{2}\d{2}(?:[\s.-]?[A-Z\d]){11,30}/gi;
+const APART = String.raw`[\s.-]{1,6}`;
+const IBAN_START = new RegExp(
+  String.raw`(?<![A-Z\d])[A-Z]{2}\d{2}(?:(?:${APART})?[A-Z\d]){11,30}`,
+  'gi',
+);
 const SHORTEST_IBAN = 15;
-const DIGITS = /\d(?:[\s.-]?\d){6,}/g;
-const DAY = String.raw`\d{1,2}[\s.-]\d{1,2}[\s.-](?:19|20)\d{2}`;
-const YEAR_FIRST = String.raw`(?:19|20)\d{2}(?:[\s.-]\d{1,2}){0,2}`;
-const DATES = new RegExp(`^(?:${DAY}|${YEAR_FIRST})(?:[\\s.-](?:${DAY}|${YEAR_FIRST}))*$`);
+const DIGITS = new RegExp(String.raw`\d(?:(?:${APART})?\d){6,}`, 'g');
+const DAY = String.raw`\d{1,2}${APART}\d{1,2}${APART}(?:19|20)\d{2}`;
+const YEAR_FIRST = String.raw`(?:19|20)\d{2}(?:${APART}\d{1,2}){0,2}`;
+const DATES = new RegExp(`^(?:${DAY}|${YEAR_FIRST})(?:${APART}(?:${DAY}|${YEAR_FIRST}))*$`);
 
 const compact = (text: string) => text.replace(/[^\dA-Z]/gi, '').toUpperCase();
 
@@ -21,11 +25,9 @@ function isIban(text: string) {
 }
 
 function ibanIn(candidate: string) {
-  for (let end = candidate.length; end >= SHORTEST_IBAN; end--) {
-    const isWhole = !/^[A-Z\d]/i.test(candidate.slice(end));
-    if (isWhole && isIban(candidate.slice(0, end))) return candidate.slice(0, end);
-  }
-  return null;
+  const ends = [...candidate.matchAll(/[A-Z\d](?![A-Z\d])/gi)].map(({index}) => index + 1);
+  const end = ends.reverse().find((at) => isIban(candidate.slice(0, at)));
+  return end === undefined ? null : candidate.slice(0, end);
 }
 
 function maskIbans(text: string) {

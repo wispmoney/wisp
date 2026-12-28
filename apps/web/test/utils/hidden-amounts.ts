@@ -9,11 +9,17 @@ const ACCOUNT_NUMBER = /\b[A-Z]{2}\d{2}(?: ?[A-Z\d]){11,}/;
 export const setAmountsHidden = (page: Page) =>
   page.addInitScript((key) => localStorage.setItem(key, 'on'), KEY);
 
-export const hideAmountsElsewhere = (page: Page) =>
-  page.evaluate((key) => {
-    localStorage.setItem(key, 'on');
-    window.dispatchEvent(new StorageEvent('storage', {key, newValue: 'on'}));
-  }, KEY);
+const chooseElsewhere = (page: Page, choice: 'on' | null) =>
+  page.evaluate(
+    ([key, newValue]) => {
+      if (newValue) localStorage.setItem(key, newValue);
+      else localStorage.removeItem(key);
+      window.dispatchEvent(new StorageEvent('storage', {key, newValue}));
+    },
+    [KEY, choice] as const,
+  );
+export const hideAmountsElsewhere = (page: Page) => chooseElsewhere(page, 'on');
+export const showAmountsElsewhere = (page: Page) => chooseElsewhere(page, null);
 
 const MASK = '••••';
 

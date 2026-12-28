@@ -15,6 +15,10 @@ const NAMES = [
   ['NL91\u2009ABNA\u20090417\u20091643\u200900', '••4300'],
   ['NL91\u202fABNA\u202f0417\u202f1643\u202f00', '••4300'],
   ['NL91-ABNA-0417-1643-00', '••4300'],
+  ['NL91  ABNA  0417  1643  00', '••4300'],
+  ['NL91 ABNA 0417\r\n  1643 00', '••4300'],
+  ['NL91 - ABNA - 0417 - 1643 - 00', '••4300'],
+  ['0417  164  300', '••4300'],
   ['NL91.ABNA.0417.1643.00', '••4300'],
   ['0417\u00a0164\u2009300', '••4300'],
   ['Rekening: NL91ABNA0417164300', 'Rekening: ••4300'],
@@ -34,6 +38,7 @@ const ORDINARY = [
   'Holiday 01.01.2027',
   'Holiday 1-1-2027',
   'Trip 2027-01-31',
+  'From 01.01.2027  -  31.01.2027',
   'From 01.01.2027 - 31.01.2027',
   'House 123456',
   'Credit card ••4242',
@@ -57,6 +62,12 @@ test("the bank's own text loses only a valid IBAN", () => {
   expect(
     resolveBankTransactionDisplayTitle({description: 'SEPA NL91ABNA0417164300 Example Shop'}),
   ).toBe('SEPA ••4300 Example Shop');
+});
+
+test('a text of 10,000 characters that looks like account numbers loses the real one', () => {
+  hideAmounts(true);
+  const text = 'NL00 '.repeat(2000);
+  expect(withoutAccountNumbers(`${text}NL91ABNA0417164300`)).toMatch(/ ••4300$/);
 });
 
 test('the name to edit or send is the real one, also while the shown one is masked', () => {

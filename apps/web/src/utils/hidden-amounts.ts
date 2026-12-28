@@ -25,6 +25,12 @@ export function hideAmounts(next: boolean) {
   return true;
 }
 
+export function onAmountsHidden(listener: () => void) {
+  subscribe(() => {
+    if (hidden) listener();
+  });
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
