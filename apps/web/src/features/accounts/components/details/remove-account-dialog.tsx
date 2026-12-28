@@ -4,6 +4,7 @@ import {useEffect, useState} from 'react';
 
 import {Dialog} from '@/components/core/dialog';
 import {FactsList} from '@/components/core/facts-list';
+import {FailedLoad} from '@/components/core/failed-load';
 import {notice} from '@/components/core/notice';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {
@@ -11,20 +12,22 @@ import {
   useRemoveBankAccount,
   useUpdateBankAccount,
 } from '@/features/file-import/api/use-bank-account-settings';
+import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {countLabel} from '@/utils/count-label';
 import {offlineReason} from '@/utils/offline-reason';
 
+import type {useAccountTransactions} from '../../api/use-account-transactions';
 import {isDeleteTyped} from '../../utils/delete-word';
 import {ConfirmDelete} from './confirm-delete';
-
-export type RemovalCounts = {transactions: number; imports: number | null} | null;
 
 type RemoveAccountDialogProps = {
   account: BankAccount;
   connection: BankConnection;
-  counts: RemovalCounts;
+  imports: ReturnType<typeof useBankImports>;
+  transactions: ReturnType<typeof useAccountTransactions>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRemoved: () => void;
@@ -33,7 +36,8 @@ type RemoveAccountDialogProps = {
 export function RemoveAccountDialog({
   account,
   connection,
-  counts,
+  imports,
+  transactions,
   open,
   onOpenChange,
   onRemoved,
@@ -66,10 +70,18 @@ export function RemoveAccountDialog({
       predicate: ({state}) =>
         (state.variables as {accountId?: string} | undefined)?.accountId === account.id,
     }) > 0;
+  const transactionCount = transactions.data?.pages[0]?.total;
+  const importCount = imports.data?.filter(
+    ({accounts}) => accounts.length > 0 && accounts.every(({id}) => id === account.id),
+  ).length;
+  const countsImports = imports.state !== 'off';
+  const isCounted = transactionCount !== undefined && (!countsImports || importCount !== undefined);
+  const transactionFailure = useHeldFailure(transactions);
+  const importFailure = useHeldFailure(imports);
   const ref = {connectionId: connection.id, accountId: account.id};
 
   const remove = async () => {
-    if (!counts || !isDeleteTyped(typed)) return;
+    if (!isCounted || !isDeleteTyped(typed)) return;
     hiding.giveWay();
     const report = deleting.attempt();
     try {
@@ -78,8 +90,8 @@ export function RemoveAccountDialog({
       return report(error);
     }
     notice(
-      counts.transactions > 0
-        ? `${name} deleted with its ${countLabel(counts.transactions, 'transaction')}`
+      transactionCount > 0
+        ? `${name} deleted with its ${countLabel(transactionCount, 'transaction')}`
         : `${name} deleted`,
       {id: `account-removed-${account.id}`},
     );
@@ -108,7 +120,7 @@ export function RemoveAccountDialog({
       negative
       busy={isDeleting}
       busyLabel='Deleting…'
-      blocked={!counts || !isDeleteTyped(typed)}
+      blocked={!isCounted || !isDeleteTyped(typed)}
       whyOff={online || isDeleting ? undefined : offlineReason('delete')}
       failure={deleting.inPlace}
       onConfirm={() => void remove()}
@@ -124,12 +136,16 @@ export function RemoveAccountDialog({
       <FactsList
         facts={[
           ['The account', name],
-          ['Transactions', count(counts?.transactions)],
-          ...(counts?.imports === null
-            ? []
-            : [['Imports', count(counts?.imports)] satisfies [string, string]]),
+          ['Transactions', count(transactionCount)],
+          ...(countsImports ? [['Imports', count(importCount)] satisfies [string, string]] : []),
         ]}
       />
+      {transactionFailure && (
+        <FailedLoad size='line' title="Couldn't load transactions" failure={transactionFailure} />
+      )}
+      {countsImports && importFailure && (
+        <FailedLoad size='line' title="Couldn't load your imports" failure={importFailure} />
+      )}
       <ConfirmDelete
         value={typed}
         busy={isDeleting}

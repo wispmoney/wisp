@@ -20,6 +20,7 @@ import {
   showAmountsElsewhere,
 } from '../../utils/hidden-amounts';
 import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {sent} from '../../utils/sent-requests';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
 import {type BankData, merchantIdOf} from '../../utils/trends';
@@ -415,6 +416,10 @@ test('a saved balance is hidden again, also in the account it belongs to, and ty
   await expect(accounts.balanceToday).toHaveValue('');
   await expect(accounts.balanceToday).toHaveAttribute('placeholder', '••••');
   await expectNoAmounts(page);
+  const saves = sent(page, 'PUT', /\/balance$/);
+  await accounts.balanceToday.press('Enter');
+  await expect(accounts.panel.getByRole('button', {name: 'Save balance'})).toBeDisabled();
+  expect(saves).toEqual([]);
   await accounts.balanceToday.fill('99.10');
   await expect(accounts.balanceToday).toHaveValue('99.10');
 });

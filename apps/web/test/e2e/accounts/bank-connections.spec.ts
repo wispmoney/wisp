@@ -244,8 +244,9 @@ test.describe('a bank sync that is fine for now', () => {
   }
 });
 
-test('reconnects an expired bank from its problem line after a failed start, and from its panel', async ({
+test('reconnects an expired bank from its problem line after a failed start, and from its panel, offline and after a failed start there too', async ({
   page,
+  context,
   bankData,
 }) => {
   await mockBankRefresh(page);
@@ -280,7 +281,20 @@ test('reconnects an expired bank from its problem line after a failed start, and
   expect(await countAfterToasts(page, startFailed)).toBe(1);
 
   await accounts.account('Example Checking').click();
-  await accounts.panel.getByRole('button', {name: 'Reconnect'}).click();
+  const reconnect = accounts.panel.getByRole('button', {name: 'Reconnect'});
+  await context.setOffline(true);
+  await expect(accounts.panel.getByRole('button', {name: /Connect to reconnect/})).toBeDisabled();
+  await expect(accounts.hideSwitch).toBeDisabled();
+  await context.setOffline(false);
+  await errorReply(page, `${API_URL}/bank-connections/authorize`, {
+    times: 1,
+    body: {statusCode: 500, message: 'Internal server error'},
+  });
+  await reconnect.click();
+  await expect(
+    accounts.panel.getByRole('alert').filter({hasText: "Couldn't reconnect the bank"}),
+  ).toBeVisible();
+  await accounts.panel.getByRole('button', {name: 'Try again'}).click();
   await expect(addDataPage(page).heading(`${BANK} connected`)).toBeFocused();
   await addDataPage(page).root.getByRole('button', {name: 'Back to Accounts'}).click();
   await expect(page).toHaveURL(/\/accounts\?accountId=[\w-]+$/);

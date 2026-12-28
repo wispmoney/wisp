@@ -164,10 +164,16 @@ for (const width of [1440, 390]) {
     await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', {name: 'Not now'}).click();
     await expect(dialog).toBeHidden();
-    await expect(
-      accountsPage(page).bank(BANK).getByText('You may already import 3 of these accounts'),
-    ).toBeVisible();
+    const accounts = accountsPage(page);
+    const review = accounts.bank(BANK).getByText(/^You may already import/);
+    await expect(review).toContainText('import 3 of these accounts');
     expect(answers).toEqual([]);
+
+    await accounts.account('Example Pot').click();
+    await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
+    await accounts.typedDelete.fill('DELETE');
+    await accounts.removal.getByRole('button', {name: 'Delete account'}).click();
+    await expect(review).toContainText('import 2 of these accounts');
   });
 
   test(`after another bank's approval, keeps a Review line for the accounts not answered instead of asking, at ${width}px`, async ({

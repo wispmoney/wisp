@@ -14,7 +14,7 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {errorReply} from '../../utils/api-mocks';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside} from '../../utils/file-import';
 import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -440,7 +440,7 @@ test.describe('imports in Settings and on Accounts', () => {
       const balance = accounts.edit('Balance');
       const save = panel.getByRole('button', {name: 'Save balance'});
       await page.goto(`/accounts?accountId=${wallet.accountId}`);
-      await expect(balance).toHaveText('BalanceAdd balance');
+      await expect(balance).toHaveText('BalanceNo balance yet · Add balance');
       await balance.click();
       await expect(
         panel.getByText('Earlier balances are worked out from your transactions.'),
@@ -469,6 +469,31 @@ test.describe('imports in Settings and on Accounts', () => {
       await expect(accounts.panelBalance).toHaveText('-€40.00');
       expect(saved).toEqual(['99.5', '-40.00']);
     });
+
+  test('a name saved after its step was left leaves the step open now, and what is typed there, alone', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const wallet = await importWallet(page);
+    const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
+      method: 'PATCH',
+    });
+    await page.goto(`/accounts?accountId=${wallet.accountId}`);
+    const accounts = accountsPage(page);
+    try {
+      await accounts.edit('Name').click();
+      await accounts.accountName.fill('Example Purse');
+      await accounts.accountName.press('Enter');
+      await expect.poll(() => release.held.length).toBe(1);
+      await accounts.back.click();
+      await accounts.edit('Balance').click();
+      await accounts.balanceToday.fill('12.34');
+    } finally {
+      release();
+    }
+    await expect(accounts.account('Example Purse')).toBeVisible();
+    await expect(accounts.balanceToday).toHaveValue('12.34');
+  });
 
   test('shows imported-files accounts with no consent, sync or reconnecting', async ({
     page,

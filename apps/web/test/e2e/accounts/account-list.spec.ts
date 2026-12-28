@@ -525,9 +525,10 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await expect(choices).toHaveCount(2);
   await expect(choice(BANK).locator('img:visible')).toHaveAttribute('src', LOGO_URL);
   await expect(choice('ING').locator('img:visible')).toHaveAttribute('src', ING_LOGO_URL);
-  await expect(
-    page.getByText('Files you import into this account later need to come from this bank.'),
-  ).toBeVisible();
+  const note = page.getByText(
+    'Files you import into this account later need to come from this bank.',
+  );
+  await expect(note).toBeVisible();
   await accounts.findBank.fill('Example Savings Bank');
   await accounts.panel.getByRole('button', {name: 'Use "Example Savings Bank"'}).click();
   await expect(bank).toHaveText('BankExample Savings Bank');
@@ -552,6 +553,48 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await expectAccessible(page);
 });
 
+test('finds a bank whatever its spaces and capitals, says why its list is off while offline, and tries a typed bank again in the same place', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {pocketId} = await importedAccounts(page, bankData);
+  await page.goto(`/accounts?accountId=${pocketId}`);
+  const accounts = accountsPage(page);
+  const {panel, findBank} = accounts;
+  const use = panel.getByRole('button', {name: 'Use "Example Savings Bank"'});
+  const note = panel.getByText('Files you import into this account later need to come from');
+  await accounts.edit('Bank').click();
+  await findBank.fill('example  bank');
+  await expect(panel.getByRole('option')).toHaveText([BANK]);
+
+  await findBank.fill('Example Savings Bank');
+  await context.setOffline(true);
+  await expect(panel.getByRole('status').filter({hasText: 'Connect to save'})).toBeVisible();
+  await expect(use).toBeDisabled();
+  await context.setOffline(false);
+  await expect(use).toBeEnabled();
+
+  const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
+    method: 'PATCH',
+    times: 1,
+    then: (route) => fulfillError(route, 500),
+  });
+  const {y} = await boxOf(note);
+  try {
+    await findBank.press('Enter');
+    await expect.poll(() => release.held.length).toBe(1);
+  } finally {
+    release();
+  }
+  await expect(
+    panel.getByRole('alert').filter({hasText: /Couldn't change the bank/}),
+  ).toBeVisible();
+  expect((await boxOf(note)).y).toBe(y);
+  await panel.getByRole('button', {name: 'Try again'}).click();
+  await expect(accounts.edit('Bank')).toHaveText('BankExample Savings Bank');
+});
+
 test('says an account that is not among the owner’s is not found, and closes back to the list', async ({
   page,
   bankData,
@@ -565,7 +608,7 @@ test('says an account that is not among the owner’s is not found, and closes b
     accounts.panel.getByRole('heading', {name: "Couldn't find this account"}),
   ).toBeVisible();
   await expect(accounts.accounts).toHaveCount(2);
-  await accounts.closePanel.click();
+  await accounts.panel.getByRole('button', {name: 'Close', exact: true}).last().click();
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(accounts.panel).toHaveCount(0);
   await page.goBack();

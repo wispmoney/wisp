@@ -58,6 +58,7 @@ export function invalidateAfterImportChange(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
     queryClient.invalidateQueries({queryKey: bankImportQueryKeys.list}),
+    queryClient.invalidateQueries({queryKey: bankQueryKeys.joinCandidates}),
     queryClient.invalidateQueries({queryKey: IMPORT_REMINDERS_KEY}),
     queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY}),
     invalidateBankDerivedData(queryClient),
