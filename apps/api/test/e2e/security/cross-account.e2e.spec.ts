@@ -54,6 +54,7 @@ const OWNED_ROWS: Record<string, string> = {
 	bank_transactions: `t."bankAccountId" IN (SELECT a.id FROM bank_accounts a
 		JOIN bank_connections c ON c.id = a."bankConnectionId" WHERE c."accountId" = $1)`,
 	merchants: 't."accountId" = $1',
+	closed_tasks: 't."accountId" = $1',
 	recurring_snapshots: 't."accountId" = $1',
 	recurring_series_hides: 't."accountId" = $1',
 	recurring_series_cancellations: 't."accountId" = $1',
@@ -242,6 +243,10 @@ describe('Cross-account access', () => {
 		).body;
 		const fileBankAccountId: string = imported.accounts[0].id;
 		await agent.put(`/import-reminders/${fileBankAccountId}`).send({day: 5}).expect(200);
+		await agent
+			.put('/closed-tasks')
+			.send({kind: 'statement', bankAccountId: fileBankAccountId, coveredThrough: null, holdsBack: false})
+			.expect(200);
 		await app
 			.get(DataSource)
 			.query(

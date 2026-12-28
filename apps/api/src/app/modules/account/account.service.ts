@@ -18,6 +18,11 @@ export function isUniqueViolation(error: unknown): boolean {
 	return error instanceof QueryFailedError && (error.driverError as {code?: string}).code === '23505';
 }
 
+// PostgreSQL: `23503` is `foreign_key_violation`, another request deleted the row this one refers to.
+export function isForeignKeyViolation(error: unknown): boolean {
+	return error instanceof QueryFailedError && (error.driverError as {code?: string}).code === '23503';
+}
+
 @Injectable()
 export class AccountService {
 	constructor(

@@ -666,6 +666,20 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		request: () => ({path: '/accounts/me/computer-link', body: {bankId: OTHER_BANK_ID}}),
 		status: 204,
 	},
+	{route: 'get /closed-tasks', request: () => ({path: '/closed-tasks'}), status: 200},
+	{
+		route: 'put /closed-tasks',
+		request: (a) => ({
+			path: '/closed-tasks',
+			body: {
+				kind: 'statement',
+				bankAccountId: a.fileBankAccountId,
+				coveredThrough: null,
+				holdsBack: false,
+			},
+		}),
+		status: 404,
+	},
 	{route: 'get /import-reminders', request: () => ({path: '/import-reminders'}), status: 200},
 	{
 		route: 'put /import-reminders/:bankAccountId',
