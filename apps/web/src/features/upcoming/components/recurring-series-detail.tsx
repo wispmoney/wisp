@@ -22,6 +22,7 @@ import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
   formatAmount,
+  formatEstimate,
   formatRelativeDays,
   riseTone,
   signed,
@@ -29,8 +30,10 @@ import {
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import type {Failure} from '@/hooks/use-held-failure';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
+import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, formatMoney, formatWholeMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -128,7 +131,7 @@ export function RecurringSeriesDetail({
     <div ref={root} className='flex flex-col'>
       <Identity
         mark={<SeriesMark series={series} size='identity' />}
-        title={series.name}
+        title={withoutIbans(series.name)}
         caption={
           <HoldRoom
             as='text'
@@ -190,7 +193,7 @@ export function RecurringSeriesDetail({
             withoutRecurring
             title='Payments'
             noun='payments'
-            label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}
+            label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${withoutIbans(series.name)}`}
             count={series.transactionCount}
             main={main}
             payments={payments}
@@ -335,8 +338,10 @@ function PriceHistory({series}: {series: RecurringSeries}) {
                       change > 0 ? RISE[riseTone(series)] : 'text-ink-quiet',
                     )}
                   >
-                    {change > 0 ? '+' : '−'}
-                    {centsMoney(Math.abs(change), series.currency)}
+                    {unlessHidden(
+                      `${change > 0 ? '+' : '−'}${centsMoney(Math.abs(change), series.currency)}`,
+                      change > 0 ? 'More than before' : 'Less than before',
+                    )}
                   </span>
                 )}
               </span>
@@ -397,6 +402,7 @@ function FactRows({
 }: FactsProps & {loading?: boolean}) {
   const {currency, typicalAmount, monthlyEquivalent, flags} = series;
   const isVariable = series.amountKind === 'VARIABLE';
+  const yearly = isVariable ? formatEstimate : formatWholeMoney;
   const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
   return (
     <>
@@ -412,7 +418,10 @@ function FactRows({
           label='Latest payment'
           value={
             <span className={RISE[riseTone(series)]}>
-              {formatMoney(series.latestAmount, currency)} · higher than usual
+              {unlessHidden(
+                `${formatMoney(series.latestAmount, currency)} · higher than usual`,
+                'Higher than usual',
+              )}
             </span>
           }
         />
@@ -421,7 +430,7 @@ function FactRows({
         <Fact
           loading={loading}
           label='Per year'
-          value={`${isVariable ? 'about ' : ''}${formatWholeMoney(Number(monthlyEquivalent) * 12, baseCurrency)}`}
+          value={yearly(Number(monthlyEquivalent) * 12, baseCurrency)}
         />
       )}
       <Fact

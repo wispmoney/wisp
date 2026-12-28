@@ -3,6 +3,7 @@ import {InstallSetting} from '@/features/install/components/install-setting';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
+import {HideAmountsSetting} from './hide-amounts-setting';
 import {MonthStartRow} from './month-start-row';
 import {ThemeSwitcher} from './theme-switcher';
 import {TimeZoneRow} from './time-zone-row';
@@ -21,6 +22,7 @@ export function PreferencesSettings() {
         <TimeZoneRow timeZone={currentAccount.timeZone} />
       </PropertyGroup>
       <ThemeSwitcher />
+      <HideAmountsSetting />
       <VibrationSetting />
       <InstallSetting />
     </div>
