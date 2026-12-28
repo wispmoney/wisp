@@ -16,8 +16,8 @@ import {
   atUsualText,
   boxOf,
   expectLoaded,
-  expectPressableAcross44px,
   layoutShifts,
+  pressableHeight,
   unevenWords,
   visibleText,
   wordsUnder,
@@ -416,15 +416,17 @@ test.describe('on a touch phone 320 px wide', () => {
       await expectLoaded(page);
       expect(await wordsUnder(line, {within: 42}), path).toEqual([]);
     }
-    for (const width of [320, 390]) {
-      await page.setViewportSize({width, height: 800});
+    for (const phone of [320, 390]) {
+      await page.setViewportSize({width: phone, height: 800});
       await page.goto('/trends');
       const {delta} = spent(page);
       await expect(line).toBeVisible();
       await expectLoaded(page);
-      await expectPressableAcross44px(delta);
-      const choice = await boxOf(delta.getByRole('button', {name: /^Compared with /}));
-      await page.touchscreen.tap(choice.x + choice.width / 2, choice.y + choice.height / 2 + 18);
+      const choice = delta.getByRole('button', {name: /^Compared with /});
+      for (const control of [choice, line, spent(page).amount])
+        expect(await pressableHeight(control)).toBeGreaterThanOrEqual(43);
+      const {x, y, width, height} = await boxOf(choice);
+      await page.touchscreen.tap(x + width / 2, y + height / 2 + 18);
       await expect(page.getByRole('dialog', {name: 'Compare with'})).toBeVisible();
     }
   });

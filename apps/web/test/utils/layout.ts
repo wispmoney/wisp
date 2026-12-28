@@ -877,6 +877,18 @@ export async function expectPressableAcross44px(scope: Locator) {
   expect(missed, 'controls that miss a press within 44 px').toEqual([]);
 }
 
+export const pressableHeight = (control: Locator) =>
+  control.evaluate((element) => {
+    element.scrollIntoView({block: 'center', behavior: 'instant'});
+    const {left, right, top, bottom} = element.getBoundingClientRect();
+    const [x, middle] = [(left + right) / 2, (top + bottom) / 2];
+    const takes = (y: number) => element.contains(document.elementFromPoint(x, y));
+    let height = 0;
+    for (let y = middle; takes(y); y--) height++;
+    for (let y = middle + 1; takes(y); y++) height++;
+    return height;
+  });
+
 export const setTextSize = (page: Page, text: string) =>
   page.addInitScript((size) => {
     document.addEventListener('DOMContentLoaded', () => {

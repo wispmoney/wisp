@@ -916,6 +916,7 @@
   --spacing-context: 48px;
   --spacing-reading: 67px;
   --spacing-press-gap: max(0px, var(--spacing-touch) - 1lh);
+  --spacing-below-press: calc(var(--spacing-touch) - (1lh + var(--spacing-link)) / 2);
   --spacing-control-gap: calc(var(--spacing-touch) - var(--spacing-control));
   --spacing-control-line: clamp(1.05em, var(--spacing-control) / 2, 1.25em);
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
@@ -1182,8 +1183,10 @@
   }
   @media (pointer: coarse) {
     &::after {
-      inset: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2)
-        min((var(--hit-border, 0px) + var(--hit-side, 0px)) * -1, (100% - var(--spacing-touch)) / 2);
+      --hit-reach: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2);
+      inset: calc(var(--hit-reach) + var(--hit-shift, 0px))
+        min((var(--hit-border, 0px) + var(--hit-side, 0px)) * -1, (100% - var(--spacing-touch)) / 2)
+        calc(var(--hit-reach) - var(--hit-shift, 0px));
     }
   }
   &:focus-visible:not([data-variant='inline']) {

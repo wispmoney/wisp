@@ -180,7 +180,7 @@ export function Comparison({
     <span
       className={cn(
         'basis-full',
-        choice && newAccounts.length > 1 && 'pointer-coarse:mt-press-gap',
+        choice && newAccounts.length > 1 && '[--hit-shift:var(--spacing-below-press)]',
       )}
     >
       <NewAccounts accounts={newAccounts} names={names} />
