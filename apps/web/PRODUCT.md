@@ -1,6 +1,6 @@
 # Product
 
-What Wisp is for, what it promises and what its screens show. How it looks and behaves is in `DESIGN.md`, how the code is written in `docs/frontend-conventions.md`, and terms in the root `GLOSSARY.md`.
+What Wisp is for, what it promises and what its screens show. How it looks and behaves is in `DESIGN.md`, code rules in `docs/frontend-conventions.md`, and terms in the root `GLOSSARY.md`.
 
 ## Who it is for
 
