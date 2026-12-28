@@ -151,7 +151,8 @@ test.describe('Account Settings: Sessions', () => {
     page,
   }) => {
     const release = await holdRequests(page, tokensUrl, {
-      then: (route) => fulfillJson(route, withToken('2020-01-01T00:00:00.000Z')),
+      then: (route) =>
+        fulfillJson<PersonalAccessToken[]>(route, withToken('2020-01-01T00:00:00.000Z')),
     });
     await page.reload();
     const {logOutOthers} = loginSettings(page);
