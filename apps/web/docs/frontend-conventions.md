@@ -67,7 +67,7 @@ Code imports only from its own folder and from lower layers.
 
 - `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins once it draws nothing in Inter, or its text would change font.
 - Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is its own family: letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
-- Start-up with a session waits at most 300 ms for Geist, then once saved offline 100 for Newsreader: Safari draws preloaded fonts late. A late title font may add no line (`src/components/core/use-title-font.ts`). The login page never waits; Help, the Privacy notice and Terms wait for both, Help for its banner too.
+- Start-up with a session waits at most 300 ms for Geist, then once saved offline 100 for Newsreader: Safari draws preloaded fonts late. Late title fonts add no line (`src/components/core/use-title-font.ts`). The login page never waits; Help, the Privacy notice and Terms wait for both, Help for its banner too.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
 - After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence allows it (SIL Open Font License, no reserved name) and ships with the build (`config/font-licences.ts`).
 
@@ -83,7 +83,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Phone layouts
 
 - On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
-- Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the token field); `DESIGN.md` names the one exception.
+- Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the balance field in `src/features/file-import/components/account-balance.tsx`); `DESIGN.md` names the one exception.
 - Phones cannot hover: no information only in a `title` tooltip.
 - Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`.
 
