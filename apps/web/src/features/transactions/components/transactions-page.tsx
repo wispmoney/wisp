@@ -3,20 +3,22 @@ import {BANK_TRANSACTION_BULK_MAX_IDS, BANK_TRANSACTION_SEARCH_MAX_LENGTH} from 
 import {
   ArrowDownUp,
   CircleCheck,
+  Clock3,
   Download,
   Ellipsis,
   Layers,
   ListChecks,
   Search,
+  Shapes,
   SlidersHorizontal,
+  Tag,
   Undo2,
   X,
 } from 'lucide-react';
-import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {type RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {Button, InlineLink} from '@/components/core/button';
-import {Card} from '@/components/core/card';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
 import {GroupTop} from '@/components/core/group-top';
@@ -25,6 +27,7 @@ import {Layer} from '@/components/core/layer';
 import {ListEnd} from '@/components/core/list-end';
 import {MenuItem, StepMenu} from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
+import {OpenMessage} from '@/components/core/open-message';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
@@ -75,7 +78,9 @@ import {savedDataStatus} from '@/utils/query-status';
 import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
 import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
+import {organizingIn, useOrganize} from '../hooks/use-organize';
 import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
+import {useWithoutGoneTags} from '../hooks/use-without-gone-tags';
 import {type Chip, SORT_BY, chipsOf} from '../utils/chips';
 import type {Sort} from '../utils/drafts';
 import type {Facet} from '../utils/facets';
@@ -89,6 +94,7 @@ import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
 import {FiltersLayer} from './filters-layer';
 import {ListMeta} from './list-meta';
+import {Organize} from './organize/organize';
 import {TransactionList} from './transaction-list';
 import {MetaSummary, ViewTotals} from './view-summary';
 
@@ -119,8 +125,9 @@ export function TransactionsPage(props: PageProps) {
   );
 }
 
-function Ledger({searchParams}: PageProps) {
+function Ledger({searchParams: asked}: PageProps) {
   const navigate = useNavigate({from: '/transactions/'});
+  const searchParams = useWithoutGoneTags(asked);
   const router = useRouter();
   const wide = useWide();
   const today = useLocalDate();
@@ -316,6 +323,9 @@ function Ledger({searchParams}: PageProps) {
       heading.current?.focus({preventScroll: true});
   }, [isEmptied]);
 
+  const organize = useOrganize(organizingIn(searchParams));
+  const moreButton = useRef<HTMLButtonElement>(null);
+
   const categorizeButton = useRef<HTMLButtonElement>(null);
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
@@ -471,6 +481,8 @@ function Ledger({searchParams}: PageProps) {
             onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
             sort={sort}
             onSort={applySort}
+            onOrganize={organize.open}
+            triggerRef={moreButton}
           />
         </div>
       )}
@@ -626,18 +638,19 @@ function Ledger({searchParams}: PageProps) {
               {metaStart()}
             </ListMeta>
             {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-              <Card
+              <OpenMessage
                 data-testid='waiting-note'
+                icon={<Clock3 aria-hidden />}
                 className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
                 title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
                 detail={
                   <>
                     {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
-                    <InlineLink to='/settings/categories'>AI allowance</InlineLink>
+                    <InlineLink to='/settings/categorization'>AI allowance</InlineLink>
                   </>
                 }
                 action={
-                  <span className='flex items-center gap-1'>
+                  <>
                     {!filters.waiting && (
                       <Button variant='soft' onClick={showWaiting}>
                         Show
@@ -650,7 +663,7 @@ function Ledger({searchParams}: PageProps) {
                         dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
                       }
                     />
-                  </span>
+                  </>
                 }
               />
             )}
@@ -733,6 +746,7 @@ function Ledger({searchParams}: PageProps) {
         onClose={() => closeTransaction(false)}
         onOpenTransaction={(id) => openTransaction(id, null)}
       />
+      <Organize search={searchParams} opener={() => moreButton.current} />
       <Categorize
         open={Boolean(searchParams.oneByOne)}
         list={categorizeList}
@@ -773,6 +787,8 @@ function MoreMenu({
   onSelect,
   sort,
   onSort,
+  onOrganize,
+  triggerRef,
 }: {
   filters: BankTransactionSearchParams;
   isEmpty: boolean;
@@ -781,9 +797,10 @@ function MoreMenu({
   onSelect: (opener: HTMLElement | null) => void;
   sort: Sort;
   onSort: (sort: Sort) => void;
+  onOrganize: (step: 'categories' | 'tags') => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const [sorts, setSorts] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
   const exportView = useExportView();
   const lastBulkEdit = useMenuUndo();
   const online = useIsOnline();
@@ -810,7 +827,7 @@ function MoreMenu({
             }
           : null
       }
-      trigger={<IconButton ref={trigger} label='More' icon={<Ellipsis />} disabled={disabled} />}
+      trigger={<IconButton ref={triggerRef} label='More' icon={<Ellipsis />} disabled={disabled} />}
     >
       {lastBulkEdit && (
         <MenuItem
@@ -833,7 +850,7 @@ function MoreMenu({
       <MenuItem
         icon={<ListChecks />}
         disabled={isEmpty || !canSelect}
-        onSelect={() => onSelect(trigger.current)}
+        onSelect={() => onSelect(triggerRef.current)}
       >
         Select transactions
       </MenuItem>
@@ -843,6 +860,12 @@ function MoreMenu({
         onSelect={() => exportView.mutate(filters)}
       >
         Export this view
+      </MenuItem>
+      <MenuItem icon={<Shapes />} onSelect={() => onOrganize('categories')}>
+        Categories
+      </MenuItem>
+      <MenuItem icon={<Tag />} onSelect={() => onOrganize('tags')}>
+        Tags
       </MenuItem>
     </StepMenu>
   );

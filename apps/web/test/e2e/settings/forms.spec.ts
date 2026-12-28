@@ -1,25 +1,9 @@
 import type {Locator, Page, Route} from '@playwright/test';
-import type {ErrorResponse, Tag, TagSaveRequest} from '@wisp/contracts';
+import type {ErrorResponse} from '@wisp/contracts';
 
-import {
-  API_URL,
-  APP_ORIGIN_HEADERS,
-  expect,
-  securitySettings,
-  settingsDialog,
-  sidebar,
-  test,
-} from '../../fixtures';
-import {
-  TOO_MANY_REQUESTS,
-  errorReply,
-  fulfillError,
-  fulfillJson,
-  holdRequests,
-  rateLimited,
-} from '../../utils/api-mocks';
+import {API_URL, expect, securitySettings, settingsDialog, sidebar, test} from '../../fixtures';
+import {TOO_MANY_REQUESTS, fulfillError, fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
-import {recordQueries} from '../../utils/requests';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {enterAuthenticatorCode} from '../../utils/two-factor';
@@ -119,17 +103,6 @@ for (const {what, path, open, title, name, submit, url, method, said} of [
     method: 'PATCH',
     said: "Couldn't save your name. Try again.",
   },
-  {
-    what: 'tag',
-    path: '/settings/tags',
-    open: 'New tag',
-    title: 'New tag',
-    name: 'Example tag',
-    submit: 'Create tag',
-    url: '/tags',
-    method: 'POST',
-    said: "Couldn't create the tag. Try again.",
-  },
 ])
   test(`a ${what} that fails to save while its form moves away is reported once, as a message`, async ({
     page,
@@ -162,16 +135,6 @@ const labelled = (label: string) => (form: Locator) => form.getByLabel(label, {e
 const withPassword = (form: Locator, password: string) =>
   labelled('Current password')(form).fill(password);
 const nothingMore = () => Promise.resolve();
-
-async function addTags(page: Page) {
-  for (const name of ['Example one', 'Example two'])
-    await page.request.post(`${API_URL}/tags`, {
-      data: {name, color: 'blue'} satisfies TagSaveRequest,
-      headers: APP_ORIGIN_HEADERS,
-    });
-  await page.reload();
-  await page.getByRole('button', {name: /^Example one/}).click();
-}
 
 type FailingForm = {
   form: Locator;
@@ -269,32 +232,6 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     said: "Couldn't create your token. Try again.",
   },
   {
-    title: 'New tag',
-    path: '/settings/tags',
-    open: press('New tag'),
-    field: labelled('Name'),
-    typed: 'Example',
-    more: nothingMore,
-    submit: 'Create tag',
-    busy: 'Creating…',
-    url: `${API_URL}/tags`,
-    method: 'POST',
-    said: "Couldn't create the tag. Try again.",
-  },
-  {
-    title: 'Edit tag',
-    path: '/settings/tags',
-    open: addTags,
-    field: labelled('Name'),
-    typed: 'Example',
-    more: nothingMore,
-    submit: 'Save',
-    busy: 'Saving…',
-    url: `${API_URL}/tags/*`,
-    method: 'PATCH',
-    said: "Couldn't save the tag. Try again.",
-  },
-  {
     title: 'Change name',
     path: '/settings/profile',
     open: press(/^Name /),
@@ -375,58 +312,18 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
       await expectNoAnswerInPlace(page, failing);
     });
 
-async function expectNoMergeWithoutTags(page: Page, failing: FailingForm) {
-  const merges = recordQueries(page, /\/tags\/[^/]+\/merge$/);
-  const tagsRead = page.waitForResponse(`${API_URL}/tags`);
-  await page.context().setOffline(false);
-  await tagsRead;
-  await rateLimited(page, `${API_URL}/tags`, {method: 'GET'});
-  const {send, expectSaid} = await formInPlace(page, failing);
-  await send.click();
-  await expectSaid('Too many requests. Wait 30 seconds.');
-  expect(merges.all).toHaveLength(0);
-}
-
-for (const {width, failure, expectInPlace, thenMerge} of [390, 1440].flatMap((width) => [
+for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
   {
     width,
     failure: 'a refusal',
     expectInPlace: expectRefusalsInPlace,
-    thenMerge: nothingMore,
   },
   {
     width,
     failure: 'no answer',
     expectInPlace: expectNoAnswerInPlace,
-    thenMerge: expectNoMergeWithoutTags,
   },
 ])) {
-  test(`at ${width}px, Merge keeps its place and the chosen tag through ${failure}, and says why only there`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height: 900});
-    await page.goto('/settings/tags');
-    await addTags(page);
-    await page.getByRole('button', {name: 'Merge into another tag'}).click();
-    const form = settingsDialog(page).form('Merge tag');
-    const target = form.getByRole('button', {name: /^Merge into /});
-    await target.click();
-    await page.getByRole('option', {name: 'Example two'}).click();
-    await expect(target).toContainText('Example two');
-    const failing = {
-      form,
-      still: target,
-      keeps: () => expect(target).toContainText('Example two'),
-      submit: 'Merge tag',
-      busy: 'Merging…',
-      url: `${API_URL}/tags/*/merge`,
-      method: 'POST',
-      said: "Couldn't merge the tags. Try again.",
-    };
-    await expectInPlace(page, failing);
-    await thenMerge(page, failing);
-  });
-
   test(`at ${width}px, the authenticator code keeps its place through ${failure}, and says why only there`, async ({
     page,
     freshAccount,
@@ -454,16 +351,6 @@ for (const {width, failure, expectInPlace, thenMerge} of [390, 1440].flatMap((wi
 }
 
 for (const {name, open, start, next, back} of [
-  {
-    name: 'Merge, opened from Edit tag by a double click,',
-    open: async (page: Page) => {
-      await page.goto('/settings/tags');
-      await addTags(page);
-    },
-    start: (form: Locator) => form.getByRole('button', {name: 'Merge into another tag'}).dblclick(),
-    next: (form: Locator) => form.getByRole('button', {name: /^Merge into Choose a tag/}),
-    back: (form: Locator) => form.getByRole('button', {name: 'Delete tag'}),
-  },
   {
     name: 'the sent email',
     open: async (page: Page) => {
@@ -565,31 +452,6 @@ test('backup codes are gone after Back and Forward while the form moves away', a
   await backAndForwardAsItCloses(page);
   await expect(password).toHaveValue('');
   await expect(codes).toHaveCount(0);
-});
-
-test('a tag opened by its address says so when it fails to load, also while trying again, and then opens', async ({
-  page,
-}) => {
-  const created = await page.request.post(`${API_URL}/tags`, {
-    data: {name: 'Example tag', color: 'blue'} satisfies TagSaveRequest,
-    headers: APP_ORIGIN_HEADERS,
-  });
-  const {id} = (await created.json()) as Tag;
-  await errorReply(page, `${API_URL}/tags`, {method: 'GET'});
-  await page.goto(`/settings/tags?form=edit-tag&tag=${id}`);
-  const form = settingsDialog(page).form('Edit tag');
-  const failed = form.getByRole('heading', {name: "Couldn't load the tag"});
-  await expect(failed).toBeVisible({timeout: 9000});
-  await page.unroute(`${API_URL}/tags`);
-  const release = await holdRequests(page, `${API_URL}/tags`, {method: 'GET'});
-  try {
-    await form.getByRole('button', {name: 'Try again'}).click();
-    await expect(form.getByRole('button', {name: 'Trying again…'})).toBeVisible();
-    await expect(failed).toBeVisible();
-  } finally {
-    release();
-  }
-  await expect(form.getByLabel('Name', {exact: true})).toHaveValue('Example tag');
 });
 
 test('a form keeps what was typed as the window crosses 1000px, and Escape closes the form, back to its button, then Settings', async ({

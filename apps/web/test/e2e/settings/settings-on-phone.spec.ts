@@ -1,15 +1,7 @@
 import type {Page} from '@playwright/test';
-import {type Session, TAG_COLORS, type TagSaveRequest} from '@wisp/contracts';
+import {type Session} from '@wisp/contracts';
 
-import {
-  API_URL,
-  APP_ORIGIN_HEADERS,
-  expect,
-  profileSettings,
-  securitySettings,
-  settingsDialog,
-  test,
-} from '../../fixtures';
+import {expect, profileSettings, securitySettings, settingsDialog, test} from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
@@ -104,31 +96,6 @@ test('a pending name save keeps running when its form is left, and the form open
   await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
   await expect(profile.name).toContainText('Another Example');
   await expect(profile.changeName).toBeFocused();
-});
-
-test('Edit tag opens without the keyboard, keeping focus in the form, and New tag opens ready to type', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  const created = await page.request.post(`${API_URL}/tags`, {
-    data: {name: 'Example trip', color: TAG_COLORS[0]} satisfies TagSaveRequest,
-    headers: APP_ORIGIN_HEADERS,
-  });
-  expect(created.status()).toBe(201);
-  await page.goto('/settings/tags');
-  const settings = settingsDialog(page).root;
-  await settings.getByRole('button', {name: /^Example trip/}).tap();
-  const edit = page.getByRole('dialog', {name: 'Edit tag', exact: true});
-  const name = edit.getByRole('textbox', {name: 'Name'});
-  await expect(edit.locator(':focus')).toHaveCount(1);
-  await expect(name).not.toBeFocused();
-  await name.tap();
-  await expect(name).toBeFocused();
-  await settingsDialog(page).closeForm.tap();
-  await settings.getByRole('button', {name: 'New tag', exact: true}).tap();
-  await expect(
-    page.getByRole('dialog', {name: 'New tag', exact: true}).getByRole('textbox', {name: 'Name'}),
-  ).toBeFocused();
 });
 
 test('a successful name save returns keyboard focus to Change name', async ({

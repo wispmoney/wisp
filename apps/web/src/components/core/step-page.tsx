@@ -11,6 +11,7 @@ import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
 import {StepMovement} from './step-movement';
 import {useMeasured, widthOf} from './use-measured';
+import {useWide} from './use-wide';
 
 export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode}) {
   return (
@@ -44,6 +45,7 @@ export function StepFrame({
   quiet,
   children,
 }: StepFrameProps) {
+  const wide = useWide();
   return (
     <ScrollArea
       label={label}
@@ -64,22 +66,25 @@ export function StepFrame({
               >
                 {leave.label}
               </Button>
-              {onClose && (
-                <IconButton
-                  variant='soft'
-                  label='Close'
-                  icon={<X />}
-                  locked={locked}
-                  onClick={onClose}
-                />
-              )}
+              <span className='flex items-center gap-4'>
+                {wide && quiet}
+                {onClose && (
+                  <IconButton
+                    variant='soft'
+                    label='Close'
+                    icon={<X />}
+                    locked={locked}
+                    onClick={onClose}
+                  />
+                )}
+              </span>
             </>
           }
         >
           <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
             {children}
           </StepMovement>
-          {quiet && (
+          {!wide && quiet && (
             <footer ref={marksPageFoot} className='step-quiet'>
               {quiet}
             </footer>

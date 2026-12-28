@@ -72,13 +72,14 @@ const NEWSREADER_FIGURES = 'Newsreader Figures';
 const INK = {light: '#211b1f', dark: '#faf7f6', lightWide: '#221c1f', darkWide: '#faf6f7'};
 const INK_SOFT = {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'};
 const INK_FAINT = {light: '#7a6f75', dark: '#887e85', lightWide: '#7a6f75', darkWide: '#887e85'};
+const TAG_BLUE = {light: '#4e7ee2', dark: '#6295fe', lightWide: '#4e7ee2', darkWide: '#6295fe'};
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
 const CARD = {light: '#ffffff', dark: '#1a1a1d', lightWide: '#ffffff', darkWide: '#1a1a1d'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
 const RULE = {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'};
-const DAY_LIT = {light: '#e7e3e5', dark: '#2e2c2e', lightWide: '#e7e4e5', darkWide: '#312f32'};
+const DAY_LIT = {light: '#e9e5e7', dark: '#2c2a2c', lightWide: '#e9e6e7', darkWide: '#2f2d30'};
 const ROW_HOVER = {light: '#f6f4f3', dark: '#161516', lightWide: '#f6f5f5', darkWide: '#1b1a1c'};
 const ROW_SELECTED = {light: '#f6e8ed', dark: '#241b20', lightWide: '#f7ecf0', darkWide: '#281e24'};
 
@@ -499,6 +500,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', colour), paint('color', PAPER)),
     })),
     {
+      sample: 'mark-tag-blue',
+      part: ':scope > *',
+      both: {width: 39, height: 39},
+      wide: {width: 32, height: 32},
+      ...paint('color', TAG_BLUE),
+    },
+    {
       sample: 'mark-logo',
       both: {width: 39, height: 39},
       wide: {width: 32, height: 32},
@@ -678,6 +686,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 34, columnGap: 6, fontSize: 13.84},
       ...paint('color', ACTION),
     },
+    {sample: 'text-words', both: {paddingLeft: 3, marginRight: -3}},
     {sample: 'text-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-waiting', ...paint('color', INK_QUIET)},
@@ -952,27 +961,31 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
     {sample: 'state-line-strip-narrow', part: '[data-state-line]', both: {height: 32}},
   ],
-  Card: [
+  'Message in a page': [
     {
-      sample: 'card',
-      both: {borderRadius: '14px', paddingLeft: 16, paddingTop: 8},
-      wide: {borderRadius: '8px'},
-      ...paint('backgroundColor', SURFACE),
+      sample: 'page-message',
+      both: {paddingLeft: 0, paddingTop: 8, columnGap: 10},
+      ...paint('backgroundColor', TRANSPARENT),
     },
     {
-      sample: 'card',
+      sample: 'page-message',
       part: 'h3',
       both: {fontSize: 15.36},
       wide: {fontSize: 13.76},
       ...paint('color', INK),
     },
-    {sample: 'card', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
+    {sample: 'page-message', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
     {
-      sample: 'card-icon',
+      sample: 'page-message',
       part: 'svg',
       both: {width: 18, height: 18},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'page-message-action', part: 'button', ...paint('color', ACTION)},
+    {sample: 'page-message-failure', part: 'h3', ...paint('color', COLOURS.negative)},
+    {sample: 'page-message-failure', part: 'svg', ...paint('color', COLOURS.negative)},
+    {sample: 'page-message-warning', part: 'h3', ...paint('color', ATTENTION)},
+    {sample: 'page-message-warning', part: 'svg', ...paint('color', ATTENTION)},
   ],
   Row: [
     {sample: 'mark-effect', both: {width: 28, height: 28}},
@@ -1805,12 +1818,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', BONE),
     },
     {
-      sample: 'choice-bones-leading-on',
-      part: '[role="status"] > :last-child > svg',
-      both: {width: 16, height: 16},
-      ...paint('color', INK_QUIET),
-    },
-    {
       sample: 'choice',
       both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
       wide: {height: 44, fontSize: 14.4},
@@ -2620,27 +2627,60 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'payment-calendar',
       part: '[data-day="2026-06-22"]',
-      both: {height: 48, borderRadius: '11px', fontFamily: GEIST},
+      both: {height: 62, borderRadius: '11px', fontFamily: GEIST},
       wide: {height: 87.3},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
     {
       sample: 'payment-calendar',
       part: '[data-day="2026-06-23"]',
-      both: {height: 48},
+      both: {height: 62},
       wide: {height: 87.3},
       ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_SOFT)),
     },
-    ...['2026-06-15', '2026-07-18'].map((day) => ({
-      sample: 'payment-calendar',
-      part: `[data-day="${day}"]`,
-      both: {height: 48},
+    {
+      sample: 'payment-calendar-income',
+      part: '[data-day="2026-06-24"]',
+      ...paints(paint('backgroundColor', PAPER), paint('color', INK_SOFT)),
+    },
+    {
+      sample: 'payment-calendar-income',
+      part: '[data-day="2026-06-25"] > [aria-hidden] > :nth-child(2) > :first-child > * > *',
+      both: {width: 17, height: 17},
+    },
+    {
+      sample: 'payment-calendar-income',
+      part: '[data-day="2026-06-22"] [data-amount]',
+      both: {fontSize: 11.52, fontWeight: '600'},
+      wide: {fontSize: 12.56},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'payment-calendar-income-chosen',
+      part: '[data-day="2026-06-25"]',
+      ...paint('backgroundColor', ACTION),
+    },
+    {
+      sample: 'payment-calendar-income-chosen',
+      part: '[data-day="2026-06-25"] [data-amount="income"]',
+      ...paint('color', PAPER),
+    },
+    {
+      sample: 'payment-calendar-low',
+      part: '[data-day="2026-06-18"]',
+      both: {height: 28.4},
+      wide: {height: 31.68},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'payment-calendar-low',
+      part: '[data-day="2026-06-24"]',
+      both: {height: 62},
       wide: {height: 87.3},
-      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK_FAINT)),
-    })),
+    },
     ...['2026-06-22', '2026-07-01'].map((day) => ({
       sample: 'payment-calendar-logos',
-      part: `[data-day="${day}"] > [aria-hidden] > :nth-child(2) > :first-child > *`,
+      part: `[data-day="${day}"] > [aria-hidden] > :nth-child(2) > :first-child > * > *`,
       both: {width: 23, height: 23},
     })),
     {
@@ -2673,13 +2713,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'payment-calendar-waits',
-      part: '[data-day="2026-06-15"] > span:last-child > span:first-child',
-      wide: {paddingLeft: 8.5, paddingRight: 8.5},
-    },
-    {
-      sample: 'payment-calendar-waits',
       part: '[data-day="2026-06-22"]',
-      both: {height: 48},
+      both: {height: 62},
       wide: {height: 87.3},
       ...paint('backgroundColor', SURFACE),
     },
@@ -2756,6 +2791,33 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('outlineColor', ACTION),
     },
     {sample: 'picture-choice-press', part: '[data-force]', ...PRESS},
+  ],
+  'Choice by colour': [
+    {
+      sample: 'color-choice',
+      part: '[role="radio"]',
+      both: {height: 44, width: 87.5},
+      wide: {width: 44},
+    },
+    {
+      sample: 'color-choice',
+      part: '[aria-checked="true"] > [data-swatch]',
+      both: {width: 28, height: 28},
+      ...paint('backgroundColor', TAG_BLUE),
+    },
+    {sample: 'color-choice-busy', part: '[role="radiogroup"]', both: {opacity: '0.5'}},
+    {
+      sample: 'color-choice-hover',
+      part: '[data-force] > [data-swatch]',
+      both: {width: 28, height: 28},
+    },
+    {
+      sample: 'color-choice-focus',
+      part: '[data-force]',
+      both: {outlineStyle: 'solid', outlineWidth: 2},
+      ...paint('outlineColor', ACTION),
+    },
+    {sample: 'color-choice-press', part: '[data-force]', ...PRESS},
   ],
   'Facts and settings': [
     {sample: 'mark-room', both: {height: 73}, wide: {height: 62}},
@@ -3075,6 +3137,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'link-inline-press', ...paint('backgroundColor', TINT)},
     {sample: 'row-link-long', both: {height: 143.03}, wide: {height: 102.36}},
     {sample: 'row-ruled-loading', both: {height: 67.81}},
+    {sample: 'row-ruled-line', both: {height: 67.81}},
+    {sample: 'row-ruled-line-failed', both: {height: 67.81}},
     {sample: 'row-list', both: {height: 283.23}, wide: {height: 118.48}},
     {sample: 'row-list-single', both: {height: 155.23}, wide: {height: 102}},
   ],
@@ -3750,7 +3814,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'step-page-holds-foot',
       opener: 'step-page-holds-foot-open',
       part: '.step-holds-foot > .step-foot',
-      both: {width: 370, height: 110.27},
+      both: {width: 374, height: 110.27},
       wide: {width: 438.66, height: 104.27},
     },
     {
@@ -3763,7 +3827,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-page-busy',
       opener: 'step-page-busy-open',
-      part: 'header > :last-child',
+      part: 'header [aria-label="Close"]',
       both: {opacity: '0.5'},
     },
     {
@@ -3822,7 +3886,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'step-page-list-open',
       part: '.list-room',
       both: {height: 40 * 51},
-      wide: {height: 598},
+      wide: {height: 646},
     },
     {
       sample: 'scroll-page',

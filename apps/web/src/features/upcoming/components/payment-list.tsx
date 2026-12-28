@@ -17,7 +17,7 @@ import {formatMoney} from '@/utils/money';
 
 import {paidSinceAmount, paidSinceDetail} from '../utils/cancelling';
 import {type Hint, priceHint} from '../utils/price-hint';
-import {type KindSchedule, groupBy, itemsOn} from '../utils/schedule';
+import {type Schedule, groupBy, itemsOn} from '../utils/schedule';
 import {
   dayName,
   lateDetail,
@@ -39,17 +39,20 @@ const DONE = {EXPENSE: 'Paid', INCOME: 'Received'} as const;
 const ONE_PAYMENT = [1];
 const NOT_COUNTED: Hint = {text: 'Not counted yet'};
 
+const isOneKind = ([first, ...others]: readonly MonthItem[]) =>
+  others.every(({series}) => series.direction === first.series.direction);
+
 type PaymentListProps = {
   direction: RecurringSeriesDirection;
-  schedule: KindSchedule;
+  schedule: Schedule;
   today: string;
   currency: string | null;
   day: string | undefined;
   onAllDates: () => void;
   awaited: (item: MonthItem) => string[];
   rows: SeriesRows;
-  lit: string | undefined;
-  onLight: (date: string | undefined) => void;
+  isLit: (item: MonthItem) => boolean;
+  onLight: (by: 'pointer' | 'focus', item: MonthItem | undefined) => void;
   recalculating?: boolean;
 };
 
@@ -71,12 +74,13 @@ export function PaymentList({
   onAllDates,
   awaited,
   rows,
-  lit,
+  isLit,
   onLight,
   recalculating = false,
 }: PaymentListProps) {
-  const {paidSince, waiting, coming, later, paid, unconverted, isUpdating} = schedule;
-  const late = schedule.late.filter(({date}) => date !== day);
+  const own = schedule[direction];
+  const {paidSince, waiting, coming, later, paid, unconverted, isUpdating} = own;
+  const late = own.late.filter(({date}) => date !== day);
   const total = (items: readonly MonthItem[]) => signedTotal(items, direction, currency);
   const isPaidTotalKnown = !recalculating || paid.every(({cents}) => cents !== null);
   const detailOf = (item: MonthItem): RowDetail => {
@@ -86,7 +90,7 @@ export function PaymentList({
     return {detail: RECURRING_CADENCE_LABELS[item.series.cadence]};
   };
   const itemRow = (item: MonthItem) => {
-    const {series, date, cents} = item;
+    const {series, cents} = item;
     return (
       <SeriesRow
         key={item.id}
@@ -95,10 +99,11 @@ export function PaymentList({
         {...detailOf(item)}
         amount={itemAmount(item, currency)}
         hint={cents === null && !recalculating ? NOT_COUNTED : priceHint(series)}
-        lit={lit === date}
+        lit={isLit(item)}
+        onLight={(by, isOn) => onLight(by, isOn ? item : undefined)}
         action={
           item.kind === 'late' &&
-          direction === 'EXPENSE' && <SayCancelled series={series} asOf={today} />
+          series.direction === 'EXPENSE' && <SayCancelled series={series} asOf={today} />
         }
       />
     );
@@ -140,7 +145,11 @@ export function PaymentList({
       {day ? (
         <PaymentGroup
           title={dayName(day, today)}
-          value={onDay.length > 1 && total(onDay)}
+          value={
+            onDay.length > 1 &&
+            isOneKind(onDay) &&
+            signedTotal(onDay, onDay[0].series.direction, currency)
+          }
           action={
             <Button variant='text' onClick={onAllDates}>
               All dates
@@ -156,7 +165,6 @@ export function PaymentList({
               key={date}
               title={dayName(date, today)}
               value={items.length > 1 && total(items)}
-              onLight={(isLit) => onLight(isLit ? date : undefined)}
             >
               {items.map(itemRow)}
             </PaymentGroup>
