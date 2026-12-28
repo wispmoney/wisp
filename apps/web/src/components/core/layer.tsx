@@ -47,6 +47,7 @@ export type LayerProps = {
   panel?: HTMLElement | null;
   above?: boolean;
   tall?: boolean;
+  roomy?: boolean;
   centred?: boolean;
   locked?: boolean;
   showsOnce?: boolean;
@@ -299,6 +300,7 @@ export function Layer({
   panel,
   above = false,
   tall = false,
+  roomy = false,
   centred = false,
   locked = false,
   showsOnce = false,
@@ -423,6 +425,7 @@ export function Layer({
                     'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),var(--spacing-sheet-foot))]',
                     'sheet-height',
                     tall && 'h-dvh',
+                    roomy && '[--sheet-least:var(--spacing-roomy-layer)]',
                     'transition-transform duration-enter ease-settle',
                     'data-ending-style:translate-y-full data-swiping:transition-none motion-safe:data-starting-style:translate-y-full',
                     'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle',
@@ -450,6 +453,7 @@ export function Layer({
                 'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
                 search ? 'top-search-top h-search-height' : 'top-1/2 -translate-y-1/2',
                 !search && (tall ? 'h-tall-dialog-height' : 'max-h-tall-dialog-height'),
+                roomy && 'min-h-roomy-dialog',
               )}
             >
               {content}
