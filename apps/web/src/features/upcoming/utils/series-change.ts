@@ -5,6 +5,8 @@ import type {
   RecurringSeriesHiddenUpdate,
 } from '@wisp/contracts';
 
+import {withoutIbans} from '@/utils/account-numbers';
+
 type Cancelled = {on: string; answered: string[]};
 
 type Values = {hidden: boolean; linked: boolean; cancelled: Cancelled | null};
@@ -23,7 +25,8 @@ type Definition<Kind extends ChangeKind> = {
   failed: (series: RecurringSeries, isOn: boolean) => string;
 };
 
-const previousNameOf = ({continuation}: RecurringSeries) => continuation?.previousName ?? '';
+const previousNameOf = ({continuation}: RecurringSeries) =>
+  withoutIbans(continuation?.previousName ?? '');
 
 const DEFINITIONS: {[K in ChangeKind]: Definition<K>} = {
   hidden: {
@@ -57,8 +60,8 @@ const DEFINITIONS: {[K in ChangeKind]: Definition<K>} = {
         answered: cancelled?.answered,
       }) satisfies RecurringSeriesCancelledUpdate,
     isOn: (cancelled) => cancelled !== null,
-    saved: ({name}, isOn) =>
-      isOn ? `${name} is marked as cancelled.` : `${name} is no longer marked as cancelled.`,
+    saved: (series, isOn) =>
+      `${withoutIbans(series.name)} is ${isOn ? '' : 'no longer '}marked as cancelled.`,
     failed: (_, isOn) =>
       isOn
         ? "Couldn't mark this as cancelled. Try again."

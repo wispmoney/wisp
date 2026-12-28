@@ -4,6 +4,7 @@ import {DataTable} from '@/components/core/data-table';
 import {Layer} from '@/components/core/layer';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
+import {spokenAmount} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
@@ -140,10 +141,11 @@ function spokenBar(
 ) {
   if (!isKnown(bar)) return `${bar.name}, no data`;
   const compared = usual && usual.cents !== null;
+  const spoken = (words: string) => (figures.currency === null ? words : spokenAmount(words));
   return [
     nameOf(bar),
-    ...figuresOf(bar, figures).map(({label, words}) => `${label} ${words}`),
-    ...(compared ? [`${usual.label} ${wordsOf(usual.cents!, figures.currency)}`] : []),
+    ...figuresOf(bar, figures).map(({label, words}) => `${label} ${spoken(words)}`),
+    ...(compared ? [`${usual.label} ${spoken(wordsOf(usual.cents!, figures.currency))}`] : []),
   ].join(', ');
 }
 

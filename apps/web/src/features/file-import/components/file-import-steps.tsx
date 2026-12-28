@@ -2,6 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import {useEffect, useRef} from 'react';
 
 import {StepHint} from '@/components/core/step-page';
+import {realText} from '@/utils/account-numbers';
 import {dropFromFirstHome} from '@/utils/first-home';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -163,7 +164,9 @@ export function FileImportSteps({
   if (found.kind === 'found')
     return (
       <FoundStep
-        key={found.preview.accounts.map(({id, name}) => id ?? name).join('|')}
+        key={found.preview.accounts
+          .map((account) => account.id ?? realText(account.name))
+          .join('|')}
         step={found}
         isImporting={step.kind === 'importing'}
         leftList={controller.leftList}

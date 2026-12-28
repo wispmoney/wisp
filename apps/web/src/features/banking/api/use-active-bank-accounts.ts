@@ -4,12 +4,13 @@ import {useMemo} from 'react';
 import {useKnownSize} from '@/hooks/use-known-size';
 
 import {transactionAccountName} from '../utils/bank-account-name';
-import {useAccountNames} from './use-account-names';
+import {useAccountNames, useRealAccountNames} from './use-account-names';
 import {useHeldBankConnections} from './use-held-bank-connections';
 
 export type ActiveBankAccount = {
   id: string;
   name: string;
+  realName: string;
   bankName: string | null;
   currency: string;
 };
@@ -24,13 +25,20 @@ export const useActiveBankAccounts = () => {
   const {bankConnections, failure, isPending} = useHeldBankConnections();
 
   const names = useAccountNames();
+  const realNames = useRealAccountNames();
   const accounts = useMemo<ActiveBankAccount[]>(
     () =>
       (bankConnections ?? [])
         .flatMap(({bankAccounts}) => bankAccounts)
         .filter(({isActive}) => isActive)
-        .map(({id, bankName, currency}) => ({id, name: names.get(id)!, bankName, currency})),
-    [bankConnections, names],
+        .map(({id, bankName, currency}) => ({
+          id,
+          name: names.get(id)!,
+          realName: realNames.get(id)!,
+          bankName,
+          currency,
+        })),
+    [bankConnections, names, realNames],
   );
 
   const accountNameOf = (transaction: NamedByAccount) =>
