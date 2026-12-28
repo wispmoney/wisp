@@ -16,6 +16,7 @@ import {
   atUsualText,
   boxOf,
   expectLoaded,
+  firstWordTop,
   layoutShifts,
   pressableHeight,
   unevenWords,
@@ -401,6 +402,36 @@ for (const width of [360, 1480])
     }
   });
 
+for (const width of [390, 1480])
+  test(`at ${width}px the comparison stands at one distance below the figure, with and without a line on accounts that joined later`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const [current, joined] = severalJoined();
+    const distances = async () => {
+      const found: number[] = [];
+      for (const [path, figure, delta] of [
+        ['/', home(page).figure, home(page).delta],
+        ['/trends', spent(page).amount, spent(page).delta],
+      ] as const) {
+        await page.goto(path);
+        await expect(delta).toContainText(/ (than|as|with) /);
+        await expectLoaded(page);
+        found.push((await firstWordTop(delta)) - (await boxOf(figure)).y);
+      }
+      return found;
+    };
+    await bankData(current);
+    const [onHome, onTrends] = await distances();
+    await bankData(joined);
+    const line = page.getByRole('button', {name: '2 accounts count from a later date'});
+    const [onHomeWithLine, onTrendsWithLine] = await distances();
+    await expect(line).toBeVisible();
+    expect(onHomeWithLine).toBeCloseTo(onHome, 0);
+    expect(onTrendsWithLine).toBeCloseTo(onTrends, 0);
+  });
+
 test.describe('on a touch phone 320 px wide', () => {
   test.use({viewport: {width: 320, height: 800}, hasTouch: true, isMobile: true});
 
@@ -416,7 +447,7 @@ test.describe('on a touch phone 320 px wide', () => {
       await expectLoaded(page);
       expect(await wordsUnder(line, {within: 42}), path).toEqual([]);
     }
-    for (const phone of [320, 390]) {
+    for (const phone of [320, 390, 820]) {
       await page.setViewportSize({width: phone, height: 800});
       await page.goto('/trends');
       const {delta} = spent(page);

@@ -28,7 +28,7 @@ export type AccountStarts = ReportScope['newAccounts'];
 type Names = (id: string) => string;
 
 export const DELTA =
-  '-mt-1 flex min-h-control flex-wrap content-center items-baseline justify-between gap-x-4 font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start';
+  '-mt-1 flex min-h-control flex-wrap content-start items-baseline justify-between gap-x-4 pt-line-in-control font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start';
 
 type DeltaRoomProps = {
   today: string;

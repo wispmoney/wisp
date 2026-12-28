@@ -889,6 +889,19 @@ export const pressableHeight = (control: Locator) =>
     return height;
   });
 
+export const firstWordTop = (part: Locator) =>
+  part.evaluate((element) => {
+    const words = document.createRange();
+    words.selectNodeContents(
+      document
+        .createTreeWalker(element, NodeFilter.SHOW_TEXT, (text) =>
+          text.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+        )
+        .nextNode()!,
+    );
+    return words.getBoundingClientRect().top;
+  });
+
 export const setTextSize = (page: Page, text: string) =>
   page.addInitScript((size) => {
     document.addEventListener('DOMContentLoaded', () => {
