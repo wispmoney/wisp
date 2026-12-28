@@ -627,6 +627,7 @@ for (const {width, text, isCounted} of [
     const banks = await holdRequests(page, `${API_URL}/bank-connections`);
     await page.goto('/accounts');
     await expect(loading).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
     const before = await places();
     banks();
     await expect(attention).toHaveAccessibleName('2 banks need attention');
