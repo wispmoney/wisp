@@ -24,7 +24,7 @@ import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import {isConnectedBank, isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {failedFirstFetch, isArriving} from '@/features/banking/utils/first-fetch';
-import {outlineLookOf} from '@/features/banking/utils/page-state';
+import {outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {
   asksForCurrency,
@@ -155,14 +155,14 @@ function Accounts({search}: AccountsPageProps) {
   const isFirstFetch = state.is === 'firstFetch';
   const failed = connections.filter((one) => isConnectedBank(one) && failedFirstFetch(one));
   const isFailureNamed =
-    failed.length > 0 && ['data', 'recalculating', 'bankFailed'].includes(state.is);
+    failed.length > 0 && ['data', 'bankFailed'].includes(withoutCurrency(state).is);
   const isOutline = isFirstFetch || (isBlank && !waits);
   usePageContent(isRead && !waits && !isOutline && !recalculating);
+  const bankFailure = isFailureNamed && <FirstFetchFailedCard connections={failed} isInAccounts />;
   const message = () => {
     if (waits) return undefined;
     if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
-    if (isFailureNamed) return <FirstFetchFailedCard connections={failed} isInAccounts />;
-    if (isBlank) return <AddFirstData page='accounts' />;
+    if (isBlank) return isFailureNamed ? bankFailure : <AddFirstData page='accounts' />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
     if (currency.settings && asksForCurrency(currency.settings)) return <ReportingCurrencySetup />;
     return currencyNote && <CurrencyNote {...currencyNote} />;
@@ -219,7 +219,7 @@ function Accounts({search}: AccountsPageProps) {
       <AccountsList
         waitsForMessage={!currency.isCurrencyKnown}
         recalculating={recalculating}
-        isFailureNamed={isFailureNamed}
+        bankFailure={bankFailure}
         connections={connections}
         isPending={waits}
         coveredThrough={coveredThrough}

@@ -91,16 +91,18 @@ function useHomeStart() {
   const connectionsRead = useGetAllBankConnections();
   const {mayBeEmpty, connections} = useStartData();
   const chosen = useHomePeriod(route.useSearch());
-  const {data, isError} = useSpendingReading(chosen.calendar.today, {
+  const reading = useSpendingReading(chosen.calendar.today, {
     ...chosen.scope,
     accounts: undefined,
   });
+  const {data} = reading;
+  const readingFailure = useHeldFailure(reading);
   const {isCurrencyKnown} = useCurrencyAnswer();
   const hasHiddenAccount = connections?.some(({bankAccounts}) =>
     bankAccounts.some(({isHidden}) => isHidden),
   );
   const firstDate = data && !reporting.data?.recalculating ? data.firstDate !== null : undefined;
-  const figures = firstDate ?? (isError ? 'failed' : undefined);
+  const figures = firstDate ?? (readingFailure ? 'failed' : undefined);
   const state = usePageState({
     settings: reporting.data,
     isCurrencyKnown,
@@ -171,9 +173,7 @@ function HomeBody({start}: {start: Start}) {
       connectionsRead={start.connectionsRead}
       failure={start.failure}
       known={isFigureKnown}
-      waitsForMessage={
-        !isCurrencyKnown || (state.is === 'unread' && start.connections !== undefined)
-      }
+      waitsForMessage={!isCurrencyKnown || state.is === 'unread'}
       recalculating={recalculating}
       message={messageOf()}
       isAwaited={awaitsTransactions(start.connections)}

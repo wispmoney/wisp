@@ -6,6 +6,7 @@ import {Button} from '@/components/core/button';
 import {ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
 import {ListRoom} from '@/components/core/list-room';
+import {BELOW_STEP_TOP} from '@/components/core/pinned-search';
 import {StepPage} from '@/components/core/step-page';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
@@ -115,9 +116,7 @@ export function FindBank({
         )
       }
     >
-      <div className='[--above-search:var(--spacing-step-top)] short:[--above-search:0px]'>
-        {list()}
-      </div>
+      <div className={BELOW_STEP_TOP}>{list()}</div>
     </StepPage>
   );
 }

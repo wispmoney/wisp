@@ -8,6 +8,7 @@ type FilterChipProps = Omit<ComponentProps<'span'>, 'children'> & {
   spoken?: string;
   name: string;
   onEdit?: (event: MouseEvent<HTMLButtonElement>) => void;
+  isWhole?: boolean;
   onRemove: () => void;
 };
 
@@ -18,6 +19,7 @@ export function FilterChip({
   spoken = label,
   name,
   onEdit,
+  isWhole = false,
   onRemove,
   className,
   ...props
@@ -26,7 +28,10 @@ export function FilterChip({
     <span
       data-filter-chip
       className={cn(
-        'flex max-w-full rounded-chip border-y-4 border-transparent bg-tint bg-clip-padding font-text text-chip text-action',
+        'flex max-w-full rounded-chip border-y-4 border-transparent bg-tint bg-clip-padding font-text text-chip text-action in-[.chip-line]:shrink-0',
+        onEdit && !isWhole
+          ? 'in-[.chip-line]:max-wide:max-w-chip-in-line'
+          : 'in-[.chip-line]:max-wide:max-w-none',
         className,
       )}
       {...props}
@@ -40,13 +45,22 @@ export function FilterChip({
           onClick={onEdit}
           className={cn(
             PART,
-            '-my-1 py-1.5 pl-3.5 text-center text-balance wrap-anywhere underline-offset-3 pointer-fine:hover:underline',
+            '-my-1 min-w-0 py-1.5 pl-3.5 text-center text-balance wrap-anywhere underline-offset-3 pointer-fine:hover:underline',
           )}
         >
-          {label}
+          <span
+            className={cn(
+              'block',
+              isWhole
+                ? 'in-[.chip-line]:max-wide:whitespace-nowrap'
+                : 'in-[.chip-line]:max-wide:truncate',
+            )}
+          >
+            {label}
+          </span>
         </button>
       ) : (
-        <span className='-my-1 flex min-h-chip items-center py-1.5 pl-3.5 wrap-anywhere'>
+        <span className='-my-1 flex min-h-chip items-center py-1.5 pl-3.5 wrap-anywhere in-[.chip-line]:max-wide:whitespace-nowrap'>
           {label}
         </span>
       )}

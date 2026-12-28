@@ -7,7 +7,7 @@ import {signIn} from '@/query-client';
 import {HttpError, api} from '@/utils/api';
 import {returnAddressOf} from '@/utils/return-page';
 
-import {rememberSignUpPassword} from '../utils/sign-up-password';
+import {rememberSignUpPassword} from './open-sign-up';
 
 type LogInOptions = {redirectTo?: string; onAccepted: () => Promise<void>};
 

@@ -328,7 +328,8 @@ test('on a phone, the opened list and a long scroll keep the name and the amount
   await expect(walk.slimBar).toHaveText(`${MARKET}-€34.20`);
   expect(await pastTheCover(walk.search, walk.categories.getByRole('option'))).toEqual([]);
   const bar = await boxOf(walk.slimBar);
-  expect((await boxOf(walk.root.locator('label'))).y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  const {above, below} = await walk.roomAtSearch(bar.y + bar.height);
+  expect(above, 'as much room above the search as below').toBeCloseTo(below, 0);
   await walk.search.fill('zzz');
   await expect(walk.root.getByText('No categories found.')).toBeVisible();
 });

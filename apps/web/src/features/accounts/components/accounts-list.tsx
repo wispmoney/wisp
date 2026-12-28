@@ -32,7 +32,7 @@ export function AccountsList({
   isPending,
   waitsForMessage,
   recalculating,
-  isFailureNamed,
+  bankFailure,
   candidates,
   line,
   totalRef,
@@ -42,7 +42,7 @@ export function AccountsList({
   isPending: boolean;
   waitsForMessage: boolean;
   recalculating: boolean;
-  isFailureNamed: boolean;
+  bankFailure: ReactNode;
   candidates: BankAccountJoinCandidate[];
   line: LineOfTotal;
   totalRef?: Ref<HTMLDivElement>;
@@ -73,7 +73,7 @@ export function AccountsList({
   const synced = connections.filter((connection) => !isFileConnection(connection));
   const asksToReconnect =
     bankSync &&
-    !(isFailureNamed && synced.every(failedFirstFetch)) &&
+    !(bankFailure && synced.every(failedFirstFetch)) &&
     synced.length > 0 &&
     synced.every(
       (connection) => isReauthorizationRequired(connection) || !isConnectedBank(connection),
@@ -91,6 +91,7 @@ export function AccountsList({
       figureRef={totalRef}
       {...line}
     >
+      {bankFailure && <div className='mt-6'>{bankFailure}</div>}
       {asksToReconnect && (
         <Card
           icon={<Clock3 aria-hidden />}
