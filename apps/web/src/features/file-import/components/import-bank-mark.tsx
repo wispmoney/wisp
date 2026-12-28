@@ -1,8 +1,8 @@
-import type {Bank} from '@wisp/contracts';
+import {type Bank, bankShortName} from '@wisp/contracts';
 
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
 import {BankMark} from '@/features/banking/components/bank-mark';
-import {bankShortName, catalogMatch} from '@/features/banking/utils/listed-banks';
+import {catalogMatch} from '@/features/banking/utils/listed-banks';
 
 export function ImportBankMark({bank, large}: {bank: Bank | null; large?: boolean}) {
   const {supportedBanks} = useGetSupportedBanks(true, {asArtwork: true});

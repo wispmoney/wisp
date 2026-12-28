@@ -13,6 +13,7 @@ import {RedisModule} from '@core/redis/redis.module';
 import {SessionModule} from '@core/session/session.module';
 import {TimeModule} from '@core/time/time.module';
 import {AccountModule} from '@modules/account/account.module';
+import {AddDataReminderModule} from '@modules/add-data-reminder/add-data-reminder.module';
 import {AuthModule} from '@modules/auth/auth.module';
 import {McpExceptionFilter} from '@modules/banking/api/mcp-exception.filter';
 import {BankingModule} from '@modules/banking/banking.module';
@@ -41,6 +42,7 @@ import {WebVitalsModule} from '@modules/web-vitals/web-vitals.module';
 		BankingModule,
 		FileImportModule,
 		ImportRemindersModule,
+		AddDataReminderModule,
 		DataExportModule,
 		NotificationsModule,
 		OperatorModule,

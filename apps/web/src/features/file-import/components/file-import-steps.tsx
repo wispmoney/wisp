@@ -136,6 +136,7 @@ export function FileImportSteps({
   if (building)
     return (
       <ImportFrame
+        setupStep={3}
         title='Building your Home'
         art={<ImportBankMark large bank={pickedBank(building.found.bankId)} />}
         description={<FileWords files={building.files} />}

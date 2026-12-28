@@ -64,6 +64,10 @@ _Avoid_: batch, upload (for the files)
 A zip of an owner's transactions and settings that they ask for in Settings and download later. **Export this view** is a CSV of the transactions a list's filter matches, downloaded at once.
 _Avoid_: backup, takeout
 
+**First setup**:
+The pages for adding data as a new owner sees them right after confirming their email. It ends once they skip it or have their first data.
+_Avoid_: onboarding, wizard, getting started
+
 **Free pool**:
 The part of the monthly AI credit that free accounts share, counted in the money their model calls cost. Past it, their transactions **wait**.
 _Avoid_: shared quota, free budget

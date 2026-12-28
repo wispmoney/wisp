@@ -100,6 +100,7 @@ export function RowsPage({
   const isNoMatch = found === 0 && typed.trim() !== '';
   return (
     <ImportFrame
+      setupStep={3}
       title={title}
       description={description}
       body={

@@ -76,11 +76,11 @@ for (const width of [1440, 1280]) {
     page,
     bankData,
   }) => {
-    await page.setViewportSize({width, height: 640});
+    await page.setViewportSize({width, height: 1000});
     await addHistory(page, bankData);
 
-    await page.goto('/');
-    await expect(homeParts(page).figure).toBeVisible();
+    await page.goto('/transactions');
+    await expectLoaded(page);
     expect(await scrolls(page)).toBe(true);
     const {shellX} = await column(page);
 
@@ -144,7 +144,7 @@ for (const width of [320, 390]) {
     await addHistory(page, bankData);
     await page.goto('/accounts');
     const title = page.getByRole('heading', {name: 'Accounts', exact: true});
-    await expect(page.getByText('Across all accounts', {exact: true})).toBeVisible();
+    await expect(accountsPage(page).totalFigure).toBeVisible();
     await expectLoaded(page);
     const alone = await titleMiddle(page);
     await bankData({bankName: 'Example Expired Bank', status: 'EXPIRED', accounts: [{}]});

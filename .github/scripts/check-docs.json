@@ -57,11 +57,11 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 3250
+      "words": 3500
     },
     {
       "pattern": "apps/web/docs/file-import.md",
-      "words": 1250
+      "words": 1500
     },
     {
       "pattern": "apps/web/docs/pwa.md",

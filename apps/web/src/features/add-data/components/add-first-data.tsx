@@ -4,8 +4,11 @@ import {useEffect, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {BandMessage} from '@/components/shared/band-message';
 import {useCanDropFiles} from '@/features/file-import/components/drop-files';
+import {useStatementBankId} from '@/hooks/use-current-account';
 
 import {useAddData} from '../use-add-data';
+import {OTHER_WAYS, addYourFile} from '../utils/first-setup-copy';
+import {AddDataReminder} from './add-data-reminder';
 
 const WORDS = {
   home: {
@@ -16,7 +19,7 @@ const WORDS = {
   transactions: {
     leadsHome: false,
     title: 'No transactions yet',
-    rest: 'from your bank to see every payment here, day by day.',
+    rest: 'from your bank to see every transaction here, day by day.',
   },
   trends: {
     leadsHome: true,
@@ -36,8 +39,10 @@ const WORDS = {
 } as const;
 
 export function AddFirstData({page}: {page: keyof typeof WORDS}) {
-  const {importOn, openImport, openMenu, openConnect, setFirstRun} = useAddData();
+  const {importOn, openImport, openBankFile, openMenu, openConnect, setFirstRun} = useAddData();
   const [offersImport] = useState(importOn);
+  const statementBankId = useStatementBankId();
+  const bankId = offersImport ? statementBankId : null;
   const canDrop = useCanDropFiles();
   const {title, rest, leadsHome} = WORDS[page];
   useEffect(() => {
@@ -50,17 +55,29 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
       after={
         <>
           <div className='mt-5 flex flex-col gap-x-6 gap-y-1.5 wide:flex-row wide:items-center'>
-            <Button
-              width='content'
-              icon={offersImport && <FileUp aria-hidden />}
-              onClick={offersImport ? openImport : openMenu}
-            >
-              {offersImport ? 'Add a statement' : 'Add data'}
-            </Button>
-            <span className='flex justify-center'>
-              <Button variant='text' icon={<Landmark aria-hidden />} onClick={openConnect}>
-                Connect a bank
+            {offersImport ? (
+              <Button
+                width='content'
+                icon={<FileUp aria-hidden />}
+                onClick={(event) => (bankId ? openBankFile(bankId, event) : openImport(event))}
+              >
+                {bankId ? addYourFile(bankId) : 'Add a statement'}
               </Button>
+            ) : (
+              <Button width='content' onClick={openMenu}>
+                Add data
+              </Button>
+            )}
+            <span className='flex justify-center'>
+              {bankId ? (
+                <Button variant='text' onClick={openMenu}>
+                  {OTHER_WAYS}
+                </Button>
+              ) : (
+                <Button variant='text' icon={<Landmark aria-hidden />} onClick={openConnect}>
+                  Connect a bank
+                </Button>
+              )}
             </span>
           </div>
           {offersImport && canDrop && (
@@ -68,6 +85,7 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
               Already have the file? Drop it anywhere on this page.
             </p>
           )}
+          {page === 'home' && <AddDataReminder />}
         </>
       }
     >
