@@ -24,6 +24,7 @@ import {
   type SavedData,
   flushPersistence,
   offlineStatus,
+  outdatedStatus,
   readSavedData,
   refocus,
   unreachableHeading,
@@ -250,7 +251,10 @@ test.describe('saved app', () => {
     await expect(page.getByText("Couldn't load accounts")).toBeHidden();
   });
 
-  test('keeps loaded accounts and says they are older when Wisp answers a refresh with an error', async ({page, bankData}) => {
+  test('keeps loaded accounts and says they are older when Wisp answers a refresh with an error', async ({
+    page,
+    bankData,
+  }) => {
     await bankData(COFFEE);
     const requests = await syncingThenFailing(page, (route) =>
       fulfillError(route, 503, 'Unavailable'),
@@ -261,7 +265,7 @@ test.describe('saved app', () => {
     await expect(bank).toBeVisible();
     await page.clock.runFor(5_000);
     await expect.poll(requests).toBeGreaterThan(1);
-    await expect(page.getByText("Couldn't update")).toBeVisible();
+    await expect(outdatedStatus(page)).toBeVisible();
     await expect(bank).toBeVisible();
     await expect(offlineStatus(page)).toBeHidden();
   });
@@ -295,7 +299,10 @@ test.describe('saved app', () => {
       await expect(offlineStatus(page)).toBeHidden();
     });
 
-    test('a refresh of loaded accounts that fails keeps them and says they are older', async ({page, bankData}) => {
+    test('a refresh of loaded accounts that fails keeps them and says they are older', async ({
+      page,
+      bankData,
+    }) => {
       await bankData(COFFEE);
       const requests = await syncingThenFailing(page, (route) => route.abort('failed'));
       await page.clock.install();
@@ -304,7 +311,7 @@ test.describe('saved app', () => {
       await expect(bank).toBeVisible();
       await page.clock.runFor(5_000);
       await expect.poll(requests).toBeGreaterThan(1);
-      await expect(page.getByText("Couldn't update")).toBeVisible();
+      await expect(outdatedStatus(page)).toBeVisible();
       await expect(bank).toBeVisible();
       await expect(offlineStatus(page)).toBeHidden();
     });
