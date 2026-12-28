@@ -6,7 +6,7 @@ import {longDayLabel} from '@/utils/day-labels';
 import {longestOf} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 
-import type {ReadingDay} from '../utils/reading-days';
+import {type ReadingDay, changesOf} from '../utils/reading-days';
 import type {TransactionsSearch} from '../utils/spending-days';
 
 const FIRST_ROWS = 62;
@@ -18,6 +18,7 @@ export type DayNames = {
   caption: string;
   columns: {only?: string; through: string; change?: string; compared?: string};
   noData?: string;
+  whyNoChange?: (day: ReadingDay) => string | undefined;
 };
 
 type TableProps = Omit<DayNames, 'title'> & {
@@ -44,15 +45,11 @@ export function DayByDay({title, open, opener, onClose, ...table}: DayByDayProps
   );
 }
 
-function changesOf(days: ReadingDay[]) {
-  const known = days.flatMap(({date, through}) => (through === null ? [] : [{date, through}]));
-  return new Map(known.slice(1).map(({date, through}, i) => [date, through - known[i].through]));
-}
-
 function DayTable({
   caption,
   columns,
   noData,
+  whyNoChange,
   days,
   currency,
   nameOf,
@@ -102,6 +99,7 @@ function DayTable({
         .map((day) => {
           const {date, through, only, compared} = day;
           const links = linksOf(day);
+          const why = whyNoChange?.(day);
           return {
             key: date,
             name: nameOf(day),
@@ -112,7 +110,7 @@ function DayTable({
                 : [
                     ...(columns.only ? [cellOf(date, only, links.only)] : []),
                     cellOf(date, through, links.through),
-                    ...(columns.change ? [changeCell(changes.get(date))] : []),
+                    ...(columns.change ? [why ? {note: why} : changeCell(changes.get(date))] : []),
                     ...(isCompared ? [cellOf(date, compared)] : []),
                   ],
           };

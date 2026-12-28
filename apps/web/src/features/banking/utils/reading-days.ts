@@ -8,9 +8,23 @@ export type ReadingDay = {
   only: number | null;
   compared: number | null;
   lacksRate?: boolean;
+  unknownAccounts?: string;
   carriedOn?: boolean;
   isRunning?: boolean;
 };
+
+export const changesOf = (days: Pick<ReadingDay, 'date' | 'through' | 'unknownAccounts'>[]) =>
+  new Map(
+    days.flatMap(({date, through, unknownAccounts}, i) => {
+      const before = days[i - 1];
+      const isReal =
+        through !== null &&
+        before !== undefined &&
+        before.through !== null &&
+        before.unknownAccounts === unknownAccounts;
+      return isReal ? [[date, through - before.through!] as const] : [];
+    }),
+  );
 
 export type Comparison = 'compared' | 'missing-days' | 'too-little-history' | 'unknown';
 

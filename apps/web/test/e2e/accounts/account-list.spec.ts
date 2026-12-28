@@ -346,6 +346,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     await expect(
       accounts.total.getByText('No total, because an exchange rate for USD is missing'),
     ).toBeVisible();
+    await expect(accounts.total.getByText(/^No /)).toHaveCount(1);
     await expect(accounts.totalFigure).toHaveCount(0);
   });
 

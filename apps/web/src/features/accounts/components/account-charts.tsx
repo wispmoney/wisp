@@ -53,6 +53,7 @@ export function TotalSection({
     onRange,
     pickedDay,
     now: total ? {cents: Math.round(total.amount * 100), currency: total.currency} : undefined,
+    shown: shown.map(({account}) => account),
     isWaiting: isLoading,
   });
   const currenciesOf = (ids: string[]) =>
@@ -69,10 +70,13 @@ export function TotalSection({
       <Total
         amount={day ? day.through && day.through / 100 : total!.amount}
         currency={day ? currency! : total!.currency}
-        longest={longestOf([
-          longestFigure(currency, days),
-          ...(total ? [smallCents(total.amount, total.currency)] : []),
-        ])}
+        longest={
+          day &&
+          longestOf([
+            longestFigure(currency, days),
+            ...(total ? [smallCents(total.amount, total.currency)] : []),
+          ])
+        }
       />
     );
   };

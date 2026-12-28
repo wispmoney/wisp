@@ -1,6 +1,6 @@
 import type {BankBalanceTrend, BankBalanceTrendPeriod} from '@wisp/contracts';
 
-import {knowsSameAccounts, withoutRate} from '@/features/banking/utils/known-accounts';
+import {knowsSameAccounts, unknownIn, withoutRate} from '@/features/banking/utils/known-accounts';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {toCents} from '@/utils/money';
 
@@ -33,16 +33,42 @@ function balanceDay(
 const comparedTo = (first: BalanceLineDay | undefined, day: BalanceLineDay): BalanceLineDay =>
   first && day.known && day.date > first.date ? {...day, compared: first.through} : day;
 
-export function totalBalanceLine({periods}: BankBalanceTrend): BalanceLine {
+type OwnCurrency = {id: string; currency: string};
+
+function inOneCurrency(periods: BankBalanceTrendPeriod[], shown: OwnCurrency[], currency: string) {
+  const others = new Set(shown.flatMap((one) => (one.currency === currency ? [] : [one.id])));
+  return periods.every(({accounts}) =>
+    accounts.every(({id, ownBalance}) => !others.has(id) || Number(ownBalance ?? 0) === 0),
+  );
+}
+
+const ownTotal = (accounts: BankBalanceTrendPeriod['accounts']) => {
+  const known = accounts.flatMap(({ownBalance}) =>
+    ownBalance === null ? [] : [toCents(ownBalance)],
+  );
+  return known.length === 0 ? null : known.reduce((sum, cents) => sum + cents, 0);
+};
+
+export function totalBalanceLine(
+  {periods, baseCurrency}: BankBalanceTrend,
+  shown: OwnCurrency[],
+  restsIn?: string,
+): BalanceLine & {currency: string | null} {
+  const own =
+    restsIn && restsIn !== baseCurrency && inOneCurrency(periods, shown, restsIn) ? restsIn : null;
   const all = periods.map((period) => {
-    const lacking = period.total === null ? withoutRate(period.accounts).map(({id}) => id) : [];
+    const accounts = period.accounts.filter(({id}) => shown.some((one) => one.id === id));
+    const converted = period.total === null ? null : toCents(period.total);
+    const cents = own ? ownTotal(accounts) : converted;
+    const lacking = !own && cents === null ? withoutRate(accounts).map(({id}) => id) : [];
     return {
       day: {
-        ...balanceDay(period, period.total === null ? null : toCents(period.total)),
+        ...balanceDay(period, cents),
         lacksRate: lacking.length > 0,
         accountsWithoutRate: lacking,
+        unknownAccounts: unknownIn(accounts),
       },
-      accounts: period.accounts,
+      accounts,
     };
   });
   const known = all.filter(({day}) => day.known);
@@ -55,6 +81,7 @@ export function totalBalanceLine({periods}: BankBalanceTrend): BalanceLine {
         : day,
     ),
     comparedWith: comparedWith?.day,
+    currency: own ?? baseCurrency,
   };
 }
 
