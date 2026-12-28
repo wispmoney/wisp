@@ -6,6 +6,7 @@ import {invalidEmailVerifySearchParams} from '../../data/verify-email-params.dat
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
+  addDataPage,
   createVerifiedAccount,
   expect,
   home,
@@ -186,7 +187,7 @@ test.describe('Email Verification', () => {
 
       const linkTab = await context.newPage();
       await linkTab.goto(verifyEmailUrl({email, code}));
-      await home(linkTab).arrived();
+      await addDataPage(linkTab).setupArrived();
       await expect(linkTab.getByRole('heading', {level: 1})).toBeFocused();
 
       await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
@@ -213,11 +214,11 @@ test.describe('Email Verification', () => {
       const linkTab = await context.newPage();
       await linkTab.goto(verifyEmailUrl({email, code}));
       await verifyEmailForm(linkTab).enterPassword(PASSWORD);
-      await home(linkTab).arrived();
+      await addDataPage(linkTab).setupArrived();
 
       await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
       await verifyEmailForm(page).continueHere.click();
-      await home(page).arrived();
+      await addDataPage(page).setupArrived();
     });
 
     test('with two links and the sign-up tab confirming at once, one tab goes on and the others say so', async ({
@@ -235,7 +236,7 @@ test.describe('Email Verification', () => {
         confirm();
       }
 
-      const goesOn = (link: Page) => new URL(link.url()).pathname === '/';
+      const goesOn = (link: Page) => new URL(link.url()).pathname === '/add-data';
       await expect.poll(() => links.filter(goesOn).length).toBe(1);
       const leftBehind = links.find((link) => !goesOn(link))!;
       await expect(verifyEmailForm(leftBehind).confirmedElsewhere).toBeVisible();
@@ -260,7 +261,7 @@ test.describe('Email Verification', () => {
         confirm();
       }
 
-      await home(page).arrived();
+      await addDataPage(page).setupArrived();
       await expect(verifyEmailForm(linkTab).confirmedElsewhere).toBeVisible();
     });
 
@@ -270,7 +271,7 @@ test.describe('Email Verification', () => {
     }) => {
       const {email, code} = await signUpIn(page);
       await verifyEmailForm(page).enterCode(code);
-      await home(page).arrived();
+      await addDataPage(page).setupArrived();
 
       const linkTab = await context.newPage();
       await errorReply(linkTab, `${API_URL}/accounts/me`, {status: 401});
@@ -328,7 +329,7 @@ test.describe('Email Verification', () => {
       }
 
       await expect(verifyEmailForm(oldLink).password).toBeVisible();
-      await home(newLink).arrived();
+      await addDataPage(newLink).setupArrived();
       await expect(verifyEmailForm(oldLink).confirmedElsewhere).toBeVisible();
     });
 
@@ -354,7 +355,7 @@ test.describe('Email Verification', () => {
       const linkTab = await context.newPage();
       await linkTab.goto(verifyEmailUrl({email, code}));
 
-      await home(linkTab).arrived();
+      await addDataPage(linkTab).setupArrived();
       await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
       await expect(sidebar(newer).settings).toBeVisible();
       await newer.goBack();
@@ -420,7 +421,7 @@ test.describe('Email Verification', () => {
         const linkTab = await context.newPage();
         await linkTab.goto(verifyEmailUrl({email, code}));
         await verifyEmailForm(linkTab).enterPassword(OTHER_PASSWORD);
-        await home(linkTab).arrived();
+        await addDataPage(linkTab).setupArrived();
         await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
       } finally {
         await elsewhere.close();
@@ -439,7 +440,7 @@ test.describe('Email Verification', () => {
       await expect(verifyEmailForm(linkTab).password).toBeVisible();
 
       await wake();
-      await home(linkTab).arrived();
+      await addDataPage(linkTab).setupArrived();
       await expect(verifyEmailForm(page).confirmedElsewhere).toBeVisible();
     });
   });
