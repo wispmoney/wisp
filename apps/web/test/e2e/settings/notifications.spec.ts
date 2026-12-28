@@ -78,7 +78,7 @@ test.describe('Notification settings', () => {
     await expectDevice(page, 'off');
     expect((await pushState(page)).permissionRequests).toBe(0);
 
-    await clickSwitchRowCorner(deviceSwitch(page).locator('xpath=..'));
+    await clickSwitchRowCorner(deviceSwitch(page));
     await expectDevice(page, 'on');
     const state = await pushState(page);
     expect(state.permissionRequests).toBe(1);

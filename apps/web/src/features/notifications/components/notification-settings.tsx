@@ -5,7 +5,7 @@ import {useBankSync} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {useNotificationSettings} from '../api/use-notifications';
-import {DeviceAlerts} from './device-alerts';
+import {BankAlerts} from './bank-alerts';
 import {ImportReminders} from './import-reminders';
 
 export function NotificationSettings() {
@@ -23,7 +23,7 @@ export function NotificationSettings() {
           {failure ? (
             <FailedLoad title="Couldn't load notification settings" failure={failure} />
           ) : (
-            <DeviceAlerts settings={read.data} />
+            <BankAlerts settings={read.data} />
           )}
         </PropertyGroup>
       )}
