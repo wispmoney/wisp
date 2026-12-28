@@ -13,13 +13,14 @@ import {deviceState} from '../../utils/device-state';
 import {formatMoment} from '../../utils/format-settings-date';
 import {useClosesWhileBusy} from '../use-closes-while-busy';
 
-const OTHERS = 'others';
-export type Leaving = Session | typeof OTHERS;
+type Others = {tokensStay: boolean};
+export type Leaving = Session | Others;
 
 const DEVICE_FAILED = "Couldn't log out the device. Try again.";
 const OTHERS_FAILED = "Couldn't log out the other devices. Try again.";
 
-const keyOf = (leaving: Leaving) => (leaving === OTHERS ? OTHERS : leaving.id);
+const isOthers = (leaving: Leaving): leaving is Others => 'tokensStay' in leaving;
+const keyOf = (leaving: Leaving) => (isOthers(leaving) ? 'others' : leaving.id);
 
 type Question = {
   title: string;
@@ -46,17 +47,17 @@ const DeviceFacts = ({session}: {session: Session}) => (
   </div>
 );
 
-function useQuestion(leaving: Leaving, tokensStay: boolean): Question {
+function useQuestion(leaving: Leaving): Question {
   const {revokeSession, isLoggingOut} = useRevokeSession();
   const {revokeAllSessions, isPending: areOthersLeaving} = useRevokeAllSessions();
   const {logOut, isPending: isThisLeaving} = useLogOut();
-  if (leaving === OTHERS)
+  if (isOthers(leaving))
     return {
       title: 'Log out other devices',
       detail: (
         <>
           Log out every device except this one?
-          {tokensStay && <span className='block'>Access tokens keep working.</span>}
+          {leaving.tokensStay && <span className='block'>Access tokens keep working.</span>}
         </>
       ),
       confirm: 'Log out others',
@@ -79,13 +80,11 @@ function useQuestion(leaving: Leaving, tokensStay: boolean): Question {
 
 export function LogOutDialog({
   leaving,
-  tokensStay,
   open,
   onClose,
   returnTo,
 }: {
   leaving: Leaving;
-  tokensStay: boolean;
   open: boolean;
   onClose: () => void;
   returnTo: () => HTMLElement | null;
@@ -100,7 +99,7 @@ export function LogOutDialog({
     worksOffline = false,
     failed,
     run,
-  } = useQuestion(leaving, tokensStay);
+  } = useQuestion(leaving);
   const {
     failure,
     close,
