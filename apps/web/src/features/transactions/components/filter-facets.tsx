@@ -9,7 +9,7 @@ import {useState} from 'react';
 import {Choice, ChoiceBones} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {FailedLoad} from '@/components/core/failed-load';
-import {TextField} from '@/components/core/field';
+import {AmountField} from '@/components/core/field';
 import {FieldPair} from '@/components/core/field-pair';
 import {SearchList} from '@/components/core/search-list';
 import {TabPanel, Tabs} from '@/components/core/tabs';
@@ -44,6 +44,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {currencySign} from '@/utils/format-currency';
 
 import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
 import {
@@ -180,7 +181,8 @@ export function AmountPane({
   onTextChange: (text: AmountText) => void;
   error?: string;
 }) {
-  const currency = useReportingCurrency().data?.currency ?? 'your main currency';
+  const currency = useReportingCurrency().data?.currency;
+  const sign = currency ? currencySign(currency) : '';
   const minIsWrong = text.exact || toAmountBound(text.min) === null;
   const mode = text.exact ? 'exact' : 'range';
   return (
@@ -201,30 +203,21 @@ export function AmountPane({
     >
       <TabPanel value={mode} tabIndex={-1}>
         <div className='pt-3'>
-          <FieldPair
-            holds='amounts'
-            hint={
-              <>
-                In {currency}, for money in or out.
-                <span className={cn(text.exact && 'invisible')}> Both limits are included.</span>
-              </>
-            }
-            failure={{text: error, room: AMOUNT_ERRORS}}
-          >
+          <FieldPair holds='amounts' failure={{text: error, room: AMOUNT_ERRORS}}>
             {(wrongField) => (
               <>
-                <TextField
+                <AmountField
                   label={text.exact ? 'Amount' : 'At least'}
-                  inputMode='decimal'
+                  currency={sign}
                   placeholder='Any'
                   value={text.min}
                   {...(minIsWrong && wrongField)}
                   onChange={(event) => onTextChange({...text, min: event.target.value})}
                 />
                 <div className={cn(text.exact && 'invisible')}>
-                  <TextField
+                  <AmountField
                     label='At most'
-                    inputMode='decimal'
+                    currency={sign}
                     placeholder='Any'
                     value={text.max}
                     {...(!minIsWrong && wrongField)}

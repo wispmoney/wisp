@@ -7,7 +7,7 @@ import type {FormMessageContent} from '@/components/core/form-message';
 import {StepForm} from '@/components/core/step-form';
 import {errorCode} from '@/utils/api';
 
-import {useVerifyEmail} from '../../api/use-verify-email';
+import type {useVerifyEmail} from '../../api/use-verify-email';
 import {VERIFICATION_CODE} from '../../types/email-verify.dto';
 import {asFailure, signUpFailure} from '../../utils/access-failure';
 import {AccountForPasswordManager} from '../account-for-password-manager';
@@ -17,14 +17,17 @@ const CONFIRM_FAILED = "Couldn't confirm your email. Try again.";
 type VerifyEmailFormProps = {
   email: string;
   linkCode?: string;
-  rememberedPassword?: string;
+  confirmation: Pick<
+    ReturnType<typeof useVerifyEmail>,
+    'verifyEmail' | 'isPending' | 'knowsPassword'
+  >;
 };
 
-export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEmailFormProps) {
-  const {verifyEmail, isPending} = useVerifyEmail();
-  const asksPassword = rememberedPassword === undefined;
+export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailFormProps) {
+  const {verifyEmail, isPending, knowsPassword} = confirmation;
+  const asksPassword = !knowsPassword;
   const [code, setCode] = useState(linkCode ?? '');
-  const [password, setPassword] = useState(rememberedPassword ?? '');
+  const [password, setPassword] = useState('');
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
   const [isRefused, setRefused] = useState(false);
   const messageId = useId();
@@ -37,7 +40,7 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
   const confirm = ({quiet = false} = {}) => {
     clearProblems();
     verifyEmail(
-      {email, code, password, quiet},
+      {email, code, typedPassword: password, quiet},
       {
         onError: (error) => {
           if (errorCode(error, ['verification_code_invalid'])) {
@@ -71,7 +74,7 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
           type='submit'
           busy={isPending}
           busyLabel='Verifying…'
-          disabled={!VERIFICATION_CODE.test(code) || !password}
+          disabled={!VERIFICATION_CODE.test(code) || (asksPassword && !password)}
           data-testid='verify-button'
         >
           Verify email

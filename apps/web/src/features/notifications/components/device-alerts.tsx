@@ -56,7 +56,7 @@ export function DeviceAlerts({settings}: {settings?: NotificationSettings}) {
 
   const publicKey = settings?.publicKey;
   if (settings && !publicKey)
-    return <DeviceNote>This server isn&apos;t set up to send notifications.</DeviceNote>;
+    return <DeviceNote>Notifications aren&apos;t available yet.</DeviceNote>;
   if (support !== 'supported') {
     const noNotifications = support === 'needs-install' && installGuide()?.noNotifications;
     if (noNotifications) return <DeviceNote>{noNotifications}</DeviceNote>;

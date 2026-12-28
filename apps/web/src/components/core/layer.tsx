@@ -66,10 +66,10 @@ type ChangeDetails = {reason: string; event: Event; cancel: () => void};
 const openPanels: HTMLElement[] = [];
 
 const HEADER: Record<Presentation, string> = {
-  sheet: 'min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
-  popover: 'mt-1.5 min-h-popover-header justify-center [--lid-gap:--spacing(1.5)]',
+  sheet: 'min-h-sheet-header justify-center [--lid-gap:var(--spacing-search-gap)]',
+  popover: 'mt-1.5 min-h-popover-header justify-center [--lid-gap:var(--spacing-search-gap)]',
   panel: 'min-h-panel-header gap-3 [--lid-gap:--spacing(2.5)]',
-  dialog: 'mt-2 min-h-sheet-header justify-center [--lid-gap:--spacing(1.25)]',
+  dialog: 'mt-2 min-h-sheet-header justify-center [--lid-gap:var(--spacing-search-gap)]',
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
@@ -217,9 +217,23 @@ function Progress({value, className}: {value: number; className: string}) {
   );
 }
 
-function Footer({children}: {children: ReactNode}) {
+const FOOT_AS_SIDES: Record<Presentation, string> = {
+  sheet:
+    '[--foot-room:calc(var(--spacing-edge)+env(safe-area-inset-bottom)-max(env(safe-area-inset-bottom),var(--spacing-sheet-foot)))]',
+  popover: '[--foot-room:--spacing(0.5)]',
+  panel: '[--foot-room:0px]',
+  dialog: '[--foot-room:--spacing(4)]',
+};
+
+function Footer({presentation, children}: {presentation: Presentation; children: ReactNode}) {
   return (
-    <footer className='flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-rule pt-3'>
+    <footer
+      className={cn(
+        'flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-rule pt-3',
+        'has-data-[variant=negative]:pb-(--foot-room) has-data-[variant=primary]:pb-(--foot-room)',
+        FOOT_AS_SIDES[presentation],
+      )}
+    >
       {children}
     </footer>
   );
@@ -329,7 +343,7 @@ export function Layer({
         presentation={presentation}
         tall={tall}
       />
-      {footer && <Footer>{footer}</Footer>}
+      {footer && <Footer presentation={presentation}>{footer}</Footer>}
     </PopupContent>
   );
 
@@ -352,7 +366,7 @@ export function Layer({
                   data-layer='sheet'
                   className={cn(
                     'relative flex w-full max-w-sheet flex-col overflow-clip rounded-t-sheet bg-paper font-text text-ink shadow-float outline-none',
-                    'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),--spacing(3))]',
+                    'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),var(--spacing-sheet-foot))]',
                     'sheet-height',
                     tall && 'h-dvh',
                     'transition-transform duration-enter ease-settle',

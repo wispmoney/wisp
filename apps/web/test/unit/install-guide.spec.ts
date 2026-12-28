@@ -19,14 +19,14 @@ const BESIDE_ADDRESS = 'Tap {Share} beside the address.';
 const IN_MENU = "Open the browser's menu and tap {Share}.";
 const IN_SAFARI = 'Open this page in Safari.';
 
-const BEFORE_26 = ['Scroll and tap {Add to Home Screen}.', 'Tap Add.'];
+const BEFORE_26 = ['Scroll and tap {Add to Home Screen}.', 'Tap {Add}.'];
 const FROM_26 = [
   "Tap {Add to Home Screen}. If it isn't there, tap {View More}.",
-  'Keep {Open as Web App} on and tap Add.',
+  'Keep {Open as Web App} on and tap {Add}.',
 ];
 const ANY_RELEASE = [
   "Tap {Add to Home Screen}. If it isn't there, scroll or tap {View More}.",
-  'Tap Add.',
+  'Tap {Add}.',
 ];
 
 const FROM_ANOTHER_APP = 'Opened from another app? Open it in Safari first.';
@@ -142,12 +142,12 @@ test.each([
   {
     browser: 'Chrome 150 on Android',
     userAgent: android('Chrome/150.0.0.0 Mobile Safari/537.36'),
-    steps: ["Open the browser's menu {⋮}.", 'Tap {Install and create shortcut}.', 'Tap Install.'],
+    steps: ["Open the browser's menu {⋮}.", 'Tap {Install and create shortcut}.', 'Tap {Install}.'],
   },
   {
     browser: 'Chrome 149 on an Android tablet',
     userAgent: android('Chrome/149.0.0.0 Safari/537.36'),
-    steps: ["Open the browser's menu {⋮}.", 'Tap {Add to Home screen}.', 'Tap Install.'],
+    steps: ["Open the browser's menu {⋮}.", 'Tap {Add to Home screen}.', 'Tap {Install}.'],
   },
   {
     browser: 'Firefox on Android',
@@ -169,7 +169,7 @@ test.each([
     userAgent: android('Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 DuckDuckGo/5'),
     steps: [
       "Open the browser's menu.",
-      'Tap {Add to Home screen} or {Install}. It may be under More.',
+      'Tap {Add to Home screen} or {Install}. It may be under {More}.',
     ],
     mayBeShortcut: true,
     noNotifications: NEEDS_CHROME,
@@ -179,7 +179,7 @@ test.each([
     userAgent: android('Chrome/150.0.0.0 Mobile Safari/537.36 EdgA/150.0.0.0'),
     steps: [
       "Open the browser's menu.",
-      'Tap {Add to Home screen} or {Install}. It may be under More.',
+      'Tap {Add to Home screen} or {Install}. It may be under {More}.',
     ],
     mayBeShortcut: true,
   },

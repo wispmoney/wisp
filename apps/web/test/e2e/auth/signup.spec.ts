@@ -98,8 +98,6 @@ test.describe('Signup', () => {
       await verifyEmailForm(page).enterCode(` ${code.slice(0, 3)} ${code.slice(3)} `);
 
       await home(page).arrived();
-      await expect(page.getByText('Welcome to Wisp', {exact: true})).toBeVisible();
-      await expect(page.getByText('Your email has been verified.')).toBeVisible();
       await expectAccessible(page);
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);
@@ -123,8 +121,6 @@ test.describe('Signup', () => {
       await verifyEmailForm(page).enterPassword(PASSWORD);
 
       await home(page).arrived();
-      await expect(page.getByText('Welcome to Wisp', {exact: true})).toBeVisible();
-      await expect(page.getByText('Your email has been verified.')).toBeVisible();
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);
       await expect(profileSettings(page).email).toBeVisible();

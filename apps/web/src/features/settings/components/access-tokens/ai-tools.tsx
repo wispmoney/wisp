@@ -160,8 +160,8 @@ const cursorSteps = ({url, createToken}: StepsContext): NumberedStep[] => [
       <StepBody>
         <InstallLink href={cursorInstallLink(url)} label='Install in Cursor' />
         <p>
-          Or add it to ~/.cursor/mcp.json by hand. If the file already lists servers, add the wisp
-          entry to them.
+          Or add it to ~/.cursor/mcp.json by hand. If the file already lists MCP servers, add the
+          wisp entry to them.
         </p>
         <CodeBlock
           label='mcp.json'

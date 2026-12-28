@@ -17,6 +17,7 @@ import {clearKnownSizes} from '@/utils/known-sizes';
 import {lastRefreshOf} from '@/utils/last-refresh';
 import {forgetReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
+import {reportSessionEnd} from '@/utils/session-end';
 import {readStorage, writeStorage} from '@/utils/storage';
 
 const CACHE_KEY = 'wisp-offline-cache';
@@ -151,6 +152,7 @@ export function createOfflinePersistence(
       if (account.id !== signedInAccountId) signOut({expired});
       return;
     }
+    if (!signedInAccountId) reportSessionEnd();
     if (!signedInAccountId && !expired) {
       forgetReturnPage();
       forgetConnectingBank();
