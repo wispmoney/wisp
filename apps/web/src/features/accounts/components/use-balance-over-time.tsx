@@ -13,12 +13,13 @@ import {ROOM_CENTS} from '@/features/banking/utils/spending-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {useFocusOpener} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {datedRangeLabel} from '@/utils/day-labels';
 
-import {type BalanceLineDay, accountBalanceLine, totalBalanceLine} from '../utils/balance-line';
 import {type BalanceRange, trendWindow} from '../utils/balance-range';
+import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
 
 const RANGES = [
   {value: '3m', label: '3M', spokenLabel: '3M, 3 months'},
@@ -27,8 +28,6 @@ const RANGES = [
 ] satisfies {value: BalanceRange; label: string; spokenLabel: string}[];
 
 const FAILED = "Couldn't load your earlier balances";
-const NO_DAYS: BalanceLineDay[] = [];
-const NO_ACCOUNTS: {id: string; currency: string}[] = [];
 const LONGEST_DATE = '28 Sep 2025';
 
 type BalanceOverTime = {
@@ -37,9 +36,9 @@ type BalanceOverTime = {
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
   pickedDay: PickedDay;
-  now: {cents: number | null; currency: string} | undefined;
+  now: BalanceNow | undefined;
+  counted: CountedAccount[];
   account?: {id: string; coveredThrough?: string | null; isAskedAlone: boolean};
-  shown?: {id: string; currency: string}[];
   isWaiting?: boolean;
 };
 
@@ -50,13 +49,13 @@ export function useBalanceOverTime({
   onRange,
   pickedDay,
   now,
+  counted,
   account,
-  shown = NO_ACCOUNTS,
   isWaiting = false,
 }: BalanceOverTime) {
   useFocusOpener();
   const today = useLocalDate();
-  const {interval, from} = trendWindow(range, today);
+  const {interval, from} = trendWindow(range, today, useMonthStartDay());
   const read = useGetBankBalanceTrend(interval, from, today, today, {
     enabled: !isWaiting,
     onlyAccount: account?.isAskedAlone ? account.id : undefined,
@@ -64,15 +63,15 @@ export function useBalanceOverTime({
   const accepted = useFiguresCurrencyAccepted();
   const trend = account || accepted(read.data?.baseCurrency) ? read.data : undefined;
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
-  const line =
-    trend &&
-    (account
-      ? {...accountBalanceLine(trend, account.id, account.coveredThrough), currency: now!.currency}
-      : totalBalanceLine(trend, shown, now?.currency));
-  const currency = line?.currency ?? (account ? now!.currency : null);
-  const days = line?.days ?? NO_DAYS;
+  const readings = balanceReadings(trend, {
+    counted,
+    now,
+    coveredThrough: account?.coveredThrough,
+  });
+  const {currency, days, since} = readings;
   const readDay = useReadDay(days, null, pickedDay, {picksRest: true});
-  const day = days.find(({date}) => date === readDay.day?.date);
+  const day = readDay.isRead ? days.find(({date}) => date === readDay.day?.date) : undefined;
+  const reading = day ? readings.on(day) : readings.atRest;
   const isKnownAtAll = days.some(({known}) => known);
 
   const dateLabel = (date: string) => datedRangeLabel(date, date, today);
@@ -80,48 +79,35 @@ export function useBalanceOverTime({
   const spanOf = (day: ReadingDay) =>
     datedRangeLabel(day.from ?? day.date, day.date, today) + soFar(day);
 
-  const comparison = (
-    one: Pick<ReadingDay, 'through' | 'compared'>,
-    date: string,
-    unit: string,
-  ) => (
+  const comparison = (through: number, compared: number, since: string, unit: string) => (
     <Comparison
       moreIsGood
       joins='on'
-      compared={one.compared}
-      through={one.through}
+      compared={compared}
+      through={through}
       newAccounts={[]}
       currency={unit}
       names={String}
-      against={{value: 'previous', name: date, title: date}}
+      against={{value: 'previous', name: since, title: since}}
     />
   );
   const noDataAfter = (day: ReadingDay) =>
     day.carriedOn ? `No data after ${dateLabel(account!.coveredThrough!)}` : undefined;
-  const onScreen = (day: BalanceLineDay) => {
-    const isToday = !readDay.isRead && !day.unknownAccounts && now?.currency === currency;
-    return {...day, through: (isToday ? now?.cents : null) ?? day.through};
-  };
   const deltaWords = () => {
-    if (failure && !line) return null;
-    if (!line) return <DeltaBone />;
-    if (!day) return null;
-    if (readDay.isRead && day.carriedOn) return noDataAfter(day);
-    if (day.lacksRate) return null;
-    if (!day.known) return readDay.isRead && `No balance known for ${dateLabel(day.date)}`;
-    return (
-      line.comparedWith &&
-      day.compared !== null &&
-      currency &&
-      comparison(onScreen(day), dateLabel(line.comparedWith.date), currency)
-    );
+    if (!trend) return failure ? null : <DeltaBone />;
+    if (day?.carriedOn) return noDataAfter(day);
+    if (day?.lacksRate) return null;
+    if (day && !day.known) return `No balance known for ${dateLabel(day.date)}`;
+    const {cents, change} = reading;
+    if (cents === null || !change || !reading.currency) return null;
+    return comparison(cents, change.cents, dateLabel(change.since), reading.currency);
   };
   const roomCurrency = currency ?? now?.currency ?? 'EUR';
   const delta = (
     <HoldRoom
       room={[
         <p key='comparison' className={DELTA}>
-          {comparison({through: 0, compared: ROOM_CENTS}, LONGEST_DATE, roomCurrency)}
+          {comparison(0, ROOM_CENTS, LONGEST_DATE, roomCurrency)}
         </p>,
       ]}
     >
@@ -134,7 +120,7 @@ export function useBalanceOverTime({
   const words: LineWords = {
     chart: `${subject} at the end of each ${interval}`,
     spoken: (amount) => `${subject.toLowerCase()} ${amount}`,
-    compared: line?.comparedWith ? `on ${dateLabel(line.comparedWith.date)}` : '',
+    compared: since ? `on ${dateLabel(since)}` : '',
     only: (day) => `Transactions, ${spanOf(day)}`,
     longest: [longestIn('2025'), {...longestIn(today.slice(0, 4)), isRunning: true}],
     row: (day) => dateLabel(day.date) + soFar(day),
@@ -160,7 +146,7 @@ export function useBalanceOverTime({
       linksOf={({from, date}) => {
         const rows = {
           ...periodDrill(from ?? date, date),
-          bankAccountIds: account ? [account.id] : shown.map(({id}) => id),
+          bankAccountIds: counted.map(({id}) => id),
         };
         return {only: rows, through: rows};
       }}
@@ -173,21 +159,21 @@ export function useBalanceOverTime({
     />
   );
   const drawn =
-    failure && !line ? (
+    failure && !trend ? (
       <HoldRoom room={[chart(true)]}>
         <FailedLoad title={FAILED} failure={failure} />
       </HoldRoom>
     ) : (
-      chart(!line)
+      chart(!trend)
     );
 
   return {
-    day: readDay.isRead ? day : undefined,
+    day,
     days,
-    currency,
-    label: readDay.isRead && day ? `${subject} on ${dateLabel(day.date)}` : subject,
+    reading,
+    label: reading.date ? `${subject} on ${dateLabel(reading.date)}` : subject,
     isPicked: readDay.isPicked,
-    isLoading: !line && !failure,
+    isLoading: !trend && !failure,
     delta,
     line: (
       <>
