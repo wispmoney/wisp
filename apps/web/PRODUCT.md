@@ -59,7 +59,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Removing an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. Only the API can undo a join, for an hour, if nothing changed since.
 
-**Settings.** Includes read-only, revocable access for AI tools, which expires unless people choose otherwise. It has no clean-up controls. Hide amounts masks amounts on this device.
+**Settings.** Includes hiding amounts per device, and read-only, revocable AI access, which expires unless chosen otherwise. No clean-up controls.
 
 ## Rules for figures
 
