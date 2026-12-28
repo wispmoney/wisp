@@ -6,7 +6,7 @@ import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const deviceConfirmation = (page: Page) =>
-  page.getByRole('dialog', {name: `Log out ${OTHER_DEVICE}?`});
+  page.getByRole('alertdialog', {name: `Log out ${OTHER_DEVICE}?`});
 const logOutDevice = (page: Page) =>
   deviceConfirmation(page).getByRole('button', {name: 'Log out', exact: true});
 const othersConfirmation = (page: Page) =>
@@ -39,12 +39,12 @@ test('a failed device logout is reported in its confirmation, which stays open t
   } finally {
     release();
   }
-  await expect(confirmation.getByRole('alert')).toHaveText(
+  await expect(confirmation.getByRole('alert').filter({hasText: /./})).toHaveText(
     "Couldn't log out the device. Try again.",
   );
   expect(await countAfterToasts(page, page.getByText(/Couldn't log out the device/))).toBe(1);
   await expect(confirmation).toBeVisible();
-  await expect(logOut).toBeEnabled();
+  await expect(confirmation.getByRole('button', {name: 'Try again', exact: true})).toBeEnabled();
 });
 
 test('a device logout that fails after its confirmation closed toasts once', async ({page}) => {
@@ -106,11 +106,11 @@ test('a confirmation reopened while a device logs out shows it running, then its
     release();
   }
   const failure = page.getByText("Couldn't log out the device. Try again.");
-  await expect(confirmation.getByRole('alert')).toHaveText(
+  await expect(confirmation.getByRole('alert').filter({hasText: /./})).toHaveText(
     "Couldn't log out the device. Try again.",
   );
   expect(await countAfterToasts(page, failure)).toBe(1);
-  await expect(logOutDevice(page)).toBeEnabled();
+  await expect(confirmation.getByRole('button', {name: 'Try again', exact: true})).toBeEnabled();
 });
 
 test('logging out all other devices that fails after its confirmation closed toasts once', async ({
@@ -163,19 +163,79 @@ test('a rate-limited device list says how long to wait, loads on Try again, and 
 
   const sessions = settingsDialog(page).root.getByRole('region', {name: 'Logged-in devices'});
   const failure = sessions.getByRole('alert');
-  await expect(failure.getByRole('heading')).toHaveText("Couldn't load devices");
-  await expect(failure).toContainText('Too many requests. Try again in about 30 seconds.');
+  await expect(failure).toHaveText(
+    "Couldn't load devicesToo many requests. Try again in about 30 seconds.",
+  );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
   limited = false;
-  await failure.getByRole('button', {name: 'Try again'}).click();
+  await sessions.getByRole('button', {name: 'Try again'}).click();
   await expect(securitySettings(page).devices).toHaveCount(2);
 
   limited = true;
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-  await expect(sessions.getByRole('status')).toContainText(
-    "Couldn't refresh devicesShowing the last loaded list. Too many requests. Try again in about 30 seconds.",
+  await expect(failure).toHaveText(
+    "Couldn't refresh devices. Too many requests. Try again in about 30 seconds.",
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   await expect(securitySettings(page).devices).toHaveCount(2);
+});
+
+test('offline, the devices stay listed, and logging one out and changing the password are off and say why', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/settings/security');
+  const security = securitySettings(page);
+  await expect(security.devices).toHaveCount(2);
+  await context.setOffline(true);
+  await security.otherDevices.getByRole('button', {name: /^Log out /}).click();
+  await expect(
+    deviceConfirmation(page).getByRole('button', {name: 'Offline · Connect to log out'}),
+  ).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(deviceConfirmation(page)).toBeHidden();
+  await expect(security.devices).toHaveCount(2);
+  await security.changePassword.click();
+  await expect(
+    security.passwordForm.getByRole('button', {name: 'Offline · Connect to save'}),
+  ).toBeDisabled();
+
+  await context.setOffline(false);
+  await expect(security.confirmPassword).toBeEnabled();
+});
+
+test('a device logout that loses the connection says why it is off, then can be tried again', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/settings/security');
+  const release = await holdRequests(page, '**/auth/sessions/*', {
+    method: 'DELETE',
+    then: (route) => route.abort('internetdisconnected'),
+  });
+  await securitySettings(page)
+    .otherDevices.getByRole('button', {name: /^Log out /})
+    .click();
+  await logOutDevice(page).click();
+  try {
+    await context.setOffline(true);
+  } finally {
+    release();
+  }
+  const confirmation = deviceConfirmation(page);
+  await expect(
+    confirmation.getByRole('button', {name: 'Offline · Connect to log out'}),
+  ).toBeDisabled();
+  await expect(confirmation.getByRole('alert').filter({hasText: /./})).toBeVisible();
+  await context.setOffline(false);
+  await expect(confirmation.getByRole('button', {name: 'Try again', exact: true})).toBeEnabled();
+});
+
+test('this device can be logged out offline', async ({page, context}) => {
+  await page.goto('/settings/security');
+  await expect(securitySettings(page).thisDevice).toBeVisible();
+  await context.setOffline(true);
+  await securitySettings(page).logOutDevice(securitySettings(page).thisDevice);
+  await expect(page).toHaveURL(/\/login/);
 });

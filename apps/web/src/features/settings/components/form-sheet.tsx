@@ -8,11 +8,14 @@ import {useCurrentAccount} from '@/hooks/use-current-account';
 import {pendingEmailQuery} from '../api/use-pending-email-change';
 import type {OpenedForm, SettingsFormName} from '../utils/settings-search';
 import {CreateTokenForm} from './access-tokens/create-token-form';
+import {AccountDeleteForm} from './account-delete/account-delete-form';
+import {DataExportForm} from './data-export/data-export-form';
 import {EmailChangeForm} from './email-change/email-change-form';
 import {MonthStartForm} from './month-start-form';
 import {NameChangeForm} from './name-change-form';
 import {PasswordChangeForm} from './password-change/password-change-form';
 import {TagCreateForm, TagEditForm, TagMergeForm, TagOfForm} from './tag-settings';
+import {TwoFactorOffForm} from './two-factor/two-factor-off-form';
 import {TwoFactorSetupForm} from './two-factor/two-factor-setup-form';
 import {SettingsFormContext, type useSettingsForms} from './use-settings-form';
 
@@ -33,6 +36,12 @@ const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
     title: 'Two-factor setup',
     content: () => <TwoFactorSetupForm />,
   },
+  'two-factor-off': {
+    title: 'Turn off two-factor authentication',
+    content: () => <TwoFactorOffForm />,
+  },
+  'export-data': {title: 'Export all data', content: () => <DataExportForm />},
+  'delete-account': {title: 'Delete account', content: () => <AccountDeleteForm />},
   'new-tag': {title: 'New tag', content: () => <TagCreateForm />},
   'edit-tag': {
     title: 'Edit tag',

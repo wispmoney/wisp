@@ -16,6 +16,7 @@ import {createPortal} from 'react-dom';
 
 import {cn} from '@/utils/cn';
 import {isHeldKey} from '@/utils/is-held-key';
+import {canTakeFocusBack} from '@/utils/is-shown';
 
 import {IconButton} from './icon-button';
 import {announceMovedContent} from './moved-content';
@@ -265,7 +266,7 @@ export function Layer({
     const wanted = returnTo?.();
     if (wanted === false) return false;
     const target = wanted ?? openerOf(opener);
-    return target?.isConnected ? target : true;
+    return canTakeFocusBack(target) ? target : true;
   };
   const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
   const openerBox = useRef<DOMRect | undefined>(undefined);
@@ -467,7 +468,7 @@ function Panel({
     if (open) return;
     onClosed();
     const target = openerOf(returnTo);
-    if (target?.isConnected) target.focus({preventScroll: true});
+    if (canTakeFocusBack(target)) target.focus({preventScroll: true});
   }, [open, onClosed, returnTo]);
   const aside = useRef<HTMLElement>(null);
   useEffect(() => {

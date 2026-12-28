@@ -1,5 +1,6 @@
 import {type RefObject, useEffect, useRef} from 'react';
 
+import {canTakeFocusBack} from '@/utils/is-shown';
 import {scrollerOf} from '@/utils/scroller-of';
 
 const STEP_OPENER = 'button, a, input, [role="option"]';
@@ -89,7 +90,7 @@ const openerName = ({dataset, textContent}: HTMLElement) => dataset.opens ?? tex
 
 const findOpener = (body: HTMLElement | null, opener: StepOpener | undefined) => {
   if (!body || !opener) return null;
-  if (opener.control.isConnected) return opener.control;
+  if (canTakeFocusBack(opener.control)) return opener.control;
   const controls = [...body.querySelectorAll<HTMLElement>(STEP_OPENER)];
   const inPlace = controls[opener.index];
   if (inPlace && openerName(inPlace) === opener.name) return inPlace;
