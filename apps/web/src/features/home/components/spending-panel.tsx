@@ -8,7 +8,7 @@ import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
-import type {NewAccounts} from '@/features/banking/components/spending-comparison';
+import type {AccountStarts} from '@/features/banking/components/spending-comparison';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
 import {againstOf} from '@/features/banking/utils/against';
@@ -46,8 +46,9 @@ type SpendingPanelProps = {
   periodDays: PeriodDays | undefined;
   pickedDay: PickedDay;
   isRoomKnown: boolean;
+  recalculating?: boolean;
   reachable: ScopeNotes[];
-  startedAccounts: NewAccounts;
+  startedAccounts: AccountStarts;
   fallbackCurrency: string;
   failure: Failure | undefined;
   names: (id: string) => string;
@@ -69,6 +70,7 @@ export function SpendingPanel({
   periodDays,
   pickedDay,
   isRoomKnown,
+  recalculating = false,
   reachable,
   startedAccounts,
   fallbackCurrency,
@@ -76,7 +78,7 @@ export function SpendingPanel({
   names,
 }: SpendingPanelProps) {
   const failed = pace ? undefined : failure;
-  const isRemembered = isRoomKnown && pace !== undefined;
+  const isRemembered = isRoomKnown && pace !== undefined && firstDate !== undefined;
   const navigate = useNavigate({from: '/'});
   const prefetch = usePrefetchSpending(today);
   return (
@@ -116,6 +118,7 @@ export function SpendingPanel({
       <SpendingReading
         key={JSON.stringify([search.accounts, period.query])}
         part='spending'
+        period={period}
         today={today}
         pace={pace}
         unscoped={unscoped}
@@ -125,7 +128,8 @@ export function SpendingPanel({
         names={names}
         chosen={search.accounts}
         pickedDay={pickedDay}
-        isRoomKnown={isRoomKnown}
+        isRoomKnown={isRoomKnown || recalculating}
+        areDatesKnown={recalculating}
         deltaRoom={(delta) => (
           <RememberedRoom as={remembersAs.delta} isRemembered={isRemembered} height={rooms.delta}>
             {delta}
@@ -144,7 +148,7 @@ export function SpendingPanel({
             chosen={search.accounts}
             room={room}
             fallbackCurrency={fallbackCurrency}
-            isRoomKnown={isRoomKnown}
+            isRoomKnown={isRoomKnown || recalculating}
           />
         )}
       </SpendingReading>

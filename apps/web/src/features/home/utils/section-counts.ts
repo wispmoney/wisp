@@ -1,4 +1,5 @@
 import {hasRowCounts, readRowCounts, rememberRowCounts} from '@/utils/remembered-counts';
+import {textSizeNow} from '@/utils/text-size';
 
 import type {HomeSectionKey} from './section-names';
 
@@ -37,6 +38,8 @@ const FIRST = {
 };
 export type SectionCounts = typeof FIRST;
 
+export const USUAL_COUNTS: SectionCounts = {...FIRST, accounts: 2};
+
 export type RoomKey = Extract<keyof SectionCounts, `${string}Room`>;
 
 const NO_ROOMS = Object.fromEntries(
@@ -47,7 +50,7 @@ const NO_ROOMS = Object.fromEntries(
 
 const layoutNow = () => ({
   windowWidth: window.innerWidth,
-  textSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+  textSize: textSizeNow(),
 });
 
 const isLaidOutAs = (saved: SectionCounts, {windowWidth, textSize}: ReturnType<typeof layoutNow>) =>

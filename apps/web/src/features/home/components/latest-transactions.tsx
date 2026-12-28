@@ -26,6 +26,7 @@ export function LatestTransactions({
   all,
   roomFor,
   remembersAs,
+  isRemembered,
   nothing,
 }: {
   transactions: BankTransaction[];
@@ -36,6 +37,7 @@ export function LatestTransactions({
   all: TransactionsSearch;
   roomFor: number;
   remembersAs: 'latest' | 'chosenLatest';
+  isRemembered: boolean;
   nothing: string;
 }) {
   const isNothingThatDay = pickedDay !== undefined && transactions[0]?.date !== pickedDay;
@@ -46,7 +48,10 @@ export function LatestTransactions({
       {...latestHeading(headedTo, today)}
       action={<AllTransactionsLink search={all} />}
     >
-      <RememberedRoom as={`${remembersAs}Room`} isRemembered={pickedDay === undefined}>
+      <RememberedRoom
+        as={`${remembersAs}Room`}
+        isRemembered={isRemembered && pickedDay === undefined}
+      >
         <HoldRoom
           room={
             roomFor > transactions.length

@@ -11,9 +11,6 @@ const FORM_SECTIONS = {
   'two-factor-off': 'security',
   'export-data': 'data',
   'delete-account': 'data',
-  'new-tag': 'tags',
-  'edit-tag': 'tags',
-  'merge-tag': 'tags',
   'new-token': 'integrations',
 } as const satisfies Record<string, SettingsSectionKey>;
 
@@ -24,7 +21,6 @@ export const settingsSearchSchema = z.object({
     .enum(Object.keys(FORM_SECTIONS) as SettingsFormName[])
     .optional()
     .catch(undefined),
-  tag: z.uuid().optional().catch(undefined),
   days: z.literal([30, 90, 365]).optional().catch(undefined),
 });
 

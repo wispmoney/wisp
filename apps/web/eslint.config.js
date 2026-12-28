@@ -390,7 +390,7 @@ export default [
     },
   },
   {
-    files: ['public/browser-check.js'],
+    files: ['public/*.js'],
     languageOptions: {
       parser: espree,
       ecmaVersion: 5,
@@ -400,6 +400,8 @@ export default [
     plugins: {copy},
     rules: {'copy/text': 'error'},
   },
+  // apps/web/docs/env-boundaries.md, "The first frame": this script needs to run in supported browsers only.
+  {files: ['public/first-theme.js'], languageOptions: {ecmaVersion: 2019}},
   {
     files: ['src/routes/**/*.{ts,tsx}'],
     rules: {

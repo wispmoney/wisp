@@ -11,11 +11,13 @@ import {
   useChooseReportingCurrency,
 } from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
+import {MAIN_CURRENCY_ROW, useLandsHere} from '../hooks/use-lands-here';
 
 const LABEL = 'Main currency';
 
 export function ReportingCurrencyRow() {
   const {data: settings, isError, error} = useReportingCurrency();
+  useLandsHere(MAIN_CURRENCY_ROW, settings !== undefined);
   const {choose, isPending} = useChooseReportingCurrency();
   if (!settings && !isError) return <PropertyRow label={LABEL} loading />;
   if (!settings)
@@ -36,7 +38,7 @@ export function ReportingCurrencyRow() {
   };
   return (
     <SettingsPickerRow
-      setting='main-currency'
+      setting={MAIN_CURRENCY_ROW}
       label={LABEL}
       value={`${settings.currency ?? 'Not chosen yet'}${settings.recalculating ? ' · Recalculating totals…' : ''}`}
       oneLine={settings.recalculating}

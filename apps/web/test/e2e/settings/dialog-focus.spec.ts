@@ -1,9 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import {
-  type PersonalAccessTokenCreateRequest,
-  TAG_COLORS,
-  type TagSaveRequest,
-} from '@wisp/contracts';
+import {type PersonalAccessTokenCreateRequest} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -23,7 +19,6 @@ import {
   expectOnCard,
   expectOnPaper,
   expectTheme,
-  layoutShifts,
   storeTheme,
 } from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
@@ -199,139 +194,6 @@ for (const width of [390, 1024]) {
     await expect(trigger).toBeFocused();
   });
 }
-
-const TAGS = 24;
-
-async function openMergePicker(page: Page) {
-  const created = await Promise.all(
-    Array.from({length: TAGS}, (_, index) =>
-      page.request.post(`${API_URL}/tags`, {
-        data: {
-          name: `Example tag ${String(index + 1).padStart(2, '0')}`,
-          color: TAG_COLORS[index % TAG_COLORS.length],
-        } satisfies TagSaveRequest,
-        headers: APP_ORIGIN_HEADERS,
-      }),
-    ),
-  );
-  expect(created.map((response) => response.status())).toEqual(Array(TAGS).fill(201));
-  await page.goto('/settings/tags');
-  const settings = settingsDialog(page).root;
-  const trigger = settings.getByRole('button', {name: /^Example tag 01 /});
-  await trigger.click();
-  await page
-    .getByRole('dialog', {name: 'Edit tag', exact: true})
-    .getByRole('button', {name: 'Merge into another tag'})
-    .click();
-  const dialog = page.getByRole('dialog', {name: 'Merge tag', exact: true});
-  await animationsSettled(dialog);
-  const formTop = (await boxOf(dialog)).y;
-  const field = dialog.getByRole('button', {name: /^Merge into /});
-  await field.click();
-  const picker = page.getByRole('dialog', {name: 'Merge into'});
-  await expect(picker.getByRole('option')).toHaveCount(TAGS - 1);
-  await animationsSettled(picker);
-  return {trigger, formTop, dialog, field, picker};
-}
-
-const scrollTopOf = (list: Locator) =>
-  list.evaluate((element) => {
-    let area: Element | null = element;
-    while (area && area.scrollHeight <= area.clientHeight) area = area.parentElement;
-    return area?.scrollTop ?? 0;
-  });
-const settled = (list: Locator) => {
-  let last = -1;
-  return async () => {
-    const now = await scrollTopOf(list);
-    const still = now === last;
-    last = now;
-    return still;
-  };
-};
-
-// Chromium: touch input reaches the page only through its DevTools protocol.
-async function flingByTouch(page: Page, picker: Locator, browserName: string) {
-  if (browserName !== 'chromium') return;
-  const list = picker.getByRole('listbox');
-  const box = await boxOf(picker);
-  const touch = await page.context().newCDPSession(page);
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height - 20;
-  await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
-  for (let step = 1; step <= 10; step++) {
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{x, y: y - step * 16}],
-    });
-    await page.evaluate(() => new Promise(requestAnimationFrame));
-  }
-  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-  await touch.detach();
-  await expect.poll(() => scrollTopOf(list)).toBeGreaterThan(0);
-  await expect.poll(settled(list)).toBe(true);
-}
-
-for (const {name, viewport} of [
-  {name: 'a computer', viewport: {width: 1280, height: 720}},
-  {name: 'a phone', viewport: {width: 390, height: 844}},
-] as const) {
-  test(`the tags to merge into scroll by wheel and touch over the form on ${name}, and Escape leaves the list, then goes back to the tag, then closes it`, async ({
-    page,
-    browserName,
-  }) => {
-    await page.setViewportSize(viewport);
-    const {trigger, formTop, dialog, field, picker} = await openMergePicker(page);
-    const last = picker.getByRole('option', {name: 'Example tag 24'});
-    const list = picker.getByRole('listbox');
-
-    await list.hover();
-    await page.mouse.wheel(0, 300);
-    await expect.poll(() => scrollTopOf(list)).toBeGreaterThan(0);
-    await page.mouse.wheel(0, -3000);
-    await expect.poll(() => scrollTopOf(list)).toBe(0);
-
-    await flingByTouch(page, picker, browserName);
-
-    await list.hover();
-    await page.mouse.wheel(0, 3000);
-    await expect(last).toBeInViewport({ratio: 1});
-
-    await page.keyboard.press('Escape');
-    await expect(picker).toBeHidden();
-    expect(layoutShifts(formTop, (await boxOf(dialog)).y)).toEqual([]);
-    await expect(field).toBeFocused();
-    await page.keyboard.press('Escape');
-    const edit = settingsDialog(page).form('Edit tag');
-    await expect(edit.getByRole('button', {name: 'Merge into another tag'})).toBeFocused();
-    await expect(page).toHaveURL(/\?form=edit-tag&tag=/);
-    await page.keyboard.press('Escape');
-    await expect(edit).toBeHidden();
-    await expect(trigger).toBeFocused();
-  });
-}
-
-test('the Tags merge picker fits a short phone viewport and reaches its last tag', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 568, height: 320});
-  const {trigger, dialog, field, picker} = await openMergePicker(page);
-  const bounds = await boxOf(picker);
-  expect(bounds.y).toBeGreaterThanOrEqual(0);
-  expect(bounds.y + bounds.height).toBeLessThanOrEqual(320);
-  await picker.getByRole('listbox').hover();
-  await page.mouse.wheel(0, 3000);
-  const last = picker.getByRole('option', {name: 'Example tag 24'});
-  await expect(last).toBeInViewport({ratio: 1});
-  await last.click();
-  await expect(picker).toBeHidden();
-  await expect(field).toHaveText('Example tag 24');
-  const back = settingsDialog(page).closeForm;
-  await expect(back).toBeInViewport({ratio: 1});
-  await back.click();
-  await expect(dialog).toBeHidden();
-  await expect(trigger).toBeFocused();
-});
 
 test('an export that fails to start after Settings was left says so in a toast', async ({
   page,

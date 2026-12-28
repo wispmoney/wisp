@@ -22,6 +22,7 @@ import {
   animationsSettled,
   atDoubleText,
   atLargeText,
+  atUsualText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -31,6 +32,7 @@ import {
   scrollUnderFinger,
   storeTheme,
   wheelIntoView,
+  wordsUnder,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -161,15 +163,16 @@ async function chooseCountry(page: Page, name: RegExp) {
 }
 
 test.describe('Find your bank', () => {
-  for (const {width, theme} of [
-    {width: 1440, theme: 'light'},
-    {width: 390, theme: 'dark'},
+  for (const {width, height, theme} of [
+    {width: 1440, height: 700, theme: 'light'},
+    {width: 390, height: 700, theme: 'dark'},
+    {width: 390, height: 844, theme: 'light'},
   ] as const)
-    test(`lists the likely country's banks where the loading rows stood at ${width}px in ${theme}, and loads logos as they scroll in`, async ({
+    test(`lists the likely country's banks where the loading rows stood at ${width} x ${height} in ${theme}, and loads logos as they scroll in`, async ({
       page,
       bankData,
     }) => {
-      await page.setViewportSize({width, height: 700});
+      await page.setViewportSize({width, height});
       await storeTheme(page, theme);
       await connectedIn(bankData, ['NL']);
       await mockPickerPage(page);
@@ -190,18 +193,16 @@ test.describe('Find your bank', () => {
         await animationsSettled(root);
         const row = loading.locator(':scope > span').nth(1);
         await expect(row.locator('.rounded-full')).toHaveCount(2);
-        await expect(row.locator('svg')).toBeVisible();
-        await expect(importInstead).toHaveCount(0);
-        before = await Promise.all([boxOf(title), boxOf(row)]);
+        await expect(row.locator('svg')).toHaveCount(0);
+        await expect(country).toHaveText('Netherlands');
+        before = await Promise.all([title, search, country, importInstead, row].map(boxOf));
       } finally {
         release();
       }
       await expect(banks).toHaveCount(15);
       await expect(loading).toHaveCount(0);
-      await expect(importInstead).toBeVisible();
-      expect(layoutShifts(before, await Promise.all([boxOf(title), boxOf(banks.first())]))).toEqual(
-        [],
-      );
+      const after = [title, search, country, importInstead, banks.first()];
+      expect(layoutShifts(before, await Promise.all(after.map(boxOf)))).toEqual([]);
       await expect(title).toBeFocused();
       await expect(search).toHaveValue('');
       await expect(country).toHaveText('Netherlands');
@@ -214,6 +215,114 @@ test.describe('Find your bank', () => {
 
   test.describe('in en-NL', () => {
     test.use({locale: 'en-NL', viewport: {width: 390, height: 844}});
+
+    test('a country and a search given while the banks load narrow the list as it arrives', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await mockPickerPage(page);
+      const {root, search, banks, country} = parts(page);
+      const release = await holdRequests(page, '**/bank-connections/aspsps');
+      try {
+        await page.goto('/add-data?step=find');
+        await expect(root.getByText('Loading banks…')).toBeAttached();
+        await expect(country).toHaveText('Netherlands');
+        await chooseCountry(page, /^Austria/);
+        await search.fill('muster');
+      } finally {
+        release();
+      }
+      await expect(banks).toHaveText([/MusterbankAustria$/]);
+      await expect(search).toHaveValue('muster');
+      await expect(search).toBeFocused();
+      await search.fill('');
+      await expect(country).toHaveText('Austria');
+    });
+
+    test('a country chosen while the banks load stays when none of its banks arrive, and the list says so', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await mockPickerPage(page, {banks: BANKS.filter((bank) => bank.country !== 'AT')});
+      const {root, banks, country} = parts(page);
+      const release = await holdRequests(page, '**/bank-connections/aspsps');
+      try {
+        await page.goto('/add-data?step=find');
+        await expect(country).toHaveText('Netherlands');
+        await chooseCountry(page, /^Austria/);
+      } finally {
+        release();
+      }
+      await expect(root.getByRole('status')).toContainText([
+        'No banks in Austria are available to connect right now.',
+      ]);
+      await expect(country).toHaveText('Austria');
+      await expect(banks).toHaveCount(0);
+      await expect(page).toHaveURL(/country=AT/);
+    });
+
+    test('an empty list of banks that arrives first says that none are available', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await mockPickerPage(page, {banks: []});
+      const release = await holdRequests(page, '**/bank-connections');
+      try {
+        await page.goto('/add-data?step=find');
+        await expect(
+          parts(page).root.getByText('No banks are available to connect right now.'),
+        ).toBeVisible();
+      } finally {
+        release();
+      }
+    });
+
+    for (const [width, height] of [
+      [390, 844],
+      [768, 1024],
+      [1440, 900],
+    ])
+      test(`at ${width} x ${height} a list that fails or has one bank leaves the search in use, the country and the link below where they are`, async ({
+        page,
+        freshAccount: _account,
+      }) => {
+        await page.setViewportSize({width, height});
+        await mockPickerPage(page);
+        const {root, search, banks, country} = parts(page);
+        const importInstead = root.getByRole('button', {name: 'Import a statement instead'});
+        const places = async () => {
+          await animationsSettled(root);
+          return Promise.all([search, country, importInstead].map(boxOf));
+        };
+        await rateLimited(page, '**/bank-connections/aspsps', {times: 1});
+        const release = await holdRequests(page, '**/bank-connections/aspsps');
+        let before: Awaited<ReturnType<typeof places>>;
+        try {
+          await page.goto('/add-data?step=find');
+          await chooseCountry(page, /^Austria/);
+          await search.fill('muster');
+          before = await places();
+        } finally {
+          release();
+        }
+        const failure = root.getByRole('alert').filter({hasText: "Couldn't load banks"});
+        await expect(failure).toBeVisible();
+        await expect(search).toBeFocused();
+        await expect(search).toHaveValue('muster');
+        await expect(country).toHaveText('All countries');
+        expect(layoutShifts(before, await places())).toEqual([]);
+
+        await root.getByRole('button', {name: 'Try again'}).click();
+        await expect(banks).toHaveText([/Musterbank/]);
+        await expect(search).toHaveValue('muster');
+        expect(layoutShifts(before, await places())).toEqual([]);
+
+        await search.fill('');
+        await chooseCountry(page, /^Netherlands/);
+        await expect(banks.nth(12)).toBeAttached();
+        const tops = (boxes: typeof before) => boxes.map(({y}) => y);
+        expect(layoutShifts(tops(before), tops(await places()))).toEqual([]);
+      });
 
     test('finds a bank in every country by its name without accents, and says when none has the name', async ({
       page,
@@ -403,6 +512,8 @@ test.describe('Find your bank', () => {
       }
       const bank = banks.first();
       await expect(bank).toBeVisible();
+      for (const text of [atUsualText, atLargeText])
+        await text(page, async () => expect(await wordsUnder(country)).toEqual([]));
       const loading = heights.splice(0);
       await measure(bank)();
       await atLargeText(page, async () => {
@@ -450,8 +561,16 @@ test.describe('Find your bank', () => {
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBeLessThan(2);
     const title = await boxOf(heading('Find your bank'));
 
+    const tryAgain = parts(page).root.getByRole('button', {name: 'Try again'});
+    const list = parts(page).root.getByRole('group', {name: 'Search all banks'});
+    for (const text of [atUsualText, atLargeText])
+      await text(page, async () => {
+        const [button, room] = await Promise.all([tryAgain, list].map(boxOf));
+        expect(button.x).toBeGreaterThanOrEqual(room.x);
+      });
+
     available = true;
-    await parts(page).root.getByRole('button', {name: 'Try again'}).click();
+    await tryAgain.click();
     await expect(parts(page).country).toHaveText('Netherlands');
     expect(await boxOf(heading('Find your bank'))).toEqual(title);
   });

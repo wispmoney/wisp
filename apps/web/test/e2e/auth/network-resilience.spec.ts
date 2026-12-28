@@ -498,6 +498,7 @@ test.describe('saved app', () => {
           path !== '/index.html' &&
           path !== '/manifest.webmanifest' &&
           path !== '/browser-check.js' &&
+          path !== '/first-theme.js' &&
           !path.startsWith('/assets/') &&
           !/\.(png|svg|ico)$/.test(path),
       ),

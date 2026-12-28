@@ -7,17 +7,18 @@ export type DataWords = {
   noun: string;
   appears: string;
 };
+type Options = {words?: DataWords; isAwaited: boolean};
 type Known = {firstDate: string | null; lastCoveredDay: string | null; through: string | null};
 
 const fullDay = (date: string) => format(parseISO(date), 'd MMMM yyyy');
 
-export const noPaceData = (pace: ScopedSpendingPace, period: Named, words?: DataWords) =>
-  noData({...pace, through: pace.spending === null ? null : pace.scope.through}, period, words);
+export const noPaceData = (pace: ScopedSpendingPace, period: Named, options: Options) =>
+  noData({...pace, through: pace.spending === null ? null : pace.scope.through}, period, options);
 
 export function noData(
   {firstDate, lastCoveredDay, through}: Known,
   {name: label, end}: Named,
-  words?: DataWords,
+  {words, isAwaited}: Options,
 ): MissingData | null {
   if (firstDate !== null && end < firstDate)
     return {
@@ -25,6 +26,8 @@ export function noData(
       detail: `Your data starts on ${fullDay(firstDate)}.`,
     };
   if (through !== null) return null;
+  if (!isAwaited && firstDate === null && lastCoveredDay === null)
+    return {title: `No data for ${label} yet`, detail: 'There are no transactions yet.'};
   if (words && firstDate === null && lastCoveredDay === null)
     return {
       title: 'No history yet',

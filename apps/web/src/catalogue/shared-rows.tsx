@@ -30,6 +30,7 @@ import {
   SteadyIdentity,
   SteadyIdentityBones,
 } from '@/components/core/identity';
+import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
 import {
   PropertyControl,
@@ -37,7 +38,7 @@ import {
   PropertyRow,
   SteadyPropertyRow,
 } from '@/components/core/property-row';
-import {Row, RowLink, RuledRowBones} from '@/components/core/row';
+import {Row, RowLine, RowLink, RuledRowBones} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {Select} from '@/components/core/select';
 import {StateBlock} from '@/components/core/state-block';
@@ -45,7 +46,6 @@ import {StateLine} from '@/components/core/state-line';
 import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
-import {FillsInList} from '@/components/shared/fills-in-list';
 import {SpendingRow} from '@/features/banking/components/spending-row';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
@@ -638,6 +638,28 @@ function LinkRows() {
         <div data-sample='row-ruled-loading'>
           <RuledRowBones />
         </div>
+        <div data-sample='row-ruled-line'>
+          <RowLine
+            look='ruled'
+            title='Recurring payment'
+            detail={<WordBone words='Monthly · Next expected 18 Jul 2026' />}
+          />
+        </div>
+        <div data-sample='row-ruled-line-failed'>
+          <RowLine
+            look='ruled'
+            title='Recurring payment'
+            detail='Monthly · Next expected 18 Jul 2026'
+            over={
+              <FailedLoad
+                size='line'
+                isInRow
+                title="Couldn't load recurring details"
+                failure={{error: REFUSED, retry: waits}}
+              />
+            }
+          />
+        </div>
       </Specimen>
       <div className='min-w-0 wide:col-span-2'>
         <Specimen state='Two columns where there is room'>
@@ -1045,16 +1067,6 @@ function PageStates() {
           <BandMessage title='Your data is on its way'>
             {LONG_NAME} is sending your transactions. Home updates as soon as they arrive.
           </BandMessage>
-        </div>
-      </Specimen>
-      <Specimen state='What fills in on an empty page'>
-        <div data-sample='fills-in'>
-          <FillsInList
-            items={[
-              {icon: Shapes, title: 'Spending by category', detail: 'For any period you choose'},
-              {icon: Receipt, title: LONG_NAME, detail: LONG_NAME},
-            ]}
-          />
         </div>
       </Specimen>
       <Specimen state='No matches'>

@@ -180,6 +180,13 @@ async function expectFitsAtLargeText(page: Page, width: number, theme: string) {
   });
 }
 
+const widerThanItself = (list: Locator) =>
+  list.evaluate((element) =>
+    [element, ...element.querySelectorAll('*')].some(
+      ({scrollWidth, clientWidth}) => clientWidth > 0 && scrollWidth > clientWidth + 1,
+    ),
+  );
+
 const brokenOnHome = async (page: Page) => ({
   amounts: await brokenAmounts(page),
   outside: await outside(page.getByRole('main'), 'a, button, li, h2, svg'),
@@ -286,6 +293,9 @@ test.describe('with worst-case data', () => {
     });
   }
 
+  const pressesToLeaveOut = (width: number) =>
+    width < 1000 ? [/accounts have no data after/, 'Leave them out'] : ['Leave them out'];
+
   for (const {width, theme} of layouts)
     test(`Home’s notes about late, out-of-date and new accounts fit worst-case names at ${width}px in ${theme}`, async ({
       page,
@@ -301,7 +311,12 @@ test.describe('with worst-case data', () => {
       await expectLoaded(page);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'account notes').toEqual({amounts: [], outside: []});
-      await heldBack.getByRole('button').click();
+      await heldBack.getByRole('button', {name: /accounts have no data/}).click();
+      const behind = page.getByRole('dialog', {name: /accounts have no data/});
+      await expect(behind.getByRole('listitem')).toHaveCount(2);
+      expect.soft(await widerThanItself(behind), 'the list of accounts').toBe(false);
+      await page.keyboard.press('Escape');
+      for (const name of pressesToLeaveOut(width)) await page.getByRole('button', {name}).click();
       await expect(scopeBand).toBeVisible();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'scope band').toEqual({amounts: [], outside: []});
@@ -309,7 +324,7 @@ test.describe('with worst-case data', () => {
     });
 
   for (const width of [390, 1000, 1440])
-    test(`at ${width}px, the question which currency totals use keeps a section's space above Spending`, async ({
+    test(`at ${width}px, the line about the main currency keeps a section's space above Spending`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
@@ -322,19 +337,19 @@ test.describe('with worst-case data', () => {
         connectedCurrencies: ['EUR', 'GBP'],
       });
       await page.goto('/');
-      const {figure, spending, section} = home(page);
+      const {figure, spending} = home(page);
       await expect(figure).toBeVisible();
-      expect(await gapBetween(section('Which currency should totals use?'), spending)).toBeCloseTo(
-        32,
-      );
+      expect(
+        await gapBetween(page.getByRole('region', {name: 'Main currency'}), spending),
+      ).toBeCloseTo(32);
     });
 
   for (const [state, settings] of Object.entries({
     'before a currency is chosen': {currency: null, setupRequired: true},
-    'with a chosen currency in question': {setupRequired: true},
+    'whose currency has no exchange rates': {setupRequired: true, currencyUnavailable: true},
     'while totals are recalculated': {recalculating: true},
   }))
-    test(`on a phone ${state}, the first heading on Home stands a section's space under the balance`, async ({
+    test(`on a phone ${state}, the message on Home stands a section's space under the balance`, async ({
       page,
     }) => {
       await page.setViewportSize({width: 390, height: 844});
@@ -345,11 +360,11 @@ test.describe('with worst-case data', () => {
         ...settings,
       });
       await page.goto('/');
-      const heading = page.getByRole('main').getByRole('heading', {level: 2}).first();
-      await expect(heading).toHaveText(
-        /^(Which currency should totals use\?|Recalculating totals)/,
-      );
-      expect(await gapBetween(home(page).phoneBalance, heading)).toBeCloseTo(
+      const message = page
+        .getByRole('main')
+        .getByRole('region', {name: /^(Which currency should totals use\?|Recalculating totals)/});
+      await expect(message).toBeVisible();
+      expect(await gapBetween(home(page).phoneBalance, message)).toBeCloseTo(
         SECTION_SPACE + PHONE_HEADER_LINE,
         0,
       );

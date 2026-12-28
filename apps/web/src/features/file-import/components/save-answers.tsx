@@ -40,7 +40,6 @@ const stopsSaving = (error: unknown) =>
 
 const ALREADY_ANSWERED = 'Already answered';
 const MATCH_GONE = 'The match is gone. Answer this one again.';
-const FINAL = "You can't change an answer afterwards.";
 
 export function SaveAnswers({
   summary,
@@ -172,7 +171,7 @@ export function SaveAnswers({
   return (
     <ImportFrame
       title='Save your answers'
-      description='Nothing changes until you save.'
+      description='Check your answers before you save them.'
       body={
         <>
           <RowList label='Your answers'>
@@ -232,7 +231,7 @@ export function SaveAnswers({
             {buttonWords()}
           </Button>
           <div className='w-full text-center text-detail text-balance text-ink-quiet'>
-            <FailingLine failure={failure.inPlace}>{FINAL}</FailingLine>
+            <FailingLine failure={failure.inPlace}>{null}</FailingLine>
           </div>
           <div
             className={cn(

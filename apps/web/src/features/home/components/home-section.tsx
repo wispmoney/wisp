@@ -3,6 +3,7 @@ import type {ReactNode} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LoadingLabel} from '@/components/shared/loading';
+import {useIsOutline} from '@/components/shared/use-outline';
 import type {Failure} from '@/hooks/use-held-failure';
 
 import {HOME_SECTIONS, type HomeSectionKey} from '../utils/section-names';
@@ -25,20 +26,14 @@ export function HomeSection({
   );
 }
 
-export function LoadingSection({
-  part,
-  count,
-  height,
-  still = false,
-  withYear,
-  ...heading
-}: SectionProps & Rows) {
+export function LoadingSection({part, count, height, withYear, ...heading}: SectionProps & Rows) {
+  const loads = !useIsOutline();
   if (count === 0) return null;
   return (
     <HomeSection part={part} {...heading}>
-      <div aria-busy={!still || undefined}>
-        {!still && <LoadingLabel>{`Loading ${HOME_SECTIONS[part].toLowerCase()}`}</LoadingLabel>}
-        <GreyRows part={part} count={count} height={height} still={still} withYear={withYear} />
+      <div aria-busy={loads || undefined}>
+        {loads && <LoadingLabel>{`Loading ${HOME_SECTIONS[part].toLowerCase()}`}</LoadingLabel>}
+        <GreyRows part={part} count={count} height={height} withYear={withYear} />
       </div>
     </HomeSection>
   );

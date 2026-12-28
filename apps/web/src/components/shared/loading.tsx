@@ -5,7 +5,7 @@ export function TextBone({className}: {className?: string}) {
     <span
       aria-hidden='true'
       className={cn(
-        'inline-block h-[0.75em] max-w-full animate-pulse bg-muted align-middle motion-reduce:animate-none',
+        'inline-block h-[0.75em] max-w-full outline-word animate-pulse bg-muted align-middle motion-reduce:animate-none',
         className,
       )}
     />
@@ -27,7 +27,10 @@ export function Bone({className}: {className?: string}) {
   return (
     <span
       aria-hidden='true'
-      className={cn('block animate-pulse bg-muted motion-reduce:animate-none', className)}
+      className={cn(
+        'block outline-shape animate-pulse bg-muted motion-reduce:animate-none',
+        className,
+      )}
     />
   );
 }
