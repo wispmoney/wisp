@@ -53,13 +53,14 @@ export function tooManyRequestsMessage(retryAfterSeconds: number | null | undefi
 
 /** The same in one short line, for a place that holds no more: a row's label or the line above a button. */
 export function tooManyRequestsLine(retryAfterSeconds: number | null | undefined): string {
-	if (retryAfterSeconds === null || retryAfterSeconds === undefined) return 'Too many requests. Try again later.';
+	if (retryAfterSeconds === null || retryAfterSeconds === undefined)
+		return 'Too many requests. Try again in a moment.';
 	const {count, unit} = roundedWait(retryAfterSeconds);
 	return `Too many requests. Wait ${count} ${unit}${count === 1 ? '' : 's'}.`;
 }
 
 export function formatRetryAfter(seconds: number | null | undefined): string {
-	if (seconds === null || seconds === undefined) return 'Try again later.';
+	if (seconds === null || seconds === undefined) return 'Try again in a moment.';
 
 	const {count, unit} = roundedWait(seconds);
 	return `Try again in about ${count} ${unit}${count === 1 ? '' : 's'}.`;

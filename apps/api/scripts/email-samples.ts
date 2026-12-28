@@ -35,7 +35,7 @@ const syncBroken = (bankName: string, lastSyncDescription: string) => ({
 	nextStep: 'Open your bank connections to see if you need to reconnect.',
 	subject: `Can't sync ${bankName}`,
 	bankName,
-	reason: 'Recent syncs failed.',
+	reason: "Recent syncs didn't work.",
 	lastSyncDescription,
 	bankConnectionsUrl: `${APP}/accounts`,
 });
@@ -54,21 +54,19 @@ const reset = (name: string, email: string) => ({
 	expiration: '1 hour',
 });
 
-const newEmail = (name: string, email: string) => ({
-	name,
+const newEmail = (email: string) => ({
 	verificationUrl: linkWith('/verify-email-change', {email, token: RESET_TOKEN}),
 	expiration: '1 hour',
 });
 
-const welcome = (name: string | null, email: string) => ({
-	name,
+const welcome = (email: string) => ({
 	verificationUrl: linkWith('/verify-email', {email, code: '482913'}),
 	code: '482913',
 	expiration: '1 hour',
 });
 
 const importReminder = (account: string, day: number) => ({
-	subject: 'Time to import your bank statement',
+	subject: 'Time to add your bank statement',
 	account,
 	day,
 	importUrl: `${APP}/import`,
@@ -136,6 +134,6 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 		typical: {email: EMAIL, ...moment},
 		long: {email: LONG_EMAIL, ...longMoment},
 	},
-	'verify-new-email': {typical: newEmail('Alex', EMAIL), long: newEmail(LONG_NAME, LONG_EMAIL)},
-	welcome: {typical: welcome('Alex', EMAIL), long: welcome(LONG_NAME, LONG_EMAIL)},
+	'verify-new-email': {typical: newEmail(EMAIL), long: newEmail(LONG_EMAIL)},
+	welcome: {typical: welcome(EMAIL), long: welcome(LONG_EMAIL)},
 };

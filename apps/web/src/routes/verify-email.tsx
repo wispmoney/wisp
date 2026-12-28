@@ -1,5 +1,5 @@
 import {createFileRoute, redirect} from '@tanstack/react-router';
-import type {Account} from '@wisp/contracts';
+import {AUTH_ERROR_COPY, AUTH_ERROR_MESSAGES, type Account} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
 import {signUpPasswordFor} from '@/features/auth/api/open-sign-up';
@@ -17,13 +17,13 @@ export const Route = createFileRoute('/verify-email')({
   beforeLoad: ({context, search, cause}) => {
     const confirmedWhileOpen = cause === 'stay' && search.email === signedInEmail();
     if (context.isAuthenticated && context.isEmailVerified && !confirmedWhileOpen) {
-      notice('Your email has already been verified.', {id: 'email-already-verified'});
+      notice(AUTH_ERROR_MESSAGES.email_already_verified, {id: 'email-already-verified'});
       throw redirect({to: '/'});
     }
 
     if (!context.isAuthenticated && !search.email) {
-      notice.failure('Invalid verification link', {
-        description: 'Log in to request a new link.',
+      notice.failure(AUTH_ERROR_COPY.invalid_token.title, {
+        description: 'Log in to get a new one.',
         id: 'invalid-verification-link',
       });
       throw redirect({to: '/login'});

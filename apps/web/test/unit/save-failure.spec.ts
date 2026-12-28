@@ -11,13 +11,13 @@ it.each([
   [
     'too many requests for an unknown time',
     new HttpError(429, ''),
-    'Too many requests. Try again later.',
+    'Too many requests. Try again in a moment.',
   ],
-  ['a change that was never sent', new NetworkError(), "Can't reach Wisp. Try again later."],
+  ['a change that was never sent', new NetworkError(), "Can't reach Wisp. Try again in a moment."],
   [
     'a change that got no answer',
     new NetworkError(false, true),
-    "Couldn't confirm it. Check if it worked.",
+    "Couldn't confirm it. Check it before you try again.",
   ],
 ])('%s has one short text', (_, error, text) => {
   expect(saveFailureText(error, OWN)).toBe(text);

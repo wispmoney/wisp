@@ -43,10 +43,10 @@
     ],
     [
       'p',
-      'Supported browsers are Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
+      'Wisp works in Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
       'margin:0 0 0.75rem',
     ],
-    ['p', 'Update this browser, or switch to one of these.', 'margin:0;' + ink],
+    ['p', 'Update this browser, or use one of these.', 'margin:0;' + ink],
   ];
   for (var j = 0; j < lines.length; j++) {
     var line = document.createElement(lines[j][0]);

@@ -726,16 +726,16 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 			"It isn't a statement format that can be imported. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead.",
 	},
 	layout_unknown: {
-		title: "This file's layout isn't known yet",
+		title: 'This file is new to Wisp',
 		description: 'Try another export format from your bank, such as CAMT.053 or MT940.',
 	},
 	mapper_unavailable: {
 		title: "Can't work out columns right now",
-		description: `Try again later. Each try counts towards the ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} allowed in 24 hours.`,
+		description: `Try again in a moment. Each try counts towards the ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} allowed in 24 hours.`,
 	},
 	mapper_limit_reached: {
 		title: `You've reached the limit of ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} tries in 24 hours`,
-		description: 'Every try at working out columns counts, even one that failed or was cancelled.',
+		description: "Every try counts, also one that didn't work or that you cancelled.",
 	},
 	layout_not_mappable: {
 		title: "Couldn't work out this file's columns",
@@ -750,8 +750,8 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 		description: 'Work out the columns again to import this file.',
 	},
 	layout_limit_reached: {
-		title: 'You have 50 saved layouts',
-		description: 'Remove one under "Which files can Wisp read?" before saving another.',
+		title: "You've added 50 kinds of files",
+		description: 'Remove one under "Which files can Wisp read?" before you add another.',
 	},
 	account_limit_reached: {
 		title: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts`,
@@ -839,8 +839,8 @@ export function bankImportRefusalCopy(
 					description: `One import can hold ${MAX_FILES_PER_DROP} files. Import them in smaller batches.`,
 				}
 			: {
-					title: 'This archive holds too many statements',
-					description: `One archive can hold ${MAX_ARCHIVE_ENTRIES} statements. Split it into smaller archives.`,
+					title: 'This zip file holds too many statements',
+					description: `One zip file can hold ${MAX_ARCHIVE_ENTRIES} statements. Split it into smaller ones.`,
 				};
 	return REFUSAL_COPY[refusal.code];
 }
@@ -930,7 +930,7 @@ export function bankImportLayoutErrorMessage({
 		case 'preview_not_found':
 			return "Couldn't find this preview.";
 		case 'layout_not_found':
-			return "Couldn't find this layout.";
+			return "Couldn't find these columns.";
 		case 'preview_pending':
 			return "This file's columns aren't worked out yet.";
 		case 'preview_closed':

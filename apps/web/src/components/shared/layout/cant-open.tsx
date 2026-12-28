@@ -13,7 +13,7 @@ export function CantOpen({error, onTryAgain}: CantOpenProps) {
   const [isTrying, setIsTrying] = useState(false);
   const rateLimit = navigator.onLine ? rateLimitDescription(error) : undefined;
   const reason = navigator.onLine
-    ? (rateLimit ?? "It isn't answering right now. Try again in a moment.")
+    ? (rateLimit ?? 'Try again in a moment.')
     : "You're offline. Connect to the internet, then try again.";
   const tryAgain = async () => {
     setIsTrying(true);

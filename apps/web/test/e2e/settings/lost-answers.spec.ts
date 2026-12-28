@@ -21,7 +21,7 @@ import {enterAuthenticatorCode} from '../../utils/two-factor';
 
 test.use({serviceWorkers: 'block'});
 
-const UNCONFIRMED = "Couldn't confirm it. Check if it worked.";
+const UNCONFIRMED = "Couldn't confirm it. Check it before you try again.";
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', {name, exact: true});
 const reason = (form: Locator) => form.getByRole('alert').filter({hasText: /./});

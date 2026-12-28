@@ -203,7 +203,7 @@ async function expectRefusalsInPlace(page: Page, failing: FailingForm) {
 
 async function expectNoAnswerInPlace(page: Page, failing: FailingForm) {
   const {send, expectSaid, expectStill} = await expectSaidAfter(page, failing, [
-    ["Couldn't confirm it. Check if it worked.", (route) => route.abort()],
+    ["Couldn't confirm it. Check it before you try again.", (route) => route.abort()],
   ]);
   await page.context().setOffline(true);
   if (failing.whyOff) {
@@ -213,7 +213,7 @@ async function expectNoAnswerInPlace(page: Page, failing: FailingForm) {
     return failing.keeps();
   }
   await send.click();
-  await expectSaid("Can't reach Wisp. Try again later.");
+  await expectSaid("Can't reach Wisp. Try again in a moment.");
 }
 
 for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
