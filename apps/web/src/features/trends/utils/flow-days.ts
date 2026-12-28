@@ -36,6 +36,15 @@ const inAndOutOf = ({income, spending}: ScopedSpendingPace): InAndOut => ({
   spending: toCents(spending ?? '0'),
 });
 
+function daysWithout({daily, incomeDays}: ScopedSpendingPace, flow: Flow) {
+  const earned = new Set(
+    incomeDays.filter(({income}) => toCents(income) !== 0).map(({day}) => day),
+  );
+  return daily.map(
+    ({day, spending}) => !earned.has(day) && (flow === 'income' || toCents(spending) === 0),
+  );
+}
+
 function addedUp(amounts: number[]) {
   let sum = 0;
   return amounts.map((amount) => (sum += amount));
@@ -47,6 +56,7 @@ export function flowDays(
 ): FlowDays {
   const {days, counted, comparison} = spendingDays(pace, {against, today});
   const amounts = amountsByDay(pace, flow);
+  const nothing = daysWithout(pace, flow);
   const through = addedUp(amounts);
   const before = earlier && addedUp(amountsByDay(earlier, flow));
   const isWhole = hasEndedWhole(pace, today);
@@ -67,6 +77,7 @@ export function flowDays(
     known,
     through: known ? through[index] : null,
     only: known ? amounts[index] : null,
+    hasNothing: known && nothing[index],
     compared: known && comparison === 'compared' ? comparedOn(index, date) : null,
   }));
   const other = against === 'usual' ? usual : earlier && inAndOutOf(earlier);

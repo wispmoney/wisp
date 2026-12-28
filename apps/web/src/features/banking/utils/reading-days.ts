@@ -4,6 +4,7 @@ export type ReadingDay = {
   known: boolean;
   through: number | null;
   only: number | null;
+  hasNothing?: boolean;
   compared: number | null;
   lacksRate?: boolean;
 };

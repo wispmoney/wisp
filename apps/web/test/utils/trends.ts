@@ -80,7 +80,7 @@ export function viewed(page: Page, view: keyof typeof VIEWS) {
     figureLink: figure.getByRole('link', {name: / up to and including /}),
     delta: paragraphs.filter({hasText: /\b(than|as|with|once|ends on|missing)\b/}),
     chart: figure.getByRole('slider'),
-    dayLink: figure.getByRole('link', {name: /^(Only|Transactions,) /}),
+    dayLink: figure.getByRole('link', {name: /^(On \d|Transactions, )/}),
   };
 }
 export async function expectViewed(

@@ -30,6 +30,7 @@ export type ReadingWords = {
   spoken: (amount: string) => string;
   compared: string;
   only?: (day: ReadingDay) => string;
+  nothing?: (day: string) => string;
   table: DayNames;
 };
 
@@ -201,7 +202,10 @@ export function PeriodReading({
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
           {isLoading && <WordBone className='w-40 text-link' />}
-          {links && currency && day?.known && (
+          {day?.hasNothing && words.nothing && (
+            <p className='text-link text-ink-quiet'>{words.nothing(dayLabel(day.date))}</p>
+          )}
+          {links && currency && day?.known && !day.hasNothing && (
             <TextLink {...toRows('only', links.only)} data-testid='only-day-link'>
               <OnlyDay day={day} currency={currency} words={words} />
             </TextLink>
@@ -267,7 +271,7 @@ function OnlyDay({day, currency, words}: {day: ReadingDay; currency: string; wor
     );
   return (
     <span>
-      Only {dayLabel(day.date)},{' '}
+      On {dayLabel(day.date)}:{' '}
       <LinkEnd icon={end}>
         <MoneyWords size='link'>{centsMoney(day.only, currency)}</MoneyWords>
       </LinkEnd>

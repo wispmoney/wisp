@@ -95,6 +95,7 @@ export function spendingDays(
       known,
       through: known ? toCents(entry.cumulative) : null,
       only: known ? toCents(entry.spending) : null,
+      hasNothing: known && toCents(entry.spending) === 0,
       compared: known && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
     };
   });

@@ -33,7 +33,7 @@ export function home(page: Page) {
     missingDays: chart.locator('svg > rect'),
     dayPin: chart.locator('[data-chart-pin]'),
     flow: (name: 'Income' | 'Left over') => spending.getByRole('link', {name}),
-    onlyDay: spending.getByRole('link', {name: /^Only /}),
+    onlyDay: spending.getByRole('link', {name: /^On \d+ \w+: /}),
     dayByDay: spending.getByRole('button', {name: 'Day by day'}),
     dayTable: page.getByRole('table', {name: /^Spending by day/}),
     heldBack: line(/ha(s|ve) no data after .+Leave out /),

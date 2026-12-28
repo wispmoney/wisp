@@ -52,6 +52,19 @@ test('income and left over add up day by day, through days without transactions'
   expect(left[29].through).toBe(175_000);
 });
 
+test('a day has nothing when no money moved for the flow, and not when income and spending cancel out', () => {
+  const nothingOn = (flow: 'income' | 'left-over') =>
+    flowDays(withFlows(april(30), {3: [40, 40], 5: [0, 20]}), {
+      flow,
+      against: 'previous',
+      today: '2026-05-01',
+    }).days.map(({hasNothing}) => hasNothing);
+  const income = nothingOn('income');
+  expect([income[2], income[4], income[5]]).toEqual([false, true, true]);
+  const left = nothingOn('left-over');
+  expect([left[2], left[4], left[5]]).toEqual([false, false, true]);
+});
+
 test('a finished period ends on the whole period before, and its earlier days and a running one on the same day', () => {
   const compared = (through: number, today: string) =>
     flowDays(withFlows(april(through), APRIL), {

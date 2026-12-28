@@ -945,7 +945,7 @@ export function Catalogue() {
             <div className='w-28'>
               <TextLink data-sample='link-text-wrapped' to='/'>
                 <span>
-                  Only 18 June, <LinkEnd icon={<ArrowRight aria-hidden />}>€1,109.09</LinkEnd>
+                  On 18 June: <LinkEnd icon={<ArrowRight aria-hidden />}>€1,109.09</LinkEnd>
                 </span>
               </TextLink>
             </div>
