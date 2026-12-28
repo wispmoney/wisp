@@ -207,11 +207,6 @@
       "count": 6
     }
   },
-  "src/features/settings/api/use-ai-allowance.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
   "src/features/transactions/api/use-bulk-category-preview.ts": {
     "queries/shared-options": {
       "count": 1

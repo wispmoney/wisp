@@ -1,11 +1,11 @@
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 
-import {useInstallWay} from '../use-install';
+import {offersInstall, useInstallWay} from '../use-install';
 import {InstallButton} from './install-button';
 
 export function InstallSetting() {
   const way = useInstallWay();
-  if (way !== 'steps' && way !== 'prompt') return null;
+  if (!offersInstall(way)) return null;
   return (
     <PropertyGroup title='App'>
       <InstallButton

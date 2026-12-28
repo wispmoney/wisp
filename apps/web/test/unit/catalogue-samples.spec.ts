@@ -14,7 +14,7 @@ const EXCEPTIONS = {
       'PasswordField refused',
       'AmountField refused',
     ],
-    'only hands out the element': ['ref', 'titleRef', 'amountRef', 'cancelRef'],
+    'only hands out the element': ['ref', 'titleRef', 'amountRef', 'cancelRef', 'closeRef'],
     'only tells the screen what happened': ['onClosed', 'onLight', 'onOpenChange', 'onQueryChange'],
     'only read aloud': ['announced', 'spoken', 'titleAs'],
     'only the room an amount is fitted to': ['longest'],

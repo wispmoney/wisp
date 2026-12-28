@@ -26,7 +26,7 @@ type ResetPasswordVerifyProps = {
 };
 
 export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
-  const {verifyPasswordReset, isPending, isSuccess, error} = usePasswordResetVerify();
+  const {mutate: verifyPasswordReset, isPending, isSuccess, error} = usePasswordResetVerify();
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
   const {
     field,
