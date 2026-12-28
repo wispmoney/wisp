@@ -19,7 +19,7 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
     {
       step: 'category',
       open: async ({category, option}: Details) => {
-        await category.tap();
+        await category.tap({position: {x: 24, y: 24}});
         await option('Groceries').tap();
       },
       save: 'Update 1 transaction',

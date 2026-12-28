@@ -27,16 +27,17 @@ type MeterProps = {
 };
 
 export function Meter({label, value, max, valueText, tone}: MeterProps) {
+  const share = max > 0 ? value / max : 0;
   return (
     <div
       role='meter'
       aria-label={label}
       aria-valuemin={0}
-      aria-valuemax={max}
-      aria-valuenow={Math.min(value, max)}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(Math.min(1, share) * 100)}
       aria-valuetext={valueText}
     >
-      <ShareBar share={max > 0 ? value / max : 0} tone={tone} />
+      <ShareBar share={share} tone={tone} />
     </div>
   );
 }
