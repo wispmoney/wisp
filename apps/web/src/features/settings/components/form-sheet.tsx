@@ -15,7 +15,6 @@ import {EmailChangeForm} from './email-change/email-change-form';
 import {MonthStartForm} from './month-start-form';
 import {NameChangeForm} from './name-change-form';
 import {PasswordChangeForm} from './password-change/password-change-form';
-import {TagCreateForm, TagEditForm, TagMergeForm, TagOfForm} from './tag-settings';
 import {TwoFactorOffForm} from './two-factor/two-factor-off-form';
 import {TwoFactorSetupForm} from './two-factor/two-factor-setup-form';
 import {SettingsFormContext, type useSettingsForms} from './use-settings-form';
@@ -43,19 +42,6 @@ const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
   },
   'export-data': {title: 'Export all data', content: () => <DataExportForm />},
   'delete-account': {title: 'Delete account', content: () => <AccountDeleteForm />},
-  'new-tag': {title: 'New tag', content: () => <TagCreateForm />},
-  'edit-tag': {
-    title: 'Edit tag',
-    content: ({tag}) => (
-      <TagOfForm id={tag}>
-        {(found, hasOthers) => <TagEditForm tag={found} hasOthers={hasOthers} />}
-      </TagOfForm>
-    ),
-  },
-  'merge-tag': {
-    title: 'Merge tag',
-    content: ({tag}) => <TagOfForm id={tag}>{(found) => <TagMergeForm tag={found} />}</TagOfForm>,
-  },
   'new-token': {
     title: 'New access token',
     content: ({days}) => <CreateTokenForm defaultExpiresInDays={days} />,
@@ -103,11 +89,7 @@ export function FormSheet({
       opener={() => opener.current?.() ?? heading.current}
     >
       <SettingsFormContext value={form}>
-        <StepMovement
-          key={opening.firstId}
-          step={`${opening.form.form} ${opening.form.tag}`}
-          place={opening.form.form === 'merge-tag' ? 1 : 0}
-        >
+        <StepMovement key={opening.firstId} step={opening.form.form} place={0}>
           <div className='pt-2'>{content(opening.form)}</div>
         </StepMovement>
       </SettingsFormContext>

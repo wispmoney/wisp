@@ -13,7 +13,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts, timedTaps} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {openHistory, openLayer} from '../../utils/transaction-filters';
 
@@ -329,7 +329,7 @@ test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by
   await bankData({accounts: [{transactions: history()}]});
   await openHistory(page, {width: 1440, height: 844});
   const sort = sortMenu(page);
-  const {menu, select, exportView} = transactionsMenu(page);
+  const {menu, select, tags} = transactionsMenu(page);
   const back = sort.root.getByRole('button', {name: 'Back', exact: true});
   const close = sort.root.getByRole('button', {name: 'Close', exact: true});
   await sort.more.focus();
@@ -340,7 +340,7 @@ test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by
   await page.keyboard.press('ArrowDown');
   await expect(select).toBeFocused();
   await page.keyboard.press('End');
-  await expect(exportView).toBeFocused();
+  await expect(tags).toBeFocused();
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   await expect(sort.heading).toBeFocused();
@@ -406,6 +406,36 @@ test.describe('on a phone', () => {
     await filters.facet('Category').tap();
     await tapWhileSliding(filters.option('Eating out'));
     await expect(filters.option('Eating out')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('a second tap 150 ms after the one that opened a step chooses nothing there, and a tap on another option right after it counts', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: history()}]});
+    await openHistory(page, {width: 390, height: 844});
+    const filters = filterPanel(page);
+    await filters.trigger.tap();
+    await animationsSettled(filters.root);
+    const middleOf = async (control: Locator) => {
+      const {x, y, width, height} = await boxOf(control);
+      return {x: x + width / 2, y: y + height / 2};
+    };
+    const tap = await timedTaps(page);
+    const spot = await middleOf(filters.facet('Category'));
+
+    await tap(spot, 0);
+    await expect(filters.option('Eating out')).toBeVisible();
+    const underFinger = await page.evaluate(
+      ({x, y}) => document.elementFromPoint(x, y)?.closest('[role="option"]')?.textContent,
+      spot,
+    );
+    expect(underFinger).toBeTruthy();
+    expect(underFinger).not.toContain('Eating out');
+    await tap(spot, 150);
+    await tap(await middleOf(filters.option('Eating out')), 250);
+
+    await expect(filters.root.getByRole('option', {selected: true})).toHaveText(/^Eating out/);
   });
 
   test('Sort by is a step of the three-dots menu: Back, Escape and a press outside return to its row, and an order closes the sheet', async ({
