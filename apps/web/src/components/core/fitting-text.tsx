@@ -9,14 +9,12 @@ export type FittingTexts = readonly [FittingCandidate, ...FittingCandidate[]];
 
 type FittingTextProps = {
   texts: FittingTexts;
-  whole?: boolean;
   wraps?: boolean;
   keepsLast?: boolean;
 };
 
 export function FittingText({
   texts,
-  whole = false,
   wraps = false,
   keepsLast = false,
 }: FittingTextProps) {
@@ -25,16 +23,16 @@ export function FittingText({
   const needed = texts.map(({text, cutAt = text}) => cutAt);
   useMeasured(
     line,
-    [whole, wraps, ...needed].join('\n'),
+    [wraps, ...needed].join('\n'),
     (element) => [...element.querySelectorAll('[data-text]')],
     (element, candidates) => {
       const room = widthOf(element);
       const fits = candidates.findIndex((text) => widthOf(text) <= room);
-      setAt(fits < 0 ? candidates.length - Number(!whole && !wraps) : fits);
+      setAt(fits < 0 ? candidates.length - Number(!wraps) : fits);
     },
   );
   const full = texts[0].text;
-  const shown = texts[whole ? at : Math.min(at, texts.length - 1)]?.text ?? '';
+  const shown = texts[Math.min(at, texts.length - 1)].text;
   const isWrapped = wraps && at === texts.length;
   return (
     <span

@@ -2,12 +2,12 @@ import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
 
 import type {FittingTexts} from '@/components/core/fitting-text';
-import type {MonthItem} from '@/features/banking/utils/recurring-month';
+import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {formatMoney} from '@/utils/money';
+import {formatMoney, formatWholeMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
-import {sumCents} from './schedule';
+import {KINDS, sumCents} from './schedule';
 
 export const OFFLINE = 'Offline\u00a0· Connect to change this';
 
@@ -56,8 +56,53 @@ export function signedTotal(
   return signedCents(sumCents(items), direction, currency);
 }
 
-export const dayTotal = (...[items, ...rest]: Parameters<typeof signedTotal>) =>
-  [paymentsLabel(items.length), signedTotal(items, ...rest)].filter(Boolean).join(' · ');
+export const hasEstimate = (items: readonly MonthItem[]) =>
+  items.some(({kind, series}) => kind !== 'paid' && series.amountKind === 'VARIABLE');
+
+export const signOf = (direction: RecurringSeriesDirection) => (direction === 'INCOME' ? '+' : '');
+export const aboutAmount = (
+  value: number,
+  direction: RecurringSeriesDirection,
+  currency: string | null,
+) => `about ${signOf(direction)}${formatWholeMoney(value, currency)}`;
+
+export function exactAmount(
+  items: readonly MonthItem[],
+  direction: RecurringSeriesDirection,
+  currency: string | null,
+) {
+  if (items.length === 1) return itemAmount(items[0], currency);
+  const counted = items.filter(({cents}) => cents !== null);
+  if (counted.length === 0) return undefined;
+  return hasEstimate(counted)
+    ? aboutAmount(sumCents(counted) / 100, direction, currency)
+    : signedCents(sumCents(counted), direction, currency);
+}
+
+const kindCount = (count: number, direction: RecurringSeriesDirection) =>
+  countLabel(count, direction === 'INCOME' ? 'income payment' : 'bill');
+
+function spokenKind(
+  items: readonly MonthItem[],
+  direction: RecurringSeriesDirection,
+  currency: string | null,
+) {
+  const uncounted = items.filter(({cents}) => cents === null).length;
+  return [
+    kindCount(items.length, direction),
+    exactAmount(items, direction, currency),
+    uncounted > 0 && `${uncounted} not counted yet`,
+    items.some(({kind}) => kind === 'late') && 'late',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+export const spokenPayments = (items: readonly MonthItem[], currency: string | null) =>
+  KINDS.map((kind) => ({kind, own: items.filter(({series}) => series.direction === kind)}))
+    .filter(({own}) => own.length > 0)
+    .map(({kind, own}) => spokenKind(own, kind, currency))
+    .join(', ');
 
 export function leftOutLine(count: number) {
   return `${count} more ${count === 1 ? 'is' : 'are'} left out of the figures until their payments are converted.`;

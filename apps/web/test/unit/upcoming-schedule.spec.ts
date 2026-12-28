@@ -9,7 +9,11 @@ import {describe, expect, test} from 'vitest';
 import {withHidden} from '../../src/features/banking/utils/hidden-series';
 import {isCounted} from '../../src/features/banking/utils/recurring-format';
 import type {MonthItem} from '../../src/features/banking/utils/recurring-month';
-import {type KindSchedule, scheduleOf} from '../../src/features/upcoming/utils/schedule';
+import {
+  type KindSchedule,
+  paymentDaysOf,
+  scheduleOf,
+} from '../../src/features/upcoming/utils/schedule';
 import {shiftMonth} from '../../src/utils/month';
 
 const CANCELLATION: RecurringSeries['cancellation'] = {
@@ -100,12 +104,13 @@ const shown = ({late, waiting, coming, later, paid}: KindSchedule) => ({
 });
 
 test('on the 5th, the 30 days cross into next month and the rest of next month is later', () => {
-  const {EXPENSE, firstDay} = answersOn('2026-10-05', [
+  const schedule = answersOn('2026-10-05', [
     {name: 'Rent', price: '650.00', paid: ['2026-10-01'], next: ['2026-11-01']},
     {name: 'Phone', late: ['2026-09-28'], due: ['2026-10-28'], next: ['2026-11-28']},
     {name: 'Water', due: ['2026-10-04'], next: ['2026-11-04']},
     {name: 'Gym', due: ['2026-10-05'], next: ['2026-11-05']},
   ]);
+  const {EXPENSE} = schedule;
   expect(shown(EXPENSE)).toEqual({
     late: ['2026-09-28 Phone'],
     waiting: ['2026-10-04 Water'],
@@ -115,7 +120,13 @@ test('on the 5th, the 30 days cross into next month and the rest of next month i
   });
   expect(EXPENSE).toMatchObject({totalCents: 67_000});
   expect(EXPENSE.later[0].cents).toBe(3_000);
-  expect(firstDay).toBe('2026-09-28');
+  expect(paymentDaysOf(schedule, '2026-10-05')).toEqual({
+    late: ['2026-09-28', '2026-10-04'],
+    due: [
+      ...['2026-09-28', '2026-10-04', '2026-10-05', '2026-10-28'],
+      ...['2026-11-01', '2026-11-04', '2026-11-05', '2026-11-28'],
+    ],
+  });
 });
 
 test('on the first of a month with 31 days, a bill due on the 31st is later', () => {
@@ -146,17 +157,18 @@ test('on the last day of January, the 30 days reach the first of March', () => {
 });
 
 test('on 1 March, a bill late since February stays late, and today’s bill is in the 30 days', () => {
-  const {EXPENSE, firstDay} = answersOn('2027-03-01', [
+  const schedule = answersOn('2027-03-01', [
     {name: 'Loan', late: ['2027-02-28'], due: ['2027-03-31'], next: ['2027-04-30']},
     {name: 'Rent', due: ['2027-03-01'], next: ['2027-04-01']},
   ]);
+  const {EXPENSE} = schedule;
   expect(shown(EXPENSE)).toMatchObject({
     late: ['2027-02-28 Loan'],
     coming: ['2027-03-01 Rent'],
     later: {'2027-03': ['2027-03-31 Loan'], '2027-04': ['2027-04-01 Rent', '2027-04-30 Loan']},
   });
   expect(EXPENSE).toMatchObject({totalCents: 1_000});
-  expect(firstDay).toBe('2027-02-28');
+  expect(paymentDaysOf(schedule, '2027-03-01').late[0]).toBe('2027-02-28');
 });
 
 describe('later', () => {

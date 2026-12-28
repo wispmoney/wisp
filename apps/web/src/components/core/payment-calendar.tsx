@@ -6,52 +6,62 @@ import {cn} from '@/utils/cn';
 import {daysAfter, daysBetween} from '@/utils/day-labels';
 import {parseCalendarDate} from '@/utils/month';
 
-import {FittingText, type FittingTexts} from './fitting-text';
+import {type AmountLength, type DayAmount, useAmountLength} from './day-amount';
+import {FittingText} from './fitting-text';
 import {useWide} from './use-wide';
 
-export type PaymentDay = {
+type LitBy = 'pointer' | 'focus';
+export type DayPayments = {
   marks: ReactNode[];
-  amount?: FittingTexts;
+  amount?: DayAmount;
+  incoming?: boolean;
+  quiet?: boolean;
+};
+export type PaymentDay = {
+  kinds: readonly DayPayments[];
   spoken: string;
   isLate?: boolean;
 };
+export type CalendarRows = {late: readonly string[]; due?: readonly string[]};
 
 type PaymentCalendarProps = {
   label: string;
-  from: string;
+  rows: CalendarRows;
   to: string;
   today: string;
   payments: ReadonlyMap<string, PaymentDay>;
-  outside: string;
   chosen?: string;
   onChoose: (date: string | undefined) => void;
   lit?: string;
-  onLight?: (date: string | undefined) => void;
+  onLight?: (by: LitBy, date: string | undefined) => void;
   waits?: boolean;
 };
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const weekday = (day: string) => (parseCalendarDate(day).getDay() + 6) % 7;
-const wholeWeeks = (from: string, to: string) =>
-  daysBetween(daysAfter(from, -weekday(from)), daysAfter(to, WEEK.length - 1 - weekday(to)));
+const mondayOf = (day: string) => daysAfter(day, -weekday(day));
+const weekFrom = (monday: string) => daysBetween(monday, daysAfter(monday, WEEK.length - 1));
 const MOST_MARKS = {wide: 3, compact: 2} as const;
 
 const DAY =
-  'group/day relative flex min-h-day min-w-0 flex-col items-center rounded-row px-0.5 font-text tabular-nums transition-[background-color,color,scale,opacity] duration-press press focus-ring disabled:cursor-default';
+  'group/day relative flex min-w-0 flex-col items-center rounded-row font-text tabular-nums transition-[background-color,color,scale,opacity] duration-press press focus-ring disabled:cursor-default';
 
 const FILLS = {
   waits: 'bg-surface motion-safe:animate-breathe [&>*]:invisible',
-  outside: 'text-ink-faint',
   empty: 'text-ink-soft',
-  due: 'bg-(--day-fill) text-ink focus-inside [--day-fill:var(--color-surface)] hover:[--day-fill:var(--color-day-lit)] data-lit:[--day-fill:var(--color-day-lit)]',
+  due: 'justify-between bg-(--day-fill) text-ink focus-inside [--day-fill:var(--color-surface)] hover:[--day-fill:var(--color-day-lit)] data-lit:[--day-fill:var(--color-day-lit)]',
+  quiet:
+    'justify-between bg-(--day-fill) text-ink-soft focus-inside inset-ring inset-ring-rule [--day-fill:var(--color-paper)] hover:[--day-fill:var(--color-surface)] data-lit:[--day-fill:var(--color-surface)]',
   chosen:
-    'focus-outside bg-(--day-fill) text-on-action [--day-fill:var(--color-action)] forced-colors:border forced-colors:border-forced-edge',
+    'focus-outside justify-between bg-(--day-fill) text-on-action [--day-fill:var(--color-action)] forced-colors:border forced-colors:border-forced-edge',
 } as const;
 
-const LOOKS = {
-  wide: 'justify-between py-1.5',
-  compact: 'justify-center gap-0.5',
+const ROOMS = {wide: 'px-0.5 py-1.5', compact: 'px-px py-0.5'} as const;
+const DATES = {
+  wide: 'min-h-lh gap-x-1 text-chip whitespace-nowrap',
+  compact: 'w-full gap-px text-day',
 } as const;
+const AMOUNTS = {wide: 'text-pin', compact: 'text-axis font-semibold'} as const;
 
 const TODAY = 'text-action group-aria-pressed/day:text-on-action';
 
@@ -65,23 +75,36 @@ function LateIcon() {
 }
 
 const OVERLAPS =
-  'relative rounded-full not-first:ring-2 not-first:ring-(--day-fill) not-first:transition-shadow not-first:duration-press';
+  'relative rounded-full bg-(--day-fill) not-first:ring-2 not-first:ring-(--day-fill) not-first:transition-shadow not-first:duration-press';
 
-function Marks({marks, most}: {marks: ReactNode[]; most: number}) {
-  const shown = marks.length > most ? marks.slice(0, most - 1) : marks;
-  const more = marks.length - shown.length;
+function Marks({kinds, look}: {kinds: readonly DayPayments[]; look: keyof typeof MOST_MARKS}) {
+  const isMixed = kinds.length > 1;
+  const most = isMixed ? MOST_MARKS.wide : MOST_MARKS[look];
+  const all = kinds.flatMap(({marks, quiet}) => marks.map((mark) => ({mark, quiet})));
+  const oneOfEach = kinds.map(({marks, quiet}) => ({mark: marks[0], quiet}));
+  const some = isMixed ? oneOfEach : all.slice(0, most - 1);
+  const shown = all.length > most ? some : all;
+  const more = all.length - shown.length;
   return (
-    <span className='flex min-h-cell-mark items-center justify-center -space-x-1.5'>
-      {shown.map((mark, index) => (
+    <span
+      className={cn(
+        'flex min-h-cell-mark items-center justify-center -space-x-1.5',
+        isMixed &&
+          '[--spacing-cell-glyph:var(--spacing-pair-glyph)] [--spacing-cell-mark:var(--spacing-pair-mark)]',
+      )}
+    >
+      {shown.map(({mark, quiet}, index) => (
         <span key={index} className={cn('grid', OVERLAPS)}>
-          {mark}
+          <span className={cn('grid', quiet && 'opacity-60 group-aria-pressed/day:opacity-100')}>
+            {mark}
+          </span>
         </span>
       ))}
       {more > 0 && (
         <span
           className={cn(
-            'grid size-cell-mark place-items-center bg-paper text-day-more text-ink-soft',
             OVERLAPS,
+            'grid size-cell-mark place-items-center bg-paper text-day-more text-ink-soft',
           )}
         >
           {more > 9 ? '9+' : `+${more}`}
@@ -91,13 +114,72 @@ function Marks({marks, most}: {marks: ReactNode[]; most: number}) {
   );
 }
 
+function toneOf({incoming, quiet}: DayPayments) {
+  if (incoming) return quiet ? 'font-medium text-positive-quiet' : 'text-positive';
+  return quiet && 'font-medium text-ink-quiet';
+}
+
+function Amounts({
+  kinds,
+  look,
+  length,
+}: {
+  kinds: readonly DayPayments[];
+  look: keyof typeof AMOUNTS;
+  length: AmountLength;
+}) {
+  const isMixed = kinds.length > 1;
+  return (
+    <span
+      className={cn(
+        'flex w-full flex-col whitespace-nowrap',
+        AMOUNTS[look],
+        isMixed && look === 'wide' && 'leading-day-pair',
+        !isMixed && look === 'compact' && 'pb-0.5',
+      )}
+    >
+      {kinds.map((kind, index) => (
+        <span
+          key={index}
+          data-amount={kind.incoming ? 'income' : 'bills'}
+          className={cn(toneOf(kind), 'group-aria-pressed/day:text-on-action')}
+        >
+          {kind.amount?.texts[length]}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function PaymentCalendar(props: PaymentCalendarProps) {
-  const {label, from, to, today, payments, outside, chosen, onChoose, lit, onLight, waits} = props;
+  const {label, rows, to, today, payments, chosen, onChoose, lit, onLight, waits} = props;
   const look = useWide() ? 'wide' : 'compact';
+  const whole = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string>();
-  const days = wholeWeeks(look === 'wide' ? from : today, to);
-  const pressable = days.filter((day) => payments.has(day));
+  const amounts = [...payments.values()].flatMap(({kinds}) =>
+    kinds.flatMap(({amount}) => amount ?? []),
+  );
+  const {ruler, hasRoom, length} = useAmountLength(whole, look, amounts);
+
+  const thisWeek = mondayOf(today);
+  const mondays = daysBetween(thisWeek, to).filter((day) => weekday(day) === 0);
+  const lateWeeks = rows.late.map(mondayOf).filter((monday) => monday < thisWeek);
+  const earlier = look === 'wide' ? [...new Set(lateWeeks)].sort() : [];
+  const weeks = [...earlier, ...mondays].map(weekFrom);
+  const isLate = (day: string) =>
+    day < today && (waits ? rows.late.includes(day) : payments.has(day));
+  const isShown = (day: string) => (day >= today && day <= to) || isLate(day);
+  const lowWeeks = [weeks[0], weeks[weeks.length - 1]].filter(
+    (week) => rows.due && !week.some((day) => rows.due!.includes(day)),
+  );
+  const heightOf = (week: string[]) => {
+    if (lowWeeks.includes(week)) return 'var(--spacing-day-low)';
+    return hasRoom ? 'var(--spacing-day-full)' : 'var(--spacing-day)';
+  };
+
+  const days = weeks.flat();
+  const pressable = days.filter((day) => payments.has(day) && isShown(day));
   const tabStop =
     [focused, chosen].find((day) => day && pressable.includes(day)) ??
     pressable.find((day) => day >= today) ??
@@ -127,105 +209,97 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     event.preventDefault();
   };
 
-  const cell = (day: string, index: number) => {
+  const cell = (day: string, isLow: boolean) => {
+    if (!isShown(day)) return <span key={day} aria-hidden />;
     const date = parseCalendarDate(day);
     const payment = payments.get(day);
     const isToday = day === today;
+    const isChosen = payment !== undefined && day === chosen;
     const isFirst = day.endsWith('-01');
-    const isOutside = day < today || day > to;
     const number = format(date, 'd');
+    const month = format(date, 'MMM');
     const spoken = [
       isToday && 'Today',
       format(date, 'EEEE d MMMM'),
-      payment?.spoken ?? (isOutside ? outside : 'no payments'),
+      payment?.spoken ?? 'no payments',
     ]
       .filter(Boolean)
       .join(', ');
-    let fill: keyof typeof FILLS = isOutside ? 'outside' : 'empty';
+    let fill: keyof typeof FILLS = 'empty';
     if (waits) fill = 'waits';
-    else if (payment) fill = day === chosen ? 'chosen' : 'due';
-    const button = {
-      type: 'button',
-      'data-day': day,
-      'aria-hidden': waits || undefined,
-      'data-lit': (payment && lit === day) || undefined,
-      'aria-pressed': payment ? day === chosen : undefined,
-      disabled: !payment,
-      tabIndex: day === tabStop ? 0 : -1,
-      onClick: () => onChoose(day === chosen ? undefined : day),
-      onKeyDown: (event: KeyboardEvent) => move(event, day),
-      onFocus: () => {
-        setFocused(day);
-        onLight?.(day);
-      },
-      onBlur: () => onLight?.(undefined),
-      onMouseEnter: () => onLight?.(payment && day),
-      onMouseLeave: () => onLight?.(undefined),
-      className: cn(
-        DAY,
-        LOOKS[look],
-        FILLS[fill],
-        isToday && look === 'compact' && !waits && 'today-outline',
-      ),
-    } as const;
-    const marks = <Marks marks={payment?.marks ?? []} most={MOST_MARKS[look]} />;
-    const month = format(date, 'MMM');
-    if (look === 'compact') {
-      let named: string | undefined;
-      if (isToday) named = 'Today';
-      else if (isFirst) named = `${number} ${month}`;
-      return (
-        <button key={day} {...button}>
-          <span className='sr-only'>{spoken}</span>
-          <span aria-hidden className='contents'>
-            {payment?.isLate ? (
-              <span className='flex items-center gap-px text-day'>
-                <LateIcon />
-                {number}
-              </span>
-            ) : (
-              <span className={cn('w-full text-day', isToday && TODAY)}>
-                {named ? <FittingText texts={[{text: named}, {text: number}]} /> : number}
-              </span>
-            )}
-            {payment && marks}
-          </span>
-        </button>
+    else if (isChosen) fill = 'chosen';
+    else if (payment) fill = payment.kinds.every(({quiet}) => quiet) ? 'quiet' : 'due';
+    let named: string | undefined;
+    if (isToday) named = 'Today';
+    else if (isFirst) named = `${number} ${month}`;
+    const words =
+      look === 'wide' ? (
+        <>
+          {isToday && <span>Today</span>}
+          <span>{number}</span>
+          {(isFirst || day < today) && <span>{month}</span>}
+        </>
+      ) : (
+        <span className={cn(!payment?.isLate && 'w-full')}>
+          {named && !payment?.isLate ? (
+            <FittingText texts={[{text: named}, {text: number}]} />
+          ) : (
+            number
+          )}
+        </span>
       );
-    }
     return (
-      <button key={day} {...button}>
+      <button
+        key={day}
+        type='button'
+        data-day={day}
+        aria-hidden={waits || undefined}
+        data-lit={(payment && lit === day) || undefined}
+        aria-pressed={payment && isChosen}
+        disabled={!payment}
+        tabIndex={day === tabStop ? 0 : -1}
+        onClick={() => onChoose(isChosen ? undefined : day)}
+        onKeyDown={(event) => move(event, day)}
+        onFocus={({currentTarget}) => {
+          setFocused(day);
+          onLight?.('focus', currentTarget.matches(':focus-visible') ? day : undefined);
+        }}
+        onBlur={() => onLight?.('focus', undefined)}
+        onMouseEnter={() => onLight?.('pointer', payment && day)}
+        onMouseLeave={() => onLight?.('pointer', undefined)}
+        className={cn(
+          DAY,
+          ROOMS[look],
+          payment && payment.kinds.length > 1 && 'wide:py-1',
+          FILLS[fill],
+          isToday && look === 'compact' && !waits && 'today-outline',
+        )}
+      >
         <span className='sr-only'>{spoken}</span>
         <span aria-hidden className='contents'>
-          <span
-            className={cn(
-              'flex min-h-lh flex-wrap items-center justify-center gap-x-1 text-chip',
-              isToday && TODAY,
-              day < today && !payment?.isLate && 'px-day-late-room',
-            )}
-          >
+          <span className={cn('flex items-center justify-center', DATES[look], isToday && TODAY)}>
             {payment?.isLate && <LateIcon />}
-            {isToday && <span>Today</span>}
-            <span>{number}</span>
-            {(isFirst || (index === 0 && !isToday)) && <span>{month}</span>}
+            {words}
           </span>
-          {marks}
-          <span className='min-h-lh w-full text-pin'>
-            {payment?.amount && <FittingText whole texts={payment.amount} />}
-          </span>
+          {payment && !isLow && (
+            <>
+              <Marks kinds={payment.kinds} look={look} />
+              {length && <Amounts kinds={payment.kinds} look={look} length={length} />}
+            </>
+          )}
         </span>
       </button>
     );
   };
 
   return (
-    <div className='font-text'>
+    <div ref={whole} className='relative font-text'>
       <div
         aria-hidden
         className='grid grid-cols-7 gap-day-gap py-1.5 text-center text-tick text-ink-quiet wide:pb-3'
       >
-        {WEEK.map((name) => (
-          <span key={name} className='truncate'>
+        {WEEK.map((name, index) => (
+          <span key={name} data-day-room={index === 0 || undefined} className='truncate'>
             {name}
           </span>
         ))}
@@ -235,10 +309,27 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         role='group'
         aria-label={label}
         aria-busy={waits || undefined}
-        className='grid auto-rows-fr grid-cols-7 gap-day-gap text-center max-wide:[--spacing-cell-mark:var(--spacing-day-mark)]'
+        style={{gridTemplateRows: weeks.map(heightOf).join(' ')}}
+        className='grid grid-cols-7 gap-day-gap text-center max-wide:[--spacing-cell-mark:var(--spacing-day-mark)]'
       >
-        {days.map(cell)}
+        {weeks.flatMap((week) => week.map((day) => cell(day, lowWeeks.includes(week))))}
       </div>
+      <span
+        aria-hidden
+        className={cn(
+          'invisible absolute top-0 left-0 size-0 overflow-hidden',
+          'tabular-nums',
+          AMOUNTS[look],
+        )}
+      >
+        {ruler.map(({length, texts}) => (
+          <span key={length} data-length={length} className='absolute flex w-max flex-col'>
+            {texts.map((text) => (
+              <span key={text} data-text={text} className='after:content-[attr(data-text)]' />
+            ))}
+          </span>
+        ))}
+      </span>
     </div>
   );
 }

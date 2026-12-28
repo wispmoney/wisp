@@ -22,6 +22,7 @@ export function SeriesRow({
   hint,
   look = 'usual',
   lit = false,
+  onLight,
   action,
   ...detail
 }: {
@@ -31,11 +32,19 @@ export function SeriesRow({
   hint?: Hint | null;
   look?: 'usual' | 'paid' | 'past';
   lit?: boolean;
+  onLight?: (by: 'pointer' | 'focus', isLit: boolean) => void;
   action?: ReactNode;
 } & RowDetail) {
   const isQuiet = look !== 'usual';
   return (
-    <li data-series-key={series.key} className='@container/rows relative min-h-row'>
+    <li
+      data-series-key={series.key}
+      onMouseEnter={() => onLight?.('pointer', true)}
+      onMouseLeave={() => onLight?.('pointer', false)}
+      onFocus={({target}) => onLight?.('focus', target.matches(':focus-visible'))}
+      onBlur={() => onLight?.('focus', false)}
+      className='@container/rows relative min-h-row'
+    >
       <Row
         selected={rows.openKey === series.key}
         data-highlighted={lit || undefined}

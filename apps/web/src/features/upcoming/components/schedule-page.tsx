@@ -1,5 +1,5 @@
 import type {RecurringSeriesDirection} from '@wisp/contracts';
-import {type ReactNode, useEffect, useRef, useState} from 'react';
+import {type ReactNode, useRef, useState} from 'react';
 
 import {WordBone} from '@/components/core/line-bone';
 import {PageSwitch} from '@/components/core/page-switch';
@@ -15,10 +15,10 @@ import {cn} from '@/utils/cn';
 import {longestOf, smallCents} from '@/utils/figure-text';
 import {roomToStay} from '@/utils/page-scroller';
 
+import {useCalendarRows} from '../hooks/use-calendar-rows';
 import type {RecurringSearch} from '../types/recurring-search';
-import {rememberFirstDay, rememberedFirstDay} from '../utils/first-day';
 import {type KindSchedule, type Schedule, itemsOn, windowOf} from '../utils/schedule';
-import {dayName, dayTotal} from '../utils/words';
+import {dayName, spokenPayments} from '../utils/words';
 import {ListBones, PaymentList} from './payment-list';
 import {PaymentsCalendar} from './payments-calendar';
 import type {SeriesRows} from './series-row';
@@ -52,6 +52,8 @@ export type SchedulePageProps = {
   side: PanelPlace;
   panel?: ReactNode;
 };
+
+type Lit = {date: string; id?: string};
 
 const alertOf = ({late, paidSince}: KindSchedule) =>
   [
@@ -98,19 +100,21 @@ export function SchedulePage({
   const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';
   const own = schedule?.[direction];
   const {to} = windowOf(today);
-  const day = own && search.day && itemsOn(own, search.day).length > 0 ? search.day : undefined;
-  const [lit, setLit] = useState<string>();
-  const [remembered] = useState(() => rememberedFirstDay(today));
-  const answered = schedule?.firstDay;
-  useEffect(() => {
-    if (answered) rememberFirstDay(answered, today);
-  }, [answered, today]);
+  const day =
+    schedule && search.day && itemsOn(schedule, search.day).length > 0 ? search.day : undefined;
+  const [pointed, setPointed] = useState<Lit>();
+  const [focused, setFocused] = useState<Lit>();
+  const lit = pointed ?? focused;
+  const light = (by: 'pointer' | 'focus', next: Lit | undefined) =>
+    (by === 'pointer' ? setPointed : setFocused)(next);
+  const calendarRows = useCalendarRows(schedule, today);
 
   const list = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const show = (next: Pick<RecurringSearch, 'kind' | 'day'>) => {
     setRoom(roomToStay(list.current));
-    setLit(undefined);
+    setPointed(undefined);
+    setFocused(undefined);
     onShow(next);
   };
   const calendar = useRef<HTMLDivElement>(null);
@@ -121,18 +125,18 @@ export function SchedulePage({
     show({day: undefined});
   };
 
-  const payments = own ? (
+  const payments = schedule ? (
     <PaymentList
       direction={direction}
-      schedule={own}
+      schedule={schedule}
       today={today}
       currency={currency}
       day={day}
       onAllDates={showAllDates}
       awaited={awaited}
       rows={rows}
-      lit={lit}
-      onLight={setLit}
+      isLit={({id, date}) => (lit?.id ? lit.id === id : lit?.date === date)}
+      onLight={(by, item) => light(by, item && {id: item.id, date: item.date})}
       recalculating={recalculating}
     />
   ) : (
@@ -153,7 +157,6 @@ export function SchedulePage({
   const drawn = (part: ReactNode) => (outline ? <Outline look={outline}>{part}</Outline> : part);
   const waitsForTotal =
     outline !== undefined || waitsForMessage || (recalculating && currency === null);
-  const onDay = own && day ? itemsOn(own, day) : [];
 
   return (
     <>
@@ -217,18 +220,20 @@ export function SchedulePage({
                 schedule={schedule}
                 direction={direction}
                 currency={currency}
-                from={answered ?? remembered ?? today}
+                rows={calendarRows}
                 to={to}
                 today={today}
-                chosen={own ? day : search.day}
+                chosen={schedule ? day : search.day}
                 onChoose={(next) => show({day: next})}
-                lit={lit}
-                onLight={setLit}
-                waits={!answered && !outline}
+                lit={lit?.date}
+                onLight={(by, date) => light(by, date ? {date} : undefined)}
+                waits={!schedule && !outline}
               />
             </div>
             <p role='status' className='sr-only'>
-              {day && `${dayName(day, today)}: ${dayTotal(onDay, direction, currency)}`}
+              {schedule &&
+                day &&
+                `${dayName(day, today)}: ${spokenPayments(itemsOn(schedule, day), currency)}`}
             </p>
             {!wide && (
               <div

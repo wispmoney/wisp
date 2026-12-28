@@ -1,10 +1,15 @@
 import {Dumbbell, House, ShoppingBasket, Tv, Zap} from 'lucide-react';
-import {useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
+import type {DayAmount} from '@/components/core/day-amount';
 import {DayGrid} from '@/components/core/day-grid';
-import type {FittingTexts} from '@/components/core/fitting-text';
 import {LogoMark, Mark} from '@/components/core/mark';
-import {PaymentCalendar, type PaymentDay} from '@/components/core/payment-calendar';
+import {
+  type DayPayments,
+  PaymentCalendar,
+  type PaymentDay,
+} from '@/components/core/payment-calendar';
+import {formatCompactMoney, formatMoney, formatWholeMoney} from '@/utils/money';
 
 import {Chapter, ForcedWithin, Specimen} from './parts';
 import {type SampleLogo, sampleLogoUrl} from './sample-logos';
@@ -15,58 +20,100 @@ const FROM = '2026-06-16';
 const TODAY = '2026-06-18';
 const TO = '2026-07-17';
 
-function due(count: number, amount: FittingTexts, isLate = false): PaymentDay {
+function amountOf(value: number, sign = '', estimated = false): DayAmount {
+  const whole = `${sign}${formatWholeMoney(value, 'EUR')}`;
+  const bare = `${sign}${formatWholeMoney(value, null)}`;
+  const short = (currency: string | null, digits: number) =>
+    `${sign}${formatCompactMoney(value, currency, digits)}`;
+  const about = `about ${whole}`;
   return {
-    marks: Array.from({length: count}, (_, index) => {
-      const Icon = ICONS[index % ICONS.length];
-      return <Mark key={index} solid size='cell' icon={<Icon />} />;
-    }),
-    amount,
-    isLate,
-    spoken: `${count} ${count === 1 ? 'payment' : 'payments'}, ${amount[0].text}${isLate ? ', late' : ''}`,
+    texts: {
+      exact: estimated ? about : `${sign}${formatMoney(value, 'EUR')}`,
+      rounded: estimated ? about : whole,
+      whole,
+      bare,
+      compact: value < 10_000 ? whole : short('EUR', 1),
+      signShort: value < 1000 ? whole : short('EUR', 1),
+      bareCompact: value < 10_000 ? bare : short(null, 1),
+      bareShort: value < 10_000 ? bare : short(null, 0),
+      bareThousands: value < 1000 ? bare : short(null, 1),
+    },
   };
 }
 
-const PAYMENTS = new Map([
-  ['2026-06-16', due(1, [{text: '€77.00'}], true)],
-  ['2026-06-18', due(1, [{text: '€9.99'}])],
-  ['2026-06-22', due(2, [{text: '€55.11'}])],
-  ['2026-06-25', due(3, [{text: '€1,240.00'}, {text: '€1,240'}])],
-  [
-    '2026-07-01',
-    due(12, [{text: '€123,456.78'}, {text: '€123,457'}, {text: '€123.5k'}, {text: '123.5k'}]),
-  ],
-  ['2026-07-17', due(1, [{text: '€30.00'}])],
-]);
-
+const iconMarks = (count: number) =>
+  Array.from({length: count}, (_, index) => {
+    const Icon = ICONS[index % ICONS.length];
+    return <Mark key={index} solid size='cell' icon={<Icon />} />;
+  });
 const logoMarks = (logos: SampleLogo[]) =>
   logos.map((logo, index) => <LogoMark key={index} src={sampleLogoUrl(logo)} size='cell' />);
+const logosFor = (count: number) =>
+  logoMarks(Array.from({length: count}, (_, index) => LOGOS[index % LOGOS.length]));
 
-function withLogos(count: number, amount: FittingTexts, isLate = false): PaymentDay {
-  const logos = Array.from({length: count}, (_, index) => LOGOS[index % LOGOS.length]);
-  return {...due(count, amount, isLate), marks: logoMarks(logos)};
-}
+const bills = (marks: ReactNode[], amount: DayAmount): DayPayments => ({marks, amount});
+const income = (marks: ReactNode[], amount: DayAmount): DayPayments => ({
+  marks,
+  amount,
+  incoming: true,
+  quiet: true,
+});
 
-const WITH_LOGOS = new Map([
-  ['2026-06-16', withLogos(1, [{text: '€77.00'}], true)],
-  ['2026-06-18', withLogos(1, [{text: '€9.99'}])],
-  ['2026-06-19', withLogos(2, [{text: '€55.11'}])],
-  ['2026-06-22', withLogos(3, [{text: '€1,240.00'}, {text: '€1,240'}])],
-  ['2026-06-24', due(1, [{text: '€18.50'}])],
-  ['2026-06-26', withLogos(5, [{text: '€980.40'}])],
-  ['2026-06-30', {...due(2, [{text: '€20.00'}]), marks: logoMarks(['wide', 'transparent'])}],
-  ['2026-07-03', {...due(2, [{text: '€24.00'}]), marks: logoMarks(['white', 'small'])}],
-  ['2026-07-01', withLogos(12, [{text: '€12,345.67'}, {text: '€12,346'}, {text: '€12.3k'}])],
+const dayWith = (kinds: DayPayments[], isLate = false): PaymentDay => ({
+  kinds,
+  isLate,
+  spoken: `${kinds.map(({amount}) => amount?.texts.exact).join(', ')}${isLate ? ', late' : ''}`,
+});
+const due = (count: number, value: number, isLate = false) =>
+  dayWith([bills(iconMarks(count), amountOf(value))], isLate);
+const withLogos = (count: number, value: number, isLate = false) =>
+  dayWith([bills(logosFor(count), amountOf(value))], isLate);
+
+const PAYMENTS = new Map([
+  ['2026-06-16', due(1, 77, true)],
+  ['2026-06-18', due(1, 9.99)],
+  ['2026-06-22', due(2, 55.11)],
+  ['2026-06-25', due(3, 1240)],
+  ['2026-07-01', due(12, 980.4)],
+  ['2026-07-17', due(1, 30)],
 ]);
 
-const RANGE = {
-  label: 'Payment days',
-  from: FROM,
-  to: TO,
-  today: TODAY,
-  outside: 'not in the next 30 days',
-};
+const WITH_LOGOS = new Map([
+  ['2026-06-16', withLogos(1, 77, true)],
+  ['2026-06-18', withLogos(1, 9.99)],
+  ['2026-06-19', withLogos(2, 55.11)],
+  ['2026-06-22', withLogos(3, 240)],
+  ['2026-06-24', due(1, 18.5)],
+  ['2026-06-26', withLogos(5, 980.4)],
+  ['2026-06-30', dayWith([bills(logoMarks(['wide', 'transparent']), amountOf(20))])],
+  ['2026-07-03', dayWith([bills(logoMarks(['white', 'small']), amountOf(24))])],
+  ['2026-07-01', withLogos(12, 645.67)],
+]);
+
+const WITH_INCOME = new Map([
+  ['2026-06-22', due(1, 139.45)],
+  ['2026-06-23', dayWith([bills(iconMarks(1), amountOf(120, '', true))])],
+  ['2026-06-24', dayWith([income(iconMarks(1), amountOf(268, '+'))])],
+  [
+    '2026-06-25',
+    dayWith([
+      bills(iconMarks(1), amountOf(139.45)),
+      income(logoMarks(['stripes']), amountOf(780.55, '+')),
+    ]),
+  ],
+  [
+    '2026-06-26',
+    dayWith([bills(iconMarks(4), amountOf(64)), income(iconMarks(1), amountOf(85, '+'))]),
+  ],
+]);
+const LARGE = new Map([
+  ['2026-06-22', due(1, 123_456.78)],
+  ['2026-06-25', due(1, 55.11)],
+]);
+
+const RANGE = {label: 'Payment days', rows: {late: [FROM]}, to: TO, today: TODAY};
 const TWO_WEEKS = {...RANGE, to: '2026-06-28'};
+const LOW_ROWS = {late: [], due: ['2026-06-24']};
 
 function Demo({
   sample,
@@ -86,7 +133,7 @@ function Demo({
 }
 
 const NO_PAYMENTS = new Map<string, PaymentDay>();
-const TODAY_DUE = new Map([[TODAY, due(1, [{text: '€9.99'}])]]);
+const TODAY_DUE = new Map([[TODAY, due(1, 9.99)]]);
 const nothing = () => undefined;
 
 function DaysDemo({chosen}: {chosen: number | null}) {
@@ -193,6 +240,27 @@ export function CalendarParts() {
               payments={PAYMENTS}
               onChoose={nothing}
               lit='2026-06-22'
+            />
+          </div>
+        </Specimen>
+        <Specimen state='Bills and income, on their own days and together, while Bills is open'>
+          <div data-sample='payment-calendar-income'>
+            <PaymentCalendar {...TWO_WEEKS} payments={WITH_INCOME} onChoose={nothing} />
+          </div>
+        </Specimen>
+        <Specimen state='An amount too long for its day shortens all of them'>
+          <div data-sample='payment-calendar-large'>
+            <PaymentCalendar {...TWO_WEEKS} payments={LARGE} onChoose={nothing} />
+          </div>
+        </Specimen>
+        <Specimen state='Nothing due in the first and the last week, then a payment that came since'>
+          <div data-sample='payment-calendar-low'>
+            <PaymentCalendar
+              {...RANGE}
+              to='2026-07-05'
+              rows={LOW_ROWS}
+              payments={TODAY_DUE}
+              onChoose={nothing}
             />
           </div>
         </Specimen>
