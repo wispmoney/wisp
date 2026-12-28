@@ -102,7 +102,7 @@ export function useKnownCurrency() {
   return isSettled(settings) ? settings.data : 'loading';
 }
 
-export function figuresCurrencyAccepted(
+function figuresCurrencyAccepted(
   settings: ReportingCurrency | undefined,
   currency: string | null | undefined,
 ) {
