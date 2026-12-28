@@ -646,6 +646,41 @@ test('hides an account from its panel with the total dropping, lists it under Hi
   expect(updates[updates.length - 1]).toEqual({isHidden: false});
 });
 
+test('the switch that hides an account keeps what is below it in place while offline and while saving', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const {bankAccounts} = await bankData({bankName: BANK, accounts: [checking, savings]});
+  await page.goto(`/accounts?accountId=${bankAccounts[1].id}`);
+  const accounts = accountsPage(page);
+  const {panel} = accounts;
+  await expect(panel.getByText('No transactions yet', {exact: true})).toBeVisible();
+  await wheelIntoView(page, accounts.hideSwitch);
+  await animationsSettled(panel);
+  const below = panel.getByRole('button', {name: `Remove ${BANK}`});
+  const {y} = await boxOf(below);
+  await context.setOffline(true);
+  await expect(accounts.hideSwitch).toHaveAccessibleDescription(/Connect to save/);
+  expect((await boxOf(below)).y).toBe(y);
+  await context.setOffline(false);
+  await expect(accounts.hideSwitch).toBeEnabled();
+  const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
+    method: 'PATCH',
+    times: 1,
+  });
+  try {
+    await accounts.hideSwitch.click();
+    await expect(accounts.hideSwitch).toHaveAccessibleDescription('Saving…');
+    expect((await boxOf(below)).y).toBe(y);
+  } finally {
+    release();
+  }
+  await expect(accounts.hideSwitch).toBeChecked();
+  expect((await boxOf(below)).y).toBe(y);
+});
+
 test('a hidden account opens under Hidden accounts, and closing it focuses its row, or the list it is in once that is folded', async ({
   page,
   bankData,

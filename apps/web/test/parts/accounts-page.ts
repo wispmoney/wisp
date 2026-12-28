@@ -54,7 +54,7 @@ export function accountsPage(page: Page) {
         .getByRole('term')
         .getByText(label, {exact: true})
         .locator('xpath=following-sibling::dd'),
-    hideSwitch: panel.getByRole('switch', {name: 'Hide from lists and totals'}),
+    hideSwitch: panel.getByRole('switch', {name: 'Hide from lists'}),
     closePanel: panel.getByRole('button', {name: 'Close', exact: true}).first(),
     removeBank: (bankName: string) => panel.getByRole('button', {name: `Remove ${bankName}`}),
     removal,

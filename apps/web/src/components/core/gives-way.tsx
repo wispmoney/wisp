@@ -26,6 +26,18 @@ export const FailureWidth = ({text}: {text: string}) => (
   </span>
 );
 
+export const FailureRoom = ({room, className}: {room: readonly string[]; className?: string}) =>
+  room.map((words) => (
+    <span
+      key={words}
+      aria-hidden
+      data-words={words}
+      className={cn('invisible after:content-[attr(data-words)]', className)}
+    >
+      {ICON}
+    </span>
+  ));
+
 type GivesWayProps = {
   failure: FailureInPlace | GrowingInForm;
   id?: string;
@@ -54,16 +66,7 @@ export function GivesWay({
       >
         {children}
       </span>
-      {room?.map((words) => (
-        <span
-          key={words}
-          aria-hidden
-          data-words={words}
-          className='invisible after:content-[attr(data-words)]'
-        >
-          {ICON}
-        </span>
-      ))}
+      {room && <FailureRoom room={room} />}
       <span id={id} role={announced ? 'alert' : undefined} className='text-negative'>
         {text !== undefined && <FailureWords text={text} />}
       </span>

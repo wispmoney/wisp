@@ -85,6 +85,13 @@ export function BankStep({
         onQueryChange={setQuery}
         onValueChange={(bank) => void pick(bank)}
       />
+      <FailingLine
+        failure={{...failure.inPlace, text: hasTypedFailed ? failure.inPlace.text : undefined}}
+      >
+        <span className='text-detail text-balance text-ink-quiet'>
+          Files you import into this account later need to come from this bank.
+        </span>
+      </FailingLine>
       {typed && !isListed && (
         <Button
           variant='text'
@@ -98,13 +105,6 @@ export function BankStep({
           {hasTypedFailed ? 'Try again' : `Use "${typed}"`}
         </Button>
       )}
-      <FailingLine
-        failure={{...failure.inPlace, text: hasTypedFailed ? failure.inPlace.text : undefined}}
-      >
-        <span className='text-detail text-balance text-ink-quiet'>
-          Files you import into this account later need to come from this bank.
-        </span>
-      </FailingLine>
     </form>
   );
 }

@@ -127,9 +127,11 @@ export function AccountImports({
     <PropertyGroup
       title='Imports'
       action={
-        <Button variant={isStale ? 'soft' : 'text'} onClick={onImport}>
-          {isStale || shown.length > 0 ? 'Import a newer file' : 'Import a file'}
-        </Button>
+        <span className={isStale ? 'flex pb-2' : 'contents'}>
+          <Button variant={isStale ? 'soft' : 'text'} onClick={onImport}>
+            {isStale || shown.length > 0 ? 'Import a newer file' : 'Import a file'}
+          </Button>
+        </span>
       }
     >
       {list()}

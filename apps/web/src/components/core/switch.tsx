@@ -4,19 +4,18 @@ import {type ReactNode, useId, useState} from 'react';
 import {cn} from '@/utils/cn';
 import {withoutText} from '@/utils/save-failure';
 
-import {type FailureInPlace, GivesWay} from './gives-way';
+import {type FailureInPlace, FailureRoom, FailureWords} from './gives-way';
 import {HoldRoom} from './hold-room';
 import {LineBone} from './line-bone';
 
 type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   label: ReactNode;
-  detail?: string;
-  waitsFor?: string;
   mark?: ReactNode;
   action?: ReactNode;
   failure?: FailureInPlace;
   lineRoom?: string;
-} & (
+} & ({detail: string; waitsFor?: string} | {detail?: undefined; waitsFor: string}) &
+  (
     | {
         loading: true;
         checked?: undefined;
@@ -35,8 +34,17 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
       }
   );
 
-const ROW = 'flex w-full items-center gap-2.5 text-left font-text text-ink';
-const TRACK = 'h-switch-height w-switch-width shrink-0 rounded-full';
+const ROW =
+  'grid w-full grid-rows-[1fr_auto_auto] gap-x-2.5 text-left font-text text-ink [&_svg]:icon-stroke';
+const COLUMNS = {
+  marked: 'grid-cols-[auto_minmax(0,1fr)_auto]',
+  plain: 'grid-cols-[minmax(0,1fr)_auto]',
+};
+const WORDS = '-col-start-3 min-w-0 wrap-anywhere text-balance';
+const LABEL = cn(WORDS, 'row-start-2 text-row');
+const FAILURE = cn(WORDS, 'row-start-1 row-end-3 self-end text-row');
+const BESIDE = 'row-start-2 row-end-4 self-center';
+const TRACK = cn('-col-start-2 h-switch-height w-switch-width rounded-full', BESIDE);
 
 const DIMMED_WHILE_OFF = 'group-disabled/switch:opacity-50 group-aria-disabled/switch:opacity-50';
 
@@ -90,42 +98,35 @@ export function Switch({
       {loadingLine ?? (saving ? SAVING : (whyOff ?? detail))}
     </HoldRoom>
   );
-  const name = (
-    <span id={labelId} className={DIMMED_WHILE_OFF}>
-      {label}
-    </span>
-  );
-  const hasLine = Boolean(waitsFor ?? detail ?? whyOff) || saving;
-  const described = [hasLine && detailId, failure?.text && failureId].filter(Boolean).join(' ');
+  const described = failure?.text ? `${detailId} ${failureId}` : detailId;
   const words = (
     <>
-      {mark && <span className={DIMMED_WHILE_OFF}>{mark}</span>}
-      <span className='min-w-0 flex-1'>
-        <span className='block text-row text-balance wrap-anywhere'>
-          {failure ? (
-            <GivesWay failure={failure} id={failureId} announced={false} className='items-end'>
-              {name}
-            </GivesWay>
-          ) : (
-            name
-          )}
-        </span>
-        {hasLine && (
-          <span
-            id={detailId}
-            className='mt-0.75 block text-detail text-balance wrap-anywhere text-ink-quiet'
-          >
-            {line}
+      {mark && <span className={cn('col-start-1', BESIDE, DIMMED_WHILE_OFF)}>{mark}</span>}
+      <span
+        id={labelId}
+        data-gives-way
+        className={cn(LABEL, DIMMED_WHILE_OFF, failure?.text !== undefined && 'opacity-0')}
+      >
+        {label}
+      </span>
+      {failure && (
+        <>
+          <FailureRoom room={failure.room} className={FAILURE} />
+          <span id={failureId} className={cn(FAILURE, 'text-negative')}>
+            {failure.text !== undefined && <FailureWords text={failure.text} />}
           </span>
-        )}
+        </>
+      )}
+      <span id={detailId} className={cn(WORDS, 'row-start-3 mt-0.75 text-detail text-ink-quiet')}>
+        {line}
       </span>
     </>
   );
-  const padding = action ? 'pt-3.5' : 'py-3.5';
+  const room = cn(ROW, mark ? COLUMNS.marked : COLUMNS.plain, action ? 'pt-3.5' : 'py-3.5');
   const row = () => {
     if (loading)
       return (
-        <div aria-busy className={cn(ROW, padding)} {...data}>
+        <div aria-busy className={room} {...data}>
           {words}
           <span data-switch-bone className={cn(TRACK, 'bg-bone motion-safe:animate-breathe')} />
         </div>
@@ -141,9 +142,9 @@ export function Switch({
         nativeButton
         render={<button type='button' />}
         aria-labelledby={labelId}
-        aria-describedby={described || undefined}
+        aria-describedby={described}
         {...data}
-        className={cn('group/switch row-surface outline-none', ROW, padding)}
+        className={cn('group/switch row-surface outline-none', room)}
       >
         {words}
         <span
