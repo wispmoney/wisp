@@ -47,7 +47,7 @@ test('where a choice saves at once, the arrows only move between days and Enter 
   await expect(chosen).toHaveAccessibleName('13th');
 });
 
-test('while saving, another day can be neither pressed nor reached with the arrows', async ({
+test('while saving, another day can be neither pressed nor reached with the arrows, and only the chosen day keeps its full colour', async ({
   page,
 }) => {
   await openCatalogue(page, {sections: ['day-grids']});
@@ -56,7 +56,10 @@ test('while saving, another day can be neither pressed nor reached with the arro
   await chosen.focus();
   await page.keyboard.press('ArrowRight');
   await expect(chosen).toBeFocused();
-  await expect(grid.getByRole('radio', {name: '10th'})).toHaveAttribute('aria-disabled', 'true');
+  const other = grid.getByRole('radio', {name: '10th'});
+  await expect(other).toHaveAttribute('aria-disabled', 'true');
+  await expect(other).toHaveCSS('opacity', '0.5');
+  await expect(chosen).toHaveCSS('opacity', '1');
 });
 
 for (const theme of ['light', 'dark'] as const)

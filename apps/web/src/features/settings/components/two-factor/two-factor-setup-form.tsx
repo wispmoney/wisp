@@ -211,9 +211,9 @@ function AuthenticatorStep({
             id: 'app',
             title: 'Add Wisp to your authenticator app',
             body: wide ? (
-              <div className='flex items-center gap-5 pt-1'>
+              <div className='flex flex-wrap items-center gap-x-5 gap-y-3 pt-1'>
                 {qrCode}
-                <div className='grid min-w-0 gap-3'>
+                <div className='grid min-w-0 flex-[1_1_10rem] gap-3'>
                   <p className='text-copy text-ink-soft'>Scan the QR code with the app.</p>
                   {key}
                 </div>
