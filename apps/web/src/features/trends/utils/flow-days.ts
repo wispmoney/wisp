@@ -13,7 +13,7 @@ export type Flow = 'income' | 'left-over';
 
 type InAndOut = {income: number; spending: number};
 
-export type FlowDays = ReadingDays & {comparedWhole: number | undefined};
+type FlowDays = ReadingDays & {comparedWhole: number | undefined};
 
 type Amounts = {
   flow: Flow;
@@ -29,9 +29,11 @@ const FLOWS: Record<Flow, BankTransactionCashFlowFilterValue[]> = {
 };
 
 function amountsByDay({daily, incomeDays}: ScopedSpendingPace, flow: Flow) {
-  const amounts = daily.map(({spending}) => (flow === 'income' ? 0 : 0 - toCents(spending)));
-  for (const {day, income} of incomeDays) amounts[day - 1] += toCents(income);
-  return amounts;
+  const incomeOn = new Map(incomeDays.map(({day, income}) => [day, toCents(income)]));
+  return daily.map(
+    ({spending}, index) =>
+      (incomeOn.get(index + 1) ?? 0) - (flow === 'income' ? 0 : toCents(spending)),
+  );
 }
 
 const amountOf = (flow: Flow, {income, spending}: InAndOut) =>
@@ -65,25 +67,25 @@ export function flowDays(
       return usual && index === pace.daily.length - 1 ? amountOf(flow, usual) : null;
     if (!earlier || !before || before.length === 0) return null;
     const last = before.length - 1;
-    if (isWhole && index === pace.daily.length - 1) return before[last];
+    if (isWhole && index === pace.daily.length - 1) return before[last] ?? null;
     const sameDay =
       pace.interval === 'year'
         ? differenceInCalendarDays(subYears(parseISO(date), 1), parseISO(earlier.start))
         : index;
-    return before[Math.min(sameDay, last)];
+    return before[Math.min(sameDay, last)] ?? null;
   };
   const read = days.map(({date, known}, index) => ({
     date,
     known,
-    through: known ? through[index] : null,
-    only: known ? amounts[index] : null,
+    through: known ? (through[index] ?? null) : null,
+    only: known ? (amounts[index] ?? null) : null,
     hasNothing: known && isEmpty(index + 1),
     compared: known && comparison === 'compared' ? comparedOn(index, date) : null,
   }));
   const other = against === 'usual' ? usual : earlier && inAndOutOf(earlier);
   return {
     days: read,
-    counted: counted && read[counted.day - 1],
+    counted: counted && (read[counted.day - 1] ?? null),
     comparison,
     comparedWhole: other ? wholeOf(flow, other) : undefined,
   };

@@ -18,7 +18,7 @@ const TABS = [
   {value: 'balance', label: 'Balance'},
 ] satisfies {value: TrendsView; label: string}[];
 
-export const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
+const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
 
 type TrendsHeaderProps = {
   hasFigures: boolean;
