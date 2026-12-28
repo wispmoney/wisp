@@ -9,6 +9,7 @@ import {pressUntil} from '../../utils/transaction-category';
 import {REFUSED} from '../../utils/transaction-correction';
 
 const EVERY = /\/bank-transactions\?.*pageSize(\]|%5D)=100/;
+const REVIEW_COUNTS = '**/bank-transactions/review-counts';
 const SAVE = '**/bank-transactions/bulk-category';
 const NOT_SAVED = "Couldn't save the transaction category. Try again.";
 const NOT_CONFIRMED = "Couldn't confirm whether the change was saved. Try again.";
@@ -333,13 +334,37 @@ test('offline, no category can be pressed and the reason stands in words, while 
   await expect(walk.root).toHaveCount(0);
 });
 
-test('Categorize opens from the uncategorized payments also when their count can’t be loaded', async ({
+test('Categorize works on every uncategorized payment also when their count can’t be loaded and a search finds nothing', async ({
   page,
 }) => {
-  await rateLimited(page, /\/bank-transactions\/review-counts$/);
+  await rateLimited(page, REVIEW_COUNTS);
   await page.goto('/transactions?uncategorized=true');
   const {rows, categorize} = transactionList(page);
   await expect(rows).toHaveCount(3);
+  await expect(categorize).toBeVisible();
+  await page.goto('/transactions?uncategorized=true&search=Example+Unknown');
+  await expect(page.getByText('No matches').first()).toBeVisible();
   await categorize.click();
   await expect(categorizeWalk(page).merchant('Example Market')).toBeVisible();
+});
+
+test('Categorize goes once nothing is left, comes back when the count can’t be read again, and then says all is done', async ({
+  page,
+  context,
+}) => {
+  const walk = await openWalk(page);
+  const {categorize} = transactionList(page);
+  const allDone = walk.root.getByRole('heading', {name: 'All done'});
+  await walk.onTop(/^Groceries/).click();
+  await expect(walk.merchant('City Transit')).toBeVisible();
+  await pressUntil(walk.onTop(/^Groceries/), allDone);
+  await walk.finish.click();
+  await expect(walk.root).toHaveCount(0);
+  await expect(categorize).toBeHidden();
+
+  await rateLimited(page, REVIEW_COUNTS);
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await categorize.click();
+  await expect(allDone).toBeVisible();
 });

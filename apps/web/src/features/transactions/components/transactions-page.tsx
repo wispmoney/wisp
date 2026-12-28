@@ -353,16 +353,16 @@ function Ledger({searchParams: asked}: PageProps) {
   const categorizeButton = useRef<HTMLButtonElement>(null);
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const counted = filters.waiting ? reviewCounts?.waiting : reviewCounts?.uncategorized;
-  const toCategorize = counted ?? (countsFailure ? rows.length : 0);
+  const hasNoneLeft = counted === 0 && !countsRead.isError;
   useLayoutEffect(() => {
-    if (toCategorize === 0 && categorizeButton.current?.matches(':focus'))
+    if (hasNoneLeft && categorizeButton.current?.matches(':focus'))
       heading.current!.focus({preventScroll: true});
-  }, [toCategorize]);
+  }, [hasNoneLeft]);
   const categorize = (filters.uncategorized || filters.waiting) && (
     <Button
       ref={categorizeButton}
       variant='text'
-      className={cn('justify-self-start', toCategorize === 0 && 'invisible')}
+      className={cn('justify-self-start', hasNoneLeft && 'invisible')}
       icon={<Layers />}
       onClick={() =>
         void navigate({
@@ -758,7 +758,7 @@ function Ledger({searchParams: asked}: PageProps) {
         open={Boolean(searchParams.oneByOne)}
         list={categorizeList}
         opener={() =>
-          (toCategorize > 0 && categorizeButton.current ? categorizeButton : heading).current
+          (!hasNoneLeft && categorizeButton.current ? categorizeButton : heading).current
         }
         onClose={() =>
           router.history.location.state.oneByOneOpened

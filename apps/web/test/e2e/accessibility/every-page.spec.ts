@@ -26,7 +26,7 @@ import {expectPointers} from '../../utils/mouse-pointer';
 import {signInAsOperator} from '../../utils/operator';
 import {routerPaths} from '../../utils/router-paths';
 
-type Visit = {url: string; ready: Locator[]};
+type Visit = {url: string; landsOn?: string; ready: Locator[]};
 
 type PageScan = {
   route: string;
@@ -113,7 +113,8 @@ const PAGES: PageScan[] = [
       const {bankAccountId} = await signUpWithHistory(page);
       const accounts = accountsPage(page);
       return {
-        url: `/accounts?accountId=${bankAccountId}`,
+        url: `/accounts/${bankAccountId}`,
+        landsOn: '/accounts',
         ready: [accounts.balanceRange(accounts.panel)],
       };
     },
@@ -243,13 +244,13 @@ for (const {route, width = 1280, visit} of PAGES) {
     test('has no serious or critical accessibility findings, and a hand on every working control', async ({
       page,
     }) => {
-      const {url, ready} = await visit(page);
+      const {url, landsOn = url, ready} = await visit(page);
       await page.goto(url);
 
       await expect(page).toHaveURL(
         (address) =>
           withoutTrailingSlash(address.pathname) ===
-          withoutTrailingSlash(new URL(url, address).pathname),
+          withoutTrailingSlash(new URL(landsOn, address).pathname),
       );
       await expect(page.getByRole('heading', {level: 1})).toBeVisible();
       for (const content of ready) await expect(content).toBeVisible();
