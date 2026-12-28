@@ -7,7 +7,7 @@ import {Button} from '@/components/ui/button';
 import {useHeightAboveKeyboard} from '@/hooks/use-height-above-keyboard';
 import {NativeScrollContext} from '@/hooks/use-native-scroll';
 import {cn} from '@/utils/cn';
-import {guardsOpened} from '@/utils/double-press';
+import {guardsOpened, keepOpenForSecondPress} from '@/utils/double-press';
 
 const Drawer = (props: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
   <DrawerPrimitive.Root {...props} />
@@ -70,6 +70,7 @@ const DrawerContent = React.forwardRef<
       <DrawerOverlay />
       <DrawerPrimitive.Content
         ref={setContent}
+        onPointerDownOutside={keepOpenForSecondPress}
         onInteractOutside={keepOpenForNotices}
         onEscapeKeyDown={keepOpenForNotices}
         className={cn(

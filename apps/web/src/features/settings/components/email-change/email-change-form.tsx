@@ -1,6 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {type Account, tooManyRequestsMessage} from '@wisp/contracts';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
 
 import {Button} from '@/components/core/button';
@@ -47,9 +47,12 @@ export function EmailChangeForm({
     mode: 'onSubmit',
     defaultValues: {...EMPTY, newEmail: waitingEmail},
   });
+  const filledIn = useRef(waitingEmail);
   useEffect(() => {
-    if (isFilledIn && form.getValues('newEmail') === '') form.setValue('newEmail', waitingEmail);
-  }, [form, isFilledIn, waitingEmail]);
+    if (asksForAnother || form.getValues('newEmail') !== filledIn.current) return;
+    form.setValue('newEmail', waitingEmail);
+    filledIn.current = waitingEmail;
+  }, [form, asksForAnother, waitingEmail]);
   const {asksForCode, showFailure} = useReauth(form, {passwordField: 'currentPassword'});
   const failure = useFormFailure(EMAIL_CHANGE_FAILED, useWatch({control: form.control}));
 

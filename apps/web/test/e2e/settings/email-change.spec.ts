@@ -11,7 +11,7 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
-import {runClock} from '../../utils/clock';
+import {requestsAnswered, runClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
@@ -296,6 +296,35 @@ test.describe('Account Settings: Email change', () => {
     await page.unroute('**/auth/change-email');
     await form.getByRole('button', {name: 'Try again'}).click();
     await expect(newEmail).toHaveValue(address);
+  });
+
+  test('New email follows the newest waiting address until someone types', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {newEmail} = profileSettings(page);
+    const waitFor = (email: string) =>
+      mockApi<PendingEmailChange>(page, '**/auth/change-email', {
+        pending: {email, expiresAt: new Date(Date.now() + 3_600_000).toISOString()},
+      });
+    const readAgain = async () => {
+      const read = page.waitForResponse('**/auth/change-email');
+      await refocus(page);
+      await read;
+      await requestsAnswered(page);
+    };
+    await waitFor('first@example.com');
+    await page.goto('/settings/profile?form=change-email');
+    await expect(newEmail).toHaveValue('first@example.com');
+
+    await waitFor('second@example.com');
+    await readAgain();
+    await expect(newEmail).toHaveValue('second@example.com');
+
+    await newEmail.fill('typed@example.com');
+    await waitFor('third@example.com');
+    await readAgain();
+    await expect(newEmail).toHaveValue('typed@example.com');
   });
 
   for (const {how, goBack} of [

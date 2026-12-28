@@ -13,7 +13,8 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts, timedTaps} from '../../utils/layout';
+import {pauseInstalledClock} from '../../utils/clock';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {openHistory, openLayer} from '../../utils/transaction-filters';
 
@@ -421,10 +422,10 @@ test.describe('on a phone', () => {
       const {x, y, width, height} = await boxOf(control);
       return {x: x + width / 2, y: y + height / 2};
     };
-    const tap = await timedTaps(page);
     const spot = await middleOf(filters.facet('Category'));
 
-    await tap(spot, 0);
+    await pauseInstalledClock(page);
+    await page.touchscreen.tap(spot.x, spot.y);
     await expect(filters.option('Eating out')).toBeVisible();
     const underFinger = await page.evaluate(
       ({x, y}) => document.elementFromPoint(x, y)?.closest('[role="option"]')?.textContent,
@@ -432,8 +433,11 @@ test.describe('on a phone', () => {
     );
     expect(underFinger).toBeTruthy();
     expect(underFinger).not.toContain('Eating out');
-    await tap(spot, 150);
-    await tap(await middleOf(filters.option('Eating out')), 250);
+    await page.clock.runFor(150);
+    await page.touchscreen.tap(spot.x, spot.y);
+    const other = await middleOf(filters.option('Eating out'));
+    await page.touchscreen.tap(other.x, other.y);
+    await page.clock.resume();
 
     await expect(filters.root.getByRole('option', {selected: true})).toHaveText(/^Eating out/);
   });

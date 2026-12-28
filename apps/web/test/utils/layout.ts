@@ -259,24 +259,6 @@ export async function fingerOn(page: Page) {
   };
 }
 
-export async function timedTaps(page: Page) {
-  const touch = await page.context().newCDPSession(page);
-  const start = Date.now();
-  return async ({x, y}: FingerAt, afterMs: number) => {
-    const timestamp = (start + afterMs) / 1000;
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{x, y}],
-      timestamp,
-    });
-    await touch.send('Input.dispatchTouchEvent', {
-      type: 'touchEnd',
-      touchPoints: [],
-      timestamp: timestamp + 0.02,
-    });
-  };
-}
-
 export async function expectWholeRowTarget(row: Locator) {
   const fit = await row.evaluate((element: HTMLElement) => {
     const list = element.parentElement!;

@@ -1,7 +1,7 @@
 import type {ForwardedRef} from 'react';
 
 const SAME_SPOT = 20;
-const DOUBLE_PRESS_MS = {mouse: 500, touch: 300};
+const DOUBLE_PRESS_MS = 500;
 
 const everOpened = new WeakSet<Element>();
 let hasOpenedSincePress = false;
@@ -31,7 +31,7 @@ export function guardsOpenedStep() {
 function followsAtSameSpot({timeStamp, clientX, clientY}: PointerEvent) {
   if (!lastClick || !hasOpenedSincePress) return false;
   return (
-    timeStamp - lastClick.at < DOUBLE_PRESS_MS[isByMouse ? 'mouse' : 'touch'] &&
+    timeStamp - lastClick.at < DOUBLE_PRESS_MS &&
     Math.hypot(clientX - lastClick.x, clientY - lastClick.y) < SAME_SPOT
   );
 }
@@ -40,6 +40,10 @@ function startPress(press: PointerEvent) {
   isByMouse = press.pointerType === 'mouse';
   isSuspect = followsAtSameSpot(press);
   ignoresPress = undefined;
+}
+
+export function keepOpenForSecondPress(outsidePress: Event) {
+  if (isSuspect) outsidePress.preventDefault();
 }
 
 function swallowSecond(event: MouseEvent) {

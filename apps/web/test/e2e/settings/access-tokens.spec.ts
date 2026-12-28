@@ -15,6 +15,7 @@ import {
   rateLimited,
 } from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
+import {pauseInstalledClock} from '../../utils/clock';
 import {createHookHarness} from '../../utils/hook-harness';
 import {
   animationsSettled,
@@ -22,7 +23,6 @@ import {
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
-  timedTaps,
 } from '../../utils/layout';
 import {expectAskedAgain, tokenRequests} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -440,31 +440,50 @@ for (const {device, width, minTouchHeight, drawer} of [
   });
 }
 
-test.describe('by touch', () => {
-  test.use({hasTouch: true});
+for (const {press, hasTouch, viewport, pressAt} of [
+  {
+    press: 'tap',
+    hasTouch: true,
+    viewport: {width: 390, height: 844},
+    pressAt: (page: Page, x: number, y: number) => page.touchscreen.tap(x, y),
+  },
+  {
+    press: 'click',
+    hasTouch: false,
+    viewport: {width: 1280, height: 800},
+    pressAt: (page: Page, x: number, y: number, clickCount: number) =>
+      page.mouse.click(x, y, {clickCount}),
+  },
+])
+  test.describe(`by ${press}`, () => {
+    test.use({hasTouch, viewport});
 
-  test('a double tap on Revoke opens its question and leaves it open', async ({
-    page,
-    freshAccount,
-  }) => {
-    await page.setViewportSize({width: 390, height: 844});
-    await createToken(page, tokenMetadata.name, freshAccount.password);
-    await page.goto('/settings/integrations');
-    const revoke = tokenRows(page).getByRole('button', {name: `Revoke ${tokenMetadata.name}`});
-    await revoke.click({trial: true});
-    const {x, y, width, height} = await boxOf(revoke);
-    const spot = {x: x + width / 2, y: y + height / 2};
-    const confirmation = revokeDialog(page);
-    const tap = await timedTaps(page);
-    await tap(spot, 0);
-    await animationsSettled(confirmation);
-    await tap(spot, 150);
-    await animationsSettled(confirmation);
-    await expect(confirmation).toBeVisible();
-    await tap(spot, 1000);
-    await expect(confirmation).toBeHidden();
+    test(`a double ${press} on Revoke opens its question and leaves it open, and a later ${press} beside it closes it`, async ({
+      page,
+      freshAccount,
+    }) => {
+      await createToken(page, tokenMetadata.name, freshAccount.password);
+      await page.clock.install();
+      await page.goto('/settings/integrations');
+      const revoke = tokenRows(page).getByRole('button', {name: `Revoke ${tokenMetadata.name}`});
+      await revoke.click({trial: true});
+      const {x, y, width, height} = await boxOf(revoke);
+      const pressIt = (clickCount: number) =>
+        pressAt(page, x + width / 2, y + height / 2, clickCount);
+      const confirmation = revokeDialog(page);
+      await pauseInstalledClock(page);
+      await pressIt(1);
+      await page.clock.runFor(150);
+      await animationsSettled(confirmation);
+      await pressIt(2);
+      await animationsSettled(confirmation);
+      await expect(confirmation).toBeVisible();
+      await page.clock.runFor(1_000);
+      await pressIt(1);
+      await page.clock.resume();
+      await expect(confirmation).toBeHidden();
+    });
   });
-});
 
 test('validates names, keeps creation open while pending, and offers manual copy when the clipboard is unavailable', async ({
   page,
