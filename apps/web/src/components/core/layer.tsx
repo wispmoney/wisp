@@ -25,6 +25,7 @@ import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
+import {ScrollEdge} from './scroll-edge';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
 import {useStepFocus} from './use-step-focus';
 import {useWide} from './use-wide';
@@ -100,18 +101,27 @@ function Body({
     return () => content.remove();
   }, [content, onAttached]);
   return (
-    <ScrollArea
-      data-popup-body
-      label={title}
-      className={cn(
-        'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
-        tall && presentation !== 'panel' && 'layer-view',
-        BLEED[presentation].area,
+    <>
+      {presentation === 'sheet' && (
+        <div className={cn('relative whole:hidden', BLEED.sheet.area)}>
+          <ScrollEdge
+            scrollerOf={() => host.current?.closest<HTMLElement>('[role=group]') ?? null}
+          />
+        </div>
       )}
-      viewportClassName='lid-room scroll-py-focus-room whole:overscroll-auto'
-    >
-      <div ref={host} className={cn('overflow-x-clip pb-2', BLEED[presentation].content)} />
-    </ScrollArea>
+      <ScrollArea
+        data-popup-body
+        label={title}
+        className={cn(
+          'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
+          tall && presentation !== 'panel' && 'layer-view',
+          BLEED[presentation].area,
+        )}
+        viewportClassName='lid-room scroll-py-focus-room whole:overscroll-auto'
+      >
+        <div ref={host} className={cn('overflow-x-clip pb-2', BLEED[presentation].content)} />
+      </ScrollArea>
+    </>
   );
 }
 

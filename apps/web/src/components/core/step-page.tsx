@@ -2,6 +2,7 @@ import {ArrowLeft, LoaderCircle, X} from 'lucide-react';
 import {type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+import {PAGE_SCROLLER} from '@/utils/page-scroller';
 
 import {Button} from './button';
 import {HoldRoom} from './hold-room';
@@ -9,6 +10,7 @@ import {IconButton} from './icon-button';
 import {marksPageFoot, marksWhatFootCovers} from './page-marks';
 import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
+import {ScrollEdge} from './scroll-edge';
 import {StepMovement} from './step-movement';
 import {useMeasured, widthOf} from './use-measured';
 import {useWide} from './use-wide';
@@ -18,7 +20,7 @@ export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode
   return (
     <div className='relative overflow-x-clip bg-paper'>
       <div className='step-frame font-text text-ink'>
-        {top && <header className='step-top'>{top}</header>}
+        {top && <header className='pinned-paper step-top'>{top}</header>}
         {children}
       </div>
     </div>
@@ -48,62 +50,66 @@ export function StepFrame({
   quiet,
   children,
 }: StepFrameProps) {
+  const main = useRef<HTMLElement>(null);
   const wide = useWide();
   return (
-    <ScrollArea
-      label={label}
-      isPage
-      className='h-dvh bg-paper'
-      viewportClassName='scroll-pt-step-top scroll-pb-step-foot overscroll-auto'
-    >
-      <main>
-        <StepSheet
-          top={
-            <>
-              {skip ? (
-                <Wordmark />
-              ) : (
-                <Button
-                  variant='text'
-                  tone='ink'
-                  icon={<ArrowLeft aria-hidden />}
-                  locked={locked}
-                  onClick={leave.onLeave}
-                >
-                  {leave.label}
-                </Button>
-              )}
-              <span className='flex items-center gap-4'>
-                {wide && quiet}
-                {skip && (
-                  <Button variant='text' busy={skip.busy} onClick={skip.onSkip}>
-                    {skip.label}
+    <div className='relative'>
+      <ScrollArea
+        label={label}
+        isPage
+        className='h-dvh bg-paper'
+        viewportClassName='scroll-pt-step-top scroll-pb-step-foot overscroll-auto'
+      >
+        <main ref={main}>
+          <StepSheet
+            top={
+              <>
+                {skip ? (
+                  <Wordmark />
+                ) : (
+                  <Button
+                    variant='text'
+                    tone='ink'
+                    icon={<ArrowLeft aria-hidden />}
+                    locked={locked}
+                    onClick={leave.onLeave}
+                  >
+                    {leave.label}
                   </Button>
                 )}
-                {!skip && onClose && (
-                  <IconButton
-                    variant='soft'
-                    label='Close'
-                    icon={<X />}
-                    locked={locked}
-                    onClick={onClose}
-                  />
-                )}
-              </span>
-            </>
-          }
-        >
-          <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
-            {children}
-          </StepMovement>
-          {!wide && quiet && (
-            <footer ref={marksPageFoot} className='step-quiet'>
-              {quiet}
-            </footer>
-          )}
-        </StepSheet>
-      </main>
-    </ScrollArea>
+                <span className='flex items-center gap-4'>
+                  {wide && quiet}
+                  {skip && (
+                    <Button variant='text' busy={skip.busy} onClick={skip.onSkip}>
+                      {skip.label}
+                    </Button>
+                  )}
+                  {!skip && onClose && (
+                    <IconButton
+                      variant='soft'
+                      label='Close'
+                      icon={<X />}
+                      locked={locked}
+                      onClick={onClose}
+                    />
+                  )}
+                </span>
+              </>
+            }
+          >
+            <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
+              {children}
+            </StepMovement>
+            {!wide && quiet && (
+              <footer ref={marksPageFoot} className='step-quiet'>
+                {quiet}
+              </footer>
+            )}
+          </StepSheet>
+        </main>
+      </ScrollArea>
+      <ScrollEdge scrollerOf={() => main.current?.closest<HTMLElement>(PAGE_SCROLLER) ?? null} />
+    </div>
   );
 }
 
