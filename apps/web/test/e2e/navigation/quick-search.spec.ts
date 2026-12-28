@@ -519,6 +519,67 @@ test.describe('while an answer is on its way', () => {
     await expect(page).toHaveURL(/transactionId=/);
   });
 
+  test('after no match, grey rows and then the merchant found show while the transactions are still on their way', async ({
+    page,
+  }) => {
+    const {field, layer, merchants, transactions} = await openWithSlash(page);
+    await field.fill('zzqq');
+    await expect(layer).toContainText('No matches for "zzqq"');
+    const [list, shops] = await Promise.all(
+      [LIST, MERCHANTS].map((url) => holdRequests(page, url, {when: searches('bookshop')})),
+    );
+    try {
+      await field.fill('bookshop');
+      await expect(transactions).toBeVisible();
+      await expect(layer).not.toContainText('No matches');
+      shops();
+      await expect(merchants.getByRole('link')).toHaveText(/Example Bookshop/);
+      await expect(transactions.getByRole('link')).toHaveCount(0);
+    } finally {
+      list();
+      shops();
+    }
+    await expect(transactions.getByRole('link')).toHaveCount(5);
+  });
+
+  test('Enter opens the page shown once no transaction matches, while merchants are still on their way', async ({
+    page,
+  }) => {
+    const {field, pages} = await openWithSlash(page);
+    await stopTimers(page);
+    const shops = await holdRequests(page, MERCHANTS, {when: searches('upcoming')});
+    const list = page.waitForResponse(
+      (answer) => LIST.test(answer.url()) && searches('upcoming')(answer.request()),
+    );
+    try {
+      await field.fill('upcoming');
+      await page.clock.runFor(300);
+      await (await list).finished();
+      await page.clock.runFor(250);
+      await expect(pages.getByRole('link')).toHaveText(/Upcoming/);
+      await field.press('Enter');
+      await expect(page).toHaveURL(/\/upcoming$/);
+    } finally {
+      shops();
+    }
+  });
+
+  test('closing stops the requests that are still running', async ({page}) => {
+    const {field} = await openWithSlash(page);
+    const holds = await Promise.all(
+      [LIST, MERCHANTS].map((url) => holdRequests(page, url, {when: searches('bookshop')})),
+    );
+    const running = () => holds.flatMap(({held}) => held).filter((request) => !request.failure());
+    try {
+      await field.fill('bookshop');
+      await expect.poll(() => running().length).toBe(2);
+      await field.press('Escape');
+      await expect.poll(() => running().length).toBe(0);
+    } finally {
+      for (const release of holds) release();
+    }
+  });
+
   test('closing right after typing asks for nothing more', async ({page}) => {
     const asked = recordQueries(page, /\/(bank-transactions|merchants)$/, (query) =>
       [...query.values()].includes('bookshop'),

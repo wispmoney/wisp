@@ -7,9 +7,10 @@ import {api} from '@/utils/api';
 const matchingMerchantsQueryOptions = (search: string, limit: number) =>
   queryOptions({
     queryKey: merchantQueryKeys.matching(search, limit),
-    queryFn: () =>
+    queryFn: ({signal}) =>
       api.get<MerchantGroupsResponse>(
         `/merchants?${new URLSearchParams({search, limit: String(limit)})}`,
+        {signal},
       ),
   });
 

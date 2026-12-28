@@ -263,6 +263,8 @@ function assertSameSession(epoch: number) {
   if (epoch !== sessionEpoch) throw new SessionChangedError('Session changed');
 }
 
+const READ_TIMEOUT_MS = 15_000;
+
 const isCancelled = (signal?: AbortSignal | null) =>
   !!signal?.aborted &&
   !(signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError');
@@ -308,7 +310,7 @@ async function request<T = unknown>(
     headers,
     credentials: 'include',
     ...init,
-    signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(15000) : undefined),
+    signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined),
   }).catch(async (error: unknown) => {
     if (isCancelled(init?.signal)) throw error;
     const wispAnswers = !init?.neededByWholeApp && (await wispStillAnswers());
@@ -409,7 +411,8 @@ function head(resource: string, init: RequestOptions = {}): Promise<Response> {
 }
 
 function get<T = unknown>(resource: string, init?: RequestOptions): Promise<T> {
-  return request<T>(resource, {...init, method: 'GET'});
+  const signal = init?.signal && anySignal([init.signal, AbortSignal.timeout(READ_TIMEOUT_MS)]);
+  return request<T>(resource, {...init, method: 'GET', signal});
 }
 
 const json = (body: unknown) => {

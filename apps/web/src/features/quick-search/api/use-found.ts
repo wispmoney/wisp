@@ -69,6 +69,7 @@ function useReads(text: string, enabled: boolean) {
       enabled,
       keepsOffDevice: isSearching,
       startsFrom: isSearching ? undefined : ALL_TRANSACTIONS,
+      startsWithOnePage: true,
     },
   );
   const canNameMerchant = isSearching && text.length <= MERCHANT_SEARCH_MAX_LENGTH;
@@ -87,7 +88,7 @@ function useReads(text: string, enabled: boolean) {
 
 export function useFound(query: string, pages: readonly FoundPage[], isOpen: boolean): Found {
   const settled = useDebouncedValue(query);
-  const text = query === '' ? '' : settled;
+  const text = query === '' || !isOpen ? '' : settled;
   const isAsked = text === query;
   const {transactions, transactionsFailure, merchants, merchantsFailure} = useReads(
     text,
@@ -96,6 +97,7 @@ export function useFound(query: string, pages: readonly FoundPage[], isOpen: boo
   const [last, setLast] = useState<Found>();
 
   const areTransactionsKnown = Boolean(transactions ?? transactionsFailure);
+  const hasNoTransaction = transactions?.total === 0;
   const areMerchantsKnown = Boolean(merchants ?? merchantsFailure);
   const areMerchantsLate = useIsOverdue(
     isAsked && areTransactionsKnown && !areMerchantsKnown ? text : null,
@@ -104,9 +106,8 @@ export function useFound(query: string, pages: readonly FoundPage[], isOpen: boo
   const isAnswered = isAsked && areTransactionsKnown && (areMerchantsKnown || areMerchantsLate);
   const isHoldOver = useIsOverdue(isAsked && !isAnswered ? text : null, HOLD_FOR_MS);
 
-  const saysNothing = last && isNothing(last) && pages.length === 0;
-  const keepsLast = !isAnswered && (!isHoldOver || saysNothing);
-  if (last && (!isOpen || keepsLast)) return last;
+  const isHeld = !isAnswered && !isHoldOver;
+  if (last && (!isOpen || isHeld)) return last;
 
   const stood = last?.text === query && last.isAnswered ? last : undefined;
   const rows = query === '' ? undefined : merchants?.merchants.length;
@@ -114,7 +115,7 @@ export function useFound(query: string, pages: readonly FoundPage[], isOpen: boo
     text: query,
     isAnswered,
     pages,
-    transactions: isAnswered ? transactions : undefined,
+    transactions: isAnswered || (isAsked && hasNoTransaction) ? transactions : undefined,
     transactionsFailure: isAnswered ? transactionsFailure : undefined,
     merchants: isAsked ? merchants : undefined,
     merchantsFailure: isAsked ? merchantsFailure : undefined,

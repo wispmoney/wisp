@@ -29,6 +29,7 @@ type TransactionPagesOptions = {
   pageSize?: (typeof BANK_TRANSACTION_PAGE_SIZE_OPTIONS)[number];
   keepPrevious?: boolean;
   startsFrom?: QueryKey;
+  startsWithOnePage?: boolean;
   enabled?: boolean;
   keepsOffDevice?: boolean;
 };
@@ -42,6 +43,7 @@ export const useTransactionPages = (
     pageSize = PAGE_SIZE,
     keepPrevious,
     startsFrom,
+    startsWithOnePage = false,
     enabled,
     keepsOffDevice = false,
   }: TransactionPagesOptions = {},
@@ -50,11 +52,11 @@ export const useTransactionPages = (
   // eslint-disable-next-line @tanstack/query/exhaustive-deps -- each caller's key already names what its filters select
   return useInfiniteQuery({
     queryKey,
-    queryFn: ({pageParam}) => {
+    queryFn: ({pageParam, signal}) => {
       const params = new URLSearchParams(filters);
       params.set('pagination[pageIndex]', String(pageParam));
       params.set('pagination[pageSize]', String(pageSize));
-      return api.get<BankTransactionsResponse>(`/bank-transactions?${params}`);
+      return api.get<BankTransactionsResponse>(`/bank-transactions?${params}`, {signal});
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage, pages) =>
@@ -71,7 +73,7 @@ export const useTransactionPages = (
     initialData: () => {
       const pages =
         startsFrom && lastRead<InfiniteData<BankTransactionsResponse, number>>(client, startsFrom);
-      return pages && pageSize !== PAGE_SIZE ? firstOf(pages) : pages;
+      return pages && startsWithOnePage ? firstOf(pages) : pages;
     },
     initialDataUpdatedAt: 0,
     refetchOnReconnect: 'always',

@@ -70,8 +70,7 @@ export function SearchPanel({
 
   const openFromField = (event: KeyboardEvent) => {
     event.preventDefault();
-    const hasNoTransaction =
-      isSearching && !isOfEarlierText && found.isAnswered && transactions?.total === 0;
+    const hasNoTransaction = isSearching && !isOfEarlierText && transactions?.total === 0;
     const firstRow = hasNoTransaction && results.current!.querySelector('a');
     if (firstRow) return firstRow.click();
     if (hasNoTransaction && isNothing(found)) return;
