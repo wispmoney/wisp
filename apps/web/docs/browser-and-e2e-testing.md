@@ -77,16 +77,16 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Specs that depend on the local calendar set `timezoneId`; do not assume UTC midnight.
 - `src/hooks/use-local-date.ts` is the reactive local-date owner, updating at local midnight and on focus. A parent calling `localDate()` during render keeps yesterday's value even when the child query refetches; pass one `useLocalDate()` value to every date-sensitive section.
 - Rollover test: install `page.clock` just before midnight in the spec's zone and advance through it without navigating, with answers that differ by day. Test tab wake separately with `page.clock.setSystemTime()` plus a focus or visibility event.
-- Do not pin an exact relative-time string computed at module load; suite delays cross minute boundaries.
+- Do not pin a relative-time string computed at module load; suite delays cross minutes.
 
 ## Dialogs, drawers and phone layouts
 
 - Dialog open state that should close on Back lives in a search param on the host route. Close by stepping back to the entry the dialog opened from, as `useBankTransactionInspector` (`src/hooks/use-bank-transaction-inspector.ts`) does, replacing it only for a deep link. Test: open, Escape, then `page.goBack()` must leave the page.
-- Back ends state that has no address, such as selecting rows, through `src/hooks/use-back-steps.ts`: one history entry per open step, taken out again however the step ends.
+- Back ends state without an address (selecting rows) through `src/hooks/use-back-steps.ts`.
 - Constrain a dialog's inner `ScrollArea` with a definite content height or the `min-h-0` grid in `docs/frontend-conventions.md`; an unconstrained viewport grows off screen. Test real mouse-wheel scrolling and Chromium touch swipes (`Input.dispatchTouchEvent`, moves a frame apart); `scrollIntoViewIfNeeded()` is programmatic and passes on a broken dialog.
 - `test/e2e/settings/dialog-focus.spec.ts` dismisses every confirmation in Settings with Escape and with Close or Cancel; extend that loop for a new one.
 - A closing sheet keeps its content until it has moved away. Test what a Settings form must forget (a password, a secret) with Back and Forward during that movement, and a save that fails during it, as `test/e2e/settings/forms.spec.ts` does.
-- Notices cover controls near the bottom of the window, above the dock below 1000px: press Enter or centre the control first. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; prove a tap lands with `page.touchscreen.tap` or `page.mouse.click` on the box centre.
+- Notices cover controls near the window's bottom (below 1000px, above the dock): press Enter or centre the control. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; prove a tap lands with `page.touchscreen.tap` or `page.mouse.click` on the box centre.
 - Check stays-in-place at phone width when the measured part, or anything beside or above it, sizes per phone (`max-sm:`, `pointer-coarse:`).
 - Phone screenshots are viewport shots: `fullPage` paints the dock mid-list.
 - Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
