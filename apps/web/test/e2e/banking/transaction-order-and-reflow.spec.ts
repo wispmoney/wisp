@@ -650,7 +650,9 @@ test.describe('an account without bank sync', () => {
     await expect(more).toHaveCount(0);
     await expect(search).toHaveCount(0);
     await expect(
-      page.getByText('Add a statement file from your bank to see every transaction here, day by day.'),
+      page.getByText(
+        'Add a statement file from your bank to see every transaction here, day by day.',
+      ),
     ).toBeVisible();
     await expect(page.getByText(/sync/)).toHaveCount(0);
     await expect(
