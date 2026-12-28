@@ -5,8 +5,9 @@ import {Badge} from '@/components/core/badge';
 import {TextField} from '@/components/core/field';
 import {useNameField} from '@/features/banking/hooks/use-name-field';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
+import {countLabel} from '@/utils/count-label';
 
-import {formatDateRange, plural} from '../utils/import-format';
+import {formatDateRange} from '../utils/import-format';
 import {countWords, totalIn} from '../utils/preview-counts';
 
 const NAME = 'Account name';
@@ -56,7 +57,7 @@ export function FoundAccounts({
                 account.bankName,
                 accountSubline(account),
                 account.currency,
-                areSeveral ? countWords(account) : plural(totalIn(account), 'transaction'),
+                areSeveral ? countWords(account) : countLabel(totalIn(account), 'transaction'),
                 areSeveral && formatDateRange(account.dateFrom, account.dateTo),
               ]
                 .filter(Boolean)

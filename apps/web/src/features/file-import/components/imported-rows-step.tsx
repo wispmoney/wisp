@@ -13,9 +13,10 @@ import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {withoutIbans} from '@/utils/account-numbers';
 import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
 
 import {useImportedTransactions} from '../api/use-imported-transactions';
-import {IMPORTED_ROWS_TITLE, plural} from '../utils/import-format';
+import {IMPORTED_ROWS_TITLE} from '../utils/import-format';
 import {PaymentPreview} from './preview-rows';
 import {RowsPage} from './rows-page';
 import type {RowsView} from './use-file-import';
@@ -72,7 +73,7 @@ export function ImportedRowsStep({
           titleAs='h2'
           icon={<ReceiptText />}
           title='No transactions left in this import'
-          detail={`It added ${plural(summary.rowsAdded, 'transaction')}. Look in Transactions for any that are still in Wisp.`}
+          detail={`It added ${countLabel(summary.rowsAdded, 'transaction')}. Look in Transactions for any that are still in Wisp.`}
           action={<TextLink to='/transactions'>Open Transactions</TextLink>}
         />
       );

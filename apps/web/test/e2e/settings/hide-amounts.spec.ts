@@ -240,6 +240,29 @@ test('Accounts hides its totals, balances, lines and tables, and a balance below
   await expectNoAmounts(page);
 });
 
+test('quick search shows no amount and only the end of an account number, also when another tab hides amounts while it is open', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(
+    withIbans(
+      fetchedThrough('2026-11-05', [paid('2026-11-02', '-35.00', 'Example Bookshop', 'SHOPPING')]),
+    ),
+  );
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  await page.keyboard.press('/');
+  const search = page.getByRole('dialog', {name: 'Search'});
+  await search.getByRole('searchbox').fill('Bookshop');
+  const merchant = search.getByRole('group', {name: 'Merchants'}).getByRole('link');
+  await expect(merchant).toContainText(withIban('Example Bookshop'));
+  await expect(search).toContainText('€35.00');
+  await hideAmountsElsewhere(page);
+  await expect(merchant).toContainText('Example Bookshop ••4300');
+  await expectNoAmounts(page);
+});
+
 test('linking, unlinking and cancelling a recurring payment say only the end of an account number in its names', async ({
   page,
   bankData,

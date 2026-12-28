@@ -2,11 +2,11 @@ import type {BankTransactionTotals} from '@wisp/contracts';
 import {format, isSameYear, isToday, isYesterday, parseISO} from 'date-fns';
 
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
+import {countLabel} from '@/utils/count-label';
 import {netAmount} from '@/utils/format-currency';
 import {formatMoney} from '@/utils/money';
 
-export const countLabel = (count: number) =>
-  `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`;
+export const transactionCount = (count: number) => countLabel(count, 'transaction');
 
 export function dayTitle(day: string, today: Date) {
   if (!day) return 'No date';

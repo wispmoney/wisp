@@ -13,10 +13,11 @@ import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/forma
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merchant-transactions';
 import {PaymentMerchantMark} from '@/features/merchants/components/payment-merchant-mark';
-import {countLabel, merchantSummary} from '@/features/merchants/utils/merchant-format';
+import {merchantSummary} from '@/features/merchants/utils/merchant-format';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {withoutIbans} from '@/utils/account-numbers';
+import {countLabel} from '@/utils/count-label';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';

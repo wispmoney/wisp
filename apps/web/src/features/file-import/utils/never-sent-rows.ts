@@ -5,8 +5,7 @@ import type {
 } from '@wisp/contracts';
 
 import {realText, withoutIbans} from '@/utils/account-numbers';
-
-import {plural} from './import-format';
+import {countLabel} from '@/utils/count-label';
 
 export type NeverSentGroup = {key: string; label: string; rows: BankImportNeverSentRow[]};
 
@@ -25,7 +24,7 @@ export const NEVER_SENT_COPY: Record<
   }
 > = {
   not_in_bank: {
-    line: (count) => (count === 0 ? 'Added every row' : `${plural(count, 'row')} not added`),
+    line: (count) => (count === 0 ? 'Added every row' : `${countLabel(count, 'row')} not added`),
     noun: 'row',
     intro:
       "Your bank's own records for these days don't include these rows, so they weren't added. Add any you know happened.",
@@ -35,13 +34,15 @@ export const NEVER_SENT_COPY: Record<
     adding: 'Adding…',
     added: 'Added',
     failed: (count) =>
-      count === 1 ? "Couldn't add the transaction" : `Couldn't add ${plural(count, 'transaction')}`,
+      count === 1
+        ? "Couldn't add the transaction"
+        : `Couldn't add ${countLabel(count, 'transaction')}`,
   },
   removed_by_sync: {
     line: (count) =>
       count === 0
         ? 'Added back every removed transaction'
-        : `${plural(count, 'transaction')} removed`,
+        : `${countLabel(count, 'transaction')} removed`,
     noun: 'transaction',
     intro:
       "Your bank's own records for these days don't include these, so the bank sync removed them. Add back any you know happened.",
@@ -53,7 +54,7 @@ export const NEVER_SENT_COPY: Record<
     failed: (count) =>
       count === 1
         ? "Couldn't add back the transaction"
-        : `Couldn't add back ${plural(count, 'transaction')}`,
+        : `Couldn't add back ${countLabel(count, 'transaction')}`,
   },
 };
 

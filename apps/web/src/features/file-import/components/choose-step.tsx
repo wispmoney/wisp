@@ -6,10 +6,11 @@ import {Button} from '@/components/core/button';
 import {DropArea} from '@/components/core/drop-area';
 import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
+import {countLabel} from '@/utils/count-label';
 
 import {useComputerLink} from '../api/use-computer-link';
 import {isOnlyOnWebsite} from '../utils/export-ways';
-import {formatFileSize, plural, readingWords} from '../utils/import-format';
+import {formatFileSize, readingWords} from '../utils/import-format';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {type RefusalCode, type ShownFailure} from '../utils/refusal-copy';
 import {LeadingComputerLink, QuietComputerLink} from './computer-link';
@@ -38,7 +39,7 @@ const namesTheFiles = (failure: ShownFailure | null | undefined) =>
   failure?.kind === 'refused' && NAMES_THE_FILES.includes(failure.code);
 
 const ReadTitle = ({files}: {files: readonly File[]}) =>
-  files.length === 1 ? <FileName name={files[0].name} /> : plural(files.length, 'file');
+  files.length === 1 ? <FileName name={files[0].name} /> : countLabel(files.length, 'file');
 
 const readHint = (files: readonly File[]) =>
   files.length === 1

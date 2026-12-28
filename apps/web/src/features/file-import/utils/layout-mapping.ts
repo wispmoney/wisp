@@ -9,8 +9,9 @@ import {
 } from '@wisp/contracts';
 
 import {withoutIbans} from '@/utils/account-numbers';
+import {countLabel} from '@/utils/count-label';
 
-import {formatDateRange, plural} from './import-format';
+import {formatDateRange} from './import-format';
 
 const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   date: 'Date',
@@ -73,7 +74,9 @@ export function mappingFacts(mapping: BankImportLayoutMapping): Fact[] {
 }
 
 export const previewWords = ({rowCount, dateFrom, dateTo}: BankImportLayoutPreview) =>
-  [plural(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)].filter(Boolean).join(' · ');
+  [countLabel(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)]
+    .filter(Boolean)
+    .join(' · ');
 
 export function previewRowTitle(row: BankImportLayoutPreviewRow) {
   return withoutIbans(row.description || row.counterparty || 'Transaction');

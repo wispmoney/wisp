@@ -22,6 +22,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {HttpError, SessionChangedError, errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
 import {formatCurrency} from '@/utils/format-currency';
 import {saveFailureTexts} from '@/utils/save-failure';
 
@@ -30,7 +31,6 @@ import {
   useBankImportNeverSentRows,
   useFindAddedNeverSentRows,
 } from '../api/use-bank-import-never-sent-rows';
-import {plural} from '../utils/import-format';
 import {
   NEVER_SENT_COPY,
   type NeverSentGroup,
@@ -53,7 +53,7 @@ function countLine(
   {noun, line}: (typeof NEVER_SENT_COPY)[Kind['kind']],
 ) {
   if (count === 0) return line(0);
-  const words = `${plural(count, noun)} in ${plural(groups, 'group')}`;
+  const words = `${countLabel(count, noun)} in ${countLabel(groups, 'group')}`;
   return groups > 1 ? `${words}, largest first` : words;
 }
 
@@ -248,7 +248,7 @@ function Group({
           </span>
           <span className='mt-0.5 block text-detail text-ink-quiet'>
             <GivesWay failure={{text: failure, room: failedRoom(copy, group.rows.length)}}>
-              {plural(group.rows.length, copy.noun)}
+              {countLabel(group.rows.length, copy.noun)}
             </GivesWay>
           </span>
         </span>

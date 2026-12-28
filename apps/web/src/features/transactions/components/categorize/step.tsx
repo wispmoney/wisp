@@ -13,11 +13,11 @@ import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useOutOfSight} from '@/hooks/use-out-of-sight';
 import {withoutIbans} from '@/utils/account-numbers';
+import {countLabel} from '@/utils/count-label';
 import {offlineReason} from '@/utils/offline-reason';
 import {scrollerOf} from '@/utils/scroller-of';
 
