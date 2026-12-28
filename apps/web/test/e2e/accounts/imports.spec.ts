@@ -181,7 +181,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await confirm.getByRole('button', {name: 'Delete import'}).click();
 
     const notFound = toasts(page).filter({hasText: "Couldn't find this import"});
-    await expect(notFound).toContainText('It may already have been removed.');
+    await expect(notFound).toContainText('It may already have been deleted.');
     expect(await countAfterToasts(page, notFound)).toBe(1);
     await expect(confirm).toBeHidden();
     await expect(importRows(page)).toHaveCount(0);

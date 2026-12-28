@@ -1426,13 +1426,13 @@ function FailedConfirmation() {
   return (
     <>
       <Button data-sample='failed-confirm-open' variant='soft' onClick={() => setOpen(true)}>
-        Remove savings
+        Delete savings
       </Button>
       <Dialog
         open={open}
         onOpenChange={setOpen}
         negative
-        title='Remove Savings account?'
+        title='Delete Savings account?'
         detail='Syncing stops.'
         note='You can hide it instead.'
         confirm='Delete account'

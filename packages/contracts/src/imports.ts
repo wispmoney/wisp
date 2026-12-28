@@ -869,7 +869,7 @@ export type BankImportRequestErrorCode =
 export const BANK_IMPORT_REQUEST_ERROR_COPY = {
 	import_not_found: {
 		title: "Couldn't find this import",
-		description: 'It may already have been removed.',
+		description: 'It may already have been deleted.',
 	},
 } satisfies Partial<Record<BankImportRequestErrorCode, ErrorCopy>>;
 
