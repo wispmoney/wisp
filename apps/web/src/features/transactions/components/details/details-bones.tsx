@@ -2,9 +2,9 @@ import {FoldBones} from '@/components/core/fold';
 import {IdentityBones} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
-import {RuledRowBones} from '@/components/core/row';
 
 import {PaymentsAroundBones} from './payments-around';
+import {UnreadRow} from './unread-row';
 
 export function DetailsBones() {
   return (
@@ -15,7 +15,7 @@ export function DetailsBones() {
           <PropertyRow key={width} loading label={<WordBone className={width} />} />
         ))}
       </PropertyGroup>
-      <RuledRowBones />
+      <UnreadRow title='Merchant' words='Example Department Store · 12 transactions' />
       <FoldBones />
       <PaymentsAroundBones />
     </div>

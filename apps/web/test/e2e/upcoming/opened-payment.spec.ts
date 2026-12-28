@@ -109,30 +109,40 @@ for (const {width, layer} of [
     await expect(second.getByRole('link')).toHaveAccessibleName(/note/i);
   });
 
-test('on a phone Undo stands beside Close while Back leads to the recurring payment, on 320 px at 150% text too', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 320, height: 700});
-  await page.addInitScript(() => {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync('html { font-size: 150% !important; }');
-    document.adoptedStyleSheets.push(sheet);
+for (const width of [320, 1000])
+  test(`at ${width}px and 150% text, Undo stands beside Close while Back leads to the recurring payment, with the title on one line and nothing moved`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 700});
+    await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('html { font-size: 150% !important; }');
+      document.adoptedStyleSheets.push(sheet);
+    });
+    const {details} = await openByLink(page, bankData);
+    await chooseCategory(page, 'Travel');
+    const header = details.root.locator('header').first();
+    const before = await boxOf(header);
+    await details.update.click();
+    await expect(details.undo).toBeVisible();
+    await animationsSettled(details.root);
+    expect(layoutShifts(before, await boxOf(header))).toEqual([]);
+    const [back, title, undo, close] = await Promise.all(
+      [details.back, details.step, details.undo, details.close].map(boxOf),
+    );
+    expect(back.x + back.width).toBeLessThanOrEqual(title.x);
+    expect(title.x + title.width).toBeLessThanOrEqual(undo.x);
+    expect(undo.x + undo.width).toBeLessThanOrEqual(close.x);
+    expect(close.x + close.width).toBeLessThanOrEqual(width);
+    const lines = await details.step.evaluate((title) => {
+      const words = document.createRange();
+      words.selectNodeContents(title);
+      return new Set([...words.getClientRects()].map(({top}) => top)).size;
+    });
+    expect(lines).toBe(1);
+    await expectNoHorizontalOverflow(page);
   });
-  const {details} = await openByLink(page, bankData);
-  await chooseCategory(page, 'Travel');
-  await details.update.click();
-  await expect(details.undo).toBeVisible();
-  await animationsSettled(details.root);
-  const [back, title, undo, close] = await Promise.all(
-    [details.back, details.step, details.undo, details.close].map(boxOf),
-  );
-  expect(back.x + back.width).toBeLessThanOrEqual(title.x);
-  expect(title.x + title.width).toBeLessThanOrEqual(undo.x);
-  expect(undo.x + undo.width).toBeLessThanOrEqual(close.x);
-  expect(close.x + close.width).toBeLessThanOrEqual(320);
-  await expectNoHorizontalOverflow(page);
-});
 
 for (const width of [390, 1280])
   test(`at ${width}px a payment around the opened one takes its place from the top, and Back still leads to the recurring payment and then out of it`, async ({

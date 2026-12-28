@@ -84,11 +84,6 @@ export function ReviewStep({
         {resolveBankTransactionDisplayTitle(transaction)} ·{' '}
         {formatBankTransactionDate(transaction.date)}
       </ChosenCategory>
-      <EffectPreview
-        transaction={transaction}
-        category={category}
-        others={impact.data?.action === 'APPLY' ? rows.filter(({id}) => ticked.includes(id)) : []}
-      />
       {impact.isPending && !impact.isPaused && !failure && <RowBones count={2} />}
       {failure && online && (
         <FailedLoad titleAs='h3' title="Couldn't find similar transactions" failure={failure} />
@@ -141,6 +136,11 @@ export function ReviewStep({
           )}
         </div>
       )}
+      <EffectPreview
+        transaction={transaction}
+        category={category}
+        others={impact.data?.action === 'APPLY' ? rows.filter(({id}) => ticked.includes(id)) : []}
+      />
     </div>
   );
 }

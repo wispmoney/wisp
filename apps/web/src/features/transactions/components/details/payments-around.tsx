@@ -67,8 +67,35 @@ export function PaymentsAround({transaction, onOpen}: PaymentsAroundProps) {
   );
 }
 
+const USUAL_COUNT = 100;
+
+function AllLink({
+  noun,
+  link,
+}: {
+  noun: 'payment' | 'transaction';
+  link?: {scope: NearbyScope; total: number} | false;
+}) {
+  return (
+    <HoldRoom
+      align='end'
+      room={[
+        <TextLink key='usual' to='/transactions'>
+          All {countLabel(USUAL_COUNT, noun)}
+        </TextLink>,
+      ]}
+    >
+      {link && (
+        <TextLink to='/transactions' search={link.scope}>
+          All {countLabel(link.total, noun)}
+        </TextLink>
+      )}
+    </HoldRoom>
+  );
+}
+
 export const PaymentsAroundBones = () => (
-  <PropertyGroup title={TITLE}>
+  <PropertyGroup title={TITLE} action={<AllLink noun='transaction' />}>
     <RowBones count={SHOWN} />
   </PropertyGroup>
 );
@@ -156,12 +183,10 @@ function Nearby({
     <PropertyGroup
       title={TITLE}
       action={
-        nearby &&
-        total > nearby.shown.length && (
-          <TextLink to='/transactions' search={scope}>
-            All {countLabel(total, ofMerchant ? 'transaction' : 'payment')}
-          </TextLink>
-        )
+        <AllLink
+          noun={ofMerchant ? 'transaction' : 'payment'}
+          link={nearby && total > nearby.shown.length && {scope, total}}
+        />
       }
     >
       <HoldRoom room={ROOM}>{content()}</HoldRoom>

@@ -22,7 +22,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {canUndo, correctionFailure, undoMessage} from '../../utils/details';
+import {canUndo, categoryReason, correctionFailure, undoMessage} from '../../utils/details';
 import {CategoryStep} from './category-step';
 import {DetailsStep, DetailsUnavailable, type SeriesInView} from './details-step';
 import {NoteStep, TagsStep} from './edit-steps';
@@ -132,6 +132,7 @@ export function TransactionSteps({
   const [visit, setVisit] = useState(0);
   const [hint, setHint] = useState<string | null>(null);
   const [table, setTable] = useState<MerchantInterval>();
+  const [reasons, setReasons] = useState<string[]>([]);
   const correction = useCategoryCorrection(transactionId);
   const saving = correction.phase === 'saving' || correction.phase === 'checking';
   if (open !== wasOpen) {
@@ -142,10 +143,13 @@ export function TransactionSteps({
       setDraft(EMPTY_DRAFT);
       setHint(null);
       setTable(undefined);
+      setReasons([]);
       correction.reset();
     }
   }
   const {transaction, ...reading} = useGetBankTransaction(transactionId);
+  const reason = transaction && categoryReason(transaction);
+  if (reason && !reasons.includes(reason)) setReasons([...reasons, reason]);
   const unavailable = useHeldFailure({...reading, data: transaction});
   const impact = useCategoryImpact(transactionId, step === 'review' ? draft.category : null);
   const change = (next: DraftChange) =>
@@ -272,6 +276,7 @@ export function TransactionSteps({
             transaction={transaction}
             correction={correction}
             hint={hint}
+            reasons={reasons}
             onStep={(next) => goTo(next)}
             onOpenTransaction={onOpenTransaction}
             seriesInView={seriesInView}

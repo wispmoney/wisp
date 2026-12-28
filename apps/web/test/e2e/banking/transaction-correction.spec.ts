@@ -115,6 +115,12 @@ for (const {name, viewport} of [
       await expect(details.category).toHaveText(
         'UndoneChoose categoryCategorization failed. Choose a category.',
       );
+      expect(
+        layoutShifts(
+          before.slice(1),
+          await Promise.all([details.category, details.tags].map(boxOf)),
+        ),
+      ).toEqual([]);
       await expect(details.undo).toBeHidden();
       expect(await stored(page, ids.slice(0, 3))).toEqual([
         UNCATEGORIZED,

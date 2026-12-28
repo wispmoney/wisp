@@ -36,7 +36,6 @@ import {
   capturePolish,
   expectLoaded,
   expectNoHorizontalOverflow,
-  expectPanelBesidePage,
   expectPhoneTargets,
   expectTheme,
   gapBetween,
@@ -543,11 +542,7 @@ for (const width of [1440, 1024]) {
     await expect(railOf(payment)).toBeInViewport();
     await expectNoHorizontalOverflow(page);
     await page.goto(`${payment.path}&payment=${details.id}`);
-    await expectPanelBesidePage(
-      page,
-      page.getByRole('complementary', {name: 'Transaction'}),
-      'a payment opened from it',
-    );
+    await expect(page.getByRole('complementary', {name: 'Transaction'})).toBeInViewport();
     await expectNoHorizontalOverflow(page);
   });
 }

@@ -14,8 +14,8 @@ import {
   transactionDetails,
   transactionRow,
 } from '../../fixtures';
-import {mockApi, rateLimited} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
+import {animationsSettled, boxOf, layoutShifts, setTextSize} from '../../utils/layout';
 import {chooseCategory} from '../../utils/transaction-details';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -230,6 +230,7 @@ for (const {side, bound} of [
     bankData,
   }) => {
     await page.setViewportSize({width: 1280, height: 900});
+    await setTextSize(page, '150%');
     const {bankAccounts} = await bankData(fetchedThrough(TODAY, SERIES));
     let failing = true;
     await rateLimited(
@@ -250,14 +251,16 @@ for (const {side, bound} of [
     expect(layoutShifts(before, await boxOf(around))).toEqual([]);
   });
 
-test('recurring details and a merchant that can’t be loaded each say so in their place, and Try again brings them', async ({
+test('recurring details and a merchant that can’t be loaded each say so in the room of their row, on 320 px at 150% text, and Try again brings them', async ({
   page,
   bankData,
 }) => {
   const {bankAccounts} = await bankData(fetchedThrough(TODAY, SERIES));
   let failing = true;
   const when = () => failing;
-  const {root, series, merchant} = transactionDetails(page);
+  const {root, series, merchant, bankDetails} = transactionDetails(page);
+  await page.setViewportSize({width: 320, height: 1200});
+  await setTextSize(page, '150%');
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
   await expect(series).toBeVisible();
   await rateLimited(page, /\/bank-transactions\/[^/]+\/recurring/, {when});
@@ -265,12 +268,27 @@ test('recurring details and a merchant that can’t be loaded each say so in the
   await page.reload();
   await expect(root.getByText("Couldn't load this recurring payment")).toBeVisible();
   await expect(root.getByText("Couldn't load this merchant")).toBeVisible();
+  const failed = await boxOf(bankDetails);
   failing = false;
   const again = root.getByRole('button', {name: 'Try again'});
   await again.first().click();
   await expect(series).toBeVisible();
   await again.last().click();
   await expect(merchant).toContainText(MERCHANT);
+  expect(layoutShifts(failed, await boxOf(bankDetails))).toEqual([]);
+  const release = await holdRequests(page, ONE_MERCHANT);
+  try {
+    await page.reload();
+    await expect(root.getByRole('status', {name: 'Loading merchant'})).toBeVisible();
+    await expect(series).toBeVisible();
+    await animationsSettled(root);
+    const loading = await boxOf(bankDetails);
+    release();
+    await expect(merchant).toContainText(MERCHANT);
+    expect(layoutShifts(loading, await boxOf(bankDetails))).toEqual([]);
+  } finally {
+    release();
+  }
 });
 
 test('offline, the payments around one say that they need a connection, and come once Wisp is back online', async ({
@@ -338,8 +356,12 @@ test('similar transactions are ticked by their present category in one press, an
   await expect(details.similar.getByRole('checkbox', {name: 'All 2 uncategorized'})).toBeVisible();
   const all = details.similar.getByRole('checkbox', {name: 'All 3 in Groceries'});
   await expect(boxes.and(page.getByRole('checkbox', {checked: true}))).toHaveCount(0);
+  await expect(details.effect).toBeVisible();
+  const place = await boxOf(all);
   await all.click();
   await expect(details.update).toHaveAccessibleName('Update 4 transactions');
+  await expect(details.effect).toContainText('Groceries');
+  expect(layoutShifts(place, await boxOf(all))).toEqual([]);
   await boxes.nth(1).click();
   await expect(all).not.toBeChecked();
   await expect(details.update).toHaveAccessibleName('Update 3 transactions');

@@ -54,7 +54,7 @@ type PropertyRowProps = Data & {
         onClick: (event: MouseEvent<HTMLButtonElement>) => void;
         look?: keyof typeof PRESSED_VALUE;
         busy?: boolean;
-        detail?: string | null;
+        detail?: ReactNode;
         action?: undefined;
         top?: undefined;
       }
