@@ -150,7 +150,7 @@ test('the details of a hidden account show the days missing between two statemen
 });
 
 for (const width of [390, 1440])
-  test(`at ${width}px, Back from the transactions of an account opened from its row returns to their link`, async ({
+  test(`at ${width}px, Back from the transactions of a read day returns to their link in the account's details`, async ({
     page,
     bankData,
   }) => {
@@ -161,7 +161,7 @@ for (const width of [390, 1440])
         {
           name: 'Example Checking',
           balance: '100.00',
-          transactionsFetchedThrough: daysAgo(0),
+          transactionsFetchedThrough: daysAgo(40),
           transactions: [{amount: '10.00', bookingDate: daysAgo(60)}],
         },
       ],
@@ -169,9 +169,17 @@ for (const width of [390, 1440])
     const accounts = accountsPage(page);
     await page.goto('/accounts');
     await accounts.account('Example Checking').click();
-    const transactions = accounts.transactionsOf(accounts.panel);
+    const {panel} = accounts;
+    await accounts.balanceRange(panel).getByRole('tab', {name: '3 months'}).click();
+    const chart = accounts.balanceLine(panel);
+    await expect(chart).toHaveAccessibleName('Balance at the end of each day');
+    await chart.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
+    const transactions = accounts.transactionsOf(panel);
     await transactions.click();
     await expect(page).toHaveURL(/\/transactions\?/);
     await page.goBack();
+    await expect(accounts.readLabel(panel)).toHaveText(`Balance on ${label(daysAgo(40))}`);
     await expect(transactions).toBeFocused();
   });
