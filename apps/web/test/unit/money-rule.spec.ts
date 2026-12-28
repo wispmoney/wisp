@@ -1,8 +1,9 @@
 import tsParser from '@typescript-eslint/parser';
-import {ESLint, RuleTester} from 'eslint';
+import {ESLint, Linter, RuleTester} from 'eslint';
 import {describe, expect, test} from 'vitest';
 
 import money from '../../eslint-rules/money.js';
+import config from '../../eslint.config.js';
 
 RuleTester.describe = (name: string, body: () => void) => describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
@@ -49,19 +50,24 @@ ruleTester.run('money/formatters', money.rules.formatters, {
   ],
 });
 
-test('the rule covers the source, except the formatters and the sample data', async () => {
-  const eslint = new ESLint();
-  const ruleIn = async (path: string) => {
-    const {rules} = (await eslint.calculateConfigForFile(path)) as {rules: Record<string, unknown>};
-    return rules['money/formatters'];
-  };
-  expect(await ruleIn('src/features/home/utils/stands-out.ts')).toEqual([2]);
+test('the rule covers the source, except the formatters and the sample data', () => {
+  const linter = new Linter();
+  const scope = config.flatMap(({rules, ...entry}) => {
+    const formatters = rules?.['money/formatters'];
+    return formatters ? {...entry, rules: {'money/formatters': formatters}} : [];
+  });
+  const reportsIn = (filename: string) =>
+    linter
+      .verify("amount.toLocaleString('en', {style: 'currency'});", scope, {filename})
+      .map(({ruleId}) => ruleId);
+  for (const path of ['src/features/home/utils/stands-out.ts', 'src/routes/__root.tsx'])
+    expect(reportsIn(path), path).toEqual(['money/formatters']);
   for (const path of [
     'src/utils/money.ts',
     'src/utils/format-currency.ts',
     'src/catalogue/recurring-parts.tsx',
   ])
-    expect(await ruleIn(path)).toBeUndefined();
+    expect(reportsIn(path), path).not.toContain('money/formatters');
 });
 
 const TYPED = `
