@@ -317,15 +317,15 @@ test.describe('Email Verification', () => {
       await verifyEmailForm(other).signUpAgain.click();
       await expect(other).toHaveURL(/\/signup$/);
 
-      const {resend, password, code: codeField, verify, enterPassword} = verifyEmailForm(page);
-      await resend.click();
-      await expectResent(page);
-      await expect(password).toHaveValue('');
-      await codeField.fill(code);
-      await expect(verify).toBeDisabled();
+      const form = verifyEmailForm(page);
+      await form.resend.click();
+      await expectResent(form.resend);
+      await expect(form.password).toHaveValue('');
+      await form.code.fill(code);
+      await expect(form.verify).toBeDisabled();
       await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
-      await codeField.fill(await EmailUtils.getVerificationCode(email));
-      await enterPassword(PASSWORD);
+      await form.code.fill(await EmailUtils.getVerificationCode(email));
+      await form.enterPassword(PASSWORD);
       await home(page).arrived();
     });
 
