@@ -6,6 +6,7 @@ import {
   ChartNoAxesCombined,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleAlert,
   CircleQuestionMark,
@@ -63,6 +64,7 @@ import {MessageHeading, SectionHeading} from '@/components/core/section-heading'
 import {BarAction, SelectionBar} from '@/components/core/selection-bar';
 import {ShareBar, type SharePart} from '@/components/core/share-bar';
 import {SidePlace} from '@/components/core/side-place';
+import {TitleLine} from '@/components/core/title-line';
 import {SmallCents, Total, TotalBone} from '@/components/core/total';
 import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
@@ -93,6 +95,7 @@ import {
 import {PictureChoices} from './picture-choices';
 import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
+import {ScrolledList} from './scrolled-list';
 import {SharedRows} from './shared-rows';
 import {SignParts} from './sign-parts';
 import {StepParts} from './step-parts';
@@ -845,6 +848,11 @@ export function Catalogue() {
               1 – 18 Jun
             </Button>
           </Specimen>
+          <Specimen state='A period, on phones without a fill or an arrow'>
+            <Button data-sample='period' variant='period' trailingIcon={<ChevronDown />}>
+              Dec 2026
+            </Button>
+          </Specimen>
           <Specimen state='Hover'>
             <Button data-sample='soft-hover' data-force='hover' variant='soft'>
               1 – 18 Jun
@@ -1213,6 +1221,22 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='On its own fill'>
             <IconButton data-sample='icon-soft' variant='soft' label='Move up' icon={<ArrowUp />} />
+          </Specimen>
+          <Specimen state='Beside a period, quieter on phones'>
+            <IconButton
+              data-sample='icon-step'
+              variant='step'
+              label='Previous month'
+              icon={<ChevronLeft />}
+            />
+          </Specimen>
+          <Specimen state='With a choice behind it, tinted on phones'>
+            <IconButton
+              data-sample='icon-chosen'
+              variant='chosen'
+              label='Accounts, 2 chosen'
+              icon={<Wallet />}
+            />
           </Specimen>
           <Specimen state='In the ink colour'>
             <IconButton data-sample='icon-inverse' variant='inverse' label='Close' icon={<X />} />
@@ -1929,6 +1953,30 @@ export function Catalogue() {
                   <GroupHeading title='Title' />
                 </TitleRow>
               </div>
+            </div>
+          </Specimen>
+          <Specimen state='A title and its controls: beside it, and below it without room'>
+            <div className='flex flex-col gap-3'>
+              {(['w-72', 'w-52'] as const).map((width) => (
+                <div key={width} data-sample={`title-line-${width}`} className={cn('flex', width)}>
+                  <TitleLine
+                    lead={<IconButton variant='soft' label='Back' icon={<ArrowLeft />} />}
+                    tools={
+                      <Button variant='header' onClick={() => undefined}>
+                        All recurring
+                      </Button>
+                    }
+                  >
+                    <PageTitle as='h2'>Trends</PageTitle>
+                  </TitleLine>
+                </div>
+              ))}
+            </div>
+          </Specimen>
+          <Specimen state='A scrolled list fades out under what is pinned, up to 1000 px'>
+            <div className='flex flex-col gap-6'>
+              <ScrolledList sample='scroll-edge' scrolledBy={120} />
+              <ScrolledList sample='scroll-edge-pushed' scrolledBy={278} />
             </div>
           </Specimen>
           <Specimen state="Page columns: the phone's row, up to 1000 px">

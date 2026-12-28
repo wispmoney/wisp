@@ -229,6 +229,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     url: `${API_URL}/personal-access-tokens`,
     method: 'POST',
     said: "Couldn't create your token. Try again.",
+    whyOff: /^Offline\s· Connect to create$/,
   },
   {
     title: 'Change name',

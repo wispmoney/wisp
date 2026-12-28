@@ -113,6 +113,7 @@ export function SelectField(props: SelectFieldProps) {
       )}
     >
       {mark}
+      {chosen && 'icon' in chosen && chosen.icon}
       <span
         id={valueId}
         className={cn(

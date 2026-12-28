@@ -14,7 +14,14 @@ import {
 import {expectAccessible} from '../../utils/accessibility';
 import {MALFORMED_REQUEST, errorReply, holdRequests} from '../../utils/api-mocks';
 import {recordCopies, refuseCopies} from '../../utils/clipboard';
-import {atTextSize, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
+import {
+  atLargeText,
+  atTextSize,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {
@@ -176,7 +183,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByRole('button', {name: 'Show QR code', exact: true})).toBeVisible();
   });
 
-  test('setup shows a white-edged QR code on request and a key to copy, inside 320px, both side by side at 1280px, and Escape closes it, with no key left by Forward', async ({
+  test('setup shows a white-edged QR code on request and a key to copy, inside 320px, both side by side at 1280px, the key under the code at 150% text, and Escape closes it, with no key left by Forward', async ({
     page,
     freshAccount,
   }) => {
@@ -201,6 +208,12 @@ test.describe('Settings: two-factor authentication', () => {
     await page.setViewportSize({width: 1280, height: 800});
     await expect(qrCode).toBeVisible();
     await expect(key).toBeVisible();
+    const isBelowCode = async () => {
+      const [code, words] = [await boxOf(qrCode), await boxOf(key)];
+      return words.y >= code.y + code.height;
+    };
+    expect(await isBelowCode()).toBe(false);
+    await atLargeText(page, async () => expect(await isBelowCode()).toBe(true));
     await page.setViewportSize({width: 320, height: 800});
     await setup.getByRole('button', {name: 'Copy key', exact: true}).click();
     await expect(setup.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();

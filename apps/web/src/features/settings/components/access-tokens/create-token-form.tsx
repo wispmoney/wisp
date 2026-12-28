@@ -1,23 +1,11 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useState} from 'react';
-import {useForm, useWatch} from 'react-hook-form';
+import {Controller, useForm, useWatch} from 'react-hook-form';
 
+import {Button} from '@/components/core/button';
+import {CopyField, TextField} from '@/components/core/field';
 import {SelectField} from '@/components/core/select-field';
 import {StepMovement} from '@/components/core/step-movement';
-import {PendingLabel} from '@/components/shared/pending-label';
-import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
-import {Button} from '@/components/ui/button';
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import {Input} from '@/components/ui/input';
-import {PasswordInputField} from '@/components/ui/password-input-field';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useCreatePersonalAccessToken} from '../../api/use-personal-access-tokens';
@@ -27,13 +15,12 @@ import {
   TokenLifetime,
   createPersonalAccessTokenDtoSchema,
 } from '../../types/create-personal-access-token.dto';
+import {FormButtons} from '../form-buttons';
+import {CurrentPasswordField, LoginCodeField} from '../reauth-fields';
 import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
 import {useReauth} from '../use-reauth';
 import {useSettingsForm, useShowsOnce} from '../use-settings-form';
-import {CopyField} from './copy-field';
-
-const CREATE_FAILED = "Couldn't create your token. Try again.";
 
 export function CreateTokenForm({
   defaultExpiresInDays = 90,
@@ -49,7 +36,11 @@ export function CreateTokenForm({
     defaultValues: {name: '', expiresInDays: defaultExpiresInDays, password: ''},
   });
   const {asksForCode, showFailure} = useReauth(form);
-  const failure = useFormFailure(CREATE_FAILED, useWatch({control: form.control}));
+  const failure = useFormFailure(
+    "Couldn't create your token. Try again.",
+    useWatch({control: form.control}),
+  );
+  const busy = create.isPending;
 
   const submit = async ({twoFactorCode, ...dto}: CreatePersonalAccessTokenDto) => {
     const reportFailure = failure.attempt();
@@ -65,92 +56,68 @@ export function CreateTokenForm({
 
   if (secret)
     return (
-      <StepMovement step='token' place={1} className='grid gap-4'>
-        <p className='text-body-small text-muted-foreground'>
-          Copy your access token now. You won&apos;t see it again.
-        </p>
-        <CopyField
-          id='created-access-token'
-          label='Access token'
-          value={secret}
-          copyLabel='Copy token'
-          errorMessage="Couldn't copy. Select the token and copy it."
-        />
-        <SettingsFormActions>
-          <Button onClick={close}>Done</Button>
-        </SettingsFormActions>
+      <StepMovement step='token' place={1}>
+        <div className='grid grid-cols-1 gap-4 font-text'>
+          <p className='text-copy text-balance text-ink-soft'>
+            Copy your access token now. You won&apos;t see it again.
+          </p>
+          <CopyField label='Access token' value={secret} copyLabel='Copy token' />
+          <SettingsFormActions>
+            <Button onClick={close}>Done</Button>
+          </SettingsFormActions>
+        </div>
       </StepMovement>
     );
 
   return (
     <StepMovement step='form' place={0}>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(submit)} className='grid gap-4' noValidate>
-          <p className='text-body-small text-muted-foreground'>
-            Create a read-only token for an AI tool.
-          </p>
-          <FormField
-            control={form.control}
-            name='name'
-            render={({field}) => (
-              <FormItem>
-                <FormLabel>Name</FormLabel>
-                <FormControl>
-                  <Input {...field} autoComplete='off' autoFocus disabled={create.isPending} />
-                </FormControl>
-                <FormDescription>
-                  Name it after the tool that uses it, so you can tell your tokens apart.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name='expiresInDays'
-            render={({field}) => (
-              <SelectField
-                label='Expiration'
-                disabled={create.isPending}
-                value={String(field.value ?? 'never')}
-                options={TOKEN_LIFETIMES}
-                onValueChange={(value) =>
-                  field.onChange(
-                    TOKEN_LIFETIMES.find((lifetime) => lifetime.value === value)?.days ?? null,
-                  )
-                }
-              />
-            )}
-          />
-          <FormField
-            control={form.control}
-            name='password'
-            render={({field, fieldState}) => (
-              <PasswordInputField<CreatePersonalAccessTokenDto, 'password'>
-                field={field}
-                fieldState={fieldState}
-                label='Current password'
-                id='create-token-password'
-                autoComplete='current-password'
-                disabled={create.isPending}
-              />
-            )}
-          />
-          {asksForCode && (
-            <TwoFactorCodeField<CreatePersonalAccessTokenDto>
-              control={form.control}
-              name='twoFactorCode'
-              id='create-token-two-factor-code'
-              disabled={create.isPending}
+      <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(submit)} noValidate>
+        <Controller
+          control={form.control}
+          name='name'
+          render={({field, fieldState: {error}}) => (
+            <TextField
+              {...field}
+              label='Name'
+              hint='Name it after the tool that uses it, so you can tell your tokens apart.'
+              autoComplete='off'
+              autoFocus
+              busy={busy}
+              failure={{
+                text: error?.message,
+                room: ['Enter a token name.', 'Use 100 characters or fewer.'],
+              }}
             />
           )}
-          <SettingsFormActions failure={failure.inPlace}>
-            <Button type='submit' disabled={create.isPending}>
-              {create.isPending ? <PendingLabel>Creating…</PendingLabel> : 'Create token'}
-            </Button>
-          </SettingsFormActions>
-        </form>
-      </Form>
+        />
+        <Controller
+          control={form.control}
+          name='expiresInDays'
+          render={({field}) => (
+            <SelectField
+              label='Expiration'
+              busy={busy}
+              value={String(field.value ?? 'never')}
+              options={TOKEN_LIFETIMES}
+              onValueChange={(value) =>
+                field.onChange(
+                  TOKEN_LIFETIMES.find((lifetime) => lifetime.value === value)?.days ?? null,
+                )
+              }
+            />
+          )}
+        />
+        <CurrentPasswordField control={form.control} name='password' busy={busy} />
+        {asksForCode && <LoginCodeField control={form.control} name='twoFactorCode' busy={busy} />}
+        <FormButtons
+          failure={failure.inPlace}
+          line='Create a read-only token for an AI tool.'
+          action='create'
+          busy={busy}
+          busyLabel='Creating…'
+          submit='Create token'
+        />
+      </form>
     </StepMovement>
   );
 }

@@ -722,7 +722,18 @@ for (const {which, isEarlierOne, failed} of [
     await (await saved).finished();
     await expect(delta).toHaveText('Not enough history to compare with 28 Feb');
     failing = true;
+    const readAgain = Promise.all(
+      [true, false].map(async (saved) => {
+        const response = await page.waitForResponse(
+          (response) =>
+            response.url().includes('/bank-transactions/balance-trend?') &&
+            isSaved(response.request()) === saved,
+        );
+        await response.finished();
+      }),
+    );
     await reconnect(page);
+    await readAgain;
     await expect(region).toContainText('Not compared with 28 Feb');
     await expect(region).toContainText(`Couldn't load ${failed}.`);
     await expect(delta).not.toContainText('€');

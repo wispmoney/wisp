@@ -38,25 +38,16 @@ export function PageFrame({phoneRow, className, children, ...props}: PageFramePr
 }
 
 function PhoneRow({children}: {children: ReactNode}) {
-  const [marker, stuck] = useScrolledAbove();
   return (
-    <>
+    <PhoneFrameTop>
       <div
-        ref={marker}
-        aria-hidden
-        className='relative -top-2.75 flow-root max-md:top-0 max-md:-mb-px max-md:h-px'
-      />
-      <PhoneFrameTop>
-        <div
-          data-testid='page-title-row'
-          data-frame-row=''
-          data-stuck={stuck || undefined}
-          className='flex items-center gap-x-2 bg-paper px-edge *:has-[+h1]:mr-1 max-md:mx-auto max-md:max-w-page max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-sm:gap-x-1 max-sm:*:has-[+h1]:mr-2 wide:hidden md:-mx-edge'
-        >
-          {children}
-        </div>
-      </PhoneFrameTop>
-    </>
+        data-testid='page-title-row'
+        data-frame-row=''
+        className='flex items-center gap-x-2 bg-paper px-edge *:has-[+h1]:mr-1 max-md:mx-auto max-md:max-w-page max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-sm:gap-x-1 max-sm:*:has-[+h1]:mr-2 wide:hidden md:-mx-edge'
+      >
+        {children}
+      </div>
+    </PhoneFrameTop>
   );
 }
 

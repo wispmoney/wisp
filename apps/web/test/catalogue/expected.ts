@@ -611,6 +611,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       }),
     },
     {
+      sample: 'period',
+      both: {height: 44, paddingLeft: 6},
+      wide: {height: 36, paddingLeft: 13},
+      ...paints(paint('color', INK), {
+        light: {backgroundColor: TRANSPARENT.light},
+        dark: {backgroundColor: TRANSPARENT.dark},
+        lightWide: {backgroundColor: PAPER.lightWide},
+        darkWide: {backgroundColor: PAPER.darkWide},
+      }),
+    },
+    {
       sample: 'soft-hover',
       light: {color: INK.light},
       dark: {color: INK.dark},
@@ -812,6 +823,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36},
     },
     {sample: 'icon-soft', both: {width: 36, height: 36}, ...paint('backgroundColor', SURFACE)},
+    {
+      sample: 'icon-step',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      light: {color: INK_QUIET.light},
+      dark: {color: INK_QUIET.dark},
+      lightWide: {color: INK.lightWide},
+      darkWide: {color: INK.darkWide},
+    },
+    {
+      sample: 'icon-chosen',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      light: {color: ACTION.light, backgroundColor: TINT.light},
+      dark: {color: ACTION.dark, backgroundColor: TINT.dark},
+      lightWide: {color: INK.lightWide, backgroundColor: TRANSPARENT.lightWide},
+      darkWide: {color: INK.darkWide, backgroundColor: TRANSPARENT.darkWide},
+    },
     {
       sample: 'icon-inverse',
       both: {width: 44, height: 44},
@@ -2060,6 +2089,40 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', COLOURS.negative),
     },
     {
+      sample: 'copy-button',
+      part: 'button',
+      both: {height: 44, fontSize: 14.8},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'copy-button-copied',
+      part: 'svg',
+      both: {width: 16, height: 16},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'code-block',
+      part: 'figure',
+      both: {borderRadius: '16px', paddingLeft: 12},
+      wide: {borderRadius: '12px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {sample: 'code-block', part: 'pre', both: {fontSize: 12.8}, ...paint('color', INK)},
+    {
+      sample: 'code-block-copied',
+      part: 'button',
+      both: {fontSize: 14.8},
+      wide: {fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'code-block-refused',
+      part: '[role=alert]',
+      both: {fontSize: 12.8},
+      ...paint('color', COLOURS.negative),
+    },
+    {
       sample: 'amount',
       part: 'input + span',
       both: {fontSize: 12.8},
@@ -2166,6 +2229,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 46, fontFamily: GEIST, fontSize: 16, borderRadius: '16px'},
       wide: {height: 40, fontSize: 14.72, borderRadius: '12px'},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
+    },
+    {
+      sample: 'select-field-icon',
+      part: 'button > svg:first-child',
+      both: {width: 18, height: 18},
     },
     {sample: 'select-field-empty', part: 'button > span', ...paint('color', INK_QUIET)},
     {
@@ -2780,6 +2848,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
       wide: {outlineOffset: 1},
       ...paint('outlineColor', ACTION),
+    },
+    {
+      sample: 'day-grid-arrows',
+      part: '[data-day="12"]',
+      ...paint('backgroundColor', ACTION),
     },
     {
       sample: 'day-grid-busy',
@@ -3663,6 +3736,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {borderBottomWidth: 1},
       ...paint('borderBottomColor', RULE),
     },
+    {sample: 'title-line-w-72', both: {height: 44}, wide: {height: 43.19}},
+    {sample: 'title-line-w-52', both: {height: 88}, wide: {height: 79.19}},
+    {
+      sample: 'scroll-edge',
+      part: '[data-scroll-edge=under]',
+      both: {position: 'absolute'},
+    },
+    {
+      sample: 'scroll-edge-pushed',
+      part: '[data-scroll-edge=over]',
+      both: {position: 'absolute'},
+    },
     {
       sample: 'page-phone-row',
       part: ':has(> [data-phone-row])',
@@ -3802,6 +3887,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'numbered-steps', part: 'li:first-child > span', both: {width: 28, height: 28}},
     {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
     {sample: 'numbered-steps-single', both: {height: 37.6}},
+    {sample: 'numbered-steps-bodies', part: 'h3', both: {fontSize: 14.4, fontFamily: GEIST}},
     {
       sample: 'step-hint',
       part: 'p',

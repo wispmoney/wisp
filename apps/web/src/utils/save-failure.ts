@@ -23,3 +23,5 @@ export const saveFailureTexts = (message: string): [string, ...string[]] => [
   UNCONFIRMED,
   ...[null, 59, 59 * 60].map(tooManyRequestsLine),
 ];
+
+export const withoutText = <Room>({room}: {room: Room}) => ({text: undefined, room});

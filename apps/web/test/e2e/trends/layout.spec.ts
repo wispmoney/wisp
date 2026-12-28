@@ -55,7 +55,13 @@ import {
   outside,
   storeTheme,
 } from '../../utils/layout';
-import {categorySpent, chosenAddress, merchantIdOf, shownPeriod} from '../../utils/trends';
+import {
+  categorySpent,
+  chosenAddress,
+  expectPeriodControlsFit,
+  merchantIdOf,
+  shownPeriod,
+} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -298,22 +304,6 @@ async function expectPhoneHeading(page: Page, width: number) {
   expect.soft(balance.y).toBe(spending.y);
   expect.soft(Math.abs(balance.width - spending.width)).toBeLessThanOrEqual(1);
   expect.soft(spending.width).toBeGreaterThan(width / 5);
-}
-
-async function expectPeriodControlsFit(page: Page, width: number) {
-  const controls = page
-    .getByRole('main')
-    .getByRole('button', {name: /^(Previous (month|year|period)|Period, |Next |Accounts, )/});
-  await expect(controls).toHaveCount(4);
-  const boxes = await Promise.all((await controls.all()).map(boxOf));
-  const ends = boxes.map((box) => box.x + box.width);
-  expect.soft(boxes[0].x).toBeGreaterThanOrEqual(0);
-  expect.soft(ends[3]).toBeLessThanOrEqual(width);
-  for (const [index, box] of boxes.slice(1).entries())
-    expect.soft(box.x).toBeGreaterThanOrEqual(ends[index]);
-  for (const box of boxes)
-    expect.soft(box.y + box.height / 2).toBeCloseTo(boxes[0].y + boxes[0].height / 2, 0);
-  expect.soft(await outside(controls.nth(1), 'span, svg')).toEqual([]);
 }
 
 async function expectFits(page: Page, theme: 'light' | 'dark', width: number) {
