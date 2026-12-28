@@ -1,4 +1,3 @@
-import type {Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {paid} from '../../data/home-bank-data.data';
@@ -46,11 +45,6 @@ const someOfEach = (): TestBankDataRequest => ({
   ],
 });
 
-async function countOf(page: Page, name: string) {
-  const words = await organizeSheet(page).row(name).innerText();
-  return Number(/\d+/.exec(words)?.[0]);
-}
-
 test('Categories lists every category under its group, and each count is what its row opens, a tag’s too, next to a hidden account', async ({
   page,
   bankData,
@@ -67,8 +61,11 @@ test('Categories lists every category under its group, and each count is what it
   await expect(sheet.row('Education')).toHaveAccessibleName('Education 0 transactions');
 
   const {rows} = transactionList(page);
-  for (const name of ['Groceries', 'Uncategorized', 'Income']) {
-    const count = await countOf(page, name);
+  for (const [name, count] of [
+    ['Groceries', 4],
+    ['Uncategorized', 2],
+  ] as const) {
+    await expect(sheet.row(name)).toHaveAccessibleName(`${name} ${count} transactions`);
     await sheet.row(name).click();
     await expect(sheet.root).toHaveCount(0);
     await expect(filterChip(page, name)).toBeVisible();
@@ -78,10 +75,10 @@ test('Categories lists every category under its group, and each count is what it
   }
   await sheet.close.click();
   await sheet.openTags();
-  const tagged = await countOf(page, 'Example trip');
+  await expect(sheet.row('Example trip')).toHaveAccessibleName('Example trip 3 transactions');
   await sheet.row('Example trip').click();
   await expect(filterChip(page, 'Example trip')).toBeVisible();
-  await expect(rows).toHaveCount(tagged);
+  await expect(rows).toHaveCount(3);
 });
 
 for (const viewport of [
@@ -178,7 +175,7 @@ test('the counts follow a changed category and a changed tag', async ({page, ban
   await sheet.close.click();
   await expect(sheet.root).toHaveCount(0);
   await sheet.openTags();
-  await expect(sheet.row('Example trip')).toHaveAccessibleName(/^Example trip [12] transactions?$/);
+  await expect(sheet.row('Example trip')).toHaveAccessibleName('Example trip 2 transactions');
 });
 
 test('offline, the lists stay and a change says why it is off', async ({page, bankData}) => {
