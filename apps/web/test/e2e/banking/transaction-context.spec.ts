@@ -134,12 +134,22 @@ for (const viewport of [
     await expect(details.amount).toHaveText('-€11.49');
     await expect(details.step).toBeFocused();
     await expect(details.title).toBeInViewport();
-    await page.clock.setFixedTime(new Date('2027-03-15T12:00:00+01:00'));
-    await page.reload();
-    await expect(details.series).toContainText('Monthly · Ended');
-    await details.series.click();
-    await expect(page).toHaveURL(/\/upcoming\?series=[0-9a-f]{32}$/);
   });
+
+test('an ended recurring payment says so in the details of its payment, and its row opens it in Upcoming', async ({
+  page,
+  bankData,
+}) => {
+  const later = '2027-03-15';
+  await page.clock.setFixedTime(new Date(`${later}T12:00:00+01:00`));
+  const {bankAccounts} = await bankData(fetchedThrough(later, SERIES));
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await expect(details.series).toContainText('Monthly · Ended');
+  await expect(details.aroundRows).toHaveCount(3);
+  await details.series.click();
+  await expect(page).toHaveURL(/\/upcoming\?series=[0-9a-f]{32}$/);
+});
 
 test('a one-off shows its merchant’s payments around it without comparing them, and All payments lists them', async ({
   page,
@@ -183,7 +193,7 @@ test('six payments to a merchant on one day: the last one listed shows with two 
       ),
     ),
   );
-  const listed = await page.request.get(`${API_URL}/bank-transactions?pagination[pageSize]=6`);
+  const listed = await page.request.get(`${API_URL}/bank-transactions?pagination[pageSize]=50`);
   const {transactions} = (await listed.json()) as BankTransactionsResponse;
   await page.goto(`/transactions?transactionId=${transactions[5].id}`);
   const details = transactionDetails(page);
@@ -269,6 +279,7 @@ test('offline, the payments around one say that they need a connection, and come
   bankData,
 }) => {
   const {bankAccounts} = await bankData(fetchedThrough(TODAY, SERIES));
+  await page.request.get(`${API_URL}/recurring-series?asOf=${TODAY}`);
   await page.goto('/transactions');
   const {open} = transactionRow(page, MERCHANT);
   await expect(open.first()).toBeVisible();
@@ -276,7 +287,7 @@ test('offline, the payments around one say that they need a connection, and come
   await open.first().click();
   const {around, aroundRows, amount} = transactionDetails(page);
   await expect(amount).toHaveText('-€12.99');
-  await expect(around.getByText("Couldn't load the payments around this one")).toBeVisible();
+  await expect(around.getByRole('heading', {name: "You're offline"})).toBeVisible();
   await expect(around.getByRole('status', {name: 'Loading payments'})).toHaveCount(0);
   await context.setOffline(false);
   await expect(aroundRows).toHaveCount(3);

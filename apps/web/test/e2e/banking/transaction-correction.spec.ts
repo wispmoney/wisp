@@ -157,6 +157,7 @@ test('from scrolled details, the categories open with the chosen one in sight, s
     await scrollUnderFinger(page, await boxOf(details.root), browserName);
     expect(await isInScroller(last)).toBe(true);
   }).toPass();
+  await last.hover();
   await expect(async () => {
     await page.mouse.wheel(0, -300);
     expect(await isInScroller(first)).toBe(true);
@@ -271,7 +272,9 @@ for (const {width, at, text} of [
       await expectNoHorizontalOverflow(page);
       const last = details.similar.getByRole('checkbox').last();
       await expect(async () => {
-        await scrollUnderFinger(page, await boxOf(details.root), browserName);
+        const area = await boxOf(details.root);
+        const {y} = await boxOf(details.update);
+        await scrollUnderFinger(page, {...area, height: y - area.y}, browserName);
         expect(await isInScroller(last)).toBe(true);
       }).toPass();
       await expect(details.update).toBeInViewport({ratio: 1});
@@ -558,7 +561,7 @@ test('until the similar transactions load, a correction saves nothing, whether i
   const {ids, writes, details} = await openFirst(page, bankData);
   const release = await holdRequests(page, impactUrl(ids[0]), {times: 1});
   try {
-    await chooseCategory(page, 'Groceries');
+    await chooseCategory(page, 'Eating out');
     await expect.poll(() => release.held.length).toBe(1);
     await expect(details.update).toHaveCount(0);
     await details.close.click();
