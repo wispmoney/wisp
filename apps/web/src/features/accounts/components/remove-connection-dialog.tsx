@@ -1,4 +1,3 @@
-import {useIsMutating} from '@tanstack/react-query';
 import type {BankConnection, BankConnectionRemoveRequest} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
@@ -16,22 +15,32 @@ import {
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
 import {
-  DELETE_BANK_CONNECTION_KEY,
   useDeleteBankConnection,
+  useRunningBankRemoval,
 } from '@/features/banking/api/use-delete-bank-connection';
 import {useBankConnectionRefreshState} from '@/features/banking/api/use-refresh-bank-connection';
-import {isFileConnection, isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
+import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
 import {connectionName} from '../utils/account-labels';
+import {isDestructive, offersKeeping, removalVerb} from '../utils/connection-removal';
 
-const DESTRUCTIVE_CONNECTION_STATUSES = ['AUTHORIZED', 'EXPIRED'] as const;
-const REMOVAL_FAILED = "Couldn't remove the bank connection. Try again in a moment.";
-const REMOVAL_FAILED_TOAST = {
-  title: "Couldn't remove the bank connection",
-  description: 'Try again in a moment.',
+const TRY_AGAIN = 'Try again in a moment.';
+const KEEPING = {
+  confirm: 'Remove connection',
+  pending: 'Removing…',
+  done: 'Bank connection removed',
+  failed: "Couldn't remove the bank connection",
 };
+const DELETING = {
+  confirm: 'Delete everything',
+  pending: 'Deleting…',
+  done: 'Bank connection deleted',
+  failed: "Couldn't delete the bank connection",
+};
+const failedIn = ({failed}: typeof KEEPING) => `${failed}. ${TRY_AGAIN}`;
+
 export const SYNC_IN_PROGRESS_REMOVAL =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
 
@@ -46,9 +55,8 @@ export function RemoveConnectionDialog({
   onOpenChange: (open: boolean) => void;
   onRemoved: (removal: {kept: boolean}) => void;
 }) {
-  const failure = useFailureReport(REMOVAL_FAILED, {
+  const failure = useFailureReport([failedIn(KEEPING), failedIn(DELETING)], {
     toastId: `bank-connection-remove-failed-${connection.id}`,
-    toast: REMOVAL_FAILED_TOAST,
   });
   const {trackOpen} = failure;
   useEffect(() => trackOpen(open), [open, trackOpen]);
@@ -82,36 +90,25 @@ function RemoveStep({
 }) {
   const [keepAccounts, setKeepAccounts] = useState(true);
   const {deleteBankConnection, isPending: isDeleting} = useDeleteBankConnection();
-  const isPending =
-    useIsMutating({
-      mutationKey: DELETE_BANK_CONNECTION_KEY,
-      predicate: ({state}) =>
-        (state.variables as {connectionId?: string} | undefined)?.connectionId === connection.id,
-    }) > 0 || isDeleting;
+  const running = useRunningBankRemoval(connection.id);
+  const isPending = running !== undefined || isDeleting;
   const {isPending: isRefreshing} = useBankConnectionRefreshState(connection.id);
-  const destructive = (DESTRUCTIVE_CONNECTION_STATUSES as readonly string[]).includes(
-    connection.status,
-  );
+  const destructive = isDestructive(connection);
   const accountCount = connection.bankAccounts.length;
   const accountsPhrase =
     accountCount === 1 ? 'account and its' : `${accountCount} accounts and their`;
-  const choosing = destructive && accountCount > 0 && !isFileConnection(connection);
-  const keeping = choosing && keepAccounts;
+  const choosing = offersKeeping(connection);
+  const keeping = choosing && (running ? running.keepAccounts === true : keepAccounts);
   const confirmingDelete = destructive && !keeping;
+  const words = keeping || accountCount === 0 ? KEEPING : DELETING;
   const blocked = isRefreshing || isSyncInProgress(connection);
   const canConfirm = !isPending && !blocked;
   const description = () => {
     if (choosing) return "The bank's access ends. Choose what happens to its accounts.";
     if (accountCount > 0)
-      return `This permanently deletes the connection and the ${accountsPhrase} transactions. This can't be undone.`;
-    return "This permanently deletes the connection. This can't be undone.";
+      return `This deletes the connection and the ${accountsPhrase} transactions. This can't be undone.`;
+    return 'This removes the connection. It has no accounts.';
   };
-  const confirmLabel = () => {
-    if (isPending) return <PendingLabel>Removing…</PendingLabel>;
-    if (keeping) return 'Remove connection';
-    return 'Delete permanently';
-  };
-
   const removal = (): BankConnectionRemoveRequest => {
     if (keeping) return {keepAccounts: true};
     if (confirmingDelete) return {confirmation: 'DELETE'};
@@ -120,13 +117,13 @@ function RemoveStep({
 
   const remove = async () => {
     if (!canConfirm) return;
-    const reportFailure = failure.attempt();
+    const reportFailure = failure.attempt(failedIn(words));
     try {
       await deleteBankConnection(connection.id, removal());
-      notice('Bank connection removed', {id: `bank-connection-removed-${connection.id}`});
+      notice(words.done, {id: `bank-connection-removed-${connection.id}`});
       onRemoved({kept: keeping});
     } catch (error) {
-      reportFailure(error);
+      reportFailure(error, {away: {title: words.failed, description: TRY_AGAIN}});
     }
   };
 
@@ -138,15 +135,17 @@ function RemoveStep({
     },
     {
       keep: false,
-      title: 'Delete everything',
-      detail: `Permanently deletes the ${accountsPhrase} transactions. This can't be undone.`,
+      title: DELETING.confirm,
+      detail: `Deletes the ${accountsPhrase} transactions. This can't be undone.`,
     },
   ];
 
   return (
     <>
       <ResponsiveDialogHeader className='text-start'>
-        <ResponsiveDialogTitle>Remove {connectionName(connection)}?</ResponsiveDialogTitle>
+        <ResponsiveDialogTitle>
+          {removalVerb(connection)} {connectionName(connection)}?
+        </ResponsiveDialogTitle>
         <ResponsiveDialogDescription>{description()}</ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <form
@@ -163,7 +162,7 @@ function RemoveStep({
                 <legend className='sr-only'>What happens to the accounts</legend>
                 <div className='divide-y overflow-hidden rounded-md border'>
                   {choices.map((choice) => {
-                    const checked = keepAccounts === choice.keep;
+                    const checked = keeping === choice.keep;
                     return (
                       <label
                         key={choice.title}
@@ -200,7 +199,7 @@ function RemoveStep({
                 </div>
               </fieldset>
             )}
-            {failure.failed && <FailureAlert>{REMOVAL_FAILED}</FailureAlert>}
+            {failure.failed && <FailureAlert>{failure.inPlace.text!}</FailureAlert>}
             {blocked && !isPending && (
               <p role='status' className='text-body-small text-muted-foreground'>
                 {SYNC_IN_PROGRESS_REMOVAL}
@@ -216,7 +215,7 @@ function RemoveStep({
             data-testid={`remove-bank-confirm-${connection.id}`}
             className='md:order-2'
           >
-            {confirmLabel()}
+            {isPending ? <PendingLabel>{words.pending}</PendingLabel> : words.confirm}
           </Button>
           <Button variant='outline' type='button' onClick={onCancel} className='md:order-1'>
             Cancel

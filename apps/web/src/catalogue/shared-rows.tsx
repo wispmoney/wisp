@@ -1109,7 +1109,7 @@ function PageStates() {
           <StateBlock
             icon={<Inbox />}
             title='No transactions yet'
-            action={<Button width='content'>Add a statement</Button>}
+            action={<Button width='content'>Continue to Example Bank</Button>}
           />
         </div>
       </Specimen>

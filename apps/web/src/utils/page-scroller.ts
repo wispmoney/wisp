@@ -20,7 +20,7 @@ export function roomToStay(area: HTMLElement | null) {
 
 const sideScroller = () =>
   document.querySelector<HTMLElement>(
-    '[data-side-scroller][role=group], [data-side-scroller] > [role=group]',
+    '[data-side-scroller]:is([role=group], [data-radix-scroll-area-viewport]), [data-side-scroller] > [role=group]',
   );
 
 let stopKeeping: (() => void) | null = null;
@@ -44,15 +44,17 @@ export function keepInPlace(row: HTMLElement) {
   observer.observe(pageScroller()?.firstElementChild ?? document.body);
 }
 
+export function isPartlyInView(part: HTMLElement) {
+  const {top, bottom} = part.getBoundingClientRect();
+  return bottom > 0 && top < window.innerHeight;
+}
+
 export function keepRowInView(rows: string, opened?: HTMLElement | null) {
-  const inView = (row: HTMLElement) => {
-    const {top, bottom} = row.getBoundingClientRect();
-    return bottom > 0 && top < window.innerHeight;
-  };
-  const row =
-    opened?.isConnected && inView(opened)
-      ? opened
-      : [...document.querySelectorAll<HTMLElement>(rows)].find(inView);
+  if (opened?.isConnected && isPartlyInView(opened)) {
+    if (opened.closest(rows)) opened.scrollIntoView({block: 'nearest'});
+    return keepInPlace(opened);
+  }
+  const row = [...document.querySelectorAll<HTMLElement>(rows)].find(isPartlyInView);
   if (row) keepInPlace(row);
 }
 
