@@ -11,11 +11,11 @@ import {PropertyGroup} from '@/components/core/property-row';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
+import {shortDate} from '@/features/banking/utils/account-freshness';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {canTakeFocusBack} from '@/utils/is-shown';
 
-import {formatDay} from '../../utils/format-settings-date';
 import {RevokeTokenDialog} from './revoke-token-dialog';
 import {useOpenCreateToken} from './use-open-create-token';
 
@@ -28,7 +28,7 @@ function lastUse(lastUsedAt: string | null) {
   const date = new Date(lastUsedAt);
   if (isToday(date)) return 'Last used today';
   if (isYesterday(date)) return 'Last used yesterday';
-  return `Last used ${formatDay(date)}`;
+  return `Last used ${shortDate(lastUsedAt)}`;
 }
 
 function TokenState({token: {lastUsedAt, expiresAt}}: {token: PersonalAccessToken}) {
@@ -40,7 +40,7 @@ function TokenState({token: {lastUsedAt, expiresAt}}: {token: PersonalAccessToke
       <span className={cn(isSoon && 'max-wide:hidden')}>{lastUse(lastUsedAt)}</span>
       <span className='max-wide:hidden'>{'\u00a0· '}</span>
       <span className={cn(!isSoon && 'max-wide:hidden', isPast(date) && 'text-negative')}>
-        {isPast(date) ? 'Expired' : `Expires ${formatDay(date)}`}
+        {isPast(date) ? 'Expired' : `Expires ${shortDate(expiresAt)}`}
       </span>
     </>
   );
