@@ -4,8 +4,7 @@ import {useMemo, useState} from 'react';
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
-import {Button, LinkEnd, TextLink} from '@/components/core/button';
-import {MoneyWords} from '@/components/core/figure';
+import {Button, LinkWords, TextLink} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {TEXT_LOOK, TEXT_ROOM} from '@/components/core/text-look';
@@ -153,7 +152,9 @@ export function ReadingLine({
               room={[
                 ...(words.longest ?? LONGEST_DAY).map(({day, only}, i) => (
                   <span key={i} className={cn('inline-flex items-center', TEXT_LOOK, TEXT_ROOM)}>
-                    <OnlyDay day={day} currency={currency ?? fallbackCurrency} only={only} />
+                    <LinkWords trailingIcon={<ChevronRight aria-hidden />}>
+                      {onlyDay({day, only}, currency ?? fallbackCurrency)}
+                    </LinkWords>
                   </span>
                 )),
                 <NothingOn key='nothing' day={LONGEST_DAY[0].day} words={words} />,
@@ -166,8 +167,9 @@ export function ReadingLine({
                   <TextLink
                     {...linkFrom('only', {to: '/transactions', search: links.only})}
                     data-testid='only-day-link'
+                    trailingIcon={<ChevronRight aria-hidden />}
                   >
-                    <OnlyDay day={linked} currency={currency} only={words.only} />
+                    {onlyDay({day: linked, only: words.only}, currency)}
                   </TextLink>
                 )}
               </div>
@@ -235,23 +237,9 @@ function NothingOn({day, words: {nothing}}: {day: ReadingDay; words: LineWords})
   return nothing && <p className='text-link text-ink-quiet'>{nothing(dayLabel(day.date))}</p>;
 }
 
-function OnlyDay({day, currency, only}: LongestLink & {currency: string}) {
-  const end = <ChevronRight aria-hidden />;
-  if (only || day.only === null)
-    return (
-      <span>
-        {only?.(day)}
-        <LinkEnd icon={end}>{'\u2060'}</LinkEnd>
-      </span>
-    );
-  return (
-    <span>
-      On {dayLabel(day.date)}:{' '}
-      <LinkEnd icon={end}>
-        <MoneyWords size='link'>{centsMoney(day.only, currency)}</MoneyWords>
-      </LinkEnd>
-    </span>
-  );
+function onlyDay({day, only}: LongestLink, currency: string) {
+  if (only || day.only === null) return only?.(day) ?? '';
+  return `On ${dayLabel(day.date)}: ${centsMoney(day.only, currency)}`;
 }
 
 function valueText(day: ReadingDay | undefined, currency: string, words: LineWords) {

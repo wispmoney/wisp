@@ -19,6 +19,7 @@ import {
   pageScroller,
   storeTheme,
 } from '../../utils/layout';
+import {underlineOf} from '../../utils/pixels';
 import {recordQueries} from '../../utils/requests';
 import {flushPersistence, offlineStatus, refocus} from '../../utils/saved-data';
 
@@ -61,7 +62,9 @@ function quickSearch(page: Page) {
     merchants: group('Merchants'),
     recent: group('Recent transactions'),
     transactions: group('Transactions'),
-    results: layer.getByRole('link', {name: 'See results in Transactions'}),
+    results: layer.getByRole('link', {
+      name: /^See (all [\d,]+ transactions|results in Transactions)$/,
+    }),
     status: layer.getByRole('status').first(),
   };
 }
@@ -104,6 +107,14 @@ const rowsTooWideOrOver = (group: Locator) =>
     });
   });
 
+const hintFits = (field: Locator) =>
+  field.evaluate((input: HTMLInputElement) => {
+    input.value = input.placeholder;
+    const fits = input.scrollWidth <= input.clientWidth;
+    input.value = '';
+    return fits;
+  });
+
 const stopTimers = async (page: Page) =>
   page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 
@@ -126,9 +137,14 @@ test.describe('quick search', () => {
     await expect(layer.getByRole('link', {name: 'View all transactions'})).toBeVisible();
 
     await page.keyboard.type('bookshop');
-    const {transactions} = quickSearch(page);
-    await expect(transactions).toContainText('7 in all');
+    const {results, transactions} = quickSearch(page);
     await expect(transactions.getByRole('link')).toHaveCount(5);
+    await expect(results).toHaveText('See all 7 transactions');
+    expect(Math.min(...(await underlineOf(results)))).toBeGreaterThan(0.95);
+    await field.fill('20.50');
+    await expect(results).toHaveText('See results in Transactions');
+    await field.fill('bookshop');
+    await expect(results).toHaveText('See all 7 transactions');
     await expect(page).toHaveURL(/\/upcoming$/);
 
     await transactions.getByRole('link').first().click();
@@ -349,17 +365,17 @@ test.describe('quick search', () => {
     const asked = recordQueries(page, /\/bank-transactions$/, (query) =>
       query.has('filter[search]'),
     );
-    const {field, transactions} = await openWithSlash(page);
+    const {field, results, transactions} = await openWithSlash(page);
     try {
       await field.fill('housing');
       await expect.poll(() => release.held.length).toBe(1);
       await field.fill('bookshop');
-      await expect(transactions).toContainText('7 in all');
+      await expect(results).toHaveText('See all 7 transactions');
     } finally {
       release();
     }
     await (await late).finished();
-    await expect(transactions).toContainText('7 in all');
+    await expect(results).toHaveText('See all 7 transactions');
     await expect(transactions.getByRole('link', {name: /^Example Bookshop/})).toHaveCount(5);
     expect(asked.all.map((query) => query.get('filter[search]'))).toEqual(['housing', 'bookshop']);
   });
@@ -415,7 +431,11 @@ test.describe('quick search', () => {
       await expectLoaded(page);
       const check = async () => {
         const {field, layer, transactions} = await openWithSlash(page);
-        await expect(field).toHaveAttribute('placeholder', 'Search');
+        await expect(field).toHaveAttribute(
+          'placeholder',
+          'Search pages, merchants and transactions',
+        );
+        expect(await hintFits(field)).toBe(true);
         await field.fill('bookshop');
         await expect(transactions.getByRole('link')).toHaveCount(5);
         await animationsSettled(layer);

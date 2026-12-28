@@ -33,6 +33,7 @@ export type SearchPanelProps = {
   onClosed: () => void;
 };
 
+const FIELD = 'Search pages, merchants and transactions';
 const GREY_MERCHANT: RowWords[] = [{title: 'Example Market', detail: '20 transactions'}];
 
 const isHidden = (opener: HTMLElement | null) => !!opener?.isConnected && !isShown(opener);
@@ -71,6 +72,11 @@ export function SearchPanel({
   const rows = transactions?.transactions.slice(0, TRANSACTIONS) ?? [];
   const haveBothFailed = Boolean(transactionsFailure && merchantsFailure);
   const all = query === '' ? {} : {search: query};
+  const hasMore = transactions && transactions.total > rows.length;
+  const seeResults = hasMore
+    ? `See all ${countLabel(transactions.total, 'transaction')}`
+    : 'See results in Transactions';
+  const allLink = isSearching ? seeResults : 'View all transactions';
 
   const openFromField = (event: KeyboardEvent) => {
     event.preventDefault();
@@ -118,8 +124,8 @@ export function SearchPanel({
         search={
           <SearchField
             ref={field}
-            label='Search pages, merchants and transactions'
-            placeholder='Search'
+            label={FIELD}
+            placeholder={FIELD}
             value={text}
             maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
             autoComplete='off'
@@ -166,14 +172,7 @@ export function SearchPanel({
             </p>
           )}
           {transactions?.total !== 0 && (
-            <ResultGroup
-              name={isSearching ? 'Transactions' : 'Recent transactions'}
-              note={
-                isSearching && transactions && transactions.total > rows.length
-                  ? `${transactions.total.toLocaleString()} in all`
-                  : undefined
-              }
-            >
+            <ResultGroup name={isSearching ? 'Transactions' : 'Recent transactions'}>
               {transactionsFailure && (
                 <FailedLoad
                   size='line'
@@ -207,14 +206,8 @@ export function SearchPanel({
           )}
           {rows.length > 0 && (
             <div className='mt-2 flex justify-center border-t border-rule pt-1'>
-              <TextLink to='/transactions' search={all}>
-                <span className='[gap:inherit] text-center text-balance'>
-                  {isSearching ? 'See results in ' : 'View all '}
-                  <span className='inline-flex items-center [gap:inherit]'>
-                    {isSearching ? 'Transactions' : 'transactions'}
-                    <ArrowRight aria-hidden />
-                  </span>
-                </span>
+              <TextLink to='/transactions' search={all} trailingIcon={<ArrowRight aria-hidden />}>
+                {allLink}
               </TextLink>
             </div>
           )}

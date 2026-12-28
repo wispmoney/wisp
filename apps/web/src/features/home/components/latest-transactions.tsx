@@ -119,9 +119,11 @@ function TransactionLines({
 export function AllTransactionsLink({search}: {search: TransactionsSearch}) {
   const linkFrom = useOpenerLinks('latest');
   return (
-    <TextLink {...linkFrom('all', {to: '/transactions', search})}>
+    <TextLink
+      {...linkFrom('all', {to: '/transactions', search})}
+      trailingIcon={<ChevronRight aria-hidden />}
+    >
       All
-      <ChevronRight aria-hidden />
     </TextLink>
   );
 }

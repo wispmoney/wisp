@@ -181,9 +181,11 @@ export function CategoryTransactions({
       title={TITLE}
       part={PART}
       action={
-        <TextLink {...linkFrom('all', {to: '/transactions', search: filters})}>
+        <TextLink
+          {...linkFrom('all', {to: '/transactions', search: filters})}
+          trailingIcon={<ChevronRight aria-hidden />}
+        >
           {OPEN}
-          <ChevronRight aria-hidden />
         </TextLink>
       }
     >

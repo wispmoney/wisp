@@ -4,6 +4,7 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {MoneyWords} from './figure';
 import {
   LIST_LOOK,
   NOTE_LOOK,
@@ -112,17 +113,34 @@ const LINK_LOOKS = {
   quiet: QUIET_LOOK,
 } as const;
 
+type LinkText = string | readonly (string | number)[];
+type LinkWordsProps = {trailingIcon?: ReactNode; children: LinkText};
+
+export function LinkWords({trailingIcon, children}: LinkWordsProps) {
+  return (
+    <span className='min-w-0'>
+      <MoneyWords size='link'>{[children].flat().join('')}</MoneyWords>
+      {trailingIcon && (
+        <span className='whitespace-nowrap [&_svg]:ml-link-gap [&_svg]:inline [&_svg]:align-[-0.19em]'>
+          {'\u2060'}
+          {trailingIcon}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function TextLink({
   look = 'action',
   height = 'row',
   className,
+  trailingIcon,
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {
   look?: keyof typeof LINK_LOOKS;
   height?: keyof typeof LINK_HEIGHTS;
-  children: ReactNode;
-}) {
+} & LinkWordsProps) {
   return (
     <Link
       data-variant={look === 'action' ? 'text' : undefined}
@@ -134,7 +152,7 @@ export function TextLink({
       )}
       {...props}
     >
-      <span className='flex min-w-0 items-center [gap:inherit]'>{children}</span>
+      <LinkWords trailingIcon={trailingIcon}>{children}</LinkWords>
     </Link>
   );
 }
@@ -208,15 +226,6 @@ export function InlineAnchor({
     <a {...INLINE_LINK} {...props}>
       <span>{children}</span>
     </a>
-  );
-}
-
-export function LinkEnd({icon, children}: {icon: ReactNode; children: ReactNode}) {
-  return (
-    <span className='whitespace-nowrap [&_svg]:ml-link-gap [&_svg]:inline [&_svg]:align-[-0.19em]'>
-      {children}
-      {icon}
-    </span>
   );
 }
 

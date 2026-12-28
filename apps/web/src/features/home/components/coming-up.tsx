@@ -74,9 +74,8 @@ export function ComingUp({
 export function UpcomingLink({more}: {more: number}) {
   const linkFrom = useOpenerLinks('coming');
   return (
-    <TextLink {...linkFrom('all', {to: '/upcoming'})}>
+    <TextLink {...linkFrom('all', {to: '/upcoming'})} trailingIcon={<ChevronRight aria-hidden />}>
       {more > 0 ? `${more} more` : 'All'}
-      <ChevronRight aria-hidden />
     </TextLink>
   );
 }

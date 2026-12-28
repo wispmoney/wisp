@@ -197,9 +197,8 @@ function BarReading({
             </span>
           ))}
           {chosen?.link && (
-            <TextLink ref={linkRef} {...chosen.link}>
+            <TextLink ref={linkRef} {...chosen.link} trailingIcon={chevron}>
               {typeof linkLabel === 'string' ? linkLabel : linkLabel.of(chosen)}
-              {chevron}
             </TextLink>
           )}
         </span>
