@@ -7,7 +7,7 @@ import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {expectLoaded, setTextSize} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
-import {categorySpent, openReport} from '../../utils/trends';
+import {categorySpent, openReport, viewed} from '../../utils/trends';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
@@ -44,6 +44,7 @@ for (const {width, text} of [
   for (const {last, order} of [
     {last: 'the total', order: [REST, DATES, TOTAL]},
     {last: 'the dates of the data', order: [REST, TOTAL, DATES]},
+    {last: 'the rest', order: [TOTAL, DATES, REST]},
   ])
     test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends when ${last} comes last`, async ({
       page,
@@ -86,19 +87,25 @@ for (const {width, text} of [
       }
     });
 
-for (const {name, address, words} of [
-  {name: 'Trends', address: '/trends?compare=previous', words: "Couldn't load your spending"},
+for (const {name, width, address, words} of [
   {
-    name: "a category's page",
+    name: 'Trends',
+    width: 390,
+    address: '/trends?compare=previous',
+    words: "Couldn't load your spending",
+  },
+  ...[390, 1440].map((width) => ({
+    name: `a category's page at ${width}px`,
+    width,
     address: '/trends/categories/GROCERIES',
     words: "Couldn't load this category",
-  },
+  })),
 ])
   test(`in ${name}, a total that fails says so before the dates of the data are in, which then move nothing, and Try again fills it in with its notes`, async ({
     page,
     bankData,
   }) => {
-    await page.setViewportSize({width: 390, height: 1000});
+    await page.setViewportSize({width, height: 1000});
     await bankData(OLD_CARD);
     await openReport(page, bankData, 'compare=previous');
     await page.addInitScript(() => localStorage.clear());
@@ -106,7 +113,7 @@ for (const {name, address, words} of [
     let failing = true;
     await rateLimited(page, '**/bank-transactions/spending-pace?**', {when: () => failing});
     const release = await holdRequests(page, DATES);
-    const spending = page.getByRole('region', {name: /^Spending/});
+    const spending = page.getByRole('region', {name: /^(Spent in|Spending)/});
     try {
       await page.goto(address);
       await expect(spending.getByRole('alert')).toContainText(words);
@@ -119,10 +126,35 @@ for (const {name, address, words} of [
     expect(await movedPlaces(page)).toEqual([]);
     failing = false;
     await spending.getByRole('button', {name: 'Try again'}).click();
-    await expect(page.getByText(/^Example Old Card has no data after/)).toBeVisible();
+    await expect(
+      page.getByRole('paragraph').filter({hasText: /^Example Old Card has no data after/}),
+    ).toBeVisible();
     await expect(spending.getByRole('alert')).toHaveCount(0);
     await expectLoaded(page.getByRole('main'));
   });
+
+test('in Balance, the balance shows when the total of spending fails, before the dates of the data are in, which then move nothing', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 1000});
+  await bankData(OLD_CARD);
+  await openReport(page, bankData, 'compare=previous');
+  await page.addInitScript(() => localStorage.clear());
+  await recordPlaces(page, {outsideRegions: true});
+  await rateLimited(page, '**/bank-transactions/spending-pace?**');
+  const release = await holdRequests(page, DATES);
+  try {
+    await page.goto('/trends?view=balance');
+    await expect(viewed(page, 'balance').amount).toBeVisible();
+    expect(release.held.length).toBeGreaterThan(0);
+    await arriveAfter(page, DATES, release);
+  } finally {
+    release();
+  }
+  await expectLoaded(page.getByRole('main'));
+  expect(await movedPlaces(page)).toEqual([]);
+});
 
 for (const {name, address} of [
   {name: 'Trends', address: '/trends?compare=previous'},
@@ -140,7 +172,7 @@ for (const {name, address} of [
     await page.clock.install({time: OCTOBER_NOW});
     const release = await holdRequests(page, COVERAGE);
     const figure = page
-      .getByRole('region', {name: /^Spending/})
+      .getByRole('region', {name: /^(Spent in|Spending)/})
       .getByText(/^€[\d,.]+$/)
       .first();
     try {
@@ -148,7 +180,9 @@ for (const {name, address} of [
       await expect.poll(() => release.held.length).toBe(1);
       await page.clock.runFor(5_000);
       await expect(figure).toBeVisible();
-      await expect(page.getByText(/^Savings has no data after/)).toBeVisible();
+      await expect(
+        page.getByRole('paragraph').filter({hasText: /^Savings has no data after/}),
+      ).toBeVisible();
       await expectLoaded(page.getByRole('main'));
       await arriveAfter(page, COVERAGE, release);
     } finally {
