@@ -32,7 +32,7 @@ export function AccountRow({
   const converted = convertedText(entry);
   const facts = [bank && accountBankName(account), accountDetail(account, name)].filter(Boolean);
   return (
-    <li data-testid={accountRow(account.id)}>
+    <li data-testid={accountRow(account.id)} className='@container/rows min-h-row'>
       <Row
         selected={isOpen}
         onClick={() => onOpen(account.id)}

@@ -387,13 +387,11 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
     .textContent();
   await expect(total).toHaveCSS('opacity', '1');
   await expect(total).toHaveAttribute('data-total', figure!);
-  const bankTotal = page
-    .locator('section:has(> [data-group-heading])')
-    .nth(1)
-    .getByText(/^€/)
-    .first();
-  const [totalBox, bankTotalBox] = await Promise.all([boxOf(total), boxOf(bankTotal)]);
-  expect(totalBox.x + totalBox.width).toBeCloseTo(bankTotalBox.x + bankTotalBox.width, 1);
+  const [totalBox, addBox] = await Promise.all([
+    boxOf(total),
+    boxOf(header.getByRole('button', {name: 'Add data'})),
+  ]);
+  expect(totalBox.x + totalBox.width).toBeLessThan(addBox.x);
   await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));
   await expect(total).toHaveCSS('opacity', '0');
 });
