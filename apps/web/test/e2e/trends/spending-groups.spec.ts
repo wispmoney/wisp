@@ -17,6 +17,7 @@ import {expect, home, settingsDialog, sidebar, test, transactionList} from '../.
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
+  UNDER_THE_LID,
   atLargeText,
   boxOf,
   expectLoaded,
@@ -461,6 +462,11 @@ for (const [width, height, text] of [
     await page.mouse.wheel(0, 4000);
     await pageScrollSettled(page);
     const pageTop = await scrollTop(pageScroller(page));
+    const header = page.locator('[data-opener-part=header]');
+    expect((await boxOf(header)).y).toBeCloseTo(
+      (await boxOf(pageScroller(page))).y - UNDER_THE_LID,
+      1,
+    );
     const tabs = page.getByRole('tablist', {name: 'Group by'});
     const {y} = await boxOf(tabs);
     for (const [name, region] of [
