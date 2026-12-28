@@ -11,6 +11,7 @@ import {EmailService} from '@core/email/email.service';
 import {authError} from '@core/errors/wisp.error';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
 import {REDIS} from '@core/redis/redis.constants';
+import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 import {AccountService, isUniqueViolation} from '@modules/account/account.service';
 import {addressInUseNoticesKey, emailChangeKey, hashSecret, signupCodeKey} from '@modules/account/auth-secret-keys';
@@ -23,7 +24,7 @@ import {PasswordResetService} from './password-reset.service';
 
 type PendingEmailChange = {tokenHash: string; email: Account['email']};
 
-export const verificationCodeInvalid = () => authError(400, 'verification_code_invalid');
+const verificationCodeInvalid = () => authError(400, 'verification_code_invalid');
 const emailChangeLinkInvalid = () => authError(400, 'email_change_link_invalid');
 
 export const EMAIL_CHANGE_VERIFICATION_SUBJECT = 'Confirm your new Wisp email';
@@ -64,6 +65,7 @@ export class EmailVerifierService {
 		private readonly emailService: EmailService,
 		private readonly accountService: AccountService,
 		private readonly passwordResetService: PasswordResetService,
+		private readonly sessionService: SessionService,
 		private readonly limiter: SlidingWindowLimiter,
 		private readonly twoFactorService: TwoFactorService,
 		private readonly securityEmailService: SecurityEmailService,
@@ -95,10 +97,11 @@ export class EmailVerifierService {
 			isPasswordValid ? hashSecret(code) : '',
 			SIGNUP_CODE_MAX_ATTEMPTS,
 		);
-		if (matched !== 1 || !(await this.accountService.confirmEmail(account.id, account.password))) {
-			throw verificationCodeInvalid();
-		}
-		return await this.accountService.findById(account.id);
+		if (matched !== 1) throw verificationCodeInvalid();
+		// apps/api/docs/sign-up.md, "Sign-up": confirming first ends every earlier session.
+		const generation = await this.sessionService.revokeAllCredentials(account.id, null);
+		if (!(await this.accountService.confirmEmail(account.id, account.password))) throw verificationCodeInvalid();
+		return {account: await this.accountService.findById(account.id), generation};
 	}
 
 	async resendWelcomeEmail(email: Account['email']): Promise<void> {
@@ -110,7 +113,7 @@ export class EmailVerifierService {
 	}
 
 	async sendWelcomeEmail(account: Account): Promise<void> {
-		const {email, name, isEmailVerified} = account;
+		const {email, isEmailVerified} = account;
 
 		if (isEmailVerified) {
 			throw authError(400, 'email_already_verified');
@@ -124,7 +127,7 @@ export class EmailVerifierService {
 				to: email,
 				subject: 'Confirm your email for Wisp',
 				template: 'welcome',
-				context: {name, verificationUrl, code, expiration: this.EXPIRATION_TEXT},
+				context: {verificationUrl, code, expiration: this.EXPIRATION_TEXT},
 			},
 			account.id,
 		);
@@ -177,7 +180,7 @@ export class EmailVerifierService {
 				to: newEmail,
 				subject: EMAIL_CHANGE_VERIFICATION_SUBJECT,
 				template: 'verify-new-email',
-				context: {name: account.name, verificationUrl, expiration: this.EXPIRATION_TEXT},
+				context: {verificationUrl, expiration: this.EXPIRATION_TEXT},
 			},
 			account.id,
 		);

@@ -533,7 +533,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       });
       await pickTransactionCategory(page, 'Travel');
       await expect(toasts(page)).toContainText(
-        `${PREVIEW_FAILED}Too many requests. Try again later.`,
+        `${PREVIEW_FAILED}Too many requests. Try again in a moment.`,
       );
       expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(paymentDetails(page).category).toHaveText('Uncategorized');
@@ -550,7 +550,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         body: {statusCode: 401, message: 'Unauthorized'},
       });
       await pickTransactionCategory(page, 'Travel');
-      await expect(page.getByText('Your session has expired')).toBeVisible();
+      await expect(page.getByText('You were logged out')).toBeVisible();
       await expect(page).toHaveURL(/\/login/);
       await expect(page.getByText(PREVIEW_FAILED)).toHaveCount(0);
       expect(writes).toEqual([]);

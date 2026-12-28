@@ -632,7 +632,7 @@ test('a retry that fills in the balance leaves the focus in a message the person
   let failing = true;
   await refuse(page, '**/bank-connections', () => failing);
   await page.goto('/verify-email');
-  await expect(toasts(page)).toContainText('Your email has already been verified.');
+  await expect(toasts(page)).toContainText('Your email is already confirmed.');
   await setToastsPaused(page, true);
   const failed = page.getByRole('alert').filter({hasText: "Couldn't load your balance"});
   await expect(failed).toBeVisible();

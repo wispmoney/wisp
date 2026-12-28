@@ -1227,6 +1227,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {
+      sample: 'page-title-beside-sign',
+      part: 'h1',
+      both: {height: 44, fontSize: 25.32},
+      wide: {height: 43.19, fontSize: 32},
+      ...paint('color', INK),
+    },
+    {
       sample: 'page-title-long',
       part: 'h1',
       both: {width: 224, height: 44, fontSize: 31.04},

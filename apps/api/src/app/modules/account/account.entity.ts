@@ -22,8 +22,8 @@ export class Account {
 	@Expose()
 	id: string;
 
-	@Column({type: 'varchar', length: 255})
-	@Expose()
+	@Column({type: 'varchar', length: 255, select: false})
+	@Exclude()
 	name: string;
 
 	@Index()

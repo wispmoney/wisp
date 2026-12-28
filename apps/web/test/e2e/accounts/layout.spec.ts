@@ -11,18 +11,18 @@ import {addMonths, differenceInCalendarDays, format, subDays, subMonths} from 'd
 
 import {bankImport} from '../../data/bank-import.data';
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
-import {mockApi, mockBankRefresh} from '../../utils/api-mocks';
+import {holdRequests, mockApi, mockBankRefresh} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
-  expectPanelBesidePage,
   expectTextInside,
   expectTheme,
   fieldTextStart,
   pageScroller,
+  setTextSize,
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
@@ -270,8 +270,7 @@ async function expectRowsWhole(page: Page, width: number, minRowHeight: number) 
     const rowBox = await boxOf(row);
     expect(rowBox.height).toBeGreaterThanOrEqual(minRowHeight);
     expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(width);
-    for (const amount of await row.locator('.numeric').all())
-      expect(await amount.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await brokenAmounts(row)).toEqual([]);
   }
 }
 
@@ -290,19 +289,15 @@ async function expectTotalWhole(page: Page, width: number) {
 async function expectPanelWhole(page: Page, width: number, what: string) {
   const {panel} = accountsPage(page);
   await animationsSettled(panel);
-  if (width >= 1024)
-    await expectPanelBesidePage(
-      page,
-      page.getByRole('complementary', {name: 'Account details'}),
-      what,
-    );
   const panelBox = await boxOf(panel);
   expect(panelBox.x + panelBox.width, what).toBeLessThanOrEqual(width);
-  let across = width;
-  if (width >= 1280) across = 416;
-  else if (width >= 1024) across = 320;
-  expect(across - panelBox.width, what).toBeGreaterThanOrEqual(0);
-  expect(across - panelBox.width, what).toBeLessThanOrEqual(2);
+  if (width >= 1024) {
+    const list = await boxOf(accountsPage(page).total);
+    const title = await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1}));
+    expect(panelBox.x, what).toBeGreaterThan(list.x + list.width);
+    expect(panelBox.y, what).toBeCloseTo(title.y, 0);
+    expect(panelBox.y + panelBox.height, what).toBeLessThanOrEqual(900);
+  } else expect(width - panelBox.width, what).toBeLessThanOrEqual(2);
   for (const part of await panel.locator('dl > div, section, .numeric').all()) {
     const box = await boxOf(part);
     const text = `${what}: ${await part.evaluate((el) => el.textContent?.slice(0, 40))}`;
@@ -560,7 +555,8 @@ test('keeps the row in place when its panel opens and closes on a short window a
   await expect(accounts.panel).toBeVisible();
   await animationsSettled(last);
   expect((await boxOf(last)).y).toBeCloseTo(lastTop, 0);
-  await wheelPage(last, -50);
+  await wheelPage(last, -10);
+  await expect(last).toBeInViewport({ratio: 1});
   const closeTop = (await boxOf(last)).y;
   await accounts.closePanel.click();
   await expect(accounts.panel).toBeHidden();
@@ -606,6 +602,101 @@ for (const width of [1440, 1024]) {
     await expectNoHorizontalOverflow(page);
   });
 }
+
+for (const {width, text, isCounted} of [
+  {width: 390, text: 100, isCounted: true},
+  {width: 390, text: 200, isCounted: false},
+  {width: 320, text: 100, isCounted: true},
+  {width: 320, text: 150, isCounted: false},
+  {width: 1024, text: 100, isCounted: true},
+])
+  test(`at ${width}px with ${text}% text, the attention sign ${isCounted ? 'and its count join' : 'joins'} the title, and nothing in its row or below moves`, async ({
+    page,
+    bankData,
+  }) => {
+    for (const bankName of ['Example Bank', 'Example Second Bank'])
+      await bankData({bankName, consentValidUntil: ago(1), accounts: [{name: 'Example Checking'}]});
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, `${text}%`);
+    const {attention, total, loading} = accountsPage(page);
+    const places = async () => ({
+      title: await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1})),
+      add: await boxOf(page.getByRole('button', {name: 'Add data'})),
+      top: (await boxOf(total)).y,
+    });
+    const banks = await holdRequests(page, `${API_URL}/bank-connections`);
+    await page.goto('/accounts');
+    await expect(loading).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await places();
+    banks();
+    await expect(attention).toHaveAccessibleName('2 banks need attention');
+    expect(await places()).toEqual(before);
+    const count = await boxOf(attention.getByText('2', {exact: true}));
+    expect(count.width > 1).toBe(isCounted);
+    const sign = await boxOf(attention.locator('svg'));
+    expect(sign.x - (before.title.x + before.title.width)).toBeGreaterThanOrEqual(7.5);
+    expect(sign.x + sign.width).toBeLessThanOrEqual(before.add.x);
+    await expectNoHorizontalOverflow(page);
+  });
+
+for (const {width, text} of [
+  {width: 320, text: 150},
+  {width: 390, text: 200},
+])
+  test(`at ${width}px with ${text}% text, the range buttons come once the lines above them are known, and stay in place while the balance line loads`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      bankName: 'Example Bank',
+      accounts: [
+        {name: 'Example Checking', balance: '200.00'},
+        {name: 'Example Dollars', currency: 'USD', balance: '100.00'},
+      ],
+    });
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, `${text}%`);
+    const {total, loading, balanceRange} = accountsPage(page);
+    const banks = await holdRequests(page, `${API_URL}/bank-connections`);
+    const trend = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
+    const range = balanceRange(total);
+    await page.goto('/accounts');
+    await expect(loading).toBeVisible();
+    await expect(range).toBeHidden();
+    banks();
+    await expect(total.getByText(/^No total, because an exchange rate/)).toBeVisible();
+    await expect(range).toBeVisible();
+    const place = await boxOf(range);
+    trend();
+    await expect(total).not.toHaveAttribute('aria-busy');
+    expect(await boxOf(range)).toEqual(place);
+  });
+
+test('closing an account whose row stands partly under the edge of the window brings the whole row into view', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 700});
+  const names = Array.from(
+    {length: 12},
+    (_, index) => `Example ${String.fromCharCode(65 + index)}`,
+  );
+  await bankData({bankName: 'Example Bank', accounts: names.map((name) => ({name}))});
+  await page.goto('/accounts');
+  const {account, panel, closePanel} = accountsPage(page);
+  const row = account(names[8]);
+  await wheelPage(pageScroller(page), (await boxOf(row)).y - 688);
+  await expect.poll(async () => Math.abs((await boxOf(row)).y - 688)).toBeLessThan(2);
+  const {x} = await boxOf(row);
+  await page.mouse.click(x + 100, 694);
+  await expect(panel.getByRole('heading', {name: names[8]})).toBeVisible();
+  await closePanel.click();
+  await expect(panel).toHaveCount(0);
+  await expect(row).toBeFocused();
+  const {y, height} = await boxOf(row);
+  expect(y + height + 4).toBeLessThanOrEqual(700);
+});
 
 const monthStarts = (months: number) =>
   Array.from({length: months + 1}, (_, index) => ({

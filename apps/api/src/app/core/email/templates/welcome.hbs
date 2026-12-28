@@ -2,8 +2,8 @@
     subject="Confirm your email for Wisp"
     preheader=(concat "Your Wisp code is " code ". It expires in " expiration ".")
 }}
-  <h1>Welcome to Wisp{{#if name}}, {{name}}{{/if}}</h1>
-  <p>Confirm your email address to finish signing up. Use the button or enter the code below it.</p>
+  <h1>Confirm your email</h1>
+  <p>Use the button, or enter the code below it, to finish signing up.</p>
   {{> button url=verificationUrl text="Confirm email" }}
   {{> code-block code=code }}
   <p class="email-note">The link and code expire in {{expiration}}.</p>

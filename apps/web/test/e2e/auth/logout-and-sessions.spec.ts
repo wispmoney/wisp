@@ -11,6 +11,7 @@ import {
   home,
   logIn,
   loginForm,
+  monthStart,
   profileSettings,
   settingsDialog,
   sidebar,
@@ -42,7 +43,7 @@ async function openWithWaitingMessage(page: Page) {
   await page.goto('/verify-email');
   await expect(sidebar(page).navigation).toBeVisible();
   await (await lastOfHome).finished();
-  const message = toasts(page).filter({hasText: 'Your email has already been verified.'});
+  const message = toasts(page).filter({hasText: 'Your email is already confirmed.'});
   await expect(message).toBeVisible();
   await setToastsPaused(page, true);
   return message;
@@ -54,18 +55,20 @@ const logoutLocks = (page: Page) =>
     const count = (locks: LockInfo[]) => locks.filter(({name}) => name === 'wisp-logout').length;
     return {held: count(held), pending: count(pending)};
   });
-const nameSaveOutcome = (page: Page) =>
-  page.getByText(/^(Name saved\.|Couldn't save your name\. Try again\.)$/);
 
-async function expectSignedInAs(page: Page, account: {name: string}) {
+async function expectSignedInAs(page: Page, account: {email: string}) {
   await sidebar(page).settings.click();
   await expect(page).toHaveURL(/\/settings\/profile$/);
-  await expect(profileSettings(page).name).toContainText(account.name);
+  await expect(profileSettings(page).email).toContainText(account.email);
 }
 
-async function holdNameSaves(page: Page, answer: (route: Route) => Promise<void>) {
+async function holdAccountSaves(page: Page, answer: (route: Route) => Promise<void>) {
   const release = await holdRequests(page, '**/accounts/me', {method: 'PATCH', then: answer});
-  return {release, held: () => release.held.length > 0};
+  return {
+    release,
+    held: () => release.held.length > 0,
+    answered: () => release.held[0].response(),
+  };
 }
 
 test('logging out while Wisp is unreachable clears saved data', async ({
@@ -84,7 +87,7 @@ test('logging out while Wisp is unreachable clears saved data', async ({
   await settingsDialog(page).logOut();
   await expect.poll(() => readSavedData(page)).toBe(null);
   await expect(sidebar(page).navigation).toBeHidden();
-  await expect(page.getByText("Couldn't confirm the logout")).toBeVisible();
+  await expect(page.getByText("Couldn't finish logging out")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);
   await page.reload();
@@ -111,7 +114,7 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   await page.reload();
   await expect(page.getByRole('heading', {name: 'Wisp needs a secure connection'})).toBeVisible();
   await expect(sidebar(page).navigation).toBeHidden();
-  await expect(page.getByText(freshAccount.name)).toBeHidden();
+  await expect(page.getByText(freshAccount.email)).toBeHidden();
   expect(apiRequests).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -139,7 +142,7 @@ test('a failed login in another tab leaves a signed-in tab as it is, and another
   await expect(other.getByText('The email or password is wrong.')).toBeVisible();
   await flushPersistence(other);
   expect(await readSavedData(page)).not.toBe(null);
-  await expect(profileSettings(page).name).toContainText(freshAccount.name);
+  await expect(profileSettings(page).email).toContainText(freshAccount.email);
 
   await otherLogin.email.fill(next.email);
   await otherLogin.password.fill(next.password);
@@ -148,7 +151,7 @@ test('a failed login in another tab leaves a signed-in tab as it is, and another
   await expect(profileSettings(other).email).toContainText(next.email);
   await expect(page).toHaveURL(/\/login$/);
   await expect(sidebar(page).navigation).toBeHidden();
-  await expect(page.getByText(freshAccount.name)).toBeHidden();
+  await expect(page.getByText(freshAccount.email)).toBeHidden();
 });
 
 test('a logout that could not reach Wisp is completed once it is reachable again', async ({
@@ -201,9 +204,9 @@ test('logout clears private data even when its pending marker cannot be stored',
   await expect.poll(() => readSavedData(page)).toBe(null);
   await expect(sidebar(page).navigation).toBeHidden();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(toasts(page)).toContainText("Couldn't confirm the logout");
+  await expect(toasts(page)).toContainText("Couldn't finish logging out");
   await toasts(page).getByRole('button', {name: 'Close'}).click();
-  await expect(toasts(page)).toContainText('Keep Wisp open until logout is confirmed');
+  await expect(toasts(page)).toContainText("Keep Wisp open until you're logged out");
   await context.setOffline(false);
   await expect.poll(() => serverSessionStatus(page), {timeout: 20_000}).toBe(401);
 });
@@ -335,20 +338,20 @@ test('two reconnecting tabs finish a pending logout only once', async ({
 test('an account save finishing after logout in another tab does not restore saved data', async ({
   page,
   context,
-  freshAccount,
+  freshAccount: _account,
 }) => {
   await context.clock.install();
   await page.goto('/settings/profile');
-  await profileSettings(page).changeName.click();
-  await expect(profileSettings(page).nameInput).toHaveValue(freshAccount.name);
+  await monthStart(page).row.click();
+  await expect(monthStart(page).day('1st')).toBeChecked();
   await expect.poll(() => readSavedData(page)).not.toBe(null);
-  const save = await holdNameSaves(page, async (route) => {
+  const save = await holdAccountSaves(page, async (route) => {
     const current = (await (await route.fetch({method: 'GET'})).json()) as Account;
-    await fulfillJson<Account>(route, {...current, name: 'Late example'});
+    await fulfillJson<Account>(route, {...current, monthStartDay: 10});
   });
   try {
-    await profileSettings(page).nameInput.fill('Late example');
-    await profileSettings(page).saveName.click();
+    await monthStart(page).day('10th').click();
+    await monthStart(page).save.click();
     await expect.poll(save.held).toBe(true);
 
     const other = await context.newPage();
@@ -356,33 +359,33 @@ test('an account save finishing after logout in another tab does not restore sav
     await settingsDialog(other).logOut();
     await expect(other).toHaveURL(/\/login$/);
     await expect.poll(() => readSavedData(page)).toBe(null);
-    await expect(profileSettings(page).name).toBeHidden();
+    await expect(profileSettings(page).email).toBeHidden();
     await expect(page.locator('[data-layer]')).toHaveCount(0);
   } finally {
     save.release();
   }
-  await expect(nameSaveOutcome(page)).toBeVisible();
+  await save.answered();
   await flushPersistence(page);
   expect(await readSavedData(page)).toBe(null);
-  await expect(profileSettings(page).name).toBeHidden();
+  await expect(profileSettings(page).email).toBeHidden();
 });
 
 test('a save finishing after logout and a new login does not sign out the new account', async ({
   page,
   request,
-  freshAccount,
+  freshAccount: _account,
 }) => {
   const next = await createVerifiedAccount(request);
   await page.goto('/settings/profile');
-  await profileSettings(page).changeName.click();
-  await expect(profileSettings(page).nameInput).toHaveValue(freshAccount.name);
-  const save = await holdNameSaves(page, (route) => fulfillError(route, 401, 'Unauthorized'));
+  await monthStart(page).row.click();
+  await expect(monthStart(page).day('1st')).toBeChecked();
+  const save = await holdAccountSaves(page, (route) => fulfillError(route, 401, 'Unauthorized'));
   try {
-    await profileSettings(page).nameInput.fill('Late example');
-    await profileSettings(page).saveName.click();
+    await monthStart(page).day('10th').click();
+    await monthStart(page).save.click();
     await expect.poll(save.held).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(profileSettings(page).nameForm).toBeHidden();
+    await expect(monthStart(page).sheet).toBeHidden();
     await settingsDialog(page).logOut();
     await loginForm(page).email.fill(next.email);
     await loginForm(page).password.fill(next.password);
@@ -394,7 +397,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
   } finally {
     save.release();
   }
-  await expect(nameSaveOutcome(page)).toHaveText(/Couldn't save your name/);
+  await expect(toasts(page)).toContainText("Couldn't save when your months start.");
   expect(await readSavedData(page)).not.toBe(null);
   await expect(page).not.toHaveURL(/\/login$/);
   await expect(profileSettings(page).email).toContainText(next.email);
@@ -445,7 +448,7 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   try {
     await refocus(page);
     await expect(page).toHaveURL(/\/login$/);
-    const ended = page.getByText('Your session has expired', {exact: true});
+    const ended = page.getByText('You were logged out', {exact: true});
     await expect(ended).toBeVisible();
     expect(await countAfterToasts(page, ended)).toBe(1);
   } finally {
@@ -521,11 +524,11 @@ test('a session check answered after a logout in another tab does not sign that 
 test('does not queue an offline account change for replay after reconnect', async ({
   page,
   context,
-  freshAccount,
+  freshAccount: _account,
 }) => {
   test.setTimeout(20000);
   await page.goto('/settings/profile');
-  await expect(profileSettings(page).changeName).toBeVisible();
+  await expect(profileSettings(page).changeEmail).toBeVisible();
   let writes = 0;
   page.on('request', (request) => {
     if (request.method() === 'PATCH' && request.url().endsWith('/accounts/me')) writes++;
@@ -533,20 +536,20 @@ test('does not queue an offline account change for replay after reconnect', asyn
   await context.setOffline(true);
   // Radix: a modal hides the header status from assistive tech.
   await expect(offlineStatus(page)).toBeVisible();
-  await profileSettings(page).changeName.click();
-  await expect(profileSettings(page).nameInput).toHaveValue(freshAccount.name);
-  await profileSettings(page).nameInput.fill('Offline example');
+  await monthStart(page).row.click();
+  await expect(monthStart(page).day('1st')).toBeChecked();
+  await monthStart(page).day('10th').click();
   await expect(
-    profileSettings(page).nameForm.getByRole('button', {name: /^Offline\s· Connect to save$/}),
+    monthStart(page).sheet.getByRole('button', {name: /^Offline\s· Connect to save$/}),
   ).toBeDisabled();
   await page.keyboard.press('Enter');
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');
-  await expect(profileSettings(page).nameForm).toBeHidden();
+  await expect(monthStart(page).sheet).toBeHidden();
   await context.setOffline(false);
   await expect(offlineStatus(page)).toBeHidden({timeout: 15000});
   const account = await page.request.get(`${API_URL}/accounts/me`);
-  expect(((await account.json()) as {name: string}).name).toBe(freshAccount.name);
+  expect(((await account.json()) as Account).monthStartDay).toBe(1);
   expect(writes).toBe(0);
 });
 

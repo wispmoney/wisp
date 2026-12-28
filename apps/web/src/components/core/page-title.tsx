@@ -8,15 +8,17 @@ import {useTitleFont} from './use-title-font';
 const TITLE =
   'grid min-h-control content-center pt-display-top text-title text-[length:var(--text-title-fit)] text-ink outline-none';
 
-export function PageTitle({
-  as: Title = 'h1',
-  ref,
-  ...props
-}: Omit<ComponentProps<'h1'>, 'className'> & {as?: 'h1' | 'h2'}) {
+type PageTitleProps = Omit<ComponentProps<'h1'>, 'className'> & {
+  as?: 'h1' | 'h2';
+  besideSign?: boolean;
+};
+
+export function PageTitle({as: Title = 'h1', besideSign = false, ref, ...props}: PageTitleProps) {
   const title = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(ref, () => title.current!, []);
   const font = useTitleFont(title);
-  return <Title {...props} ref={title} className={`${font} ${TITLE}`} />;
+  const size = besideSign ? ' max-wide:text-[length:var(--text-title-beside-sign)]' : '';
+  return <Title {...props} ref={title} className={`${font} ${TITLE}${size}`} />;
 }
 
 export function LongPageTitle({children}: {children: string}) {
