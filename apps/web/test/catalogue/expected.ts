@@ -467,6 +467,7 @@ const FIGURE_SIZES = [
   ['delta', {rest: 12.32, wide: 13.52, fitted: 12.02}],
   ['link', {rest: 14.8, wide: 13.84, fitted: 12.02}],
   ['detail', {rest: 12.8, wide: 12.8, fitted: 12.02}],
+  ['table-cell', {rest: 15.36, wide: 12.8, fitted: 12.02}],
 ] as const;
 const figureSizes = FIGURE_SIZES.flatMap(([size, {rest, wide, fitted}]): Expectation[] => [
   {sample: `figure-${size}`, both: {fontSize: rest}, wide: {fontSize: wide}},
@@ -2497,6 +2498,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Tabs: [
     {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}, wide: {paddingTop: 0}},
+    {sample: 'page-switch', part: '[role="tablist"]', both: {columnGap: 4}, wide: {columnGap: 5}},
     {
       sample: 'tabs-bone',
       part: ':scope > div',

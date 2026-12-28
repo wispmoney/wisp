@@ -1309,6 +1309,7 @@ function TabsDemo() {
         <div data-sample='page-switch'>
           <PageSwitch
             label='Kind under a title'
+            canAlert
             value='bills'
             onValueChange={() => undefined}
             items={[
