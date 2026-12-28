@@ -113,7 +113,7 @@ const PAGES: PageScan[] = [
       const {bankAccountId} = await signUpWithHistory(page);
       const accounts = accountsPage(page);
       return {
-        url: `/accounts/${bankAccountId}`,
+        url: `/accounts?accountId=${bankAccountId}`,
         ready: [accounts.balanceRange(accounts.panel)],
       };
     },

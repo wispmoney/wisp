@@ -379,6 +379,7 @@ test.describe('a saved layout question, against a mocked API', () => {
 
     const question = dialog.getByRole('group', {name: 'Example Bank · EUR'});
     const chosenFiles = dialog.getByRole('button', {name: 'Chosen files 2'});
+    await expect(question).toBeVisible();
     await expect(chosenFiles).toBeVisible();
     expect(await gapBetween(question, chosenFiles)).toBeGreaterThan(12);
     await chosenFiles.click();
