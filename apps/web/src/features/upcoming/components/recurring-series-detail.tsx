@@ -96,7 +96,7 @@ export function RecurringSeriesDetail({
     const at = order.indexOf(id);
     const nearest = [...order.slice(at + 1), ...order.slice(0, at).reverse()];
     const row = rowOf(id) ?? (isFresh ? nearest.map(rowOf).find(Boolean) : null);
-    if (row !== document.activeElement) {
+    if (!row?.matches(':focus')) {
       const scroller = scrollerOf(root.current!);
       if (scroller) scroller.scrollTop = top;
       row?.focus({preventScroll: true});

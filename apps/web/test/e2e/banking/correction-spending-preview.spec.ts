@@ -167,7 +167,7 @@ test("when only a similar transaction can change the month's spending and that c
       {
         ...FETCHED,
         transactions: [
-          payment('2026-12-09', '20.00', {category: 'TRANSFER', categoryStatus: 'COMPLETED'}),
+          payment('2026-12-09', '20.00', {category: 'TRANSFER_IN', categoryStatus: 'COMPLETED'}),
           payment('2026-12-08', '5.00', {category: 'REFUND', categoryStatus: 'COMPLETED'}),
         ],
       },
