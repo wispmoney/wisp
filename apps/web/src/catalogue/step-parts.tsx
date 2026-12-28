@@ -416,8 +416,8 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
   'step-form-button': ({close}) => (
     <div data-sample='step-form-button' className={`${OVERLAY} overflow-auto`}>
       <StepSheet top={<FormTop onClose={close} />}>
-        <StepPage ribbon='room' title='Password reset successful'>
-          <Button>Go to log in</Button>
+        <StepPage ribbon='room' title='Your password was changed'>
+          <Button>Log in</Button>
           <StepLinks>{OTHER_WAY}</StepLinks>
         </StepPage>
       </StepSheet>

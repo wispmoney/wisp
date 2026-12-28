@@ -9,11 +9,7 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {LogInTriesService} from '@modules/auth/services/log-in-tries.service';
 
-import {
-	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_NAME,
-	VERIFIED_ACCOUNT_PASSWORD,
-} from '../../../scripts/seed-data/seed.constants';
+import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {getApp, getSessionCookie, loginAgent, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {readForwardedAddressesE2e, sentFrom} from '../../utils/client-address';
@@ -46,7 +42,6 @@ describe('AuthController - Login', () => {
 			const account: Account = response.body;
 			expect(account.id).toBeDefined();
 			expect(account.email).toEqual(VERIFIED_ACCOUNT_EMAIL);
-			expect(account.name).toEqual(VERIFIED_ACCOUNT_NAME);
 			expect(account.password).toBeUndefined();
 
 			const sessionCookie = getSessionCookie(loginResponse);

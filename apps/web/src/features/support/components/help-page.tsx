@@ -34,11 +34,10 @@ const ANSWERS: Answer[] = [
     question: "My file couldn't be read",
     answer: (
       <>
-        Most banking apps can&apos;t export a statement, so download the file from your bank&apos;s
+        Most banking apps can&apos;t export a statement, so download it from your bank&apos;s
         website. If that file can&apos;t be read either, choose <Name>Tell us your bank</Name> in
-        the import and give your bank&apos;s name, its country and the files it lets you download.
-        Every request is read to decide which banks to add next, but you won&apos;t get a reply.
-        Your request doesn&apos;t include your file.
+        the import. Your request helps decide which banks come next. It doesn&apos;t include your
+        file.
       </>
     ),
     link: {label: 'Open Accounts', to: '/accounts'},
@@ -69,8 +68,8 @@ const ANSWERS: Answer[] = [
     question: 'Someone else may have logged in',
     answer: (
       <>
-        Change your password in <Name>Security</Name>. That logs out every other session and ends
-        your access tokens. Then turn on two-factor authentication (2FA).
+        Change your password in <Name>Security</Name>. That logs out your other devices, and your
+        access tokens stop working. Then turn on two-factor authentication (2FA).
       </>
     ),
     link: {label: 'Open Security', to: '/settings/security'},

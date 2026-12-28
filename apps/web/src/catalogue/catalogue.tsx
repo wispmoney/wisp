@@ -624,6 +624,9 @@ export function Catalogue() {
             <div data-sample='page-title-second'>
               <PageTitle as='h2'>Security</PageTitle>
             </div>
+            <div data-sample='page-title-beside-sign' className='@container w-32'>
+              <PageTitle besideSign>Accounts</PageTitle>
+            </div>
             <div data-sample='page-title-long' className='flex w-56'>
               <LongPageTitle>Housing and utilities</LongPageTitle>
             </div>
@@ -1847,7 +1850,7 @@ export function Catalogue() {
           <Specimen state='Line with the large bank mark'>
             <div data-sample='row-line-large'>
               <RowLine
-                leading={<BankMark round large name='Example Bank' />}
+                leading={<BankMark large name='Example Bank' />}
                 title='Savings'
                 detail='••4300'
                 value='€1,234.56'
@@ -1998,13 +2001,13 @@ export function Catalogue() {
           <Specimen state='Mark of a bank: initials, a logo, no name'>
             <div className='flex gap-3'>
               <span data-sample='bank-mark-initials'>
-                <BankMark round name='Wide Mwsample' />
+                <BankMark name='Wide Mwsample' />
               </span>
               <span data-sample='bank-mark-logo'>
-                <BankMark round name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
+                <BankMark name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
               </span>
               <span data-sample='bank-mark-unnamed'>
-                <BankMark round name={null} />
+                <BankMark name={null} />
               </span>
             </div>
           </Specimen>

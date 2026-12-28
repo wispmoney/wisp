@@ -28,13 +28,13 @@ const isEmpty = (counts: Record<string, number>) => Object.values(counts).every(
 
 /** Mailpit: derives the plain-text part from the HTML. */
 const emailFooterText = (webUrl: string) =>
-	`Wisp sent this email about your account. Questions? Email support@wispmoney.com.
+	`Wisp sent this email about your account. Questions? Write to support@wispmoney.com.
 Wisp's official addresses ( ${webUrl}/help#official-addresses )`;
 
 const expiresIn = (expiration: string) => ms(ms(expiration as ms.StringValue), {long: true});
 
 const RESET_PASSWORD_ADVICE =
-	"If this wasn't you, reset your password from the login page. That logs out all your devices and revokes all access tokens.";
+	"If this wasn't you, reset your password from the login page. That logs out all your devices, and your access tokens stop working.";
 
 export class EmailUtils {
 	static async clearEmails(apiUrl: string) {
@@ -162,15 +162,9 @@ export class EmailUtils {
 		return `This happened on ${time} GMT+5:45${browser ? ` in ${browser}` : ''}.`;
 	}
 
-	static getWelcomeEmailBody(
-		email: Account['email'],
-		name: Account['name'],
-		webUrl: string,
-		code: string,
-		expiration: string,
-	) {
-		return `Welcome to Wisp${name ? `, ${name}` : ''}
-Confirm your email address to finish signing up. Use the button or enter the code below it.
+	static getWelcomeEmailBody(email: Account['email'], webUrl: string, code: string, expiration: string) {
+		return `Confirm your email
+Use the button, or enter the code below it, to finish signing up.
 Confirm email ( ${webUrl}/verify-email?email=${encodeURIComponent(email)}&code=${code} )
 ${code}
 The link and code expire in ${expiresIn(expiration)}.
@@ -222,7 +216,7 @@ ${emailFooterText(webUrl)}`;
 
 	static getAccessTokenCreatedBody(name: string, expiry: string, webUrl: string, moment: string) {
 		return `An access token was created
-The access token ${name} can read the data in your Wisp account. ${expiry}
+The access token ${name} can read your accounts, transactions and tags, but can't change anything. ${expiry}
 ${moment}
 View access tokens ( ${webUrl}/settings/integrations )
 ${RESET_PASSWORD_ADVICE}

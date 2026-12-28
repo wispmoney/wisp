@@ -3,7 +3,6 @@ import {z} from 'zod';
 import type {SettingsSectionKey} from '../sections';
 
 const FORM_SECTIONS = {
-  'change-name': 'profile',
   'change-email': 'profile',
   'change-month-start': 'profile',
   'change-password': 'security',

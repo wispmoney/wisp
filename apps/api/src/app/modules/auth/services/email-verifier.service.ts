@@ -113,7 +113,7 @@ export class EmailVerifierService {
 	}
 
 	async sendWelcomeEmail(account: Account): Promise<void> {
-		const {email, name, isEmailVerified} = account;
+		const {email, isEmailVerified} = account;
 
 		if (isEmailVerified) {
 			throw authError(400, 'email_already_verified');
@@ -127,7 +127,7 @@ export class EmailVerifierService {
 				to: email,
 				subject: 'Confirm your email for Wisp',
 				template: 'welcome',
-				context: {name, verificationUrl, code, expiration: this.EXPIRATION_TEXT},
+				context: {verificationUrl, code, expiration: this.EXPIRATION_TEXT},
 			},
 			account.id,
 		);
@@ -180,7 +180,7 @@ export class EmailVerifierService {
 					to: newEmail,
 					subject: EMAIL_CHANGE_VERIFICATION_SUBJECT,
 					template: 'verify-new-email',
-					context: {name: account.name, verificationUrl, expiration: this.EXPIRATION_TEXT},
+					context: {verificationUrl, expiration: this.EXPIRATION_TEXT},
 				},
 				account.id,
 			),
