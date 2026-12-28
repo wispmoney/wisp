@@ -97,8 +97,8 @@ export function CategoryReport({
     hasNotes,
     isRoomKnown,
     areAnswersIn,
-    isBasisKnown,
-    ...answered
+    reachable: reachableNow,
+    names: namesNow,
   } = useSpendingNotes({
     today,
     scope: choice,
@@ -161,8 +161,8 @@ export function CategoryReport({
     hasFigures: months !== undefined,
     hasFailed: failed !== undefined,
     areAnswersIn,
-    isBasisKnown,
-    basis: answered,
+    basis: {names: namesNow, reachable: reachableNow},
+    basisReads: [coverage, connections],
   });
 
   const closeMerchant = () => {

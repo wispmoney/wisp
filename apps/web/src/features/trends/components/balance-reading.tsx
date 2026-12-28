@@ -1,5 +1,4 @@
 import {FailedLoad} from '@/components/core/failed-load';
-import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {periodDrill} from '@/features/banking/utils/drill-links';
@@ -10,11 +9,11 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
 
 import {useBalance, useBalanceOn} from '../api/report-reads';
-import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import {useSettledOnce} from '../hooks/use-settled-once';
 import {areOfOneMoment, balanceComparison} from '../utils/balance-comparison';
 import {balanceDays, balanceInterval} from '../utils/balance-days';
 import {type KnownBalance, withoutRate} from '../utils/known-balances';
+import {missingRateRooms} from '../utils/missing-rate-rooms';
 import {lacksRateFor, noTotal} from '../utils/missing-rates';
 import {LeftOverRoom} from './in-and-out';
 import {balanceAgainstOf} from './report-against';
@@ -53,12 +52,9 @@ export function BalanceReading(figures: ReadingProps) {
     pickedDay.day,
   );
   const isSentenceKnown = useSettledOnce(comparison.is !== 'loading');
-  const {accounts: named} = useReportAccounts();
   const missingRate = (on: KnownBalance | undefined) =>
     lacksRateFor(
-      withoutRate(on?.accounts ?? []).flatMap(
-        ({id}) => named?.find((account) => account.id === id)?.currency ?? [],
-      ),
+      withoutRate(on?.accounts ?? []).flatMap(({id}) => figures.currencies.get(id) ?? []),
     );
   const uncompared = (): Uncompared | undefined => {
     if (comparison.is === 'loading') return 'waiting';
@@ -143,7 +139,7 @@ export function BalanceReading(figures: ReadingProps) {
       failed={!known && !isTogether && failure && <FailedLoad title={FAILED} failure={failure} />}
       above={(picked) => <ReadingLabel>{labelOf(picked)}</ReadingLabel>}
       figureRoom={<LeftOverRoom {...figures} />}
-      reasonRoom={useMissingRateRooms(figures).map(noTotal)}
+      reasonRoom={missingRateRooms(figures).map(noTotal)}
       hasNoChart={lacksEveryRate}
       inFigurePlace={(day) => day.lacksRate && noTotalOn(day.date)}
       delta={(day) => (

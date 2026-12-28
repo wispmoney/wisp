@@ -26,9 +26,9 @@ import {dayLabel} from '@/utils/day-labels';
 
 import type {useCategories} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
-import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
+import {currenciesOf, missingRateRooms} from '../utils/missing-rate-rooms';
 import {noTotal} from '../utils/missing-rates';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
@@ -123,7 +123,7 @@ export function PeriodReport({
   const isVisitInTime = useIsInTime('visit');
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});
-  const {coverage, pace, shown, hasNotes, isRoomKnown, areAnswersIn, isBasisKnown, ...answered} =
+  const {coverage, pace, shown, hasNotes, isRoomKnown, areAnswersIn, ...answered} =
     useSpendingNotes({
       today,
       scope: choice,
@@ -160,10 +160,18 @@ export function PeriodReport({
     hasFigures: pace !== undefined,
     hasFailed: failure !== undefined,
     areAnswersIn,
-    isBasisKnown,
-    basis: answered,
+    basis: {
+      names: answered.names,
+      reachable: answered.reachable,
+      startedAccounts: answered.startedAccounts,
+      unscoped: answered.unscoped,
+      currencies: currenciesOf(connections.bankConnections),
+      fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
+    },
+    basisReads: [all, coverage, connections, reporting],
   });
-  const notes = {...answered, ...basis};
+  const {reachable, currencies, fallbackCurrency, ...fixed} = basis;
+  const notes = {room: answered.room, ...fixed};
   const notCovered = spending
     ? noData(spending, period, {words, isAwaited})
     : pace && noPaceData(pace, period, {words, isAwaited});
@@ -173,7 +181,7 @@ export function PeriodReport({
     <SpendingNotes
       part={PART}
       counted={failure ? undefined : shown}
-      reachable={failure ? [] : notes.reachable}
+      reachable={failure ? [] : reachable}
       chosen={accounts}
       names={notes.names}
     />
@@ -199,7 +207,8 @@ export function PeriodReport({
     round,
     pace: isTogether ? undefined : pace,
     notes,
-    fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
+    fallbackCurrency,
+    currencies,
     isRoomKnown: !isTogether && (isRoomKnown || !isVisitInTime),
     isTogether,
     isPeriodKnown,
@@ -264,7 +273,7 @@ function PeriodSpending(figures: ReadingProps) {
       noData={`No data for ${period.name} yet`}
       against={flowAgainst(figures)}
       figureRoom={<LeftOverRoom {...figures} />}
-      reasonRoom={useMissingRateRooms(figures).map(noTotal)}
+      reasonRoom={missingRateRooms(figures).map(noTotal)}
       deltaRoom={(delta) => <ReportDelta figures={figures}>{delta}</ReportDelta>}
       failed={failure && <FailedLoad title="Couldn't load your spending" failure={failure} />}
       above={(picked) => (

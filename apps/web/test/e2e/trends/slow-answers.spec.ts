@@ -7,12 +7,14 @@ import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {expectLoaded, setTextSize} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
-import {categorySpent, openReport, viewed} from '../../utils/trends';
+import {SAVED_DATA_KEY} from '../../utils/saved-data';
+import {categorySpent, chosenAddress, openReport, viewed} from '../../utils/trends';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
 const TOTAL = /\/bank-transactions\/spending-pace\?/;
 const COVERAGE = /\/bank-connections\/coverage\?/;
+const EVERY_ACCOUNT = /\/coverage\?|\/spending-pace\?(?!.*bankAccountIds)/;
 const NAMES = /\/bank-connections$/;
 const DATES = /\/bank-connections(\/coverage\?.*)?$/;
 const REST = /\/bank-transactions\/(?!spending-pace)/;
@@ -169,13 +171,29 @@ test('in Balance, the balance shows when the total of spending fails, before the
   expect(await movedPlaces(page)).toEqual([]);
 });
 
-for (const {name, address, what, late, width, text} of [
-  {name: 'Trends', address: '/trends?compare=previous'},
-  {name: "a category's page", address: '/trends/categories/GROCERIES'},
-].flatMap((page) => [
-  {...page, what: 'dates', late: COVERAGE, width: 390, text: '100%'},
-  {...page, what: 'account names', late: NAMES, width: 320, text: '150%'},
-]))
+const TRENDS = {name: 'Trends', address: '/trends?compare=previous'};
+const CATEGORY = {name: "a category's page", address: '/trends/categories/GROCERIES'};
+const LATE_NAMES = {late: NAMES, width: 320, text: '150%', visited: [], currencies: ['EUR']};
+const LATE_DATES = {...LATE_NAMES, what: 'dates', late: COVERAGE, width: 390, text: '100%'};
+
+for (const {name, address, what, late, width, text, visited, currencies} of [
+  {...TRENDS, ...LATE_DATES},
+  {...CATEGORY, ...LATE_DATES},
+  {...TRENDS, ...LATE_NAMES, what: 'account names'},
+  {...CATEGORY, ...LATE_NAMES, what: 'account names'},
+  {
+    ...TRENDS,
+    ...LATE_NAMES,
+    what: 'names of accounts added since the last visit',
+    visited: ['/accounts'],
+  },
+  {
+    ...TRENDS,
+    ...LATE_NAMES,
+    what: 'account currencies',
+    currencies: ['AUD', 'CAD', 'CHF', 'GBP', 'SEK'],
+  },
+])
   test(`in ${name}, the total and its notes show 2 seconds after the total, and ${what} that come later move nothing`, async ({
     page,
     bankData,
@@ -185,9 +203,20 @@ for (const {name, address, what, late, width, text} of [
     const [current, savings] = lateSavingsHome();
     current.accounts[0].alias = LONG_NAME;
     savings.accounts[0].alias = `${LONG_NAME} 2`;
-    for (const bank of [current, savings]) await bankData(bank);
-    await recordPlaces(page, {outsideRegions: true});
     await page.clock.install({time: OCTOBER_NOW});
+    await bankData(current);
+    for (const path of visited) {
+      await page.goto(path);
+      await expect
+        .poll(() => page.evaluate((key) => localStorage.getItem(key), SAVED_DATA_KEY))
+        .toContain(LONG_NAME);
+    }
+    await bankData(savings);
+    await bankData({
+      bankName: 'Example Second Bank',
+      accounts: currencies.map((currency) => ({name: `Example ${currency} Account`, currency})),
+    });
+    await recordPlaces(page, {outsideRegions: true});
     const release = await holdRequests(page, late);
     const figure = page
       .getByRole('region', {name: /^(Spent in|Spending)/})
@@ -208,6 +237,41 @@ for (const {name, address, what, late, width, text} of [
     }
     expect(await movedPlaces(page)).toEqual([]);
   });
+
+test('with one account chosen, the total of every account that comes 2 seconds after its own total moves nothing', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 1000});
+  await setTextSize(page, '150%');
+  const [current] = lateSavingsHome();
+  const {bankAccounts} = await bankData(current);
+  await bankData({
+    ...current,
+    accounts: [
+      {
+        ...current.accounts[0],
+        alias: LONG_NAME,
+        transactions: [paid('2026-10-08', '-10.00', 'Example Cinema', 'ENTERTAINMENT')],
+      },
+    ],
+  });
+  await recordPlaces(page, {outsideRegions: true});
+  await page.clock.install({time: OCTOBER_NOW});
+  const release = await holdRequests(page, EVERY_ACCOUNT);
+  const everyTransaction = page.getByRole('link', {name: /^Every transaction/});
+  try {
+    await page.goto(`/trends?compare=previous&${chosenAddress([bankAccounts[0].id])}`);
+    await expect.poll(() => release.held.length).toBeGreaterThan(1);
+    await page.clock.runFor(5_000);
+    await expect(everyTransaction).toBeVisible();
+    await expectLoaded(page.getByRole('main'));
+    await arriveAfter(page, TOTAL, release);
+  } finally {
+    release();
+  }
+  expect(await movedPlaces(page)).toEqual([]);
+});
 
 test('when the dates of the data fail once, Trends shows the total as soon as it is in', async ({
   page,
