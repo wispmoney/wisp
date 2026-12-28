@@ -372,6 +372,7 @@ const panelSurface = (panel: Locator) =>
         const style = getComputedStyle(part);
         return (
           part.checkVisibility() &&
+          !part.closest('[role="tablist"]') &&
           pageFills.includes(style.backgroundColor) &&
           style.borderLeftWidth === '0px'
         );
