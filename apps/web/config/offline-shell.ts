@@ -14,7 +14,7 @@ const NOT_OFFLINE = [
   'social-preview.png',
 ];
 
-const PAGE_SCRIPTS = ['browser-check.js'];
+const PAGE_SCRIPTS = ['browser-check.js', 'first-theme.js'];
 
 export function unlistedPublicFiles(publicDir: string, cached: readonly string[]) {
   return readdirSync(publicDir, {recursive: true, withFileTypes: true})
