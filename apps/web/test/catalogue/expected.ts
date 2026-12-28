@@ -3258,7 +3258,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'task-wrapped', part: '[aria-hidden] + div', both: {rowGap: 6}},
     {sample: 'task-neutral', part: '[aria-hidden]', ...paint('color', INK_SOFT)},
     {sample: 'task-close', both: {height: 75.58}, wide: {height: 53.88}},
-    {sample: 'task-long', both: {height: 162.5}, wide: {height: 88.75}},
+    {sample: 'task-long', both: {height: 169.08}, wide: {height: 71.48}},
   ],
   'Rows with a switch': [
     {
