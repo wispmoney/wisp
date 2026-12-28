@@ -1,5 +1,12 @@
 import type {QueryClient} from '@tanstack/react-query';
-import type {Account, ReportPeriodQuery, ReportScope, ReportScopeQuery} from '@wisp/contracts';
+import type {
+  Account,
+  BalanceTrendInterval,
+  PeriodInterval,
+  ReportPeriodQuery,
+  ReportScope,
+  ReportScopeQuery,
+} from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
@@ -24,16 +31,26 @@ export const scopedPath = (
   path: string,
   asOf: string,
   choice: ReportChoice,
-  more: Record<string, string> = {},
+  more: Record<string, string> & {interval?: BalanceTrendInterval} = {},
 ) => `${path}?${new URLSearchParams({asOf, ...more})}&${scopeParams(choice)}`;
 
-type Scoped = {scope: Pick<ReportScope, 'from'>};
+type Scoped = {scope: Pick<ReportScope, 'from'>; periods?: readonly {start: string}[]};
+type Interval = BalanceTrendInterval | PeriodInterval;
 
-function fitsMonthStart(client: QueryClient, {scope: {from}}: Scoped, {period}: ReportChoice) {
-  const interval = period?.interval ?? 'month';
-  const account = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-  if (!account || !from || interval === 'custom') return true;
-  return periodAround(interval, from, account.monthStartDay).from === from;
+export function fitsMonthStart(
+  {scope: {from}, periods = []}: Scoped,
+  {period, listed}: {period?: Interval; listed?: Interval},
+  startDay: number,
+) {
+  const starts = (interval: Interval, date: string) =>
+    interval === 'custom' ||
+    interval === 'day' ||
+    periodAround(interval, date, startDay).from === date;
+  const isCut = (index: number, start: string) => index === 0 && !!period && start === from;
+  return (
+    (from === null || starts(period ?? listed ?? 'month', from)) &&
+    (!listed || periods.every(({start}, index) => isCut(index, start) || starts(listed, start)))
+  );
 }
 
 // apps/web/docs/frontend-conventions.md, "Query caches": an answer for a month that starts on another day than the
@@ -43,8 +60,13 @@ export async function readScoped<Answer extends Scoped>(
   ...[path, asOf, choice, more]: Parameters<typeof scopedPath>
 ) {
   const answer = await api.get<Answer>(scopedPath(path, asOf, choice, more));
-  if (fitsMonthStart(client, answer, choice)) return answer;
+  const fits = () => {
+    const account = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+    const intervals = {period: choice.period?.interval, listed: more?.interval};
+    return !account || fitsMonthStart(answer, intervals, account.monthStartDay);
+  };
+  if (fits()) return answer;
   await client.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
-  if (fitsMonthStart(client, answer, choice)) return answer;
+  if (fits()) return answer;
   throw new Error('The figures and the account name different month starts');
 }

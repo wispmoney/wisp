@@ -2,9 +2,9 @@ import type {MerchantGroup} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {useWide} from '@/components/core/use-wide';
+import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
 import {hasPeriods} from '../utils/merchant-facts';
@@ -23,17 +23,17 @@ export function useMerchantPeriods(
   const [interval, setInterval] = useState(first.interval);
   const [pickedStart, setPickedStart] = useState(first.picked);
   const [pointed, setPointed] = useState<number | null>(null);
-  const today = useLocalDate();
+  const calendar = useCalendar();
   const wide = useWide();
   const accepted = useFiguresCurrencyAccepted();
   const isShown = merchant !== undefined && hasPeriods(merchant);
-  const query = useGetMerchantPeriods(id, interval, today, isShown);
+  const query = useGetMerchantPeriods(id, interval, calendar, isShown);
   const failure = useHeldFailure(query, {scope: interval});
   const count = periodsShown(interval, wide);
   const periods =
     query.data && accepted(query.data.baseCurrency) ? query.data.periods.slice(-count) : undefined;
   const picked = periods?.find(({start}) => start === pickedStart);
-  const bars = merchant && periods && periodBars(merchant, periods, interval, today);
+  const bars = merchant && periods && periodBars(merchant, periods, interval, calendar);
   const read = pointed === null ? picked : periods?.[pointed];
   const at = bars?.findIndex(({key}) => key === pickedStart) ?? -1;
   return {
