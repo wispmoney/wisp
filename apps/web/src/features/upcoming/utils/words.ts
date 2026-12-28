@@ -65,7 +65,8 @@ export function exactAmount(
   direction: RecurringSeriesDirection,
   currency: string | null,
 ) {
-  if (items.length === 1) return itemAmount(items[0], currency);
+  const [first, ...others] = items;
+  if (first && others.length === 0) return itemAmount(first, currency);
   const counted = items.filter(({cents}) => cents !== null);
   if (counted.length === 0) return undefined;
   return hasEstimate(counted)

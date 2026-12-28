@@ -39,8 +39,8 @@ function several(
   count: number,
   [singular, plural]: [string, string],
 ): FilterLabel {
-  if (names.length < count) return one(key, count === 1 ? `One ${singular}` : `${count} ${plural}`);
   const [first, ...rest] = names;
+  if (!first || names.length < count) return one(key, count === 1 ? `One ${singular}` : `${count} ${plural}`);
   return {
     key,
     label: rest.length > 0 ? `${first} +${rest.length}` : first,

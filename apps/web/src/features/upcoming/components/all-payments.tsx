@@ -43,9 +43,10 @@ function endOf(series: RecurringSeries, today: string): FittingTexts {
 }
 
 function paidAgain(series: RecurringSeries, today: string): Hint | null {
-  const since = paidSince(series);
-  if (since.length === 0) return null;
-  return {text: `Paid again ${shortDay(since[since.length - 1].date, today)}`, tone: 'attention'};
+  const latest = paidSince(series).at(-1);
+  return latest
+    ? {text: `Paid again ${shortDay(latest.date, today)}`, tone: 'attention'}
+    : null;
 }
 
 export function PastRow({

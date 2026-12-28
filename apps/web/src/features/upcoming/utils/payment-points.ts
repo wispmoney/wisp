@@ -25,11 +25,9 @@ export function paymentPoints(
       return [{id, date, month: chartMonth(date, series), cents: Math.abs(toCents(amount))}];
     })
     .sort((a, b) => a.date.localeCompare(b.date));
-  if (paid.length === 0) return [];
-  const months = differenceInCalendarMonths(
-    firstOf(paid[paid.length - 1].month),
-    firstOf(paid[0].month),
-  );
+  const [first, last] = [paid[0], paid.at(-1)];
+  if (!first || !last) return [];
+  const months = differenceInCalendarMonths(firstOf(last.month), firstOf(first.month));
   return paid.map(({month, ...point}) => ({
     ...point,
     tick: format(firstOf(month), months >= 12 ? 'MMM yy' : 'MMM'),
