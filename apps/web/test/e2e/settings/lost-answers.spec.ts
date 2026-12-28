@@ -51,7 +51,7 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
 }) => {
   await page.goto('/settings/security');
   await securitySettings(page).twoFactor.click();
-  const form = settingsDialog(page).form('Two-factor setup');
+  const form = settingsDialog(page).form('Two-factor authentication');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
@@ -173,7 +173,7 @@ test('a new password whose answer got lost leaves no ended token in a list first
     await expect.poll(() => releaseSave.held.length).toBe(1);
     expect(releaseRead.held).toHaveLength(0);
     await page.keyboard.press('Escape');
-    await settings.section('Integrations').click();
+    await settings.section('Connected apps').click();
     await expect.poll(() => releaseRead.held.length).toBe(1);
     releaseSave();
     await expect(toasts(page)).toBeVisible();

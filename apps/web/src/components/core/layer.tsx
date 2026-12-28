@@ -25,7 +25,7 @@ import {IntroPlaceContext} from './layer-intro-place';
 import {announceMovedContent} from './moved-content';
 import {ignoresNotices, isInNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
-import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
+import {SCREEN_EDGE_GAP, popoverFrame} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
 import {ScrollEdge} from './scroll-edge';
@@ -44,6 +44,7 @@ export type LayerProps = {
   onClose: () => void;
   onBack?: () => void;
   opener: Opener | (() => Opener);
+  field?: HTMLElement | null;
   returnTo?: () => Opener | false;
   panel?: HTMLElement | null;
   above?: boolean;
@@ -262,6 +263,7 @@ export function Layer({
   onClose,
   onBack,
   opener,
+  field,
   returnTo,
   panel,
   above = false,
@@ -311,7 +313,7 @@ export function Layer({
   const anchor = {
     contextElement: openerOf(opener) ?? undefined,
     getBoundingClientRect: () => {
-      const target = openerOf(opener);
+      const target = field ?? openerOf(opener);
       if (open && target?.isConnected) openerBox.current = target.getBoundingClientRect();
       return openerBox.current ?? new DOMRect();
     },
@@ -332,7 +334,7 @@ export function Layer({
   usePressOnOpener(popupOpen && presentation === 'popover', opener, onClose);
   const {side, whole, gap, onParts} = usePopupPlace(
     popupOpen,
-    openerOf(opener),
+    field ?? openerOf(opener),
     above ? 'top' : 'bottom',
   );
   const settled = (isOpen: boolean) => {
@@ -453,7 +455,7 @@ export function Layer({
                 aria-describedby={introId}
                 ref={marksLayerOpen}
                 data-layer='popover'
-                className={POPOVER_FRAME}
+                className={popoverFrame({asWideAsAnchor: Boolean(field)})}
               >
                 {content}
               </Popover.Popup>

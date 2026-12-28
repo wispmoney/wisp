@@ -259,7 +259,7 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
     whyOff: OFFLINE,
   },
   {
-    title: 'Two-factor setup',
+    title: 'Two-factor authentication',
     intro: /^Enter your current password/,
     path: '/settings/security',
     open: press(/^Two-factor/),
@@ -328,7 +328,7 @@ for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
     await page.setViewportSize({width, height: 900});
     await page.goto('/settings/security');
     await press(/^Two-factor/)(page);
-    const form = settingsDialog(page).form('Two-factor setup');
+    const form = settingsDialog(page).form('Two-factor authentication');
     await withPassword(form, freshAccount.password);
     await press('Continue')(page);
     const code = labelled('6-digit code')(form);
@@ -396,7 +396,7 @@ for (const {shown, title, path, start, submit, secret} of [
   },
   {
     shown: 'the backup codes',
-    title: 'Two-factor setup',
+    title: 'Two-factor authentication',
     path: '/settings/security?form=two-factor',
     start: async (form: Locator, password: string) => {
       await withPassword(form, password);
@@ -437,7 +437,7 @@ test('backup codes are gone after Back and Forward while the form moves away', a
 }) => {
   await page.goto('/settings/security');
   await securitySettings(page).twoFactor.click();
-  const form = settingsDialog(page).form('Two-factor setup');
+  const form = settingsDialog(page).form('Two-factor authentication');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
   await form.getByRole('button', {name: 'Continue', exact: true}).click();

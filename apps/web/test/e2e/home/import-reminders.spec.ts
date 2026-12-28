@@ -358,7 +358,7 @@ test('a day still being saved shows no email date and stays locked after leaving
   try {
     await pickDay(page, '12th');
     await expect(sendOn(page)).toHaveAccessibleName('Saving…');
-    await page.getByRole('link', {name: 'Integrations', exact: true}).click();
+    await page.getByRole('link', {name: 'Connected apps', exact: true}).click();
     await expect(emails(page)).toBeHidden();
     const read = page.waitForResponse(`${API_URL}/import-reminders`);
     await page.getByRole('link', {name: 'Notifications', exact: true}).click();
@@ -475,12 +475,12 @@ test('offline, the reminders keep their dates, one line says why nothing can be 
   await sendOn(page).click();
   const days = page.getByRole('dialog', {name: 'Day of the month'});
   await animationsSettled(days);
-  const before = await boxOf(days);
+  const twelfth = days.getByRole('radio', {name: '12th', exact: true});
+  const before = await boxOf(twelfth);
 
   await context.setOffline(true);
   await expect(days.getByRole('status')).toHaveText('Offline\u00a0· Connect to save');
-  expect(await boxOf(days)).toEqual(before);
-  const twelfth = days.getByRole('radio', {name: '12th', exact: true});
+  expect(await boxOf(twelfth)).toEqual(before);
   await expect(twelfth).toBeDisabled();
   await twelfth.press('Enter');
   await expect(days).toBeVisible();

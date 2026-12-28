@@ -113,7 +113,7 @@ function securityParts(page: Page) {
   const settings = settingsDialog(page).root;
   return {
     settings,
-    setup: page.getByRole('dialog', {name: 'Two-factor setup', exact: true}),
+    setup: page.getByRole('dialog', {name: 'Two-factor authentication', exact: true}),
     twoFactor: securitySettings(page).twoFactor,
   };
 }
@@ -240,10 +240,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     await code.fill('000000');
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
-    await expectAskedAgain(
-      code,
-      "That code didn't work. Enter a new code from your authenticator app.",
-    );
+    await expectAskedAgain(code, "That code didn't work. Enter a new one.");
     await code.clear();
     await code.fill(authenticatorCode(secret));
     await errorReply(page, '**/auth/two-factor/enable', {status: 400, body: MALFORMED_REQUEST});
@@ -432,10 +429,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expectNoHorizontalOverflow(page);
     await twoFactorCode.fill('000000');
     await loginForm(page).submit.click();
-    await expectAskedAgain(
-      twoFactorCode,
-      "That code didn't work. Enter a new code from your authenticator app or an unused backup code.",
-    );
+    await expectAskedAgain(twoFactorCode, "That code didn't work. Enter a new one.");
     await twoFactorCode.clear();
     await twoFactorCode.fill(authenticatorCode(secret, 1));
     await loginForm(page).submit.click();

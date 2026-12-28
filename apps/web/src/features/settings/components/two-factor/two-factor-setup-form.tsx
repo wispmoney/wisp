@@ -170,7 +170,7 @@ function AuthenticatorStep({
   const key = (
     <div role='group' aria-label='Setup key'>
       <CopyRow
-        label={wide ? "Can't scan it? Enter this key" : 'Or enter this key in the app'}
+        label={wide ? 'Or enter this key' : 'Or enter this key in the app'}
         value={secret}
         refused="Couldn't copy. Select the key and copy it."
         copyLabel='Copy key'
@@ -211,7 +211,7 @@ function AuthenticatorStep({
               <div className='flex flex-wrap items-center gap-x-5 gap-y-3 pt-1'>
                 {qrCode}
                 <div className='grid min-w-0 flex-[1_1_10rem] gap-3'>
-                  <p className='text-copy text-ink-soft'>Scan the QR code with the app.</p>
+                  <p className='text-copy text-ink-soft'>Scan this QR code</p>
                   {key}
                 </div>
               </div>

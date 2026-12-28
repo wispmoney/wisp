@@ -99,13 +99,13 @@ function demoBankData(): TestBankDataRequest {
 }
 
 type Shown = {
-  allowance: AiAllowance;
+  allowanceWords: string;
   waitingLinks: number;
   card: string;
 };
 
 const demo: Shown = {
-  allowance: {left: 20_000, max: 20_000, dailyRefill: 100},
+  allowanceWords: 'The AI can categorize 20,000 more transactions.',
   waitingLinks: 0,
   card: 'Example Card',
 };
@@ -128,6 +128,8 @@ const worstCase = {
     ...(year === 0 ? {EDUCATION: 1} : {}),
   })),
   allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
+  allowanceWords:
+    'The AI can categorize 0 more transactions. Every day 25,000 are added, up to 1,000,000.',
   waiting: {waiting: 987_654, waitingUntil: '2026-12-05', waitingLast: '2027-03-14'},
   waitingLinks: 1,
   waitingEmail: {
@@ -247,7 +249,7 @@ async function expectSettingsScreensFit(
     name,
     width,
     theme,
-    allowance,
+    allowanceWords,
     waitingLinks,
     card,
   }: Shown & {
@@ -329,9 +331,7 @@ async function expectSettingsScreensFit(
 
   await page.goto('/settings/categorization');
   await expect(settings.getByRole('switch', {name: 'Categorize with AI'})).toBeVisible();
-  await expect(settings).toContainText(
-    `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} transactions left. It refills by ${allowance.dailyRefill.toLocaleString('en-US')} a day.`,
-  );
+  await expect(settings).toContainText(allowanceWords);
   await expect(settings.getByRole('link', {name: / waiting$/})).toHaveCount(waitingLinks);
   await capture(page, `categorization-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
@@ -550,7 +550,7 @@ test.describe('against worst-case replies', () => {
     {width: 320, theme: 'light'},
     {width: 320, theme: 'dark'},
   ] as const) {
-    test(`Your data and Integrations, the new token form and a token's confirmation fit long names at ${width}px in ${theme} at 150% text`, async ({
+    test(`Your data and Connected apps, the new token form and a token's confirmation fit long names at ${width}px in ${theme} at 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
@@ -617,7 +617,7 @@ test.describe('against worst-case replies', () => {
         await over.getByRole('button', {name: 'Cancel', exact: true}).click();
         await expect(over).toBeHidden();
 
-        await settings.getByRole('button', {name: 'Show steps', exact: true}).click();
+        await settings.getByRole('button', {name: 'Connect an AI tool', exact: true}).click();
         await expect(settings.getByRole('figure', {name: 'Server URL'})).toBeVisible();
         await capture(page, `connect-steps-${theme}-${width}`);
         await expectSettingsFits(settings);

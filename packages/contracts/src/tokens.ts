@@ -45,7 +45,7 @@ export type PersonalAccessTokenErrorCode =
 
 export const PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES: Record<PersonalAccessTokenErrorCode, string> = {
 	access_token_not_found: "Couldn't find this access token. It may already be deleted.",
-	access_token_refused: 'This needs a working Wisp access token. Create one in Settings › Integrations.',
+	access_token_refused: 'This needs a working Wisp access token. Create one in Settings › Connected apps.',
 	access_token_not_allowed:
 		"Access tokens can't do this. They can read your accounts, transactions and tags, but can't change anything.",
 };

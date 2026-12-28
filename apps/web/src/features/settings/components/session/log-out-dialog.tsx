@@ -23,7 +23,7 @@ const keyOf = (leaving: Leaving) => (leaving === OTHERS ? OTHERS : leaving.id);
 
 type Question = {
   title: string;
-  detail: string;
+  detail: ReactNode;
   facts?: ReactNode;
   confirm: string;
   busy: boolean;
@@ -46,14 +46,19 @@ const DeviceFacts = ({session}: {session: Session}) => (
   </div>
 );
 
-function useQuestion(leaving: Leaving): Question {
+function useQuestion(leaving: Leaving, tokensStay: boolean): Question {
   const {revokeSession, isLoggingOut} = useRevokeSession();
   const {revokeAllSessions, isPending: areOthersLeaving} = useRevokeAllSessions();
   const {logOut, isPending: isThisLeaving} = useLogOut();
   if (leaving === OTHERS)
     return {
       title: 'Log out other devices',
-      detail: 'Log out every device except this one? Access tokens keep working.',
+      detail: (
+        <>
+          Log out every device except this one?
+          {tokensStay && <span className='block'>Access tokens keep working.</span>}
+        </>
+      ),
       confirm: 'Log out others',
       busy: areOthersLeaving,
       failed: OTHERS_FAILED,
@@ -74,11 +79,13 @@ function useQuestion(leaving: Leaving): Question {
 
 export function LogOutDialog({
   leaving,
+  tokensStay,
   open,
   onClose,
   returnTo,
 }: {
   leaving: Leaving;
+  tokensStay: boolean;
   open: boolean;
   onClose: () => void;
   returnTo: () => HTMLElement | null;
@@ -93,7 +100,7 @@ export function LogOutDialog({
     worksOffline = false,
     failed,
     run,
-  } = useQuestion(leaving);
+  } = useQuestion(leaving, tokensStay);
   const {
     failure,
     close,

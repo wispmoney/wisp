@@ -185,7 +185,7 @@ for (const {device, width, minTouchHeight, drawer} of [
     const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
     await expect(section.getByText('No access tokens yet.')).toBeVisible();
     await expect(section).toContainText(
-      "Connect an AI tool to ask about your spending. It can read your accounts, transactions and tags, but can't change anything.",
+      "An AI tool can read everything in your account, but can't change anything.",
     );
     const createInSection = section.getByRole('button', {name: 'New token', exact: true});
     await createInSection.click();

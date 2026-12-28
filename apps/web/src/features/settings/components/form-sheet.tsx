@@ -31,7 +31,7 @@ const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
     content: () => <PasswordChangeForm />,
   },
   'two-factor': {
-    title: 'Two-factor setup',
+    title: 'Two-factor authentication',
     content: () => <TwoFactorSetupForm />,
   },
   'two-factor-off': {

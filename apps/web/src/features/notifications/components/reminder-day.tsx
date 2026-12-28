@@ -53,7 +53,7 @@ export function ReminderDay({
               onChange(next);
             }}
           />
-          <p role='status' className='mt-1.5 min-h-lh text-detail text-ink-quiet'>
+          <p role='status' className='text-detail text-ink-quiet not-empty:mt-1.5'>
             {!online && offlineReason('save')}
           </p>
         </div>

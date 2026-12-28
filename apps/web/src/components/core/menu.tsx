@@ -20,7 +20,7 @@ import {afterFirstFocus} from './after-first-focus';
 import {Layer, LayerHeader} from './layer';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
-import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
+import {SCREEN_EDGE_GAP, popoverFrame} from './popup';
 import {PopupContent} from './popup-content';
 import {StepMovement} from './step-movement';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
@@ -44,12 +44,13 @@ const CHECK = <Check aria-hidden className='ml-auto size-check' />;
 type MenuProps = {
   title: string;
   trigger: ReactElement<{onClick?: (event: MouseEvent<HTMLElement>) => void}>;
+  field?: HTMLElement | null;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 };
 
-type StepMenuProps = MenuProps & {
+type StepMenuProps = Omit<MenuProps, 'field'> & {
   step: {title: string; content: (close: () => void) => ReactNode; onBack: () => void} | null;
 };
 
@@ -111,12 +112,12 @@ function MenuInLayer({title, trigger, step, children, ...props}: StepMenuProps) 
 
 export const StepMenu = (props: StepMenuProps) => <MenuInLayer {...props} />;
 
-export function Menu({title, trigger, children, ...props}: MenuProps) {
+export function Menu({title, trigger, field, children, ...props}: MenuProps) {
   const wide = useWide();
   const [open, setOpen] = useOpen(props);
   const titleId = useId();
   const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
-  const {side, whole, gap, onParts} = usePopupPlace(open && wide, triggerNode, 'bottom');
+  const {side, whole, gap, onParts} = usePopupPlace(open && wide, field ?? triggerNode, 'bottom');
 
   if (!wide)
     return (
@@ -130,6 +131,7 @@ export function Menu({title, trigger, children, ...props}: MenuProps) {
       <BaseMenu.Trigger ref={setTriggerNode} render={trigger} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner
+          anchor={field ?? undefined}
           side={side}
           collisionAvoidance={KEEPS_SIDE}
           align='end'
@@ -141,7 +143,7 @@ export function Menu({title, trigger, children, ...props}: MenuProps) {
             ref={marksLayerOpen}
             aria-labelledby={titleId}
             data-layer='menu'
-            className={POPOVER_FRAME}
+            className={popoverFrame({asWideAsAnchor: Boolean(field)})}
           >
             <PopupContent whole={whole} onParts={onParts} className='whole:-mx-4.5 whole:px-4.5'>
               <LayerHeader
