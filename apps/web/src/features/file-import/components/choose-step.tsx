@@ -75,8 +75,13 @@ export function ChooseStep({
   const reads = readingWords(step.files);
   const wide = useWide();
   const canDrop = useCanDropFiles();
+  const computerLink = useComputerLink(bankId);
+  const takeFiles = (chosen: File[]) => {
+    computerLink.clearFailure();
+    onFiles(chosen);
+  };
   const {input, browse, over, dropTarget} = useFileChoice({
-    onFiles: (chosen) => !isReading && onFiles(chosen),
+    onFiles: (chosen) => !isReading && takeFiles(chosen),
     onFolderUnread,
   });
   const [opened, setOpened] = useState<boolean>();
@@ -102,7 +107,7 @@ export function ChooseStep({
           bankId={bankId}
           running={running}
           reads={reads}
-          onAgain={() => onFiles(files)}
+          onAgain={() => takeFiles(files)}
           onOther={browse}
           onMapColumns={onMapColumns}
           onTellUs={onTellUs}
@@ -118,7 +123,7 @@ export function ChooseStep({
       waiting={waiting}
       actions={
         <>
-          <Button {...readAction('again', running, reads)} onClick={() => onFiles(files)}>
+          <Button {...readAction('again', running, reads)} onClick={() => takeFiles(files)}>
             Import
           </Button>
           <ChooseAnother asText {...readAction('other', running, reads)} onClick={browse} />
@@ -142,7 +147,6 @@ export function ChooseStep({
     </>
   );
 
-  const computerLink = useComputerLink(bankId);
   const isOnPhone = !wide && !canDrop;
   const linkLeads = isOnPhone && isOnlyOnWebsite(bank);
   const kept = isReading ? (

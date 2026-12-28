@@ -451,5 +451,22 @@ test.describe('an open setup', () => {
       );
       await expect(root.getByText(`Link sent to ${freshAccount.email}`)).toBeVisible();
     });
+
+    test('a refused file is the one failure said, also after a link that could not be sent', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.goto('/add-data?step=file&bank=bunq');
+      const {root} = addDataPage(page);
+      const said = root.getByRole('alert').filter({hasText: /./});
+      await errorReply(page, COMPUTER_LINK, {times: 1});
+      await linkButton(page).click();
+      await expect(said).toHaveText("Couldn't send the link. Try again.");
+      await statementImport(page).fileInput.setInputFiles([
+        statementFile('statement.pdf', 'Example text'),
+      ]);
+      await expect(said).toContainText("Can't read this file");
+      await expect(linkButton(page)).toBeEnabled();
+    });
   });
 });

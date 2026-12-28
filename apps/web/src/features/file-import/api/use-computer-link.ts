@@ -35,6 +35,7 @@ export function useComputerLink(bankId: PickedBankId) {
     isPending,
     failed: failure.failed,
     failure: failure.inPlace,
+    clearFailure: failure.giveWay,
     again,
     sentLine,
     sentTo: again.isSent ? sentLine : undefined,
