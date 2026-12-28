@@ -282,9 +282,9 @@ test('with one account chosen, the total of every account that comes 2 seconds a
   expect(await movedPlaces(page)).toEqual([]);
 });
 
-async function visitAMinuteAgo(page: Page, address: string) {
+async function visitAMinuteAgo(page: Page, address: string, amount = spent(page).amount) {
   await page.goto(address);
-  await expect(spent(page).amount).toBeVisible();
+  await expect(amount).toBeVisible();
   await expectLoaded(page.getByRole('main'));
   await flushPersistence(page);
   await page.goto('about:blank');
@@ -341,23 +341,77 @@ for (const {name, address, late} of [
     expect(await movedPlaces(page)).toEqual([]);
   });
 
-test('on a later visit, the note on an account added since then names it', async ({
+const WIDE_NAME =
+  'Mammoth Community Household Maintenance Membership Women Warehouse Commemoration Management Workshop';
+
+async function importWithoutEarlierDay(page: Page, ibans: string[]) {
+  const entry = (day: string, amount: string) => ({day, amount, info: 'Example Market'});
+  await importStatements(
+    page.request,
+    ibans.flatMap((iban, account) => [
+      statementFile(
+        `before-${account}.xml`,
+        camt053({
+          iban,
+          opening: '4000.00',
+          closing: '3960.00',
+          entries: [entry('2026-09-01', '1.00'), entry('2026-10-04', '-41.00')],
+        }),
+      ),
+      statementFile(
+        `after-${account}.xml`,
+        camt053({
+          iban,
+          opening: '936.00',
+          closing: '906.50',
+          entries: [entry('2026-10-07', '0.50'), entry('2026-10-14', '-30.00')],
+        }),
+      ),
+    ]),
+  );
+  const connections = await page.request.get(`${API_URL}/bank-connections`);
+  const banks = (await connections.json()) as BankConnection[];
+  for (const {id, bankAccounts} of banks)
+    for (const account of bankAccounts.filter(({alias}) => !alias))
+      await expect(
+        await page.request.patch(`${API_URL}/bank-connections/${id}/accounts/${account.id}`, {
+          data: {alias: WIDE_NAME} satisfies UpdateBankAccountRequest,
+          headers: APP_ORIGIN_HEADERS,
+        }),
+      ).toBeOK();
+}
+
+const EARLIER_WEEK = '/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14';
+
+test('on a later visit, an earlier balance that comes late names the account with the longest name added since then and moves nothing', async ({
   page,
   bankData,
 }) => {
-  await page.clock.install({time: OCTOBER_NOW});
-  const [current, savings] = lateSavingsHome();
+  await page.setViewportSize({width: 390, height: 1000});
+  await page.clock.install({time: HOME_NOW});
+  const [current] = lateSavingsHome();
   await bankData(current);
-  await visitAMinuteAgo(page, TRENDS.address);
-  await bankData(savings);
-  await page.goto(TRENDS.address);
-  await expect(
-    page.getByRole('paragraph').filter({hasText: /^Savings has no data after 2 Oct/}),
-  ).toBeVisible();
+  const {amount, delta} = viewed(page, 'balance');
+  await visitAMinuteAgo(page, EARLIER_WEEK, amount);
+  await importWithoutEarlierDay(page, [EXAMPLE_IBAN]);
+  await recordPlaces(page, {outsideRegions: true});
+  const release = await holdRequests(page, EARLIER_DAY);
+  const total = page.waitForResponse(TOTAL);
+  try {
+    await page.goto(EARLIER_WEEK);
+    await (await total).finished();
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await page.clock.runFor(5_000);
+    await expect(amount).toBeVisible();
+    await page.evaluate(() => window.__placed.clear());
+    await arriveAfter(page, EARLIER_DAY, release);
+  } finally {
+    release();
+  }
+  await expect(delta).toHaveText(`Not compared with 6 Oct. ${WIDE_NAME} has no data for 6 Oct`);
+  await expectLoaded(page.getByRole('main'));
+  expect(await movedPlaces(page)).toEqual([]);
 });
-
-const WIDE_NAME =
-  'Mammoth Community Household Maintenance Membership Women Warehouse Commemoration Management Workshop';
 
 for (const {name, ibans, width, text, words} of [
   {
@@ -384,46 +438,13 @@ for (const {name, ibans, width, text, words} of [
   }) => {
     await page.setViewportSize({width, height: 1000});
     await setTextSize(page, text);
-    const entry = (day: string, amount: string) => ({day, amount, info: 'Example Market'});
-    await importStatements(
-      page.request,
-      ibans.flatMap((iban, account) => [
-        statementFile(
-          `before-${account}.xml`,
-          camt053({
-            iban,
-            opening: '4000.00',
-            closing: '3960.00',
-            entries: [entry('2026-09-01', '1.00'), entry('2026-10-04', '-41.00')],
-          }),
-        ),
-        statementFile(
-          `after-${account}.xml`,
-          camt053({
-            iban,
-            opening: '936.00',
-            closing: '906.50',
-            entries: [entry('2026-10-07', '0.50'), entry('2026-10-14', '-30.00')],
-          }),
-        ),
-      ]),
-    );
-    const connections = await page.request.get(`${API_URL}/bank-connections`);
-    const banks = (await connections.json()) as BankConnection[];
-    for (const {id, bankAccounts} of banks)
-      for (const account of bankAccounts)
-        await expect(
-          await page.request.patch(`${API_URL}/bank-connections/${id}/accounts/${account.id}`, {
-            data: {alias: WIDE_NAME} satisfies UpdateBankAccountRequest,
-            headers: APP_ORIGIN_HEADERS,
-          }),
-        ).toBeOK();
+    await importWithoutEarlierDay(page, ibans);
     await recordPlaces(page, {outsideRegions: true});
     await page.clock.setFixedTime(HOME_NOW);
     const release = await holdRequests(page, EARLIER_DAY);
     const {amount, delta} = viewed(page, 'balance');
     try {
-      await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
+      await page.goto(EARLIER_WEEK);
       await expect(amount).toBeVisible();
       await expect.poll(() => release.held.length).toBeGreaterThan(0);
       await arriveAfter(page, EARLIER_DAY, release);

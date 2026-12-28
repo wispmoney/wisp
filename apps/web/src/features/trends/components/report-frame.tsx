@@ -41,7 +41,7 @@ export type ReportFigures = {
   pace: ScopedSpendingPace | undefined;
   notes: Pick<
     ReturnType<typeof useSpendingNotes>,
-    'names' | 'room' | 'unscoped' | 'startedAccounts'
+    'accountNames' | 'names' | 'room' | 'unscoped' | 'startedAccounts'
   >;
   fallbackCurrency: string;
   currencies: ReadonlyMap<string, string>;
@@ -66,8 +66,8 @@ export function PickedDayKeeper({
 }
 
 export function ReportDelta({figures, children}: {figures: ReportFigures; children: ReactNode}) {
-  const {today, period, choice, notes, fallbackCurrency, currencies, pace} = figures;
-  const {names, unscoped, startedAccounts} = notes;
+  const {today, period, choice, notes, fallbackCurrency, pace} = figures;
+  const {accountNames, names, unscoped, startedAccounts} = notes;
   const room = unscoped ? [...notes.room, unscoped] : notes.room;
   const currency = pace?.baseCurrency ?? fallbackCurrency;
   const lastDay = period.end < today ? period.end : today;
@@ -77,7 +77,7 @@ export function ReportDelta({figures, children}: {figures: ReportFigures; childr
   const uncomparedRooms: Uncompared[] = [
     ...missingRateRooms(figures).map((missingRate) => ({missingRate})),
     ...(missingDays ? [{missingDays}] : []),
-    ...(choice.accounts ?? [...currencies.keys()]).map((bankAccountId) => ({
+    ...(choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => ({
       missingDays: missingDaysNotes([{bankAccountId, ...LONGEST_RUN}], names),
     })),
   ];

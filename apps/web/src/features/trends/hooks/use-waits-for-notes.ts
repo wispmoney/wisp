@@ -63,9 +63,11 @@ export function useWaitsForNotes<Basis extends object>({
   const now = next();
   if (now !== drawn) setDrawn(now);
   const isFixed = now.round === round;
+  const shownNames = (isFixed && now.accountNames) || accountNames;
   return {
     isTogether,
-    names: namesFrom((isFixed && now.accountNames) || accountNames),
+    accountNames: shownNames,
+    names: namesFrom(shownNames),
     ...((isFixed && now.basis) || basis),
   };
 }
