@@ -40,7 +40,7 @@ function partsOf(content: HTMLElement): PopupParts {
 
 type PopupContentProps = {
   whole: boolean;
-  onParts: (parts: PopupParts) => void;
+  onParts: ((parts: PopupParts) => void) | undefined;
   className?: string;
   children: ReactNode;
 };
@@ -48,7 +48,7 @@ type PopupContentProps = {
 export function PopupContent({whole, onParts, className, children}: PopupContentProps) {
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    onParts(partsOf(content.current!));
+    onParts?.(partsOf(content.current!));
   }, [onParts, children]);
   useEffect(() => {
     const scroller = content.current!;

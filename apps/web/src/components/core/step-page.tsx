@@ -1,5 +1,5 @@
 import {ArrowLeft, LoaderCircle, X} from 'lucide-react';
-import {type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, useId, useLayoutEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -10,7 +10,7 @@ import {marksPageFoot, marksWhatFootCovers} from './page-marks';
 import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
 import {StepMovement} from './step-movement';
-import {useMeasured, widthOf} from './use-measured';
+import {useLineFit} from './use-line-fit';
 
 export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode}) {
   return (
@@ -95,35 +95,14 @@ const TITLE =
 const INTRO = 'mt-2.25 max-w-message text-copy text-balance wrap-anywhere text-ink-quiet';
 
 function TitleWords({children}: {children: string}) {
-  const line = useRef<HTMLSpanElement>(null);
-  const [scale, setScale] = useState(1);
-  const [endFits, setEndFits] = useState(true);
   const words = children.split(' ');
   const end = words.slice(-2).join(' ');
   const alwaysLeavesOneAlone = words.length < 4;
-  const measured = alwaysLeavesOneAlone ? children : end;
-  useMeasured(
-    line,
-    measured,
-    (element) => [...element.children],
-    (element, [copy]) => {
-      const fits = widthOf(element) / widthOf(copy);
-      setEndFits(fits >= 1);
-      const least = parseFloat(
-        getComputedStyle(element).getPropertyValue('--step-title-least-scale'),
-      );
-      const shrinks = alwaysLeavesOneAlone && fits < 1 && fits >= least;
-      setScale(shrinks ? Math.floor(fits * 1000) / 1000 : 1);
-    },
-  );
+  const {fits: endFits, scale: fitScale, copy} = useLineFit(alwaysLeavesOneAlone ? children : end);
+  const scale = alwaysLeavesOneAlone ? fitScale : 1;
   return (
     <>
-      <span ref={line} aria-hidden className='invisible absolute inset-0 overflow-hidden'>
-        <span
-          data-title={measured}
-          className='absolute whitespace-nowrap after:content-[attr(data-title)]'
-        />
-      </span>
+      {copy}
       <span
         className={cn(
           'tracking-(--text-step-title--letter-spacing)',

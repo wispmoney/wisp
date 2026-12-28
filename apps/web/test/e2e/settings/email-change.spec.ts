@@ -13,7 +13,7 @@ import {
 import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -260,24 +260,36 @@ test.describe('Account Settings: Email change', () => {
     await expect(timeZone).toBeVisible();
   });
 
-  test('New email fills in the waiting address once a check that failed succeeds', async ({
+  test('a check that fails moves nothing in the Email form, and New email fills in the waiting address once it succeeds', async ({
     page,
     freshAccount,
   }) => {
-    const {changeEmail, emailForm: form, newEmail, waitingEmail} = profileSettings(page);
+    const {changeEmail, emailForm: form, newEmail, sendLink, waitingEmail} = profileSettings(page);
     const address = `next-${freshAccount.email}`;
     await page.goto('/settings/profile');
     await changeEmail.click();
     await newEmail.fill(address);
     await profileSettings(page).currentPassword.fill(freshAccount.password);
-    await profileSettings(page).sendLink.click();
+    await sendLink.click();
     await form.getByRole('button', {name: 'Done'}).click();
     await expect(waitingEmail).toContainText(address);
-    await errorReply(page, '**/auth/change-email', {status: 500});
-    await page.goto('/settings/profile?form=change-email');
-    await expect(
-      form.getByText("Couldn't check if an email change is already waiting."),
-    ).toBeVisible();
+    await page.setViewportSize({width: 320, height: 800});
+    const releaseCheck = await holdRequests(page, '**/auth/change-email', {
+      then: (route) => fulfillError(route, 500),
+    });
+    const unknown = form.getByText("Couldn't check if an email change is already waiting.");
+    let before: Awaited<ReturnType<typeof boxOf>>;
+    try {
+      await page.goto('/settings/profile?form=change-email');
+      await expect(newEmail).toBeVisible();
+      await animationsSettled(form);
+      before = await boxOf(sendLink);
+      await expect(unknown).toBeHidden();
+    } finally {
+      releaseCheck();
+    }
+    await expect(unknown).toBeVisible();
+    expect(layoutShifts(before, await boxOf(sendLink))).toEqual([]);
     await expect(newEmail).toBeEmpty();
 
     await page.unroute('**/auth/change-email');

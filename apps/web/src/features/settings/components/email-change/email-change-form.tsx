@@ -1,11 +1,12 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import type {Account} from '@wisp/contracts';
+import {type Account, tooManyRequestsMessage} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
 
 import {Button} from '@/components/core/button';
-import {FailedLoad} from '@/components/core/failed-load';
+import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
+import {HoldRoom} from '@/components/core/hold-room';
 import {StepMovement} from '@/components/core/step-movement';
 import type {Failure} from '@/hooks/use-held-failure';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
@@ -20,6 +21,9 @@ import {useReauth} from '../use-reauth';
 import {useSettingsForm, useStepBack} from '../use-settings-form';
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+const CHECK_FAILED = "Couldn't check if an email change is already waiting";
+const LONGEST_CHECK_FAILED = `${CHECK_FAILED}. ${tooManyRequestsMessage(60)}`;
 
 const EMPTY = {newEmail: '', currentPassword: '', twoFactorCode: ''};
 
@@ -98,6 +102,13 @@ export function EmailChangeForm({
     );
 
   const {errors} = form.formState;
+  const whatHappens = (
+    <>
+      Wisp sends a verification link to your new address. Your current email,{' '}
+      <span className='wrap-anywhere text-ink'>{currentEmail}</span>, stays active until you
+      confirm.
+    </>
+  );
   return (
     <StepMovement step='form' place={0}>
       <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
@@ -122,22 +133,18 @@ export function EmailChangeForm({
         {asksForCode && (
           <LoginCodeField control={form.control} name='twoFactorCode' busy={isPending} />
         )}
-        {checkFailure && (
-          <FailedLoad
-            size='line'
-            isInForm
-            title="Couldn't check if an email change is already waiting"
-            failure={checkFailure}
-          />
-        )}
         <FormButtons
           failure={failure.inPlace}
           line={
-            <>
-              Wisp sends a verification link to your new address. Your current email,{' '}
-              <span className='wrap-anywhere text-ink'>{currentEmail}</span>, stays active until you
-              confirm.
-            </>
+            <HoldRoom
+              room={[whatHappens, <FailedLineRoom key='failed' title={LONGEST_CHECK_FAILED} />]}
+            >
+              {checkFailure && failure.inPlace.text === undefined ? (
+                <FailedLoad size='line' isInForm title={CHECK_FAILED} failure={checkFailure} />
+              ) : (
+                whatHappens
+              )}
+            </HoldRoom>
           }
           busy={isPending}
           busyLabel='Sending…'

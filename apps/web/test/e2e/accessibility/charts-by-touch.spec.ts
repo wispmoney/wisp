@@ -92,7 +92,7 @@ const CHARTS: Chart[] = [
     keepsReading: true,
   },
   {name: "Trends' balance per month", height: 640, ...balance},
-  {name: "Trends' wide balance per month", width: 1024, height: 640, ...balance},
+  {name: "Trends' wide balance per month", width: 1024, height: 560, ...balance},
   {
     name: 'the total balance',
     open: async (page) => {

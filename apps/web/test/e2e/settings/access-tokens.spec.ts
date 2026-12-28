@@ -22,6 +22,7 @@ import {
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
+  timedTaps,
 } from '../../utils/layout';
 import {expectAskedAgain, tokenRequests} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -407,7 +408,10 @@ for (const {device, width, minTouchHeight, drawer} of [
     const row = tokenRows(page);
     const confirmation = revokeDialog(page);
     await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
-    await confirmation.getByRole('button', {name: 'Cancel', exact: true}).click();
+    const cancel = confirmation.getByRole('button', {name: 'Cancel', exact: true});
+    const answer = confirmation.getByRole('button', {name: 'Revoke token', exact: true});
+    expect((await boxOf(answer)).width).toBeCloseTo((await boxOf(cancel)).width, 0);
+    await cancel.click();
     await expect(confirmation).toBeHidden();
     await page.reload();
     await expect(row).toContainText(tokenMetadata.name);
@@ -436,41 +440,46 @@ for (const {device, width, minTouchHeight, drawer} of [
   });
 }
 
-test('a double press on Revoke, where the question opens over it, revokes nothing', async ({
-  page,
-  freshAccount,
-}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  await createToken(page, tokenMetadata.name, freshAccount.password);
-  const requests = tokenRequests(page);
-  await page.goto('/settings/integrations');
-  const revoke = tokenRows(page).getByRole('button', {name: `Revoke ${tokenMetadata.name}`});
-  const confirmation = revokeDialog(page);
-  const confirm = confirmation.getByRole('button', {name: 'Revoke token', exact: true});
-  await revoke.click();
-  await animationsSettled(confirmation);
-  const middleOf = async (button: Locator) => {
-    const {x, y, width, height} = await boxOf(button);
-    return {x: x + width / 2, y: y + height / 2};
-  };
-  const above = (await middleOf(confirm)).y - 844;
-  await page.keyboard.press('Escape');
-  await expect(confirmation).toBeHidden();
-  const {y} = await middleOf(revoke);
-  await page.setViewportSize({width: 390, height: Math.round(y - above)});
-  const spot = await middleOf(revoke);
+test.describe('by touch', () => {
+  test.use({hasTouch: true});
 
-  await page.mouse.click(spot.x, spot.y);
-  await expect(confirmation).toBeVisible();
-  await page.mouse.click(spot.x, spot.y, {clickCount: 2});
-  await animationsSettled(confirmation);
+  test('a double tap on Revoke, where the question opens over it, revokes nothing', async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await createToken(page, tokenMetadata.name, freshAccount.password);
+    const requests = tokenRequests(page);
+    await page.goto('/settings/integrations');
+    const revoke = tokenRows(page).getByRole('button', {name: `Revoke ${tokenMetadata.name}`});
+    const confirmation = revokeDialog(page);
+    const confirm = confirmation.getByRole('button', {name: 'Revoke token', exact: true});
+    await revoke.click();
+    await animationsSettled(confirmation);
+    const middleOf = async (button: Locator) => {
+      const {x, y, width, height} = await boxOf(button);
+      return {x: x + width / 2, y: y + height / 2};
+    };
+    const above = (await middleOf(confirm)).y - 844;
+    await page.keyboard.press('Escape');
+    await expect(confirmation).toBeHidden();
+    const {y} = await middleOf(revoke);
+    await page.setViewportSize({width: 390, height: Math.round(y - above)});
+    await revoke.click({trial: true});
+    const spot = await middleOf(revoke);
 
-  const opened = await boxOf(confirm);
-  expect(Math.abs(opened.y + opened.height / 2 - spot.y)).toBeLessThan(opened.height / 2);
-  await expect(confirmation).toBeVisible();
-  expect(requests).not.toContain('DELETE');
-  await confirm.click();
-  await expect(tokenRows(page)).toHaveCount(0);
+    const tap = await timedTaps(page);
+    await tap(spot, 0);
+    await animationsSettled(confirmation);
+    await tap(spot, 150);
+
+    const opened = await boxOf(confirm);
+    expect(Math.abs(opened.y + opened.height / 2 - spot.y)).toBeLessThan(opened.height / 2);
+    await expect(confirmation).toBeVisible();
+    expect(requests).not.toContain('DELETE');
+    await confirm.click();
+    await expect(tokenRows(page)).toHaveCount(0);
+  });
 });
 
 test('validates names, keeps creation open while pending, and offers manual copy when the clipboard is unavailable', async ({

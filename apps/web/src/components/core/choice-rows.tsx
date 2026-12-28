@@ -74,7 +74,11 @@ export function ChoiceRows<Value extends string>({
       hint={hint}
       failure={failure}
       lineId={lineId}
-      name={(text) => <span id={labelId}>{text}</span>}
+      name={(text) => (
+        <span id={labelId} className='font-display text-heading text-balance text-ink'>
+          {text}
+        </span>
+      )}
     >
       {group}
     </FieldFrame>

@@ -4,7 +4,7 @@ const SAME_SPOT = 20;
 const DOUBLE_PRESS_MS = {mouse: 500, touch: 300};
 
 const everOpened = new WeakSet<Element>();
-const openedSincePress = new Set<Element>();
+let hasOpenedSincePress = false;
 let lastClick: {x: number; y: number; at: number} | undefined;
 let isSuspect = false;
 let isByMouse = false;
@@ -13,7 +13,7 @@ let ignoresPress: boolean | undefined;
 export function guardsOpened(part: Element | null) {
   if (!part || everOpened.has(part)) return;
   everOpened.add(part);
-  openedSincePress.add(part);
+  hasOpenedSincePress = true;
 }
 
 export const guardsOpenedWith =
@@ -24,14 +24,15 @@ export const guardsOpenedWith =
     if (ref) ref.current = part;
   };
 
-export const guardsWholePage = () => void openedSincePress.add(document.documentElement);
+export function guardsOpenedStep() {
+  hasOpenedSincePress = true;
+}
 
-function followsAtSameSpot({target, timeStamp, clientX, clientY}: PointerEvent) {
-  if (!lastClick) return false;
+function followsAtSameSpot({timeStamp, clientX, clientY}: PointerEvent) {
+  if (!lastClick || !hasOpenedSincePress) return false;
   return (
     timeStamp - lastClick.at < DOUBLE_PRESS_MS[isByMouse ? 'mouse' : 'touch'] &&
-    Math.hypot(clientX - lastClick.x, clientY - lastClick.y) < SAME_SPOT &&
-    [...openedSincePress].some((part) => part.contains(target as Node))
+    Math.hypot(clientX - lastClick.x, clientY - lastClick.y) < SAME_SPOT
   );
 }
 
@@ -44,7 +45,7 @@ function startPress(press: PointerEvent) {
 function swallowSecond(event: MouseEvent) {
   if (ignoresPress === undefined) {
     ignoresPress = isSuspect && (!isByMouse || event.detail > 1);
-    if (!ignoresPress) openedSincePress.clear();
+    if (!ignoresPress) hasOpenedSincePress = false;
   }
   if (!ignoresPress) return;
   event.preventDefault();

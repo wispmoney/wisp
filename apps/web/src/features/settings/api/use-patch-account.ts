@@ -1,9 +1,9 @@
 import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {Account, AccountUpdateRequest} from '@wisp/contracts';
 
+import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
-import {toastRequest} from '@/utils/toast-request';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 const NAME_KEY = ['account', 'name'];
@@ -43,8 +43,9 @@ export const usePatchAccount = () => {
   const {mutateAsync} = useAccountMutation({mutationKey: NAME_KEY, failsInPlace: true});
   const isPending = useIsMutating({mutationKey: NAME_KEY}) > 0;
 
-  const patchAccount = (dto: AccountUpdateRequest) => {
-    return toastRequest(mutateAsync(dto), {loading: 'Saving name…', success: 'Name saved.'});
+  const patchAccount = async (dto: AccountUpdateRequest) => {
+    await mutateAsync(dto);
+    notice('Name saved.');
   };
 
   return {patchAccount, isPending};

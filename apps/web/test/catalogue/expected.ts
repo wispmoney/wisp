@@ -2244,6 +2244,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'choice-rows-plain', part: '[role=radio]', both: {height: 51}, wide: {height: 44}},
     {sample: 'choice-rows-hint', part: '[role=radio]', both: {height: 51}, wide: {height: 44}},
     {
+      sample: 'choice-rows-hint',
+      part: '[id$=-label]',
+      both: {fontSize: 22.8},
+      wide: {fontSize: 24.8},
+      ...paint('color', INK),
+    },
+    {
       sample: 'choice-rows-mark',
       part: '[role=radio] > :first-child',
       both: {width: 32, height: 32},

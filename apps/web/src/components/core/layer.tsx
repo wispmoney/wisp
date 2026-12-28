@@ -333,7 +333,7 @@ export function Layer({
   const content = (
     <PopupContent
       whole={presentation === 'popover' && whole}
-      onParts={onParts}
+      onParts={attached ? onParts : undefined}
       className={BLEED[presentation].whole}
     >
       {header}
