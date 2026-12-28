@@ -326,7 +326,7 @@ test.describe('Connect a bank from Add data', () => {
   };
   const IS_LIMITED = {
     ends: 'RATE_LIMITED' as const,
-    says: /^Access approvedCouldn't get everything yet\. Wisp tries again by itself\.$/,
+    says: /^Access approvedCouldn't get everything yet\. Wisp tries again on its own\.$/,
   };
   for (const {saved, aspspName, id, ends, says} of [
     {...OLD_BANK, ...SUCCEEDS},
