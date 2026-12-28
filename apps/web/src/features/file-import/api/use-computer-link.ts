@@ -3,6 +3,7 @@ import type {ComputerLinkRequest} from '@wisp/contracts';
 
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {useSendAgain} from '@/hooks/use-send-again';
 import {api} from '@/utils/api';
 
 import {COMPUTER_LINK} from '../utils/computer-link-copy';
@@ -10,7 +11,8 @@ import {COMPUTER_LINK} from '../utils/computer-link-copy';
 export function useComputerLink(bankId: string) {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const failure = useFailureInPlace(COMPUTER_LINK.failed);
-  const {mutateAsync, isPending, isSuccess} = useMutation({
+  const again = useSendAgain();
+  const {mutateAsync, isPending} = useMutation({
     mutationFn: (request: ComputerLinkRequest) =>
       api.post('/accounts/me/computer-link', request, {failsInPlace: true}),
   });
@@ -18,6 +20,7 @@ export function useComputerLink(bankId: string) {
     const report = failure.attempt();
     try {
       await mutateAsync({bankId});
+      again.noteSent();
     } catch (error) {
       report(error);
     }
@@ -28,7 +31,8 @@ export function useComputerLink(bankId: string) {
     isPending,
     failed: failure.failed,
     failure: failure.inPlace,
+    again,
     sentLine,
-    sentTo: isSuccess ? sentLine : undefined,
+    sentTo: again.isSent ? sentLine : undefined,
   };
 }

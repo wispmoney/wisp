@@ -25,6 +25,7 @@ import {
 } from '../../utils/api-mocks';
 import {CONNECTING_BANK, mockConnect} from '../../utils/bank-connections';
 import {nextFrames} from '../../utils/bank-refresh';
+import {skipClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
 import {boxOf, setTextSize} from '../../utils/layout';
 import {camt053, statementFile} from '../../utils/statement-files';
@@ -337,6 +338,7 @@ test.describe('an open setup', () => {
       browser,
       freshAccount,
     }) => {
+      await page.clock.install();
       await page.goto('/add-data?step=file&bank=rabobank');
       const {root, heading} = addDataPage(page);
       const link = linkButton(page);
@@ -360,7 +362,16 @@ test.describe('an open setup', () => {
       await expect(root.getByRole('status').filter({hasText: 'Link sent to'})).toHaveText(
         `Link sent to ${freshAccount.email}`,
       );
-      await expect(root.getByRole('button', {name: 'Link sent'})).toBeDisabled();
+      const sent = root.getByRole('button', {name: 'Link sent', exact: true});
+      await expect(sent).toBeFocused();
+      await expect(sent).toHaveAttribute('aria-disabled', 'true');
+      await skipClock(page, '00:04');
+      await expect(root.getByRole('button', {name: /^Resend in \d+s$/})).toBeFocused();
+      await skipClock(page, '01:00');
+      const again = page.waitForResponse(COMPUTER_LINK);
+      await root.getByRole('button', {name: 'Resend email'}).click();
+      expect((await again).ok()).toBe(true);
+      await expect(sent).toBeFocused();
       await expect(heading('Get your file from Rabobank')).toBeVisible();
 
       const address = await EmailUtils.getComputerLink(freshAccount.email);
@@ -368,11 +379,13 @@ test.describe('an open setup', () => {
         await computer.goto(address);
         await loginForm(computer).submitWith(freshAccount.email, freshAccount.password);
         await expect(addDataPage(computer).heading('Get your file from Rabobank')).toBeVisible();
-        await computer.goto('/');
-        await home(computer).arrived();
-        await computer.goto(address);
-        await expect(addDataPage(computer).heading('Get your file from Rabobank')).toBeVisible();
       });
+
+      await statementImport(page).fileInput.setInputFiles([
+        statementFile('statement.pdf', 'Example text'),
+      ]);
+      await expect(root.getByRole('button', {name: 'Choose another file'})).toBeVisible();
+      await expect(link).toHaveAttribute('data-variant', 'text');
     });
 
     test('a bank with the file in its app keeps the link quiet beside the computer steps, and the link asks for the code of two-factor authentication', async ({
@@ -400,7 +413,6 @@ test.describe('an open setup', () => {
       await linkButton(page).click();
       await root.getByRole('button', {name: 'Try again'}).click();
       await expect(root.getByText(`Link sent to ${freshAccount.email}`)).toBeVisible();
-      await expect(linkButton(page)).toHaveCount(0);
       expect(await roomForLink()).toBeCloseTo(heldRoom, 0);
 
       const address = await EmailUtils.getComputerLink(freshAccount.email);

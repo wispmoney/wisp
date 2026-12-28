@@ -166,8 +166,7 @@ export function AddDataSteps({
           return importDropped(ask.files);
         case 'returned': {
           const {bank, from: origin = null} = ask.connecting ?? {};
-          if (ask.result === 'connected' && origin?.firstRun && accountId)
-            keepFirstHome({accountId});
+          if (ask.result === 'connected' && origin?.firstRun && accountId) keepFirstHome(accountId);
           if (entryKey(router.state.location) !== ask.entry)
             return tellReturned(ask.result, bank ?? null);
           return go(

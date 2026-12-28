@@ -32,7 +32,7 @@ import {
   isReportedElsewhere,
   wasToasted,
 } from '@/utils/api';
-import {keepFirstHome} from '@/utils/first-home';
+import {firstHomeOf, keepFirstHome} from '@/utils/first-home';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -47,7 +47,7 @@ import {usePreviewFiles} from '../api/use-preview-files';
 import {type ColumnsDraft, correctionOf, draftOf} from '../utils/columns-draft';
 import type {DuplicateAnswers} from '../utils/duplicate-answers';
 import {importedAccountIds, typedAlias} from '../utils/found-accounts';
-import {summaryLine, summaryTitle} from '../utils/import-format';
+import {summaryTitle} from '../utils/import-format';
 import {type PickedBankId, isPickable, likelyPickerCountry} from '../utils/picked-bank';
 import {
   type ImportFailure,
@@ -538,11 +538,9 @@ export function useFileImport(place: ImportPlace) {
           importId,
           mayHaveArrived: found.failure?.kind === 'failed' && found.failure.mayHaveArrived,
         });
-        if (importing.fillsHome && ownerId && summary.rowsAdded > 0)
-          keepFirstHome({
-            accountId: ownerId,
-            imported: {words: summaryLine(summary), rows: summary.rowsAdded, at: Date.now()},
-          });
+        const isFirst = importing.fillsHome || firstHomeOf(ownerId) !== null;
+        if (isFirst && ownerId && summary.rowsAdded + summary.rowsDoubtful > 0)
+          keepFirstHome(ownerId, summary.id);
         notice.close(NOTICE_IDS.failed);
         await nameAccounts(preview, names, summary);
         if (buildingHome(importing, firstRunRef.current))

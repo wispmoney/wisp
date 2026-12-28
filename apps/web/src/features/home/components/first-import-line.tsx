@@ -1,29 +1,32 @@
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
+import {useBankImports} from '@/features/file-import/api/use-bank-imports';
+import {summaryLine} from '@/features/file-import/utils/import-format';
 import {useCurrentAccount} from '@/hooks/use-current-account';
-import type {FirstHome} from '@/utils/first-home';
 
-const SORTED = ', sorted into categories';
+import {useSortedRows} from '../api/use-sorted-rows';
+import {isSortingDone, sortedWords, togetherOf} from '../utils/first-import';
 
-export function FirstImportLine({imported}: {imported: NonNullable<FirstHome['imported']>}) {
-  const {words, rows, at} = imported;
+export function FirstImportLine({importIds}: {importIds: readonly string[]}) {
+  const {data: imports = []} = useBankImports();
+  const {ids, ...added} = togetherOf(imports, importIds);
   const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const {reviewCounts, dataUpdatedAt} = useGetBankTransactionReviewCounts();
-  const counts = dataUpdatedAt > at ? reviewCounts : undefined;
-  const isSorted =
-    counts !== undefined &&
-    counts.categorizing === 0 &&
-    counts.waiting === 0 &&
-    counts.uncategorized < rows;
+  const isOn = currentAccount?.aiCategorizationEnabled;
+  const {reviewCounts, isError, fetchStatus} = useGetBankTransactionReviewCounts();
+  const isDone = isSortingDone(isOn, reviewCounts);
+  const sorted = useSortedRows(ids, isDone && !isError && fetchStatus === 'idle');
+  const rows = added.rowsAdded;
+  if (rows === 0) return null;
+  const words = summaryLine({...added, rowsAlreadyPresent: 0, rowsDoubtful: 0});
   return (
     <p className='grid font-text text-copy text-balance text-ink-soft *:col-start-1 *:row-start-1'>
-      {currentAccount?.aiCategorizationEnabled && (
+      {isOn && (
         <span
           aria-hidden
-          data-words={words + SORTED}
+          data-words={words + sortedWords(rows + 1, rows)}
           className='invisible after:content-[attr(data-words)]'
         />
       )}
-      <span>{isSorted ? words + SORTED : words}</span>
+      <span>{words + sortedWords(rows, isDone ? sorted : undefined)}</span>
     </p>
   );
 }

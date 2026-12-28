@@ -27,6 +27,7 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {expectInsideViewport, sentForm} from '../../utils/file-import';
+import {importedLine, needRows, sortedRows} from '../../utils/first-import';
 import {
   animationsSettled,
   boxOf,
@@ -138,18 +139,6 @@ async function expectImportedRows(page: Page) {
   await expect(latest.getByRole('listitem')).toHaveCount(3);
   await expect(latest).toContainText('Example Cafe');
 }
-
-const needRows = (page: Page) =>
-  page
-    .getByRole('main')
-    .getByRole('region', {name: 'Needs you', exact: true})
-    .getByRole('listitem');
-
-const importedLine = (page: Page) =>
-  page
-    .getByRole('main')
-    .getByRole('paragraph')
-    .filter({hasText: /^3 transactions/});
 
 async function expectResultThenFilledHome(
   page: Page,
@@ -533,6 +522,7 @@ test.describe('First run on an iPhone', () => {
     await aiReply(page, '**/bank-transactions/review-counts', (route) =>
       fulfillJson<BankTransactionReviewCounts>(route, {...EMPTY_REVIEW_COUNTS, uncategorized: 1}),
     );
+    await sortedRows(page, 2);
     const sent = await holdRequests(page, IMPORTS, {method: 'POST'});
     await openHome(page);
     await expect(home(page).emptyStateTitle).toBeVisible();
@@ -569,7 +559,7 @@ test.describe('First run on an iPhone', () => {
       sent();
     }
     await expectResultThenFilledHome(page, {
-      line: '3 transactions, sorted into categories',
+      line: '3 transactions, 2 sorted into categories',
       uncategorized: /^1 uncategorized transaction/,
     });
     expect(sentForm(sent.held[0]).fields).toMatchObject({bankId: 'abn-amro'});

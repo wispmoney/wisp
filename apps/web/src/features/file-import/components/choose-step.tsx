@@ -179,7 +179,12 @@ export function ChooseStep({
             </p>
           )}
           {panel && !wide ? (
-            <SupportedFiles fold={fold} />
+            <>
+              <SupportedFiles fold={fold} />
+              {problem && bankId && isOnPhone && isOnlyOnWebsite(bank) && (
+                <QuietComputerLink key={bankId} bankId={bankId} />
+              )}
+            </>
           ) : (
             <>
               {bankId ? (

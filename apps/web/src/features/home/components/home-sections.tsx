@@ -435,7 +435,7 @@ export function HomeSections({
         <>
           <HomeMessage>{message}</HomeMessage>
           <HomeStack sweeps={recalculating} waitsForMessage={waitsForMessage}>
-            {firstHome?.imported && <FirstImportLine imported={firstHome.imported} />}
+            {firstHome && <FirstImportLine importIds={firstHome.importIds} />}
             <SpendingPanel
               today={today}
               startDay={startDay}

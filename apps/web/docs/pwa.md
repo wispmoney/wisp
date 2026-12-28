@@ -39,7 +39,7 @@ A request that gets no answer takes the app offline only if the health check fai
 
 `src/utils/installed-app.ts` keeps Chrome's `beforeinstallprompt` event from start-up, so the browser shows no banner and Wisp's Install buttons open its dialog; the event is spent once opened. On iPhone and iPad no page can install, so the buttons show the browser's Share › Add to Home Screen steps instead, pointing to Safari before iOS 16.4, the only browser that could add to the Home Screen there (`src/features/install/`). Neither shows while Wisp runs installed (`display-mode: standalone` or `navigator.standalone`).
 
-- Home's Needs you offers the install on phones once there is data, as its last row, after the first Home. Its Close hides it for good there.
+- Home's Needs you offers the install on phones once there is data, as its last row, after the first Home. Its Close counts for that device only.
 - Settings › Appearance offers it as its App row. Settings › Notifications offers it in place of the Bank connections switch where notifications need the installed app.
 
 ## Push alerts and the app badge

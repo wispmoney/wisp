@@ -2,7 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import {useEffect, useRef} from 'react';
 
 import {StepHint} from '@/components/core/step-page';
-import {forgetFirstHome} from '@/utils/first-home';
+import {dropFromFirstHome} from '@/utils/first-home';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {doneWords} from '../utils/import-format';
@@ -220,7 +220,7 @@ export function FileImportSteps({
       summary={shown!}
       onCancel={() => setStep({kind: 'summary', summary: shown!})}
       onRemoved={() => {
-        forgetFirstHome();
+        dropFromFirstHome(shown!.id);
         close();
       }}
     />

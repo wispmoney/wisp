@@ -17,10 +17,10 @@ import {
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {useCloseReminderStep} from '@/hooks/use-close-reminder-step';
 import type {Failure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
 
+import {useCloseReminderStep} from '../api/use-close-reminder-step';
 import {useRememberedRoom} from '../hooks/use-remembered-room';
 import type {Need} from '../utils/needs';
 import {rememberSectionCounts} from '../utils/section-counts';

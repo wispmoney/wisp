@@ -1,11 +1,7 @@
-import {useEffect, useState} from 'react';
+import {useSyncExternalStore} from 'react';
 
 import {useCurrentAccountId} from '@/hooks/use-current-account';
-import {firstHomeOf, forgetFirstHome} from '@/utils/first-home';
+import {firstHome, firstHomeOf, watchFirstHome} from '@/utils/first-home';
 
-export function useFirstHome() {
-  const accountId = useCurrentAccountId();
-  const [first] = useState(() => firstHomeOf(accountId));
-  useEffect(() => forgetFirstHome, []);
-  return first;
-}
+export const useFirstHome = () =>
+  firstHomeOf(useCurrentAccountId(), useSyncExternalStore(watchFirstHome, firstHome));
