@@ -15,6 +15,8 @@ declare module '@tanstack/react-router' {
 
 export const accountRow = (accountId: string) => `account-row-${accountId}`;
 
+export const mixRow = (accountId: string) => `account-mix-${accountId}`;
+
 const ROWS = 'main [data-testid^="account-row-"]';
 
 type View = {accountId?: string; range?: '3m' | 'all'; day?: string};
@@ -28,12 +30,15 @@ export function useOpenedAccount({accountId, range, day}: View) {
   const {stepBackBefore} = useHistoryStepBack();
   const shown = useRef<View>({});
   const lastOpened = useRef<string>(undefined);
+  const openedInMix = useRef<string>(undefined);
 
   const returnFocus = useCallback(() => {
     const id = lastOpened.current;
     const isOpenAgain = accountIn(router.state.location) !== undefined;
-    if (id && !isOpenAgain) rowOrNearest(accountRow(id))?.focus({preventScroll: true});
-  }, [router, rowOrNearest]);
+    if (!id || isOpenAgain) return;
+    const inMix = openedInMix.current === id ? buttonOf(mixRow(id)) : null;
+    (inMix ?? rowOrNearest(accountRow(id)))?.focus({preventScroll: true});
+  }, [router, rowOrNearest, buttonOf]);
 
   useEffect(() => {
     const before = shown.current;
@@ -55,15 +60,17 @@ export function useOpenedAccount({accountId, range, day}: View) {
       router.subscribe('onBeforeLoad', ({fromLocation, toLocation, pathChanged}) => {
         const closing = accountIn(fromLocation);
         if (pathChanged || !closing || accountIn(toLocation)) return;
-        keepRowInView(ROWS, rowOrNearest(accountRow(closing)));
+        const isFromMix = openedInMix.current === closing;
+        keepRowInView(ROWS, isFromMix ? null : rowOrNearest(accountRow(closing)));
         holdPageScroll();
       }),
     [router, rowOrNearest],
   );
 
-  const openAccount = (id: string) => {
+  const openAccount = (id: string, from: 'list' | 'mix' = 'list') => {
     const row = accountRow(id);
-    const button = buttonOf(row);
+    const button = from === 'list' ? buttonOf(row) : null;
+    openedInMix.current = from === 'mix' ? id : undefined;
     remember(row);
     if (button) keepInPlace(button);
     const {__TSR_index: index} = router.history.location.state;

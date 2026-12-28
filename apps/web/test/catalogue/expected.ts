@@ -1515,6 +1515,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Loading: [
     {sample: 'bones-unmarked', both: {height: 128}, wide: {height: 102}},
+    {sample: 'bones-dot', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated-one', both: {height: 128}, wide: {height: 102}},
@@ -3033,6 +3034,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button',
       both: {height: 50, borderTopWidth: 1, fontSize: 14.08},
     },
+    {
+      sample: 'fold-step',
+      part: 'button',
+      both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'fold-step-value', part: 'button', both: {height: 50, borderTopWidth: 1}},
     {sample: 'fold-open', part: 'button', both: {height: 50}},
     {sample: 'fold-open', part: 'button > svg', both: {rotate: '90deg'}},
     {

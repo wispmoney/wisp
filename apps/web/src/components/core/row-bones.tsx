@@ -61,7 +61,7 @@ export function RowBones({
   rows?: RowWords[];
   look?: 'list' | 'wrapped';
   cells?: boolean;
-  marked?: boolean;
+  marked?: boolean | 'dot';
   largeMark?: boolean;
 }) {
   return (
@@ -93,7 +93,7 @@ export function RowBones({
         return (
           <RowShape
             look={look}
-            leading={marked && <LineBone className='size-mark' />}
+            leading={marked && <LineBone className={marked === 'dot' ? 'size-2.5' : 'size-mark'} />}
             {...words}
             lead={wordsOf(lead)}
             cells={
