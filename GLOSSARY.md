@@ -233,7 +233,7 @@ A label an owner makes and puts on any of their transactions, across categories,
 _Avoid_: label, group, project
 
 **Task**:
-Something Wisp asks an owner to do, such as reconnecting a bank or importing a newer statement. They can close it, and it shows again only when it changes.
+Something Wisp asks an owner to do, listed in To do, such as reconnecting a bank or importing a newer statement. They can close it, and it shows again only when it changes.
 _Avoid_: notification, alert, to-do item, need
 
 **Trends**:

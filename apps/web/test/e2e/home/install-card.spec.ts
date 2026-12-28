@@ -60,7 +60,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(rows.first()).toContainText('3 uncategorized');
     const card = rows.nth(1);
     await expect(card).toContainText('Add Wisp to your Home Screen');
-    await card.getByRole('button', {name: 'Add'}).click();
+    await card.getByRole('button', {name: 'Add', exact: true}).click();
     const steps = page.getByRole('dialog', {name: STEPS});
     await expect(steps.getByRole('listitem')).toHaveText([
       "1Tap Share. If you don't see it, tap the three dots beside the address first.",
@@ -172,7 +172,7 @@ test.describe('Installing Wisp on Android', () => {
   }) => {
     await page.goto('/');
     const {rows, open} = toDo(page);
-    const add = rows.nth(1).getByRole('button', {name: 'Add'});
+    const add = rows.nth(1).getByRole('button', {name: 'Add', exact: true});
     await open();
     await add.click();
     const steps = page.getByRole('dialog', {name: STEPS});
@@ -204,7 +204,7 @@ test.describe('Installing Wisp on Android', () => {
     await toDo(page).open();
     const card = toDo(page).rows.nth(1);
     await expect(card).toContainText('Add Wisp to your Home Screen');
-    await card.getByRole('button', {name: 'Add'}).click();
+    await card.getByRole('button', {name: 'Add', exact: true}).click();
     await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     // Chrome: its prompt opens once per event.
     await expect(toDo(page).rows).toHaveText([/^3 uncategorized/]);
@@ -223,7 +223,7 @@ test.describe('Installing Wisp from Samsung Internet', () => {
     await page.goto('/');
 
     await toDo(page).open();
-    await toDo(page).rows.nth(1).getByRole('button', {name: 'Add'}).click();
+    await toDo(page).rows.nth(1).getByRole('button', {name: 'Add', exact: true}).click();
     await expect(page.getByRole('dialog', {name: STEPS})).toContainText(
       'Open Wisp in Chrome, log in there and install it.',
     );
@@ -245,7 +245,7 @@ test.describe('Adding Wisp from an Android browser that may only make a shortcut
     await toDo(page).open();
     const card = toDo(page).rows.nth(1);
     await expect(card).toContainText('Opens from its own icon');
-    await card.getByRole('button', {name: 'Add'}).click();
+    await card.getByRole('button', {name: 'Add', exact: true}).click();
     await expect(page.getByRole('dialog', {name: STEPS}).getByRole('listitem')).toHaveCount(2);
     await expect(page.getByText(/address bar/)).toHaveCount(0);
   });

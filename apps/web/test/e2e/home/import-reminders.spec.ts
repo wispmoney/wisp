@@ -136,6 +136,7 @@ test('when the reminders fail to load, To do lists the rest and Try again adds t
   const release = await holdRequests(page, `${API_URL}/import-reminders`);
   const retry = section.getByRole('button', {name: /^Try/});
   await retry.focus();
+  await animationsSettled(section);
   const before = await boxOf(retry);
   try {
     await retry.press('Enter');
@@ -182,7 +183,7 @@ for (const {name, viewport} of [
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
-      await toDo(page).rows.first().getByRole('button', {name: 'Import'}).click();
+      await toDo(page).rows.first().getByRole('button', {name: 'Import', exact: true}).click();
       const sheet = addDataPage(page).root;
       await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
       await page.goBack();

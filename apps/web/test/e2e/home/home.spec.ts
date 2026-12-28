@@ -49,8 +49,14 @@ test.describe('Home', () => {
     await expect(home(page).delta).toHaveText('€15.00 more than usual Usual €950.00');
     await expect(home(page).balance).toContainText('Total balance€7,584.60Updated 2 Oct');
 
-    await expect(toDo(page).button).toHaveAccessibleName('To do, 1 open');
     await expectAccessible(page);
+    await expect(toDo(page).button).toHaveAccessibleName('To do, 3 open');
+    await toDo(page).open();
+    await expect(toDo(page).rows).toHaveText([
+      /^Import your Savings statement/,
+      /^2 uncategorized transactions/,
+      /^Set an import reminder/,
+    ]);
   });
 
   test('a month the data has not reached opens Home on the month that holds the last day every account covers', async ({
