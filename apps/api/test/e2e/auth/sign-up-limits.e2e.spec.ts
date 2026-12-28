@@ -23,6 +23,7 @@ import {
 } from '../../setup/e2e.setup';
 import {clearSignUpCounts, createAccountCredentials, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {holdEmails} from '../../utils/held-emails';
 import {createOwner} from '../../utils/owner';
 
 enableOperatorAlertsE2e();
@@ -198,6 +199,16 @@ describe('Sign-up limits', () => {
 
 		clockOffsetMs = msUntilNextAmsterdamDay() + 1000;
 		await signUp().expect(204);
+	});
+
+	it("answers the day's last sign-up without waiting for the email to the operator", async () => {
+		await setDailyThreshold(1);
+		const emails = holdEmails();
+		try {
+			await signUp().expect(204);
+		} finally {
+			emails.fail();
+		}
 	});
 
 	it('refuses every sign-up while the threshold is 0, without alerting the operator', async () => {

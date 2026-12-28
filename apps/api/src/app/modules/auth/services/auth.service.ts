@@ -18,7 +18,7 @@ import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {sourceTag} from '../sign-up/source-tag';
 import {AfterAnswerService} from './after-answer.service';
 import {EmailLimitsService} from './email-limits.service';
-import {EmailVerifierService, verificationCodeInvalid} from './email-verifier.service';
+import {EmailVerifierService} from './email-verifier.service';
 import {LogInCheckService} from './log-in-check.service';
 import {LogInTriesService} from './log-in-tries.service';
 import {PasswordResetService} from './password-reset.service';
@@ -71,13 +71,13 @@ export class AuthService {
 		// apps/api/docs/sign-up.md, "Sign-up": the code goes first, and what differs by address comes after the reply.
 		if (!existing.isEmailVerified) await this.emailVerifierService.discardSignUpCode(existing.id);
 		if (await this.accountService.replaceUnconfirmedPassword(existing.id, hash)) {
-			this.afterAnswer.run('a repeat sign-up', () =>
-				settleAll([
+			this.afterAnswer.run('a repeat sign-up', async () => {
+				await settleAll([
 					this.sessionService.revokeAllCredentials(existing.id, null),
 					this.passwordResetService.revokeForAccount(existing.id),
-					this.emailVerifierService.sendWelcomeEmail(existing),
-				]),
-			);
+				]);
+				await this.emailVerifierService.sendWelcomeEmail(existing);
+			});
 		} else {
 			this.afterAnswer.run('the notice about a sign-up', () =>
 				this.emailVerifierService.sendAddressInUseNotice(existing, 'sign-up'),
@@ -97,37 +97,25 @@ export class AuthService {
 	}
 
 	async confirmSignUp({code, email, password}: EmailVerifyRequest, request: Request) {
-		const {account, generation} = await this.checkCredentials(
-			email,
-			() => this.emailVerifierService.verifySignup(code, email, password),
-			verificationCodeInvalid(),
-		);
+		const {account, generation} = await this.emailVerifierService.verifySignup(code, email, password);
 		await this.logIn(account, request, generation);
 		return account;
 	}
 
 	async logInWithPassword(credentials: LogInRequest, request: Request): Promise<Account> {
 		const {account, generation} = await this.logInTries.spendOneOn(credentials.email, () =>
-			this.checkCredentials(
-				credentials.email,
-				() => this.logInCheck.check(credentials),
-				authError(401, 'invalid_credentials'),
-			),
+			this.checkCredentials(credentials),
 		);
 		await this.logIn(account, request, generation, {twoFactorPassed: this.twoFactorService.isEnabled(account)});
 		return account;
 	}
 
-	private async checkCredentials(
-		email: Account['email'] | undefined,
-		check: () => Promise<Account>,
-		refusal: Error,
-	): Promise<{account: Account; generation: number}> {
-		const found = email === undefined ? null : await this.accountService.findByEmail(email);
+	private async checkCredentials(credentials: LogInRequest): Promise<{account: Account; generation: number}> {
+		const found = await this.accountService.findByEmail(credentials.email);
 		const generation = await this.sessionService.readGeneration(found?.id);
-		const account = await check();
+		const account = await this.logInCheck.check(credentials);
 		// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": a check whose address moved to another account between its reads is refused.
-		if (account.id !== found?.id) throw refusal;
+		if (account.id !== found?.id) throw authError(401, 'invalid_credentials');
 		return {account, generation};
 	}
 

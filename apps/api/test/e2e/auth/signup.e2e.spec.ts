@@ -42,7 +42,7 @@ import {holdEmails} from '../../utils/held-emails';
 import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
-import {holdRedisCommand, sessionKeyPrefix} from '../../utils/redis-hold';
+import {failRedisWrites, holdRedisCommand, sessionKeyPrefix} from '../../utils/redis-hold';
 import {waitFor, waitForLocks} from '../../utils/wait-utils';
 
 const VERIFICATION_CODE_INVALID = {
@@ -373,6 +373,10 @@ describe('AuthController - Signup', () => {
 			return confirm(credentials.email, code, password);
 		}
 
+		function generationKeyOf(accountId: string) {
+			return sessionGenerationKey(getApp().get(ConfigurationService).get('SESSION_REDIS_KEY'), accountId);
+		}
+
 		async function storedSessionKeys(accountId: string) {
 			const redis = getApp().get<Redis>(REDIS);
 			const keys = await redis.keys(`${sessionKeyPrefix()}*`);
@@ -390,10 +394,7 @@ describe('AuthController - Signup', () => {
 			const account = await storedAccount(credentials.email);
 			const oldSessionKeys = await storedSessionKeys(account.id);
 			expect(oldSessionKeys).toHaveLength(3);
-			const generationKey = sessionGenerationKey(
-				getApp().get(ConfigurationService).get('SESSION_REDIS_KEY'),
-				account.id,
-			);
+			const generationKey = generationKeyOf(account.id);
 			const endingSessions = holdRedisCommand('eval', (args) => args.includes(generationKey));
 			const cleanup = holdRedisCommand('scan', (args) => args.includes(`${sessionKeyPrefix()}*`));
 
@@ -428,12 +429,41 @@ describe('AuthController - Signup', () => {
 			const confirmedSession = request.agent(httpServer);
 			await confirm(credentials.email, newCode, newPassword, confirmedSession).expect(200);
 			await confirmedSession.get('/accounts/me').expect(200);
-			await laterSession.get('/accounts/me').expect(200);
+			await laterSession.get('/accounts/me').expect(401);
 			await request(httpServer)
 				.post('/auth/login')
 				.set('Origin', webOrigin())
 				.send({email: credentials.email, password: credentials.password})
 				.expect(401);
+		});
+
+		it('sends no code after a repeated sign-up that could not end the old sessions, and confirms with a later code only once they are ended', async () => {
+			const oldSession = await loginAgent(httpServer, credentials.email, credentials.password);
+			await EmailUtils.clearEmails(mailpitApiUrl);
+			const password = uniquePassword();
+			const {id} = await storedAccount(credentials.email);
+			const failEndingOnce = () =>
+				failRedisWrites((written) => written.includes(` 1 ${generationKeyOf(id)} `), {times: 1});
+
+			const endingAfterSignUp = failEndingOnce();
+			await signUp({email: credentials.email, password}).expect(204);
+			expect(await EmailUtils.findEmailsByRecipient(credentials.email, mailpitApiUrl)).toEqual([]);
+			endingAfterSignUp.restore();
+
+			await resend(credentials.email).expect(204);
+			const code = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
+			const endingAtConfirmation = failEndingOnce();
+			await verify(code, password).expect(500);
+			endingAtConfirmation.restore();
+			expect((await storedAccount(credentials.email)).isEmailVerified).toBe(false);
+
+			await EmailUtils.clearEmails(mailpitApiUrl);
+			await resend(credentials.email).expect(204);
+			const laterCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
+			const confirmedSession = request.agent(httpServer);
+			await confirm(credentials.email, laterCode, password, confirmedSession).expect(200);
+			await oldSession.get('/accounts/me').expect(401);
+			await confirmedSession.get('/accounts/me').expect(200);
 		});
 
 		it('deletes accounts still unconfirmed seven days after the first sign-up', async () => {

@@ -95,18 +95,21 @@ export class SessionService {
 		await this.redisClient.del(sessionKey);
 	}
 
-	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
-		await settleAll([this.tokens.revokeAll(accountId), this.revokeAllOtherSessions(accountId, currentSession)]);
+	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null): Promise<number> {
+		const endingSessions = this.revokeAllOtherSessions(accountId, currentSession);
+		await settleAll([this.tokens.revokeAll(accountId), endingSessions]);
+		return endingSessions;
 	}
 
-	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
-		await this.endAllSessions(accountId, currentSession);
+	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<number> {
+		const generation = await this.endAllSessions(accountId, currentSession);
 		await this._deleteEndedSessions(accountId);
+		return generation;
 	}
 
 	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": ending all sessions spares only the caller's session and later logins.
-	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
-		await this.redisClient.eval(
+	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<number> {
+		const generation = await this.redisClient.eval(
 			ADVANCE_GENERATION_SCRIPT,
 			1,
 			this._generationKey(accountId),
@@ -114,6 +117,7 @@ export class SessionService {
 			currentSession?.id ?? '',
 			this.generationLifetimeMs,
 		);
+		return Number(generation);
 	}
 
 	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": sign-in reads the generation before the credential check.
