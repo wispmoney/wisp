@@ -29,9 +29,9 @@ import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files'
 
 const STATEMENT = camt053({
   entries: [
-    {amount: '-12.50', day: '2026-03-02', info: 'Example Shop'},
-    {amount: '2500.00', day: '2026-03-04', info: 'Example Employer'},
-    {amount: '-4.20', day: '2026-03-10', info: 'Example Cafe'},
+    {amount: '-12.50', day: '2017-10-02', info: 'Example Shop'},
+    {amount: '2500.00', day: '2026-04-04', info: 'Example Employer'},
+    {amount: '-4.20', day: '2026-05-10', info: 'Example Cafe'},
   ],
 });
 
@@ -49,7 +49,7 @@ test.describe('What the first import brought', () => {
     await aiReply(page, REVIEW_COUNTS, (route) =>
       fulfillJson<BankTransactionReviewCounts>(route, counts),
     );
-    const asked = await sortedRows(page, {placed: 2, unplaced: 1});
+    const asked = await sortedRows(page, {placed: 3});
     const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
     await page.goto('/');
     await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();
@@ -68,7 +68,7 @@ test.describe('What the first import brought', () => {
       release();
     }
     const line = importedLine(page);
-    await expect(line).toHaveText('3 transactions');
+    await expect(line).toHaveText('3 transactions from 104 months');
     await expect.poll(() => countsAfter.held.length).toBeGreaterThan(0);
     await nextFrames(page);
     expect(asked).toEqual([]);
@@ -78,7 +78,7 @@ test.describe('What the first import brought', () => {
     countsAfter();
     const question = [/^1 transaction will be categorized/];
     await expect(needRows(page)).toHaveText(question);
-    await expect(line).toHaveText('3 transactions');
+    await expect(line).toHaveText('3 transactions from 104 months');
     expect(asked).toEqual([]);
 
     counts = {...EMPTY_REVIEW_COUNTS, ...waiting, uncategorized: 1};
@@ -94,15 +94,15 @@ test.describe('What the first import brought', () => {
         const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
         const range = document.createRange();
         range.setStart(text, 0);
-        range.setEnd(text, '3 transactions'.length);
+        range.setEnd(text, '3 transactions from 104 months'.length);
         const {x, y, width, height} = range.getBoundingClientRect();
         const whole = element.getBoundingClientRect();
         return {x, y: y - whole.y, width, height, whole: whole.height};
       });
     const before = await firstWords();
-    counts = {...EMPTY_REVIEW_COUNTS, uncategorized: 1};
+    counts = EMPTY_REVIEW_COUNTS;
     await skipClock(page, '02:00');
-    await expect(line).toHaveText('3 transactions, 2 sorted into categories');
+    await expect(line).toHaveText('3 transactions from 104 months, sorted into categories');
     expect(await firstWords()).toEqual(before);
   });
 
