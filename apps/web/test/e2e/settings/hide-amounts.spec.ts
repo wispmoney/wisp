@@ -147,7 +147,7 @@ test("a merchant's filter, chip and bank details show only the end of an account
   await expectNoAmounts(page);
   await filterPanel(page).close();
 
-  await page.getByRole('button', {name: /^Example Bookshop/}).click();
+  await page.getByRole('button', {name: /^Example Bookshop ••4300, (?!edit)/}).click();
   const details = transactionDetails(page);
   await details.bankDetails.click();
   await expect(details.bankFact('Payment reference')).toHaveText('Example reference ••4300');
@@ -159,37 +159,35 @@ test('linking, unlinking and cancelling a recurring payment say only the end of 
   bankData,
 }) => {
   await bankData(
-    withIbans(
-      fetchedThrough('2026-10-15', [
-        ...payments(
-          'Example Motion Ltd',
-          'HEALTH',
-          onDay(['2026-01', '2026-02', '2026-03'], 11).map((date) => [date, '-24.00']),
-        ),
-        ...payments(
-          'Example Motion Exampletown',
-          'HEALTH',
-          onDay(['2026-07', '2026-08', '2026-09', '2026-10'], 12).map((date) => [date, '-25.00']),
-        ),
-      ]),
-    ),
+    fetchedThrough('2026-10-15', [
+      ...payments(
+        withIban('Example Motion'),
+        'HEALTH',
+        onDay(['2026-01', '2026-02', '2026-03'], 11).map((date) => [date, '-24.00']),
+      ),
+      ...payments(
+        `${withIban('Example Motion')} Exampletown`,
+        'HEALTH',
+        onDay(['2026-07', '2026-08', '2026-09', '2026-10'], 12).map((date) => [date, '-25.00']),
+      ),
+    ]),
   );
   await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
   await setAmountsHidden(page);
   await page.goto('/upcoming');
-  await openSeries(page, 'Example Motion Exampletown ••4300');
+  await openSeries(page, 'Example Motion ••4300 Exampletown');
   const joined = detail(page).getByRole('switch', {
-    name: 'Count Example Motion Ltd ••4300 as the same payment',
+    name: 'Count Example Motion ••4300 as the same payment',
   });
   await joined.click();
-  await expect(toasts(page)).toContainText('Unlinked from Example Motion Ltd ••4300.');
+  await expect(toasts(page)).toContainText('Unlinked from Example Motion ••4300.');
   await expectNoAmounts(page);
   await joined.click();
-  await expect(toasts(page)).toContainText('Linked with Example Motion Ltd ••4300 again.');
+  await expect(toasts(page)).toContainText('Linked with Example Motion ••4300 again.');
   await expectNoAmounts(page);
   await cancelSwitch(page).click();
   await expect(toasts(page)).toContainText(
-    'Example Motion Exampletown ••4300 is marked as cancelled.',
+    'Example Motion ••4300 Exampletown is marked as cancelled.',
   );
   await expectNoAmounts(page);
 });
