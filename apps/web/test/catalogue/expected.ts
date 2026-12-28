@@ -542,6 +542,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'primary-press', ...PRESS},
     {sample: 'primary-disabled', both: {opacity: '0.5'}},
     {sample: 'primary-locked', both: {opacity: '0.5'}},
+    {
+      sample: 'quiet',
+      both: {height: 48, borderRadius: '999px', fontSize: 15.36},
+      wide: {height: 40, borderRadius: '8px', fontSize: 14.5},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
+    },
+    {
+      sample: 'quiet-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
     {sample: 'soft-locked', both: {opacity: '0.5'}},
     {
       sample: 'primary-focus',
@@ -2221,6 +2234,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 50.88, fontSize: 14.4},
     },
     {sample: 'choice-rows-plain', part: '[role=radio]', both: {height: 51}, wide: {height: 44}},
+    {sample: 'choice-rows-hint', part: '[role=radio]', both: {height: 51}, wide: {height: 44}},
     {
       sample: 'choice-rows-mark',
       part: '[role=radio] > :first-child',
@@ -3155,6 +3169,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Preview row': [
     {sample: 'preview-row-bones', part: '.grid', both: {height: 56, columnGap: 10}},
     {sample: 'preview-row-bones', part: '.grid > span > span', both: {width: 33, height: 33}},
+    {sample: 'preview-row-bones-unmarked', part: '.grid', both: {height: 56, columnGap: 10}},
     {sample: 'preview-row', part: '.grid', both: {height: 56, columnGap: 10}},
     {sample: 'preview-row', part: '[aria-hidden]', both: {width: 33, height: 33}},
     {

@@ -815,6 +815,20 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
 
+        <h3 className='pt-8 pb-3 font-text text-row'>Quiet, the other answer of a question</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='quiet' variant='quiet'>
+              Cancel
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='quiet-focus' data-force='focus' variant='quiet'>
+              Cancel
+            </Button>
+          </Specimen>
+        </Specimens>
+
         <h3 className='pt-8 pb-3 font-text text-row'>Soft</h3>
         <Specimens>
           <Specimen state='Locked, keeps the focus'>
@@ -1605,6 +1619,9 @@ export function Catalogue() {
             />
             <div data-sample='preview-row-bones'>
               <PreviewRowBones count={2} />
+            </div>
+            <div data-sample='preview-row-bones-unmarked'>
+              <PreviewRowBones count={2} marked={false} />
             </div>
           </Specimen>
           <Specimen state='Dated row'>

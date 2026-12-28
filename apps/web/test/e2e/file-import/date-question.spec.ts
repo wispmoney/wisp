@@ -16,7 +16,7 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {boxOf, layoutShifts} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 
 const CORRECTED = `${API_URL}/bank-imports/layout-proposals/*/correct`;
 
@@ -73,6 +73,7 @@ test.describe('a date of a file that reads two ways, against a mocked column map
     await expect(group).toHaveAccessibleName('Is 03/04/2026 3 April or 4 March?');
     await expect(april).toBeChecked();
     await expect(dialog.getByRole('button', {name: 'Change columns'})).toBeInViewport({ratio: 1});
+    await animationsSettled(dialog);
     const listAt = await boxOf(check.list);
 
     const release = await holdRequests(page, CORRECTED);
@@ -87,7 +88,6 @@ test.describe('a date of a file that reads two ways, against a mocked column map
     await expect(check.failure).toHaveText("Couldn't read your file again. Try again.");
     await expect(april).toBeChecked();
     expect(layoutShifts(listAt, await boxOf(check.list))).toEqual([]);
-    await page.unroute(CORRECTED);
 
     await march.click();
     await expect(dialog.getByText('9 transactions · 4 Mar – 4 Dec 2026')).toBeVisible();
