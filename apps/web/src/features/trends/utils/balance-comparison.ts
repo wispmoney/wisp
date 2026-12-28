@@ -15,7 +15,7 @@ export type BalanceComparison =
   | {is: 'failed'; request: 'current' | 'earlier'}
   | {
       is: 'not-comparable';
-      missingDays?: ReportScope['missingDays'];
+      missing?: {days: ReportScope['missingDays']; on: string};
       lacksRate?: KnownBalance;
       isUnknown?: true;
     }
@@ -35,14 +35,15 @@ const comparedDay = ({days, latest}: KnownBalances, picked: string | undefined) 
   return known[indexOfDay(known, picked)] ?? known[known.length - 1] ?? latest;
 };
 
-const missingOn = ({scope}: KnownBalances, on: KnownBalance | undefined) =>
-  scope.missingDays.filter(
+const missingOn = ({scope}: KnownBalances, on: KnownBalance) => {
+  const days = scope.missingDays.filter(
     ({bankAccountId, from, to}) =>
-      on &&
       from <= on.date &&
       on.date <= to &&
       on.accounts.some(({id, unknown}) => id === bankAccountId && unknown),
   );
+  return days.length > 0 ? {days, on: on.date} : undefined;
+};
 
 export function balanceComparison(now: Asked, before: Asked, picked?: string): BalanceComparison {
   const loading = {is: 'loading'} as const;
@@ -52,7 +53,7 @@ export function balanceComparison(now: Asked, before: Asked, picked?: string): B
   const compared = comparedDay(now.answer, picked);
   if (!compared) return {is: 'no-balance'};
   const missingNow = missingOn(now.answer, compared);
-  if (missingNow.length > 0) return {is: 'not-comparable', missingDays: missingNow};
+  if (missingNow) return {is: 'not-comparable', missing: missingNow};
   if (!before.answer) return before.hasFailed ? failedEarlier : loading;
   if (!areOfOneMoment(now.answer, before.answer)) {
     if (now.hasFailed) return failedCurrent;
@@ -60,9 +61,9 @@ export function balanceComparison(now: Asked, before: Asked, picked?: string): B
     return now.isRunning || before.isRunning ? loading : {is: 'not-comparable'};
   }
   const {latest: earlier} = before.answer;
-  const missingBefore = missingOn(before.answer, earlier);
-  if (missingBefore.length > 0) return {is: 'not-comparable', missingDays: missingBefore};
   if (!earlier) return {is: 'not-comparable'};
+  const missingBefore = missingOn(before.answer, earlier);
+  if (missingBefore) return {is: 'not-comparable', missing: missingBefore};
   if (earlier.lacksRate) return {is: 'not-comparable', lacksRate: earlier};
   if (earlier.cents === null) return {is: 'not-comparable', isUnknown: true};
   if (!knowsSameAccounts(compared.accounts, earlier.accounts)) return {is: 'not-comparable'};

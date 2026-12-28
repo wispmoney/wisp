@@ -141,6 +141,17 @@ export const missingDaysNote = (
 export const missingDaysNotes = (missingDays: ReportScope['missingDays'], names: Names) =>
   missingDays.map((run) => missingDaysNote(run, names)).join('. ');
 
+export const missingDayNote = (
+  missingDays: ReportScope['missingDays'],
+  names: Names,
+  day: string,
+) => {
+  const accounts = new Set(missingDays.map(({bankAccountId}) => bankAccountId));
+  return accounts.size > 1
+    ? `${accounts.size} accounts have no data for ${rangeLabel(day, day)}`
+    : missingDaysNotes(missingDays, names);
+};
+
 type NewAccount = ReportScope['newAccounts'][number];
 
 const firstDayOf = ({coveredFrom}: NewAccount, today?: string) =>

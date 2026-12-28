@@ -3,7 +3,7 @@ import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
+import {missingDayNote} from '@/features/banking/utils/scope-notes';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
@@ -60,8 +60,9 @@ export function BalanceReading(figures: ReadingProps) {
     if (comparison.is === 'loading') return 'waiting';
     if (comparison.is === 'failed') return 'failed';
     if (comparison.is !== 'not-comparable') return undefined;
-    const {missingDays, lacksRate, isUnknown} = comparison;
-    if (missingDays) return {missingDays: missingDaysNotes(missingDays, figures.notes.names)};
+    const {missing, lacksRate, isUnknown} = comparison;
+    if (missing)
+      return {missingDays: missingDayNote(missing.days, figures.notes.names, missing.on)};
     if (isUnknown) return 'no-balance';
     return lacksRate && {missingRate: missingRate(lacksRate)};
   };

@@ -8,12 +8,20 @@ import {nextFrames} from '../../utils/bank-refresh';
 import {expectLoaded, setTextSize} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {SAVED_DATA_KEY} from '../../utils/saved-data';
+import {
+  EXAMPLE_IBAN,
+  OTHER_IBAN,
+  camt053,
+  importStatements,
+  statementFile,
+} from '../../utils/statement-files';
 import {categorySpent, chosenAddress, openReport, viewed} from '../../utils/trends';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
 const TOTAL = /\/bank-transactions\/spending-pace\?/;
 const COVERAGE = /\/bank-connections\/coverage\?/;
+const EARLIER_DAY = /\/balance-trend\?.*2026-10-06/;
 const EVERY_ACCOUNT = /\/coverage\?|\/spending-pace\?(?!.*bankAccountIds)/;
 const NAMES = /\/bank-connections$/;
 const DATES = /\/bank-connections(\/coverage\?.*)?$/;
@@ -270,6 +278,52 @@ test('with one account chosen, the total of every account that comes 2 seconds a
   } finally {
     release();
   }
+  expect(await movedPlaces(page)).toEqual([]);
+});
+
+test('in Balance, an earlier day that comes late and misses two accounts counts them and moves nothing', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.setViewportSize({width: 390, height: 1000});
+  const entry = (day: string, amount: string) => ({day, amount, info: 'Example Market'});
+  await importStatements(
+    page.request,
+    [EXAMPLE_IBAN, OTHER_IBAN].flatMap((iban, account) => [
+      statementFile(
+        `before-${account}.xml`,
+        camt053({
+          iban,
+          opening: '4000.00',
+          closing: '3960.00',
+          entries: [entry('2026-09-01', '1.00'), entry('2026-10-04', '-41.00')],
+        }),
+      ),
+      statementFile(
+        `after-${account}.xml`,
+        camt053({
+          iban,
+          opening: '936.00',
+          closing: '906.50',
+          entries: [entry('2026-10-07', '0.50'), entry('2026-10-14', '-30.00')],
+        }),
+      ),
+    ]),
+  );
+  await recordPlaces(page, {outsideRegions: true});
+  await page.clock.setFixedTime(HOME_NOW);
+  const release = await holdRequests(page, EARLIER_DAY);
+  const {amount, delta} = viewed(page, 'balance');
+  try {
+    await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
+    await expect(amount).toBeVisible();
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await arriveAfter(page, EARLIER_DAY, release);
+  } finally {
+    release();
+  }
+  await expect(delta).toHaveText('Not compared with 6 Oct. 2 accounts have no data for 6 Oct');
+  await expectLoaded(page.getByRole('main'));
   expect(await movedPlaces(page)).toEqual([]);
 });
 
