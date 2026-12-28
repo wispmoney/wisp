@@ -13,6 +13,7 @@ import {
   besidePeriod,
   longestNames,
   monthNames,
+  phoneName,
   shortName,
 } from '../utils/shown-period';
 import {PeriodChooser} from './period-chooser';
@@ -57,10 +58,10 @@ export function PeriodStepper({
   const noun = period.interval === 'custom' ? 'period' : period.interval;
   const nameOf = wide ? ({name}: ShownPeriod) => name : shortName;
   return (
-    <>
-      <IconButton label={`Previous ${noun}`} icon={<ChevronLeft />} {...step(-1)} />
+    <div className='flex items-center max-wide:-ml-3.5'>
+      <IconButton label={`Previous ${noun}`} icon={<ChevronLeft />} variant='step' {...step(-1)} />
       <Button
-        variant='soft'
+        variant='period'
         trailingIcon={<ChevronDown aria-hidden />}
         aria-haspopup='dialog'
         aria-label={`Period, ${nameOf(period)}`}
@@ -74,14 +75,16 @@ export function PeriodStepper({
             {period.name}
           </WidestLabel>
         ) : (
-          <WidestLabel labels={monthNames(period, nameOf, today)} className='text-center'>
+          <WidestLabel labels={monthNames(period, shortName, today)} className='text-center'>
             <WidestLabel labels={[inTwoLines(LONGEST_RANGE_IN_A_YEAR)]} inLines>
-              {inTwoLines(nameOf(period))}
+              <span className='flex w-0 min-w-full justify-center whitespace-pre'>
+                {inTwoLines(phoneName(period))}
+              </span>
             </WidestLabel>
           </WidestLabel>
         )}
       </Button>
-      <IconButton label={`Next ${noun}`} icon={<ChevronRight />} {...step(1)} />
+      <IconButton label={`Next ${noun}`} icon={<ChevronRight />} variant='step' {...step(1)} />
       <span aria-live='polite' className='sr-only'>
         {period.name}
       </span>
@@ -94,6 +97,6 @@ export function PeriodStepper({
         value={period.query}
         onChoose={onPeriod}
       />
-    </>
+    </div>
   );
 }

@@ -7,6 +7,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
+import {TitleLine} from '@/components/core/title-line';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
 import type {NewAccounts} from '@/features/banking/components/spending-comparison';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
@@ -88,23 +89,28 @@ export function SpendingPanel({
       data-testid='spending'
       className='@container'
     >
-      <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3'>
-        <h2 className='font-text text-context text-ink wide:text-ink-soft'>Spending</h2>
-        <div className='-mr-1.5 ml-auto flex items-center'>
-          <PeriodStepper
-            period={period}
-            today={today}
-            startDay={startDay}
-            firstDate={firstDate}
-            onPeriod={(next) =>
-              void navigate({
-                resetScroll: false,
-                search: ({accounts}) => ({accounts, ...periodSearch(next)}),
-              })
-            }
-            onAboutToOpen={({query}) => prefetch({accounts: search.accounts, period: query})}
-          />
-        </div>
+      <div className='flex min-h-context items-center'>
+        <TitleLine
+          tools={
+            <div className='-mr-1.5'>
+              <PeriodStepper
+                period={period}
+                today={today}
+                startDay={startDay}
+                firstDate={firstDate}
+                onPeriod={(next) =>
+                  void navigate({
+                    resetScroll: false,
+                    search: ({accounts}) => ({accounts, ...periodSearch(next)}),
+                  })
+                }
+                onAboutToOpen={({query}) => prefetch({accounts: search.accounts, period: query})}
+              />
+            </div>
+          }
+        >
+          <h2 className='font-text text-context text-ink wide:text-ink-soft'>Spending</h2>
+        </TitleLine>
       </div>
       <RememberedRoom as={remembersAs.notes} isRemembered={isRemembered} height={rooms.notes}>
         <SpendingNotes

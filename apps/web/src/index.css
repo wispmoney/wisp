@@ -352,7 +352,8 @@
   --color-logo-ring: color-mix(in srgb, var(--color-ink) 13%, transparent);
   --color-forced-edge: CanvasText;
   --color-glass: #fffdfdeb;
-  --color-dock-fade: color-mix(in srgb, var(--color-paper) 89%, transparent);
+  --color-fade-near: color-mix(in srgb, var(--color-paper) 74%, transparent);
+  --color-fade-far: color-mix(in srgb, var(--color-paper) 30%, transparent);
   --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
   --color-bar-rule: color-mix(in srgb, var(--color-ink) 13%, transparent);
   --color-tab-current: color-mix(in srgb, var(--color-action) 12%, transparent);
@@ -1762,15 +1763,44 @@
   }
 }
 
+@utility scroll-edge {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24px;
+  transform-origin: top;
+  pointer-events: none;
+  background-image: linear-gradient(
+    var(--color-paper),
+    var(--color-fade-near) 30%,
+    var(--color-fade-far) 64%,
+    transparent
+  );
+  &:not([data-on]) {
+    visibility: hidden;
+  }
+  @media (width >= 1000px) {
+    display: none;
+  }
+  @media (forced-colors: active) or (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+    height: 0;
+    border-top: var(--spacing-hairline) solid var(--color-rule);
+    background: none;
+    scale: 1 !important;
+  }
+  @variant short {
+    display: none;
+  }
+}
+
 @utility dock-fade {
   position: absolute;
   inset: auto 0 0;
-  height: var(--spacing-dock-band);
+  height: calc(var(--spacing-dock-band) + 12px);
   background-image: linear-gradient(
     transparent,
-    var(--color-dock-fade) calc(100% - env(safe-area-inset-bottom) - var(--spacing-dock-gap) / 2),
-    var(--color-dock-fade) calc(100% - env(safe-area-inset-bottom)),
-    var(--color-paper) calc(100% - env(safe-area-inset-bottom))
+    var(--color-fade-far) 24px,
+    var(--color-fade-near) 60%,
+    var(--color-paper) calc(100% - env(safe-area-inset-bottom) - var(--spacing-dock-gap))
   );
   pointer-events: none;
   @media (width >= 1000px) or (forced-colors: active) {

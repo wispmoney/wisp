@@ -590,6 +590,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       }),
     },
     {
+      sample: 'period',
+      both: {height: 44, paddingLeft: 0},
+      wide: {height: 36, paddingLeft: 13},
+      ...paints(paint('color', INK), {
+        light: {backgroundColor: TRANSPARENT.light},
+        dark: {backgroundColor: TRANSPARENT.dark},
+        lightWide: {backgroundColor: PAPER.lightWide},
+        darkWide: {backgroundColor: PAPER.darkWide},
+      }),
+    },
+    {
       sample: 'soft-hover',
       light: {color: INK.light},
       dark: {color: INK.dark},
@@ -790,6 +801,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36},
     },
     {sample: 'icon-soft', both: {width: 36, height: 36}, ...paint('backgroundColor', SURFACE)},
+    {
+      sample: 'icon-step',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      light: {color: INK_QUIET.light},
+      dark: {color: INK_QUIET.dark},
+      lightWide: {color: INK.lightWide},
+      darkWide: {color: INK.darkWide},
+    },
+    {
+      sample: 'icon-chosen',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      light: {color: ACTION.light, backgroundColor: TINT.light},
+      dark: {color: ACTION.dark, backgroundColor: TINT.dark},
+      lightWide: {color: INK.lightWide, backgroundColor: TRANSPARENT.lightWide},
+      darkWide: {color: INK.darkWide, backgroundColor: TRANSPARENT.darkWide},
+    },
     {
       sample: 'icon-inverse',
       both: {width: 44, height: 44},
@@ -3586,6 +3615,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'header',
       both: {borderBottomWidth: 1},
       ...paint('borderBottomColor', RULE),
+    },
+    {sample: 'title-line-w-72', both: {height: 46}},
+    {sample: 'title-line-w-52', both: {height: 90}, wide: {height: 82}},
+    {
+      sample: 'scroll-edge',
+      part: '[data-scroll-edge=under]',
+      both: {position: 'absolute'},
+    },
+    {
+      sample: 'scroll-edge-pushed',
+      part: '[data-scroll-edge=over]',
+      both: {position: 'absolute'},
     },
     {
       sample: 'page-phone-row',
