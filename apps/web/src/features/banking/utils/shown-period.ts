@@ -115,10 +115,11 @@ export function comparedPeriod(
 export function comparedName(period: ShownPeriod, value: SpendingComparison, calendar: Calendar) {
   if (value === 'usual') return 'usual';
   const earlier = comparedPeriod(period, value, calendar);
-  return value === 'previous' && isCalendarMonth(earlier)
-    ? format(parseISO(earlier.start), 'MMMM')
-    : earlier.name;
+  return value === 'previous' ? nameWithoutYear(earlier) : earlier.name;
 }
+
+export const nameWithoutYear = (period: ShownPeriod) =>
+  isCalendarMonth(period) ? format(parseISO(period.start), 'MMMM') : period.name;
 
 export const monthNames = (
   {start}: ShownPeriod,

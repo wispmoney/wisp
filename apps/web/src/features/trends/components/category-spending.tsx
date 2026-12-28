@@ -5,7 +5,7 @@ import type {
 import {type ReactNode, useState} from 'react';
 
 import {LoadingBars} from '@/components/charts/bars-frame';
-import type {BarSeries, PeriodBar} from '@/components/charts/period-bar';
+import type {BarSeries, LinkLabel, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
@@ -17,7 +17,14 @@ import {
   missingDaysNote,
   newAccountNote,
 } from '@/features/banking/utils/scope-notes';
-import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
+import {
+  type Calendar,
+  type ShownPeriod,
+  longestNames,
+  nameWithoutYear,
+  periodSearch,
+  shownPeriod,
+} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
@@ -35,6 +42,16 @@ const SPENT: BarSeries = {label: 'Spent', tone: 'out'};
 const AVERAGE = 'Average month';
 const BAR_BONES = 12;
 
+const openLabel = (month: ShownPeriod) => `Open ${nameWithoutYear(month)}`;
+
+function monthLinks(bars: CategoryBar[], calendar: Calendar): LinkLabel {
+  const labels = new Map(bars.map(({key, period}) => [key, openLabel(period)]));
+  return {
+    of: ({key}) => labels.get(key)!,
+    room: longestNames(shownPeriod({}, calendar), openLabel, calendar.today),
+  };
+}
+
 function Head({label, total, children}: {label: ReactNode; total: ReactNode; children: ReactNode}) {
   return (
     <>
@@ -47,10 +64,12 @@ function Head({label, total, children}: {label: ReactNode; total: ReactNode; chi
 
 export function LoadingCategorySpending({
   period,
+  calendar,
   currency,
   isRoomKnown = true,
 }: {
   period: CategoryPeriod;
+  calendar: Calendar;
   currency: string;
   isRoomKnown?: boolean;
 }) {
@@ -76,7 +95,7 @@ export function LoadingCategorySpending({
             count={BAR_BONES}
             series={[SPENT]}
             currency={currency}
-            linkLabel='Open in Trends'
+            linkLabel={monthLinks([], calendar)}
             by='month'
             isGrey
           />
@@ -92,7 +111,7 @@ export function CategorySpending({
   figures: {total, average, by, bars},
   uncounted,
   months,
-  calendar: {today},
+  calendar,
   period,
   names,
   drill,
@@ -107,6 +126,7 @@ export function CategorySpending({
   names: (id: string) => string;
   drill: TransactionsSearch;
 }) {
+  const {today} = calendar;
   const linkFrom = useOpenerLinks(PART);
   const {opener} = useShownEntry();
   const [picked, setPicked] = useState<number | null>(() => {
@@ -117,11 +137,11 @@ export function CategorySpending({
   const currency = baseCurrency ?? 'EUR';
   const isPart = period.end >= today || scope.through! < period.end;
   const {accounts, compare} = search;
-  const linkOf = ({period: {query}}: CategoryBar): PageLink => {
-    const kept = {...periodSearch(query), accounts, compare};
-    if (by === 'month') return {to: '/trends', search: kept};
-    return {to: '/trends/categories/$category', params: {category}, search: kept};
-  };
+  const linkOf = ({period: {query}}: CategoryBar): PageLink => ({
+    to: '/trends/categories/$category',
+    params: {category},
+    search: {...periodSearch(query), accounts, compare},
+  });
   const drawn = bars.map(({key, tick, name, state, cents, period}): PeriodBar =>
     state === 'no-data'
       ? {key, tick, name, state}
@@ -173,7 +193,7 @@ export function CategorySpending({
               by === 'month' && average !== null ? {label: AVERAGE, cents: average} : undefined
             }
             currency={currency}
-            linkLabel={by === 'month' ? 'Open in Trends' : 'Open year'}
+            linkLabel={by === 'month' ? monthLinks(bars, calendar) : 'Open year'}
             by={by}
             at={picked ?? bars.length - 1}
             isPicked={picked !== null}

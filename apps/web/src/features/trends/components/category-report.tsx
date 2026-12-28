@@ -236,10 +236,11 @@ export function CategoryReport({
 
   const currency = reporting.data?.currency ?? 'EUR';
   const content = () => {
-    if (isTogether) return <LoadingCategorySpending {...{period, currency}} isRoomKnown={false} />;
+    if (isTogether)
+      return <LoadingCategorySpending {...{period, calendar, currency}} isRoomKnown={false} />;
     if (missing) return <BandMessage title={missing.title}>{missing.detail}</BandMessage>;
     if (failed) return <FailedLoad title="Couldn't load this category" failure={failed} />;
-    if (!figures || !drill) return <LoadingCategorySpending {...{period, currency}} />;
+    if (!figures || !drill) return <LoadingCategorySpending {...{period, calendar, currency}} />;
     return (
       <CategorySpending
         key={round}

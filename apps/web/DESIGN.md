@@ -117,6 +117,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
 - Pointing, dragging, arrow keys, Home and End read a chart. The mouse is a hand: a press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
+- The link under a chart names its day and amount ("On 27 Dec: €12.40"); a day without any says so and is no link. The link beside a bar names what it opens ("Open December") and keeps the accounts and comparison.
 - Bars start at zero, in their category's colour. Beside money received spending keeps its own, because a green category would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
 - Lines and markers keep their thickness and shape at any size.

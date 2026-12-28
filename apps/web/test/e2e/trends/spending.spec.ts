@@ -536,9 +536,11 @@ test('when the owner’s month starts on another day, a category counts, draws a
   await bars.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(bars).toHaveAttribute('aria-valuetext', /^25 Sep – 24 Oct, Spent €500\.00/);
-  await page.getByRole('link', {name: /^Open in Trends/}).click();
-  await expect(shownPeriod(page, '25 Sep – 24 Oct')).toBeVisible();
-  await expect(groceries).toContainText('€500.00');
+  await page.getByRole('link', {name: 'Open 25 Sep – 24 Oct', exact: true}).click();
+  await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText(
+    '25 Sep – 24 Oct',
+  );
+  await expect(categorySpent(page).amount).toHaveText('€500.00');
 });
 
 test('a period before the data says when the data starts', async ({page, bankData}) => {
