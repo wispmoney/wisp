@@ -42,7 +42,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
   const title = (
     <>
       <IconLink variant='soft' label='Back to Trends' icon={<ArrowLeft />} {...trends} />
-      <PageTitle>{isCategory ? categoryLabel(category) : 'Category not found'}</PageTitle>
+      <PageTitle>{isCategory ? categoryLabel(category) : "Couldn't find this category"}</PageTitle>
       {isCategory && (
         <div className='-mr-1.5 ml-auto'>
           <AccountsButton chosen={search.accounts} onChoose={(accounts) => change({accounts})} />
@@ -61,7 +61,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
           <StateBlock
             icon={<FileQuestion />}
             title='No category at this address'
-            detail='Check the address, or choose a category in Trends.'
+            detail='Choose a category in Trends.'
             action={<ButtonLink {...trends}>Open Trends</ButtonLink>}
           />
         </UnderTitleRow>

@@ -33,7 +33,7 @@ export function RevokeTokenDialog({
   const {failure, close, run} = useClosesWhileBusy({
     asked: id,
     open,
-    failed: "Couldn't revoke the token. Try again.",
+    failed: "Couldn't delete the token. Try again.",
     onClose,
   });
   return (
@@ -41,12 +41,12 @@ export function RevokeTokenDialog({
       negative
       open={open}
       onOpenChange={(next) => !next && close()}
-      title={`Revoke ${name}?`}
-      detail='Any tool using this token loses access immediately.'
-      confirm='Revoke token'
-      whyOff={online ? undefined : offlineReason('revoke')}
+      title={`Delete ${name}?`}
+      detail='Tools that use it stop working at once.'
+      confirm='Delete token'
+      whyOff={online ? undefined : offlineReason('delete')}
       busy={isRevoking(id)}
-      busyLabel='Revoking…'
+      busyLabel='Deleting…'
       cancelWhileBusy='Close'
       failure={failure}
       onConfirm={() => void run(() => revokeToken(id))}

@@ -10,7 +10,7 @@ export function profileSettings(page: Page) {
   const emailForm = page.getByRole('dialog', {name: 'Change email', exact: true});
   const newEmail = emailForm.getByRole('textbox', {name: 'New email'});
   const currentPassword = emailForm.getByRole('textbox', {name: 'Current password'});
-  const sendLink = emailForm.getByRole('button', {name: 'Send verification link'});
+  const sendLink = emailForm.getByRole('button', {name: 'Send confirmation link'});
   const waitingEmail = settings
     .getByRole('group')
     .filter({hasText: /Waiting for confirmation|Offline|Couldn't cancel/});
@@ -24,7 +24,7 @@ export function profileSettings(page: Page) {
     nameInput,
     saveName,
     emailForm,
-    emailSent: emailForm.getByText('Verification link sent to'),
+    emailSent: emailForm.getByText('Confirmation link sent to'),
     newEmail,
     currentPassword,
     sendLink,

@@ -44,7 +44,7 @@ const ONLY_ABOUT_THIS_TRY: readonly RefusalCode[] = [
 const LOCAL_COPY = {
   file_empty: {
     title: 'This file is empty',
-    description: "There's nothing in it to read. Download it again from your bank.",
+    description: 'Download it again from your bank.',
   },
   no_transactions: {
     title: 'No transactions in this file',
@@ -56,7 +56,7 @@ const LOCAL_COPY = {
   },
   layout_discarded: {
     title: 'Nothing was imported',
-    description: "This file's layout isn't supported yet.",
+    description: "This file can't be read yet.",
   },
 } satisfies Record<string, ErrorCopy>;
 type LocalCode = keyof typeof LOCAL_COPY;

@@ -78,8 +78,8 @@ export function ConfirmConnect({
         They become your spending, income and upcoming payments.
       </StepPoint>
       <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
-        Your bank sets the date, and Wisp asks you before then. You can disconnect at any time from
-        Accounts.
+        Your bank sets the date, and Wisp asks you before then. You can remove the bank at any time
+        in Accounts.
       </StepPoint>
       <StepPoint icon={<LogIn />} title='You approve it with your bank'>
         Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for your
@@ -138,7 +138,7 @@ export function NotConnected({
               onClick={onImportInstead}
               className={onImportInstead ? undefined : 'invisible'}
             >
-              Import a statement instead
+              Add a statement instead
             </Button>
           )}
         </>
@@ -160,15 +160,11 @@ export function NoBankSync({
     <StepPage
       kicker='Connect a bank'
       title="Bank sync isn't available yet"
-      intro={
-        offersImport && (
-          <span className={untilKnown}>You can import statement files until then.</span>
-        )
-      }
+      intro={offersImport && <span className={untilKnown}>You can add statements until then.</span>}
       foot={
         offersImport && (
           <Button onClick={onImport} className={untilKnown}>
-            Import a statement file
+            Add a statement
           </Button>
         )
       }

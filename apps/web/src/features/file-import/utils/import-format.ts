@@ -72,7 +72,7 @@ export const STATEMENT_GAPS_COPY = {
   title: 'No statement for some days',
   description:
     "Your statements don't cover these days, so their transactions aren't in Wisp. The balances before and after show what they add up to.",
-  action: 'Import a statement',
+  action: 'Add a statement',
 };
 
 export function missingAmount(amount: string, currency: string) {

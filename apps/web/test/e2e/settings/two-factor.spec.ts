@@ -354,9 +354,9 @@ test.describe('Settings: two-factor authentication', () => {
   for (const {title, address, submit, fill} of [
     {title: 'Export all data', address: '/settings/data?form=export-data', submit: 'Export'},
     {
-      title: 'Delete account',
+      title: 'Delete Wisp account',
       address: '/settings/data?form=delete-account',
-      submit: 'Delete account',
+      submit: 'Delete Wisp account',
     },
     {
       title: 'Change password',
@@ -368,7 +368,7 @@ test.describe('Settings: two-factor authentication', () => {
     {
       title: 'Change email',
       address: '/settings/profile?form=change-email',
-      submit: 'Send verification link',
+      submit: 'Send confirmation link',
       fill: (form: Locator) => form.getByLabel('New email', {exact: true}).fill('new@example.com'),
     },
     {

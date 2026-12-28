@@ -139,8 +139,7 @@ export function BankConnected({
   const [beganUnknown] = useState(!connection);
   const reading = {
     title: 'Reading your accounts',
-    intro:
-      'This can take a few minutes. You can go to Home, which fills in as transactions arrive.',
+    intro: 'This can take a few minutes. Home fills in as they arrive.',
   };
   const done = {
     title: `${name} connected`,

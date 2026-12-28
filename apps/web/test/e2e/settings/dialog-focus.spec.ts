@@ -37,10 +37,10 @@ const drawers: {
   closeButtons: number;
 }[] = [
   {
-    name: 'Delete account',
+    name: 'Delete Wisp account',
     path: '/settings/data',
     trigger: (page) => accountDeletion(page).open,
-    dialog: 'Delete account',
+    dialog: 'Delete Wisp account',
     closeButtons: 1,
   },
   {
@@ -51,10 +51,10 @@ const drawers: {
     closeButtons: 1,
   },
   {
-    name: 'Revoke token',
+    name: 'Delete token',
     path: '/settings/integrations',
-    trigger: (page) => page.getByRole('button', {name: `Revoke ${TOKEN}`}),
-    dialog: `Revoke ${TOKEN}?`,
+    trigger: (page) => page.getByRole('button', {name: `Delete ${TOKEN}`}),
+    dialog: `Delete ${TOKEN}?`,
     closeButtons: 0,
   },
   {

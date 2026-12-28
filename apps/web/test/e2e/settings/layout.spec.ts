@@ -605,8 +605,8 @@ test.describe('against worst-case replies', () => {
         await form.getByRole('button', {name: 'Cancel', exact: true}).click();
         await expect(form).toBeHidden();
 
-        await tokens.getByRole('button', {name: `Revoke ${worstToken.name}`}).click();
-        const over = page.getByRole('alertdialog', {name: /^Revoke .*\?$/});
+        await tokens.getByRole('button', {name: `Delete ${worstToken.name}`}).click();
+        const over = page.getByRole('alertdialog', {name: /^Delete .*\?$/});
         await expect(over).toContainText(worstToken.prefix);
         await animationsSettled(over);
         await capture(page, `token-confirmation-${theme}-${width}`);

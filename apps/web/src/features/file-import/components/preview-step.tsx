@@ -39,7 +39,7 @@ import {LayoutBankField} from './layout-bank-field';
 import {PreviewList, PreviewTotals} from './preview-rows';
 import {COLUMNS_TITLE, type ImportStep} from './use-file-import';
 
-const SAVE_FAILED = "Couldn't save this layout";
+const SAVE_FAILED = "Couldn't save these columns";
 
 type ColumnsStep = Extract<ImportStep, {kind: 'preview'}>;
 

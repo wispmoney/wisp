@@ -510,7 +510,7 @@ test.describe('an account without bank sync', () => {
     const release = await holdRequests(page, `${API_URL}/bank-imports`);
 
     const addData = addDataPage(page);
-    const importFile = addData.root.getByRole('button', {name: 'Import a statement file'});
+    const importFile = addData.root.getByRole('button', {name: 'Add a statement'});
     try {
       await page.goto('/accounts');
       await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
@@ -524,7 +524,7 @@ test.describe('an account without bank sync', () => {
       const before = await boxOf(addData.noBankSync);
       release();
       await expect(importFile).toBeVisible();
-      await expect(addData.root).toContainText('You can import statement files until then.');
+      await expect(addData.root).toContainText('You can add statements until then.');
       expect(layoutShifts(before, await boxOf(addData.noBankSync))).toEqual([]);
       await expectNoHorizontalOverflow(page);
     } finally {

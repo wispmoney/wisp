@@ -58,7 +58,7 @@ export function PasswordChangeForm() {
       )}
       <FormButtons
         failure={failure.inPlace}
-        line='Changing your password logs out your other devices and ends your access tokens.'
+        line='This logs out your other devices, and your access tokens stop working.'
         busy={isPending}
         busyLabel='Changing password…'
         submit='Change password'

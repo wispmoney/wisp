@@ -92,11 +92,11 @@ export function StartPage({
           detail={
             isInSetup ? (
               <>
-                Automatic updates
+                New transactions arrive by themselves
                 <span className='mt-0.75 block'>{READ_ONLY}</span>
               </>
             ) : (
-              'Automatic updates'
+              'New transactions arrive by themselves'
             )
           }
           onClick={onConnect}
@@ -105,8 +105,8 @@ export function StartPage({
           <Row
             look='way'
             leading={wayMark(<FileUp />)}
-            title='Import statements'
-            detail='Upload a file from your bank'
+            title='Add a statement'
+            detail='Use a file from your bank'
             onClick={onImport}
           />
         )}

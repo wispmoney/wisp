@@ -40,7 +40,7 @@ const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
     content: () => <TwoFactorOffForm />,
   },
   'export-data': {title: 'Export all data', content: () => <DataExportForm />},
-  'delete-account': {title: 'Delete account', content: () => <AccountDeleteForm />},
+  'delete-account': {title: 'Delete Wisp account', content: () => <AccountDeleteForm />},
   'new-token': {
     title: 'New access token',
     content: ({days}) => <CreateTokenForm defaultExpiresInDays={days} />,

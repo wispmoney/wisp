@@ -35,7 +35,9 @@ export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
         <p>{STANDARD_FORMATS.join(', ')}, and CSV or Excel files from most banks.</p>
         <p>Several files or a zip at once work too. {NO_PDF}.</p>
         <p>If you open the file in Excel, don&apos;t save it. Excel can change the dates.</p>
-        {failure && <FailedLoad size='line' title="Couldn't load your layouts" failure={failure} />}
+        {failure && (
+          <FailedLoad size='line' title="Couldn't load the files you added" failure={failure} />
+        )}
         {layouts.length > 0 && <YourLayouts layouts={layouts} emptied={words} />}
       </div>
     </Fold>
@@ -58,7 +60,7 @@ function YourLayouts({
   return (
     <section aria-labelledby='your-layouts'>
       <h2 id='your-layouts' className='pt-2 text-detail text-ink-quiet'>
-        Your layouts
+        Added by you
       </h2>
       <ul ref={list} aria-labelledby='your-layouts' className='divide-y divide-rule'>
         {layouts.map((layout, index) => (

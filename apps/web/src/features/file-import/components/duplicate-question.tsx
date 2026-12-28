@@ -96,7 +96,7 @@ export function DuplicateQuestion({
   );
   return (
     <ImportFrame
-      title='Is this the same payment?'
+      title='Is this the same transaction?'
       side={
         <div className='border-y border-rule py-4.5 font-text'>
           <h2 className='text-detail text-ink-quiet'>
@@ -148,7 +148,7 @@ export function DuplicateQuestion({
           )}
           {candidates.length > 1 && (
             <ChoiceRows
-              label={`Which payment is ${name}?`}
+              label={`Which transaction is ${name}?`}
               value={picked}
               onValueChange={(matchId) => setChoice({rowId: row.id, matchId})}
               rows={candidates.map((candidate) => {
@@ -193,7 +193,7 @@ export function DuplicateQuestion({
                 disabled={picked === null}
                 onClick={() => onAnswer({decision: 'duplicate', transactionId: picked!})}
               >
-                Yes, same payment
+                Yes, the same
               </Button>
             )}
             {separate}

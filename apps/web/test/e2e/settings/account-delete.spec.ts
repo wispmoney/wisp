@@ -3,7 +3,7 @@ import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {expectAskedAgain} from '../../utils/settings';
 import {toasts} from '../../utils/toasts';
 
-test.describe('Account Settings: Delete account', () => {
+test.describe('Account Settings: Delete Wisp account', () => {
   test.use({viewport: {width: 393, height: 852}});
 
   test('asks for the password before deleting, and Cancel clears what was typed', async ({

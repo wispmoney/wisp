@@ -67,10 +67,8 @@ export function FindBank({
   );
   const place = everywhere || !country || !supportedBanks?.length ? '' : ` in ${country.label}`;
   const noMatch = [
-    query
-      ? `No bank called "${query}"${place}.`
-      : `No banks${place} are available to connect right now.`,
-    onImportInstead && 'You can import a statement instead.',
+    query ? `No bank called "${query}"${place}.` : `No banks${place} can be connected yet.`,
+    onImportInstead && 'You can add a statement instead.',
   ]
     .filter(Boolean)
     .join(' ');
@@ -85,7 +83,7 @@ export function FindBank({
             onClick={onImportInstead}
             className={onImportInstead ? undefined : 'invisible'}
           >
-            Import a statement instead
+            Add a statement instead
           </Button>
         )
       }

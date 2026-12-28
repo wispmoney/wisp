@@ -443,7 +443,7 @@ test.describe('Notification settings', () => {
     await page.goto('/settings/notifications');
 
     await expect(page.getByRole('region', {name: 'Emails'})).toContainText(
-      'After you import a statement, you can turn on a reminder for its account here.',
+      'After you add a statement, you can turn on a reminder for its account here.',
     );
     await expect(deviceGroup(page)).toHaveCount(0);
   });
@@ -483,7 +483,7 @@ test.describe('Notification settings', () => {
       await page.goto('/settings/appearance');
       await settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'}).click();
 
-      await expect(page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'})).toContainText(
+      await expect(page.getByRole('dialog', {name: 'Add Wisp to your home screen'})).toContainText(
         'On this iOS version, only Safari can do this.',
       );
     });
@@ -516,9 +516,9 @@ test.describe('Notification settings', () => {
         await page.goto('/settings/notifications');
         await expect(deviceSwitch(page)).toHaveCount(0);
         await deviceGroup(page)
-          .getByRole('button', {name: /^Install Wisp to get notifications/})
+          .getByRole('button', {name: /^Add Wisp to your home screen to get notifications/})
           .click();
-        const steps = page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'});
+        const steps = page.getByRole('dialog', {name: 'Add Wisp to your home screen'});
         await expect(steps.getByRole('listitem').first()).toHaveText(firstStep);
         expect((await pushState(page)).subscribeCalls).toBe(0);
         expect(requests).toEqual([]);
@@ -541,7 +541,7 @@ test.describe('Notification settings', () => {
 
       await page.goto('/settings/notifications');
       await deviceGroup(page)
-        .getByRole('button', {name: /^Install Wisp to get notifications/})
+        .getByRole('button', {name: /^Add Wisp to your home screen to get notifications/})
         .click();
 
       await expect(deviceNote(page)).toHaveText(

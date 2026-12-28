@@ -120,7 +120,7 @@ export function CategoryTransactions({
     if (transactions.length === 0)
       return (
         <BreakdownText>
-          No {categoryLabel(category)} transactions {uncounted.count! > 0 && 'counted '}in this
+          No {categoryLabel(category)} transactions {uncounted.count! > 0 && 'in totals '}in this
           period.
         </BreakdownText>
       );

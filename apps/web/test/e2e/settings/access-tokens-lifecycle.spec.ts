@@ -79,8 +79,8 @@ async function openRevocation(page: Page, password: string) {
   const row = settings
     .getByRole('region', {name: 'Access tokens', exact: true})
     .getByRole('listitem');
-  await row.getByRole('button', {name: 'Revoke Example API integration'}).click();
-  const confirmation = page.getByRole('alertdialog', {name: 'Revoke Example API integration?'});
+  await row.getByRole('button', {name: 'Delete Example API integration'}).click();
+  const confirmation = page.getByRole('alertdialog', {name: 'Delete Example API integration?'});
   return {metadata, bearerHeaders, settings, row, confirmation};
 }
 
@@ -111,7 +111,7 @@ test("a confirmed revocation ends the token's access", async ({page, freshAccoun
       response.url() === `${API_URL}/personal-access-tokens/${metadata.id}` &&
       response.request().method() === 'DELETE',
   );
-  await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).click();
+  await confirmation.getByRole('button', {name: 'Delete token', exact: true}).click();
   expect((await revokedResponse).status()).toBe(204);
   await expect(row).toHaveCount(0);
   await page.reload();
@@ -133,7 +133,7 @@ test('a token already revoked on another device leaves the list at once, and its
   expect(gone.status()).toBe(204);
   const release = await holdRequests(page, `${API_URL}/personal-access-tokens`);
   try {
-    await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).click();
+    await confirmation.getByRole('button', {name: 'Delete token', exact: true}).click();
     await expect(confirmation).toBeHidden();
     await expect(row).toHaveCount(0);
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
@@ -179,7 +179,7 @@ test.describe('on a phone 320 px wide', () => {
     const cancel = confirmation.getByRole('button', {name: 'Cancel', exact: true});
     const before = await boxOf(cancel);
 
-    await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).tap();
+    await confirmation.getByRole('button', {name: 'Delete token', exact: true}).tap();
     await expect(confirmation.getByRole('alert')).toHaveText(
       'Too many requests. Try again in a moment.',
     );

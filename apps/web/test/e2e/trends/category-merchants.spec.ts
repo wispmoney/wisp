@@ -105,7 +105,7 @@ test('six merchants have no line under them, and a merchant that only refunded i
   await expect(more).toHaveCount(0);
 });
 
-const FAILED = "Couldn't load them. Try again";
+const FAILED = "Couldn't load more. Try again";
 
 for (const [width, text] of [
   [390, '100%'],

@@ -541,7 +541,7 @@ const LIFETIMES = [
   {value: '30', label: '30 days'},
   {value: '90', label: '90 days'},
   {value: '365', label: '1 year'},
-  {value: 'never', label: 'Until you revoke it', startsGroup: true},
+  {value: 'never', label: 'Until you delete it', startsGroup: true},
 ];
 const REMINDER_DAYS = [
   {value: '0', label: 'The same day'},
@@ -1300,22 +1300,22 @@ function ConfirmationDemo() {
 
 function RevokeDemo() {
   const [open, setOpen] = useState(false);
-  const revoke = useFailsOnce("Couldn't revoke the token. Try again.", serverError, open);
+  const revoke = useFailsOnce("Couldn't delete the token. Try again.", serverError, open);
   return (
     <>
       <Button data-sample='revoke-open' variant='soft' onClick={() => setOpen(true)}>
-        Revoke token
+        Delete token
       </Button>
       <Dialog
         open={open}
         onOpenChange={setOpen}
         negative
-        title='Revoke Example token?'
+        title='Delete Example token?'
         detail='Apps that use it stop working at once.'
-        confirm='Revoke token'
+        confirm='Delete token'
         cancelWhileBusy='Close'
         busy={revoke.busy}
-        busyLabel='Revoking…'
+        busyLabel='Deleting…'
         failure={revoke.inPlace}
         onConfirm={async () => {
           if (await revoke.run()) setOpen(false);

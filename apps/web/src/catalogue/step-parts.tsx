@@ -159,7 +159,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             look='way'
             leading={LAND}
             title='Connect a bank'
-            detail='Automatic updates'
+            detail='New transactions arrive by themselves'
             onClick={() => moves.show('step-page-second')}
           />
         </StepPage>
@@ -180,7 +180,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             look='way'
             leading={LAND}
             title='Connect a bank'
-            detail='Automatic updates'
+            detail='New transactions arrive by themselves'
             onClick={() => moves.show('step-page-second')}
           />
         </StepPage>
@@ -501,14 +501,14 @@ function Ways() {
             look='way'
             leading={LAND}
             title='Connect a bank'
-            detail='Automatic updates'
+            detail='New transactions arrive by themselves'
             onClick={nothing}
           />
           <Row
             look='way'
             leading={FILE}
-            title='Import statements'
-            detail='Upload a file from your bank'
+            title='Add a statement'
+            detail='Use a file from your bank'
             onClick={nothing}
           />
         </div>

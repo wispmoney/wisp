@@ -540,7 +540,7 @@ test.describe('What a page says before it has data', () => {
       await bankData(standingOutHome());
       fetched = true;
       const main = page.getByRole('main');
-      const comingUp = main.locator('[data-bones=coming], section[aria-label="Coming up"]');
+      const comingUp = main.locator('[data-bones=coming], section[aria-label="Upcoming"]');
       const standsOut = main.locator(
         '[data-bones=standsOut], section[aria-label="Stands out this month"]',
       );
@@ -556,7 +556,7 @@ test.describe('What a page says before it has data', () => {
       }
       await expect(latest.getByRole('listitem').first()).toBeVisible();
       await expect(section('Stands out this month')).toBeVisible();
-      await expect(section('Coming up')).toBeVisible();
+      await expect(section('Upcoming')).toBeVisible();
     });
 
   for (const {path, name, content} of [

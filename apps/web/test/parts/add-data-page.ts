@@ -20,7 +20,7 @@ export function addDataPage(page: Page) {
     },
     noBankSync: heading("Bank sync isn't available yet"),
     connect: root.getByRole('button', {name: /^Connect a bank/}),
-    importStatements: root.getByRole('button', {name: /^Import statements/}),
+    importStatements: root.getByRole('button', {name: /^Add a statement/}),
     goesOn: root.getByRole('button', {name: /^Continue: /}),
     back: root.getByRole('button', {name: 'Back', exact: true}),
     close: root.getByRole('button', {name: 'Close', exact: true}),
