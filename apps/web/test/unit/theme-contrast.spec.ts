@@ -41,6 +41,7 @@ const GRAPHIC = 3;
 const PAGES = ['background', 'content', 'card', 'popover'];
 const STATUSES = ['destructive', 'success', 'warning', 'info'];
 const TILE_ALPHA = 0.1;
+const MARK_ALPHA = 0.12;
 const percent = (value: string | undefined) => Number(value?.replace('%', '')) / 100;
 const STATES = ['hover', 'selection', 'selection-hover'];
 const washStrengths = (theme: Theme) =>
@@ -204,6 +205,12 @@ const pairs = (theme: Theme): Pair[] => {
     })),
     ...TAGS.flatMap((tag): Pair[] => [
       {fg: 'on-tag', on: [`tag-${tag}`], min: GRAPHIC, job: "the chosen tag colour's check"},
+      {
+        fg: `tag-${tag}`,
+        on: [{color: `tag-${tag}`, alpha: MARK_ALPHA, over: 'card'}],
+        min: GRAPHIC,
+        job: 'the tag icon on its round mark',
+      },
     ]),
   ];
 };

@@ -361,11 +361,6 @@
       "count": 2
     }
   },
-  "src/features/settings/components/category-counts.tsx": {
-    "design/values": {
-      "count": 6
-    }
-  },
   "src/features/settings/components/detail-sheet.tsx": {
     "design/values": {
       "count": 2
@@ -374,11 +369,6 @@
   "src/features/settings/components/steps.tsx": {
     "design/values": {
       "count": 8
-    }
-  },
-  "src/features/settings/components/tag-settings.tsx": {
-    "design/values": {
-      "count": 22
     }
   },
   "src/features/transactions/api/use-bulk-category-preview.ts": {

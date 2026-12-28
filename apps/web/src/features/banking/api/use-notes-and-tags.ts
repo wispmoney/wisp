@@ -18,13 +18,14 @@ import {
   type TagUpdateRequest,
   type TagWithCount,
 } from '@wisp/contracts';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {HttpError, NetworkError, api, errorCode, wasToasted} from '@/utils/api';
 import {isUnconfirmed, useWritesTo} from '@/utils/unconfirmed-write';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {dashboardQueryKeys} from './aggregate-query-keys';
+import {noteMerge, noteTags} from './gone-tags';
 import {bankQueryKeys} from './query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
 import {SIGNED_LISTS} from './signed-lists';
@@ -51,6 +52,9 @@ export const useGetTags = () => {
     fetchStatus,
     refetch,
   } = useQuery(tagsQueryOptions);
+  useEffect(() => {
+    if (tags) noteTags(tags);
+  }, [tags]);
   return {tags, isPlaceholderData, isPending, isError, isFetched, error, fetchStatus, refetch};
 };
 
@@ -233,6 +237,7 @@ export const useMergeTag = () => {
         if (!tags.some((tag) => tag.id === id)) return unconfirmed;
         setUnconfirmed(undefined);
       }
+      noteMerge(id, into.id);
       try {
         await writeTransactions(queryClient, {
           kind: 'tags',
@@ -265,7 +270,7 @@ export const useDeleteTag = () => {
       writeTransactions(queryClient, {
         kind: 'tags',
         ids: 'any',
-        send: () => api.delete<void>(`/tags/${id}`),
+        send: () => api.delete<void>(`/tags/${id}`, {failsInPlace: true}),
       }),
   });
   return {deleteTag: mutateAsync};

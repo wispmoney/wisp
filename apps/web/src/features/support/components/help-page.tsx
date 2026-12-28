@@ -101,12 +101,12 @@ const ANSWERS: Answer[] = [
     question: 'How do I stop the AI from categorizing my transactions?',
     answer: (
       <>
-        In <Name>Categories</Name>, turn off <Name>Categorize with AI</Name>. Transactions you
+        In <Name>Categorization</Name>, turn off <Name>Categorize with AI</Name>. Transactions you
         import afterwards stay uncategorized until you choose their category, and the categories you
         already have stay.
       </>
     ),
-    link: {label: 'Open Categories', to: '/settings/categories'},
+    link: {label: 'Open Categorization', to: '/settings/categorization'},
   },
   {
     question: 'How do I get a copy of my data?',

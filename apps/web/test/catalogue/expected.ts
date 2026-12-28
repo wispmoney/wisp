@@ -443,6 +443,7 @@ const FOCUS_INSIDE = {
   wide: {outlineOffset: -2},
 };
 const OWN_CORNER = {both: {borderRadius: '999px'}, wide: {borderRadius: '8px'}};
+const TAG_BLUE = {light: '#4e7ee2', dark: '#6295fe'};
 const PRESS = {both: {scale: '1', opacity: '0.9'}, wide: {opacity: '0.8'}};
 
 const FIGURE_SIZES = [
@@ -2721,6 +2722,33 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('outlineColor', ACTION),
     },
     {sample: 'picture-choice-press', part: '[data-force]', ...PRESS},
+  ],
+  'Choice by colour': [
+    {
+      sample: 'color-choice',
+      part: '[role="radio"]',
+      both: {height: 44, width: 87.5},
+      wide: {width: 44},
+    },
+    {
+      sample: 'color-choice',
+      part: '[aria-checked="true"] > [data-swatch]',
+      both: {width: 28, height: 28},
+      ...paint('backgroundColor', TAG_BLUE),
+    },
+    {sample: 'color-choice-busy', part: '[role="radiogroup"]', both: {opacity: '0.5'}},
+    {
+      sample: 'color-choice-hover',
+      part: '[data-force] > [data-swatch]',
+      both: {width: 28, height: 28},
+    },
+    {
+      sample: 'color-choice-focus',
+      part: '[data-force]',
+      both: {outlineStyle: 'solid', outlineWidth: 2},
+      ...paint('outlineColor', ACTION),
+    },
+    {sample: 'color-choice-press', part: '[data-force]', ...PRESS},
   ],
   'Facts and settings': [
     {sample: 'mark-room', both: {height: 73}, wide: {height: 62}},
