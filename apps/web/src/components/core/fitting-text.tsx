@@ -13,11 +13,7 @@ type FittingTextProps = {
   keepsLast?: boolean;
 };
 
-export function FittingText({
-  texts,
-  wraps = false,
-  keepsLast = false,
-}: FittingTextProps) {
+export function FittingText({texts, wraps = false, keepsLast = false}: FittingTextProps) {
   const line = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState(0);
   const needed = texts.map(({text, cutAt = text}) => cutAt);
