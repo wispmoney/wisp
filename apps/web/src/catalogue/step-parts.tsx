@@ -159,7 +159,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             look='way'
             leading={LAND}
             title='Connect a bank'
-            detail='Automatic updates'
+            detail='New transactions arrive by themselves'
             onClick={() => moves.show('step-page-second')}
           />
         </StepPage>
@@ -180,7 +180,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             look='way'
             leading={LAND}
             title='Connect a bank'
-            detail='Automatic updates'
+            detail='New transactions arrive by themselves'
             onClick={() => moves.show('step-page-second')}
           />
         </StepPage>
@@ -492,23 +492,22 @@ function Ribbons() {
   );
 }
 
+const CONNECT_A_BANK = {
+  title: 'Connect a bank',
+  detail: 'New transactions arrive by themselves',
+};
+
 function Ways() {
   return (
     <Specimens>
       <Specimen state='Ways to start'>
         <div data-sample='row-way'>
-          <Row
-            look='way'
-            leading={LAND}
-            title='Connect a bank'
-            detail='Automatic updates'
-            onClick={nothing}
-          />
+          <Row look='way' leading={LAND} {...CONNECT_A_BANK} onClick={nothing} />
           <Row
             look='way'
             leading={FILE}
-            title='Import statements'
-            detail='Upload a file from your bank'
+            title='Add a statement'
+            detail='Use a file from your bank'
             onClick={nothing}
           />
         </div>
@@ -526,7 +525,7 @@ function Ways() {
             onClick={nothing}
           />
           <div data-sample='way-bone'>
-            <WayBone />
+            <WayBone {...CONNECT_A_BANK} />
           </div>
         </div>
       </Specimen>

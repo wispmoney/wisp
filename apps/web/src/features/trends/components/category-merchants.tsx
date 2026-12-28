@@ -33,7 +33,7 @@ const NAME = 'Top merchants';
 
 const allLabel = (count: number) => `All ${count.toLocaleString()} merchants`;
 
-const FAILED = "Couldn't load them. Try again";
+const FAILED = "Couldn't load more. Try again";
 
 const LineRoom = ({children}: {children: ReactNode}) => (
   <HoldRoom
@@ -185,7 +185,9 @@ export function CategoryMerchants({
       );
     if (merchants.length === 0)
       return (
-        <BreakdownText>No merchants {mayHaveUncounted && 'counted '}in this period.</BreakdownText>
+        <BreakdownText>
+          No merchants {mayHaveUncounted && 'count in totals '}in this period.
+        </BreakdownText>
       );
     return (
       <>

@@ -79,7 +79,7 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
   const byCategory = home(page).section('By category');
   await expect(byCategory).toContainText('1 – 5 Nov');
   await expect(byCategory.getByRole('listitem')).toHaveText(CATEGORIES);
-  const coming = home(page).section('Coming up');
+  const coming = home(page).section('Upcoming');
   await expect(coming.getByRole('listitem')).toHaveText([
     'Example EnergyLate€35.00',
     'Example GymTue 10 Nov€20.50',
@@ -99,7 +99,7 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
       'Total balance',
       'By category',
       'Stands out this month',
-      'Coming up',
+      'Upcoming',
     ]);
   await expectAccessible(page);
 
@@ -376,7 +376,7 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(chart).toHaveAttribute('aria-valuetext', /^28 October, €/);
   await expect(heldBack).toHaveCount(0);
   await expect(balance).toContainText('€24,300.00Updated 28 Oct');
-  await expect(section('Coming up').getByRole('listitem')).toHaveText([
+  await expect(section('Upcoming').getByRole('listitem')).toHaveText([
     'Example HousingNo data yet from Example Bank€1,200.00',
   ]);
   await expect(latest).toHaveAccessibleName('Up to 31 Oct');
@@ -435,7 +435,7 @@ for (const {device, viewport, balanceLinks} of [
       [balanceLinks(balance).last(), /\/accounts/],
       [section('Needs you').getByRole('link', {name: 'Categorize'}), /\/transactions\?/],
       [section('Stands out this month').getByRole('link').first(), /\/trends\/categories\//],
-      [section('Coming up').getByRole('link', {name: /^Example Mobile/}), /\/upcoming\?series=/],
+      [section('Upcoming').getByRole('link', {name: /^Example Mobile/}), /\/upcoming\?series=/],
       [section('Latest transactions').getByRole('link', {name: 'All'}), /\/transactions\?date=/],
       [section('Latest transactions').getByRole('link').last(), /\/transactions\?.*transactionId=/],
     ] as const) {
@@ -458,7 +458,7 @@ test('on a phone, Back from Settings returns to the profile button, also when Se
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');
   await expectLoaded(page.getByRole('main'));
-  const upcoming = home(page).section('Coming up').getByRole('link').last();
+  const upcoming = home(page).section('Upcoming').getByRole('link').last();
   await upcoming.press('Enter');
   await expect(page).toHaveURL(/upcoming/);
   await page.goBack();
@@ -479,7 +479,7 @@ test('a row opens in a new tab with the modifier key, and Home stays', async ({p
   await page.goto('/');
   const opened = page.context().waitForEvent('page');
   await home(page)
-    .section('Coming up')
+    .section('Upcoming')
     .getByRole('link', {name: /^Example Mobile/})
     .click({modifiers: ['ControlOrMeta']});
   await expect(await opened).toHaveURL(/\/upcoming\?series=/);
@@ -624,7 +624,7 @@ async function billsAt(
     });
 }
 
-test('Coming up lists each late payment, then the waiting and coming bills in their own currencies, three at most', async ({
+test('Upcoming lists each late payment, then the waiting and coming bills in their own currencies, three at most', async ({
   page,
   bankData,
 }) => {
@@ -652,7 +652,7 @@ test('Coming up lists each late payment, then the waiting and coming bills in th
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');
 
-  const coming = home(page).section('Coming up');
+  const coming = home(page).section('Upcoming');
   await expect(coming.getByRole('listitem')).toHaveText([
     'Example LateLate€40.00',
     'Example WaitingNo data yet from Example Behind Bank€24.00',
@@ -685,11 +685,11 @@ for (const {name, bills, coming} of [
     coming: 'Example EmployerLate+€3,000.00',
   },
 ])
-  test(`Coming up shows ${name}`, async ({page, bankData}) => {
+  test(`Upcoming shows ${name}`, async ({page, bankData}) => {
     await billsAt(bankData, bills.euro, bills.pound);
     await page.clock.setFixedTime(HOME_NOW);
     await page.goto('/');
-    await expect(home(page).section('Coming up').getByRole('listitem')).toHaveText([coming]);
+    await expect(home(page).section('Upcoming').getByRole('listitem')).toHaveText([coming]);
   });
 
 const covering = (bankName: string, through: string, transactions: TestBankTransactionInput[]) => ({
@@ -715,7 +715,7 @@ test('a bill past its day names the bank it waits for, and becomes late without 
   const bankA = await bankData(covering('Bank A', '2026-11-01', bill));
   await page.clock.install({time: HOME_NOW});
   await page.goto('/');
-  const coming = home(page).section('Coming up').getByRole('listitem');
+  const coming = home(page).section('Upcoming').getByRole('listitem');
   await expect(coming).toHaveText(['Example WaterNo data yet from Bank A€24.00']);
 
   const bankB = await bankData(covering('Bank B', '2026-11-01', interest));

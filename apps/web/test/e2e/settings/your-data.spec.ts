@@ -181,9 +181,9 @@ test.describe('Your data', () => {
         said: "You're offline. Connect to the internet to export your data.",
       },
       {
-        name: 'Delete account',
+        name: 'Delete Wisp account',
         off: 'Offline · Connect to delete',
-        said: "You're offline. Connect to the internet to delete your account.",
+        said: "You're offline. Connect to the internet to delete your Wisp account.",
       },
     ]) {
       await settingsDialog(page).root.getByRole('button', {name, exact: true}).click();
@@ -333,13 +333,13 @@ test.describe('Your data', () => {
       await page.evaluate(() => localStorage.clear());
       await page.clock.install({time: Date.now() + 25 * 60 * 60 * 1000});
       await page.reload();
-      await expect(settings.getByText('Loading your allowance')).toHaveCount(1);
+      await expect(settings.getByText('Loading your AI allowance')).toHaveCount(1);
       await expect(waiting).toBeVisible();
       expect(await boxOf(waiting)).toEqual(loaded);
     } finally {
       release();
     }
-    await pastTheRetries(page, settings.getByText("Couldn't load your allowance"));
+    await pastTheRetries(page, settings.getByText("Couldn't load your AI allowance"));
     await page.unroute(ALLOWANCE);
     await settings.getByRole('button', {name: 'Try again'}).click();
     await expect(settings).toContainText('It refills by 100 a day.');
