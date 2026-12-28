@@ -8,6 +8,7 @@ import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
 import {usePanelPayments} from '@/features/banking/api/use-panel-payments';
+import {withoutIbans} from '@/utils/account-numbers';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
@@ -261,7 +262,7 @@ function Session({
       {(paymentId !== null || !open) && (
         <OpenedPayment
           id={paymentId}
-          name={series.name}
+          name={withoutIbans(series.name)}
           loading={loading}
           onClose={onClose}
           onOpen={onPayment}

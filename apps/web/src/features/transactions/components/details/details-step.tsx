@@ -397,7 +397,7 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
     ['Account', accountNameOf(transaction)],
     ['Bank', [transaction.bankName, transaction.bankCountry].filter(Boolean).join(' · ')],
     ['Merchant category code', transaction.merchantCategoryCode],
-    ['Provider classification', transaction.providerTransactionDescription],
+    ['Provider classification', withoutIbans(transaction.providerTransactionDescription ?? '')],
     [
       'Balance after transaction',
       money(transaction.balanceAfterAmount, transaction.balanceAfterCurrency),

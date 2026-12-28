@@ -9,6 +9,7 @@ import {
   newSeriesTitle,
   priceChangeWords,
 } from '@/features/banking/utils/recurring-format';
+import {withoutIbans} from '@/utils/account-numbers';
 import {wholeCents} from '@/utils/format';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney, toCents} from '@/utils/money';
@@ -52,7 +53,7 @@ export function standsOutWords(
     }
     case 'NEW_SERIES':
       return {
-        title: newSeriesTitle(item.series.name),
+        title: newSeriesTitle(withoutIbans(item.series.name)),
         detail: unlessHidden(
           `${formatAmount(item.series)} · first on ${shortDate(item.firstDate, now)}`,
           `First on ${shortDate(item.firstDate, now)}`,

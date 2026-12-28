@@ -19,6 +19,7 @@ import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {type GrownRows, keptGrownList} from '@/hooks/use-grown-list';
 import {useLeavePage} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney, toCents} from '@/utils/money';
@@ -126,7 +127,7 @@ export function MerchantRows({
         const link = linkOptions({to: '/trends', search: {...search, merchant: merchant.id}});
         return {
           key: merchant.id,
-          label: merchant.name,
+          label: withoutIbans(merchant.name),
           amount: money(cents, baseCurrency),
           mark: <MerchantMark merchant={merchant} />,
           share: shareText(cents / toCents(total)),

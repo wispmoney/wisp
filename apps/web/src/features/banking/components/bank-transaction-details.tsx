@@ -150,7 +150,7 @@ export function BankTransactionDetails({
                 <Detail label='Merchant category code' value={transaction.merchantCategoryCode} />
                 <Detail
                   label='Provider classification'
-                  value={transaction.providerTransactionDescription}
+                  value={withoutIbans(transaction.providerTransactionDescription ?? '')}
                 />
                 <Detail
                   label='Balance after transaction'

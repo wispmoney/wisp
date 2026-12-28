@@ -23,6 +23,7 @@ import {
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import type {PageLink} from '@/hooks/use-opener';
+import {withoutIbans} from '@/utils/account-numbers';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
@@ -122,7 +123,7 @@ export function MerchantDetails({
           <PanelPayments
             title='Transactions'
             noun='transactions'
-            label={`Transactions with ${merchant.name}`}
+            label={`Transactions with ${withoutIbans(merchant.name)}`}
             count={merchant.count}
             main={main}
             payments={payments}
@@ -161,7 +162,7 @@ function MerchantTotal({
   return (
     <SteadyIdentity
       mark={<MerchantMark merchant={merchant} size='identity' />}
-      title={merchant.name}
+      title={withoutIbans(merchant.name)}
       wholeTitle
       amount={
         <Figure size='figure' longest={longest} className={isIncome ? 'text-positive' : 'text-ink'}>

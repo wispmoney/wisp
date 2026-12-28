@@ -30,6 +30,7 @@ import {
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import type {Failure} from '@/hooks/use-held-failure';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 import {unlessHidden} from '@/utils/hidden-amounts';
@@ -111,7 +112,7 @@ export function RecurringSeriesDetail({
     <div ref={root} className='flex flex-col'>
       <Identity
         mark={<SeriesMark series={series} size='identity' />}
-        title={series.name}
+        title={withoutIbans(series.name)}
         caption={
           <HoldRoom
             as='text'
@@ -173,7 +174,7 @@ export function RecurringSeriesDetail({
             withoutRecurring
             title='Payments'
             noun='payments'
-            label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}
+            label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${withoutIbans(series.name)}`}
             count={series.transactionCount}
             main={main}
             payments={payments}
