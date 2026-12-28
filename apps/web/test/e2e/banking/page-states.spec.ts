@@ -155,8 +155,11 @@ test.describe('What a page says before it has data', () => {
       const main = page.getByRole('main');
       const failure = main.getByRole('region', {name: FAILED});
       const waiting = await holdRequests(page, figures);
+      const currency = await holdRequests(page, SETTINGS);
       try {
         await page.goto(path);
+        await others[0];
+        currency();
         await expect.poll(() => waiting.held.length).toBeGreaterThan(0);
         await Promise.all(others);
         await page.clock.runFor(3_000);
@@ -166,6 +169,7 @@ test.describe('What a page says before it has data', () => {
         ).toHaveCount(0);
         await expect(failure).toHaveCount(0);
       } finally {
+        currency();
         waiting();
       }
       await expect(failure).toBeVisible();
