@@ -30,11 +30,12 @@ export function BalanceQuestion({
 }) {
   const [value, setValue] = useState('');
   const [saved, setSaved] = useState<string>();
+  const [isEdited, setIsEdited] = useState(false);
   const [kind, setKind] = useState<BalanceFailure['kind']>();
   const failure = useFailureInPlace(BALANCE_SAVE_FAILED);
   const {setAccountBalance, isPending} = useSetAccountBalance({failsInPlace: true});
   const isSaved = saved !== undefined && saved === value;
-  const isMasked = isSaved && areAmountsHidden();
+  const isMasked = isSaved && !isEdited && areAmountsHidden();
 
   const save = async () => {
     const amount = parseBalanceAmount(value);
@@ -47,6 +48,7 @@ export function BalanceQuestion({
     try {
       await setAccountBalance({accountId: account.id, amount});
       setSaved(value);
+      setIsEdited(false);
     } catch (error) {
       const {kind, ...words} = balanceFailure(error);
       setKind(kind);
@@ -79,6 +81,7 @@ export function BalanceQuestion({
         }}
         onChange={(event) => {
           setValue(event.target.value);
+          setIsEdited(true);
           setKind(undefined);
           failure.giveWay();
         }}

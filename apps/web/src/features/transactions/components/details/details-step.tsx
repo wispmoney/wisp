@@ -406,7 +406,10 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
     ['Exchange rate', withScheme(exchangeRate, transaction.exchangeRateType)],
     [
       'Payment reference',
-      withScheme(transaction.referenceNumber, transaction.referenceNumberScheme),
+      withScheme(
+        transaction.referenceNumber && withoutIbans(transaction.referenceNumber),
+        transaction.referenceNumberScheme,
+      ),
     ],
   ];
   return (

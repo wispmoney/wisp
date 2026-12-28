@@ -71,14 +71,14 @@ export const newSeriesTitle = (name: string) => `New recurring payment: ${name}`
 export type PriceChangeWords = {name: string; change: string};
 
 export function priceChangeWords(
-  {name, currency}: Pick<RecurringSeries, 'name' | 'currency'>,
+  series: Pick<RecurringSeries, 'name' | 'currency'>,
   {amount}: RecurringPriceChange,
 ): PriceChangeWords {
   const value = Number(amount);
   const went = value < 0 ? 'went down' : 'went up';
   return {
-    name: withoutIbans(name),
-    change: unlessHidden(`${went} ${formatMoney(Math.abs(value), currency)}`, went),
+    name: withoutIbans(series.name),
+    change: unlessHidden(`${went} ${formatMoney(Math.abs(value), series.currency)}`, went),
   };
 }
 

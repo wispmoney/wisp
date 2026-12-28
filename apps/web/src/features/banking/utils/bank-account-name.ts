@@ -1,6 +1,6 @@
 import type {BankAccount, BankTransaction} from '@wisp/contracts';
 
-import {endOfNumber, withoutAccountNumbers} from '@/utils/account-numbers';
+import {endOfNumber, realText, withoutAccountNumbers} from '@/utils/account-numbers';
 
 import {formatBankingWords} from './formatters';
 
@@ -8,9 +8,7 @@ type NameSources = Pick<BankAccount, 'alias' | 'details' | 'name' | 'cashAccount
 
 // Enable Banking: an account's name from the bank is often just the holder's name.
 export const realAccountName = (account: NameSources) =>
-  account.alias ||
-  account.details ||
-  account.name ||
+  realText(account.alias || account.details || account.name) ||
   formatAccountType(account.cashAccountType) ||
   'Bank account';
 
@@ -72,9 +70,9 @@ export function transactionAccountName(
   >,
 ) {
   return accountName({
-    alias: transaction.bankAccountAlias,
-    details: transaction.bankAccountDetails,
-    name: transaction.bankAccountName,
+    alias: realText(transaction.bankAccountAlias),
+    details: realText(transaction.bankAccountDetails),
+    name: realText(transaction.bankAccountName),
     cashAccountType: transaction.bankAccountType,
   });
 }

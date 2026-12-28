@@ -90,7 +90,7 @@ export function statementNames(merchant: MerchantGroup) {
   const isRefundOnly = merchantSummary(merchant).kind === 'refund';
   return [...merchant.variants]
     .sort((a, b) => b.count - a.count)
-    .map(({key, name, count, counted, spent, received, lastDate}) => {
+    .map(({key, count, counted, spent, received, lastDate, ...variant}) => {
       const isReceived = toCents(spent) === 0 && toCents(received) > 0;
       const isRefunded = isRefundOnly && toCents(spent) < 0;
       const isIncome = isReceived || isRefunded;
@@ -100,7 +100,7 @@ export function statementNames(merchant: MerchantGroup) {
         : formatMoney(amount, baseCurrency);
       return {
         key,
-        name: withoutIbans(name),
+        name: withoutIbans(variant.name),
         count,
         lastDate,
         isIncome,

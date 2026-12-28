@@ -195,7 +195,7 @@ function MerchantHistory({
           size='section'
           className='px-4 py-2'
           icon={History}
-          title={`First payment ${transaction.direction === 'INCOME' ? 'from' : 'to'} ${merchant.name}`}
+          title={`First payment ${transaction.direction === 'INCOME' ? 'from' : 'to'} ${withoutIbans(merchant.name)}`}
           description='Later ones will show up here.'
         />
       );

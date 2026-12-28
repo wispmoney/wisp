@@ -11,6 +11,12 @@ const NAMES = [
   ['NL91ABNA0417164300', '••4300'],
   ['NL91 ABNA 0417 1643 00', '••4300'],
   ['nl91abna0417164300', '••4300'],
+  ['NL91\u00a0ABNA\u00a00417\u00a01643\u00a000', '••4300'],
+  ['NL91\u2009ABNA\u20090417\u20091643\u200900', '••4300'],
+  ['NL91\u202fABNA\u202f0417\u202f1643\u202f00', '••4300'],
+  ['NL91-ABNA-0417-1643-00', '••4300'],
+  ['NL91.ABNA.0417.1643.00', '••4300'],
+  ['0417\u00a0164\u2009300', '••4300'],
   ['Rekening: NL91ABNA0417164300', 'Rekening: ••4300'],
   ['NL91 ABNA 0417 1643 00 Savings', '••4300 Savings'],
   ['GB29 NWBK 6016 1331 9268 19 and DE89370400440532013000', '••6819 and ••3000'],
@@ -46,6 +52,7 @@ test('an account number in a name gives way to its last four while amounts are h
 test("the bank's own text loses only a valid IBAN", () => {
   hideAmounts(true);
   expect(withoutIbans('To NL91ABNA0417164300 ref 1234567890')).toBe('To ••4300 ref 1234567890');
+  expect(withoutIbans('To NL91\u00a0ABNA\u00a00417\u00a01643\u00a000')).toBe('To ••4300');
   expect(withoutIbans('To NL92ABNA0417164300')).toBe('To NL92ABNA0417164300');
   expect(
     resolveBankTransactionDisplayTitle({description: 'SEPA NL91ABNA0417164300 Example Shop'}),

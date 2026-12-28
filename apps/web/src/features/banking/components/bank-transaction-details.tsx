@@ -186,7 +186,7 @@ export function BankTransactionDetails({
                   label='Payment reference'
                   value={
                     transaction.referenceNumber
-                      ? `${transaction.referenceNumber}${transaction.referenceNumberScheme ? ` (${transaction.referenceNumberScheme})` : ''}`
+                      ? `${withoutIbans(transaction.referenceNumber)}${transaction.referenceNumberScheme ? ` (${transaction.referenceNumberScheme})` : ''}`
                       : null
                   }
                 />

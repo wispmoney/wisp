@@ -6,7 +6,7 @@ import type {
   TestBankDataResponse,
 } from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
+import {HOME_NOW, homeBankData, paid, withIbans} from '../../data/home-bank-data.data';
 import {createOperatorStats} from '../../data/operator.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {
@@ -45,10 +45,12 @@ async function signUpWithHistory(page: Page) {
   const account = await signUp(page);
   await page.clock.setFixedTime(HOME_NOW);
   const response = await page.request.post(`${API_URL}/test-data/bank-connections`, {
-    data: withRows(homeBankData(), {
-      ...paid('2026-10-30', '-35.00', 'Example Bookshop', 'SHOPPING'),
-      tags: [{name: 'Example trip', color: 'blue'}],
-    }) satisfies TestBankDataRequest,
+    data: withIbans(
+      withRows(homeBankData(), {
+        ...paid('2026-10-30', '-35.00', 'Example Bookshop', 'SHOPPING'),
+        tags: [{name: 'Example trip', color: 'blue'}],
+      }),
+    ) satisfies TestBankDataRequest,
     headers: APP_ORIGIN_HEADERS,
   });
   expect(response.status()).toBe(201);

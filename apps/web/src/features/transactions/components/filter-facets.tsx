@@ -265,7 +265,7 @@ export function AccountPane({filters, onChange}: PaneProps) {
           items={accounts.map((account) => ({
             value: account.id,
             label: account.name,
-            keywords: account.bankName ?? undefined,
+            keywords: [account.realName, account.bankName].filter(Boolean).join(' '),
             mark: markOf(account),
           }))}
           empty='No matching account'

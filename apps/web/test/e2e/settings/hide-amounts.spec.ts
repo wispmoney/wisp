@@ -1,12 +1,19 @@
 import type {Page} from '@playwright/test';
 
-import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
+import {HOME_NOW, homeBankData, paid, withIban, withIbans} from '../../data/home-bank-data.data';
+import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {accountsPage, expect, statementImport, test, transactionDetails} from '../../fixtures';
+import {filterPanel} from '../../parts/filter-panel';
+import {paymentDetails} from '../../parts/payment-details';
+import {transactionList} from '../../parts/transaction-list';
 import {holdRequests} from '../../utils/api-mocks';
 import {expectNoAmounts, setAmountsHidden} from '../../utils/hidden-amounts';
 import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {paymentPath} from '../../utils/payment-details';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
-import {detail, openSeries} from '../../utils/upcoming';
+import {toasts} from '../../utils/toasts';
+import {merchantIdOf} from '../../utils/trends';
+import {cancelSwitch, detail, openSeries} from '../../utils/upcoming';
 
 const NUMBER = '0417164300';
 const WRITTEN = /[€$£]\s?\d/;
@@ -119,6 +126,94 @@ test('a tab that is still starting follows a choice made in another tab', async 
   await expectNoAmounts(starting);
 });
 
+test("a merchant's filter, chip and bank details show only the end of an account number in the bank's own text", async ({
+  page,
+  bankData,
+}) => {
+  await bankData(
+    withIbans(
+      fetchedThrough('2026-11-05', [paid('2026-11-02', '-35.00', 'Example Bookshop', 'SHOPPING')]),
+    ),
+  );
+  await page.clock.setFixedTime(HOME_NOW);
+  await setAmountsHidden(page);
+  const shown = 'Example Bookshop ••4300';
+  await page.goto(
+    `/transactions?merchantGroup=${await merchantIdOf(page, withIban('Example Bookshop'))}`,
+  );
+  await expect(transactionList(page).chips).toHaveText([shown]);
+  await filterPanel(page).trigger.click();
+  await expect(filterPanel(page).facet('Merchant')).toHaveText(`Merchant${shown}`);
+  await expectNoAmounts(page);
+  await filterPanel(page).close();
+
+  await page.getByRole('button', {name: /^Example Bookshop/}).click();
+  const details = transactionDetails(page);
+  await details.bankDetails.click();
+  await expect(details.bankFact('Payment reference')).toHaveText('Example reference ••4300');
+  await expectNoAmounts(page);
+});
+
+test('linking, unlinking and cancelling a recurring payment say only the end of an account number in its names', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(
+    withIbans(
+      fetchedThrough('2026-10-15', [
+        ...payments(
+          'Example Motion Ltd',
+          'HEALTH',
+          onDay(['2026-01', '2026-02', '2026-03'], 11).map((date) => [date, '-24.00']),
+        ),
+        ...payments(
+          'Example Motion Exampletown',
+          'HEALTH',
+          onDay(['2026-07', '2026-08', '2026-09', '2026-10'], 12).map((date) => [date, '-25.00']),
+        ),
+      ]),
+    ),
+  );
+  await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
+  await setAmountsHidden(page);
+  await page.goto('/upcoming');
+  await openSeries(page, 'Example Motion Exampletown ••4300');
+  const joined = detail(page).getByRole('switch', {
+    name: 'Count Example Motion Ltd ••4300 as the same payment',
+  });
+  await joined.click();
+  await expect(toasts(page)).toContainText('Unlinked from Example Motion Ltd ••4300.');
+  await expectNoAmounts(page);
+  await joined.click();
+  await expect(toasts(page)).toContainText('Linked with Example Motion Ltd ••4300 again.');
+  await expectNoAmounts(page);
+  await cancelSwitch(page).click();
+  await expect(toasts(page)).toContainText(
+    'Example Motion Exampletown ••4300 is marked as cancelled.',
+  );
+  await expectNoAmounts(page);
+});
+
+test("a merchant's first payment names it with only the end of its account number", async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(
+    withIbans(
+      fetchedThrough('2026-11-05', [paid('2026-11-02', '-35.00', 'Example Bookshop', 'SHOPPING')]),
+    ),
+  );
+  const path = await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], HOME_NOW);
+  await setAmountsHidden(page);
+  await page.goto(path);
+  await expect(
+    paymentDetails(page).history.getByRole('heading', {
+      name: 'First payment to Example Bookshop ••4300',
+    }),
+  ).toBeVisible();
+  await expectNoAmounts(page);
+});
+
 test('an account named after its number keeps that name while amounts are hidden: its field shows it only while edited, and an import renames nothing', async ({
   page,
   bankData,
@@ -188,8 +283,14 @@ test('a saved balance is hidden again, and typing starts a new one', async ({
   await expectNoAmounts(page);
 
   await field.press('Backspace');
-  await field.pressSequentially('123');
-  await expect(field).toHaveValue('123');
+  const longer = '1250.405';
+  for (const [at, digit] of [...longer].entries()) {
+    await field.press(digit);
+    await expect(field).toHaveValue(longer.slice(0, at + 1));
+  }
+  await field.press('Backspace');
+  await field.press('Backspace');
+  await field.press('5');
   await field.press('Enter');
   await expect(files.balance.getByRole('status')).toHaveText('Saved');
 });

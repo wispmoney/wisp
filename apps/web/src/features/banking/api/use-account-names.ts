@@ -7,16 +7,20 @@ import {areAmountsHidden} from '@/utils/hidden-amounts';
 import {accountName, accountNames, realAccountNames} from '../utils/bank-account-name';
 import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 
-export function useAccountNames() {
+export function useRealAccountNames() {
   const {data: bankConnections} = useQuery({
     ...bankConnectionsQueryOptions,
     refetchOnMount: false,
   });
-  const areHidden = areAmountsHidden();
-  const names = useMemo(
+  return useMemo(
     () => realAccountNames((bankConnections ?? []).flatMap(({bankAccounts}) => bankAccounts)),
     [bankConnections],
   );
+}
+
+export function useAccountNames() {
+  const names = useRealAccountNames();
+  const areHidden = areAmountsHidden();
   return useMemo(() => accountNames(names, areHidden), [names, areHidden]);
 }
 

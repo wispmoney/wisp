@@ -63,3 +63,38 @@ test('the rule covers the source, except the formatters and the sample data', as
   ])
     expect(await ruleIn(path)).toBeUndefined();
 });
+
+const TYPED = `
+  import type {MerchantGroupListItem, RecurringSeries, Tag} from '@wisp/contracts';
+  import {realText, withoutIbans} from '@/utils/account-numbers';
+  declare const merchant: MerchantGroupListItem | undefined;
+  declare const series: RecurringSeries;
+  declare const tag: Tag;
+`;
+
+test("a name or the bank's text is read only through the function that hides account numbers, or as the real text", async () => {
+  const eslint = new ESLint();
+  const reportsIn = async (code: string) => {
+    const [{messages}] = await eslint.lintText(`${TYPED}\n${code}`, {
+      filePath: 'src/utils/account-numbers.ts',
+    });
+    return messages.filter(({ruleId}) => ruleId === 'money/personal-text').length;
+  };
+  for (const code of [
+    'export const shown = withoutIbans(series.name);',
+    "export const shown = withoutIbans(merchant?.name ?? '');",
+    'export const key = realText(series.name).toLowerCase();',
+    'export const isSame = series.name === merchant?.name;',
+    'export const shown = tag.name;',
+    "export const shown = new Error('Example').name;",
+  ])
+    expect(await reportsIn(code), code).toBe(0);
+  for (const code of [
+    'export const shown = `Linked with ${series.continuation!.previousName}`;',
+    "export const shown = merchant?.name ?? 'One merchant';",
+    'export const {name} = series;',
+    'export const nameOf = ({name}: RecurringSeries) => name;',
+    'export const title = series.name.trim();',
+  ])
+    expect(await reportsIn(code), code).toBe(1);
+}, 60_000);

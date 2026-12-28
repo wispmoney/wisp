@@ -1,11 +1,11 @@
 import {areAmountsHidden} from './hidden-amounts';
 
-const IBAN_START = /(?<![A-Z\d])[A-Z]{2}\d{2}(?: ?[A-Z\d]){11,30}/gi;
+const IBAN_START = /(?<![A-Z\d])[A-Z]{2}\d{2}(?:[\s.-]?[A-Z\d]){11,30}/gi;
 const SHORTEST_IBAN = 15;
-const DIGITS = /\d(?:[ .-]?\d){6,}/g;
-const DAY = String.raw`\d{1,2}[ .-]\d{1,2}[ .-](?:19|20)\d{2}`;
-const YEAR_FIRST = String.raw`(?:19|20)\d{2}(?:[ .-]\d{1,2}){0,2}`;
-const DATES = new RegExp(`^(?:${DAY}|${YEAR_FIRST})(?:[ .-](?:${DAY}|${YEAR_FIRST}))*$`);
+const DIGITS = /\d(?:[\s.-]?\d){6,}/g;
+const DAY = String.raw`\d{1,2}[\s.-]\d{1,2}[\s.-](?:19|20)\d{2}`;
+const YEAR_FIRST = String.raw`(?:19|20)\d{2}(?:[\s.-]\d{1,2}){0,2}`;
+const DATES = new RegExp(`^(?:${DAY}|${YEAR_FIRST})(?:[\\s.-](?:${DAY}|${YEAR_FIRST}))*$`);
 
 const compact = (text: string) => text.replace(/[^\dA-Z]/gi, '').toUpperCase();
 
@@ -41,6 +41,8 @@ function maskIbans(text: string) {
   }
   return shown + text.slice(at);
 }
+
+export const realText = <Text extends string | null | undefined>(text: Text) => text;
 
 export const withoutIbans = (text: string) => (areAmountsHidden() ? maskIbans(text) : text);
 

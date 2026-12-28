@@ -7,7 +7,7 @@ import {PreviewRow} from '@/components/core/preview-row';
 import {Switch} from '@/components/core/switch';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {withoutIbans} from '@/utils/account-numbers';
+import {realText, withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {signedAmount} from '@/utils/format-currency';
 
@@ -19,7 +19,7 @@ import {Scope} from './scope';
 type Similar = BankTransactionBulkCategoryPreview['transactions'];
 
 function similarDetail(rows: Similar, total: number) {
-  const merchants = new Set(rows.map(({displayDescription}) => displayDescription)).size;
+  const merchants = new Set(rows.map((row) => realText(row.displayDescription))).size;
   if (total === 0) return 'None from these merchants';
   return `${total.toLocaleString()} more from ${merchants === 1 ? 'this merchant' : 'these merchants'}`;
 }
