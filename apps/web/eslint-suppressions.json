@@ -182,11 +182,6 @@
       "count": 6
     }
   },
-  "src/features/transactions/api/use-bulk-category-preview.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
   "src/query-client.ts": {
     "layers/imports": {
       "count": 1

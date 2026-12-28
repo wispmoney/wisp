@@ -1,5 +1,4 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
 
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
@@ -21,7 +20,7 @@ import type {Calendar} from '@/features/banking/utils/shown-period';
 import {useMerchantName} from '@/features/merchants/api/use-merchant-name';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
-import {hasFourDigitYear} from '@/utils/day-labels';
+import {datedDayLabel, hasFourDigitYear} from '@/utils/day-labels';
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
 
@@ -40,7 +39,8 @@ function several(
   [singular, plural]: [string, string],
 ): FilterLabel {
   const [first, ...rest] = names;
-  if (!first || names.length < count) return one(key, count === 1 ? `One ${singular}` : `${count} ${plural}`);
+  if (!first || names.length < count)
+    return one(key, count === 1 ? `One ${singular}` : `${count} ${plural}`);
   return {
     key,
     label: rest.length > 0 ? `${first} +${rest.length}` : first,
@@ -54,8 +54,7 @@ export function dateLabel(
 ) {
   const preset = findDateFilterPreset(range, calendar);
   if (preset) return preset.label;
-  const day = (date: string) =>
-    hasFourDigitYear(date) ? format(parseISO(date), 'd MMM yyyy') : date;
+  const day = (date: string) => (hasFourDigitYear(date) ? datedDayLabel(date) : date);
   if (!range.from) return range.to ? `Until ${day(range.to)}` : 'Any date';
   if (!range.to) return `From ${day(range.from)}`;
   return range.from === range.to ? day(range.from) : `${day(range.from)} – ${day(range.to)}`;

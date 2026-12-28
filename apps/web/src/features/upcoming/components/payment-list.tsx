@@ -11,23 +11,17 @@ import {GroupBones} from '@/components/shared/group-bones';
 import {useIsOutline} from '@/components/shared/use-outline';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
+import {monthName} from '@/features/banking/utils/owner-months';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
+import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {groupBy} from '@/utils/group-by';
 import {formatMoney} from '@/utils/money';
 
 import {paidSinceAmount, paidSinceDetail} from '../utils/cancelling';
 import {type Hint, priceHint} from '../utils/price-hint';
 import {type Schedule, itemsOn} from '../utils/schedule';
-import {
-  dayName,
-  lateDetail,
-  leftOutLine,
-  monthName,
-  monthTitle,
-  shortDay,
-  signedTotal,
-} from '../utils/words';
+import {dayName, lateDetail, leftOutLine, signedTotal} from '../utils/words';
 import {PaidSinceAnswers, SayCancelled} from './cancelled-rows';
 import {PaymentGroup} from './payment-group';
 import {SeriesRow, type SeriesRows} from './series-row';
@@ -112,8 +106,9 @@ export function PaymentList({
     );
   };
   const onDay = day ? itemsOn(schedule, day) : [];
+  const dayKind = kindOf(onDay);
   const done = DONE[direction];
-  const month = monthName(today);
+  const month = monthName(today, today);
 
   return (
     <div className='flex flex-col gap-2.75'>
@@ -148,9 +143,7 @@ export function PaymentList({
       {day ? (
         <PaymentGroup
           title={dayName(day, today)}
-          value={
-            onDay.length > 1 && dayKind && signedTotal(onDay, dayKind, currency)
-          }
+          value={onDay.length > 1 && dayKind && signedTotal(onDay, dayKind, currency)}
           action={
             <Button variant='text' onClick={onAllDates}>
               All dates
@@ -187,7 +180,7 @@ export function PaymentList({
                     {later.map(({month, items, cents}) => (
                       <PaymentGroup
                         key={month}
-                        title={monthTitle(month, today)}
+                        title={monthName(`${month}-01`, today)}
                         value={cents !== null && total(items)}
                       >
                         {items.map((item) => {
@@ -202,7 +195,7 @@ export function PaymentList({
                               key={id}
                               rows={rows}
                               series={series}
-                              detail={`${RECURRING_CADENCE_LABELS[series.cadence]} · ${shortDay(date, today)}`}
+                              detail={`${RECURRING_CADENCE_LABELS[series.cadence]} · ${dayLabelSeenFrom(date, today)}`}
                               amount={
                                 isCounted
                                   ? itemAmount(item, currency)
@@ -240,7 +233,7 @@ export function PaymentList({
                         key={item.id}
                         rows={rows}
                         series={item.series}
-                        detail={`${done} ${shortDay(item.date, today)}`}
+                        detail={`${done} ${dayLabelSeenFrom(item.date, today)}`}
                         amount={itemAmount(item, currency)}
                         hint={item.cents === null && !recalculating ? NOT_COUNTED : null}
                         look='paid'

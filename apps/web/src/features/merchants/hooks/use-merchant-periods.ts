@@ -47,7 +47,7 @@ export function useMerchantPeriods(
     isEmpty: periods?.every((period) => period.count === 0) ?? false,
     at: at < 0 ? Math.max(0, (bars?.length ?? 0) - 1) : at,
     isPicked: picked !== undefined,
-    read: merchant && read && name !== undefined && {...periodTotal(merchant, read), name},
+    read: merchant && read && {...periodTotal(merchant, read), name},
     point: setPointed,
     pick: (index: number | null) =>
       setPickedStart(index === null ? null : (periods?.[index]?.start ?? null)),

@@ -29,8 +29,8 @@ const drawingOf = (merchant: MerchantGroup, {interval}: MerchantPeriodsRead) => 
   linkLabel: LINK_LABEL,
 });
 
-function captionOf({interval, bars}: MerchantPeriodsRead) {
-  const [first, last] = [bars?.[0], bars?.at(-1)];
+function captionOf({interval, bars = []}: MerchantPeriodsRead) {
+  const [first, last] = [bars[0], bars[bars.length - 1]];
   return first && last ? `By ${interval}, ${first.name} to ${last.name}` : `By ${interval}`;
 }
 

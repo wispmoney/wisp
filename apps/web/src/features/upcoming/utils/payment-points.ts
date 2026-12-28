@@ -25,7 +25,7 @@ export function paymentPoints(
       return [{id, date, month: chartMonth(date, series), cents: Math.abs(toCents(amount))}];
     })
     .sort((a, b) => a.date.localeCompare(b.date));
-  const [first, last] = [paid[0], paid.at(-1)];
+  const [first, last] = [paid[0], paid[paid.length - 1]];
   if (!first || !last) return [];
   const months = differenceInCalendarMonths(firstOf(last.month), firstOf(first.month));
   return paid.map(({month, ...point}) => ({
@@ -61,7 +61,7 @@ export function chartSummary(series: RecurringSeries, points: readonly PaymentPo
   const [first, last] = [points[0], points[points.length - 1]];
   const day = formatBankTransactionCompactDate;
   return [
-    `${points.length} payments from ${day(first.date)} to ${day(last.date)},`,
+    `${points.length} payments from ${day(first?.date ?? null)} to ${day(last?.date ?? null)},`,
     `between ${centsMoney(Math.min(...amounts), series.currency)}`,
     `and ${centsMoney(Math.max(...amounts), series.currency)}.`,
     `The dashed line marks the usual amount, ${formatWholeMoney(series.typicalAmount, series.currency)}.`,

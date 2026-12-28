@@ -27,7 +27,7 @@ const isOpen = ({answers, skipped}: Walk, {id}: CategorizeStep) =>
 
 export const isDecided = (walk: Walk, step: CategorizeStep) => !isOpen(walk, step);
 
-export const hasOpenSteps = (walk: Walk) => walk.steps.some((step) => isOpen(walk, step));
+const hasOpenSteps = (walk: Walk) => walk.steps.some((step) => isOpen(walk, step));
 
 function moveOn(walk: Walk): Walk {
   const later = walk.steps.findIndex((step, index) => index > walk.at && isOpen(walk, step));

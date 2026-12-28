@@ -17,7 +17,7 @@ export const FIRST_FACTS = {
 };
 const LONGEST: Record<string, string> = FIRST_FACTS;
 
-export type MerchantFact = {
+type MerchantFact = {
   label: string;
   value: string;
   longest?: string;

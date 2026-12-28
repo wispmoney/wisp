@@ -24,7 +24,7 @@ import {
   savedText,
 } from '../utils/series-change';
 
-export type SavePlace = ChangeKind | 'answer';
+type SavePlace = ChangeKind | 'answer';
 
 type Save = {change: SeriesChange; target: RecurringSeries; place: SavePlace};
 

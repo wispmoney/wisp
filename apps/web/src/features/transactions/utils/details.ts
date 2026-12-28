@@ -14,6 +14,8 @@ import {
   isUncategorized,
 } from '@/features/banking/utils/formatters';
 
+import {transactionCount} from './lines';
+
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
 
@@ -122,9 +124,7 @@ export const canUndo = (undo: UndoState) =>
 const isSaved = (undo: UndoState) => undo.kind === 'ready' || undo.kind === 'unavailable';
 
 const updated = (changed: number) =>
-  changed === 0
-    ? NO_CHANGES
-    : `${changed} ${changed === 1 ? 'transaction' : 'transactions'} updated`;
+  changed === 0 ? NO_CHANGES : `${transactionCount(changed)} updated`;
 
 export function correctionAnnouncement(undo: UndoState) {
   if (isSaved(undo)) return updated(undo.updated);
@@ -147,7 +147,7 @@ export function undoMessage(undo: UndoState) {
   if (undo.kind === 'unknown') return "Couldn't confirm the undo.";
   if (undo.kind === 'gone') return "This change can't be undone any more.";
   if (undo.kind !== 'done' || undo.skipped === 0) return null;
-  return `Undone, except ${undo.skipped} ${undo.skipped === 1 ? 'transaction' : 'transactions'} that changed since.`;
+  return `Undone, except ${transactionCount(undo.skipped)} that changed since.`;
 }
 
 const undoReason = (undo: UndoState) =>

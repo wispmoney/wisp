@@ -18,11 +18,12 @@ import {
 } from '@/features/banking/utils/formatters';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {countLabel} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
 import {groupBy} from '@/utils/group-by';
 
 import {correctionFailure} from '../../utils/details';
-import {shortDate} from '../../utils/lines';
+import {shortDate, transactionCount} from '../../utils/lines';
 import {ChosenCategory} from './category-step';
 import {EffectPreview, EffectUnderTick} from './effect-preview';
 import {UNCATEGORIZED, presentCategory, useCategoryEffect} from './use-category-effect';
@@ -86,7 +87,7 @@ export function ReviewStep({
       {rows.length > 0 && (
         <div role='group' aria-labelledby='similar-heading' className='flex flex-col'>
           <h3 id='similar-heading' className='font-text text-group text-ink-quiet'>
-            {rows.length} similar {rows.length === 1 ? 'transaction' : 'transactions'}
+            {countLabel(rows.length, 'similar transaction')}
           </h3>
           <p className='mt-0.5 mb-1.5 text-detail text-ink-quiet'>
             {impact.data?.action === 'RECHECK'
@@ -150,7 +151,7 @@ export function UpdateButton({
 }) {
   const unreachable = phase === 'unreachable';
   const retry = unreachable || phase === 'failed';
-  const label = `Update ${count} ${count === 1 ? 'transaction' : 'transactions'}`;
+  const label = `Update ${transactionCount(count)}`;
   return (
     <CommitButton
       action={unreachable ? 'check' : 'save'}
