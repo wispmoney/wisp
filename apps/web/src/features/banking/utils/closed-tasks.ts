@@ -4,8 +4,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SYNC_REST_MS = DAY_MS;
 const SUGGESTION_REST_MS = 30 * DAY_MS;
 
+type Closing<Kind extends ClosedTaskRequest['kind']> = Extract<ClosedTaskRequest, {kind: Kind}>;
 export type OpenTask =
-  Exclude<ClosedTaskRequest, {kind: 'waiting'}> | {kind: 'waiting'; until: string; last: string};
+  | Exclude<ClosedTaskRequest, {kind: 'waiting' | 'statement'}>
+  | (Closing<'waiting'> & {until: string})
+  | (Closing<'statement'> & {importedAt: string});
 
 const subjectOf = (task: OpenTask | ClosedTaskRequest) => {
   if ('bankConnectionId' in task) return task.bankConnectionId;
@@ -41,7 +44,10 @@ function showsAgain(open: OpenTask, closed: ClosedTask, now: number): boolean {
       restedMs >= SYNC_REST_MS
     );
   if (open.kind === 'statement' && closed.kind === 'statement')
-    return (open.coveredThrough ?? '') > (closed.coveredThrough ?? '');
+    return (
+      (open.coveredThrough ?? '') > (closed.coveredThrough ?? '') ||
+      Date.parse(open.importedAt) > Date.parse(closed.closedAt)
+    );
   if (open.kind === 'uncategorized' && closed.kind === 'uncategorized')
     return (
       Date.parse(open.newestAt) > Date.parse(closed.newestAt) && restedMs >= SUGGESTION_REST_MS

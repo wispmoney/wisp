@@ -207,11 +207,12 @@ test('a task that fails to close comes back with the focus, and says so once', a
   await expect(close).toBeFocused();
 });
 
-test('when the tasks fail to load, the panel says so, and Try again fills it in', async ({
+test('when the closed tasks fail to load, the button still marks what is urgent, the panel says so, and Try again fills it in', async ({
   page,
   bankData,
 }) => {
   await bankData(homeBankData());
+  await bankData({...ENDED, bankName: 'Example Closed Bank', accounts: [{balance: '100.00'}]});
   let failing = true;
   await rateLimited(page, `${API_URL}/closed-tasks`, {
     body: {statusCode: 429, message: 'Too Many Requests'},
@@ -220,12 +221,12 @@ test('when the tasks fail to load, the panel says so, and Try again fills it in'
   await page.goto('/');
   const {button, rows, open, panel} = toDo(page);
   await expect(home(page).figure).toContainText('€');
-  await expect(button).toHaveAccessibleName('To do');
+  await expect(button).toHaveAccessibleName('To do, 1 open, 1 urgent');
   await open();
   await expect(panel).toContainText("Couldn't load what to do");
   failing = false;
   await panel.getByRole('button', {name: 'Try again'}).press('Enter');
-  await expect(rows).toHaveText([/^3 uncategorized/]);
+  await expect(rows).toHaveText([/^Reconnect Example Closed Bank/, /^3 uncategorized/]);
   await expect(panel.locator(':focus')).toBeVisible();
 });
 

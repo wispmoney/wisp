@@ -14,7 +14,6 @@ import {useInstallSteps} from '@/features/install/components/use-install-steps';
 import {useInstallWay} from '@/features/install/use-install';
 
 import {useTasks} from '../api/use-tasks';
-import {isUrgent} from '../utils/tasks';
 import {type TaskActions, TaskList} from './task-list';
 
 const LOADING_ROWS = 3;
@@ -26,8 +25,8 @@ export function ToDoButton() {
   const {openImport} = useAddData();
   const way = useInstallWay();
   const {press, steps} = useInstallSteps(way);
-  const count = todo.tasks?.length ?? 0;
-  const urgent = todo.tasks?.filter(isUrgent).length ?? 0;
+  const urgent = todo.urgent.length;
+  const count = todo.tasks?.length ?? urgent;
   const close = () => setOpen(false);
   const pressFromButton = () => {
     if (way !== 'prompt') close();

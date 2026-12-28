@@ -17,6 +17,7 @@ export function reminderToDos(
         ? [
             {
               bankAccountId,
+              importedAt: lastImportedAt,
               name: names.get(bankAccountId)!,
               days: Math.floor((now - Date.parse(lastImportedAt)) / DAY_MS),
             },

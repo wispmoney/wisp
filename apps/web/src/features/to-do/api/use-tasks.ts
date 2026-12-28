@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
-import type {DataCoverageAccount} from '@wisp/contracts';
+import type {ClosedTask, DataCoverageAccount} from '@wisp/contracts';
 import {useMemo} from 'react';
 
 import {useClosedTasks} from '@/features/banking/api/closed-tasks';
@@ -17,9 +17,11 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
 import {reminderToDos} from '../utils/reminder-to-dos';
-import {openTasks} from '../utils/tasks';
+import {type Task, openTasks, urgentTasks} from '../utils/tasks';
 
 const NO_REMINDERS = {outOfDate: [], reminderSet: undefined};
+const NONE_CLOSED: ClosedTask[] = [];
+const NO_TASKS: Task[] = [];
 const NONE_COVERED: DataCoverageAccount[] = [];
 
 export function useTasks() {
@@ -27,6 +29,7 @@ export function useTasks() {
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const {bankConnections: connections, ...connectionsRead} = useGetAllBankConnections();
   const {data: closedTasks, ...closedRead} = useClosedTasks();
+  const closedFailure = useHeldFailure({...closedRead, data: closedTasks});
   const imports = useBankImports();
   const names = useAccountNames();
   const reminders = useImportReminders({enabled: imports.state === 'on'});
@@ -43,12 +46,17 @@ export function useTasks() {
     read: coverage,
   });
   const noReminders = imports.state === 'off' || remindersFailure !== undefined;
+  const known = closedTasks ?? (closedFailure ? NONE_CLOSED : undefined);
+  const urgent = useMemo(
+    () => (connections && known ? urgentTasks(bankSync ? connections : [], known, now) : NO_TASKS),
+    [connections, known, bankSync, now],
+  );
   const tasks = useMemo(() => {
     if (!reviewCounts || !connections || !closedTasks) return undefined;
     const isListed = list !== undefined && covered !== undefined;
     if (!isListed && !noReminders) return undefined;
     return openTasks({
-      connections: bankSync ? connections : [],
+      urgent,
       now,
       reminders: isListed ? reminderToDos(list, connections, now, names) : NO_REMINDERS,
       coverage: covered ?? NONE_COVERED,
@@ -64,7 +72,7 @@ export function useTasks() {
     list,
     covered,
     noReminders,
-    bankSync,
+    urgent,
     names,
     now,
     reminderStep,
@@ -75,7 +83,7 @@ export function useTasks() {
     {...countsRead, data: reviewCounts},
     {section: {missing: !tasks, reads: [connectionsRead, closedRead, ...importReads]}},
   );
-  return {tasks, failure, remindersFailure};
+  return {tasks, urgent, failure, remindersFailure};
 }
 
 function useRemindersFailure(

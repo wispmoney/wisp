@@ -40,27 +40,16 @@ const accessTask = (bank: BankConnection, status: 'ending' | 'ended', now: numbe
   };
 };
 
+const areOpen = (tasks: Task[], closedTasks: readonly ClosedTask[], now: number) =>
+  tasks.filter(({open}) => !open || !isTaskClosed(open, closedTasks, now));
+
 const hasEnded = (bank: BankConnection) => isConnectedBank(bank) && isReauthorizationRequired(bank);
 
-export function openTasks({
-  connections,
-  now,
-  reminders,
-  coverage,
-  counts,
-  reminderStep,
-  offersHomeScreen,
-  closedTasks,
-}: {
-  connections: BankConnection[];
-  now: number;
-  reminders: ReturnType<typeof reminderToDos>;
-  coverage: readonly DataCoverageAccount[];
-  counts: BankTransactionReviewCounts;
-  reminderStep: boolean;
-  offersHomeScreen: boolean;
-  closedTasks: readonly ClosedTask[];
-}): Task[] {
+export function urgentTasks(
+  connections: BankConnection[],
+  closedTasks: readonly ClosedTask[],
+  now: number,
+): Task[] {
   const tasks: Task[] = [
     ...connections.filter(hasEnded).map((bank) => accessTask(bank, 'ended', now)),
     ...connections.filter(isConsentEndingSoon).map((bank) => accessTask(bank, 'ending', now)),
@@ -76,12 +65,35 @@ export function openTasks({
         },
         bank,
       });
-  for (const {bankAccountId, name, days} of reminders.outOfDate) {
+  return areOpen(tasks, closedTasks, now);
+}
+
+export function openTasks({
+  urgent,
+  now,
+  reminders,
+  coverage,
+  counts,
+  reminderStep,
+  offersHomeScreen,
+  closedTasks,
+}: {
+  urgent: Task[];
+  now: number;
+  reminders: ReturnType<typeof reminderToDos>;
+  coverage: readonly DataCoverageAccount[];
+  counts: BankTransactionReviewCounts;
+  reminderStep: boolean;
+  offersHomeScreen: boolean;
+  closedTasks: readonly ClosedTask[];
+}): Task[] {
+  const tasks: Task[] = [];
+  for (const {bankAccountId, importedAt, name, days} of reminders.outOfDate) {
     const covered = coverage.find((account) => account.bankAccountId === bankAccountId);
     const coveredThrough = covered?.coveredThrough ?? null;
     tasks.push({
       kind: 'statement',
-      open: {kind: 'statement', bankAccountId, coveredThrough},
+      open: {kind: 'statement', bankAccountId, coveredThrough, importedAt},
       name,
       days,
     });
@@ -96,7 +108,7 @@ export function openTasks({
   if (waiting) tasks.push({kind: 'waiting', open: waiting, count: counts.waiting});
   if (reminderStep && reminders.reminderSet === false) tasks.push({kind: 'reminder', open: null});
   if (offersHomeScreen) tasks.push({kind: 'homeScreen', open: {kind: 'homeScreen'}});
-  return tasks.filter(({open}) => !open || !isTaskClosed(open, closedTasks, now));
+  return [...urgent, ...areOpen(tasks, closedTasks, now)];
 }
 
 export function taskKey({kind, open}: Task) {

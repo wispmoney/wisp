@@ -45,8 +45,12 @@ export function useClosedTasks() {
   return {data: closedTasks, isPlaceholderData, isError, error, fetchStatus, refetch};
 }
 
-const requestOf = (task: OpenTask): ClosedTaskRequest =>
-  task.kind === 'waiting' ? {kind: task.kind, last: task.last} : task;
+function requestOf(task: OpenTask): ClosedTaskRequest {
+  if (task.kind === 'waiting') return {kind: task.kind, last: task.last};
+  if (task.kind !== 'statement') return task;
+  const {kind, bankAccountId, coveredThrough} = task;
+  return {kind, bankAccountId, coveredThrough};
+}
 
 export function useCloseTask() {
   const queryClient = useQueryClient();
