@@ -198,7 +198,9 @@ export function SelectionBar({
               className={cn(
                 BAR_BUTTON,
                 'px-bar-pad text-bar-more text-action tabular-nums underline-offset-3 [--color-row-hover:transparent] wide:mx-1',
-                statusLine === undefined ? 'hover:underline' : UNAVAILABLE,
+                statusLine === undefined
+                  ? 'hover:underline'
+                  : cn('pointer-events-none', UNAVAILABLE),
               )}
             >
               <WidestLabel

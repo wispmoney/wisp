@@ -2552,7 +2552,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'bar',
-      part: '[role=status] + div > button',
+      part: '[role=status] ~ div > button',
       both: {height: 44, fontSize: 14.08, fontWeight: '550'},
       ...paint('color', ACTION),
     },
