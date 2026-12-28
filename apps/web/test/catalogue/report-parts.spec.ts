@@ -32,14 +32,23 @@ const labelFaults = (page: Page) =>
       );
       const axis = visible('[data-chart-axis] > span');
       const plot = part.querySelector('[role="slider"], [role="img"]')?.getBoundingClientRect();
+      const names = visible('[data-usual-name]');
+      const drawn = [...part.querySelectorAll('[data-bar]')].map((bar) =>
+        bar.getBoundingClientRect(),
+      );
       return [
+        ...names.flatMap(({text, box}) =>
+          drawn.some((bar) => bar.top < box.bottom && bar.right > box.left && bar.left < box.right)
+            ? [`${state}: ${text} covers a bar`]
+            : [],
+        ),
         ...rows.flatMap(({text, box}, i) =>
           i > 0 && box.left < rows[i - 1].box.right + 3 ? [`${state}: ${text} touches`] : [],
         ),
         ...axis.flatMap(({text, box}, i) =>
           i > 0 && box.bottom > axis[i - 1].box.top + 3 ? [`${state}: ${text} touches`] : [],
         ),
-        ...[...rows, ...axis].flatMap(({text, box}) =>
+        ...[...rows, ...axis, ...names].flatMap(({text, box}) =>
           box.left < edge.left - 1 || box.right > edge.right + 1
             ? [`${state}: ${text} is cut`]
             : [],
@@ -529,7 +538,7 @@ for (const theme of THEMES)
     const bar = await boxOf(part.locator('[data-bar="complete"]').last());
     expect(await hasLine(bar.x + 6, Math.floor(bar.width) - 12)).toBe(false);
     expect(await hasLine(bar.x + bar.width + 2, 9)).toBe(true);
-    await expect(part.locator('[data-usual-name]')).toHaveText('Average');
+    await expect(part.locator('[data-usual-name]')).toHaveText('Average month');
     await expect(part.getByRole('list')).toHaveCount(0);
   });
 
@@ -643,7 +652,7 @@ test('bars stand on zero, go below it for a refund, and stay under a usual line 
 });
 
 for (const width of [320, 390, 1000, 1440])
-  test(`at ${width}px, axis and period labels never touch and are never cut off, at usual and 150% text`, async ({
+  test(`at ${width}px, axis and period labels never touch and are never cut off, and the average’s name covers no bar, at usual and 150% text`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});

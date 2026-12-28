@@ -329,10 +329,14 @@
   --bar-head: 54%;
   --bar-foot: 44%;
   --bar-open: 18%;
+  --bar-stripe: 80%;
+  --bar-between: 0%;
   --bar-chosen-tip: 100%;
   --bar-chosen-head: 88%;
   --bar-chosen-foot: 78%;
   --bar-chosen-open: 66%;
+  --bar-chosen-stripe: 100%;
+  --bar-chosen-between: 18%;
   --color-grid: #e7dde1;
   --color-bloom-start: #9244b3;
   --color-bloom-end: #ad365f;

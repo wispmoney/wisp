@@ -34,7 +34,7 @@ export const isKnown = (bar: PeriodBar): bar is Known => bar.state !== 'no-data'
 
 export type BarsLook = {
   series: readonly [BarSeries] | readonly [BarSeries, BarSeries];
-  usual?: {label: string; short?: string; cents: number | null};
+  usual?: {label: string; cents: number | null};
   beside?: readonly BesideBars[];
   currency: string | null;
   linkLabel?: string;
@@ -86,7 +86,7 @@ export const longestFigures = (
     ),
   }));
 
-export type BarPart = 'tip' | 'head' | 'foot' | 'open';
+export type BarPart = 'tip' | 'head' | 'foot' | 'open' | 'stripe' | 'between';
 
 export const barShade = (series: BarSeries, part: BarPart, isChosen = false) =>
   `color-mix(in srgb, ${colourOf(series)} var(--bar-${isChosen ? 'chosen-' : ''}${part}), var(--color-paper))`;

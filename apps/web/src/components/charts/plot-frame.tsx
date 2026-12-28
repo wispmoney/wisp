@@ -2,6 +2,7 @@ import type {ReactNode} from 'react';
 
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {useWide} from '@/components/core/use-wide';
+import {cn} from '@/utils/cn';
 
 import {CORNER, SHARE_OF_SLOT, WIDEST} from './bar-shapes';
 import {PLOT_HEIGHT, PLOT_WIDTH, axisLabels, shareFromTop, valueScale} from './value-scale';
@@ -14,6 +15,7 @@ type PlotFrameProps = {
   roomFor?: readonly number[];
   currency: string | null;
   isLoading?: boolean;
+  above?: ReactNode;
   children: ReactNode;
 };
 
@@ -23,6 +25,7 @@ export function PlotFrame({
   roomFor = [],
   currency,
   isLoading = false,
+  above,
   children,
 }: PlotFrameProps) {
   const wide = useWide();
@@ -36,8 +39,16 @@ export function PlotFrame({
   return (
     <div
       data-testid='chart-room'
-      className='mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-chart-gap pr-chart-gap font-text'
+      className={cn(
+        'mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-x-chart-gap pr-chart-gap font-text',
+        above && 'grid-rows-[auto_minmax(0,1fr)]',
+      )}
     >
+      {above && (
+        <div aria-hidden className='col-span-2'>
+          {above}
+        </div>
+      )}
       <div
         aria-hidden
         data-chart-axis=''

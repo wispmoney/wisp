@@ -1276,7 +1276,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 8, height: 12},
     },
     {
-      sample: '[data-bars="Payments, two in one month"]',
+      sample: '[data-bars="One payment"]',
       part: '[role="slider"]',
       both: {height: 189},
       wide: {height: 216},

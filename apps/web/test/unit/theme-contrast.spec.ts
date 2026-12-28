@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {type BarSeries, barShade} from '@/components/charts/period-bar';
+import {type BarPart, type BarSeries, barShade} from '@/components/charts/period-bar';
 
 import {
   type Context,
@@ -442,7 +442,7 @@ for (const context of CONTEXTS) {
 }
 
 for (const context of CONTEXTS)
-  test(`the tip or outline of every bar stands out on the page, and a chosen body does too: ${contextName(context)}`, () => {
+  test(`the tip or outline of every bar stands out on the page, a chosen body does too, and stripes stand out in their bar: ${contextName(context)}`, () => {
     const strength = (name: string) =>
       (context.theme === 'dark' ? designBlocks.dark.get(name) : undefined) ??
       designBlocks.values.get(name)!;
@@ -458,22 +458,28 @@ for (const context of CONTEXTS)
         colour: `var(--color-category-${category})`,
       })),
     ];
+    const shadeOf = (one: BarSeries, part: BarPart, isChosen: boolean) =>
+      mixed(
+        barShade(one, part, isChosen).replace(/var\((--bar-[\w-]+)\)/, (_, name: string) =>
+          strength(name),
+        ),
+        context,
+        colourOf,
+      );
+    const page = designColour('paper', context);
     const failures = series.flatMap((one) =>
-      (
-        [
-          ['tip', false],
-          ['tip', true],
-          ['head', true],
-        ] as const
-      ).flatMap(([part, isChosen]) => {
-        const shade = barShade(one, part, isChosen).replace(
-          /var\((--bar-[\w-]+)\)/,
-          (_, name: string) => strength(name),
-        );
-        const ratio = contrast(mixed(shade, context, colourOf), designColour('paper', context));
-        return ratio < GRAPHIC
-          ? [`${one.label}, ${isChosen ? 'chosen ' : ''}${part}: ${ratio.toFixed(2)}:1`]
-          : [];
+      [
+        {what: 'tip', ink: shadeOf(one, 'tip', false), on: page},
+        {what: 'chosen tip', ink: shadeOf(one, 'tip', true), on: page},
+        {what: 'chosen body', ink: shadeOf(one, 'head', true), on: page},
+        ...[false, true].map((isChosen) => ({
+          what: isChosen ? 'chosen stripes' : 'stripes',
+          ink: shadeOf(one, 'stripe', isChosen),
+          on: shadeOf(one, 'between', isChosen),
+        })),
+      ].flatMap(({what, ink, on}) => {
+        const ratio = contrast(ink, on);
+        return ratio < GRAPHIC ? [`${one.label}, ${what}: ${ratio.toFixed(2)}:1`] : [];
       }),
     );
     expect(failures).toEqual([]);

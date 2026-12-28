@@ -1,14 +1,13 @@
 import {useId} from 'react';
 
-import {cn} from '@/utils/cn';
-
 import {type BarPlace, barPath} from './bar-shapes';
 import {type BarPart, type BarSeries, type BarState, barShade} from './period-bar';
-import {useBoxWidth} from './use-box-width';
 
 const TIP = 2;
 const OUTLINE = 1.6;
 const SMALLEST_OPEN = 2 * OUTLINE + 1;
+const SMALLEST_STRIPED = TIP + 5;
+const STRIPES = {every: 7, wide: 3, chosen: 4.5};
 
 export function Bar({
   series,
@@ -17,7 +16,6 @@ export function Bar({
   place,
   base,
   end,
-  hatch,
 }: {
   series: BarSeries;
   state: BarState;
@@ -25,7 +23,6 @@ export function Bar({
   place: BarPlace;
   base: number;
   end: number;
-  hatch: string;
 }) {
   const id = useId();
   const mark = {'data-bar': state, 'data-tone': series.tone};
@@ -45,7 +42,8 @@ export function Bar({
       </g>
     );
   }
-  const height = Math.max(TIP, Math.abs(end - base));
+  const isStriped = state === 'partly-covered';
+  const height = Math.max(isStriped ? SMALLEST_STRIPED : TIP, Math.abs(end - base));
   const body = {
     x: place.left,
     width: place.width,
@@ -55,53 +53,29 @@ export function Bar({
   const [head, foot] = away < 0 ? [0, 1] : [1, 0];
   return (
     <g {...mark}>
-      <linearGradient id={id} x1='0' x2='0' y1={head} y2={foot}>
-        <stop style={{stopColor: shade('head')}} />
-        <stop offset='1' style={{stopColor: shade('foot')}} />
-      </linearGradient>
+      {isStriped ? (
+        <pattern
+          id={id}
+          width={STRIPES.every}
+          height={STRIPES.every}
+          patternUnits='userSpaceOnUse'
+          patternTransform='rotate(45)'
+        >
+          <rect width={STRIPES.every} height={STRIPES.every} style={{fill: shade('between')}} />
+          <rect
+            width={isChosen ? STRIPES.chosen : STRIPES.wide}
+            height={STRIPES.every}
+            style={{fill: shade('stripe')}}
+          />
+        </pattern>
+      ) : (
+        <linearGradient id={id} x1='0' x2='0' y1={head} y2={foot}>
+          <stop style={{stopColor: shade('head')}} />
+          <stop offset='1' style={{stopColor: shade('foot')}} />
+        </linearGradient>
+      )}
       <path d={barPath(place, base, base + away * height, 0)} style={{fill: shade('tip')}} />
       <rect {...body} fill={`url(#${id})`} />
-      {state === 'partly-covered' && <rect {...body} fill={hatch} />}
     </g>
-  );
-}
-
-const NAME_GAP = 3;
-
-export function UsualName({
-  name,
-  line,
-  slot,
-  width,
-  isFree,
-}: {
-  name: string;
-  line: number;
-  slot: number;
-  width: number;
-  isFree: readonly boolean[];
-}) {
-  const {ref, width: own} = useBoxWidth();
-  const half = own / 2;
-  let widest = {from: 0, to: 0};
-  let from = 0;
-  isFree.forEach((free, index) => {
-    if (!free) from = index + 1;
-    else if (index + 1 - from >= widest.to - widest.from) widest = {from, to: index + 1};
-  });
-  const fits = (widest.to - widest.from) * slot >= own;
-  const centre = fits ? ((widest.from + widest.to) / 2) * slot : 0;
-  return (
-    <span
-      ref={ref}
-      data-usual-name=''
-      className={cn(
-        'absolute -translate-x-1/2 -translate-y-full px-1 text-tick whitespace-nowrap text-ink-quiet',
-        !fits && 'rounded-focus bg-paper',
-      )}
-      style={{left: Math.max(half, Math.min(centre, width - half)), top: line - NAME_GAP}}
-    >
-      {name}
-    </span>
   );
 }

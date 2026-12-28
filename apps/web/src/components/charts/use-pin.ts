@@ -1,9 +1,9 @@
-import {useBoxWidth} from './use-box-width';
+import {useWidth} from '@/hooks/use-width';
 
 const CLEAR_OF_PIN = 3;
 
 export function usePin(centre: number, plot: number) {
-  const {ref, width} = useBoxWidth();
+  const {ref, width} = useWidth();
   const at = Math.max(width / 2, Math.min(centre, plot - width / 2));
   const reach = width / 2 + CLEAR_OF_PIN;
   return {

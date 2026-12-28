@@ -170,9 +170,7 @@ export function CategorySpending({
             bars={drawn}
             series={[{...SPENT, colour: categoryColour(category)}]}
             usual={
-              by === 'month' && average !== null
-                ? {label: AVERAGE, short: 'Average', cents: average}
-                : undefined
+              by === 'month' && average !== null ? {label: AVERAGE, cents: average} : undefined
             }
             currency={currency}
             linkLabel={by === 'month' ? 'Open in Trends' : 'Open year'}

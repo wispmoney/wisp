@@ -8,10 +8,11 @@ import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {barLabels} from './bar-labels';
-import {Bar, UsualName} from './bar-marks';
+import {Bar} from './bar-marks';
 import {barPlaces} from './bar-shapes';
 import {BarsFrame} from './bars-frame';
 import type {ChartLink} from './chart-link';
+import {ChartPin} from './chart-pin';
 import {
   type BarSeries,
   type BarsLook,
@@ -84,7 +85,12 @@ export function PeriodBars({
         onTable={bars && bars.length > 0 ? openTable : undefined}
       >
         {bars ? (
-          <PlotFrame ticks={scale.ticks} y={scale.y} currency={currency}>
+          <PlotFrame
+            ticks={scale.ticks}
+            y={scale.y}
+            currency={currency}
+            above={usual && usual.cents !== null && <UsualName>{usual.label}</UsualName>}
+          >
             <BarsPlot
               {...reading}
               {...scale}
@@ -168,9 +174,9 @@ function BarsPlot({
     height,
     places: labels,
   } = useRowPlaces(row, bars.map(({tick}) => tick).join('|'), barLabels);
+  const tickAt = (at: number) => bars[labels[at]?.index]?.tick;
   const isNamed = (at: number) =>
-    at >= 0 &&
-    !(namesOnce && at > 0 && bars[labels[at].index]?.tick === bars[labels[at - 1].index]?.tick);
+    at >= 0 && !(namesOnce && [tickAt(at - 1), bars[shown]?.tick].includes(tickAt(at)));
   const down = (cents: number) => (y(cents) / PLOT_HEIGHT) * height;
   const [top, bottom] = [down(ticks[ticks.length - 1]), down(ticks[0])];
   const places = barPlaces(width, bars.length, series.length);
@@ -178,8 +184,6 @@ function BarsPlot({
   const hatch = `url(#${ids}-hatch)`;
   const line = usual && usual.cents !== null ? down(usual.cents) : null;
   const {ref: pin, at: pinAt, covers} = usePin(slot * (shown + 0.5), width);
-  const isInTheWay = (bar: PeriodBar) =>
-    !isKnown(bar) || (line !== null && bar.values.some((cents) => down(cents) < line));
   const drawn = (
     <div aria-hidden className='absolute inset-0'>
       <svg className='absolute inset-0 size-full overflow-visible'>
@@ -210,7 +214,6 @@ function BarsPlot({
                 place={places[index][i]}
                 base={down(0)}
                 end={down(cents)}
-                hatch={hatch}
               />
             ))
           ) : (
@@ -241,13 +244,6 @@ function BarsPlot({
           );
         })}
       </svg>
-      {usual && line !== null && (
-        <UsualName
-          name={usual.short ?? usual.label}
-          isFree={bars.map((bar) => !isInTheWay(bar))}
-          {...{line, slot, width}}
-        />
-      )}
       <div
         ref={row}
         data-chart-labels=''
@@ -268,15 +264,14 @@ function BarsPlot({
         })}
       </div>
       {bars.length > 0 && (
-        <span
+        <ChartPin
           key={bars[shown]?.key}
           ref={pin}
-          data-chart-pin=''
-          className='absolute top-[calc(100%+var(--spacing-tick-gap)+0.5lh)] flex min-h-6.5 -translate-x-1/2 -translate-y-1/2 items-center rounded-pin border border-rule bg-paper px-2.25 text-pin whitespace-nowrap text-ink shadow-pin'
+          className='top-[calc(100%+var(--spacing-tick-gap)+0.5lh)] -translate-y-1/2'
           style={{left: pinAt}}
         >
           {bars[shown]?.tick}
-        </span>
+        </ChartPin>
       )}
     </div>
   );
@@ -296,6 +291,16 @@ function BarsPlot({
     </ReadingArea>
   );
 }
+
+const UsualName = ({children}: {children: string}) => (
+  <span
+    data-usual-name=''
+    className='flex items-center justify-end gap-1.5 pb-0.5 text-tick text-ink-quiet'
+  >
+    <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />
+    {children}
+  </span>
+);
 
 const STEPS_COLOUR = 'var(--color-ink)';
 const stepsPath = (tops: readonly number[], slot: number) =>

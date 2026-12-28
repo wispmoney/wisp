@@ -245,12 +245,12 @@ const BARS: {
   {
     state: 'Every state',
     bars: EVERY_STATE,
-    usual: {label: 'Average month', short: 'Average', cents: 103_500},
+    usual: {label: 'Average month', cents: 103_500},
   },
   {
     state: 'Loading',
     bars: undefined,
-    usual: {label: 'Average month', short: 'Average', cents: null},
+    usual: {label: 'Average month', cents: null},
   },
   {
     state: 'Long names of months',
@@ -266,12 +266,12 @@ const BARS: {
     bars: named(['2024', '2025', '2026'], 'year', 1, 'partly-covered'),
     by: 'year',
   },
-  {state: 'No periods', bars: [], usual: {label: 'Average month', short: 'Average', cents: null}},
+  {state: 'No periods', bars: [], usual: {label: 'Average month', cents: null}},
   {state: 'One payment', bars: monthBars([[1_299]])},
   {
     state: 'Usual above every bar',
     bars: monthBars(amounts(6, 60_000, 12_000)),
-    usual: {label: 'Average month', short: 'Average', cents: 148_000},
+    usual: {label: 'Average month', cents: 148_000},
   },
   {
     state: 'Refunds larger than the spending',
@@ -290,13 +290,13 @@ const BARS: {
       wave(24, 210_000, 60_000).map((cents, i) => [cents, 260_000 + (i % 4) * 9_000]),
     ),
     series: [OUT, IN],
-    usual: {label: 'Average month', short: 'Average', cents: 214_000},
+    usual: {label: 'Average month', cents: 214_000},
   },
   {
     state: 'Sixty months in a category, the last one nearly zero',
     bars: monthBars([...amounts(59, 31_000, 24_000), [400]]),
     series: [{...OUT, colour: 'var(--color-category-groceries)'}],
-    usual: {label: 'Average month', short: 'Average', cents: 31_000},
+    usual: {label: 'Average month', cents: 31_000},
   },
   {
     state: 'Payments, two in one month',
@@ -334,6 +334,12 @@ const BARS: {
       link,
     })),
     by: 'year',
+  },
+  {
+    state: 'A nearly empty month with missing days',
+    bars: monthBars([[400], [98_000], [84_000]]).map((bar, index): PeriodBar =>
+      index === 0 && bar.state !== 'no-data' ? {...bar, state: 'partly-covered'} : bar,
+    ),
   },
   {state: 'Twenty-six weeks', bars: weekBars(wave(26, 41_000, 22_000)), by: 'week'},
   {
@@ -575,7 +581,7 @@ export function ReportParts() {
               <LoadingBars
                 count={6}
                 series={[{label: 'Spent', tone: 'out'}]}
-                usual={{label: 'Average month', short: 'Average', cents: 41_310}}
+                usual={{label: 'Average month', cents: 41_310}}
                 currency='EUR'
                 by='month'
                 linkLabel='Show transactions'
