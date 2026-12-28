@@ -300,6 +300,13 @@ async function expectPhoneHeading(page: Page, width: number) {
   expect.soft(spending.width).toBeGreaterThan(width / 5);
 }
 
+async function expectOneTitleLine(page: Page) {
+  const title = await boxOf(page.getByRole('heading', {level: 1, name: 'Trends'}));
+  const previous = await boxOf(page.getByRole('button', {name: /^Previous /}));
+  expect.soft(previous.x).toBeGreaterThanOrEqual(title.x + title.width);
+  expect.soft(previous.y).toBeCloseTo(title.y, 0);
+}
+
 async function expectPeriodControlsFit(page: Page, width: number) {
   const controls = page
     .getByRole('main')
@@ -621,6 +628,36 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
       expectAllMerchantsFit(page, layout));
   });
 }
+
+test("on a phone, Trends' title and controls share one line of the same height for every period, and at large text the controls go below it together", async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 800});
+  await bankData(cashFlowBankData({firstMonth: '2026-11'}));
+  await page.clock.setFixedTime(HOME_NOW);
+  const heights: number[][] = [];
+  for (const [address, name] of [
+    ['', 'Nov 2026'],
+    ['?period=2025-12-25&interval=custom&to=2026-01-24', '25 Dec –\n24 Jan 2026'],
+    ['?period=2024-09-28&interval=custom&to=2025-09-28', "28 Sep '24 –\n28 Sep '25"],
+  ]) {
+    await page.goto(`/trends${address}`);
+    const period = page.getByRole('button', {name: /^Period, /});
+    await expect.soft(period).toContainText(name);
+    await expectOneTitleLine(page);
+    await expectPeriodControlsFit(page, 320);
+    const row = page.getByTestId('page-title-row').filter({visible: true});
+    const height = [(await boxOf(row)).height];
+    await atLargeText(page, async () => {
+      await expectPeriodControlsFit(page, 320);
+      height.push((await boxOf(row)).height);
+    });
+    heights.push(height);
+  }
+  expect(heights).toEqual([heights[0], heights[0], heights[0]]);
+  expect(heights[0][1]).toBeGreaterThan(heights[0][0] * 1.5);
+});
 
 for (const width of [1440, 320]) {
   test(`Trends fits one category and no comparison at ${width}px`, async ({page, bankData}) => {

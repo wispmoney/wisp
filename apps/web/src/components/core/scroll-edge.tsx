@@ -54,9 +54,11 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
   useEffect(() => {
     const scroller = wide ? null : find();
     if (!scroller) return;
+    const isDrawn = () => Boolean(under.current?.offsetParent);
     let frame = 0;
     const place = () => {
       frame = 0;
+      if (!isDrawn()) return;
       const edges = edgesOf(scroller);
       draw(under.current, edges.under);
       draw(over.current, edges.over);
@@ -65,6 +67,7 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
       frame ||= requestAnimationFrame(place);
     };
     const keepFocusClear = ({key, target}: KeyboardEvent) => {
+      if (!isDrawn()) return;
       if (key !== 'Tab' || !(target instanceof Element) || target.closest('.pinned-paper')) return;
       const {under, over} = edgesOf(scroller);
       const clear = Math.max(under.at, over.at) + DEPTH + FOCUS_RING;
