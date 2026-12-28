@@ -40,7 +40,7 @@ const NAME_ABOVE = {
   pressedRow: 'pointer-coarse:gap-y-0 pointer-coarse:pb-0 pointer-coarse:[&>td]:my-(--day-space)',
   pressedName: 'pointer-coarse:-mb-(--day-space)',
 } as const;
-const HEAD = 'text-right font-normal';
+const HEAD_TEXT = 'text-meta font-normal wide:text-detail';
 const HEAD_LETTER = 0.48;
 const LINK = 'hit-area hit-side-tight rounded-focus text-action focus-inside hover:underline';
 
@@ -124,17 +124,27 @@ export function ReportTable({
   };
   const name = {className: cn(NAME, above?.name), style: {width: room}};
   return (
-    <div ref={table} className='@container relative font-text text-detail'>
+    <div ref={table} className='@container relative font-text text-row wide:text-detail'>
       {!isDays && <FullSize names={words} columns={columns} style={needs} />}
       <table role='table' className='flex w-full flex-col text-ink' data-testid={testId}>
         <caption className='sr-only'>{caption}</caption>
         <thead role='rowgroup' className='text-ink-quiet'>
           <tr {...row} className={cn(ROW, isDays && DAY_ROOM)}>
-            <th role='columnheader' scope='col' {...name}>
+            <th
+              role='columnheader'
+              scope='col'
+              className={cn(name.className, HEAD_TEXT)}
+              style={name.style}
+            >
               {names.label}
             </th>
             {columns.map((column) => (
-              <th key={column} role='columnheader' scope='col' className={HEAD}>
+              <th
+                key={column}
+                role='columnheader'
+                scope='col'
+                className={cn('text-right', HEAD_TEXT)}
+              >
                 {column}
               </th>
             ))}
@@ -192,7 +202,7 @@ export function ReportTable({
 function Cell({cell, longest}: {cell: ReportCell; longest: FigureText}) {
   if (!cell) return null;
   const figure = (
-    <Figure size='detail' longest={longest}>
+    <Figure size='table-cell' longest={longest}>
       {cell.text}
     </Figure>
   );

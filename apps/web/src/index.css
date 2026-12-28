@@ -710,6 +710,7 @@
   --spacing-control: 44px;
   --spacing-segment: 32px;
   --spacing-segment-side: 13px;
+  --spacing-tab-sign: min(1rem, var(--spacing-edge));
   --spacing-link: 44px;
   --spacing-link-line: max(var(--spacing) * 2, (var(--spacing-link) - 1lh) / 2);
   --spacing-input: 48px;

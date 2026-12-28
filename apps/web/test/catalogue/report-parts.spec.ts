@@ -262,20 +262,21 @@ test.describe('reading a chart', () => {
       await expect(reading).toContainText(before);
     });
 
-  for (const [text, atText] of [
-    ['usual text', atUsualText],
-    ['150% text', atLargeText],
+  for (const [text, atText, amounts] of [
+    ['usual text', atUsualText, '$1:$2'],
+    ['150% text', atLargeText, 'amount'],
   ] as const)
-    for (const [state, widths] of [
-      ['Every state', [300, 480]],
-      ['Twelve months, money out and in', [480]],
-      ['Twenty-six weeks', [480]],
-      ['A long first year with missing days', [300, 480]],
+    for (const [state, widths, viewport] of [
+      ['Every state', [300, 480], 1000],
+      ['Twelve months, money out and in', [480], 1000],
+      ['Twenty-six weeks', [480], 1000],
+      ['A long first year with missing days', [300, 480], 1000],
+      ['A long first year with missing days', [240, 300], 390],
     ] as const)
-      test(`pointing along the bars moves neither the line above them nor the link under them, at ${text}: ${state}`, async ({
+      test(`at ${viewport}px pointing along the bars moves neither the line above them nor the link under them, at ${text}: ${state}`, async ({
         page,
       }) => {
-        await page.setViewportSize({width: 1000, height: 722});
+        await page.setViewportSize({width: viewport, height: 722});
         await openCatalogue(page, {sections: ['period-bars']});
         const part = bars(page, state);
         await atText(page, async () => {
@@ -288,9 +289,10 @@ test.describe('reading a chart', () => {
             for (let bar = 0; bar < count; bar++) {
               await page.mouse.move(at((bar + 0.5) / count).x, at(0).y);
               for (const place of await readingPlaces(part))
-                places.add(place.replace(/^amount .*/, 'amount'));
+                places.add(place.replace(/^(amount \d+): \d+(, \d+)$/, amounts));
             }
-            expect([...places].sort(), `${width} px`).toHaveLength(4);
+            const parts = new Set([...places].map((place) => /^\D+(\d+:)?/.exec(place)![0]));
+            expect([...places].sort(), `${width} px`).toHaveLength(parts.size);
           }
         });
       });
@@ -765,6 +767,7 @@ for (const width of [320, 390, 1280])
                   const box = row.getBoundingClientRect();
                   const line = parseFloat(getComputedStyle(row).lineHeight);
                   return {
+                    size: parseFloat(getComputedStyle(row).fontSize),
                     height: Math.round(box.height),
                     isApart: cells.every(
                       (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
@@ -776,9 +779,12 @@ for (const width of [320, 390, 1280])
                 }),
               );
             expect(rows.length).toBeGreaterThan(2);
+            const usual = width === 1280 ? 11.696 : 15.36;
+            expect(rows[0].size).toBeCloseTo(at === atUsualText ? usual : 1.5 * usual, 1);
             const isBeside = width === 1280 && at === atUsualText ? true : rows[0].isBeside;
             const whole = {
               isBeside,
+              size: rows[0].size,
               height: rows[0].height,
               isApart: true,
               isOnOneLine: true,

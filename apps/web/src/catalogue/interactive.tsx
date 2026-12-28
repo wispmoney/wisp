@@ -1252,6 +1252,7 @@ function TabsDemo() {
         <div data-sample='tabs-alert' className='max-w-64'>
           <Tabs
             label='Kind with something late'
+            canAlert
             value='bills'
             onValueChange={() => undefined}
             items={[
@@ -1317,7 +1318,7 @@ function TabsDemo() {
           />
         </div>
       </Specimen>
-      <Specimen state='Four, in pairs where they do not fit'>
+      <Specimen state='Four, on two lines where they do not fit'>
         <div data-sample='tabs-pairs' className='max-w-60'>
           <Tabs
             label='Views'

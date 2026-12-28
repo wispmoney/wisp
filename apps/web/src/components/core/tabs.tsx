@@ -11,6 +11,7 @@ type TabsProps = {
   items: ({value: string; label: string; alert?: string; spokenLabel?: string} & {
     [data: `data-${string}`]: string;
   })[];
+  canAlert?: boolean;
   children?: ReactNode;
 };
 
@@ -20,6 +21,7 @@ function TabRow({
   label,
   value,
   onValueChange,
+  canAlert = false,
   scrolls,
   items,
   children,
@@ -34,7 +36,9 @@ function TabRow({
         aria-label={label}
         className={cn(
           'relative isolate -mx-segment-side flex w-fit gap-y-0.5 font-text pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)] pointer-coarse:gap-y-segment-gap',
-          items.some((item) => 'alert' in item) ? 'gap-x-1' : 'gap-x-0.5',
+          canAlert
+            ? 'gap-x-[calc(var(--spacing-tab-sign)+1px-var(--spacing-segment-side))]'
+            : 'gap-x-0.5',
           !scrolls && 'flex-wrap',
         )}
       >
@@ -50,7 +54,7 @@ function TabRow({
               {alert && (
                 <CircleAlert
                   aria-hidden
-                  className='absolute inset-y-0 right-full my-auto size-4 icon-stroke text-attention'
+                  className='absolute inset-y-0 right-full my-auto size-tab-sign icon-stroke text-attention'
                 />
               )}
               {name}

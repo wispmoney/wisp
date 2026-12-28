@@ -61,7 +61,6 @@ export function BarsFrame({
   const line = {series, currency};
   const values = bars.filter(isKnown).flatMap((bar) => bar.values);
   const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
-  const hasLegend = series.length + steps.length > 1;
   const roomFor = (known: readonly number[]) => {
     const room = currency === null ? LARGEST_ROOM.counts : LARGEST_ROOM.cents;
     return Math.sign(room) * Math.max(Math.abs(room), ...known.map(Math.abs));
@@ -73,6 +72,13 @@ export function BarsFrame({
     state: 'partly-covered',
     values: series.map(() => roomFor(values)),
   };
+  const hasLink =
+    linkLabel !== undefined && (isLoading || bars.some((bar) => isKnown(bar) && bar.link));
+  const legend = series.length + steps.length > 1 && (
+    <HoldRoom room={[<Legend key='full' series={series} steps={steps} />]}>
+      {isGrey ? <LineBone className='h-3 w-24' /> : <Legend series={series} steps={steps} />}
+    </HoldRoom>
+  );
   const openTable = (
     <Button variant='text' disabled={!onTable} onClick={onTable}>
       <WidestLabel labels={by === 'payment' ? [] : SWITCHED} className='justify-items-end'>
@@ -104,17 +110,9 @@ export function BarsFrame({
         )}
       </HoldRoom>
       {children}
-      {hasLegend && (
-        <div className='flex min-h-link items-center'>
-          <HoldRoom room={[<Legend key='full' series={series} steps={steps} />]}>
-            {isGrey ? <LineBone className='h-3 w-24' /> : <Legend series={series} steps={steps} />}
-          </HoldRoom>
-        </div>
-      )}
+      {hasLink && legend && <div className='flex min-h-link items-center'>{legend}</div>}
       <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 wide:pointer-coarse:pb-1.25'>
-        {linkLabel && (isLoading || bars.some((bar) => isKnown(bar) && bar.link)) && (
-          <BarLink bar={bars[at]} label={linkLabel} linkRef={linkRef} />
-        )}
+        {hasLink ? <BarLink bar={bars[at]} label={linkLabel} linkRef={linkRef} /> : legend}
         <span className='ml-auto'>{isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}</span>
       </div>
     </div>
@@ -134,7 +132,7 @@ export function LoadingBars({count, ...look}: LoadingBarsProps) {
 function BarReading({bar, ...shown}: FiguresOfBar & {bar: PeriodBar | undefined}) {
   const figures = figuresOf(bar, shown);
   return (
-    <p className='flex min-h-control flex-wrap content-center items-center gap-x-3 pb-1.5 text-control text-ink-quiet tabular-nums'>
+    <p className='flex min-h-control flex-wrap content-start items-center gap-x-3 pt-2 pb-1.5 text-control text-ink-quiet tabular-nums wide:pt-1.25'>
       {bar && <span>{nameBesideFigures(bar)}</span>}{' '}
       {figures.map(({label, words}) => (
         <Fragment key={label}>

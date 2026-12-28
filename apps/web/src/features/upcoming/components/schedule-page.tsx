@@ -184,6 +184,7 @@ export function SchedulePage({
                 <div className='wide:max-w-[47%] wide:shrink-0'>
                   <PageSwitch
                     label='Kind'
+                    canAlert
                     value={direction}
                     onValueChange={(next) => {
                       if (next !== direction)
