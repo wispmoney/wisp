@@ -13,6 +13,7 @@ import {ScrollArea} from './scroll-area';
 import {ScrollEdge} from './scroll-edge';
 import {StepMovement} from './step-movement';
 import {useMeasured, widthOf} from './use-measured';
+import {useWide} from './use-wide';
 
 export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode}) {
   return (
@@ -47,6 +48,7 @@ export function StepFrame({
   children,
 }: StepFrameProps) {
   const main = useRef<HTMLElement>(null);
+  const wide = useWide();
   return (
     <div className='relative'>
       <ScrollArea
@@ -68,22 +70,25 @@ export function StepFrame({
                 >
                   {leave.label}
                 </Button>
-                {onClose && (
-                  <IconButton
-                    variant='soft'
-                    label='Close'
-                    icon={<X />}
-                    locked={locked}
-                    onClick={onClose}
-                  />
-                )}
+                <span className='flex items-center gap-4'>
+                  {wide && quiet}
+                  {onClose && (
+                    <IconButton
+                      variant='soft'
+                      label='Close'
+                      icon={<X />}
+                      locked={locked}
+                      onClick={onClose}
+                    />
+                  )}
+                </span>
               </>
             }
           >
             <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
               {children}
             </StepMovement>
-            {quiet && (
+            {!wide && quiet && (
               <footer ref={marksPageFoot} className='step-quiet'>
                 {quiet}
               </footer>

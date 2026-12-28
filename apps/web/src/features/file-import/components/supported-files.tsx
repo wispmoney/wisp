@@ -34,6 +34,7 @@ export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
       >
         <p>{STANDARD_FORMATS.join(', ')}, and CSV or Excel files from most banks.</p>
         <p>Several files or a zip at once work too. {NO_PDF}.</p>
+        <p>If you open the file in Excel, don&apos;t save it. Excel can change the dates.</p>
         {failure && <FailedLoad size='line' title="Couldn't load your layouts" failure={failure} />}
         {layouts.length > 0 && <YourLayouts layouts={layouts} emptied={words} />}
       </div>

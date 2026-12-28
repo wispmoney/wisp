@@ -17,5 +17,3 @@ export function exportWays(
   });
   return {first, other};
 }
-
-export const mayBeCsv = (file: string | undefined) => file === undefined || /\bCSV\b/.test(file);

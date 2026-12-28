@@ -106,8 +106,18 @@ test.describe('Connect a bank from Add data', () => {
 
     await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
     const addData = await chooseBank(page);
+    const markSizes = async () => {
+      const bank = addData.root.getByTestId('account-bank-logo').first();
+      const wisp = bank.locator('xpath=following-sibling::span[2]');
+      await expect(wisp.locator('img')).toHaveCount(2);
+      const boxes = await Promise.all([bank, wisp].map(boxOf));
+      return boxes.map(({width, height}) => [width, height]);
+    };
+    const [bankMark, wispMark] = await markSizes();
+    expect(wispMark).toEqual(bankMark);
     await addData.root.getByRole('button', {name: 'Continue to Example Bank'}).click();
     await expect(addData.heading('Example Bank connected')).toBeFocused();
+    expect(await markSizes()).toEqual([bankMark, wispMark]);
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
     await expect(
       addData.root.getByRole('list', {name: 'Accounts'}).getByRole('listitem'),
