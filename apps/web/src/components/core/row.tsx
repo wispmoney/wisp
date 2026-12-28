@@ -84,7 +84,7 @@ export function RowLine({
   value,
   over,
 }: {
-  look?: 'list' | 'wrapped' | 'ruled';
+  look?: 'list' | 'wrapped' | 'ruled' | 'way';
   leading?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
@@ -92,7 +92,7 @@ export function RowLine({
   over?: ReactNode;
 }) {
   if (look !== 'list') {
-    const icon = look === 'ruled' && <ChevronRight className='invisible' />;
+    const icon = look !== 'wrapped' && <ChevronRight className='invisible' />;
     const line = drawFree({look, leading, title, detail, value, icon});
     if (!over) return <div {...line} />;
     return (
@@ -134,7 +134,7 @@ const FREE = 'flex w-full items-center text-left font-text text-ink';
 const FREE_LOOKS = {
   wrapped: cn('min-h-row text-row tabular-nums', ROW_ROOM),
   ruled: 'border-t border-rule py-3.5 text-nav-title',
-  way: cn('way-rule text-nav-title', WAY_ROOM),
+  way: cn('relative way-rule text-nav-title', WAY_ROOM),
   place: cn(
     'min-h-13.5 py-2 text-nav-title wide:min-h-touch wide:py-1.5 wide:pointer-fine:min-h-10.5 aria-[current=page]:text-action',
     '[&>svg]:size-4.5 [&>svg]:shrink-0 [&>svg]:icon-stroke [&>svg]:text-ink-soft aria-[current=page]:[&>svg]:text-action',

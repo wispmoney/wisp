@@ -36,6 +36,8 @@ const wayMark = (icon: React.ReactNode) => (
   <Mark size='way' tone='var(--color-action)' icon={icon} />
 );
 
+const ADD_STATEMENT = {title: 'Add a statement', detail: 'Use a file from your bank'};
+
 export function StartPage({
   importStep,
   importState,
@@ -102,15 +104,9 @@ export function StartPage({
           onClick={onConnect}
         />
         {importState === 'on' && (
-          <Row
-            look='way'
-            leading={wayMark(<FileUp />)}
-            title='Add a statement'
-            detail='Use a file from your bank'
-            onClick={onImport}
-          />
+          <Row look='way' leading={wayMark(<FileUp />)} {...ADD_STATEMENT} onClick={onImport} />
         )}
-        {importState === 'waiting' && <WayBone />}
+        {importState === 'waiting' && <WayBone {...ADD_STATEMENT} />}
         {importState === 'unknown' && importFailure && (
           <FailedLoad size='line' title="Couldn't load your imports" failure={importFailure} />
         )}
