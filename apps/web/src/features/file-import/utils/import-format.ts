@@ -10,6 +10,7 @@ import {
 
 import {formatCount} from '@/utils/count';
 import {formatCurrency} from '@/utils/format-currency';
+import {unlessHidden} from '@/utils/hidden-amounts';
 
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${formatCount(count)} ${count === 1 ? one : many}`;
@@ -71,7 +72,7 @@ export const STATEMENT_GAPS_COPY = {
 };
 
 export function missingAmount(amount: string, currency: string) {
-  return `${formatCurrency(Number(amount), currency)} not in Wisp`;
+  return unlessHidden(`${formatCurrency(Number(amount), currency)} not in Wisp`, 'Not in Wisp');
 }
 
 export const IMPORTED_ROWS_TITLE = 'Imported transactions';

@@ -20,6 +20,7 @@ import {type GrownRows, keptGrownList} from '@/hooks/use-grown-list';
 import {useLeavePage} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
 import {cn} from '@/utils/cn';
+import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney, toCents} from '@/utils/money';
 
 import type {TrendsSearch} from '../types/trends-search';
@@ -48,13 +49,12 @@ function drawChange(
   if (isNew) return {secondValue: 'New'};
   const more = cents > 0;
   const difference = `${money(Math.abs(cents), currency)} ${more ? 'more' : 'less'}`;
+  const compared = {text: `${difference} than ${comparedWith}`};
+  const without = {text: `${more ? 'More' : 'Less'} than ${comparedWith}`};
   return {
     wholeSecondValue: (
       <span className={cn('block', more ? 'text-negative' : 'text-positive')}>
-        <FittingText
-          keepsLast
-          texts={[{text: `${difference} than ${comparedWith}`}, {text: difference}]}
-        />
+        <FittingText keepsLast texts={unlessHidden([compared, {text: difference}], [without])} />
       </span>
     ),
   };
@@ -167,12 +167,13 @@ export function TagRows({
     return <BreakdownText>No tagged spending in this period.</BreakdownText>;
   const total = sharedTotal((spending?.categories ?? []).map((row) => toCents(row.spending)));
   const share = shareText(toCents(tagged) / total);
+  const line = unlessHidden(
+    `${money(toCents(tagged), baseCurrency)} tagged${share ? ` · ${share} of your spending` : ''}`,
+    share && `${share} of your spending is tagged`,
+  );
   return (
     <>
-      <BreakdownText>
-        {money(toCents(tagged), baseCurrency)} tagged
-        {share && ` · ${share} of your spending`}
-      </BreakdownText>
+      {line && <BreakdownText>{line}</BreakdownText>}
       <ReportRows
         items={tags}
         grown={grown}

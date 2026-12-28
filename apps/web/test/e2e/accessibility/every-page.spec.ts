@@ -21,6 +21,7 @@ import {
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {mockApi} from '../../utils/api-mocks';
+import {expectNoAmounts, hideAmountsElsewhere} from '../../utils/hidden-amounts';
 import {expectLoaded} from '../../utils/layout';
 import {expectPointers} from '../../utils/mouse-pointer';
 import {signInAsOperator} from '../../utils/operator';
@@ -240,7 +241,7 @@ for (const {route, width = 1280, visit} of PAGES) {
   test.describe(`${route}`, () => {
     test.use({timezoneId: 'Europe/Amsterdam', viewport: {width, height: 900}});
 
-    test('has no serious or critical accessibility findings, and a hand on every working control', async ({
+    test('has no serious or critical accessibility findings, a hand on every working control, and no amount once another tab hides amounts', async ({
       page,
     }) => {
       const {url, ready} = await visit(page);
@@ -256,6 +257,8 @@ for (const {route, width = 1280, visit} of PAGES) {
       await expectLoaded(page);
       await expectAccessible(page);
       await expectPointers(page);
+      await hideAmountsElsewhere(page);
+      await expectNoAmounts(page);
     });
   });
 }

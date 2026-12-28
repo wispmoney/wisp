@@ -10,6 +10,14 @@ const listeners = new Set<() => void>();
 
 export const areAmountsHidden = () => hidden;
 
+export const unlessHidden = <Words>(withAmount: Words, without: Words) =>
+  hidden ? without : withAmount;
+
+export const HIDDEN_DIGITS = '••••';
+export const HIDDEN_AMOUNT = 'amount hidden';
+
+export const spokenAmount = (amount: string) => unlessHidden(amount, HIDDEN_AMOUNT);
+
 export function hideAmounts(next: boolean) {
   hidden = next;
   writeStorage('local', KEY, next ? 'on' : null);

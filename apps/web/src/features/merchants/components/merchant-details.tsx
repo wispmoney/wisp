@@ -26,6 +26,7 @@ import type {PageLink} from '@/hooks/use-opener';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
+import {withSign} from '@/utils/format-currency';
 import {formatMoney} from '@/utils/money';
 
 import {merchantQueryOptions} from '../api/use-get-merchant';
@@ -153,8 +154,8 @@ function MerchantTotal({
   const longest = longestOf(
     [
       total.text,
-      `-${formatMoney(paid, baseCurrency)}`,
-      `+${formatMoney(received, baseCurrency)}`,
+      withSign('-', formatMoney(paid, baseCurrency)),
+      withSign('+', formatMoney(received, baseCurrency)),
     ].map((words) => ({text: words})),
   );
   return (

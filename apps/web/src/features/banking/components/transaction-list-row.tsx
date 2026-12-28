@@ -4,6 +4,7 @@ import type {BankTransaction} from '@wisp/contracts';
 import {Figure} from '@/components/core/figure';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {cn} from '@/utils/cn';
+import {withSign} from '@/utils/format-currency';
 import {formatMoney} from '@/utils/money';
 
 import {BANK_TRANSACTION_UNCATEGORIZED_LABEL} from '../types/bank-transaction';
@@ -44,7 +45,10 @@ export function TransactionListRow({
   const converted =
     inMainCurrency !== undefined &&
     formatMoney(Math.abs(Number(transaction.amountInBaseCurrency)), inMainCurrency);
-  const lengthOnly = `+${formatMoney(Math.abs(Number(transaction.amount)), transaction.currency)}`;
+  const lengthOnly = withSign(
+    '+',
+    formatMoney(Math.abs(Number(transaction.amount)), transaction.currency),
+  );
   return (
     <Link
       {...link}

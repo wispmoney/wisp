@@ -13,6 +13,7 @@ import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
+import {HIDDEN_AMOUNT, areAmountsHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
@@ -251,6 +252,7 @@ function valueText(day: ReadingDay | undefined, currency: string, words: LineWor
     return `${longDayLabel(day.date)}, no data after ${longDayLabel(day.carriedFrom)}`;
   if (day.through === null)
     return `${longDayLabel(day.date)}, ${(words.table.noData ?? 'No data').toLowerCase()}`;
+  if (areAmountsHidden()) return `${longDayLabel(day.date)}, ${HIDDEN_AMOUNT}`;
   const compared =
     day.compared === null ? '' : `, ${words.compared} ${centsMoney(day.compared, currency)}`;
   return `${longDayLabel(day.date)}, ${words.spoken(centsMoney(day.through, currency))}${compared}`;

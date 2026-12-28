@@ -1,4 +1,4 @@
-import {areAmountsHidden} from './hidden-amounts';
+import {HIDDEN_DIGITS, areAmountsHidden, unlessHidden} from './hidden-amounts';
 
 const currencyFormatters = new Map<string, Intl.NumberFormat>();
 
@@ -15,7 +15,6 @@ function getCurrencyFormatter(currency: string) {
   return formatter;
 }
 
-const MASK = '••••';
 const DIGITS: ReadonlySet<string> = new Set(['group', 'decimal', 'fraction', 'compact']);
 
 const joined = (parts: Intl.NumberFormatPart[]) => parts.map(({value}) => value).join('');
@@ -25,7 +24,7 @@ export const maskedBy = (formatter: Intl.NumberFormat) =>
     formatter
       .formatToParts(0)
       .filter(({type}) => !DIGITS.has(type))
-      .map((part) => (part.type === 'integer' ? {...part, value: MASK} : part)),
+      .map((part) => (part.type === 'integer' ? {...part, value: HIDDEN_DIGITS} : part)),
   );
 
 export const currencySign = (currency: string) =>
@@ -69,3 +68,5 @@ export const formatCurrency = (amount: number, currency: string) =>
 
 export const signedAmount = (amount: number, currency: string) =>
   areAmountsHidden() ? formatCurrency(amount, currency) : signedAmountInFile(amount, currency);
+
+export const withSign = (sign: string, amount: string) => unlessHidden(sign + amount, amount);
