@@ -164,7 +164,7 @@ export function useSpendingNotes({
     hasNotes,
     isRoomKnown,
     areAnswersIn: !isAwaited,
-    areDatesKnown: covered !== undefined,
+    isBasisKnown: covered !== undefined && set.names.size > 0,
     isFailureSettled: !expectsNotes || !isInTime || hasNotesOfFailure,
     pace: hasFigures && set.pace && isAccepted(set.pace) ? set.pace : undefined,
     shown: set.isDrawn && isCurrencyKnown ? set.pace : undefined,

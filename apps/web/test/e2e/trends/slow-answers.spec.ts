@@ -13,9 +13,11 @@ test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
 const TOTAL = /\/bank-transactions\/spending-pace\?/;
 const COVERAGE = /\/bank-connections\/coverage\?/;
+const NAMES = /\/bank-connections$/;
 const DATES = /\/bank-connections(\/coverage\?.*)?$/;
 const REST = /\/bank-transactions\/(?!spending-pace)/;
 
+const LONG_NAME = 'Example Household Account for Rent, Groceries and Energy';
 const OLD_CARD = {
   statementFiles: true,
   accounts: [
@@ -137,9 +139,20 @@ test('in Balance, the balance shows when the total of spending fails, before the
   page,
   bankData,
 }) => {
-  await page.setViewportSize({width: 390, height: 1000});
-  await bankData(OLD_CARD);
+  await page.setViewportSize({width: 320, height: 1000});
+  await bankData({
+    statementFiles: true,
+    accounts: [
+      {
+        alias: LONG_NAME,
+        transactionsFetchedThrough: '2026-11-01',
+        importedAt: '2026-11-01T09:00:00.000Z',
+        transactions: [paid('2026-10-20', '-10.00', 'Example Cinema', 'ENTERTAINMENT')],
+      },
+    ],
+  });
   await openReport(page, bankData, 'compare=previous');
+  await setTextSize(page, '150%');
   await page.addInitScript(() => localStorage.clear());
   await recordPlaces(page, {outsideRegions: true});
   await rateLimited(page, '**/bank-transactions/spending-pace?**');
@@ -156,35 +169,40 @@ test('in Balance, the balance shows when the total of spending fails, before the
   expect(await movedPlaces(page)).toEqual([]);
 });
 
-for (const {name, address} of [
+for (const {name, address, what, late, width, text} of [
   {name: 'Trends', address: '/trends?compare=previous'},
   {name: "a category's page", address: '/trends/categories/GROCERIES'},
-])
-  test(`in ${name}, the total and its notes show 2 seconds after the total, and dates that come later move nothing`, async ({
+].flatMap((page) => [
+  {...page, what: 'dates', late: COVERAGE, width: 390, text: '100%'},
+  {...page, what: 'account names', late: NAMES, width: 320, text: '150%'},
+]))
+  test(`in ${name}, the total and its notes show 2 seconds after the total, and ${what} that come later move nothing`, async ({
     page,
     bankData,
   }) => {
-    await page.setViewportSize({width: 390, height: 1000});
+    await page.setViewportSize({width, height: 1000});
+    await setTextSize(page, text);
     const [current, savings] = lateSavingsHome();
-    current.accounts[0].alias = 'Example Household Account for Rent, Groceries and Energy';
+    current.accounts[0].alias = LONG_NAME;
+    savings.accounts[0].alias = `${LONG_NAME} 2`;
     for (const bank of [current, savings]) await bankData(bank);
     await recordPlaces(page, {outsideRegions: true});
     await page.clock.install({time: OCTOBER_NOW});
-    const release = await holdRequests(page, COVERAGE);
+    const release = await holdRequests(page, late);
     const figure = page
       .getByRole('region', {name: /^(Spent in|Spending)/})
       .getByText(/^€[\d,.]+$/)
       .first();
     try {
       await page.goto(address);
-      await expect.poll(() => release.held.length).toBe(1);
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
       await page.clock.runFor(5_000);
       await expect(figure).toBeVisible();
       await expect(
-        page.getByRole('paragraph').filter({hasText: /^Savings has no data after/}),
+        page.getByRole('paragraph').filter({hasText: / has no data after /}),
       ).toBeVisible();
       await expectLoaded(page.getByRole('main'));
-      await arriveAfter(page, COVERAGE, release);
+      await arriveAfter(page, late, release);
     } finally {
       release();
     }

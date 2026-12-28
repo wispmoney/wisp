@@ -1,5 +1,4 @@
 import {FailedLoad} from '@/components/core/failed-load';
-import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
@@ -55,8 +54,6 @@ export function BalanceReading(figures: ReadingProps) {
   );
   const isSentenceKnown = useSettledOnce(comparison.is !== 'loading');
   const {accounts: named} = useReportAccounts();
-  const names = useAccountNames();
-  const nameOfAccount = (id: string) => names.get(id) ?? 'An account';
   const missingRate = (on: KnownBalance | undefined) =>
     lacksRateFor(
       withoutRate(on?.accounts ?? []).flatMap(
@@ -68,7 +65,7 @@ export function BalanceReading(figures: ReadingProps) {
     if (comparison.is === 'failed') return 'failed';
     if (comparison.is !== 'not-comparable') return undefined;
     const {missingDays, lacksRate, isUnknown} = comparison;
-    if (missingDays) return {missingDays: missingDaysNotes(missingDays, nameOfAccount)};
+    if (missingDays) return {missingDays: missingDaysNotes(missingDays, figures.notes.names)};
     if (isUnknown) return 'no-balance';
     return lacksRate && {missingRate: missingRate(lacksRate)};
   };
@@ -108,7 +105,7 @@ export function BalanceReading(figures: ReadingProps) {
         through={day.through}
         newAccounts={[]}
         currency={currency}
-        names={nameOfAccount}
+        names={figures.notes.names}
         against={against}
       />
     );

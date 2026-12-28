@@ -123,29 +123,20 @@ export function PeriodReport({
   const isVisitInTime = useIsInTime('visit');
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});
-  const {
-    coverage,
-    pace,
-    shown,
-    hasNotes,
-    reachable,
-    isRoomKnown,
-    areAnswersIn,
-    areDatesKnown,
-    ...notes
-  } = useSpendingNotes({
-    today,
-    scope: choice,
-    periodEnd: period.end,
-    reading,
-    all,
-    isCurrencyKnown: reportingCurrencyKnown(reporting),
-    isAccepted: ({lastCoveredDay, baseCurrency}) =>
-      accepted({hasData: lastCoveredDay !== null, currency: baseCurrency}),
-    hadNotes: remembered.hasNotes > 0,
-    areNamesRead: connections.fetchStatus !== 'fetching',
-    isInTime: isVisitInTime,
-  });
+  const {coverage, pace, shown, hasNotes, isRoomKnown, areAnswersIn, isBasisKnown, ...answered} =
+    useSpendingNotes({
+      today,
+      scope: choice,
+      periodEnd: period.end,
+      reading,
+      all,
+      isCurrencyKnown: reportingCurrencyKnown(reporting),
+      isAccepted: ({lastCoveredDay, baseCurrency}) =>
+        accepted({hasData: lastCoveredDay !== null, currency: baseCurrency}),
+      hadNotes: remembered.hasNotes > 0,
+      areNamesRead: connections.fetchStatus !== 'fetching',
+      isInTime: isVisitInTime,
+    });
   useEffect(() => {
     if (hasNotes !== undefined) rememberTrendsRows({hasNotes: Number(hasNotes)});
   }, [hasNotes]);
@@ -162,14 +153,17 @@ export function PeriodReport({
   usePageContent(pace !== undefined && spending !== undefined);
 
   const failure = pace ? undefined : totalFailure;
-  const {isTogether, keepsRoom} = useWaitsForNotes({
+  const {isTogether, basis} = useWaitsForNotes({
+    round,
     isRoomKnown,
     hasTotal: reading.pace !== undefined,
     hasFigures: pace !== undefined,
     hasFailed: failure !== undefined,
     areAnswersIn,
-    areDatesKnown,
+    isBasisKnown,
+    basis: answered,
   });
+  const notes = {...answered, ...basis};
   const notCovered = spending
     ? noData(spending, period, {words, isAwaited})
     : pace && noPaceData(pace, period, {words, isAwaited});
@@ -179,7 +173,7 @@ export function PeriodReport({
     <SpendingNotes
       part={PART}
       counted={failure ? undefined : shown}
-      reachable={failure || !keepsRoom ? [] : reachable}
+      reachable={failure ? [] : notes.reachable}
       chosen={accounts}
       names={notes.names}
     />
@@ -204,7 +198,7 @@ export function PeriodReport({
     choice,
     round,
     pace: isTogether ? undefined : pace,
-    notes: keepsRoom ? notes : {...notes, startedAccounts: []},
+    notes,
     fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
     isRoomKnown: !isTogether && (isRoomKnown || !isVisitInTime),
     isTogether,
