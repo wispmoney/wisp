@@ -1,6 +1,7 @@
 import type {BankTransaction, RecurringSeries} from '@wisp/contracts';
 import {differenceInCalendarMonths, format} from 'date-fns';
 
+import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {chartMonth} from '@/features/banking/utils/recurring-format';
 import {centsMoney, formatWholeMoney, toCents} from '@/utils/money';
@@ -35,12 +36,12 @@ export function paymentPoints(
   }));
 }
 
-export const drawingOf = ({direction, currency, typicalAmount}: RecurringSeries) => ({
+export const drawingOf = ({direction, currency, typicalAmount, category}: RecurringSeries) => ({
   by: 'payment' as const,
   series: [
     direction === 'INCOME'
       ? ({label: 'Received', tone: 'in'} as const)
-      : ({label: 'Paid', tone: 'out'} as const),
+      : ({label: 'Paid', tone: 'out', colour: categoryColour(category)} as const),
   ] as const,
   usual: {label: 'Usually', cents: toCents(typicalAmount)},
   currency,

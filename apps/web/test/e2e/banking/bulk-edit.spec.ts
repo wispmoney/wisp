@@ -171,7 +171,7 @@ for (const {device, use} of [
       await expect(menu.undo).toHaveCount(0);
     });
 
-    test('while offline the bar keeps its size and says in words that saving needs a connection, as do Undo in the menu and the unavailable actions', async ({
+    test('while offline the bar keeps its size and the focus and says in words that saving needs a connection, as do Undo in the menu and the unavailable actions', async ({
       page,
       context,
       bankData,
@@ -185,20 +185,30 @@ for (const {device, use} of [
       await expect(notice(page).root).toBeVisible();
       await bulk.start();
       await animationsSettled(bulk.bar);
-      const online = await boxOf(bulk.bar);
-      const reason = bulk.bar.getByText('Offline · Connect to save');
+      const parts = async () =>
+        Promise.all([bulk.bar, bulk.category, bulk.tag, bulk.totals].map(boxOf));
+      const online = await parts();
       await expect(bulk.category).toBeDisabled();
-      await expect(reason).toHaveCount(0);
+      await expect(bulk.count).toHaveText('0 selected');
 
       await context.setOffline(true);
       for (const {open} of rows.slice(0, 2)) await open.click();
-      await expect(bulk.count).toHaveText('2 selected');
-      await expect(reason).toBeVisible();
+      await expect(bulk.count).toHaveText('Offline · Connect to save');
       for (const action of [bulk.category, bulk.tag, bulk.totals]) {
         await expect(action).toBeDisabled();
         await expect(action).toHaveAccessibleDescription('Offline · Connect to save');
       }
-      expect(layoutShifts(online, await boxOf(bulk.bar))).toEqual([]);
+      expect(layoutShifts(online, await parts())).toEqual([]);
+      for (const button of [bulk.tag, bulk.all]) {
+        await context.setOffline(false);
+        await expect(button).toBeEnabled();
+        await button.focus();
+        await context.setOffline(true);
+        await expect(button).toBeDisabled();
+        await page.keyboard.press('Enter');
+        await expect(button).toBeFocused();
+      }
+      await expect(bulk.sheet).toHaveCount(0);
       await bulk.cancel.click();
       await menu.open();
       await expect(menu.undo).toBeDisabled();

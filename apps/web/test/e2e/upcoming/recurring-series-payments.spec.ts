@@ -168,7 +168,7 @@ const histories = [
       ),
     ),
     year: '€132',
-    months: ['Aug 25', 'Jan 26', 'Mar 26', 'May 26', 'Jul 26', 'Sep 26'],
+    months: ['Aug 25', 'Jan 26', 'Mar 26', 'May 26', 'Sep 26'],
   },
   {
     kind: 'a yearly bill paid early once',
