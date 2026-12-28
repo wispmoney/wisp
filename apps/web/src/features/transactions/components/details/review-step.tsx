@@ -18,6 +18,7 @@ import {
 } from '@/features/banking/utils/formatters';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {countLabel, countText} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
 import {groupBy} from '@/utils/group-by';
 
@@ -32,7 +33,7 @@ type Impact = UseQueryResult<BankTransactionCategoryImpact, Error>;
 type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
 
 function groupLabel(category: string, count: number, isCut: boolean) {
-  const those = isCut ? `The ${count.toLocaleString()} shown` : `All ${count.toLocaleString()}`;
+  const those = isCut ? `The ${countText(count)} shown` : `All ${countText(count)}`;
   return category === UNCATEGORIZED
     ? `${those} uncategorized`
     : `${those} in ${formatBankTransactionCategory(category)}`;
@@ -86,7 +87,7 @@ export function ReviewStep({
       {rows.length > 0 && (
         <div role='group' aria-labelledby='similar-heading' className='flex flex-col'>
           <h3 id='similar-heading' className='font-text text-group text-ink-quiet'>
-            {rows.length} similar {rows.length === 1 ? 'transaction' : 'transactions'}
+            {countLabel(rows.length, 'similar transaction')}
           </h3>
           <p className='mt-0.5 mb-1.5 text-detail text-ink-quiet'>
             {impact.data?.action === 'RECHECK'
@@ -128,7 +129,8 @@ export function ReviewStep({
           ))}
           {impact.data && isCut && (
             <p className='mt-2 text-detail text-ink-quiet'>
-              Showing the newest {impact.data.transactions.length} of {impact.data.total}.
+              Showing the newest {countText(impact.data.transactions.length)} of{' '}
+              {countText(impact.data.total)}.
             </p>
           )}
         </div>
@@ -150,7 +152,7 @@ export function UpdateButton({
 }) {
   const unreachable = phase === 'unreachable';
   const retry = unreachable || phase === 'failed';
-  const label = `Update ${count} ${count === 1 ? 'transaction' : 'transactions'}`;
+  const label = `Update ${countLabel(count, 'transaction')}`;
   return (
     <CommitButton
       action={unreachable ? 'check' : 'save'}

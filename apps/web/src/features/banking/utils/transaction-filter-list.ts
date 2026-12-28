@@ -1,4 +1,4 @@
-import {countLabel} from '@/utils/counts';
+import {countLabel} from '@/utils/count-label';
 
 export function showTransactionsLabel(total: number | undefined) {
   if (total === undefined) return 'Show transactions';

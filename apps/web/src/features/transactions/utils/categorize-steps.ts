@@ -17,7 +17,7 @@ type Payment = Pick<
 
 export type CategorizeStep<Row extends Payment = BankTransaction> = {
   id: string;
-  payments: Row[];
+  payments: [Row, ...Row[]];
   convertedTo: string | null;
   suggestions: BankTransactionCategory[];
 };
@@ -102,7 +102,7 @@ export function alreadyIn(rows: BankTransaction[], step: CategorizeStep) {
   const own = new Set(step.payments.map(({id}) => id));
   const groups = new Map<BankTransactionCategory, BankTransaction[]>();
   for (const row of rows) {
-    if (own.has(row.id) || row.direction !== step.payments[0]?.direction) continue;
+    if (own.has(row.id) || row.direction !== step.payments[0].direction) continue;
     if (!row.category || categoryOf(row).kind !== 'category') continue;
     groups.set(row.category, [...(groups.get(row.category) ?? []), row]);
   }

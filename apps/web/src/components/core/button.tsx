@@ -220,7 +220,7 @@ export function LinkEnd({icon, children}: {icon: ReactNode; children: ReactNode}
   );
 }
 
-type ButtonVariant = keyof typeof VARIANTS;
+export type ButtonVariant = keyof typeof VARIANTS;
 
 type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon?: ReactNode;

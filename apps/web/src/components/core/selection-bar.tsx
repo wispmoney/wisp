@@ -2,7 +2,7 @@ import {LoaderCircle, X} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, createContext, use, useId} from 'react';
 
 import {cn} from '@/utils/cn';
-import {countText} from '@/utils/counts';
+import {countText} from '@/utils/count-label';
 
 import {marksSelecting} from './page-marks';
 import {WidestLabel} from './widest-label';

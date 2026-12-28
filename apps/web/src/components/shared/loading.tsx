@@ -1,6 +1,6 @@
 import {cn} from '@/utils/cn';
 
-export function TextBone({className}: {className?: string}) {
+function TextBone({className}: {className?: string}) {
   return (
     <span
       aria-hidden='true'
@@ -12,7 +12,7 @@ export function TextBone({className}: {className?: string}) {
   );
 }
 
-export function Bone({className}: {className?: string}) {
+function Bone({className}: {className?: string}) {
   return (
     <span
       aria-hidden='true'

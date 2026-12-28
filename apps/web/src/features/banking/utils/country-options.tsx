@@ -1,6 +1,6 @@
 import type {SearchItem} from '@/components/core/search-list';
+import {countLabel} from '@/utils/count-label';
 import {countryName} from '@/utils/countries';
-import {countLabel} from '@/utils/counts';
 
 import {CountryFlag} from '../components/country-flag';
 

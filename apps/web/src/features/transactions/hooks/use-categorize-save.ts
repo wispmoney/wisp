@@ -21,7 +21,7 @@ import {
   useCorrectionAttempt,
 } from '@/features/banking/api/use-correction-attempt';
 import {getSessionSignal, isReportedElsewhere} from '@/utils/api';
-import {countText} from '@/utils/counts';
+import {countText} from '@/utils/count-label';
 import {saveFailureText, saveFailureTexts, whenToTryAgain} from '@/utils/save-failure';
 
 export type Filing = {category: BankTransactionCategory; transactionIds: string[]};

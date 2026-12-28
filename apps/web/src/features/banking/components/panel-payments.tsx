@@ -9,7 +9,7 @@ import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {loadFailureText} from '@/components/shared/load-failure';
 import type {PageLink} from '@/hooks/use-opener';
-import {countText} from '@/utils/counts';
+import {countText} from '@/utils/count-label';
 
 import {useListedAmounts} from '../api/use-listed-amounts';
 import {FIRST_PANEL_ROWS, type PanelPaymentsRead} from '../api/use-panel-payments';

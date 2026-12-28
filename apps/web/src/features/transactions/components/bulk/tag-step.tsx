@@ -5,7 +5,7 @@ import {WidestLabel} from '@/components/core/widest-label';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {useTaggedCount} from '@/features/banking/api/use-tagged-count';
 import {FindOrAddTag} from '@/features/banking/components/find-or-add-tag';
-import {countText} from '@/utils/counts';
+import {countText} from '@/utils/count-label';
 
 import {type BulkDraft, knowsEveryRow, taggedRows} from './bulk-draft';
 

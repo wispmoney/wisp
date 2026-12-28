@@ -9,7 +9,7 @@ import {WordBone} from '@/components/core/line-bone';
 import {StateBlock} from '@/components/core/state-block';
 import {WidestLabel} from '@/components/core/widest-label';
 import type {Failure} from '@/hooks/use-held-failure';
-import {countLabel} from '@/utils/counts';
+import {countLabel, countText} from '@/utils/count-label';
 
 import type {ReportAccount} from '../utils/report-account';
 import {AccountMark} from './account-mark';
@@ -83,7 +83,11 @@ export function AccountChooser({
             role={accounts && 'status'}
             className='mr-auto text-detail text-ink-quiet tabular-nums'
           >
-            {accounts ? `${ticked.length} of ${listed.length}` : <WordBone className='w-10' />}
+            {accounts ? (
+              `${countText(ticked.length)} of ${countText(listed.length)}`
+            ) : (
+              <WordBone className='w-10' />
+            )}
           </p>
           <Button
             variant='text'

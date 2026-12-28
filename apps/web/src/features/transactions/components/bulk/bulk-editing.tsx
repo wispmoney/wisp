@@ -12,7 +12,7 @@ import {
 import {BarAction, type BarActionProps, SelectionBar} from '@/components/core/selection-bar';
 import {WidestLabel} from '@/components/core/widest-label';
 import {useIsOnline} from '@/hooks/use-connection';
-import {countText} from '@/utils/counts';
+import {countText} from '@/utils/count-label';
 import {offlineReason} from '@/utils/offline-reason';
 
 import type {BulkSave} from '../../hooks/use-bulk-edit';

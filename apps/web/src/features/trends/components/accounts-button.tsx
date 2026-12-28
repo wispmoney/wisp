@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {IconButton} from '@/components/core/icon-button';
 import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
-import {countText} from '@/utils/counts';
+import {countText} from '@/utils/count-label';
 
 export function AccountsButton({
   chosen,

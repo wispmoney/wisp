@@ -4,7 +4,7 @@ import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-acco
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
-import {countText} from '@/utils/counts';
+import {countText} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';

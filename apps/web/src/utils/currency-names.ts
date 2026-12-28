@@ -1,4 +1,4 @@
-import {countText} from '@/utils/counts';
+import {countText} from '@/utils/count-label';
 
 const names = new Intl.DisplayNames(['en'], {type: 'currency', fallback: 'code'});
 

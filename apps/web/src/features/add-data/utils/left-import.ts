@@ -5,7 +5,7 @@ import {
   FOUND_TITLE,
   type ImportStep,
 } from '@/features/file-import/components/use-file-import';
-import {countLabel} from '@/utils/counts';
+import {countLabel} from '@/utils/count-label';
 
 const STATES: Partial<Record<ImportStep['kind'], string>> = {
   reading: 'Reading…',

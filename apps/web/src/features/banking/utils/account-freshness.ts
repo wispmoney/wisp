@@ -1,7 +1,7 @@
 import type {BankConnection, DataCoverage} from '@wisp/contracts';
 import {differenceInCalendarDays, format, isSameYear, parseISO} from 'date-fns';
 
-import {countLabel} from '@/utils/counts';
+import {countLabel} from '@/utils/count-label';
 
 import {
   getAutomaticSyncProblem,

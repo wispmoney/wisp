@@ -9,7 +9,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {ShareBar} from '@/components/core/meter';
 import {SelectField} from '@/components/core/select-field';
-import {countText} from '@/utils/counts';
+import {countText} from '@/utils/count-label';
 import {dayLabel, daysAfter} from '@/utils/day-labels';
 
 import {

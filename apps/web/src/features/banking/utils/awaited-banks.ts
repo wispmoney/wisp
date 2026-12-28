@@ -1,7 +1,7 @@
 import type {DataCoverageAccount, ReportScope} from '@wisp/contracts';
 
 import type {FittingTexts} from '@/components/core/fitting-text';
-import {countLabel} from '@/utils/counts';
+import {countLabel} from '@/utils/count-label';
 
 import type {MonthItem} from './recurring-month';
 
