@@ -10,15 +10,16 @@ export function bulkEditing(page: Page) {
   const save = sheet.locator('footer').getByRole('button');
   return {
     bar,
-    count: bar.getByRole('status').filter({hasText: /selected$/}),
+    count: bar.getByRole('status').filter({hasText: /\S/}),
     cancel: bar.getByRole('button', {name: 'Cancel selection'}),
     all: bar.getByRole('button', {name: /^All [\d,]+$/}),
     clear: bar.getByRole('button', {name: 'Clear', exact: true}),
     category: bar.getByRole('button', {name: 'Category', exact: true}),
     tag: bar.getByRole('button', {name: 'Tag', exact: true}),
     totals: bar.getByRole('button', {name: /^(Leave out|Count again)$/}),
-    state: bar.getByRole('button', {name: /^(Saving…|Checking…|Couldn't confirm|Offline)/}),
-    checkAgain: bar.getByRole('button', {name: "Couldn't confirm · Check again"}),
+    actions: bar.locator('> div').last().getByRole('button'),
+    state: bar.getByRole('button', {name: /^(Saving…|Checking…|Check again)$/}),
+    checkAgain: bar.getByRole('button', {name: 'Check again', exact: true}),
     start: async () => {
       const {open, select} = transactionsMenu(page);
       await open();
