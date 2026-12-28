@@ -1,5 +1,5 @@
 import {ChevronRight} from 'lucide-react';
-import type {MouseEventHandler, ReactNode, RefObject} from 'react';
+import {Fragment, type MouseEventHandler, type ReactNode, type RefObject} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
@@ -135,14 +135,16 @@ function BarReading({bar, ...shown}: FiguresOfBar & {bar: PeriodBar | undefined}
   const figures = figuresOf(bar, shown);
   return (
     <p className='flex min-h-control flex-wrap content-center items-center gap-x-3 pb-1.5 text-control text-ink-quiet tabular-nums'>
-      {bar && <span>{nameBesideFigures(bar)}</span>}
+      {bar && <span>{nameBesideFigures(bar)}</span>}{' '}
       {figures.map(({label, words}) => (
-        <span key={label}>
-          {figures.length > 1 && `${label} `}
-          <b className='font-semibold text-ink'>
-            <MoneyWords size='control'>{words}</MoneyWords>
-          </b>
-        </span>
+        <Fragment key={label}>
+          <span>
+            {figures.length > 1 && `${label} `}
+            <b className='font-semibold text-ink'>
+              <MoneyWords size='control'>{words}</MoneyWords>
+            </b>
+          </span>{' '}
+        </Fragment>
       ))}
       {bar && figures.length === 0 && <span>No data</span>}
       {bar && hasMissingDays(bar) && <span>{MISSING_DAYS}</span>}

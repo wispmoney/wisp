@@ -33,7 +33,7 @@ function TabRow({
       <BaseTabs.List
         aria-label={label}
         className={cn(
-          'relative isolate -mx-tab-side flex w-fit gap-0.5 font-text pointer-coarse:my-[calc(var(--spacing-tab-gap)/2)] pointer-coarse:gap-y-tab-gap',
+          'relative isolate -mx-segment-side flex w-fit gap-0.5 font-text pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)] pointer-coarse:gap-y-segment-gap',
           !scrolls && 'flex-wrap',
         )}
       >
@@ -43,7 +43,7 @@ function TabRow({
             value={tab}
             aria-label={alert ? `${name}, ${alert}` : spokenLabel}
             {...data}
-            className='hit-area min-h-tab press rounded-segment px-tab-side text-segment whitespace-nowrap text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
+            className='hit-area min-h-segment press rounded-segment px-segment-side text-segment whitespace-nowrap text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
           >
             <span className='relative'>
               {alert && (
@@ -76,7 +76,7 @@ export function TabStrip(props: Omit<TabsProps, 'children'>) {
   return (
     <div
       ref={strip}
-      className='scroll-px-edge [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge wide:-mx-tab-side wide:px-tab-side'
+      className='scroll-px-edge [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge wide:-mx-segment-side wide:px-segment-side'
     >
       <TabRow scrolls {...props} />
     </div>
@@ -86,7 +86,7 @@ export function TabStrip(props: Omit<TabsProps, 'children'>) {
 export const TabsBone = () => (
   <div
     aria-hidden
-    className='h-tab w-48 max-w-full rounded-segment bg-surface pointer-coarse:my-[calc(var(--spacing-tab-gap)/2)]'
+    className='h-segment w-48 max-w-full rounded-segment bg-surface pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)]'
   />
 );
 

@@ -708,8 +708,8 @@
   );
   --spacing-bleed-to-label: calc(var(--spacing-bleed) - var(--spacing));
   --spacing-control: 44px;
-  --spacing-tab: 32px;
-  --spacing-tab-side: 13px;
+  --spacing-segment: 32px;
+  --spacing-segment-side: 13px;
   --spacing-link: 44px;
   --spacing-link-line: max(var(--spacing) * 2, (var(--spacing-link) - 1lh) / 2);
   --spacing-input: 48px;
@@ -917,7 +917,7 @@
   --spacing-reading: 67px;
   --spacing-press-gap: max(0px, var(--spacing-touch) - 1lh);
   --spacing-control-gap: calc(var(--spacing-touch) - var(--spacing-control));
-  --spacing-tab-gap: calc(var(--spacing-touch) - var(--spacing-tab));
+  --spacing-segment-gap: calc(var(--spacing-touch) - var(--spacing-segment));
   --spacing-control-line: clamp(1.05em, var(--spacing-control) / 2, 1.25em);
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
   --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
@@ -3065,8 +3065,8 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
       --spacing-edge: clamp(30px, 5vw, 86px);
       --spacing-page-top: 24px;
       --spacing-control: 36px;
-      --spacing-tab: 28px;
-      --spacing-tab-side: 12px;
+      --spacing-segment: 28px;
+      --spacing-segment-side: 12px;
       --spacing-link: 34px;
       --spacing-day-line: var(--spacing-link);
       --spacing-note-line: var(--spacing-link);

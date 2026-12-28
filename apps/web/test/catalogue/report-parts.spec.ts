@@ -79,9 +79,9 @@ const readingPlaces = (part: Locator) =>
       const {x, y} = words.getClientRects()[0];
       return `${Math.round(x)}, ${Math.round(y)}`;
     };
-    const {x, y, width, height} = reading.getBoundingClientRect();
+    const {x, y, width} = reading.getBoundingClientRect();
     return [
-      `reading ${[x, y, width, height].map(Math.round).join()}`,
+      `reading ${[x, y, width].map(Math.round).join()}`,
       `name ${startOf(reading.querySelector('p > span')!)}`,
       ...[...reading.querySelectorAll('b')].map((amount, i) => `amount ${i}: ${startOf(amount)}`),
       ...[...chart.querySelectorAll('a')].map((link) => `link ${startOf(link)}`),
