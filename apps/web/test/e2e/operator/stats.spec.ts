@@ -200,7 +200,7 @@ test('a week the mouse points at or presses is read above the chart, keys walk t
     '21 Sep6318',
     '28 Sep7523',
     '5 Oct7427',
-    '12 OctSo far5128',
+    '12 Oct, so far5128',
   ]);
 });
 

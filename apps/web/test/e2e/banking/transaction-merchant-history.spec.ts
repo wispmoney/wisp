@@ -10,9 +10,10 @@ import {STUDIO} from '../../data/transaction-worst-case.data';
 import {expect, paymentDetails, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, setTextSize} from '../../utils/layout';
 import {paymentPath} from '../../utils/payment-details';
 import {rowTint} from '../../utils/row-state';
+import {startMonthOn} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -143,6 +144,55 @@ test('while a merchant’s totals fail to load, its months wait under the one al
   await expect(history.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
   await expect(paymentsAround.getByRole('listitem').first()).toBeVisible();
 });
+
+test('a merchant’s months in History run from the owner’s start day', async ({page, bankData}) => {
+  await startMonthOn(page, 5);
+  const {months} = await openStudioPayment(page, bankData, {
+    accounts: [{transactionsFetchedThrough: '2026-11-18', transactions: studioPayments()}],
+  });
+  await expect(months.getByRole('row').last().locator('th, td')).toHaveText([
+    /^5 Nov – 4 Dec so far, this payment's month$/,
+    '€12,345,678.90',
+    '1 payment',
+  ]);
+});
+
+for (const {width, startDay, named, last, shown} of [
+  {
+    width: 320,
+    startDay: 25,
+    named: 'by their first day where the whole names do not fit',
+    last: '25 Oct – 24 Nov so far',
+    shown: ['25 Nov 2025', '25 Oct 2026'],
+  },
+  {
+    width: 360,
+    startDay: 1,
+    named: 'in full where a short and a long name fit together',
+    last: 'November 2026 so far',
+    shown: ['Dec 2025', 'Nov 2026 so far'],
+  },
+])
+  test(`on a ${width}px phone with large text and months from day ${startDay}, the months chart in History names its first and last month ${named}`, async ({
+    page,
+    bankData,
+  }) => {
+    await startMonthOn(page, startDay);
+    await setTextSize(page, '150%');
+    const {months} = await openStudioPayment(page, bankData, {
+      accounts: [{transactionsFetchedThrough: '2026-11-18', transactions: studioPayments()}],
+    });
+    await page.setViewportSize({width, height: 800});
+    await expect(months.getByRole('row').last()).toContainText(last);
+    const labels = page
+      .getByRole('img', {name: /per month, /})
+      .locator('.recharts-xAxis-tick-labels text');
+    await expect(labels).toHaveText(shown);
+    const [first, final] = [await boxOf(labels.first()), await boxOf(labels.last())];
+    expect(first.x).toBeGreaterThanOrEqual(0);
+    expect(first.x + first.width).toBeLessThan(final.x);
+    expect(final.x + final.width).toBeLessThanOrEqual(width);
+  });
 
 test('past midnight into a new month, a merchant’s months in History wait for the new month’s figures', async ({
   page,
