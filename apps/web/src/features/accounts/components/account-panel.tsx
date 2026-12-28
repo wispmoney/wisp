@@ -154,7 +154,7 @@ function AccountProperties({
     account,
     coveredThrough: imported ? coveredThrough : undefined,
   });
-  const widest = Math.max(figure?.length ?? 0, balanceLine.longest.length);
+  const widest = Math.max(figure?.length ?? 0, balanceLine.longest);
 
   return (
     <>

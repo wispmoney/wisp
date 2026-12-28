@@ -6,7 +6,7 @@ import {longDayLabel} from '@/utils/day-labels';
 import {longestOf} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 
-import type {ReadingDay} from '../utils/reading-days';
+import {type ReadingDay, changesOf} from '../utils/reading-days';
 import type {TransactionsSearch} from '../utils/spending-days';
 
 const FIRST_ROWS = 62;
@@ -16,14 +16,15 @@ export type DayLinks = {through?: TransactionsSearch; only: TransactionsSearch};
 export type DayNames = {
   title: string;
   caption: string;
-  columns: {only?: string; through: string; compared?: string};
+  columns: {only?: string; through: string; change?: string; compared?: string};
   noData?: string;
+  whyNoChange?: (day: ReadingDay) => string | undefined;
 };
 
 type TableProps = Omit<DayNames, 'title'> & {
   days: ReadingDay[];
   currency: string;
-  nameOf: (date: string) => string;
+  nameOf: (day: ReadingDay) => string;
   isDated: boolean;
   linksOf: (day: ReadingDay) => DayLinks;
   onOpen: (date: string, to: TransactionsSearch, event: MouseEvent) => void;
@@ -48,6 +49,7 @@ function DayTable({
   caption,
   columns,
   noData,
+  whyNoChange,
   days,
   currency,
   nameOf,
@@ -58,10 +60,14 @@ function DayTable({
   const drawn = useDeferredValue(days.length, FIRST_ROWS);
   const isCompared = columns.compared !== undefined && days.some(({compared}) => compared !== null);
   const money = (cents: number) => centsMoney(cents, currency);
+  const changes = changesOf(days);
+  const changeCell = (cents: number | undefined) =>
+    cents === undefined ? null : {text: `${cents > 0 ? '+' : ''}${money(cents)}`};
   const longest = longestOf(
-    days.flatMap(({through, compared, only}) =>
-      [through, compared, only].map((cents) => ({text: money(cents ?? 0)})),
-    ),
+    days.flatMap(({date, through, compared, only}) => [
+      ...[through, compared, only].map((cents) => ({text: money(cents ?? 0)})),
+      ...(columns.change ? [{text: changeCell(changes.get(date))?.text ?? ''}] : []),
+    ]),
   );
   const cellOf = (date: string, cents: number | null, search?: TransactionsSearch) =>
     cents === null
@@ -83,6 +89,7 @@ function DayTable({
       columns={[
         ...(columns.only ? [columns.only] : []),
         columns.through,
+        ...(columns.change ? [columns.change] : []),
         ...(isCompared ? [columns.compared!] : []),
       ]}
       longest={longest}
@@ -92,16 +99,18 @@ function DayTable({
         .map((day) => {
           const {date, through, only, compared} = day;
           const links = linksOf(day);
+          const why = whyNoChange?.(day);
           return {
             key: date,
-            name: nameOf(date),
-            spokenName: isDated ? undefined : longDayLabel(date),
+            name: nameOf(day),
+            spokenName: isDated || day.isRunning ? undefined : longDayLabel(date),
             cells:
               through === null
                 ? 'no-data'
                 : [
                     ...(columns.only ? [cellOf(date, only, links.only)] : []),
                     cellOf(date, through, links.through),
+                    ...(columns.change ? [why ? {note: why} : changeCell(changes.get(date))] : []),
                     ...(isCompared ? [cellOf(date, compared)] : []),
                   ],
           };

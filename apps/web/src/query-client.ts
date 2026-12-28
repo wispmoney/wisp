@@ -107,7 +107,7 @@ const handleAuthError = (error: Error) => {
 const isFinalError = (error: Error) =>
   isAuthError(error) ||
   error instanceof SessionChangedError ||
-  (error instanceof HttpError && [404, 429].includes(error.status));
+  (error instanceof HttpError && [400, 404, 429].includes(error.status));
 
 const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (
