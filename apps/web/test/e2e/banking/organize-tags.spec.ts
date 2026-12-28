@@ -1,0 +1,451 @@
+import type {Page} from '@playwright/test';
+import {
+  type Tag,
+  type TagSaveRequest,
+  type TagUpdateRequest,
+  type TagWithCount,
+  type TestBankDataRequest,
+  type TestTagInput,
+} from '@wisp/contracts';
+
+import {paid} from '../../data/home-bank-data.data';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  organizeSheet,
+  test,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
+import {errorReply, fulfillError, holdRequests, loseReplies} from '../../utils/api-mocks';
+import {animationsSettled} from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
+import {watchSteps} from '../../utils/steps';
+import {countAfterToasts, toasts} from '../../utils/toasts';
+import {filterChip} from '../../utils/transaction-filters';
+
+test.use({serviceWorkers: 'block'});
+
+const PHONE = {width: 390, height: 844};
+const TAGS = `${API_URL}/tags`;
+const ONE_TAG = `${API_URL}/tags/*`;
+const MERGE = `${API_URL}/tags/*/merge`;
+const BOTH = `${API_URL}/bank-transactions/totals?**`;
+const UNCONFIRMED = "Couldn't confirm it. Check if it worked.";
+const ROME: TestTagInput = {name: 'Rome trip', color: 'blue'};
+const ITALY: TestTagInput = {name: 'Italy', color: 'orange'};
+const LISBON: TestTagInput = {name: 'Lisbon', color: 'teal'};
+
+const travels = (): TestBankDataRequest => ({
+  accounts: [
+    {
+      transactions: [
+        {...paid('2026-09-20', '-12.00', 'Example Bakery', 'EATING_OUT'), tags: [ITALY]},
+        {...paid('2026-10-10', '-240.00', 'Example Hotel', 'TRAVEL'), tags: [ROME, ITALY]},
+        {...paid('2026-10-11', '-60.50', 'Example Railways', 'TRAVEL'), tags: [ROME]},
+        {...paid('2026-10-12', '-18.00', 'Example Museum', 'ENTERTAINMENT'), tags: [LISBON]},
+      ],
+    },
+  ],
+});
+
+const savedTags = async (page: Page) =>
+  (await (await page.request.get(TAGS)).json()) as TagWithCount[];
+const tagNamed = async (page: Page, name: string) =>
+  (await savedTags(page)).find((tag) => tag.name === name)!;
+const filteredBy = (...tags: Tag[]) =>
+  `/transactions?tagIds=${encodeURIComponent(JSON.stringify(tags.map(({id}) => id)))}`;
+
+async function addTags(page: Page, names: string[]) {
+  for (const name of names)
+    await page.request.post(TAGS, {
+      data: {name, color: 'blue'} satisfies TagSaveRequest,
+      headers: APP_ORIGIN_HEADERS,
+    });
+}
+
+async function openTags(page: Page) {
+  const sheet = organizeSheet(page);
+  await sheet.openTags();
+  return sheet;
+}
+
+async function openEdit(page: Page, name: string) {
+  const sheet = await openTags(page);
+  await sheet.edit(name).click();
+  await expect(sheet.step('Edit tag')).toBeVisible();
+  return sheet;
+}
+
+async function openMerge(page: Page, from: string, into: string) {
+  const sheet = await openEdit(page, from);
+  await sheet.merge.click();
+  await sheet.target(into).click();
+  await expect(sheet.step('Merge tag')).toBeVisible();
+  return sheet;
+}
+
+test('a new tag opens ready to type with the next unused colour, says at the field what is wrong with its name, and stands in the list once saved', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.goto('/transactions');
+  const sheet = await openTags(page);
+  await sheet.newTag.click();
+  await expect(sheet.name).toBeFocused();
+  await expect(sheet.color('Pink')).toBeChecked();
+  await sheet.commit.click();
+  await expect(sheet.name).toHaveAccessibleDescription('Enter a name.');
+  await sheet.name.fill('italy');
+  await sheet.commit.click();
+  await expect(sheet.name).toHaveAccessibleDescription('You already have a tag with this name.');
+  await expectAccessible(page);
+
+  await sheet.name.fill('Example trip');
+  await sheet.color('Pink').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(sheet.color('Green')).toBeFocused();
+  await expect(sheet.color('Green')).toBeChecked();
+  await sheet.commit.click();
+  await expect(sheet.step('Tags')).toBeVisible();
+  await expect(sheet.newTag).toBeFocused();
+  await expect(sheet.row('Example trip')).toHaveAccessibleName('Example trip 0 transactions');
+  expect((await tagNamed(page, 'Example trip')).color).toBe('green');
+  await expectAccessible(page);
+});
+
+test('Edit tag keeps a rename and a colour when saving fails, says why once, saves them on Try again, and sends nothing when nothing changed', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.goto('/transactions');
+  const sheet = await openEdit(page, 'Rome trip');
+  await expect(sheet.color('Blue')).toBeChecked();
+  await expectAccessible(page);
+  await sheet.name.fill('Rome 2026');
+  await sheet.color('Teal').click();
+  await errorReply(page, ONE_TAG, {method: 'PATCH'});
+  await sheet.commit.click();
+  await expect(sheet.failure).toHaveText("Couldn't save the tag. Try again.");
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  await expect(sheet.name).toHaveValue('Rome 2026');
+  await expect(sheet.color('Teal')).toBeChecked();
+  await page.unroute(ONE_TAG);
+  await expect(sheet.commit).toHaveText('Try again');
+  await sheet.commit.click();
+  await expect(sheet.edit('Rome 2026')).toBeFocused();
+  expect((await tagNamed(page, 'Rome 2026')).color).toBe('teal');
+
+  const saves = recordQueries(page, /\/tags\/[^/]+$/);
+  await sheet.edit('Rome 2026').click();
+  await sheet.commit.click();
+  await expect(sheet.edit('Rome 2026')).toBeFocused();
+  expect(saves.all).toHaveLength(0);
+});
+
+test('a tag being saved after its form was closed waits, then shows the saved values, and the filter and its rows take the new name', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.goto(filteredBy(await tagNamed(page, 'Rome trip')));
+  const sheet = await openEdit(page, 'Rome trip');
+  await sheet.name.fill('Rome 2026');
+  await sheet.color('Teal').click();
+  const release = await holdRequests(page, ONE_TAG, {method: 'PATCH'});
+  try {
+    await sheet.commit.click();
+    await expect(sheet.commit).toHaveText('Saving…');
+    await sheet.close.click();
+    await expect(sheet.root).toHaveCount(0);
+    await openTags(page);
+    await sheet.root.getByRole('button', {name: /^Edit Rome/}).click();
+    await expect(sheet.commit).toHaveText('Saving…');
+    await expect(sheet.name).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(sheet.name).toBeEnabled();
+  await expect(sheet.name).toHaveValue('Rome 2026');
+  await expect(sheet.color('Teal')).toBeChecked();
+  await sheet.close.click();
+  await expect(filterChip(page, 'Rome 2026')).toBeVisible();
+  await expect(transactionRow(page, 'Example Hotel').open).toHaveAccessibleName(
+    /tagged .*Rome 2026/,
+  );
+});
+
+test('a new colour saves under the name another device gave the tag meanwhile', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  const {id} = await tagNamed(page, 'Rome trip');
+  await page.goto('/transactions');
+  const sheet = await openEdit(page, 'Rome trip');
+  const renamed = await page.request.patch(`${TAGS}/${id}`, {
+    data: {name: 'Rome 2026'} satisfies TagUpdateRequest,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(renamed.ok()).toBe(true);
+  await sheet.color('Green').click();
+  await sheet.commit.click();
+  await expect(sheet.row('Rome 2026')).toBeVisible();
+  expect(await tagNamed(page, 'Rome 2026')).toMatchObject({id, color: 'green'});
+});
+
+test('Merge offers every other tag, counts a payment with both once, and the list, its chip and its address take the kept tag, also after a reload', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  const [rome, italy] = [await tagNamed(page, 'Rome trip'), await tagNamed(page, 'Italy')];
+  await page.goto(filteredBy(rome));
+  await expect(transactionList(page).rows).toHaveCount(2);
+  const sheet = await openEdit(page, 'Rome trip');
+  await sheet.merge.click();
+  await expect(sheet.root.getByRole('option')).toHaveText(['Italy', 'Lisbon']);
+  await sheet.target('Italy').click();
+  await expect(sheet.merged).toContainText('3 transactions');
+  await expect(sheet.root).toContainText('1 transaction has both tags. Rome trip will be deleted.');
+  await expectAccessible(page);
+  await errorReply(page, MERGE);
+  await sheet.commit.click();
+  await expect(sheet.failure).toHaveText("Couldn't merge the tags. Try again.");
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  await page.unroute(MERGE);
+  await sheet.commit.click();
+  await expect(sheet.step('Tags')).toContainText('Merged Rome trip into Italy');
+  await expect(sheet.row('Italy')).toHaveAccessibleName('Italy 3 transactions');
+  await expect(sheet.edit('Rome trip')).toHaveCount(0);
+  await sheet.close.click();
+  await expect(filterChip(page, 'Italy')).toBeVisible();
+  await expect(transactionList(page).rows).toHaveCount(3);
+  expect(page.url()).toContain(italy.id);
+  expect(page.url()).not.toContain(rome.id);
+  await page.reload();
+  await expect(transactionList(page).rows).toHaveCount(3);
+});
+
+test('a merge whose result can’t be counted can be counted again or done anyway, and one left behind finishes and says so', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.goto('/transactions');
+  await errorReply(page, BOTH);
+  const sheet = await openMerge(page, 'Rome trip', 'Italy');
+  await expect(sheet.failure).toContainText("Couldn't count", {timeout: 9000});
+  await expect(sheet.merged).toContainText('Not counted');
+  await expect(sheet.commit).toBeEnabled();
+  await page.unroute(BOTH);
+  await sheet.root.getByRole('button', {name: 'Try again'}).click();
+  await expect(sheet.merged).toContainText('3 transactions');
+
+  const release = await holdRequests(page, MERGE);
+  try {
+    await sheet.commit.click();
+    await expect(sheet.commit).toHaveText('Merging…');
+    await sheet.close.click();
+    await expect(sheet.root).toHaveCount(0);
+    await openEdit(page, 'Rome trip');
+    await expect(sheet.merge).toBeDisabled();
+    await expect(sheet.remove).toBeDisabled();
+    await expect(sheet.commit).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toHaveText('Merged Rome trip into Italy');
+  await expect(sheet.step('Tags')).toBeVisible();
+  await expect(sheet.edit('Rome trip')).toHaveCount(0);
+});
+
+test('deleting a tag says what it touches and why it failed, then takes the tag from the list, the filter and its rows', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.goto(filteredBy(await tagNamed(page, 'Rome trip')));
+  const sheet = await openEdit(page, 'Rome trip');
+  await sheet.remove.click();
+  const confirm = sheet.step('Delete tag');
+  await expect(confirm).toContainText('It will be removed from 2 transactions');
+  await expectAccessible(page);
+  await errorReply(page, ONE_TAG, {method: 'DELETE'});
+  await sheet.commit.click();
+  await expect(sheet.failure).toHaveText("Couldn't delete the tag. Try again.");
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  await page.unroute(ONE_TAG);
+  await sheet.back.click();
+  await expect(sheet.remove).toBeFocused();
+  await sheet.remove.click();
+  await sheet.commit.click();
+  await expect(sheet.step('Tags')).toContainText('Deleted Rome trip');
+  await expect(sheet.edit('Rome trip')).toHaveCount(0);
+  await sheet.close.click();
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(transactionList(page).chips).toHaveCount(0);
+  await expect(transactionList(page).rows).toHaveCount(4);
+  await expect(transactionRow(page, 'Example Hotel').open).not.toHaveAccessibleName(/Rome/);
+});
+
+test('the only tag offers no merge', async ({page, bankData}) => {
+  const [first] = travels().accounts[0].transactions!;
+  await bankData({accounts: [{transactions: [first]}]});
+  await page.goto('/transactions');
+  const sheet = await openEdit(page, 'Italy');
+  await expect(sheet.remove).toBeVisible();
+  await expect(sheet.merge).toHaveCount(0);
+});
+
+for (const {name, lose, saved} of [
+  {
+    name: 'a new tag',
+    lose: async (page: Page) => {
+      const sheet = await openTags(page);
+      await sheet.newTag.click();
+      await sheet.name.fill('Example new');
+      return {sheet, url: TAGS, method: 'POST'};
+    },
+    saved: 'Example new',
+  },
+  {
+    name: 'a renamed tag',
+    lose: async (page: Page) => {
+      const sheet = await openEdit(page, 'Rome trip');
+      await sheet.name.fill('Example new');
+      return {sheet, url: ONE_TAG, method: 'PATCH'};
+    },
+    saved: 'Example new',
+  },
+])
+  test(`${name} whose answer got lost says to check, and is in the list`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(travels());
+    await page.goto('/transactions');
+    const {sheet, url, method} = await lose(page);
+    await loseReplies(page, url, {method});
+    await sheet.commit.click();
+    await expect(sheet.failure).toHaveText(UNCONFIRMED);
+    await page.unroute(url);
+    await sheet.back.click();
+    await expect(sheet.edit(saved)).toBeVisible();
+  });
+
+test('a merge whose answer got lost ends as merged, without a second one', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.goto('/transactions');
+  const sheet = await openMerge(page, 'Rome trip', 'Italy');
+  const merges = await loseReplies(page, MERGE, {method: 'POST'});
+  await sheet.commit.click();
+  await expect(sheet.step('Tags')).toContainText('Merged Rome trip into Italy');
+  await expect(sheet.row('Italy')).toHaveAccessibleName('Italy 3 transactions');
+  expect(merges).toHaveLength(1);
+});
+
+test('on a phone, Edit tag opens without the keyboard and New tag opens ready to type', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.setViewportSize(PHONE);
+  await page.goto('/transactions');
+  const sheet = await openEdit(page, 'Italy');
+  await expect(sheet.root.locator(':focus')).toHaveCount(1);
+  await expect(sheet.name).not.toBeFocused();
+  await sheet.back.click();
+  await expect(sheet.edit('Italy')).toBeFocused();
+  await sheet.newTag.click();
+  await expect(sheet.name).toBeFocused();
+});
+
+test('the steps slide in and back within one sheet, a double click goes one step, and Escape closes it to the More button', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  await page.goto('/transactions');
+  const sheet = await openTags(page);
+  const layer = page.locator('[data-layer]').first();
+  await animationsSettled(layer);
+  const seen = await watchSteps(layer);
+  await sheet.edit('Rome trip').click();
+  await expect(sheet.merge).toBeVisible();
+  await animationsSettled(layer);
+  await sheet.merge.dblclick();
+  await expect(sheet.step('Merge into')).toBeVisible();
+  await animationsSettled(layer);
+  await expect(page).toHaveURL(/organize=merge-tag&tag=[^&]+$/);
+  await sheet.back.click();
+  await expect(sheet.merge).toBeFocused();
+  await animationsSettled(layer);
+  expect((await seen()).from).toEqual(['right', 'right', 'left']);
+  await expect(page.locator('[data-layer]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(sheet.root).toHaveCount(0);
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(transactionList(page).more).toBeFocused();
+});
+
+test('a tag opened by its address loads again after a failure, an unknown one shows the list, and Close stays on Transactions', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(travels());
+  const {id} = await tagNamed(page, 'Italy');
+  await errorReply(page, TAGS, {method: 'GET'});
+  await page.goto(`/transactions?organize=edit-tag&tag=${id}`);
+  const sheet = organizeSheet(page);
+  await expect(sheet.root.getByRole('heading', {name: "Couldn't load the tag"})).toBeVisible({
+    timeout: 9000,
+  });
+  await page.unroute(TAGS);
+  await sheet.root.getByRole('button', {name: 'Try again'}).click();
+  await expect(sheet.name).toHaveValue('Italy');
+  await sheet.back.click();
+  await expect(sheet.step('Tags')).toBeVisible();
+  await page.goto('/transactions?organize=edit-tag&tag=00000000-0000-4000-8000-000000000000');
+  await expect(sheet.step('Tags')).toBeVisible();
+  await expect(sheet.row('Italy')).toBeVisible();
+  await sheet.close.click();
+  await expect(page).toHaveURL(/\/transactions$/);
+});
+
+test('no tags yet says how to make one, and while the list loads it holds the rows it last had', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [{transactions: [paid('2026-10-10', '-9.00', 'Example Bar', 'EATING_OUT')]}],
+  });
+  await page.goto('/transactions');
+  const sheet = await openTags(page);
+  await expect(sheet.root).toContainText('No tags yet. Create one here or from a transaction.');
+  await addTags(page, ['Example one', 'Example two', 'Example three']);
+  await page.reload();
+  await expect(sheet.edit('Example three')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.length)).toBeGreaterThan(0);
+  const release = await holdRequests(page, TAGS, {
+    method: 'GET',
+    then: (route) => fulfillError(route, 500),
+  });
+  try {
+    await page.clock.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
+    await page.reload();
+    await expect(sheet.root.getByRole('status').filter({hasText: 'Loading tags'})).toHaveCount(1);
+    await expect(sheet.root.locator('[data-bone-row]')).toHaveCount(3);
+  } finally {
+    release();
+  }
+  await expect(sheet.root).toContainText("Couldn't load your tags", {timeout: 9000});
+});

@@ -417,7 +417,7 @@ test('rows past the AI allowance say Waiting under a note with their count, the 
   expect(shown.y).toBeGreaterThanOrEqual(searchLine.y + searchLine.height);
   await expect(note.getByRole('link', {name: 'AI allowance'})).toHaveAttribute(
     'href',
-    '/settings/categories',
+    '/settings/categorization',
   );
   await expect(row('Example Shop 3').line).toHaveText('Waiting');
   await expect(row('Example Shop 4').line).toHaveText('Waiting');

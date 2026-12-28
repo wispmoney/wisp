@@ -94,7 +94,7 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
           label={<TagLabel tag={target} size='choice' />}
           value={countLabel(target.transactionCount)}
         />
-        <PropertyRow label='After merging' value={result()} data-testid='merge-result' />
+        <PropertyRow label='After merging' value={result()} />
         {both.error && (
           <FormMessage
             message={{

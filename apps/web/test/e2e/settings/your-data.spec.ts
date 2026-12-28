@@ -258,11 +258,14 @@ test.describe('Your data', () => {
       waitingUntil: '2026-12-05',
       waitingLast: '2027-01-13',
     });
-    await page.goto('/settings/categories');
+    await page.goto('/settings/categorization');
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     await expect(aiSwitch).toBeChecked();
     const settings = settingsDialog(page).root;
     await expect(aiSwitch).toHaveAccessibleDescription(
+      'The AI chooses a category for new transactions.',
+    );
+    await expect(settings).toContainText(
       '20,000 of 20,000 transactions left. It refills by 100 a day.',
     );
     await settings.getByRole('link', {name: '2,000 waiting'}).click();
