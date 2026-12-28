@@ -320,5 +320,6 @@ export function useTransactionsWithBoth(tags: readonly [TagWithCount, TagWithCou
     tags && total
       ? Math.max(0, tags[0].transactionCount + tags[1].transactionCount - total.count)
       : undefined;
-  return {count, isLoading: !!tags && count === undefined && !failure, failure};
+  const isLoading = !!tags && count === undefined && !failure;
+  return {count, isLoading, isFirstCount: isLoading && data === undefined, failure};
 }

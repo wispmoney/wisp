@@ -130,7 +130,7 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
         failure={failure.inPlace}
         busy={isWriting}
         busyLabel='Merging…'
-        disabled={busy || both.isLoading}
+        disabled={busy || both.isFirstCount}
         line={
           <>
             <bdi className='text-ink'>{tag.name}</bdi> will be deleted. This also changes
