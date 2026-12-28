@@ -3,8 +3,8 @@
 Why Wisp looks and behaves as it does: rules, not numbers.
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
-- **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
-- **Expected measurements** (`test/catalogue`) compare both with what the browser draws, at phone and desktop width in both themes.
+- **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), served only in development.
+- **Expected measurements** (`test/catalogue`) compare both with what the browser draws, at two widths in both themes.
 
 Screens keep old components until rebuilt.
 
@@ -137,7 +137,7 @@ Every component and screen handles these states and long content.
 - **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the failed control, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. What doesn't fit beside a label goes below the field.
-- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once: its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there works. For a field: the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button: the empty line above, and it becomes "Try again". The longer text's room is always kept. It is negative with an icon, and gives way on the next try, a change to it, or reopening. If the sheet closed first: a message.
+- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once: its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there works. For a field: the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button: the empty line above, and it becomes "Try again". The longer text's room is kept. It is negative with an icon, and gives way on the next try, a change to it, or reopening. If the sheet closed first: a message.
 - **Unclear** (the connection dropped during a change): a screen that can check whether the change arrived does; otherwise the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the profile button.

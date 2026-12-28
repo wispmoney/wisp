@@ -169,7 +169,6 @@ Every text a person reads follows the repository's `docs/wording.md`.
 
 ## Older parts
 
-- In a `ResponsiveDialog`, `useLayerStep` makes Escape and a press outside go one step back.
 - Escape closes only the top dialog. Radix moves its Escape listener to a second dialog a render late, so the first passes an early Escape on (`src/components/ui/responsive-dialog.tsx`). A `ResponsiveDialog` without an `open` prop closes when it swaps between dialog and drawer.
 - A press while a core layer is open is noted in the capture phase (`src/components/core/page-marks.ts`), so an older dialog beneath stays open once the layer closes.
 - Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
