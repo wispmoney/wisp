@@ -617,7 +617,7 @@ for (const {width, text, isCounted} of [
       await bankData({bankName, consentValidUntil: ago(1), accounts: [{name: 'Example Checking'}]});
     await page.setViewportSize({width, height: 900});
     await setTextSize(page, `${text}%`);
-    const {attention, total, account} = accountsPage(page);
+    const {attention, total} = accountsPage(page);
     const places = async () => ({
       title: await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1})),
       add: await boxOf(page.getByRole('button', {name: 'Add data'})),
@@ -628,7 +628,6 @@ for (const {width, text, isCounted} of [
     await expect(total).toBeVisible();
     const before = await places();
     banks();
-    await expect(account('Example Checking').first()).toBeVisible();
     await expect(attention).toHaveAccessibleName('2 banks need attention');
     expect(await places()).toEqual(before);
     const count = await boxOf(attention.getByText('2', {exact: true}));

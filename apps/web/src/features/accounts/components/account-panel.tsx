@@ -103,7 +103,12 @@ export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelP
   return (
     <div {...openers} className='relative flex min-h-0 flex-1 flex-col' data-testid='account-panel'>
       {pinClose && closeButton}
-      <ScrollArea key={id} type='auto' className={SCROLL_AREA}>
+      <ScrollArea
+        key={id}
+        type='auto'
+        viewportProps={{'data-side-scroller': ''}}
+        className={SCROLL_AREA}
+      >
         <div
           ref={headingRef}
           tabIndex={-1}

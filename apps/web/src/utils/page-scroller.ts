@@ -20,7 +20,7 @@ export function roomToStay(area: HTMLElement | null) {
 
 const sideScroller = () =>
   document.querySelector<HTMLElement>(
-    '[data-side-scroller][role=group], [data-side-scroller] > [role=group]',
+    '[data-side-scroller]:is([role=group], [data-radix-scroll-area-viewport]), [data-side-scroller] > [role=group]',
   );
 
 let stopKeeping: (() => void) | null = null;
