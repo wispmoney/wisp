@@ -278,7 +278,7 @@ test.describe('What a page says before it has data', () => {
     await expect(main.getByRole('heading', {name: SENDING})).toBeVisible();
     await loseConnection(page, `${API_URL}/**`);
     await reopenTab(page);
-    await expect(main.getByText("The server can't be reached right now.")).toBeVisible();
+    await expect(main.getByText("Can't reach Wisp right now.")).toBeVisible();
     await expect(main.getByText("You're offline")).toHaveCount(0);
   });
 
