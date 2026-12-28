@@ -8,13 +8,14 @@ import {type FigureText, measured} from '@/utils/figure-text';
 
 import type {ChartLink} from './chart-link';
 
-export type ReportCell = {text: string; link?: ChartLink} | {note: string} | null;
+export type ReportCell = {text: string; link?: ChartLink} | null;
 
 export type ReportRow = {
   key: string;
   name: string;
   spokenName?: string;
   detail?: string;
+  noData?: string;
   cells: ReportCell[] | 'no-data';
 };
 
@@ -140,7 +141,7 @@ export function ReportTable({
           </tr>
         </thead>
         <tbody role='rowgroup'>
-          {rows.map(({key, name: shown, spokenName, detail, cells}) => (
+          {rows.map(({key, name: shown, spokenName, detail, noData: ownNoData, cells}) => (
             <tr
               key={key}
               {...row}
@@ -167,7 +168,7 @@ export function ReportTable({
                   colSpan={columns.length}
                   className='col-span-full text-right text-ink-quiet'
                 >
-                  {noData}
+                  {ownNoData ?? noData}
                 </td>
               ) : (
                 cells.map((cell, index) => (
@@ -190,7 +191,6 @@ export function ReportTable({
 
 function Cell({cell, longest}: {cell: ReportCell; longest: FigureText}) {
   if (!cell) return null;
-  if ('note' in cell) return <span className='text-ink-quiet'>{cell.note}</span>;
   const figure = (
     <Figure size='detail' longest={longest}>
       {cell.text}

@@ -182,6 +182,19 @@ export class ReportScopeService {
 		);
 	}
 
+	async balances(
+		owner: ReportOwner,
+		scope: ReportScopeQuery | undefined,
+		asOf: string,
+		{carriesOn}: {carriesOn: boolean},
+	): Promise<ScopedReport> {
+		const [named, ...others] = new Set(scope?.bankAccountIds?.map((id) => id.toLowerCase()));
+		if (!named || others.length > 0) return this.scoped(owner, scope, asOf);
+		const account = await this.dataCoverageService.findNamedAccount(owner, named, asOf);
+		if (!account) throw bankAccountNotFound();
+		return commonDayReport([account], asOf, reportCalendar(owner, scope), {carriesOn});
+	}
+
 	private async shownAccounts(owner: CoverageOwner, asOf: string, manager: EntityManager) {
 		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
 		return coverageList(accounts);

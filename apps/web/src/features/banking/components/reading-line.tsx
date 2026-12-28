@@ -18,7 +18,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {ReadDay} from '../hooks/use-read-day';
 import {LONGEST_DAY} from '../utils/line-room';
-import type {ReadingDay} from '../utils/reading-days';
+import {type ReadingDay, lastCoveredPeriod} from '../utils/reading-days';
 import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
 
 export type LongestLink = {day: ReadingDay; only?: (day: ReadingDay) => string};
@@ -50,6 +50,7 @@ type ReadingLineProps = {
   words: LineWords;
   linksOf: (day: ReadingDay) => DayLinks;
   isDated?: boolean;
+  periodStart?: (date: string) => string;
   isRunning?: boolean;
   drawsCompared?: boolean;
   nameOf?: (date: string) => string;
@@ -74,6 +75,7 @@ export function ReadingLine({
   words,
   linksOf,
   isDated = false,
+  periodStart = String,
   isRunning = false,
   drawsCompared = false,
   nameOf = dayLabel,
@@ -86,17 +88,18 @@ export function ReadingLine({
   const linkFrom = useOpenerLinks(part);
   const [tableOpen, setTableOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const links = day && linksOf(day);
+  const linked = day && lastCoveredPeriod(days, day, periodStart);
+  const links = linked && linksOf(linked);
 
   const [points, roomPoints] = useMemo(
     () =>
       [days, roomFor].map((all) =>
-        all.map(({date, through, compared, lacksRate, carriedOn}) => ({
+        all.map(({date, through, compared, lacksRate, carriedFrom}) => ({
           key: date,
           label: nameOf(date),
           value: through,
           isBlank: lacksRate,
-          carriedOn,
+          carriedFrom: carriedFrom && nameOf(carriedFrom),
           compared: drawsCompared ? compared : undefined,
         })),
       ),
@@ -154,12 +157,12 @@ export function ReadingLine({
             >
               <div className='flex h-full items-center'>
                 {isLoading && <WordBone className='w-40 text-link' />}
-                {links && currency && day?.known && (
+                {links && currency && linked?.known && (
                   <TextLink
                     {...linkFrom('only', {to: '/transactions', search: links.only})}
                     data-testid='only-day-link'
                   >
-                    <OnlyDay day={day} currency={currency} only={words.only} />
+                    <OnlyDay day={linked} currency={currency} only={words.only} />
                   </TextLink>
                 )}
               </div>
@@ -244,6 +247,8 @@ function OnlyDay({day, currency, only}: LongestLink & {currency: string}) {
 
 function valueText(day: ReadingDay | undefined, currency: string, words: LineWords) {
   if (!day) return '';
+  if (day.carriedFrom)
+    return `${longDayLabel(day.date)}, no data after ${longDayLabel(day.carriedFrom)}`;
   if (day.through === null)
     return `${longDayLabel(day.date)}, ${(words.table.noData ?? 'No data').toLowerCase()}`;
   const compared =

@@ -11,6 +11,7 @@ import {BANK_CONNECTION_PROVIDERS, UNFINISHED_AUTHORIZATION_STATUSES} from '../b
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LastAccountSyncService} from '../sync/last-account-sync.service';
 import {type AccountImportCoverage, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
+import {sqlBalanceDay} from './balance-day-sql';
 import {mergeRanges, withoutGaps} from './date-ranges';
 
 export type CoverageOwner = Pick<Account, 'id'>;
@@ -26,6 +27,7 @@ type StoredCoverage = {
 	syncCoveredThrough: string | null;
 	fetchedThrough: string | null;
 	firstDate: string | null;
+	lastKnownDay?: string | null;
 };
 
 @Injectable()
@@ -70,41 +72,64 @@ export class DataCoverageService {
 		};
 	}
 
+	// apps/api/docs/totals-and-reports.md, "Data coverage": an account named alone covers its own days, hidden or never fetched.
+	async findNamedAccount(
+		owner: CoverageOwner,
+		bankAccountId: string,
+		asOf: string,
+	): Promise<AccountCoverage | undefined> {
+		return (await this.findAccountCoverage(owner, asOf, this.dataSource.manager, bankAccountId)).at(0);
+	}
+
 	private async findAccountCoverage(
 		owner: CoverageOwner,
 		asOf: string,
 		manager: EntityManager,
+		named?: string,
 	): Promise<AccountCoverage[]> {
-		const [accounts, imports, lastDays] = await Promise.all([
-			manager
-				.getRepository(BankAccount)
-				.createQueryBuilder('bank_account')
-				.innerJoin('bank_account.bankConnection', 'connection')
-				.select('bank_account.id', 'id')
-				.addSelect('connection.provider', 'provider')
-				.addSelect(`to_char(bank_account.syncCoveredFrom, 'YYYY-MM-DD')`, 'syncCoveredFrom')
-				.addSelect(`to_char(bank_account.syncCoveredThrough, 'YYYY-MM-DD')`, 'syncCoveredThrough')
-				.addSelect(`to_char(bank_account.transactionsFetchedThrough, 'YYYY-MM-DD')`, 'fetchedThrough')
-				.addSelect(
-					`(SELECT to_char(MIN(row."date"), 'YYYY-MM-DD') FROM "bank_transactions" row
+		const query = manager
+			.getRepository(BankAccount)
+			.createQueryBuilder('bank_account')
+			.innerJoin('bank_account.bankConnection', 'connection')
+			.select('bank_account.id', 'id')
+			.addSelect('connection.provider', 'provider')
+			.addSelect(`to_char(bank_account.syncCoveredFrom, 'YYYY-MM-DD')`, 'syncCoveredFrom')
+			.addSelect(`to_char(bank_account.syncCoveredThrough, 'YYYY-MM-DD')`, 'syncCoveredThrough')
+			.addSelect(`to_char(bank_account.transactionsFetchedThrough, 'YYYY-MM-DD')`, 'fetchedThrough')
+			.addSelect(
+				`(SELECT to_char(MIN(row."date"), 'YYYY-MM-DD') FROM "bank_transactions" row
 					WHERE row."bankAccountId" = bank_account."id")`,
-					'firstDate',
-				)
-				.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId: owner.id})
-				.andWhere('connection.status <> ALL(:unfinished::varchar[])', {
-					unfinished: UNFINISHED_AUTHORIZATION_STATUSES,
-				})
-				.andWhere(`NOT ${sqlHiddenAccount('bank_account')}`)
-				.orderBy('connection.createdAt', 'DESC')
-				.addOrderBy('bank_account.createdAt', 'ASC')
-				.getRawMany<StoredCoverage>(),
+				'firstDate',
+			)
+			.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId: owner.id})
+			.andWhere('connection.status <> ALL(:unfinished::varchar[])', {
+				unfinished: UNFINISHED_AUTHORIZATION_STATUSES,
+			})
+			.orderBy('connection.createdAt', 'DESC')
+			.addOrderBy('bank_account.createdAt', 'ASC');
+		if (named)
+			query.andWhere('bank_account.id = :named', {named}).addSelect(
+				`to_char(GREATEST(
+						(SELECT MAX(row."date") FROM "bank_transactions" row WHERE row."bankAccountId" = bank_account."id"),
+						${sqlBalanceDay({
+							bankAccount: 'bank_account',
+							connection: 'connection',
+							timeZone: '(SELECT owner."timeZone" FROM "accounts" owner WHERE owner."id" = :ownerId)',
+						})}
+					), 'YYYY-MM-DD')`,
+				'lastKnownDay',
+			);
+		else query.andWhere(`NOT ${sqlHiddenAccount('bank_account')}`);
+		const [accounts, imports, lastDays] = await Promise.all([
+			query.getRawMany<StoredCoverage>(),
 			this.importedRowRecords.records.findImportCoverage(manager, owner.id),
 			this.lastAccountSync.findLastDaysBeforeCoverage(manager, owner.id),
 		]);
 		return accounts.map((account) => {
 			const imported = imports.filter(({bankAccountId}) => bankAccountId === account.id);
 			const source: DataCoverageSource = account.provider === BANK_CONNECTION_PROVIDERS.FILE ? 'file' : 'sync';
-			const through = newest([account.fetchedThrough, ...imported.map((each) => each.through)]);
+			const through =
+				newest([account.fetchedThrough, ...imported.map((each) => each.through)]) ?? account.lastKnownDay;
 			if (!through) return {bankAccountId: account.id, source, ranges: []};
 			const from = oldest([account.firstDate, account.syncCoveredFrom]) ?? through;
 			const missing = withoutGaps(uncoveredDays(account, imported, lastDays.get(account.id) ?? null), [
