@@ -60,7 +60,7 @@ export function TitleRow({ref, children}: {ref?: Ref<HTMLElement>; children: Rea
         ref={ref}
         data-testid='page-title-row'
         data-stuck={stuck || undefined}
-        className='pinned-paper top-0 z-20 flex items-center gap-2 border-b border-transparent transition-colors duration-change *:has-[+h1]:mr-1 data-stuck:border-rule short:top-auto'
+        className='pinned-paper pinned-first z-20 flex items-center gap-2 border-b border-transparent transition-colors duration-change *:has-[+h1]:mr-1 data-stuck:border-rule short:top-auto'
       >
         {children}
       </header>

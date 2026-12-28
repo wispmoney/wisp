@@ -4,13 +4,15 @@ export function GroupTop({below, children}: {below: HTMLElement | null; children
   const [top, setTop] = useState(0);
   useEffect(() => {
     if (!below) return;
-    const observer = new ResizeObserver(() => setTop(below.offsetHeight));
+    const observer = new ResizeObserver(() =>
+      setTop(Math.floor(below.getBoundingClientRect().height)),
+    );
     observer.observe(below);
     return () => observer.disconnect();
   }, [below]);
   return (
     <div
-      className='[--group-top:var(--toolbar-height)] short:[--group-top:0px]'
+      className='[--group-top:calc(var(--toolbar-height)-var(--spacing-hairline))] short:[--group-top:0px]'
       style={{'--toolbar-height': `${below ? top : 0}px`} as CSSProperties}
     >
       {children}

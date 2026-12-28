@@ -1,5 +1,5 @@
 export const BELOW_STEP_TOP =
-  '[--above-search:calc(var(--spacing-step-top)+var(--spacing-search-gap))] [--pinned-rise:calc(var(--spacing-search-gap)*-1)] short:[--above-search:0px]';
+  '[--above-search:calc(var(--spacing-step-top)+var(--spacing-search-gap))] [--pinned-rise:calc((var(--spacing-search-gap)+var(--spacing-hairline))*-1)] short:[--above-search:0px]';
 
 export const BELOW_SLIM_BAR =
   '[--above-search:calc(var(--spacing-slim-bar)+var(--spacing-search-gap)-var(--under-lid))]';

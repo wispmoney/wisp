@@ -56,7 +56,7 @@ async function expectFits(page: Page, sheet: Locator) {
 const countsBesideTags = async (sheet: ReturnType<typeof organizeSheet>) => {
   const tags = await sheet.root.getByRole('term').all();
   const counts = await sheet.root.getByRole('definition').all();
-  const beside = await Promise.all(
+  return Promise.all(
     tags.map(async (tag, index) => {
       const [name, count] = [await boxOf(tag), await boxOf(counts[index])];
       return (
@@ -66,15 +66,14 @@ const countsBesideTags = async (sheet: ReturnType<typeof organizeSheet>) => {
       );
     }),
   );
-  return beside;
 };
 
-for (const {width, theme, text, beside} of [
-  {width: 1280, theme: 'light', text: '100%', beside: true},
-  {width: 1000, theme: 'dark', text: '150%', beside: true},
-  {width: 390, theme: 'light', text: '100%', beside: true},
-  {width: 320, theme: 'light', text: '100%', beside: true},
-  {width: 320, theme: 'dark', text: '150%', beside: false},
+for (const {width, theme, text} of [
+  {width: 1280, theme: 'light', text: '100%'},
+  {width: 1000, theme: 'dark', text: '150%'},
+  {width: 390, theme: 'light', text: '100%'},
+  {width: 320, theme: 'light', text: '100%'},
+  {width: 320, theme: 'dark', text: '150%'},
 ] as const)
   test.describe(`at ${width}px`, () => {
     test.use({hasTouch: width < 1000});
@@ -115,7 +114,7 @@ for (const {width, theme, text, beside} of [
       await page.mouse.wheel(0, -9000);
       await sheet.target(WORST_TAGS[1].name).click();
       await expect(sheet.merged).toContainText('149,997 transactions');
-      expect(await countsBesideTags(sheet)).toEqual([beside, beside, beside]);
+      expect(await countsBesideTags(sheet)).toEqual([true, true, true]);
       await expect(sheet.commit).toBeInViewport({ratio: 1});
       await expectFits(page, sheet.root);
     });

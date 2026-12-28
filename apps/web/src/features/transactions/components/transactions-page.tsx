@@ -460,7 +460,7 @@ function Ledger({searchParams: asked}: PageProps) {
         data-testid='transactions-toolbar'
         inert={picking || undefined}
         className={cn(
-          'pinned-paper top-0 z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
+          'pinned-paper pinned-first z-20 pb-1 [--pinned-rise:0px] [--room-above:--spacing(2)] short:top-auto',
           picking && '*:opacity-80',
         )}
       >
