@@ -81,6 +81,36 @@ test.describe('Account Settings: Time zone', () => {
         await expect(profileSettings(page).timeZone).toBeFocused();
       });
 
+    for (const pointer of ['mouse', 'touch'] as const)
+      test.describe(`by ${pointer}`, () => {
+        test.use({hasTouch: pointer === 'touch', viewport: {width: 1480, height: 650}});
+
+        test(`a double press on its button opens the list over it and chooses nothing, by ${pointer}`, async ({
+          page,
+        }) => {
+          const {timeZone} = profileSettings(page);
+          const {x, y, width, height} = await boxOf(timeZone);
+          const [atX, atY] = [x + width / 2, y + height / 2];
+          const pressTwice = {
+            mouse: () => page.mouse.dblclick(atX, atY),
+            touch: async () => {
+              await page.touchscreen.tap(atX, atY);
+              await page.touchscreen.tap(atX, atY);
+            },
+          };
+          await pressTwice[pointer]();
+          const list = timeZoneList(page);
+          await animationsSettled(list);
+          const opened = await boxOf(list);
+          expect(opened.y).toBeLessThan(atY);
+          expect(opened.x).toBeLessThan(atX);
+          await expect(list.getByRole('option', {selected: true})).toHaveText(/^Europe\/Amsterdam/);
+          await list.getByRole('option', {name: /^Europe\/Andorra/}).click();
+          await expect(list).toBeHidden();
+          await expect(timeZone).toContainText('Europe/Andorra');
+        });
+      });
+
     test('a search shows its results from the top, one with no match says so, and Escape clears the search, then closes the list with the zone as it was', async ({
       page,
     }) => {
