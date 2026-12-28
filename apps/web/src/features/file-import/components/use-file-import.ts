@@ -21,7 +21,8 @@ import {accountName, accountNames} from '@/features/banking/utils/bank-account-n
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
 import {useAwaitedRead} from '@/hooks/use-awaited-read';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {isInSetup, useCurrentAccount} from '@/hooks/use-current-account';
+import {useSaveSetup} from '@/hooks/use-first-setup';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {
   HttpError,
@@ -524,7 +525,7 @@ export function useFileImport(place: ImportPlace) {
         kind: 'importing',
         files,
         found: {...found, names, failure: undefined},
-        fillsHome: connected !== undefined && hasNoData(connected),
+        fillsHome: isInSetup(currentAccount) || (connected !== undefined && hasNoData(connected)),
       };
       advance(importing);
       try {
@@ -565,6 +566,7 @@ export function useFileImport(place: ImportPlace) {
       advance,
       announceFailure,
       importFiles,
+      currentAccount,
       mapper,
       nameAccounts,
       putCurrent,
@@ -729,24 +731,26 @@ export function useFileImport(place: ImportPlace) {
     setStep({kind: 'choose', files: [], failure: refuseHere('folder_unread')});
   }, [setStep]);
 
+  const {mutate: saveSetup} = useSaveSetup();
   const pickBank = useCallback(
     (id: string) => {
+      saveSetup({statementBankId: id});
       setBankId(id);
       setStep(FRESH);
     },
-    [setBankId, setStep],
+    [saveSetup, setBankId, setStep],
   );
 
   const openNew = useCallback(
-    ({startsOver = false}: {startsOver?: boolean} = {}) => {
+    ({startsOver = false, bankId = null}: {startsOver?: boolean; bankId?: PickedBankId} = {}) => {
       notice.close(NOTICE_IDS.failed);
       setOpen(true);
       const current = currentRef.current;
       if (BUSY.includes(current.kind) || (!startsOver && isUnsettled(current)))
         return setStep(current);
-      setBankId(null);
+      setBankId(bankId);
       setBankSearch(NO_SEARCH);
-      setStep(START);
+      setStep(bankId ? FRESH : START);
     },
     [setBankId, setOpen, setStep],
   );

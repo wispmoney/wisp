@@ -33,17 +33,19 @@ function follow(onChange: () => void) {
   return () => void followers.delete(onChange);
 }
 
+const tellFollowers = () => followers.forEach((onChange) => onChange());
+
 function setOpen(signUp: OpenSignUp | null) {
   open = signUp;
-  for (const onChange of followers) onChange();
+  tellFollowers();
 }
 
 const openFor = (email: string) => (open?.email === normalizeEmail(email) ? open : null);
 
 export const signUpPasswordFor = (email: string) => openFor(email)?.password;
 
-export const useIsSignUpOpen = (email: string) =>
-  useSyncExternalStore(follow, () => openFor(email) !== null);
+export const useIsPasswordRemembered = (email: string) =>
+  useSyncExternalStore(follow, () => signUpPasswordFor(email) !== undefined);
 
 function closeSignUp() {
   open?.close();
@@ -62,7 +64,7 @@ export function rememberSignUpPassword(address: string, password: string) {
     onAnswer: ({tab, code, says}) => {
       if (says !== 'confirmed' || signUp.confirmed) return;
       endWith(signUp, {tab, code});
-      void learnLogin();
+      void learnLogin().finally(tellFollowers);
     },
   });
   signUp.close = () => {
@@ -100,7 +102,7 @@ async function confirmForTab(signUp: OpenSignUp, code: string, tab: string) {
       return void tellSignUpTabs(email, {tab, code, says: 'refused'});
     const account = await confirmSignUp({email, code, password}, {tab, quiet: true});
     announceAccountChange(account.id);
-    void learnLogin();
+    void learnLogin().finally(tellFollowers);
   } catch {
     void tellSignUpTabs(signUp.email, {tab, code, says: 'refused'});
   } finally {

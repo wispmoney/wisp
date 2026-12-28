@@ -941,6 +941,9 @@ export const OTHER_BANK_ID = 'other';
  */
 export type BankImportPickedBank = {bankId?: string};
 
+/** A bank's name without what the list adds in brackets ("ASN Bank" for "ASN Bank (also SNS and RegioBank)"). */
+export const bankShortName = ({name}: Pick<Bank, 'name'>) => name.replace(/\s*\(.*\)$/, '');
+
 /** Whether `id` is a bank the user may pick: one in `BANK_LIST`, or `OTHER_BANK_ID`. */
 export function isPickableBankId(id: string): boolean {
 	return id === OTHER_BANK_ID || BANK_LIST.some((bank) => bank.id === id);

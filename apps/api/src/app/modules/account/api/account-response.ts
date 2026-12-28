@@ -18,6 +18,9 @@ export function toAccountResponse(account: Account): AccountResponse {
 		aiCategorizationEnabled: account.aiCategorizationEnabled ?? true,
 		importReminderStep: account.importReminderStep ?? true,
 		monthStartDay: account.monthStartDay ?? 1,
+		setupDoneAt: account.setupDoneAt?.toISOString() ?? null,
+		statementBankId: account.statementBankId ?? null,
+		addDataReminderAt: account.addDataReminderAt?.toISOString() ?? null,
 		createdAt: account.createdAt.toISOString(),
 		updatedAt: account.updatedAt.toISOString(),
 	};
