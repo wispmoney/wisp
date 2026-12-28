@@ -81,7 +81,7 @@ test('on a phone, the button row hides what lies under it, also when the page en
   page,
   freshAccount: _account,
 }) => {
-  await page.setViewportSize({width: 390, height: 664});
+  await page.setViewportSize({width: 390, height: 568});
   await page.goto('/add-data?step=bank');
   const {root} = addDataPage(page);
   await root.getByRole('option', {name: 'Another bank'}).click();

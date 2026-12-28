@@ -88,8 +88,10 @@ const LINES: {
   },
   {
     state: 'Carried on after the last day with data',
-    points: daysOf(wave(31, 420_000, 60_000)).map((point, index) =>
-      index > LAST_COVERED ? {...point, value: CARRIED, carriedOn: true} : point,
+    points: daysOf(wave(31, 420_000, 60_000)).map((point, index, all) =>
+      index > LAST_COVERED
+        ? {...point, value: CARRIED, carriedFrom: all[LAST_COVERED].label}
+        : point,
     ),
     zero: 'when-near',
     running: true,
@@ -117,7 +119,7 @@ function LineSpecimen({
   const at = read ?? rest;
   const point = points[at];
   const amount = typeof point?.value === 'number' ? centsMoney(point.value, 'EUR') : 'no data';
-  const said = point?.carriedOn ? `${amount}, no data after ${points[LAST_COVERED].label}` : amount;
+  const said = point?.carriedFrom ? `no data after ${point.carriedFrom}` : amount;
   return (
     <LineChart
       points={points}

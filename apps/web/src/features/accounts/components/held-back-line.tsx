@@ -14,18 +14,12 @@ import {useLocalDate} from '@/hooks/use-local-date';
 
 const LINE = 'min-h-control content-center font-text text-control wrap-anywhere text-ink-quiet';
 
-export function HeldBackLine({
-  scope,
-  isOfOneAccount = false,
-}: {
-  scope: ReportScope | undefined;
-  isOfOneAccount?: boolean;
-}) {
+export function HeldBackLine({scope}: {scope: ReportScope | undefined}) {
   const today = useLocalDate();
   const names = useAccountNames();
   const {data: coverage} = useQuery(dataCoverageQueryOptions(today));
   const said = (notes: ScopeNotes) =>
-    heldBackNote(notes, (id) => names.get(id) ?? 'An account', today, {isOfOneAccount});
+    heldBackNote(notes, (id) => names.get(id) ?? 'An account', today);
   const expected = said(reachableNotes(coverage?.accounts ?? [], undefined, today)[0]);
   const note = scope && said(shownNotes(scope, null, undefined));
   return (

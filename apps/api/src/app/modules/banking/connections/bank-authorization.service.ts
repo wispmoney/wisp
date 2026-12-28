@@ -14,6 +14,7 @@ import {rawQuery} from '@core/database/raw-query';
 import {WispError} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
+import {endSetupWithData} from '@modules/account/first-setup';
 
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
@@ -349,6 +350,7 @@ export class BankAuthorizationService {
 				if (targetConnection.id !== pendingConnection.id) {
 					await connectionRepository.delete({id: pendingConnection.id});
 				}
+				await endSetupWithData(manager, accountId, new Date());
 				assertLocksHealthy();
 				return targetConnection.id;
 			});

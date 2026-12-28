@@ -2,6 +2,7 @@ import type {ErrorResponse, SignUpErrorCode} from '@wisp/contracts';
 
 import {OTHER_PASSWORD, PASSWORD} from '../../data/auth.data';
 import {
+  addDataPage,
   createVerifiedAccount,
   expect,
   home,
@@ -97,8 +98,10 @@ test.describe('Signup', () => {
       await expect(verifyEmailForm(page).verify).toBeDisabled();
       await verifyEmailForm(page).enterCode(` ${code.slice(0, 3)} ${code.slice(3)} `);
 
-      await home(page).arrived();
+      await addDataPage(page).setupArrived();
       await expectAccessible(page);
+      await addDataPage(page).skip.click();
+      await home(page).arrived();
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);
       await expect(profileSettings(page).email).toBeVisible();
@@ -120,6 +123,8 @@ test.describe('Signup', () => {
       await expectAccessible(page);
       await verifyEmailForm(page).enterPassword(PASSWORD);
 
+      await addDataPage(page).setupArrived();
+      await addDataPage(page).skip.click();
       await home(page).arrived();
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);

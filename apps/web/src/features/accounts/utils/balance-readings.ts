@@ -9,7 +9,6 @@ export type BalanceNow = {cents: number; currency: string};
 
 export type BalanceLineDay = ReadingDay & {
   isRunning: boolean;
-  carriedOn: boolean;
   accountsWithoutRate: string[];
 };
 
@@ -18,6 +17,7 @@ export type BalanceReading = {
   cents: number | null;
   currency: string | null;
   change?: {cents: number; since: string};
+  noDataAfter?: string;
 };
 
 type Point = {
@@ -110,7 +110,10 @@ export function balanceReadings(
         accountsWithoutRate: lacking,
         unknownAccounts: unknownIn(accounts),
         isRunning: !period.complete,
-        carriedOn: cents !== null && coveredThrough != null && period.end > coveredThrough,
+        carriedFrom:
+          cents !== null && coveredThrough && period.end > coveredThrough
+            ? coveredThrough
+            : undefined,
       },
     };
   });
@@ -118,7 +121,9 @@ export function balanceReadings(
   const points = first < 0 ? [] : all.slice(first);
   const known = points.filter(({day}) => day.known);
   const latest = known.pop();
-  const start = known.find(({accounts}) => knowsSameAccounts(accounts, latest!.accounts));
+  const start = known.find(
+    ({day, accounts}) => !day.carriedFrom && knowsSameAccounts(accounts, latest!.accounts),
+  );
   const isCompared = ({day, accounts}: Point) =>
     start !== undefined &&
     day.known &&
@@ -137,17 +142,19 @@ export function balanceReadings(
     cents: now?.cents ?? null,
     currency: now?.currency ?? currency,
     change: isNowOnLine ? change(days[days.length - 1].compared) : undefined,
+    noDataAfter: days[0]?.carriedFrom,
   };
   return {
     currency,
     days,
     since: start?.day.date,
     atRest,
-    on: ({date, through, compared}: BalanceLineDay): BalanceReading => ({
-      date,
+    on: ({date, through, compared, carriedFrom}: BalanceLineDay): BalanceReading => ({
+      date: carriedFrom ?? date,
       cents: through,
       currency,
-      change: change(compared),
+      change: carriedFrom ? undefined : change(compared),
+      noDataAfter: carriedFrom,
     }),
   };
 }

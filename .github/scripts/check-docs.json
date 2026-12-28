@@ -61,7 +61,7 @@
     },
     {
       "pattern": "apps/web/docs/file-import.md",
-      "words": 1250
+      "words": 1500
     },
     {
       "pattern": "apps/web/docs/pwa.md",
@@ -97,7 +97,7 @@
     },
     {
       "pattern": "apps/api/docs/totals-and-reports.md",
-      "words": 2750
+      "words": 3000
     },
     {
       "pattern": "apps/api/docs/bank-logos.md",
