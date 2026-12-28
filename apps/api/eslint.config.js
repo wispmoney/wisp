@@ -82,11 +82,13 @@ const RAW_SQL_FILES = {
 		`${MODULES}/web-vitals/web-vitals.service.ts`,
 	],
 };
-const SILENT_LIMIT_FILES = {
+const SLIDING_LIMIT_FILES = {
 	'the "address already has an account" notice': [
 		`${MODULES}/auth/auth.module.ts`,
 		`${MODULES}/auth/services/email-verifier.service.ts`,
 	],
+	'tries that a correct login gives back or clears': [`${MODULES}/auth/services/log-in-tries.service.ts`],
+	'windows without a block after them': ['src/app/core/rate-limit/request-limit.storage.ts'],
 };
 const PARSERS = `${FILE_IMPORT}/parsers`;
 const LATER_PARSER_FOLDERS = {
@@ -272,7 +274,7 @@ module.exports = [
 	},
 	{
 		files: ['src/app/**/*.ts'],
-		ignores: ['**/*.spec.ts', ...Object.values(SILENT_LIMIT_FILES).flat()],
+		ignores: ['**/*.spec.ts', ...Object.values(SLIDING_LIMIT_FILES).flat()],
 		rules: {'wisp/request-limits': 'error'},
 	},
 	{
