@@ -1,10 +1,12 @@
 import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
-import {Landmark, PiggyBank, Trash2} from 'lucide-react';
+import {Landmark, PiggyBank, Plug, Trash2} from 'lucide-react';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {Button, TextLink} from '@/components/core/button';
 import {type ChoiceRow, ChoiceRows} from '@/components/core/choice-rows';
+import {CodeBlock, CodeBlockLook} from '@/components/core/code-block';
+import {CopyButton} from '@/components/core/copy-button';
 import {Dialog} from '@/components/core/dialog';
 import {FactsList} from '@/components/core/facts-list';
 import {
@@ -37,6 +39,8 @@ import {offlineReason} from '@/utils/offline-reason';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
+const CODE_LINES =
+  '[mcp_servers.example]\nurl = "https://api.example.com/a-long-address-that-scrolls-inside-its-block/mcp"';
 const nothing = () => undefined;
 const answered = () => new Promise((resolve) => setTimeout(resolve, 800));
 const serverError = new HttpError(500, 'Unavailable');
@@ -309,7 +313,11 @@ function FieldParts() {
       <CodeSpecimens />
       <Specimen state='Text to copy'>
         <div data-sample='copy'>
-          <CopyField label='Access token' value='wisp_example_token_0123456789abcdef0123456789' />
+          <CopyField
+            label='Access token'
+            copyLabel='Copy token'
+            value='wisp_example_token_0123456789abcdef0123456789'
+          />
         </div>
       </Specimen>
       <Specimen state='Text to copy, focus'>
@@ -338,6 +346,41 @@ function FieldParts() {
           <CopyFieldLook
             label='Access token'
             value='wisp_example_token_0123456789abcdef0123456789'
+            copied={false}
+            refused={true}
+            onCopy={nothing}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Copy button, before and after'>
+        <div data-sample='copy-button'>
+          <CopyButton copied={false} label='Copy' of='config.toml' onCopy={nothing} />
+        </div>
+        <div data-sample='copy-button-copied'>
+          <CopyButton copied={true} onCopy={nothing} />
+        </div>
+      </Specimen>
+      <Specimen state='Code to copy'>
+        <div data-sample='code-block'>
+          <CodeBlock label='Server URL' code='https://api.example.com/mcp' />
+        </div>
+      </Specimen>
+      <Specimen state='Code to copy, longer than its block, copied'>
+        <div data-sample='code-block-copied'>
+          <CodeBlockLook
+            label='config.toml'
+            code={CODE_LINES}
+            copied={true}
+            refused={false}
+            onCopy={nothing}
+          />
+        </div>
+      </Specimen>
+      <Specimen state="Code to copy, couldn't copy">
+        <div data-sample='code-block-refused'>
+          <CodeBlockLook
+            label='Command'
+            code={CODE_LINES}
             copied={false}
             refused={true}
             onCopy={nothing}
@@ -546,6 +589,20 @@ function ShortSelect() {
   );
 }
 
+const TOOLS = [
+  {value: 'app', label: 'Example app', icon: <Plug aria-hidden />},
+  {value: 'editor', label: LONG_NAME, icon: <Plug aria-hidden />},
+];
+
+function IconSelect() {
+  const [tool, setTool] = useState('app');
+  return (
+    <div data-sample='select-field-icon'>
+      <SelectField label='Your AI tool' value={tool} onValueChange={setTool} options={TOOLS} />
+    </div>
+  );
+}
+
 function SavingSelect() {
   const [currency, setCurrency] = useState('NOK');
   const [saving, setSaving] = useState(false);
@@ -575,6 +632,9 @@ function SelectParts() {
     <Specimens>
       <Specimen state='A few options'>
         <ShortSelect />
+      </Specimen>
+      <Specimen state='Options with an icon'>
+        <IconSelect />
       </Specimen>
       <Specimen state='Many options, saved at once'>
         <SavingSelect />

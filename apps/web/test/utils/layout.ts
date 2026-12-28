@@ -802,7 +802,10 @@ export async function expectOwnFonts(scope: Locator) {
       .filter((element) =>
         [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
       )
-      .filter((element) => !/^"?(Geist|Newsreader) /.test(getComputedStyle(element).fontFamily))
+      .filter(
+        (element) =>
+          !/^(ui-monospace|"?(Geist|Newsreader) )/.test(getComputedStyle(element).fontFamily),
+      )
       .map((element) => `${element.tagName} ${element.textContent?.trim().slice(0, 40)}`),
   );
   expect(borrowed, 'text in a font its part does not set').toEqual([]);

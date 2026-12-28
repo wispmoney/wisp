@@ -11,6 +11,7 @@ const CONNECT_TO = {
   send: 'send the link',
   export: 'export your data',
   delete: 'delete your account',
+  create: 'create an access token',
 } as const;
 
 export function CommitButton({

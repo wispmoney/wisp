@@ -18,6 +18,9 @@ import {
   rateLimited,
   stackSetting,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {installPrompts, offerInstall, reportInstalled} from '../../utils/install-offer';
+import {boxOf} from '../../utils/layout';
 import {
   ENDPOINT,
   KEYS,
@@ -57,24 +60,12 @@ const deviceNote = (page: Page) => deviceGroup(page).getByRole('status');
 const deviceSwitch = (page: Page) =>
   deviceGroup(page).getByRole('switch', {name: 'Bank connections'});
 
-test.beforeEach(async ({freshAccount: _account}) => {});
+async function expectDevice(page: Page, state: 'on' | 'off') {
+  await expect(deviceSwitch(page)).toBeChecked({checked: state === 'on'});
+  await expect(deviceSwitch(page)).toBeEnabled();
+}
 
-// Chrome: fires its install event shortly after the page loads.
-const offerInstall = (page: Page) =>
-  page.addInitScript(() => {
-    const prompts: string[] = [];
-    (window as unknown as {installPrompts: string[]}).installPrompts = prompts;
-    window.addEventListener('load', () => {
-      const event = Object.assign(new Event('beforeinstallprompt', {cancelable: true}), {
-        prompt: () => {
-          prompts.push('prompt');
-          return Promise.resolve();
-        },
-        userChoice: Promise.resolve({outcome: 'accepted'}),
-      });
-      window.dispatchEvent(event);
-    });
-  });
+test.beforeEach(async ({freshAccount: _account}) => {});
 
 test.describe('Notification settings', () => {
   test('allows notifications only from the button, registers this device and turns it off again', async ({
@@ -85,18 +76,18 @@ test.describe('Notification settings', () => {
     const requests = await recordSubscriptionRequests(page);
 
     await page.goto('/settings/notifications');
-    await expect(deviceSwitch(page)).not.toBeChecked();
+    await expectDevice(page, 'off');
     expect((await pushState(page)).permissionRequests).toBe(0);
 
-    await clickSwitchRowCorner(deviceSwitch(page).locator('xpath=..'));
-    await expect(deviceSwitch(page)).toBeChecked();
+    await clickSwitchRowCorner(deviceSwitch(page));
+    await expectDevice(page, 'on');
     const state = await pushState(page);
     expect(state.permissionRequests).toBe(1);
     expect(state.subscribeKeyLength).toBe(65);
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
     await deviceSwitch(page).click();
-    await expect(deviceSwitch(page)).not.toBeChecked();
+    await expectDevice(page, 'off');
     expect((await pushState(page)).subscribed).toBe(false);
     expect(requests[requests.length - 1]).toEqual({method: 'DELETE', body: {endpoint: ENDPOINT}});
   });
@@ -110,32 +101,33 @@ test.describe('Notification settings', () => {
     const put = {method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}};
 
     await page.goto('/settings/notifications');
-    await expect(deviceSwitch(page)).toBeChecked();
+    await expectDevice(page, 'on');
     expect(requests).toEqual([put]);
     expect((await pushState(page)).permissionRequests).toBe(0);
 
     await deviceSwitch(page).click();
-    await expect(deviceSwitch(page)).not.toBeChecked();
+    await expectDevice(page, 'off');
     await expect.poll(() => requests.length).toBe(2);
 
     await page.reload();
-    await expect(deviceSwitch(page)).not.toBeChecked();
+    await expectDevice(page, 'off');
     expect((await pushState(page)).subscribed).toBe(false);
     expect(requests).toHaveLength(2);
 
     await deviceSwitch(page).click();
-    await expect(deviceSwitch(page)).toBeChecked();
+    await expectDevice(page, 'on');
     expect(requests).toEqual([put, {method: 'DELETE', body: {endpoint: ENDPOINT}}, put]);
 
     await page.reload();
-    await expect(deviceSwitch(page)).toBeChecked();
+    await expectDevice(page, 'on');
     await expect.poll(() => requests.length).toBe(4);
     expect(requests[3]).toEqual(put);
     expect((await pushState(page)).permissionRequests).toBe(0);
   });
 
-  test("with the account's bank alerts off, a device stays off until its switch turns both on, and an alert choice that fails to save is put back", async ({
+  test("with the account's bank alerts off, a device stays off until its switch turns both on, and an alert choice that fails to save is put back, which gives way to the reason offline", async ({
     page,
+    context,
   }) => {
     await setBankAlerts(page, false);
     await stubPush(page, {permission: 'granted'});
@@ -149,23 +141,27 @@ test.describe('Notification settings', () => {
     const put = {method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}};
 
     await page.goto('/settings/notifications');
-    await expect(deviceSwitch(page)).not.toBeChecked();
+    await expectDevice(page, 'off');
     expect(requests).toEqual([]);
 
     await deviceSwitch(page).click();
-    const failure = page.getByText("Couldn't turn on notifications for this device. Try again.");
-    await expect(failure).toBeVisible();
-    expect(await countAfterToasts(page, failure)).toBe(1);
-    await expect(deviceSwitch(page)).not.toBeChecked();
+    await expect(deviceGroup(page).getByRole('alert')).toHaveText(
+      "Couldn't turn on notifications for this device. Try again.",
+    );
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await expectDevice(page, 'off');
+    await context.setOffline(true);
+    await expect(deviceSwitch(page)).toHaveAccessibleDescription('Offline · Connect to save');
+    await expect(deviceGroup(page).getByRole('alert')).toHaveText('');
+    await context.setOffline(false);
 
     await deviceSwitch(page).click();
-    await expect(deviceSwitch(page)).toBeChecked();
-    await expect(deviceSwitch(page)).toBeEnabled();
+    await expectDevice(page, 'on');
     expect(saves).toEqual([{bankConnections: true}, {bankConnections: true}]);
     expect(requests[0]).toEqual(put);
 
     await deviceSwitch(page).click();
-    await expect(deviceSwitch(page)).not.toBeChecked();
+    await expectDevice(page, 'off');
     expect((await pushState(page)).subscribed).toBe(false);
     expect(saves).toHaveLength(2);
   });
@@ -201,12 +197,12 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
-    await expect(deviceSwitch(page)).not.toBeChecked();
+    await expectDevice(page, 'off');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     expect(requests).toEqual([]);
 
     await deviceSwitch(page).click();
-    await expect(deviceSwitch(page)).toBeChecked();
+    await expectDevice(page, 'on');
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
   });
 
@@ -249,7 +245,7 @@ test.describe('Notification settings', () => {
 
       await page.goto('/settings/notifications');
       await expect.poll(() => failed).toBe(true);
-      await expect(deviceSwitch(page)).not.toBeChecked();
+      await expectDevice(page, 'off');
       expect((await pushState(page)).subscribed).toBe(false);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       expect(requests).toEqual([]);
@@ -299,6 +295,8 @@ test.describe('Notification settings', () => {
     await expect.poll(async () => (await pushState(page)).subscribeKeyLength).toBe(65);
     await expect.poll(async () => (await pushState(page)).subscribed).toBe(false);
     await expect(deviceSwitch(page)).not.toBeChecked();
+    await expect(deviceSwitch(page)).toBeDisabled();
+    await expect(deviceSwitch(page)).toHaveAccessibleDescription('Offline · Connect to save');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     expect(requests).toEqual([]);
   });
@@ -350,6 +348,25 @@ test.describe('Notification settings', () => {
     });
   }
 
+  test('on a phone, Emails keeps its place when the bank alert settings arrive', async ({page}) => {
+    await page.setViewportSize({width: 320, height: 844});
+    await stubPush(page);
+    await withPushKey(page);
+    const release = await holdRequests(page, `${API_URL}/notifications`);
+    const emails = page.getByRole('heading', {name: 'Emails', exact: true});
+    try {
+      await page.goto('/settings/notifications');
+      await expect(emails).toBeVisible();
+      await expect(deviceGroup(page)).toContainText('Bank connections');
+      const before = await boxOf(emails);
+      release();
+      await expect(deviceSwitch(page)).toBeEnabled();
+      expect(await boxOf(emails)).toEqual(before);
+    } finally {
+      release();
+    }
+  });
+
   test('says how to unblock notifications when permission is refused', async ({page}) => {
     await stubPush(page, {answer: 'denied'});
     await withPushKey(page);
@@ -376,9 +393,10 @@ test.describe('Notification settings', () => {
 
     test.setTimeout(30000);
     await page.goto('/settings/notifications');
-    await expect(
-      page.getByRole('heading', {name: "Couldn't load notification settings"}),
-    ).toBeVisible({timeout: 15000});
+    await expect(deviceGroup(page).getByRole('alert')).toContainText(
+      "Couldn't load notification settings",
+      {timeout: 15000},
+    );
     fail = false;
     await settingsDialog(page).root.getByRole('button', {name: 'Try again'}).click();
     await expect(deviceSwitch(page)).toBeEnabled();
@@ -392,11 +410,7 @@ test.describe('Notification settings', () => {
     await page.goto('/settings/appearance');
     const install = settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'});
     await install.click();
-    await expect
-      .poll(() =>
-        page.evaluate(() => (window as unknown as {installPrompts: string[]}).installPrompts),
-      )
-      .toEqual(['prompt']);
+    await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     // Chrome: its install prompt opens once per event.
     await expect(install).toHaveCount(0);
   });
@@ -434,54 +448,32 @@ test.describe('Notification settings', () => {
     await expect(deviceGroup(page)).toHaveCount(0);
   });
 
-  for (const {device, userAgent, status, install} of [
-    {
-      device: 'an iPhone before iOS 16.4',
-      userAgent:
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1',
-      status: 'Notifications need iOS 16.4 or later. Update this device to turn them on.',
-      install: true,
-    },
-    {
-      device: 'an Android browser tab',
-      userAgent:
-        'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
-      status:
-        'Install Wisp first. Open the browser menu, choose Install app, and open Wisp from your home screen.',
-      install: false,
-    },
-  ]) {
-    test.describe(`on ${device}`, () => {
-      test.use({userAgent});
-
-      test('explains what to do instead of offering the switch, and subscribes nothing on its own', async ({
-        page,
-      }) => {
-        await stubPush(page, {permission: 'granted'});
-        await withPushKey(page);
-        const requests = await recordSubscriptionRequests(page);
-
-        await page.goto('/settings/notifications');
-
-        await expect(deviceNote(page)).toHaveText(status);
-        await expect(deviceSwitch(page)).toHaveCount(0);
-        expect((await pushState(page)).subscribeCalls).toBe(0);
-        expect(requests).toEqual([]);
-
-        await page.goto('/settings/appearance');
-        const settingsRow = settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'});
-        await expect(
-          settingsDialog(page).root.getByRole('radiogroup', {name: 'Theme'}),
-        ).toBeVisible();
-        await expect(settingsRow).toHaveCount(install ? 1 : 0);
-      });
-    });
-  }
-
   test.describe('on an iPhone before iOS 16.4', () => {
     test.use({
       userAgent:
         'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1',
+    });
+
+    test('explains what to do instead of offering the switch, and subscribes nothing on its own', async ({
+      page,
+    }) => {
+      await stubPush(page, {permission: 'granted'});
+      await withPushKey(page);
+      const requests = await recordSubscriptionRequests(page);
+
+      await page.goto('/settings/notifications');
+
+      await expect(deviceNote(page)).toHaveText(
+        'Notifications need iOS 16.4 or later. Update this device to turn them on.',
+      );
+      await expect(deviceSwitch(page)).toHaveCount(0);
+      expect((await pushState(page)).subscribeCalls).toBe(0);
+      expect(requests).toEqual([]);
+
+      await page.goto('/settings/appearance');
+      await expect(
+        settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'}),
+      ).toBeVisible();
     });
 
     test("Appearance's Home Screen steps say that only Safari can add Wisp", async ({page}) => {
@@ -497,29 +489,107 @@ test.describe('Notification settings', () => {
     });
   });
 
-  test.describe('on an iPhone browser tab', () => {
-    test.use({
+  for (const {tab, userAgent, firstStep} of [
+    {
+      tab: 'an iPhone browser tab',
       userAgent:
         'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+      firstStep: '1Tap Share in the toolbar.',
+    },
+    {
+      tab: 'an Android browser tab',
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
+      firstStep: "1Open the browser's menu .",
+    },
+  ]) {
+    test.describe(`on ${tab}`, () => {
+      test.use({userAgent});
+
+      test('offers installing in place of the switch, opens the Home Screen steps, and subscribes nothing on its own', async ({
+        page,
+      }) => {
+        await stubPush(page, {permission: 'granted'});
+        await withPushKey(page);
+        const requests = await recordSubscriptionRequests(page);
+
+        await page.goto('/settings/notifications');
+        await expect(deviceSwitch(page)).toHaveCount(0);
+        await deviceGroup(page)
+          .getByRole('button', {name: /^Install Wisp to get notifications/})
+          .click();
+        const steps = page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'});
+        await expect(steps.getByRole('listitem').first()).toHaveText(firstStep);
+        expect((await pushState(page)).subscribeCalls).toBe(0);
+        expect(requests).toEqual([]);
+      });
+    });
+  }
+
+  test.describe('installing from Chrome on Android', () => {
+    test.use({
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36',
     });
 
-    test('offers installing in place of the switch, opens the Home Screen steps, and subscribes nothing on its own', async ({
+    test("accepting the browser's dialog says to open Wisp from the home screen", async ({
       page,
     }) => {
       await stubPush(page, {permission: 'granted'});
       await withPushKey(page);
-      const requests = await recordSubscriptionRequests(page);
+      await offerInstall(page);
 
       await page.goto('/settings/notifications');
-      await expect(deviceSwitch(page)).toHaveCount(0);
       await deviceGroup(page)
         .getByRole('button', {name: /^Install Wisp to get notifications/})
         .click();
-      await expect(page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'})).toBeVisible();
+
+      await expect(deviceNote(page)).toHaveText(
+        'Open Wisp from your home screen to turn on notifications.',
+      );
+      expect(await installPrompts(page)).toEqual(['prompt']);
       expect((await pushState(page)).subscribeCalls).toBe(0);
-      expect(requests).toEqual([]);
     });
   });
+
+  for (const {browser, userAgent} of [
+    {
+      browser: 'Firefox',
+      userAgent: 'Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0',
+    },
+    {
+      browser: 'Samsung Internet',
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36',
+    },
+  ]) {
+    test.describe(`in ${browser} on Android`, () => {
+      test.use({userAgent});
+
+      test('points to Chrome, also once the browser reports an install', async ({page}) => {
+        await stubPush(page, {permission: 'granted'});
+        await withPushKey(page);
+        const requests = await recordSubscriptionRequests(page);
+        const inChrome =
+          'Notifications need Wisp installed with Chrome. Open Wisp in Chrome, log in there and install it.';
+
+        await page.goto('/settings/notifications');
+        await expect(deviceNote(page)).toHaveText(inChrome);
+        await expect(deviceSwitch(page)).toHaveCount(0);
+
+        await reportInstalled(page);
+        await nextFrames(page);
+        await expect(deviceNote(page)).toHaveText(inChrome);
+        expect((await pushState(page)).subscribeCalls).toBe(0);
+        expect(requests).toEqual([]);
+
+        await page.goto('/settings/appearance');
+        await expect(
+          settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'}),
+        ).toBeVisible();
+      });
+    });
+  }
 
   test('the app icon counts transactions to review, and logging out clears it and this device', async ({
     page,
@@ -537,7 +607,7 @@ test.describe('Notification settings', () => {
     const requests = await recordSubscriptionRequests(page);
 
     await page.goto('/settings/notifications');
-    await expect(deviceSwitch(page)).toBeChecked();
+    await expectDevice(page, 'on');
     await expect.poll(async () => (await pushState(page)).badges).toEqual([2]);
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
@@ -556,7 +626,7 @@ test.describe('Notification settings', () => {
     });
     expect(login.status()).toBe(200);
     await page.goto('/settings/notifications');
-    await expect(deviceSwitch(page)).toBeChecked();
+    await expectDevice(page, 'on');
     await expect
       .poll(() => requests)
       .toEqual([
@@ -573,7 +643,7 @@ test.describe('Notification settings', () => {
     await withPushKey(page);
     const requests = await recordSubscriptionRequests(page);
     await page.goto('/settings/notifications');
-    await expect(deviceSwitch(page)).toBeChecked();
+    await expectDevice(page, 'on');
     await expect.poll(() => requests.length).toBe(1);
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))

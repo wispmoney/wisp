@@ -170,20 +170,20 @@ test('a copied text says so for a moment; a browser that refuses gets a line to 
   await field.focus();
   const token = await field.inputValue();
   expect(await selectedText(field)).toBe(token);
-  await part.getByRole('button', {name: 'Copy'}).click();
+  await part.getByRole('button', {name: 'Copy token'}).click();
   await expect(part.getByRole('button', {name: 'Copied'})).toBeVisible();
   expect(await copies()).toEqual([token]);
   expect(layoutShifts(before, await places(part))).toEqual([]);
-  await expect(part.getByRole('button', {name: 'Copy', exact: true})).toBeVisible();
+  await expect(part.getByRole('button', {name: 'Copy token', exact: true})).toBeVisible();
 
   await page.evaluate(() => {
     Clipboard.prototype.writeText = () => Promise.reject(new Error('refused'));
   });
   await recordAlerts(page);
   const refused = "Couldn't copy. Select it and copy it by hand.";
-  await part.getByRole('button', {name: 'Copy'}).click();
+  await part.getByRole('button', {name: 'Copy token'}).click();
   await expect(part.getByRole('alert')).toHaveText(refused);
-  await part.getByRole('button', {name: 'Copy'}).click();
+  await part.getByRole('button', {name: 'Copy token'}).click();
   await expect.poll(() => alerts(page)).toEqual([refused, refused]);
   expect(layoutShifts(before, await places(part))).toEqual([]);
 });

@@ -1,18 +1,17 @@
 import type {Session} from '@wisp/contracts';
-import {type ReactNode, useEffect, useRef} from 'react';
+import type {ReactNode} from 'react';
 
 import {Dialog} from '@/components/core/dialog';
 import {PropertyRow} from '@/components/core/property-row';
 import {useIsOnline} from '@/hooks/use-connection';
-import {useFailureReport} from '@/hooks/use-failure-report';
 import {useLogOut} from '@/hooks/use-logout';
-import {isReportedElsewhere} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {useRevokeAllSessions} from '../../api/use-revoke-all-sessions';
 import {useRevokeSession} from '../../api/use-revoke-session';
 import {deviceState} from '../../utils/device-state';
 import {formatMoment} from '../../utils/format-settings-date';
+import {useClosesWhileBusy} from '../use-closes-while-busy';
 
 const OTHERS = 'others';
 export type Leaving = Session | typeof OTHERS;
@@ -95,31 +94,16 @@ export function LogOutDialog({
     failed,
     run,
   } = useQuestion(leaving);
-  const {inPlace, giveWay, trackShown, attempt} = useFailureReport(failed);
-  const key = keyOf(leaving);
-  const shown = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    shown.current = open ? key : undefined;
-    return () => {
-      shown.current = undefined;
-    };
-  }, [key, open]);
-
-  const close = () => {
-    giveWay();
-    onClose();
-  };
-  const leave = async () => {
-    trackShown(true);
-    const report = attempt();
-    try {
-      await run();
-      if (shown.current === key) close();
-    } catch (error) {
-      trackShown(shown.current === key);
-      if (!isReportedElsewhere(error)) report(error);
-    }
-  };
+  const {
+    failure,
+    close,
+    run: leave,
+  } = useClosesWhileBusy({
+    asked: keyOf(leaving),
+    open,
+    failed,
+    onClose,
+  });
   return (
     <Dialog
       negative
@@ -132,8 +116,8 @@ export function LogOutDialog({
       busy={busy}
       busyLabel='Logging out…'
       cancelWhileBusy='Close'
-      failure={inPlace}
-      onConfirm={() => void leave()}
+      failure={failure}
+      onConfirm={() => void leave(run)}
       returnTo={returnTo}
     >
       {facts}
