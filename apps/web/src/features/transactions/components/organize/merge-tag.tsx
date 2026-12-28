@@ -103,6 +103,7 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
     <>
       <div className='pt-1 pb-3'>
         <PropertyRow
+          labelYields
           label={<TagLabel tag={shown.tag} size='choice' />}
           value={
             <span>
@@ -112,11 +113,13 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
           }
         />
         <PropertyRow
+          labelYields
           label={<TagLabel tag={shown.target} size='choice' />}
           value={<WholeCount count={shown.target.transactionCount} />}
         />
         <PropertyGroup title='After merging'>
           <PropertyRow
+            labelYields
             label={<TagLabel tag={shown.target} size='choice' />}
             value={
               <Result

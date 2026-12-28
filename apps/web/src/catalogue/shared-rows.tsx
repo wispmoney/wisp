@@ -248,6 +248,12 @@ function PropertyRows() {
             onClick={nothing}
           />
           <PropertyRow data-sample='property-unbroken' label='Reference' value={UNBROKEN} />
+          <PropertyRow
+            labelYields
+            data-sample='property-label-yields'
+            label={<TagLabel tag={{name: LONG_NAME, color: 'blue'}} size='choice' />}
+            value='12 transactions'
+          />
           <PropertyRow label={LONG_NAME} value='−IDR 1,234,567,890.12' />
           <PropertyRow
             top

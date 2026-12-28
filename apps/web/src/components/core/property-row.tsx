@@ -8,6 +8,7 @@ import {WordBone} from './line-bone';
 const ROW =
   'flex min-h-property w-full flex-wrap content-center items-center gap-x-2 py-property-room text-left font-text wide:pointer-fine:min-h-property-wide';
 const LABEL = 'max-w-full shrink-0 text-property wrap-anywhere text-ink-quiet';
+const YIELDING_LABEL = 'min-w-0 flex-[1_1_6rem]';
 const VALUE =
   'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
 
@@ -45,6 +46,7 @@ type PropertyRowProps = Data & {
         look?: undefined;
         busy?: undefined;
         action?: undefined;
+        labelYields?: undefined;
         top?: undefined;
       }
     | {
@@ -54,6 +56,7 @@ type PropertyRowProps = Data & {
         look?: keyof typeof PRESSED_VALUE;
         busy?: boolean;
         action?: undefined;
+        labelYields?: undefined;
         top?: undefined;
       }
     | {
@@ -63,6 +66,7 @@ type PropertyRowProps = Data & {
         look?: undefined;
         busy?: undefined;
         action?: ReactNode;
+        labelYields?: boolean;
         top?: boolean;
       }
   );
@@ -91,6 +95,7 @@ export function PropertyRow({
   label,
   value,
   mark,
+  labelYields = false,
   oneLine = false,
   loading = false,
   onClick,
@@ -135,8 +140,8 @@ export function PropertyRow({
     );
   return (
     <dl className={cn(ROW, action && 'gap-y-property-room', top && TOP)} {...data}>
-      <dt className={LABEL}>{label}</dt>
-      <dd className={cn(VALUE, 'text-ink')}>
+      <dt className={cn(LABEL, labelYields && YIELDING_LABEL)}>{label}</dt>
+      <dd className={cn(VALUE, 'text-ink', labelYields && 'ml-auto flex-none')}>
         {shown}
         {action && (
           <span className={cn('flex shrink-0 pl-1.5', TALL, 'wide:pointer-coarse:-my-0.5')}>

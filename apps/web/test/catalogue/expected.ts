@@ -2962,6 +2962,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-label-yields', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
     {
       sample: 'property-detail',
