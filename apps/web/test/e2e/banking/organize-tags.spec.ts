@@ -20,7 +20,13 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {errorReply, fulfillError, holdRequests, loseReplies} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillError,
+  holdRequests,
+  loseReplies,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {pastTheRetries} from '../../utils/clock';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
@@ -334,7 +340,7 @@ test('a filter on a merged tag takes the kept tag, also when the tags can only b
   await bankData(travels());
   await page.goto(filteredBy(await tagNamed(page, 'Italy')));
   const sheet = await openMerge(page, 'Italy', 'Lisbon');
-  await errorReply(page, TAGS, {method: 'GET', status: 400});
+  await rateLimited(page, TAGS, {method: 'GET'});
   await sheet.commit.click();
   await expect(sheet.step('Tags')).toContainText('Merged Italy into Lisbon');
   await page.unroute(TAGS);
