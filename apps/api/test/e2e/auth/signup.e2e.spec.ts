@@ -172,7 +172,6 @@ describe('AuthController - Signup', () => {
 			await signUp(signUpDto).expect(204);
 
 			const account = await storedAccount(signUpDto.email);
-			expect(account.name).toBe('');
 			expect(account.isEmailVerified).toBe(false);
 			expect(account.baseCurrency).toBeNull();
 			expect(account.timeZone).toBe('Europe/Lisbon');

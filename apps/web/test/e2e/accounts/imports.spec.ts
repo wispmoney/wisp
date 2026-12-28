@@ -138,22 +138,22 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(rows).toHaveCount(3);
     await rows.first().click();
     const summary = addDataPage(page).showing('Statements imported');
-    await summary.getByRole('button', {name: 'Remove import'}).click();
-    const confirm = addDataPage(page).showing('Remove this import?');
+    await summary.getByRole('button', {name: 'Delete import'}).click();
+    const confirm = addDataPage(page).showing('Delete this import?');
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(
-      'This removes the 5 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
+      'This deletes the 5 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
     );
     await expect(
-      confirm.getByRole('list', {name: 'Removed too'}).getByRole('listitem'),
+      confirm.getByRole('list', {name: 'Deleted too'}).getByRole('listitem'),
     ).toHaveCount(1);
-    await confirm.getByRole('button', {name: 'Remove import'}).click();
+    await confirm.getByRole('button', {name: 'Delete import'}).click();
     const again = confirm.getByRole('button', {name: 'Try again'});
-    await expect(confirm.getByText("Couldn't remove the import. Try again.")).toBeVisible();
+    await expect(confirm.getByText("Couldn't delete the import. Try again.")).toBeVisible();
     await expect(again).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await again.click();
-    await expect(page.getByText('Import removed')).toBeVisible();
+    await expect(page.getByText('Import deleted')).toBeVisible();
     await expect(confirm).toBeHidden();
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('1 file · nothing new');
@@ -171,17 +171,17 @@ test.describe('imports in Settings and on Accounts', () => {
     await importRows(page).first().click();
     await addDataPage(page)
       .showing('Statement imported')
-      .getByRole('button', {name: 'Remove import'})
+      .getByRole('button', {name: 'Delete import'})
       .click();
     const removed = await page.request.delete(`${API_URL}/bank-imports/${gone.id}`, {
       headers: APP_ORIGIN_HEADERS,
     });
     expect(removed.ok()).toBe(true);
-    const confirm = addDataPage(page).showing('Remove this import?');
-    await confirm.getByRole('button', {name: 'Remove import'}).click();
+    const confirm = addDataPage(page).showing('Delete this import?');
+    await confirm.getByRole('button', {name: 'Delete import'}).click();
 
     const notFound = toasts(page).filter({hasText: "Couldn't find this import"});
-    await expect(notFound).toContainText('It may already have been removed.');
+    await expect(notFound).toContainText('It may already have been deleted.');
     expect(await countAfterToasts(page, notFound)).toBe(1);
     await expect(confirm).toBeHidden();
     await expect(importRows(page)).toHaveCount(0);
@@ -360,12 +360,12 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(imports.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
 
     await importRows(panel).first().click();
-    await addDataPage(page).root.getByRole('button', {name: 'Remove import'}).click();
+    await addDataPage(page).root.getByRole('button', {name: 'Delete import'}).click();
     await addDataPage(page)
-      .showing('Remove this import?')
-      .getByRole('button', {name: 'Remove import'})
+      .showing('Delete this import?')
+      .getByRole('button', {name: 'Delete import'})
       .click();
-    await expect(page.getByText('Import removed')).toBeVisible();
+    await expect(page.getByText('Import deleted')).toBeVisible();
     await expect(importRows(panel)).toHaveCount(1);
     await expect(importRows(panel)).toContainText('1 file · 1 new');
     await expect(balanceSource(panel)).toContainText('No balance yet');
@@ -444,7 +444,7 @@ test.describe('imports in Settings and on Accounts', () => {
   }) => {
     const savings = await importSavingsWithBalance(page);
     const {saved, balance, source, dialog} = balancePanel(page);
-    await page.goto(`/accounts/${savings.accountId}`);
+    await page.goto(`/accounts?accountId=${savings.accountId}`);
     await expect(balance).toContainText('-€42.10');
     await expect(source).toContainText(/^Entered \d{1,2} [A-Z][a-z]{2}/);
     const editSavings = source.getByRole('button', {name: 'Edit balance of Example Savings'});
@@ -463,7 +463,7 @@ test.describe('imports in Settings and on Accounts', () => {
   }) => {
     const wallet = await importWallet(page);
     const {saved, balance, source, dialog} = balancePanel(page);
-    await page.goto(`/accounts/${wallet.accountId}`);
+    await page.goto(`/accounts?accountId=${wallet.accountId}`);
     await expect(source).toContainText('No balance yet');
     const addWallet = source.getByRole('button', {name: 'Add balance of Example Wallet'});
     await expect(addWallet).toHaveText('Add balance');
@@ -502,7 +502,7 @@ test.describe('imports in Settings and on Accounts', () => {
     const savings = await importSavingsWithBalance(page);
     const {saved, balance, source, dialog} = balancePanel(page);
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto(`/accounts/${savings.accountId}`);
+    await page.goto(`/accounts?accountId=${savings.accountId}`);
     await source.getByRole('button', {name: 'Edit balance of Example Savings'}).click();
     const phoneField = dialog.getByLabel('Balance of Example Savings today');
     await expectInsideViewport(page, dialog.getByRole('button', {name: 'Cancel'}));
@@ -560,7 +560,7 @@ test.describe('imports in Settings and on Accounts', () => {
     ).toBeVisible();
     await expect(panel.getByRole('term').filter({hasText: 'Access until'})).toHaveCount(0);
     await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);
-    await expect(panel.getByRole('button', {name: 'Remove account'})).toBeVisible();
+    await expect(panel.getByRole('button', {name: 'Delete account'})).toBeVisible();
     expect(refreshes.filter((url) => url.includes(card.connectionId))).toEqual([]);
   });
 

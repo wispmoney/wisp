@@ -6,7 +6,7 @@ export const SAVED_DATA_KEY = 'wisp-offline-cache';
 
 export type SavedData = {
   timestamp: number;
-  clientState: {queries: {queryKey: string[]; state: {dataUpdatedAt: number}}[]};
+  clientState: {queries: {queryKey: string[]; state: {dataUpdatedAt: number; data?: unknown}}[]};
 };
 
 export const readSavedData = (page: Page) =>
@@ -18,6 +18,9 @@ export const readSavedData = (page: Page) =>
 // Radix: an open modal hides the header status from assistive tech but not from sight.
 export const offlineStatus = (page: Page) =>
   page.getByRole('status', {includeHidden: true}).filter({hasText: /^Offline/, visible: true});
+
+export const outdatedStatus = (page: Page) =>
+  page.getByRole('status').filter({hasText: /^Couldn't update/, visible: true});
 
 export const unreachableHeading = (page: Page) =>
   page.getByRole('heading', {name: "Can't reach Wisp"});

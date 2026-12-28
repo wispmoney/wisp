@@ -1,4 +1,3 @@
-import {ACCOUNT_NAME_MAX_LENGTH} from '@wisp/contracts';
 import {z} from 'zod';
 
 const EMAIL_TOO_LONG = 'Use 255 characters or fewer.';
@@ -18,8 +17,3 @@ export const passwordSchema = (requiredMessage = 'Enter your password.') =>
     .min(1, requiredMessage)
     .min(8, PASSWORD_TOO_SHORT)
     .max(255, PASSWORD_TOO_LONG);
-
-export const nameSchema = z
-  .string()
-  .min(1, 'Enter your name.')
-  .max(ACCOUNT_NAME_MAX_LENGTH, `Use ${ACCOUNT_NAME_MAX_LENGTH} characters or fewer.`);

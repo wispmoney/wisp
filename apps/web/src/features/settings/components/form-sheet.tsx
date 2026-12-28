@@ -13,7 +13,6 @@ import {AccountDeleteForm} from './account-delete/account-delete-form';
 import {DataExportForm} from './data-export/data-export-form';
 import {EmailChangeForm} from './email-change/email-change-form';
 import {MonthStartForm} from './month-start-form';
-import {NameChangeForm} from './name-change-form';
 import {PasswordChangeForm} from './password-change/password-change-form';
 import {TwoFactorOffForm} from './two-factor/two-factor-off-form';
 import {TwoFactorSetupForm} from './two-factor/two-factor-setup-form';
@@ -25,7 +24,6 @@ type SettingsFormEntry = {
 };
 
 const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
-  'change-name': {title: 'Change name', content: () => <NameChangeForm />},
   'change-email': {title: 'Change email', content: () => <EmailChange />},
   'change-month-start': {title: 'Month start', content: () => <MonthStart />},
   'change-password': {

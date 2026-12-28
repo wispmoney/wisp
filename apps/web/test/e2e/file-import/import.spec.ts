@@ -279,7 +279,7 @@ test.describe('importing statement files', () => {
     await expect(files.wentTo).toContainText('Example everyday account');
     await expect(files.wentTo).toContainText('Current account · EUR · Example Bank');
     await expect(dialog.getByRole('button', {name: /^1 possible duplicate/})).toBeVisible();
-    await expect(dialog.getByRole('button', {name: 'Remove import'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Delete import'})).toBeVisible();
     await expect(files.balance).toHaveCount(0);
     await expect(files.reminder).toHaveCount(0);
     expect(sent.uploads.map(sentForm)).toMatchObject([
