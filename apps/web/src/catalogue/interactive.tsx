@@ -440,6 +440,34 @@ function AboveDemo() {
   );
 }
 
+function FromStartDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className='flex'>
+      <Button
+        data-sample='start-open'
+        variant='text'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        2 accounts
+      </Button>
+      <Layer
+        startsAtOpener
+        open={open}
+        title='Accounts'
+        opener={opener}
+        onClose={() => setOpen(false)}
+      >
+        <p className='text-copy text-ink-soft'>Daily spending</p>
+      </Layer>
+    </div>
+  );
+}
+
 function AlreadyOpenDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -1763,6 +1791,9 @@ export function Interactive() {
           </Specimen>
           <Specimen state='Above its button on a wide screen'>
             <AboveDemo />
+          </Specimen>
+          <Specimen state='From the left edge of its button'>
+            <FromStartDemo />
           </Specimen>
           <Specimen state='Named by the link that opened the page'>
             <AlreadyOpenDemo />

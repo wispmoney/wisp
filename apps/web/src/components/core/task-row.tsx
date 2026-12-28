@@ -13,7 +13,9 @@ type Press = Pick<
 > & {'data-sample'?: string};
 
 type TaskAction = {label: string} & (
-  {link: Omit<LinkComponentProps<'a'>, 'children' | 'className'>} | {press: Press} | {isBone: true}
+  | {link: Omit<LinkComponentProps<'a'>, 'children' | 'className' | 'disabled'>}
+  | {press: Press}
+  | {isBone: true}
 );
 
 type TaskRowProps = {
