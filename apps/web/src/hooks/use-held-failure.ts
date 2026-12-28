@@ -42,7 +42,10 @@ export function failureOf(
   const isNewError = !press || hasAnswer || read.error !== press.retried;
   if (read.isError && isNewError) return {error: read.error, press, hasAnswer};
   if (press) return held;
-  const isTryingAgain = read.fetchStatus === 'fetching' && held && !isWaiting(held.error);
+  const failedOther = isAtRest && others.find(({isError}) => isError);
+  if (failedOther) return {error: failedOther.error, press, hasAnswer};
+  const isFetching = [read, ...others].some(({fetchStatus}) => fetchStatus === 'fetching');
+  const isTryingAgain = isFetching && held && !isWaiting(held.error);
   return isTryingAgain ? {error: held.error, press, hasAnswer} : null;
 }
 

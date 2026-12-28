@@ -38,7 +38,7 @@ function TokenState({token: {lastUsedAt, expiresAt}}: {token: PersonalAccessToke
   return (
     <>
       <span className={cn(isSoon && 'max-wide:hidden')}>{lastUse(lastUsedAt)}</span>
-      <span className='max-wide:hidden'>{' · '}</span>
+      <span className='max-wide:hidden'>{'\u00a0· '}</span>
       <span className={cn(!isSoon && 'max-wide:hidden', isPast(date) && 'text-negative')}>
         {isPast(date) ? 'Expired' : `Expires ${formatDay(date)}`}
       </span>

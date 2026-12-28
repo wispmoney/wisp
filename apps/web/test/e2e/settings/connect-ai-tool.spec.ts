@@ -30,6 +30,7 @@ for (const {device, width, minTouchHeight} of [
     await stepsOf(page).tool.click();
     await optionsOf(page).filter({hasText: name}).click();
     await expect(stepsOf(page).tool).toHaveText(name);
+    await expect(optionsOf(page)).toHaveCount(0);
   };
   const openSteps = async (page: Page) => {
     await page.setViewportSize({width, height: 900});

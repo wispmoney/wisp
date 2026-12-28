@@ -20,6 +20,7 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {installPrompts, offerInstall, reportInstalled} from '../../utils/install-offer';
+import {boxOf} from '../../utils/layout';
 import {
   ENDPOINT,
   KEYS,
@@ -124,8 +125,9 @@ test.describe('Notification settings', () => {
     expect((await pushState(page)).permissionRequests).toBe(0);
   });
 
-  test("with the account's bank alerts off, a device stays off until its switch turns both on, and an alert choice that fails to save is put back", async ({
+  test("with the account's bank alerts off, a device stays off until its switch turns both on, and an alert choice that fails to save is put back, which gives way to the reason offline", async ({
     page,
+    context,
   }) => {
     await setBankAlerts(page, false);
     await stubPush(page, {permission: 'granted'});
@@ -148,6 +150,10 @@ test.describe('Notification settings', () => {
     );
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expectDevice(page, 'off');
+    await context.setOffline(true);
+    await expect(deviceSwitch(page)).toHaveAccessibleDescription('Offline · Connect to save');
+    await expect(deviceGroup(page).getByRole('alert')).toHaveText('');
+    await context.setOffline(false);
 
     await deviceSwitch(page).click();
     await expectDevice(page, 'on');
@@ -341,6 +347,25 @@ test.describe('Notification settings', () => {
       }
     });
   }
+
+  test('on a phone, Emails keeps its place when the bank alert settings arrive', async ({page}) => {
+    await page.setViewportSize({width: 320, height: 844});
+    await stubPush(page);
+    await withPushKey(page);
+    const release = await holdRequests(page, `${API_URL}/notifications`);
+    const emails = page.getByRole('heading', {name: 'Emails', exact: true});
+    try {
+      await page.goto('/settings/notifications');
+      await expect(emails).toBeVisible();
+      await expect(deviceGroup(page)).toContainText('Bank connections');
+      const before = await boxOf(emails);
+      release();
+      await expect(deviceSwitch(page)).toBeEnabled();
+      expect(await boxOf(emails)).toEqual(before);
+    } finally {
+      release();
+    }
+  });
 
   test('says how to unblock notifications when permission is refused', async ({page}) => {
     await stubPush(page, {answer: 'denied'});

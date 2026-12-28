@@ -1,61 +1,88 @@
-import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {ImportReminder, ImportReminderList, ImportReminderUpdate} from '@wisp/contracts';
+import {useCallback} from 'react';
 
 import {api} from '@/utils/api';
+import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
 export const IMPORT_REMINDERS_KEY = ['import-reminders'] as const;
+const SAVE_KEY = ['import-reminders', 'save'] as const;
+const LIST = {queryKey: IMPORT_REMINDERS_KEY, exact: true} as const;
+
+export type ReminderSave = {
+  bankAccountIds: string[];
+  day: number | null;
+  isNewDay?: boolean;
+};
 
 const importRemindersQueryOptions = queryOptions({
   queryKey: IMPORT_REMINDERS_KEY,
   queryFn: async () => (await api.get<ImportReminderList>('/import-reminders')).reminders,
 });
 
+const whileSaving = (
+  reminder: ImportReminder,
+  {bankAccountIds, day}: ReminderSave,
+): ImportReminder =>
+  bankAccountIds.includes(reminder.bankAccountId)
+    ? {...reminder, day, nextEmailDate: null, paused: reminder.paused && day !== null}
+    : reminder;
+
+export function useReminderSave() {
+  const [save] = useMutationState({
+    filters: {mutationKey: SAVE_KEY, status: 'pending'},
+    select: ({state}) => state.variables as ReminderSave,
+  });
+  return save as ReminderSave | undefined;
+}
+
 export function useImportReminders({enabled = true} = {}) {
-  return useQuery({...importRemindersQueryOptions, enabled});
+  const save = useReminderSave();
+  const select = useCallback(
+    (stored: ImportReminder[]) =>
+      save ? stored.map((reminder) => whileSaving(reminder, save)) : stored,
+    [save],
+  );
+  return useQuery({...importRemindersQueryOptions, enabled, select});
 }
 
 export function useUpdateImportReminders() {
   const queryClient = useQueryClient();
+  const store = async (known: Map<string, Partial<ImportReminder>>) => {
+    const stoppedRead = queryClient.isFetching(LIST) > 0;
+    await queryClient.cancelQueries(LIST);
+    queryClient.setQueryData<ImportReminder[]>(IMPORT_REMINDERS_KEY, (reminders) =>
+      reminders?.map((reminder) => ({...reminder, ...known.get(reminder.bankAccountId)})),
+    );
+    return stoppedRead;
+  };
   return useMutation({
+    mutationKey: SAVE_KEY,
     scope: {id: 'import-reminders'},
     meta: {savesChange: true},
-    mutationFn: async ({
-      bankAccountIds,
-      day,
-    }: {bankAccountIds: string[]} & ImportReminderUpdate) => {
-      const saves = bankAccountIds.map((id) =>
-        api.put<ImportReminder>(`/import-reminders/${id}`, {day} satisfies ImportReminderUpdate, {
-          failsInPlace: true,
-        }),
-      );
-      await Promise.allSettled(saves);
-      return Promise.all(saves);
-    },
-    onMutate: async ({bankAccountIds, day}) => {
-      await queryClient.cancelQueries({queryKey: IMPORT_REMINDERS_KEY, exact: true});
-      const previous = queryClient.getQueryData<ImportReminder[]>(IMPORT_REMINDERS_KEY);
-      if (previous) {
-        queryClient.setQueryData<ImportReminder[]>(
-          IMPORT_REMINDERS_KEY,
-          previous.map((reminder) =>
-            bankAccountIds.includes(reminder.bankAccountId)
-              ? {...reminder, day, paused: reminder.paused && day !== null}
-              : reminder,
-          ),
-        );
-      }
-      return {previous};
-    },
-    onSuccess: (saved) =>
-      queryClient.setQueryData<ImportReminder[]>(IMPORT_REMINDERS_KEY, (reminders) =>
-        reminders?.map(
-          (reminder) =>
-            saved.find(({bankAccountId}) => bankAccountId === reminder.bankAccountId) ?? reminder,
-        ),
-      ),
-    onError: (_error, _update, context) => {
-      if (context?.previous) queryClient.setQueryData(IMPORT_REMINDERS_KEY, context.previous);
-      void queryClient.invalidateQueries({queryKey: IMPORT_REMINDERS_KEY, exact: true});
+    mutationFn: async ({bankAccountIds, day}: ReminderSave) => {
+      const known = new Map<string, Partial<ImportReminder>>();
+      const refusals: unknown[] = [];
+      const saveOne = async (id: string) => {
+        try {
+          const update: ImportReminderUpdate = {day};
+          const path = `/import-reminders/${id}`;
+          known.set(id, await api.put<ImportReminder>(path, update, {failsInPlace: true}));
+        } catch (error) {
+          refusals.push(error);
+          if (isUnconfirmed(error)) known.set(id, {nextEmailDate: null});
+        }
+      };
+      await Promise.all(bankAccountIds.map(saveOne));
+      const stoppedRead = await store(known);
+      if (stoppedRead || refusals.length > 0) void queryClient.invalidateQueries(LIST);
+      if (refusals.length > 0) throw refusals[0];
     },
   });
 }

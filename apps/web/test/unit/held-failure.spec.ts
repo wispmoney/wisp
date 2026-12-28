@@ -136,6 +136,27 @@ test.each([
     held: pressed(SERVER),
     shows: pressed(DEVICE_OFFLINE),
   },
+  {
+    when: 'another read of the section has failed',
+    read: AT_REST,
+    others: [FAILED],
+    held: null,
+    shows: left(SERVER),
+  },
+  {
+    when: 'another read of the section has failed while the reported read loads',
+    read: LOADING,
+    others: [FAILED],
+    held: null,
+    shows: null,
+  },
+  {
+    when: 'another failed read of the section loads again by itself',
+    read: AT_REST,
+    others: [LOADING],
+    held: left(SERVER),
+    shows: left(SERVER),
+  },
   {when: 'a pressed read has settled', read: AT_REST, held: settled(DEVICE_OFFLINE), shows: null},
 ])('$when', ({read, others = [], held, shows, online = true}) => {
   const failure = failureOf(read, others, held, online);

@@ -5,6 +5,8 @@ import {useState} from 'react';
 import {Button} from '@/components/core/button';
 import {DayGrid} from '@/components/core/day-grid';
 import {Layer} from '@/components/core/layer';
+import {useIsOnline} from '@/hooks/use-connection';
+import {offlineReason} from '@/utils/offline-reason';
 import {ordinal} from '@/utils/ordinal';
 
 export function ReminderDay({
@@ -18,6 +20,7 @@ export function ReminderDay({
   locked: boolean;
   onChange: (day: number) => void;
 }) {
+  const online = useIsOnline();
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   return (
@@ -41,6 +44,7 @@ export function ReminderDay({
         <div className='pt-2'>
           <DayGrid
             arrowsOnlyMove
+            busy={!online}
             label='Day of the month'
             last={IMPORT_REMINDER_LAST_DAY}
             value={day}
@@ -49,6 +53,9 @@ export function ReminderDay({
               onChange(next);
             }}
           />
+          <p role='status' className='min-h-lh pt-1.5 text-detail text-ink-quiet'>
+            {!online && offlineReason('save')}
+          </p>
         </div>
       </Layer>
     </>

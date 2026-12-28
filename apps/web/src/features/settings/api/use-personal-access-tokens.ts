@@ -52,12 +52,14 @@ const alreadyGone = (error: unknown) => errorCode(error, ['access_token_not_foun
 
 export function useRevokePersonalAccessToken() {
   const queryClient = useQueryClient();
+  const takeOut = (id: string) =>
+    queryClient.setQueryData<PersonalAccessToken[]>(TOKENS_QUERY_KEY, (tokens) =>
+      tokens?.filter((token) => token.id !== id),
+    );
   const writes = useWritesTo<void, string>([{queryKey: TOKENS_QUERY_KEY}], {
     stores: (_answer, id) => {
       notice('Access token revoked.');
-      queryClient.setQueryData<PersonalAccessToken[]>(TOKENS_QUERY_KEY, (tokens) =>
-        tokens?.filter((token) => token.id !== id),
-      );
+      takeOut(id);
     },
   });
   const running = useMutationState({
@@ -71,11 +73,12 @@ export function useRevokePersonalAccessToken() {
     mutationFn: async (id: string) => {
       await api.delete(`${RESOURCE}/${id}`, undefined, {failsInPlace: true});
     },
-    onError: async (error, id, before) => {
+    onError: (error, id, before) => {
       const refusal = alreadyGone(error);
       if (refusal) {
         notice.failure(PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES[refusal]);
-        await queryClient.invalidateQueries({queryKey: TOKENS_QUERY_KEY});
+        takeOut(id);
+        void queryClient.invalidateQueries({queryKey: TOKENS_QUERY_KEY});
       } else writes.onError(error, id, before);
     },
   });

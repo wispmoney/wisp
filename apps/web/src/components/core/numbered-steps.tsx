@@ -33,7 +33,7 @@ export function NumberedSteps({label, steps}: NumberedStepsProps) {
           ) : (
             <div className='min-w-0 flex-1'>
               <h3 className='pt-0.75 text-balance wrap-anywhere'>{title}</h3>
-              <div className='pt-2'>{body}</div>
+              <div className='pt-2 text-balance'>{body}</div>
             </div>
           )}
         </li>

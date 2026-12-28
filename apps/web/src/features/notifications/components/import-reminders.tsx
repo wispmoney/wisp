@@ -1,14 +1,17 @@
 import {IMPORT_REMINDER_FIRST_DAY, type ImportReminder} from '@wisp/contracts';
 import {differenceInCalendarDays, parseISO} from 'date-fns';
-import {type ReactNode, useState} from 'react';
+import type {ReactNode} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {FailingLine} from '@/components/core/gives-way';
+import {HoldRoom} from '@/components/core/hold-room';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Switch} from '@/components/core/switch';
 import {
+  type ReminderSave,
   useImportReminders,
+  useReminderSave,
   useUpdateImportReminders,
 } from '@/features/banking/api/import-reminders';
 import {useAccountName} from '@/features/banking/api/use-account-names';
@@ -17,10 +20,11 @@ import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {useHeldFailure} from '@/hooks/use-held-failure';
+import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {longDayLabel} from '@/utils/day-labels';
 import {offlineReason} from '@/utils/offline-reason';
+import {saveFailureTexts, withoutText} from '@/utils/save-failure';
 
 import {
   type ImportReminderAccount,
@@ -32,24 +36,28 @@ const TITLE = 'Emails';
 const DETAIL = 'A monthly reminder to import your latest statement.';
 const NO_ACCOUNTS =
   'After you import a statement, you can turn on a reminder for its account here.';
-const SAVE_FAILED = "Couldn't save the import reminder. Try again.";
+const SAVE_FAILED = "Couldn't save. Try again.";
+const FAILURES = saveFailureTexts(SAVE_FAILED);
 const OFFLINE = offlineReason('save');
 const LONGEST_DATE = '2026-09-28';
+const USUAL_STATUS = 'Last imported 30 days ago';
 
 const nextEmail = (date: string, status: string) =>
-  `Next email on ${longDayLabel(date)} · ${status}`;
+  `Next email on ${longDayLabel(date)}\u00a0· ${status}`;
 
 export function ImportReminders() {
   const reminders = useImportReminders();
   const {bankConnections, ...connections} = useGetAllBankConnections();
   const failure = useHeldFailure(reminders, {
+    countsFailedRefresh: true,
     section: {missing: !bankConnections, reads: [connections]},
   });
   const accounts =
     reminders.data && bankConnections && importReminderAccounts(reminders.data, bankConnections);
   const size = useKnownSize('import-reminders', accounts?.length);
 
-  if (accounts && accounts.length > 0) return <ReminderGroup accounts={accounts} />;
+  if (accounts && accounts.length > 0)
+    return <ReminderGroup accounts={accounts} refreshFailure={failure} />;
   const content = () => {
     if (accounts) return <p className='text-copy text-balance text-ink-quiet'>{NO_ACCOUNTS}</p>;
     if (failure) return <FailedLoad title="Couldn't load import reminders" failure={failure} />;
@@ -68,6 +76,8 @@ export function ImportReminders() {
               mark={<LineBone className='size-bank-mark' />}
               label={<WordBone words='Example account' />}
               waitsFor='Loading the reminder'
+              lineRoom={nextEmail(LONGEST_DATE, USUAL_STATUS)}
+              failure={{text: undefined, room: FAILURES}}
             />
           ))
         )}
@@ -81,12 +91,16 @@ export function ImportReminders() {
   );
 }
 
-type Asked = {bankAccountIds: string[]; day: number | null; isNewDay: boolean};
-
-function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
+function ReminderGroup({
+  accounts,
+  refreshFailure,
+}: {
+  accounts: ImportReminderAccount[];
+  refreshFailure: Failure | undefined;
+}) {
   const online = useIsOnline();
   const update = useUpdateImportReminders();
-  const [asked, setAsked] = useState<Asked>();
+  const asked = useReminderSave();
   const dayFailure = useFailureInPlace(SAVE_FAILED);
   const accountName = useAccountName();
   const artwork = useBankArtwork(accounts.map(({account}) => account.bankName));
@@ -96,25 +110,28 @@ function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
   const day = on[0]?.day ?? IMPORT_REMINDER_FIRST_DAY;
   const sameDay = on.every((reminder) => reminder.day === day);
 
-  const save = async (next: Asked, report: (error: unknown) => void) => {
-    setAsked(next);
+  const save = async (next: ReminderSave, report: (error: unknown) => void) => {
     try {
       await update.mutateAsync(next);
     } catch (error) {
       report(error);
-    } finally {
-      setAsked(undefined);
     }
   };
   return (
     <PropertyGroup
       title={TITLE}
-      detail={<FailingLine failure={dayFailure.inPlace}>{DETAIL}</FailingLine>}
+      detail={
+        <FailingLine failure={online ? dayFailure.inPlace : withoutText(dayFailure.inPlace)}>
+          <HoldRoom as='text' room={[DETAIL, OFFLINE]}>
+            {online ? DETAIL : OFFLINE}
+          </HoldRoom>
+        </FailingLine>
+      }
       action={
         <ReminderDay
           day={sameDay ? day : null}
           saving={asked?.isNewDay === true}
-          locked={on.length === 0 || !online || asked?.isNewDay === false}
+          locked={on.length === 0 || !online || (asked !== undefined && !asked.isNewDay)}
           onChange={(next) =>
             void save(
               {
@@ -130,7 +147,8 @@ function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
     >
       {accounts.map(({reminder, account}) => {
         const {bankAccountId} = reminder;
-        const isOwn = asked?.isNewDay === false && asked.bankAccountIds.includes(bankAccountId);
+        const isOwn =
+          asked !== undefined && !asked.isNewDay && asked.bankAccountIds.includes(bankAccountId);
         return (
           <ReminderSwitch
             key={bankAccountId}
@@ -138,17 +156,20 @@ function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
             name={accountName(account)}
             mark={<BankMark round name={account.bankName} artwork={artwork(account.bankName)} />}
             saving={isOwn}
-            locked={asked !== undefined && !isOwn}
-            dateIsOld={asked?.isNewDay === true}
+            locked={!online || (asked !== undefined && !isOwn)}
             onChange={(checked, report) =>
-              void save(
-                {bankAccountIds: [bankAccountId], day: checked ? day : null, isNewDay: false},
-                report,
-              )
+              void save({bankAccountIds: [bankAccountId], day: checked ? day : null}, report)
             }
           />
         );
       })}
+      {refreshFailure && (
+        <FailedLoad
+          size='line'
+          title="Couldn't refresh import reminders"
+          failure={refreshFailure}
+        />
+      )}
     </PropertyGroup>
   );
 }
@@ -168,7 +189,6 @@ function ReminderSwitch({
   mark,
   saving,
   locked,
-  dateIsOld,
   onChange,
 }: {
   reminder: ImportReminder;
@@ -176,14 +196,13 @@ function ReminderSwitch({
   mark: ReactNode;
   saving: boolean;
   locked: boolean;
-  dateIsOld: boolean;
   onChange: (checked: boolean, report: (error: unknown) => void) => void;
 }) {
   const online = useIsOnline();
   const failure = useFailureInPlace(SAVE_FAILED);
   const {day, nextEmailDate} = reminder;
   const status = lastImport(reminder);
-  const isDated = day !== null && nextEmailDate !== null && !dateIsOld;
+  const isDated = day !== null && nextEmailDate !== null;
   return (
     <Switch
       mark={mark}
@@ -193,8 +212,7 @@ function ReminderSwitch({
       checked={day !== null}
       saving={saving}
       disabled={locked}
-      whyOff={online || saving ? undefined : OFFLINE}
-      failure={failure.inPlace}
+      failure={online ? failure.inPlace : withoutText(failure.inPlace)}
       onCheckedChange={(checked) => onChange(checked, failure.attempt())}
     />
   );

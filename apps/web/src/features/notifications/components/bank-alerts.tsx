@@ -84,7 +84,9 @@ export function BankAlerts({settings}: {settings?: NotificationSettings}) {
       </DeviceNote>
     );
   if (!settings || !publicKey || device.isPending)
-    return <Switch loading label={LABEL} detail={DETAIL} />;
+    return (
+      <Switch loading label={LABEL} detail={DETAIL} lineRoom={OFFLINE} failure={failure.inPlace} />
+    );
 
   const {bankConnections} = settings.preferences;
   const change = async (on: boolean) => {

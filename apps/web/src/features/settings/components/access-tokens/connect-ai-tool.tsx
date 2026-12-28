@@ -1,6 +1,7 @@
 import {useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {WordBone} from '@/components/core/line-bone';
 import {type NumberedStep, NumberedSteps} from '@/components/core/numbered-steps';
 import {PropertyGroup} from '@/components/core/property-row';
 import {SelectField} from '@/components/core/select-field';
@@ -17,6 +18,17 @@ const OPTIONS = AI_TOOLS.map(({value, label, Icon}) => ({
   label,
   icon: <Icon aria-hidden />,
 }));
+
+const TITLE = 'Connect an AI tool';
+const DETAIL = 'Any tool that accepts an access token works.';
+
+export const ConnectAiToolBones = () => (
+  <PropertyGroup title={<WordBone words={TITLE} />}>
+    <p className='text-copy text-balance'>
+      <WordBone words={DETAIL} />
+    </p>
+  </PropertyGroup>
+);
 
 export function ConnectAiTool() {
   const [chosen, setChosen] = useState(AI_TOOLS[0].value);
@@ -36,7 +48,7 @@ export function ConnectAiTool() {
 
   return (
     <PropertyGroup
-      title='Connect an AI tool'
+      title={TITLE}
       action={
         <Button
           variant='text'
@@ -50,9 +62,7 @@ export function ConnectAiTool() {
         </Button>
       }
     >
-      <p className='text-copy text-balance text-ink-quiet'>
-        Any tool that accepts an access token works.
-      </p>
+      <p className='text-copy text-balance text-ink-quiet'>{DETAIL}</p>
       <div id={stepsId} hidden={!open}>
         <div className='flex flex-col gap-5 pt-4'>
           <SelectField
