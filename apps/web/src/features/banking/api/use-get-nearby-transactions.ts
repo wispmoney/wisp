@@ -34,17 +34,17 @@ function nearbyQueryOptions(scope: NearbyScope, date: string, side: 'older' | 'n
 
 export function useGetNearbyTransactions(
   scope: NearbyScope,
-  {id, date}: Pick<BankTransaction, 'id'> & {date: string},
+  opened: BankTransaction & {date: string},
 ) {
+  const {date} = opened;
   const [older, newer] = useQueries({
     queries: [nearbyQueryOptions(scope, date, 'older'), nearbyQueryOptions(scope, date, 'newer')],
   });
-  const failure = useHeldFailure(older, {
-    section: {missing: newer.data === undefined, reads: [newer]},
-  });
+  const [unread, other] = older.data ? [newer, older] : [older, newer];
+  const failure = useHeldFailure(unread, {section: {missing: false, reads: [other]}});
   const nearby = older.data &&
     newer.data && {
-      ...nearbyPayments(older.data.transactions, newer.data.transactions, id),
+      ...nearbyPayments(older.data.transactions, newer.data.transactions, opened),
       total: groupTotal(older.data, newer.data, date, PAGE_SIZE),
     };
   return {nearby, failure};

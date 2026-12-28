@@ -20,6 +20,7 @@ import {
   formatBankTransactionCompactDate,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
+import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {centsMoney, toCents} from '@/utils/money';
@@ -75,13 +76,17 @@ function Nearby({
 }: PaymentsAroundProps & {scope: NearbyScope; transaction: {date: string}}) {
   const {nearby, failure} = useGetNearbyTransactions(scope, transaction);
   const {items, longest} = useListedAmounts(nearby?.shown ?? [], useKnownCurrency());
-  if (nearby?.shown.length === 0) return null;
-  const total = nearby?.total ?? 0;
+  const ofMerchant = 'merchantGroup' in scope;
+  const {merchant, isPending, fetchStatus} = useGetMerchant(
+    ofMerchant ? scope.merchantGroup : undefined,
+  );
+  const isCounting = ofMerchant && isPending && fetchStatus === 'fetching';
+  const total = (ofMerchant ? merchant?.count : nearby?.total) ?? 0;
   const noteOf = (payment: BankTransaction, index: number) => {
     const before = nearby?.shown[index + 1] ?? nearby?.below;
     return [
       payment.id === transaction.id && 'This payment',
-      'recurringSeriesKey' in scope && before && changeFrom(payment, before),
+      !ofMerchant && !nearby?.hasGap && before && changeFrom(payment, before),
     ]
       .filter(Boolean)
       .join(' · ');
@@ -100,8 +105,8 @@ function Nearby({
           failure={failure}
         />
       );
-    if (!nearby) return <PaymentBones />;
-    if (nearby.shown.length === 1)
+    if (!nearby || isCounting) return <PaymentBones />;
+    if (total === 1)
       return (
         <p className='py-3 text-detail text-pretty wrap-anywhere text-ink-quiet'>
           First payment {transaction.direction === 'INCOME' ? 'from' : 'to'}{' '}

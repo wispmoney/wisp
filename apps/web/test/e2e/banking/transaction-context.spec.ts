@@ -1,14 +1,20 @@
-import type {TestBankTransactionInput} from '@wisp/contracts';
+import type {
+  BankTransaction,
+  BankTransactionsResponse,
+  MerchantGroup,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
 
 import {fetchedThrough, payments} from '../../data/recurring-bank-data.data';
-import {expect, merchantDetails, test, transactionDetails} from '../../fixtures';
-import {rateLimited} from '../../utils/api-mocks';
+import {API_URL, expect, merchantDetails, test, transactionDetails} from '../../fixtures';
+import {mockApi, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {chooseCategory} from '../../utils/transaction-details';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const MERCHANT = 'Example Subscription';
+const ONE_MERCHANT = /\/merchants\/[^/?]+$/;
 const TODAY = '2026-11-02';
 const SERIES = payments(MERCHANT, 'ENTERTAINMENT', [
   ['2026-10-29', '-12.99'],
@@ -136,24 +142,76 @@ test('the only payment to a merchant says it is the first', async ({page, bankDa
   await expect(details.allAround).toHaveCount(0);
 });
 
-test('the payments around one that can’t be loaded say so in the room they take, and Try again brings them', async ({
+test('six payments to a merchant on one day: the last one listed shows with two others, and All payments counts them all', async ({
   page,
   bankData,
 }) => {
-  await page.setViewportSize({width: 1280, height: 900});
-  const {bankAccounts} = await bankData(fetchedThrough(TODAY, SERIES));
-  let failing = true;
-  await rateLimited(page, /\/bank-transactions\?.*recurringSeriesKey/, {when: () => failing});
-  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
-  const {around, aroundRows, root} = transactionDetails(page);
-  await expect(around.getByText("Couldn't load the payments around this one")).toBeVisible();
-  await animationsSettled(root);
-  const before = await boxOf(around);
-  failing = false;
-  await around.getByRole('button', {name: 'Try again'}).click();
-  await expect(aroundRows).toHaveCount(3);
-  expect(layoutShifts(before, await boxOf(around))).toEqual([]);
+  await bankData(
+    fetchedThrough(
+      TODAY,
+      payments(
+        MERCHANT,
+        'ENTERTAINMENT',
+        Array.from({length: 6}, (_, index) => ['2026-08-15', `-${index + 1}.00`]),
+      ),
+    ),
+  );
+  const listed = await page.request.get(`${API_URL}/bank-transactions?pagination[pageSize]=6`);
+  const {transactions} = (await listed.json()) as BankTransactionsResponse;
+  await page.goto(`/transactions?transactionId=${transactions[5].id}`);
+  const details = transactionDetails(page);
+  await expect(details.aroundRows).toHaveCount(3);
+  await expect(details.aroundRows.last()).toContainText('This payment');
+  await expect(details.allAround).toHaveText('All 6 payments');
 });
+
+test('a payment whose merchant has another one without a date is not called the first', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(fetchedThrough(TODAY, ONE_OFF));
+  const id = bankAccounts[0].transactionIds[0];
+  const {merchantGroupId} = (await (
+    await page.request.get(`${API_URL}/bank-transactions/${id}`)
+  ).json()) as BankTransaction;
+  const url = `${API_URL}/merchants/${merchantGroupId}`;
+  const merchant = (await (await page.request.get(url)).json()) as MerchantGroup;
+  await mockApi<MerchantGroup>(page, url, {...merchant, count: 2});
+  await page.goto(`/transactions?transactionId=${id}`);
+  const details = transactionDetails(page);
+  await expect(details.allAround).toHaveText('All 2 payments');
+  await expect(details.aroundRows).toHaveCount(1);
+  await expect(details.around).not.toContainText('First payment');
+});
+
+for (const {side, bound} of [
+  {side: 'before', bound: 'to'},
+  {side: 'after', bound: 'from'},
+])
+  test(`when the payments ${side} one can’t be loaded, its section says so in the room it takes, and Try again brings them`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1280, height: 900});
+    const {bankAccounts} = await bankData(fetchedThrough(TODAY, SERIES));
+    let failing = true;
+    await rateLimited(
+      page,
+      (url) =>
+        url.searchParams.has('filter[recurringSeriesKey]') &&
+        url.searchParams.has(`filter[date][${bound}]`),
+      {when: () => failing},
+    );
+    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+    const {around, aroundRows, root} = transactionDetails(page);
+    await expect(around.getByText("Couldn't load the payments around this one")).toBeVisible();
+    await animationsSettled(root);
+    const before = await boxOf(around);
+    failing = false;
+    await around.getByRole('button', {name: 'Try again'}).click();
+    await expect(aroundRows).toHaveCount(3);
+    expect(layoutShifts(before, await boxOf(around))).toEqual([]);
+  });
 
 test('recurring details and a merchant that can’t be loaded each say so in their place, and Try again brings them', async ({
   page,
@@ -166,7 +224,7 @@ test('recurring details and a merchant that can’t be loaded each say so in the
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
   await expect(series).toBeVisible();
   await rateLimited(page, /\/bank-transactions\/[^/]+\/recurring/, {when});
-  await rateLimited(page, /\/merchants\/[^/?]+$/, {when});
+  await rateLimited(page, ONE_MERCHANT, {when});
   await page.reload();
   await expect(root.getByText("Couldn't load recurring details")).toBeVisible();
   await expect(root.getByText("Couldn't load this merchant")).toBeVisible();
