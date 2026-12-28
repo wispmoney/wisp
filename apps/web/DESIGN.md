@@ -122,7 +122,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - Bars start at zero, in their category's colour, an account's in ink. Beside money received spending keeps its own, as green would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
 - Lines and markers never stretch.
-- A chart that needs a sentence to explain it is wrong.
+- A chart that needs explaining is wrong.
 - A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Amounts share one notation, or all go. A pressed day narrows only the list.
 
 ## States
