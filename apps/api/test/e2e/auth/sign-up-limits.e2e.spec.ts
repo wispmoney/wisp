@@ -80,10 +80,10 @@ describe('Sign-up limits', () => {
 		}
 	}
 
-	it('refuses a sixth sign-up with one email address within 24 hours, alike with and without an account, counting only those that send an email', () =>
-		withRequestLimitsE2e(async () => {
-			const {credentials: owner} = await createOwner();
-			await clearSignUpCounts();
+	it('refuses a sixth sign-up with one email address within 24 hours, alike with and without an account, counting only those that send an email', async () => {
+		const {credentials: owner} = await createOwner();
+		await clearSignUpCounts();
+		await withRequestLimitsE2e(async () => {
 			const refusals = [];
 			for (const email of [uniqueEmail(), owner.email]) {
 				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
@@ -103,7 +103,8 @@ describe('Sign-up limits', () => {
 			clockOffsetMs = 24 * HOUR_MS + 1000;
 			await endRequestWindowsE2e(DEFAULT_WINDOW);
 			await signUp({email: owner.email, password: uniquePassword()}).expect(204);
-		}));
+		});
+	});
 
 	it('refuses an eleventh sign-up from one address within an hour and a fifty-first within a day, counting the address only under a keyed hash', () =>
 		withRequestLimitsE2e(async () => {
