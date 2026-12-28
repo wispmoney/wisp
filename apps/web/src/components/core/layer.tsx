@@ -16,7 +16,7 @@ import {createPortal} from 'react-dom';
 
 import {cn} from '@/utils/cn';
 import {isHeldKey} from '@/utils/is-held-key';
-import {canTakeFocusBack} from '@/utils/is-shown';
+import {canTakeFocusBack, hasFocusMovedOn} from '@/utils/is-shown';
 
 import {IconButton} from './icon-button';
 import {announceMovedContent} from './moved-content';
@@ -58,11 +58,6 @@ const FOCUS_TRAP = '[role="dialog"]:not([data-layer])';
 
 const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
-
-const isFocusInAnotherLayer = (body: HTMLElement, returnsTo: Opener | undefined) =>
-  [...document.querySelectorAll('[data-layer]:focus-within')].some(
-    (layer) => !layer.contains(body) && !layer.contains(returnsTo ?? null),
-  );
 
 const MEANT_TO_CLOSE = new Set(['close-press', 'escape-key']);
 
@@ -282,10 +277,10 @@ export function Layer({
   if (wide && (centred || (tall && panel === undefined))) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
+    if (hasFocusMovedOn(bodyNode)) return false;
     const wanted = returnTo?.();
     if (wanted === false) return false;
     const target = wanted ?? openerOf(opener);
-    if (isFocusInAnotherLayer(bodyNode, target)) return false;
     return canTakeFocusBack(target) ? target : true;
   };
   const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
