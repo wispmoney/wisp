@@ -153,12 +153,11 @@ export function PeriodReport({
   const failure = pace ? undefined : totalFailure;
   const [waitsForTotal] = useState(!isRoomKnown);
   const isTogether = waitsForTotal && isVisitInTime && !(pace ?? totalFailure);
-  const missingIn = () => {
-    if (isTogether) return null;
-    if (spending) return noData(spending, period, {words, isAwaited});
-    return pace && noPaceData(pace, period, {words, isAwaited});
-  };
-  const missing = missingIn();
+  const notCovered = spending
+    ? noData(spending, period, {words, isAwaited})
+    : pace && noPaceData(pace, period, {words, isAwaited});
+  const isPeriodKnown = !isTogether || notCovered === null;
+  const missing = isTogether ? null : notCovered;
   const notesAbove = (
     <SpendingNotes
       part={PART}
@@ -192,6 +191,7 @@ export function PeriodReport({
     fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
     isRoomKnown: isRoomKnown || !isVisitInTime,
     isTogether,
+    isPeriodKnown,
     failure,
     compare: search.compare,
     onCompare: (next) => onChange({compare: next === 'usual' ? undefined : next}),
@@ -217,7 +217,8 @@ export function PeriodReport({
       )}
       {breakdown?.({figures, columns}) ?? (
         <SpendingBreakdown
-          {...{figures, columns, room, search, isVisitInTime, spending, categoriesFailure}}
+          {...{figures, columns, room, search, isVisitInTime, categoriesFailure}}
+          spending={isPeriodKnown ? spending : undefined}
           onGroup={(by) => onChange({by})}
           merchantPanel={{ref: merchantRef, isOpen: isMerchantOpen}}
         />

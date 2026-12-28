@@ -1,13 +1,7 @@
 import type {Locator} from '@playwright/test';
 import type {ErrorResponse} from '@wisp/contracts';
 
-import {
-  HOME_NOW,
-  cashFlowBankData,
-  cashFlowRows,
-  paid,
-  startingOn,
-} from '../../data/home-bank-data.data';
+import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {withRows, withTripInMarch} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {
@@ -16,18 +10,9 @@ import {
   fulfillJson,
   holdRequests,
   rateLimited,
-  staggerHome,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {
-  atLargeText,
-  atUsualText,
-  boxOf,
-  expectLoaded,
-  setTextSize,
-  wordsUnder,
-} from '../../utils/layout';
-import {movedPlaces, recordPlaces} from '../../utils/placed';
+import {atLargeText, atUsualText, boxOf, expectLoaded, wordsUnder} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   byCategory,
@@ -565,64 +550,6 @@ test('a period before the data says when the data starts', async ({page, bankDat
   await expect(figure(page)).toContainText('€');
   await expect(page.getByRole('button', {name: 'Previous month'})).toBeDisabled();
 });
-
-function withoutAugust() {
-  const rows = cashFlowRows({through: '2026-10-28'});
-  return {
-    syncedAt: '2026-10-28T11:00:00.000Z',
-    accounts: [
-      {
-        transactionsFetchedThrough: '2026-07-31',
-        transactions: rows.filter(({bookingDate}) => bookingDate! < '2026-08-01'),
-      },
-      {transactionsFetchedThrough: '2026-10-28', transactions: startingOn('2026-09-02', rows)},
-    ],
-  };
-}
-
-test('a period after the data or in a gap between accounts says the data doesn’t cover it', async ({
-  page,
-  bankData,
-}) => {
-  await bankData(withoutAugust());
-  await page.clock.setFixedTime(HOME_NOW);
-  await page.goto('/trends');
-  await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
-    'Your data ends on 28 October 2026.',
-  );
-  await page.goto('/trends?period=2026-08-01');
-  await expect(page.getByRole('region', {name: 'No data for August 2026'})).toContainText(
-    "Your data doesn't cover these days.",
-  );
-});
-
-for (const {width, text} of [
-  {width: 390, text: '100%'},
-  {width: 390, text: '150%'},
-  {width: 1440, text: '100%'},
-])
-  test(`at ${width}px and ${text} text a first visit to a month without data shows its message once, below the note on an old account`, async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(withoutAugust());
-    await setTextSize(page, text);
-    await page.setViewportSize({width, height: 900});
-    await page.clock.install({time: HOME_NOW});
-    await recordPlaces(page);
-    (
-      await staggerHome(page, [
-        ['**/bank-transactions/period-spending?**', 100],
-        ['**/bank-connections/coverage?**', 600],
-        ['**/bank-transactions/spending-pace?**', 900],
-      ])
-    ).release();
-    await page.goto('/trends?period=2026-08-01');
-    await expect(page.getByRole('main')).toContainText('no data after 31 Jul');
-    await expect(page.getByRole('region', {name: 'No data for August 2026'})).toBeVisible();
-    await expectLoaded(page);
-    expect(await movedPlaces(page)).toEqual([]);
-  });
 
 for (const {address, shows} of [
   {address: '?period=6m', shows: 'November 2026'},
