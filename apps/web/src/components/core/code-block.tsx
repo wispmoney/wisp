@@ -17,8 +17,8 @@ export function CodeBlock(props: CodeBlockProps) {
 export function CodeBlockLook({label, code, refused, ...copy}: CodeBlockProps & CopyState) {
   return (
     <figure aria-label={label} className={cn(FIELD_LOOK, 'font-text')}>
-      <div className='flex min-h-touch items-center gap-3'>
-        <figcaption className='min-w-0 flex-1 text-detail text-ink-quiet'>
+      <div className='flex min-h-touch flex-wrap items-center justify-end gap-x-3'>
+        <figcaption className='min-w-0 flex-[1_1_8rem] text-detail text-ink-quiet'>
           <GivesWay failure={copyFailure(refused)}>{label}</GivesWay>
         </figcaption>
         <CopyButton {...copy} aria-label={`Copy ${label}`} />

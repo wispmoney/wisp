@@ -44,7 +44,7 @@ export function ConnectAiTool() {
           aria-controls={stepsId}
           onClick={() => setOpen(!open)}
         >
-          <WidestLabel labels={['Show steps', 'Hide steps']}>
+          <WidestLabel labels={['Show steps', 'Hide steps']} className='justify-items-end'>
             {open ? 'Hide steps' : 'Show steps'}
           </WidestLabel>
         </Button>
