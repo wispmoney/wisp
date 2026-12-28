@@ -228,10 +228,10 @@ function FieldParts() {
       </Specimen>
       <Specimen state='The words of a problem, and the hidden copy that measures their width'>
         <span data-sample='failure-words' className='text-detail text-negative'>
-          <FailureWords text='Required' />
+          <FailureWords text='Fill this in.' />
         </span>
         <span data-sample='failure-width' className='relative block h-5 text-detail'>
-          <FailureWidth text='Required' />
+          <FailureWidth text='Fill this in.' />
         </span>
       </Specimen>
       <Specimen state='Password, its hint beside the label'>
@@ -253,7 +253,7 @@ function FieldParts() {
               </TextLink>
             }
             autoComplete='current-password'
-            failure={{text: 'Required'}}
+            failure={{text: 'Fill this in.'}}
           />
         </div>
       </Specimen>

@@ -267,8 +267,8 @@ test.describe('Login', () => {
         password: 'password',
         error: 'The email or password is wrong.',
       },
-      {name: 'empty email', email: '', password: 'example-password', error: 'Required'},
-      {name: 'empty password', email: 'user@example.com', password: '', error: 'Required'},
+      {name: 'empty email', email: '', password: 'example-password', error: 'Fill this in.'},
+      {name: 'empty password', email: 'user@example.com', password: '', error: 'Fill this in.'},
     ] as const) {
       test(`should show error for ${name}`, async ({page}) => {
         await loginForm(page).logIn(email, password);

@@ -154,7 +154,7 @@ describe('Import reminders', () => {
 		const [turnOffUrl] = message!.Text.match(new RegExp(`${webOrigin()}/reminder-off#[A-Za-z0-9_-]{43}`))!;
 		expect(EmailUtils.normalizeEmailText(message!.Text)).toBe(
 			`Add a statement for Bank account ••4300
-Download your newest statement file from your bank's website, then import it.
+Download your newest statement from your bank's website, then add it in Wisp.
 Add a statement ( ${webOrigin()}/import )
 This reminder comes on day 5 of each month. It stops after two reminders in a row with no import, and starts again with your next import.
 Wisp sent this email about your account. Questions? Write to support@wispmoney.com.

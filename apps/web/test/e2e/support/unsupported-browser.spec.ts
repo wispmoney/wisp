@@ -25,7 +25,7 @@ test('a browser below the supported minimum shows which browsers Wisp works in i
   await expect
     .poll(() => symbol.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
-  const last = page.getByText('Update this browser, or switch to one of these.');
+  const last = page.getByText('Update this browser, or use one of these.');
   const [top, bottom] = await Promise.all([symbol, last].map(boxOf));
   expect(Math.abs((top.y + bottom.y + bottom.height) / 2 - 422)).toBeLessThan(2);
   await expect(last).toHaveCSS('font-size', '16px');

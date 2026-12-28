@@ -512,7 +512,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Can't work out columns right now")).toBeVisible();
     await expect(alert).toContainText(
-      'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
+      'Try again in a moment. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
     await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();

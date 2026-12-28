@@ -219,10 +219,12 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword('');
-      await expect(page.getByText('Required')).toBeVisible();
+      await expect(page.getByText('Fill this in.')).toBeVisible();
 
       await resetPassword(page).setNewPassword('123');
-      await expect(page.getByText('Use at least 8 characters.')).toBeVisible();
+      await expect(
+        page.getByRole('alert').filter({hasText: 'Use at least 8 characters.'}),
+      ).toBeVisible();
     });
   });
 

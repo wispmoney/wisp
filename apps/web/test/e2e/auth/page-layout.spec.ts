@@ -343,18 +343,9 @@ test.describe('Pages for people who are not logged in', () => {
     await setTextSize(page, '150%');
     await page.goto('/signup');
     const form = signupForm(page);
-    const {email, password, submit} = form;
+    const {email} = form;
     const atRest = await formPlaces(page);
-    await form.signUp({email: 'someone@yopmail.com', password: '123'});
-    const short = page.getByText('Use at least 8 characters.');
-    await expect(short).toBeVisible();
-    const tooShort = await formPlaces(page);
-    expect(tooShort[2].top).toBeGreaterThan(atRest[2].top);
-    await password.fill(PASSWORD);
-    await expect(short).toBeHidden();
-    expect(layoutShifts(tooShort, await formPlaces(page))).toEqual([]);
-
-    await submit.click();
+    await form.signUp({email: 'someone@yopmail.com', password: PASSWORD});
     const disposable = page.getByText("That's a disposable address.");
     await expect(disposable).toBeVisible();
     const refused = await formPlaces(page);

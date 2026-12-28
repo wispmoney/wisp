@@ -101,8 +101,9 @@ test.describe('Account Settings: Password change', () => {
     ] as const) {
       test(`should show error for ${name}`, async ({page, freshAccount}) => {
         await securitySettings(page).changePasswordTo(current ?? freshAccount.password, next);
-        await expect(page.getByText(error)).toBeVisible();
-        expect(await countAfterToasts(page, page.getByText(error))).toBe(1);
+        const problem = page.getByRole('alert').filter({hasText: error});
+        await expect(problem).toBeVisible();
+        expect(await countAfterToasts(page, problem)).toBe(1);
       });
     }
   });
