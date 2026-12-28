@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {
   BANK_LIST,
   type BankAccount,
@@ -571,6 +571,18 @@ test.describe('Add data', () => {
     const search = root.getByRole('combobox', {name: 'Search all banks'});
     await search.fill('Example');
     const opener = root.getByRole('button', {name: 'What happens with your data'});
+    const leave = root.getByRole('button', {name: 'Home', exact: true});
+    const middleOf = async (part: Locator) => {
+      const {y, height} = await boxOf(part);
+      return y + height / 2;
+    };
+    await page.setViewportSize({width: 390, height: 844});
+    expect(await middleOf(opener)).toBeGreaterThan(await middleOf(search));
+    for (const width of [1000, 1480]) {
+      await page.setViewportSize({width, height: 900});
+      expect(await middleOf(opener)).toBeCloseTo(await middleOf(leave), 0);
+      expect((await boxOf(opener)).x).toBeGreaterThan(width / 2);
+    }
     await opener.click();
     const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
     await expect(sheet).toContainText('Questions? Write to support@wispmoney.com.');
