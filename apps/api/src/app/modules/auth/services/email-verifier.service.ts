@@ -157,30 +157,28 @@ export class EmailVerifierService {
 	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, currentPassword, twoFactorCode);
 		await this.emailLimits.takeEmailChange(account.id, newEmail);
-		const owner = await this.accountService.findByEmail(newEmail);
-		if (owner) {
-			if (owner.id !== account.id)
-				this.afterAnswer.run('the notice about an email change', () =>
-					this.sendAddressInUseNotice(owner, 'email-change'),
-				);
-			return;
-		}
+		if (newEmail === account.email) return;
 
 		const token = await this.accountService.withLockedAccount(account.id, () =>
 			this._createEmailChangeToken(account.id, newEmail),
 		);
-		const verificationUrl = this._createUrl('/verify-email-change', {email: newEmail, token});
+		this.afterAnswer.run('the email about an email change', async () => {
+			const owner = await this.accountService.findByEmail(newEmail);
+			if (owner) await this.sendAddressInUseNotice(owner, 'email-change');
+			else await this._sendEmailChangeLink(account, newEmail, token);
+		});
+	}
 
-		this.afterAnswer.run('the link that confirms a new email', () =>
-			this.emailService.send(
-				{
-					to: newEmail,
-					subject: EMAIL_CHANGE_VERIFICATION_SUBJECT,
-					template: 'verify-new-email',
-					context: {name: account.name, verificationUrl, expiration: this.EXPIRATION_TEXT},
-				},
-				account.id,
-			),
+	private async _sendEmailChangeLink(account: Account, newEmail: Account['email'], token: string): Promise<void> {
+		const verificationUrl = this._createUrl('/verify-email-change', {email: newEmail, token});
+		await this.emailService.send(
+			{
+				to: newEmail,
+				subject: EMAIL_CHANGE_VERIFICATION_SUBJECT,
+				template: 'verify-new-email',
+				context: {name: account.name, verificationUrl, expiration: this.EXPIRATION_TEXT},
+			},
+			account.id,
 		);
 	}
 
