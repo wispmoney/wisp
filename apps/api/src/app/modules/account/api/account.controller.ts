@@ -9,6 +9,7 @@ import {
 	passwordReauthRequestSchema,
 } from '@wisp/contracts';
 
+import {Clock} from '@core/time/clock';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {SkipEmailVerification} from '@modules/auth/decorators/skip-email-verification.decorator';
@@ -27,6 +28,7 @@ export class AccountController {
 		private readonly accountDeletionService: AccountDeletionService,
 		private readonly categorizationScheduler: CategorizationScheduler,
 		private readonly aiLimitsService: AiLimitsService,
+		private readonly clock: Clock,
 	) {}
 
 	@Get('me')
@@ -43,7 +45,7 @@ export class AccountController {
 	@Patch('me')
 	async update(
 		@Body(new ZodValidationPipe(accountUpdateRequestSchema))
-		{name, timeZone, aiCategorizationEnabled, monthStartDay}: AccountUpdateRequest,
+		{name, timeZone, aiCategorizationEnabled, monthStartDay, setupDone, statementBankId}: AccountUpdateRequest,
 		@CurrentAccount() account: Account,
 	): Promise<AccountResponse> {
 		const updates = {
@@ -51,6 +53,8 @@ export class AccountController {
 			...(timeZone !== undefined && {timeZone}),
 			...(aiCategorizationEnabled !== undefined && {aiCategorizationEnabled}),
 			...(monthStartDay !== undefined && {monthStartDay}),
+			...(setupDone && !account.setupDoneAt && {setupDoneAt: this.clock.now()}),
+			...(statementBankId !== undefined && {statementBankId}),
 		};
 		if (Object.keys(updates).length === 0) return toAccountResponse(account);
 		const saved = await this.accountService.updateSettings(account.id, updates);

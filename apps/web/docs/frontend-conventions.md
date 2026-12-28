@@ -83,7 +83,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Phone layouts
 
 - On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
-- Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the token field); `DESIGN.md` names the one exception.
+- Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the balance field in `src/features/file-import/components/account-balance.tsx`); `DESIGN.md` names the one exception.
 - Phones cannot hover: no information only in a `title` tooltip.
 - Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`.
 
@@ -107,6 +107,19 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - Charts are Wisp's own SVG. Reading adds no history entry or request, except for Home's transactions once it rests.
 - Touch reading begins with a brief hold or sideways drag, so the page scrolls and pinch-zooms. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
 - A link from a figure sets only filters a person would recognise: its dates, flow or category, and accounts only when chosen on that screen. A balance's link always names its accounts: the list also holds hidden ones. It never narrows to rows in the totals, and doesn't change after it is shown.
+
+## Balance readings
+
+`balanceReadings` (`src/features/accounts/utils/balance-readings.ts`) alone works out a balance over time on Accounts. The figure, its label, the sentence, the line and the table all read its result.
+
+- **Accounts:** the total counts shown accounts, an account's line only itself. It is asked for alone, hidden or not, so no other account holds it back. One that is out of date is carried on to today (`outOfDate=carryOn`), faint: only its own line would otherwise stop without a reason. The total is never carried on.
+- **Currency:** the one currency of every balance that isn't zero, at every point; otherwise the main one.
+- **Unknown:** a sum is unknown where one of its accounts is. One whose history starts later (`scope.newAccounts`) counts as nothing until then, with or without an exchange rate. A gap stays, also where the range starts in it.
+- **Day:** at rest the figure is today's; a read point gives its own day and balance. No amount stands beside a day without data: a carried point (`carriedFrom`) names the last covered day, links to its transactions and starts no comparison.
+- **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it.
+- **Months** are the owner's, for the range and the points.
+- **An import that ends the total's line early** is named under the range buttons (`HeldBackLine`).
+- **The link's room** is the longest link's, in every range and view (`src/features/banking/utils/line-room.ts`).
 
 ## Settings
 
@@ -144,7 +157,7 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Spending's reads on Home and Trends poll on `HOME_REFRESH_INTERVAL_MS`: categorization and currency conversion finish without a signal.
 - `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which may be refused; only the offline persister writes directly.
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): old figures would be added to new ones under the new name. A money response naming another currency, or none, reads the settings again; one landing meanwhile is checked after it. The chooser checks the noted and the cached currency: a read can cache the new one before a choice's answer.
-- Figures by the owner's month, a merchant's included, are read with `readScoped` (Accounts and Upcoming keep calendar months): an answer with another start day than the account's waits for an account read. A changed day drops them (`watchMonthStart`).
+- Figures by the owner's month, a merchant's included, are read with `readScoped` (Upcoming keeps calendar months): an answer with another start day than the account's waits for an account read. A changed day drops them (`watchMonthStart`).
 - Categorize reads under its own root, one key per opening: only a changed currency drops them.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep both it and `setQueriesData` before caching another shape there.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
@@ -164,4 +177,4 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
 - A sheet or dialog that opens on a search field focuses its title, not the field (`initialFocus` in `src/components/core/layer.tsx`), so a phone keeps its keyboard closed until the field is tapped.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
-- Recharts draws the charts not yet rebuilt: use `ChartContainer` and `ChartTooltip` for pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.
+- Recharts draws the charts not yet rebuilt: use `ChartContainer` and `ChartTooltip` for pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

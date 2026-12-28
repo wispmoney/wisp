@@ -150,11 +150,8 @@ function AccountProperties({
     summary.accounts.some(({id}) => id === account.id),
   );
   const canReconnect = !imported && bankSync && freshness.action === 'reconnect';
-  const balanceLine = useAccountChart({
-    account,
-    coveredThrough: imported ? coveredThrough : undefined,
-  });
-  const widest = Math.max(figure?.length ?? 0, balanceLine.longest.length);
+  const balanceLine = useAccountChart(account);
+  const widest = Math.max(figure?.length ?? 0, balanceLine.longest);
 
   return (
     <>

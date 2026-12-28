@@ -4,11 +4,12 @@ The statement file import's screens, as steps of the Add data page. The design r
 
 Add data is a page of its own, `/add-data`, without the app's navigation. Every step has an address there
 (`src/features/file-import/utils/step-address.ts`, `src/features/add-data/utils/add-data-address.ts`), so Back,
-the browser's Back and a reload do what the address says.
+the browser's Back and a reload do what the address says. For a new owner it is the **first setup** (root `GLOSSARY.md`),
+which confirming the email opens; nothing else opens it by itself.
 
 - **Chosen files live in memory.** After a reload, a step that needs them leads to the one before it, which asks for the file again and says why. An import's summary, possible duplicates and removal are read again by the import's id.
 - **Where it leads back to.** The page a person came from is kept in the history entry, and with the bank while they are away at it. Once an import has started, leaving goes there, never back into the steps. An address opened by itself leads to Home.
-- **Leaving cancels nothing.** The steps stay mounted after first use (`src/features/add-data/components/add-data-provider.tsx`): an upload and working out the columns run on, their outcome arrives as a notice with a way back, and Add data offers it first as **Continue**, a refused file too.
+- **Leaving cancels nothing.** The steps stay mounted after first use (`src/features/add-data/components/add-data-provider.tsx`): an upload and working out the columns run on, their outcome arrives as a notice with a way back, and Add data offers it first as **Continue**, a refused file too. Without one, **Continue** opens the file step of the bank picked last, which the account keeps until the next import, so it is there on another device as well.
 - **One import at a time.** An earlier import opened from Import history or Settings is looked at beside the one in progress and never replaces it.
 - **Importing off.** Import statements is absent, and an import address leads back. Without bank sync, Connect a bank still shows, and its step says that bank sync isn't available yet.
 
@@ -47,7 +48,7 @@ No copy calls import a fallback or assumes a bank is connected.
   answers about saving, the check says it may have gone through.
 - **Waiting steps.** Check before you import, the account question and the columns survive leaving, with what was typed
   and chosen. **Continue**, **Add a statement** and **Import a file** reopen them; **Import statements** starts over.
-- **First run.** From the empty Home, the summary shows once the account list has the new accounts, with the filled Home
+- **First run.** From the empty Home and in the first setup, the summary shows once the account list has the new accounts, with the filled Home
   behind it. The notice comes only after leaving.
 - **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns, and so does a failure, whose button shows the wait. A drop is all or nothing, so whatever stops it
   shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one

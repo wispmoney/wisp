@@ -1,33 +1,34 @@
 import {FailedLoad} from '@/components/core/failed-load';
-import {useAccountNames} from '@/features/banking/api/use-account-names';
-import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {periodDrill} from '@/features/banking/utils/drill-links';
+import {withoutRate} from '@/features/banking/utils/known-accounts';
+import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
+import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
+import {missingDayNote} from '@/features/banking/utils/scope-notes';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
 
 import {useBalance, useBalanceOn} from '../api/report-reads';
-import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import {useSettledOnce} from '../hooks/use-settled-once';
 import {areOfOneMoment, balanceComparison} from '../utils/balance-comparison';
 import {balanceDays, balanceInterval} from '../utils/balance-days';
-import {type KnownBalance, withoutRate} from '../utils/known-balances';
-import {lacksRateFor, noTotal} from '../utils/missing-rates';
+import type {KnownBalance} from '../utils/known-balances';
+import {missingRateRooms} from '../utils/missing-rate-rooms';
 import {LeftOverRoom} from './in-and-out';
 import {balanceAgainstOf} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps} from './report-frame';
 
 const FAILED = "Couldn't load your balance";
-const TABLES = {day: 'Day by day', week: 'Week by week', month: 'Month by month'} as const;
 
 export function BalanceReading(figures: ReadingProps) {
-  const {today, period, choice, round, fallbackCurrency, pickedDay, isRoomKnown} = figures;
+  const {today, period, choice, round, fallbackCurrency, pickedDay} = figures;
+  const {isRoomKnown, isTogether} = figures;
   const interval = balanceInterval(period);
-  const {data: known, read} = useBalance(today, choice, interval);
+  const {data: answer, read} = useBalance(today, choice, interval);
+  const known = isTogether ? undefined : answer;
   const latest = known?.latest;
   const lastDay = period.end < today ? period.end : today;
   const against = balanceAgainstOf(figures, latest?.date ?? lastDay);
@@ -52,21 +53,17 @@ export function BalanceReading(figures: ReadingProps) {
     pickedDay.day,
   );
   const isSentenceKnown = useSettledOnce(comparison.is !== 'loading');
-  const {accounts: named} = useReportAccounts();
-  const names = useAccountNames();
-  const nameOfAccount = (id: string) => names.get(id) ?? 'An account';
   const missingRate = (on: KnownBalance | undefined) =>
     lacksRateFor(
-      withoutRate(on?.accounts ?? []).flatMap(
-        ({id}) => named?.find((account) => account.id === id)?.currency ?? [],
-      ),
+      withoutRate(on?.accounts ?? []).flatMap(({id}) => figures.currencies.get(id) ?? []),
     );
   const uncompared = (): Uncompared | undefined => {
     if (comparison.is === 'loading') return 'waiting';
     if (comparison.is === 'failed') return 'failed';
     if (comparison.is !== 'not-comparable') return undefined;
-    const {missingDays, lacksRate, isUnknown} = comparison;
-    if (missingDays) return {missingDays: missingDaysNotes(missingDays, nameOfAccount)};
+    const {missing, lacksRate, isUnknown} = comparison;
+    if (missing)
+      return {missingDays: missingDayNote(missing.days, figures.notes.names, missing.on)};
     if (isUnknown) return 'no-balance';
     return lacksRate && {missingRate: missingRate(lacksRate)};
   };
@@ -77,8 +74,6 @@ export function BalanceReading(figures: ReadingProps) {
   const compared = comparison.is === 'known' ? comparison.cents : null;
   const reading = known && balanceDays(known, period, {compared, today});
   const currency = known?.baseCurrency ?? null;
-  const spanOf = ({from, date}: ReadingDay) =>
-    from && from !== date ? datedRangeLabel(from, date, today) : dayLabel(date);
   const nameOf =
     interval === 'day' ? dayLabel : (date: string) => datedRangeLabel(date, date, today);
 
@@ -106,7 +101,7 @@ export function BalanceReading(figures: ReadingProps) {
         through={day.through}
         newAccounts={[]}
         currency={currency}
-        names={nameOfAccount}
+        names={figures.notes.names}
         against={against}
       />
     );
@@ -133,18 +128,19 @@ export function BalanceReading(figures: ReadingProps) {
         chart: `Balance at the end of the ${interval}`,
         spoken: (amount) => `balance ${amount}`,
         compared: against.name,
-        only: (day) => `Transactions, ${spanOf(day)}`,
+        only: transactionsIn(today),
+        ...reportLineRoom(figures.calendar),
         table: {
-          title: TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
+          title: POINT_TABLES[interval === 'day' || interval === 'week' ? interval : 'month'],
           caption: `Balance at the end of each ${interval}`,
           columns: {through: 'Balance'},
           noData: 'Not known',
         },
       }}
-      failed={!known && failure && <FailedLoad title={FAILED} failure={failure} />}
+      failed={!known && !isTogether && failure && <FailedLoad title={FAILED} failure={failure} />}
       above={(picked) => <ReadingLabel>{labelOf(picked)}</ReadingLabel>}
       figureRoom={<LeftOverRoom {...figures} />}
-      reasonRoom={useMissingRateRooms(figures).map(noTotal)}
+      reasonRoom={missingRateRooms(figures).map(noTotal)}
       hasNoChart={lacksEveryRate}
       inFigurePlace={(day) => day.lacksRate && noTotalOn(day.date)}
       delta={(day) => (

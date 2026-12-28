@@ -1,5 +1,6 @@
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
 import type {
+  AccountUpdateRequest,
   EmailVerifyRequest,
   ImportReminderList,
   LatestDataExportResponse,
@@ -65,6 +66,7 @@ export async function logIn(request: APIRequestContext, account: TestAccount) {
 
 type Fixtures = {
   named: boolean;
+  inSetup: boolean;
   defaultApi: void;
   freshAccount: TestAccount;
   unverifiedAccount: TestAccount;
@@ -111,16 +113,19 @@ export const test = base.extend<Fixtures>({
     {auto: true},
   ],
   named: [true, {option: true}],
-  freshAccount: async ({page, named: isNamed}, provide) => {
+  inSetup: [false, {option: true}],
+  freshAccount: async ({page, named: isNamed, inSetup}, provide) => {
     const account = await createVerifiedAccount(page.request);
     await logIn(page.request, account);
-    if (!isNamed) return provide(account);
-    const name = 'Robin Sample';
-    const named = await page.request.patch(`${API_URL}/accounts/me`, {
-      data: {name},
+    const name = isNamed ? 'Robin Sample' : '';
+    const started = await page.request.patch(`${API_URL}/accounts/me`, {
+      data: {
+        ...(isNamed && {name}),
+        ...(!inSetup && {setupDone: true}),
+      } satisfies AccountUpdateRequest,
       headers: APP_ORIGIN_HEADERS,
     });
-    expect(named.status()).toBe(200);
+    expect(started.status()).toBe(200);
     await provide({...account, name});
   },
   unverifiedAccount: async ({page}, provide) => {
@@ -150,6 +155,7 @@ export {filterPanel} from './parts/filter-panel';
 export {home, onlyMainAccount} from './parts/home';
 export {loginForm} from './parts/login-form';
 export {merchantDetails, merchantPanel} from './parts/merchant-details';
+export {organizeSheet} from './parts/organize-sheet';
 export {paymentDetails} from './parts/payment-details';
 export {profileSettings} from './parts/profile-settings';
 export {securitySettings} from './parts/security-settings';

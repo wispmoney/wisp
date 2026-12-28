@@ -30,6 +30,7 @@ import {
   SteadyIdentity,
   SteadyIdentityBones,
 } from '@/components/core/identity';
+import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
 import {
   PropertyControl,
@@ -37,7 +38,7 @@ import {
   PropertyRow,
   SteadyPropertyRow,
 } from '@/components/core/property-row';
-import {Row, RowLink, RuledRowBones} from '@/components/core/row';
+import {Row, RowLine, RowLink, RuledRowBones} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
 import {Select} from '@/components/core/select';
 import {StateBlock} from '@/components/core/state-block';
@@ -637,6 +638,28 @@ function LinkRows() {
         <div data-sample='row-ruled-loading'>
           <RuledRowBones />
         </div>
+        <div data-sample='row-ruled-line'>
+          <RowLine
+            look='ruled'
+            title='Recurring payment'
+            detail={<WordBone words='Monthly · Next expected 18 Jul 2026' />}
+          />
+        </div>
+        <div data-sample='row-ruled-line-failed'>
+          <RowLine
+            look='ruled'
+            title='Recurring payment'
+            detail='Monthly · Next expected 18 Jul 2026'
+            over={
+              <FailedLoad
+                size='line'
+                isInRow
+                title="Couldn't load recurring details"
+                failure={{error: REFUSED, retry: waits}}
+              />
+            }
+          />
+        </div>
       </Specimen>
       <div className='min-w-0 wide:col-span-2'>
         <Specimen state='Two columns where there is room'>
@@ -1068,6 +1091,15 @@ function PageStates() {
                 <Button variant='text'>Connect a bank</Button>
               </>
             }
+          />
+        </div>
+      </Specimen>
+      <Specimen state='A filled action that wraps in large text'>
+        <div data-sample='empty-filled-long'>
+          <StateBlock
+            icon={<Inbox />}
+            title='No transactions yet'
+            action={<Button width='content'>Import a statement file</Button>}
           />
         </div>
       </Specimen>

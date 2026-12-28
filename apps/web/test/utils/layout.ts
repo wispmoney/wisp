@@ -69,6 +69,44 @@ export async function gapBetween(above: Locator, below: Locator) {
   return lower.y - upper.y - upper.height;
 }
 
+export const brokenWords = (button: Locator) =>
+  button.evaluate((element) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const broken: string[] = [];
+    while (texts.nextNode())
+      for (const word of texts.currentNode.textContent!.matchAll(/\S+/g)) {
+        const letters = document.createRange();
+        letters.setStart(texts.currentNode, word.index);
+        letters.setEnd(texts.currentNode, word.index + word[0].length);
+        if (letters.getClientRects().length > 1) broken.push(word[0]);
+      }
+    return broken;
+  });
+
+export const wordsUnder = (control: Locator, {within = 0} = {}) =>
+  control.evaluate((self, within) => {
+    const box = self.getBoundingClientRect();
+    const middle = (box.top + box.bottom) / 2;
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const under: string[] = [];
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      const {parentElement: owner, textContent: words} = text;
+      if (self.contains(text) || !words!.trim()) continue;
+      if (!owner!.checkVisibility({visibilityProperty: true})) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const isUnder = [...range.getClientRects()].some(
+        ({left, right, top, bottom}) =>
+          top < middle + within / 2 &&
+          middle - within / 2 < bottom &&
+          left < box.right - 0.5 &&
+          right > box.left + 0.5,
+      );
+      if (isUnder) under.push(words!);
+    }
+    return under;
+  }, within);
+
 export const textFits = (element: Locator) =>
   element.evaluate((node) => node.scrollWidth <= node.clientWidth);
 
@@ -375,6 +413,7 @@ const panelSurface = (panel: Locator) =>
         const style = getComputedStyle(part);
         return (
           part.checkVisibility() &&
+          !part.closest('[role="tablist"]') &&
           pageFills.includes(style.backgroundColor) &&
           style.borderLeftWidth === '0px'
         );
@@ -496,6 +535,13 @@ export const stateLines = (stateLine: Locator) =>
     return [...lines.values()];
   });
 
+export const lineCount = (text: Locator) =>
+  text.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return new Set([...range.getClientRects()].map(({top}) => Math.round(top))).size;
+  });
+
 export const visibleText = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
@@ -527,14 +573,18 @@ export const scrollPlace = (locator: Locator) =>
 
 export const isInScroller = async (locator: Locator) => (await scrollPlace(locator)).inView;
 
-export async function atTextSize(page: Page, percent: number, check: () => Promise<void>) {
+async function drawAtTextSize(page: Page, percent: number) {
   await page.addStyleTag({content: `html { font-size: ${percent}%; }`});
   // Browsers: a ResizeObserver reports in the next frame.
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
+}
+
+export async function atTextSize(page: Page, percent: number, check: () => Promise<void>) {
+  await drawAtTextSize(page, percent);
   await check();
-  await page.addStyleTag({content: 'html { font-size: 100%; }'});
+  await drawAtTextSize(page, 100);
 }
 
 export const atLargeText = (page: Page, check: () => Promise<void>) => atTextSize(page, 150, check);
@@ -756,7 +806,10 @@ export async function expectOwnFonts(scope: Locator) {
       .filter((element) =>
         [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
       )
-      .filter((element) => !/^"?(Geist|Newsreader) /.test(getComputedStyle(element).fontFamily))
+      .filter(
+        (element) =>
+          !/^(ui-monospace|"?(Geist|Newsreader) )/.test(getComputedStyle(element).fontFamily),
+      )
       .map((element) => `${element.tagName} ${element.textContent?.trim().slice(0, 40)}`),
   );
   expect(borrowed, 'text in a font its part does not set').toEqual([]);

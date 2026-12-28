@@ -16,6 +16,7 @@ import {
 } from '@/features/banking/utils/formatters';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
+import {installGuide} from '@/features/install/utils/install-guide';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import type {Failure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
@@ -168,7 +169,11 @@ function InstallRow() {
     <TaskRow
       icon={<Smartphone />}
       title='Add Wisp to your Home Screen'
-      detail='Opens from its own icon, without the address bar'
+      detail={
+        installGuide()?.mayBeShortcut
+          ? 'Opens from its own icon'
+          : 'Opens from its own icon, without the address bar'
+      }
       action={<InstallButton way={way} trigger={<Button variant='text'>Add</Button>} />}
       onClose={closing(dismiss)}
     />

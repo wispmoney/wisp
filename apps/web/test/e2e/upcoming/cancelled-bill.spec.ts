@@ -194,7 +194,7 @@ for (const width of [390, 1280]) {
         release();
       }
       const failed = page.getByText("Couldn't mark this as cancelled. Try again.");
-      await expect(warning.getByRole('status')).toContainText('Try again.');
+      await expect(warning.getByRole('alert')).toContainText('Try again.');
       const tryAgain = warning.getByRole('button', {name: 'Try again'});
       await expect(tryAgain).toBeFocused();
       await expect(cancelSwitch(page)).toHaveAccessibleDescription(/^It has ended/);

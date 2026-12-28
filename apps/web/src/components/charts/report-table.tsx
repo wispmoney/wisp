@@ -15,6 +15,7 @@ export type ReportRow = {
   name: string;
   spokenName?: string;
   detail?: string;
+  noData?: string;
   cells: ReportCell[] | 'no-data';
 };
 
@@ -140,7 +141,7 @@ export function ReportTable({
           </tr>
         </thead>
         <tbody role='rowgroup'>
-          {rows.map(({key, name: shown, spokenName, detail, cells}) => (
+          {rows.map(({key, name: shown, spokenName, detail, noData: ownNoData, cells}) => (
             <tr
               key={key}
               {...row}
@@ -167,7 +168,7 @@ export function ReportTable({
                   colSpan={columns.length}
                   className='col-span-full text-right text-ink-quiet'
                 >
-                  {noData}
+                  {ownNoData ?? noData}
                 </td>
               ) : (
                 cells.map((cell, index) => (

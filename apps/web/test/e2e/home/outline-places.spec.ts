@@ -27,7 +27,7 @@ const PAGES = {
     parts: ['[aria-label="Search transactions"]', '[data-group-heading]'],
   },
   '/accounts': {
-    headings: ['Across all accounts'],
+    headings: ['Total balance'],
     parts: ['[aria-label="Balance range"]'],
   },
 } as const;

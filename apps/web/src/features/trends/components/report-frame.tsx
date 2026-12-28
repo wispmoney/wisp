@@ -20,8 +20,8 @@ import type {Failure} from '@/hooks/use-held-failure';
 import {type PickedDay, usePickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
 
-import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import type {TrendsSearch} from '../types/trends-search';
+import {missingRateRooms} from '../utils/missing-rate-rooms';
 import {balanceAgainstOf, comparedOnceEnded, flowAgainst} from './report-against';
 import {PART as BREAKDOWN} from './report-rows';
 import {NoteBesideLabel} from './uncounted-note';
@@ -29,6 +29,7 @@ import {NoteBesideLabel} from './uncounted-note';
 export const PART = 'report';
 
 const LONGEST_DAY = '28 Sep 2025';
+const LONGEST_RUN = {from: '2025-09-28', to: '2026-09-28'};
 const LONGEST_LABEL = 'Left over so far, to 28 Sep';
 
 export type ReportFigures = {
@@ -40,11 +41,13 @@ export type ReportFigures = {
   pace: ScopedSpendingPace | undefined;
   notes: Pick<
     ReturnType<typeof useSpendingNotes>,
-    'names' | 'room' | 'unscoped' | 'startedAccounts'
+    'accountNames' | 'names' | 'room' | 'unscoped' | 'startedAccounts'
   >;
   fallbackCurrency: string;
+  currencies: ReadonlyMap<string, string>;
   isRoomKnown: boolean;
   isTogether: boolean;
+  isPeriodKnown: boolean;
   failure: Failure | undefined;
   compare: TrendsSearch['compare'];
   onCompare: (value: SpendingComparison) => void;
@@ -63,17 +66,20 @@ export function PickedDayKeeper({
 }
 
 export function ReportDelta({figures, children}: {figures: ReportFigures; children: ReactNode}) {
-  const {today, period, notes, fallbackCurrency, pace} = figures;
-  const {names, room, startedAccounts} = notes;
-  const missingRateRooms = useMissingRateRooms(figures);
+  const {today, period, choice, notes, fallbackCurrency, pace} = figures;
+  const {accountNames, names, unscoped, startedAccounts} = notes;
+  const room = unscoped ? [...notes.room, unscoped] : notes.room;
   const currency = pace?.baseCurrency ?? fallbackCurrency;
   const lastDay = period.end < today ? period.end : today;
   const shared = {today, room, names, currency};
   const balance = balanceAgainstOf(figures, lastDay);
   const missingDays = missingDaysNotes(pace?.scope.missingDays ?? [], names);
   const uncomparedRooms: Uncompared[] = [
-    ...missingRateRooms.map((missingRate) => ({missingRate})),
+    ...missingRateRooms(figures).map((missingRate) => ({missingRate})),
     ...(missingDays ? [{missingDays}] : []),
+    ...(choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => ({
+      missingDays: missingDaysNotes([{bankAccountId, ...LONGEST_RUN}], names),
+    })),
   ];
   return (
     <HoldRoom

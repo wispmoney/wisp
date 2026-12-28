@@ -1,10 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {
-  BankConnection,
-  BankConnectionAspsp,
-  BankConnectionAuthorizationResponse,
-  TestBankDataRequest,
-} from '@wisp/contracts';
+import type {BankConnection} from '@wisp/contracts';
 
 import {MOCK_CONNECTION, TARGET_ASPSP} from '../../data/bank-connection.data';
 import {
@@ -17,16 +12,13 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
+import {bankProvider, errorReply, holdRequests, mockBankConnections} from '../../utils/api-mocks';
 import {
-  bankProvider,
-  errorReply,
-  fulfillJson,
-  fulfillRedirect,
-  holdRequests,
-  mockApi,
-  mockBankConnections,
-} from '../../utils/api-mocks';
-import {keepConnectingBank} from '../../utils/bank-connections';
+  AUTHORIZATION_URL,
+  CONNECTING_BANK as BANK,
+  keepConnectingBank,
+  mockConnect,
+} from '../../utils/bank-connections';
 import {
   HOME_INDICATOR,
   animationsSettled,
@@ -36,39 +28,7 @@ import {
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const BANK = {name: 'Example Bank', country: 'NL'};
 const RETURNED = `/add-data?step=returned&result=connected&country=${BANK.country}&bank=${encodeURIComponent(BANK.name)}`;
-const AUTHORIZATION_URL = 'https://bank.example.test/authorize';
-
-async function mockConnect(
-  page: Page,
-  baseURL: string | undefined,
-  result: () => string,
-  bankData: (data: TestBankDataRequest) => Promise<unknown>,
-) {
-  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [BANK]);
-  const authorizations: unknown[] = [];
-  await bankProvider(page, `${API_URL}/bank-connections/authorize`, (route) => {
-    authorizations.push(route.request().postDataJSON());
-    return fulfillJson<BankConnectionAuthorizationResponse>(
-      route,
-      {authorizationUrl: AUTHORIZATION_URL},
-      201,
-    );
-  });
-  await bankProvider(page, AUTHORIZATION_URL, async (route) => {
-    const answer = result();
-    if (answer === 'connected')
-      await bankData({
-        bankName: BANK.name,
-        syncStatus: 'SUCCEEDED',
-        accounts: [{name: 'Example Holder', maskedIdentifier: '****4300'}],
-      });
-    return fulfillRedirect(route, new URL(`/accounts?result=${answer}`, baseURL).toString());
-  });
-  return authorizations;
-}
-
 async function openConfirm(page: Page) {
   await addDataPage(page).openConnect();
   return chooseBank(page);
@@ -106,8 +66,18 @@ test.describe('Connect a bank from Add data', () => {
 
     await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
     const addData = await chooseBank(page);
+    const markSizes = async () => {
+      const bank = addData.root.getByTestId('account-bank-logo').first();
+      const wisp = bank.locator('xpath=following-sibling::span[2]');
+      await expect(wisp.locator('img')).toHaveCount(2);
+      const boxes = await Promise.all([bank, wisp].map(boxOf));
+      return boxes.map(({width, height}) => [width, height]);
+    };
+    const [bankMark, wispMark] = await markSizes();
+    expect(wispMark).toEqual(bankMark);
     await addData.root.getByRole('button', {name: 'Continue to Example Bank'}).click();
     await expect(addData.heading('Example Bank connected')).toBeFocused();
+    expect(await markSizes()).toEqual([bankMark, wispMark]);
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
     await expect(
       addData.root.getByRole('list', {name: 'Accounts'}).getByRole('listitem'),

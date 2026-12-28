@@ -11,6 +11,8 @@ import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
 import {StepMovement} from './step-movement';
 import {useMeasured, widthOf} from './use-measured';
+import {useWide} from './use-wide';
+import {Wordmark} from './wordmark';
 
 export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode}) {
   return (
@@ -28,6 +30,7 @@ type StepFrameProps = {
   step: string;
   place: number;
   leave: {label: string; onLeave: () => void};
+  skip?: {label: string; onSkip: () => void; busy?: boolean};
   onClose?: () => void;
   locked?: boolean;
   quiet?: ReactNode;
@@ -39,11 +42,13 @@ export function StepFrame({
   step,
   place,
   leave,
+  skip,
   onClose,
   locked = false,
   quiet,
   children,
 }: StepFrameProps) {
+  const wide = useWide();
   return (
     <ScrollArea
       label={label}
@@ -55,31 +60,43 @@ export function StepFrame({
         <StepSheet
           top={
             <>
-              <Button
-                variant='text'
-                tone='ink'
-                icon={<ArrowLeft aria-hidden />}
-                locked={locked}
-                onClick={leave.onLeave}
-              >
-                {leave.label}
-              </Button>
-              {onClose && (
-                <IconButton
-                  variant='soft'
-                  label='Close'
-                  icon={<X />}
+              {skip ? (
+                <Wordmark />
+              ) : (
+                <Button
+                  variant='text'
+                  tone='ink'
+                  icon={<ArrowLeft aria-hidden />}
                   locked={locked}
-                  onClick={onClose}
-                />
+                  onClick={leave.onLeave}
+                >
+                  {leave.label}
+                </Button>
               )}
+              <span className='flex items-center gap-4'>
+                {wide && quiet}
+                {skip && (
+                  <Button variant='text' busy={skip.busy} onClick={skip.onSkip}>
+                    {skip.label}
+                  </Button>
+                )}
+                {!skip && onClose && (
+                  <IconButton
+                    variant='soft'
+                    label='Close'
+                    icon={<X />}
+                    locked={locked}
+                    onClick={onClose}
+                  />
+                )}
+              </span>
             </>
           }
         >
           <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
             {children}
           </StepMovement>
-          {quiet && (
+          {!wide && quiet && (
             <footer ref={marksPageFoot} className='step-quiet'>
               {quiet}
             </footer>
@@ -143,18 +160,27 @@ function TitleWords({children}: {children: string}) {
   );
 }
 
-function measuresLead(lead: HTMLElement | null) {
-  if (!lead) return;
-  const page = lead.parentElement!;
-  const sizes = new ResizeObserver(() =>
-    page.style.setProperty('--step-lead-height', `${lead.offsetHeight}px`),
-  );
-  sizes.observe(lead);
-  return () => sizes.disconnect();
-}
+const tellsHeight = (name: `--${string}`) => (part: HTMLElement | null) => {
+  if (!part) return;
+  const page = part.parentElement!;
+  const sizes = new ResizeObserver(() => page.style.setProperty(name, `${part.offsetHeight}px`));
+  sizes.observe(part);
+  return () => {
+    sizes.disconnect();
+    page.style.removeProperty(name);
+  };
+};
+
+const tellsLeadHeight = tellsHeight('--step-lead-height');
+const tellsFootHeight = tellsHeight('--step-foot-height');
 
 function marksStepFoot(foot: HTMLElement | null) {
   const stops = [marksPageFoot(foot), marksWhatFootCovers(foot)];
+  return () => stops.forEach((stop) => stop?.());
+}
+
+function marksHeldFoot(foot: HTMLElement | null) {
+  const stops = [marksStepFoot(foot), tellsFootHeight(foot)];
   return () => stops.forEach((stop) => stop?.());
 }
 
@@ -165,6 +191,7 @@ type StepPageProps = {
   kicker?: string;
   art?: ReactNode;
   ribbon?: 'weave' | 'edge' | 'room';
+  isRibbonTall?: boolean;
   hidesRibbon?: boolean;
   intro?: ReactNode;
   side?: ReactNode;
@@ -182,6 +209,7 @@ export function StepPage({
   kicker,
   art,
   ribbon,
+  isRibbonTall = false,
   hidesRibbon = false,
   intro,
   side,
@@ -202,7 +230,7 @@ export function StepPage({
       heading.current!.focus({preventScroll: true});
   }, [opensVisit]);
   const drawnFoot = foot && (
-    <div ref={marksStepFoot} className='step-foot'>
+    <div ref={holdsFoot ? marksHeldFoot : marksStepFoot} className='step-foot'>
       {foot}
     </div>
   );
@@ -211,15 +239,19 @@ export function StepPage({
       ref={page}
       className={cn(
         'step-columns',
-        ribbon && (ribbon === 'weave' ? 'step-opens' : 'step-ends'),
+        ribbon && ribbon !== 'weave' && 'step-ends',
         holdsFoot && 'step-holds-foot',
       )}
       {...props}
     >
-      <div ref={holdsFoot ? measuresLead : undefined} className='step-lead'>
+      <div ref={tellsLeadHeight} className='step-lead'>
         {ribbon && (
           <div
-            className={cn('step-ribbon', ribbon !== 'weave' && 'step-ribbon-gives-way')}
+            className={cn(
+              'step-ribbon',
+              isRibbonTall && 'step-ribbon-tall',
+              ribbon !== 'weave' && 'step-ribbon-gives-way',
+            )}
             data-hidden={hidesRibbon || undefined}
           >
             {ribbon !== 'room' && <Ribbon look={ribbon} />}

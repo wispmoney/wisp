@@ -26,6 +26,13 @@
         font: 400 16px/25px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
         word-break: break-word;
       }
+      ol { margin: 0 0 16px; padding: 0 0 0 24px; }
+      li {
+        margin: 0 0 8px;
+        color: {{@light.inkSoft}};
+        font: 400 16px/25px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+        word-break: break-word;
+      }
       p.email-note { color: {{@light.inkQuiet}}; font-size: 14px; line-height: 22px; }
       p.email-small { color: {{@light.inkQuiet}}; font-size: 13px; line-height: 20px; }
       p.email-copy-link { margin-top: 24px; }
@@ -63,7 +70,7 @@
         .email-button { background-color: {{@dark.action}} !important; }
         .email-code { background-color: {{@dark.surface}} !important; color: {{@dark.ink}} !important; }
         .email-logo, h1 { color: {{@dark.ink}} !important; }
-        p { color: {{@dark.inkSoft}} !important; }
+        p, li { color: {{@dark.inkSoft}} !important; }
         p.email-note, p.email-small, a.email-quiet-link { color: {{@dark.inkQuiet}} !important; }
         a.email-action-link { color: {{@dark.action}} !important; }
         .email-button a { color: {{@dark.onAction}} !important; }
@@ -74,14 +81,14 @@
       [data-ogsb] .email-button { background-color: {{@dark.action}} !important; }
       [data-ogsb] .email-code { background-color: {{@dark.surface}} !important; }
       [data-ogsc] .email-code, [data-ogsc] .email-logo, [data-ogsc] h1 { color: {{@dark.ink}} !important; }
-      [data-ogsc] p { color: {{@dark.inkSoft}} !important; }
+      [data-ogsc] p, [data-ogsc] li { color: {{@dark.inkSoft}} !important; }
       [data-ogsc] p.email-note, [data-ogsc] p.email-small, [data-ogsc] a.email-quiet-link { color: {{@dark.inkQuiet}} !important; }
       [data-ogsc] a.email-action-link { color: {{@dark.action}} !important; }
       [data-ogsc] .email-button a { color: {{@dark.onAction}} !important; }
     </style>
     <!--[if mso]>
       <style>
-        p, a, strong { font-family: Arial, sans-serif !important; }
+        p, li, a, strong { font-family: Arial, sans-serif !important; }
         h1 { font-family: Georgia, serif !important; }
         .email-code { font-family: Consolas, monospace !important; }
       </style>

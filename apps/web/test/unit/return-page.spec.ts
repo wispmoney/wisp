@@ -71,13 +71,14 @@ describe('the page to return to after an expired login', () => {
 
   it('is, for someone else, the Settings page alone, without what was open on it, until a page outside Settings opens', () => {
     keepTabAccount('first');
-    for (const href of ['/settings/tags?form=new-tag', '/settings/tags']) keepPageForLogin({href});
-    expect(returnAddressOf('first')).toBe('/settings/tags?form=new-tag');
-    expect(returnAddressOf('second')).toBe('/settings/tags');
+    for (const href of ['/settings/integrations?form=new-token', '/settings/integrations'])
+      keepPageForLogin({href});
+    expect(returnAddressOf('first')).toBe('/settings/integrations?form=new-token');
+    expect(returnAddressOf('second')).toBe('/settings/integrations');
     keepPageForLogin({href: '/settings/data'});
     expect(returnAddressOf('first')).toBe('/settings/data');
     keepPageForLogin({href: '/'});
-    expect(returnAddressOf('first')).toBe('/settings/tags?form=new-tag');
+    expect(returnAddressOf('first')).toBe('/settings/integrations?form=new-token');
     expect(returnAddressOf('second')).toBeUndefined();
   });
 

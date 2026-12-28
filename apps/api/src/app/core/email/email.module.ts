@@ -36,8 +36,18 @@ const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 	],
 };
 
-const keepTitleEndTogether = (html: string) =>
-	html.replace(/[^\s<>]+\s+[^\s<>]+(?=<\/h1>)/, '<span style="display:inline-block;">$&</span>');
+const TITLE_LETTER_WIDTH = 15;
+const PAGE_SIDES = 40;
+
+const keepTitleEndTogether = (html: string) => {
+	const [end] = /[^\s<>]+\s+[^\s<>]+(?=<\/h1>)/.exec(html) ?? [];
+	if (!end) return html;
+	const widthItNeeds = end.length * TITLE_LETTER_WIDTH + PAGE_SIDES;
+	const letsGo = `<style>@media (max-width: ${widthItNeeds}px) { .email-title-end { display: inline !important; } }</style>`;
+	return html
+		.replace(`${end}</h1>`, () => `<span class="email-title-end" style="display:inline-block;">${end}</span></h1>`)
+		.replace('</head>', () => `${letsGo}</head>`);
+};
 
 // Handlebars: the mailer's adapter reads `template` and `context`, and fills `html` with the rendered template.
 type TemplatedMail = {data: {template?: string; context?: object; html?: string; text?: string}};

@@ -1,5 +1,6 @@
 import type {BankBalanceTrendPeriod, ReportScope, ScopedBankBalanceTrend} from '@wisp/contracts';
 
+import {knowsSameAccounts, withoutRate} from '@/features/banking/utils/known-accounts';
 import {toCents} from '@/utils/money';
 
 type AccountBalance = BankBalanceTrendPeriod['accounts'][number];
@@ -44,15 +45,3 @@ export function knownBalances({
   });
   return {baseCurrency, interval, scope, days, latest: days[days.length - 1]};
 }
-
-export const withoutRate = (accounts: AccountBalance[]) =>
-  accounts.filter(({balance, ownBalance}) => balance === null && ownBalance !== null);
-
-const unknownIn = (accounts: AccountBalance[]) =>
-  accounts
-    .flatMap(({id, unknown}) => (unknown ? [id] : []))
-    .sort()
-    .join();
-
-export const knowsSameAccounts = (one: AccountBalance[], other: AccountBalance[]) =>
-  unknownIn(one) === unknownIn(other);

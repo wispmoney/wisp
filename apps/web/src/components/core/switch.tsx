@@ -2,6 +2,7 @@ import {Switch as BaseSwitch} from '@base-ui/react/switch';
 import {type ReactNode, useId, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+import {withoutText} from '@/utils/save-failure';
 
 import {type FailureInPlace, GivesWay} from './gives-way';
 import {HoldRoom} from './hold-room';
@@ -60,7 +61,7 @@ export function Switch({
   waitsFor,
   mark,
   action,
-  failure,
+  failure: ownFailure,
   loading = false,
   checked,
   onCheckedChange,
@@ -74,15 +75,19 @@ export function Switch({
   const labelId = useId();
   const detailId = useId();
   const failureId = useId();
+  const failure = ownFailure && whyOff ? withoutText(ownFailure) : ownFailure;
   const changed = useChanged(detail, loading);
-  const line = waitsFor ? (
+  const loadingLine = waitsFor && (
     <>
       <span className='sr-only'>{waitsFor}</span>
-      <LineBone className='h-[1lh] w-40' />
+      <span className='block w-0 min-w-full'>
+        <LineBone className='h-[1lh] w-40' />
+      </span>
     </>
-  ) : (
+  );
+  const line = (
     <HoldRoom as='text' room={[detail, lineRoom].filter((words) => words !== undefined)}>
-      {saving ? SAVING : (whyOff ?? detail)}
+      {loadingLine ?? (saving ? SAVING : (whyOff ?? detail))}
     </HoldRoom>
   );
   const name = (
@@ -98,7 +103,7 @@ export function Switch({
       <span className='min-w-0 flex-1'>
         <span className='block text-row text-balance wrap-anywhere'>
           {failure ? (
-            <GivesWay failure={failure} id={failureId} announced={false}>
+            <GivesWay failure={failure} id={failureId} announced={false} className='items-end'>
               {name}
             </GivesWay>
           ) : (

@@ -37,6 +37,7 @@ import {
 import {importStatements, statementFile} from '../../utils/statement-files';
 import {watchSteps} from '../../utils/steps';
 import {toasts} from '../../utils/toasts';
+import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -315,6 +316,38 @@ test.describe('Add data', () => {
     } finally {
       release();
     }
+  });
+
+  test('"What happens with your data" stays open when the window becomes narrower and wider than 1000 px, and is closed after leaving Add data', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1100, height: 800});
+    await page.goto('/accounts');
+    await expectLoaded(page);
+    await sidebar(page).addData.click();
+    const name = 'What happens with your data';
+    const {root} = addDataPage(page);
+    await root.getByRole('button', {name}).click();
+    const words = page.getByRole('dialog', {name});
+    await expect(words).toBeVisible();
+    for (const width of [800, 1100]) {
+      await page.setViewportSize({width, height: 800});
+      await nextFrames(page);
+      await expect(words).toBeVisible();
+    }
+    await page.keyboard.press('Escape');
+    await expect(words).toBeHidden();
+    await expect(root.getByRole('button', {name})).toBeFocused();
+
+    await root.getByRole('button', {name}).click();
+    await expect(words).toBeVisible();
+    await page.goBack();
+    await expect(root).toBeHidden();
+    await sidebar(page).addData.click();
+    await expect(root.getByRole('button', {name})).toBeVisible();
+    await nextFrames(page);
+    await expect(words).toBeHidden();
   });
 
   test('a file dropped on another page stays open when an import still being removed is gone', async ({
@@ -625,6 +658,29 @@ test.describe('The import address', () => {
     await addData.root.getByRole('button', {name: 'Home', exact: true}).click();
     await expect(page).toHaveURL('/');
     await expect(home(page).emptyStateTitle).toBeVisible();
+  });
+
+  test("logged out, the address of a bank's file step asks to log in, for a code too, then opens that step", async ({
+    page,
+    request,
+  }) => {
+    const account = await createVerifiedAccount(request);
+    const address = '/add-data?step=file&bank=rabobank';
+    const fileStep = addDataPage(page).heading('Get your file from Rabobank');
+    const {submitWith, codeHeading, code, submit} = loginForm(page);
+    await page.goto(address);
+    await submitWith(account.email, account.password);
+    await expect(fileStep).toBeVisible();
+
+    const secret = await turnOnThroughApi(page.request, account.password);
+    await page.context().clearCookies();
+    await page.goto('about:blank');
+    await page.goto(address);
+    await submitWith(account.email, account.password);
+    await expect(codeHeading).toBeVisible();
+    await code.fill(authenticatorCode(secret, 1));
+    await submit.click();
+    await expect(fileStep).toBeVisible();
   });
 
   test('shows Home alone when importing is switched off', async ({

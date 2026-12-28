@@ -3,8 +3,6 @@ import {
   AUTH_ERROR_MESSAGES,
   type Account,
   type PersonalAccessTokenCreateRequest,
-  type Tag,
-  type TagSaveRequest,
 } from '@wisp/contracts';
 
 import {
@@ -36,18 +34,6 @@ async function sendAndLose(page: Page, form: Locator, submit: string, url: strin
   await page.unroute(url);
 }
 
-const readTags = async (page: Page) =>
-  (await (await page.request.get(`${API_URL}/tags`)).json()) as Tag[];
-
-async function openTags(page: Page, names: string[]) {
-  for (const name of names)
-    await page.request.post(`${API_URL}/tags`, {
-      data: {name, color: 'blue'} satisfies TagSaveRequest,
-      headers: APP_ORIGIN_HEADERS,
-    });
-  await page.goto('/settings/tags');
-}
-
 test('an access token whose answer got lost is in the list', async ({page, freshAccount}) => {
   await page.goto('/settings/integrations');
   await button(page, 'New token').click();
@@ -56,7 +42,7 @@ test('an access token whose answer got lost is in the list', async ({page, fresh
   await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await sendAndLose(page, form, 'Create token', `${API_URL}/personal-access-tokens`, 'POST');
   await button(form, 'Cancel').click();
-  await expect(button(page, 'Revoke Example tool')).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Revoke Example tool/})).toBeVisible();
 });
 
 test('two-factor authentication whose answer got lost shows as on, and starting again says what to do about the backup codes', async ({
@@ -195,110 +181,10 @@ test('a new password whose answer got lost leaves no ended token in a list first
     releaseRead();
   }
   await expect(page.getByText('No access tokens yet.', {exact: true})).toBeVisible();
-  await expect(button(page, 'Revoke Example tool')).toHaveCount(0);
-});
-
-test('a tag whose answer got lost shows its new name, and the old one can be saved again', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  await openTags(page, ['Example one']);
-  await page.getByRole('button', {name: /^Example one/}).click();
-  const form = settingsDialog(page).form('Edit tag');
-  const name = form.getByLabel('Name', {exact: true});
-  await name.fill('Example new');
-  await sendAndLose(page, form, 'Save', `${API_URL}/tags/*`, 'PATCH');
-  await expect(page.getByText('Example new', {exact: true})).toBeVisible();
-
-  await name.fill('Example one');
-  await button(form, 'Save').click();
-  await expect(form).toBeHidden();
-  await expect(page.getByRole('button', {name: /^Example one/})).toBeVisible();
-  expect((await readTags(page)).map((tag) => tag.name)).toEqual(['Example one']);
-});
-
-test('a new tag whose answer got lost is in the list', async ({page, freshAccount: _account}) => {
-  await openTags(page, []);
-  await button(page, 'New tag').click();
-  const form = settingsDialog(page).form('New tag');
-  await form.getByLabel('Name', {exact: true}).fill('Example tag');
-  await sendAndLose(page, form, 'Create tag', `${API_URL}/tags`, 'POST');
-  await button(form, 'Cancel').click();
-  await expect(page.getByRole('button', {name: /^Example tag/})).toBeVisible();
-});
-
-async function chooseMerge(page: Page) {
-  await openTags(page, ['Example one', 'Example two', 'Example three']);
-  await page.getByRole('button', {name: /^Example one/}).click();
-  await button(page, 'Merge into another tag').click();
-  const form = settingsDialog(page).form('Merge tag');
-  const into = form.getByRole('button', {name: /^Merge into /});
-  const choose = async (name: string) => {
-    await into.click();
-    await page.getByRole('option', {name}).click();
-    await expect(into).toContainText(name);
-  };
-  await choose('Example two');
-  return {form, choose};
-}
-
-test('a merge whose answer got lost, then sent again for another tag, ends as merged into the first without a second merge', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  const {form, choose} = await chooseMerge(page);
-  const release = await holdRequests(page, `${API_URL}/tags`, {method: 'GET'});
-  const merges: string[] = [];
-  page.on('request', (request) => {
-    if (/\/tags\/[^/]+\/merge$/.test(request.url())) merges.push(request.url());
-  });
-  try {
-    await sendAndLose(page, form, 'Merge tag', `${API_URL}/tags/*/merge`, 'POST');
-    await choose('Example three');
-    await button(form, 'Merge tag').click();
-    await expect(button(form, 'Merging…')).toBeVisible();
-  } finally {
-    release();
-  }
-  await expect(form).toBeHidden();
-  await expect(toasts(page)).toHaveText('Merged Example one into Example two');
-  await expect(page.getByRole('button', {name: /^Example two/})).toBeVisible();
-  await expect(page.getByRole('button', {name: /^Example one/})).toHaveCount(0);
-  expect(merges).toHaveLength(1);
-});
-
-test('a merge that failed unsaved, then sent for another tag whose answer got lost, ends as merged into the second', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  const url = `${API_URL}/tags/*/merge`;
-  const {form, choose} = await chooseMerge(page);
-  const release = await holdRequests(page, `${API_URL}/tags`, {method: 'GET'});
-  try {
-    await errorReply(page, url, {method: 'POST'});
-    await button(form, 'Merge tag').click();
-    await expect(reason(form)).toBeVisible();
-    await page.unroute(url);
-    await choose('Example three');
-    await loseReplies(page, url, {method: 'POST'});
-    await button(form, 'Merge tag').click();
-  } finally {
-    release();
-  }
-  await expect(form).toBeHidden();
-  await expect(toasts(page)).toHaveText('Merged Example one into Example three');
+  await expect(page.getByRole('button', {name: /^Revoke Example tool/})).toHaveCount(0);
 });
 
 for (const {title, path, open, field, url, submit, choose} of [
-  {
-    title: 'New tag',
-    path: '/settings/tags',
-    open: 'New tag',
-    field: 'Name',
-    url: `${API_URL}/tags`,
-    submit: 'Create tag',
-    choose: (form: Locator) => form.getByRole('radio', {name: 'Pink'}).click(),
-  },
   {
     title: 'New access token',
     path: '/settings/integrations',

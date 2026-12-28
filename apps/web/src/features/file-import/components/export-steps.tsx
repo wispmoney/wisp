@@ -1,4 +1,4 @@
-import type {Bank} from '@wisp/contracts';
+import {type Bank, bankShortName} from '@wisp/contracts';
 import {ExternalLink, Info} from 'lucide-react';
 
 import {ACTION_LINK} from '@/components/core/action-link';
@@ -7,17 +7,15 @@ import {Fold} from '@/components/core/fold';
 import {NumberedSteps} from '@/components/core/numbered-steps';
 import {StepHint} from '@/components/core/step-page';
 import {useWide} from '@/components/core/use-wide';
-import {bankShortName} from '@/features/banking/utils/listed-banks';
 
 import {useOwnBanksOnArrival} from '../api/use-own-banks';
-import {type ExportWay, exportWays, mayBeCsv} from '../utils/export-ways';
+import {exportWays} from '../utils/export-ways';
 import {UNTESTED_NOTE} from '../utils/picked-bank';
 import {useCanDropFiles} from './drop-files';
 import {SupportedFiles, type SupportedFilesFold} from './supported-files';
 
-const NOT_IN_APPS =
-  "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.";
-const APP_PLACES: readonly ExportWay['place'][] = ['app', 'either'];
+const ONLY_ON_WEBSITE =
+  "You download the file from your bank's website, which is easiest on a computer.";
 
 export function ExportSteps({bank, fold}: {bank: Bank | null; fold: SupportedFilesFold}) {
   const wide = useWide();
@@ -53,7 +51,7 @@ export function ExportSteps({bank, fold}: {bank: Bank | null; fold: SupportedFil
       )}
       <FileHints
         file={bank?.exportSteps.file}
-        appCanExport={APP_PLACES.includes(first.place)}
+        isOnlyOnWebsite={bank !== null && first.place === 'website' && !other}
         isUntested={bank?.status === 'unverified'}
         fold={fold}
       />
@@ -63,12 +61,12 @@ export function ExportSteps({bank, fold}: {bank: Bank | null; fold: SupportedFil
 
 export function FileHints({
   file,
-  appCanExport = false,
+  isOnlyOnWebsite = false,
   isUntested = false,
   fold,
 }: {
   file?: string;
-  appCanExport?: boolean;
+  isOnlyOnWebsite?: boolean;
   isUntested?: boolean;
   fold: SupportedFilesFold;
 }) {
@@ -80,11 +78,8 @@ export function FileHints({
           <FactsList facts={[['File to choose', file]]} />
         </div>
       )}
-      {!canDrop && !appCanExport && <StepHint icon={<Info aria-hidden />}>{NOT_IN_APPS}</StepHint>}
-      {mayBeCsv(file) && (
-        <StepHint icon={<Info aria-hidden />}>
-          If you open the file in Excel, don&apos;t save it. Excel can change the dates.
-        </StepHint>
+      {!canDrop && isOnlyOnWebsite && (
+        <StepHint icon={<Info aria-hidden />}>{ONLY_ON_WEBSITE}</StepHint>
       )}
       {isUntested && (
         <p className='pb-3.5 font-text text-detail text-balance text-ink-quiet'>{UNTESTED_NOTE}</p>

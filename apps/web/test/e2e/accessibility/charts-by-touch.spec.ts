@@ -3,9 +3,8 @@ import type {RecurringSeries} from '@wisp/contracts';
 
 import {mockSyntheticHome} from '../../data/home-history.data';
 import {mockRecurringPage, recurringLists, recurringSeries} from '../../data/recurring.data';
-import {expect, home, test} from '../../fixtures';
+import {accountsPage, expect, home, test} from '../../fixtures';
 import {animationsSettled, boxOf, expectLoaded, fingerOn} from '../../utils/layout';
-import {panelChart} from '../../utils/panel-chart';
 import {openSeries, paymentChart, paymentReadout} from '../../utils/upcoming';
 
 // Playwright: only Chromium's DevTools protocol can send touches.
@@ -95,18 +94,21 @@ const CHARTS: Chart[] = [
   {name: "Trends' wide balance per month", width: 1024, height: 640, ...balance},
   {
     name: 'the total balance',
+    height: 640,
     open: async (page) => {
       await mockSyntheticHome(page);
       await page.goto('/accounts');
+      const {balanceLine, total} = accountsPage(page);
+      const plot = balanceLine(total);
       return {
-        plot: panelChart(page.getByRole('main')).first(),
-        reads: textIn(page.getByRole('main').getByText(/^On \d+ \w+/)),
+        plot,
+        reads: (reading) => expect(plot).toHaveAttribute('aria-valuetext', reading),
       };
     },
-    rest: NOTHING,
-    at: {0.2: 'On 28 Feb 2025', 0.5: 'On 30 Nov 2025', 0.8: 'On 31 Jul'},
-    end: NOTHING,
-    keepsReading: false,
+    rest: /^5 November/,
+    at: {0.2: /^31 May/, 0.5: /^(30 November|31 December)/, 0.8: /^(31 May|30 June|31 July)/},
+    end: /^5 November/,
+    keepsReading: true,
   },
   {
     name: "a recurring payment's last payments",

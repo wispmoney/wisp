@@ -6,6 +6,8 @@ import {spendingQueryOptions} from '@/features/banking/api/use-spending-reading'
 import {PeriodReading, type ReadingWords} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import type {Against} from '@/features/banking/utils/against';
+import {reportLineRoom} from '@/features/banking/utils/line-room';
+import {noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
 import {comparedPeriod} from '@/features/banking/utils/shown-period';
@@ -16,10 +18,9 @@ import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {toCents} from '@/utils/money';
 
 import {summaryQuery} from '../api/report-reads';
-import {useMissingRateRooms} from '../hooks/use-missing-rate-rooms';
 import {useSettledOnce} from '../hooks/use-settled-once';
 import {type Flow, flowDays} from '../utils/flow-days';
-import {noTotal} from '../utils/missing-rates';
+import {missingRateRooms} from '../utils/missing-rate-rooms';
 import {LeftOverRoom, LeftOverSoFar} from './in-and-out';
 import {comparedOnceEnded, flowAgainst} from './report-against';
 import {EarlierDelta, PART, ReadingLabel, type ReadingProps, UnfinishedNote} from './report-frame';
@@ -177,6 +178,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
       words={{
         ...view.words,
         compared: against.name,
+        ...reportLineRoom(figures.calendar),
         table: {
           title: 'Day by day',
           caption: view.caption,
@@ -197,7 +199,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
         isLeftOver && period.isRunning && pace && <LeftOverSoFar pace={pace} chosen={accounts} />
       }
       figureRoom={<LeftOverRoom {...figures} />}
-      reasonRoom={useMissingRateRooms(figures).map(noTotal)}
+      reasonRoom={missingRateRooms(figures).map(noTotal)}
       delta={(day) => (
         <EarlierDelta
           figures={figures}

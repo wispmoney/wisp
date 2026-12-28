@@ -6,6 +6,7 @@ import {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -21,8 +22,10 @@ import {
   useFileImport,
 } from '@/features/file-import/components/use-file-import';
 import {addressKey} from '@/features/file-import/utils/step-address';
-import {useCurrentAccountId} from '@/hooks/use-current-account';
+import {useCurrentAccountId, useIsInSetup, useStatementBankId} from '@/hooks/use-current-account';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {SetupVisit, useSaveSetup} from '@/hooks/use-first-setup';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {type ConnectingBank, type Origin, connectingBank} from '@/utils/connecting-bank';
 import {entryKey} from '@/utils/page-scroller';
 import {placeName} from '@/utils/place-name';
@@ -31,6 +34,7 @@ import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-conne
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
 import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
 import {type AddDataSearch, isImportAddress} from '../utils/add-data-address';
+import {SKIP_SETUP} from '../utils/first-setup-copy';
 import {returnedWords} from '../utils/returned-words';
 import {BankConnected} from './bank-connected';
 import {ConfirmConnect, NoBankSync, NotConnected} from './connect-steps';
@@ -76,21 +80,30 @@ export function AddDataSteps({
   const navigate = useNavigate();
   const router = useRouter();
   const accountId = useCurrentAccountId();
+  const isAccountInSetup = useIsInSetup();
+  const statementBankId = useStatementBankId();
+  const {mutate: saveSetup, isPending: isSkipping} = useSaveSetup();
+  const leavesAfterSkip = useRef(false);
   const imports = useBankImports();
+  const importFailure = useHeldFailure(imports);
   const isTellingBank = useIsTellingBank();
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
   const [lastCountry, setLastCountry] = useState<string>();
   const {search, position, before, from, go, close, startedAsFirstRun, moves} =
     useStepsAddress(firstRunRef);
+  const isOpen = search !== undefined;
+  const [visit, setVisit] = useState({isOpen: false, isSetup: false});
+  if (visit.isOpen !== isOpen) setVisit({isOpen, isSetup: isAccountInSetup});
+  const isInSetup = visit.isOpen === isOpen ? visit.isSetup : isAccountInSetup;
 
   const importPlace = useMemo<ImportPlace>(
     () => ({
       show: go,
       close,
       missing: () => go(START, {replace: true, returns: true}),
-      isFirstRun: startedAsFirstRun,
+      isFirstRun: () => isInSetup || startedAsFirstRun(),
     }),
-    [close, go, startedAsFirstRun],
+    [close, go, isInSetup, startedAsFirstRun],
   );
   const fileImport = useFileImport(importPlace);
   const {setOpen, openNew, goOn, show, current, importDropped, follow} = fileImport;
@@ -122,7 +135,6 @@ export function AddDataSteps({
     onLeft: () => setOpen(false),
   });
 
-  const isOpen = search !== undefined;
   const isImportOff = importSettled && !importOn;
   const showsImport = search !== undefined && isImportAddress(search);
   useEffect(() => {
@@ -143,7 +155,7 @@ export function AddDataSteps({
         case 'menu':
           return go(START);
         case 'import':
-          return openNew();
+          return openNew({bankId: ask.bankId});
         case 'connect':
           return openConnect();
         case 'show':
@@ -178,7 +190,8 @@ export function AddDataSteps({
   const bank = search.bank && search.country ? {name: search.bank, country: search.country} : null;
   const importState = () => {
     if (importOn) return 'on';
-    return awaitsImportAnswer ? 'waiting' : 'off';
+    if (awaitsImportAnswer) return 'waiting';
+    return imports.state === 'off' ? 'off' : 'unknown';
   };
 
   const shownStep = () => {
@@ -224,6 +237,7 @@ export function AddDataSteps({
           onSearch={setBankSearch}
           onPick={({name, country}) => go({step: 'connect', bank: name, country})}
           onImportInstead={importInstead}
+          awaitsImportAnswer={awaitsImportAnswer}
         />
       );
     if (search.result === 'connected' && search.step === 'returned')
@@ -253,9 +267,13 @@ export function AddDataSteps({
       <StartPage
         importStep={current}
         importState={importState()}
+        importFailure={importFailure}
         hasImports={(imports.data?.length ?? 0) > 0}
+        isInSetup={isInSetup}
+        statementBankId={statementBankId}
         leftBank={bankSync && left ? left.name : null}
         onContinue={goOn}
+        onBankFile={(bankId) => openNew({startsOver: true, bankId})}
         onResume={() => left && go({step: 'connect', bank: left.name, country: left.country})}
         onConnect={openConnect}
         onImport={() => openNew({startsOver: true})}
@@ -269,23 +287,44 @@ export function AddDataSteps({
       ? fileImport.checkColumns
       : before !== null && (() => window.history.back());
 
+  const skipSetup = () => {
+    const skippedAt = entryKey(router.state.location);
+    leavesAfterSkip.current = true;
+    saveSetup(
+      {setupDone: true},
+      {
+        onSettled: () => {
+          if (leavesAfterSkip.current && entryKey(router.state.location) === skippedAt) close();
+        },
+      },
+    );
+  };
+  const isSetupStart = isInSetup && search.step === undefined;
+
   const {step} = fileImport;
   return (
-    <>
+    <SetupVisit value={isInSetup}>
       <p role='status' className='sr-only'>
         {showsImport && step.kind === 'summary' && step.said}
       </p>
-      <StepFrame
-        label='Add data'
-        step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
-        place={position}
-        leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
-        onClose={back ? close : undefined}
-        locked={isStarting || isTellingBank}
-        quiet={search.step !== 'rows' && <YourData />}
-      >
-        {shownStep()}
-      </StepFrame>
-    </>
+      <YourData onOpen={() => (leavesAfterSkip.current = false)}>
+        {(yourData) => (
+          <StepFrame
+            label='Add data'
+            step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
+            place={position}
+            leave={back ? {label: 'Back', onLeave: back} : {label: originName, onLeave: close}}
+            skip={
+              isSetupStart ? {label: SKIP_SETUP, onSkip: skipSetup, busy: isSkipping} : undefined
+            }
+            onClose={back ? close : undefined}
+            locked={isStarting || isTellingBank}
+            quiet={search.step !== 'rows' && yourData}
+          >
+            {shownStep()}
+          </StepFrame>
+        )}
+      </YourData>
+    </SetupVisit>
   );
 }

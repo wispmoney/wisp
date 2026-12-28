@@ -1,7 +1,3 @@
-import {useId} from 'react';
-
-import {GroupHeading} from '@/components/shared/property-list';
-import {StickyHeading} from '@/components/shared/scrolling-group';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {ImportsSettings} from '@/features/file-import/components/imports-settings';
 import {InstallSetting} from '@/features/install/components/install-setting';
@@ -12,12 +8,10 @@ import type {SettingsSectionKey} from '../sections';
 import {IntegrationsSettings} from './access-tokens/integrations-settings';
 import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';
-import {CategoryCounts} from './category-counts';
 import {DataExportSettings} from './data-export/data-export-settings';
 import {ProfileSettings} from './profile-settings';
 import {SessionList} from './session/session-list';
 import {SignInSettings} from './sign-in-settings';
-import {TagSettings} from './tag-settings';
 import {ThemeSwitcher} from './theme-switcher';
 import {VibrationSetting} from './vibration-setting';
 
@@ -60,29 +54,13 @@ function AppearanceSettings() {
   );
 }
 
-function CategoriesSettings() {
-  const headingId = useId();
-  return (
-    <>
-      <AiCategorizationSetting />
-      <div className='mt-8'>
-        <StickyHeading>
-          <GroupHeading id={headingId} title='Transactions per category' />
-        </StickyHeading>
-        <CategoryCounts headingId={headingId} />
-      </div>
-    </>
-  );
-}
-
 const CONTENT: Record<SettingsSectionKey, () => React.ReactNode> = {
   profile: ProfileSettings,
   security: SecuritySettings,
   data: DataSettings,
   appearance: AppearanceSettings,
   notifications: NotificationSettings,
-  categories: CategoriesSettings,
-  tags: TagSettings,
+  categorization: AiCategorizationSetting,
   integrations: IntegrationsSettings,
 };
 

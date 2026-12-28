@@ -65,7 +65,7 @@ const VARIANTS = {
 
 const WIDTHS = {
   full: undefined,
-  content: 'w-auto px-6',
+  content: 'w-auto px-[min(--spacing(6),6.2vw)]',
   'content-when-wide': 'wide:w-auto wide:px-6',
 } as const;
 const LABEL_LOOKS = {
@@ -87,7 +87,7 @@ const TONES = {
   negative: 'text-negative',
   ink: 'text-ink aria-disabled:not-aria-busy:text-ink aria-disabled:opacity-50',
 } as const;
-const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0'} as const;
+const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0', words: '-mx-0.75 px-0.75'} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
 const TEXT_LINK = cn(

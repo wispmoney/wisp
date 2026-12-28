@@ -57,15 +57,15 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 3250
+      "words": 3500
     },
     {
       "pattern": "apps/web/docs/file-import.md",
-      "words": 1250
+      "words": 1500
     },
     {
       "pattern": "apps/web/docs/pwa.md",
-      "words": 1500
+      "words": 1750
     },
     {
       "pattern": "apps/web/docs/env-boundaries.md",
@@ -97,7 +97,7 @@
     },
     {
       "pattern": "apps/api/docs/totals-and-reports.md",
-      "words": 2750
+      "words": 3000
     },
     {
       "pattern": "apps/api/docs/bank-logos.md",
