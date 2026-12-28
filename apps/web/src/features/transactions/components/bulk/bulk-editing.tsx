@@ -12,6 +12,7 @@ import {
 import {BarAction, type BarActionProps, SelectionBar} from '@/components/core/selection-bar';
 import {WidestLabel} from '@/components/core/widest-label';
 import {useIsOnline} from '@/hooks/use-connection';
+import {countText} from '@/utils/counts';
 import {offlineReason} from '@/utils/offline-reason';
 
 import type {BulkSave} from '../../hooks/use-bulk-edit';
@@ -99,7 +100,7 @@ export function BulkEditing({
   const isUnconfirmed = save.phase === 'unreachable';
   const sentLine = ({selected}: BulkEdit) => {
     if (isUnconfirmed && !online) return offlineReason('check');
-    return `${selected.toLocaleString()} ${save.phase === 'saving' ? 'selected' : 'not confirmed'}`;
+    return `${countText(selected)} ${save.phase === 'saving' ? 'selected' : 'not confirmed'}`;
   };
   const stateOf = (kind: BulkEdit['kind'], step: BulkStep): Partial<BarActionProps> => {
     if (save.sent && save.sent.kind !== kind) return {disabled: true};

@@ -141,7 +141,7 @@ export function balanceReadings(
   const atRest: BalanceReading = {
     cents: now?.cents ?? null,
     currency: now?.currency ?? currency,
-    change: isNowOnLine ? change(days[days.length - 1].compared) : undefined,
+    change: isNowOnLine ? change(days[days.length - 1]?.compared ?? null) : undefined,
     noDataAfter: days[0]?.carriedFrom,
   };
   return {

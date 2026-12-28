@@ -4,6 +4,7 @@ import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-acco
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
+import {countText} from '@/utils/counts';
 import {signedAmount} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';
@@ -83,9 +84,7 @@ export function BulkTotalsStep({
         ))}
       </ul>
       {selected > EXAMPLES && (
-        <p className='pt-1 text-detail text-ink-quiet'>
-          and {(selected - EXAMPLES).toLocaleString()} more
-        </p>
+        <p className='pt-1 text-detail text-ink-quiet'>and {countText(selected - EXAMPLES)} more</p>
       )}
     </>
   );

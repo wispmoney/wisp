@@ -1,18 +1,14 @@
-import {z} from 'zod';
-
-export const bankSyncRunSchema = z.object({
-  id: z.string().uuid(),
-  status: z.enum(['SUCCEEDED', 'PARTIAL', 'FAILED']),
-  startedAt: z.string(),
-  finishedAt: z.string().nullable(),
-  requestedFrom: z.string().nullable(),
-  requestedTo: z.string().nullable(),
-  accountsFetched: z.number(),
-  balancesFetched: z.number(),
-  transactionsFetched: z.number(),
-  transactionsAdded: z.number(),
-  rateLimitSource: z.literal('enable-banking').nullable(),
-  retryAfterSeconds: z.number().nullable(),
-});
-
-export type BankSyncRun = z.infer<typeof bankSyncRunSchema>;
+export type BankSyncRun = {
+  id: string;
+  status: 'SUCCEEDED' | 'PARTIAL' | 'FAILED';
+  startedAt: string;
+  finishedAt: string | null;
+  requestedFrom: string | null;
+  requestedTo: string | null;
+  accountsFetched: number;
+  balancesFetched: number;
+  transactionsFetched: number;
+  transactionsAdded: number;
+  rateLimitSource: 'enable-banking' | null;
+  retryAfterSeconds: number | null;
+};

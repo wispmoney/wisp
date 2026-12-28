@@ -10,7 +10,7 @@ const INITIAL_DIMENSION = {width: 320, height: 200} as const;
 
 const ChartTouchContext = React.createContext({touch: false, inspecting: false});
 
-export type ChartConfig = Record<
+type ChartConfig = Record<
   string,
   {
     label?: React.ReactNode;
@@ -107,4 +107,4 @@ function ChartTooltip(props: React.ComponentProps<typeof RechartsPrimitive.Toolt
   );
 }
 
-export {ChartContainer, ChartStyle, ChartTooltip};
+export {ChartContainer, ChartTooltip};

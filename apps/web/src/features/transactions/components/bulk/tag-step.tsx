@@ -5,13 +5,14 @@ import {WidestLabel} from '@/components/core/widest-label';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {useTaggedCount} from '@/features/banking/api/use-tagged-count';
 import {FindOrAddTag} from '@/features/banking/components/find-or-add-tag';
+import {countText} from '@/utils/counts';
 
 import {type BulkDraft, knowsEveryRow, taggedRows} from './bulk-draft';
 
 const UNCOUNTED = 'Some may already have this tag';
 
 const tagged = (count: number) =>
-  `${count.toLocaleString()} already ${count === 1 ? 'has' : 'have'} this tag`;
+  `${countText(count)} already ${count === 1 ? 'has' : 'have'} this tag`;
 
 export function TaggedNote({draft}: {draft: BulkDraft}) {
   const {tag, filters, matching, selected} = draft;

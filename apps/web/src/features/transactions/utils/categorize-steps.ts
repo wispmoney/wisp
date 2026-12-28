@@ -43,7 +43,7 @@ export function stepsOf<Row extends Payment>(
   rows: Row[],
   convertedTo: string | null,
 ): CategorizeStep<Row>[] {
-  const groups = new Map<string, Row[]>();
+  const groups = new Map<string, [Row, ...Row[]]>();
   for (const row of rows) {
     const key = row.merchantGroupId ? `${row.merchantGroupId}:${row.direction}` : row.id;
     const group = groups.get(key);
@@ -71,7 +71,9 @@ export function totalOf(
   payments: Pick<Payment, 'amount' | 'currency' | 'amountInBaseCurrency'>[],
   mainCurrency: string | null,
 ): string | null {
-  const [{currency}] = payments;
+  const [first] = payments;
+  if (!first) return null;
+  const {currency} = first;
   if (payments.every((payment) => payment.currency === currency))
     return signedAmount(sum(payments.map(({amount}) => amount)), currency);
   if (!mainCurrency || payments.some(({amountInBaseCurrency}) => amountInBaseCurrency === null))
@@ -100,7 +102,7 @@ export function alreadyIn(rows: BankTransaction[], step: CategorizeStep) {
   const own = new Set(step.payments.map(({id}) => id));
   const groups = new Map<BankTransactionCategory, BankTransaction[]>();
   for (const row of rows) {
-    if (own.has(row.id) || row.direction !== step.payments[0].direction) continue;
+    if (own.has(row.id) || row.direction !== step.payments[0]?.direction) continue;
     if (!row.category || categoryOf(row).kind !== 'category') continue;
     groups.set(row.category, [...(groups.get(row.category) ?? []), row]);
   }

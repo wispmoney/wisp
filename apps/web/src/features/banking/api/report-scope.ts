@@ -18,7 +18,7 @@ export type ReportChoice = {
   period: ReportPeriodQuery | undefined;
 };
 
-export function scopeParams({accounts, period}: ReportChoice) {
+function scopeParams({accounts, period}: ReportChoice) {
   const params = new URLSearchParams({
     'scope[countThrough]': 'commonCoveredDay' satisfies ReportScopeQuery['countThrough'],
   });

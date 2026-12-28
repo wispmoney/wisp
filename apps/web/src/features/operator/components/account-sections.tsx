@@ -9,6 +9,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {ShareBar} from '@/components/core/meter';
 import {SelectField} from '@/components/core/select-field';
+import {countText} from '@/utils/counts';
 import {dayLabel, daysAfter} from '@/utils/day-labels';
 
 import {
@@ -171,7 +172,7 @@ function ReturningBars({rows}: {rows: SourceRow[]}) {
           <li key={source} className='flex flex-col gap-1.5 text-meta text-ink'>
             <span className='flex items-baseline justify-between gap-4'>
               <span className='min-w-0 wrap-anywhere'>{source}</span>{' '}
-              <span className='tabular-nums'>{returning.toLocaleString()}</span>
+              <span className='tabular-nums'>{countText(returning)}</span>
             </span>
             <ShareBar share={returning / top} />
           </li>
@@ -211,10 +212,7 @@ export function SourcesSection({read, place}: {read: StatsRead; place: SectionPl
           isWide
           rows={rowsOf(stats).map((row) => ({
             key: row.source,
-            cells: [
-              row.source,
-              ...[row.signUps, row.activated, row.returning].map((count) => count.toLocaleString()),
-            ],
+            cells: [row.source, ...[row.signUps, row.activated, row.returning].map(countText)],
           }))}
         />
       )}

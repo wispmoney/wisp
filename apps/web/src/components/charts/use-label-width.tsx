@@ -3,7 +3,7 @@ import {useLayoutEffect, useRef, useState} from 'react';
 import {cn} from '@/utils/cn';
 
 export const Y_GAP = 6;
-export const Y_PLACEHOLDER = 34;
+const Y_PLACEHOLDER = 34;
 export const Y_TICK = 'numeric text-caption';
 export const X_TICK = 'text-caption';
 

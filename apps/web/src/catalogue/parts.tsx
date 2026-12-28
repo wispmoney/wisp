@@ -15,6 +15,9 @@ export function UnknownSections() {
   return null;
 }
 
+export const inTurn = <Item,>(items: readonly [Item, ...Item[]], index: number) =>
+  items[index % items.length] ?? items[0];
+
 export function Chapter({id, title, children}: {id: string; title: string; children: ReactNode}) {
   if (askedSections && !askedSections.includes(id)) return null;
   return (

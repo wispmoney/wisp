@@ -16,9 +16,6 @@ export function loadFailureText(what: string, error: unknown) {
   return [`${what}.`, reason].filter(Boolean).join(' ');
 }
 
-export const shownFailure = (errors: unknown[]) =>
-  errors.find((error) => rateLimitDescription(error) !== undefined) ?? errors[0];
-
 export function describeFailure(error: unknown) {
   if (isDeviceOffline(error))
     return {

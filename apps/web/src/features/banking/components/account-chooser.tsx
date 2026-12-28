@@ -9,8 +9,8 @@ import {WordBone} from '@/components/core/line-bone';
 import {StateBlock} from '@/components/core/state-block';
 import {WidestLabel} from '@/components/core/widest-label';
 import type {Failure} from '@/hooks/use-held-failure';
+import {countLabel} from '@/utils/counts';
 
-import {countOf} from '../utils/count-of';
 import type {ReportAccount} from '../utils/report-account';
 import {AccountMark} from './account-mark';
 
@@ -59,7 +59,7 @@ export function AccountChooser({
             onClose();
           }}
         >
-          {isEvery ? 'Show all accounts' : `Show ${countOf(ticked.length, 'account', 'accounts')}`}
+          {isEvery ? 'Show all accounts' : `Show ${countLabel(ticked.length, 'account')}`}
         </Button>
       }
     >
