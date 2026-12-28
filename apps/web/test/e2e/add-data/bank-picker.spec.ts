@@ -11,7 +11,7 @@ import {
   APP_ORIGIN_HEADERS,
   addDataPage,
   expect,
-  sidebar,
+  openStatementStep,
   statementImport,
   test,
 } from '../../fixtures';
@@ -48,9 +48,8 @@ const PICKER = 'Find your bank';
 
 async function openPicker(page: Page) {
   await page.goto('/accounts');
-  await sidebar(page).addData.click();
+  await openStatementStep(page);
   const sheet = addDataPage(page).root;
-  await sheet.getByRole('button', {name: /^Import statements/}).click();
   await expect(sheet.getByRole('heading', {name: PICKER})).toBeVisible();
   await animationsSettled(sheet);
   return sheet;

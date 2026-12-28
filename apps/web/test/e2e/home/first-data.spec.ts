@@ -22,10 +22,13 @@ for (const width of [320, 390, 1000, 1440])
     const tops: Record<string, number> = {};
     for (const [path, name, title] of PAGES) {
       const release = await holdRequests(page, `${API_URL}/bank-connections`);
-      await page.goto(path);
-      await expect(main).toBeVisible();
-      await expect(page.getByRole('button', {name: 'Add data'})).toHaveCount(0);
-      release();
+      try {
+        await page.goto(path);
+        await expect(main).toBeVisible();
+        await expect(page.getByRole('button', {name: 'Add data'})).toHaveCount(0);
+      } finally {
+        release();
+      }
       await expect(main.getByRole('heading', {level: 1, name, exact: true})).toBeVisible();
       const message = main.getByRole('region', {name: title});
       await expect(message.getByRole('button', {name: 'Add a statement'})).toBeVisible();

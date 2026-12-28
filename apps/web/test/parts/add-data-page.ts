@@ -51,3 +51,6 @@ async function openStep(page: Page, withoutData: string, step: Locator) {
 
 export const openStatementStep = (page: Page) =>
   openStep(page, 'Add a statement', addDataPage(page).importStatements);
+
+export const reopenStatementStep = (page: Page) =>
+  openStep(page, 'Add a statement', addDataPage(page).goesOn);

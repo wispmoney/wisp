@@ -140,7 +140,7 @@ test.describe('Add data', () => {
       ]);
       await expect.poll(() => release.held.length).toBeGreaterThan(0);
       await expect(sheet).toHaveCount(0);
-      await sidebar(page).addData.click();
+      await page.getByRole('button', {name: 'Add a statement'}).click();
     } finally {
       release();
     }
@@ -287,8 +287,9 @@ test.describe('Add data', () => {
   test('on a phone with a home indicator, a notice stands above its area while no button is pinned', async ({
     page,
     browserName,
-    freshAccount: _account,
+    bankData,
   }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Checking'}]});
     test.skip(browserName !== 'chromium', "Only Chromium's DevTools protocol sets a safe area.");
     await openWithImportOn(page, '/accounts');
     const files = await chooseTwoFiles(page);
@@ -320,8 +321,9 @@ test.describe('Add data', () => {
 
   test('"What happens with your data" stays open when the window becomes narrower and wider than 1000 px, and is closed after leaving Add data', async ({
     page,
-    freshAccount: _account,
+    bankData,
   }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Checking'}]});
     await page.setViewportSize({width: 1100, height: 800});
     await page.goto('/accounts');
     await expectLoaded(page);
@@ -451,10 +453,8 @@ test.describe('Add data', () => {
         await animationsSettled(root);
       };
 
-      test("with Back and with the browser's own buttons", async ({
-        page,
-        freshAccount: _account,
-      }) => {
+      test("with Back and with the browser's own buttons", async ({page, bankData}) => {
+        await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Checking'}]});
         await openWithImportOn(page, '/accounts');
         await sidebar(page).addData.click();
         const {root, start, heading, back, importStatements} = addDataPage(page);
@@ -571,8 +571,9 @@ test.describe('Add data', () => {
 
   test('a file refused after leaving says so with a way back, and Add data offers it as Continue', async ({
     page,
-    freshAccount: _account,
+    bankData,
   }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Checking'}]});
     await openWithImportOn(page, '/accounts');
     const files = statementImport(page);
     const {goesOn} = addDataPage(page);

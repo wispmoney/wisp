@@ -24,8 +24,7 @@ import {BANK_IMPORT_DROP_LIMITS} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
-import {addDataPage, openStatementStep} from '../parts/add-data-page';
-import {sidebar} from '../parts/sidebar';
+import {addDataPage, openStatementStep, reopenStatementStep} from '../parts/add-data-page';
 import {fulfillJson, holdRequests} from './api-mocks';
 import {boxOf} from './layout';
 
@@ -484,10 +483,8 @@ export async function openImport(page: Page) {
 }
 
 export async function reopenImport(page: Page) {
-  await sidebar(page).addData.click();
-  const {root, goesOn} = addDataPage(page);
-  await goesOn.click();
-  return root;
+  await reopenStatementStep(page);
+  return addDataPage(page).root;
 }
 
 export async function expectInsideViewport(page: Page, locator: ReturnType<Page['locator']>) {
