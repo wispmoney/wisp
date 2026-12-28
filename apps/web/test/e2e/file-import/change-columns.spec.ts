@@ -198,7 +198,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(changes.show).toBeDisabled();
     await expect(changes.choice('Minus means')).toHaveCount(0);
     await changes.choose('Haben', 'Money in');
-    await expect(changes.problem).toHaveText('');
+    await expect(changes.problem).toHaveCount(0);
     await changes.show.click();
 
     await expect(check.confirm).toBeEnabled();
@@ -289,7 +289,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
       await expect(reading).toBeFocused();
       await expect(changes.choice('Valuta')).toHaveAttribute('aria-disabled', 'true');
       await expectPointers(page, {off: 2});
-      await expect(changes.problem).toHaveText('');
+      await expect(changes.problem).toHaveCount(0);
       expect(layoutShifts(showAt, await boxOf(reading))).toEqual([]);
     } finally {
       release();
@@ -639,7 +639,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     );
     await expect(changes.show).toBeDisabled();
     await changes.choose('Haben', 'Money in');
-    await expect(changes.problem).toHaveText('');
+    await expect(changes.problem).toHaveCount(0);
     await changes.show.click();
 
     await expect(check.confirm).toBeEnabled();
