@@ -125,13 +125,13 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 ## States
 
-Every component and screen handles loading, refreshing, empty, no matches, failed, offline and long content.
+Every component and screen handles the states below and long content.
 
 - **Loading** has the shape, places and sizes of what comes, in one grey. A count or total that comes later has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, for 2 seconds at most, Home's and Trends' lower sections stay grey while notes on missing data may come, as do words beside the total and Trends' tabs. A first visit's page waits for the main currency's answer. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data** is the page without answers under one message. Real headings and dates stay; no amount is made up. _Nothing yet_, or no main currency: thin, still lines, open circles. _On its way_: grey shapes with one slow sweep; after a bank's silent day, a clock and still lines. _Recalculating_: only waiting amounts are grey. Only the message is read aloud and in the Tab order; dead choosers are dimmed. When data comes the message folds away. A failed bank is named.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **A message in a page** stands open, never in a box (a drop area's failure keeps its frame): an icon, title, what to do. A failure or warning about someone's money, bank or action colours icon and title; a section that couldn't load stays quiet.
-- **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the control that failed, in the same place and size. A line in a row of fixed height only names what failed.
+- **Failed** says what failed and what to do, where it happened, and keeps what was typed. A retry appears on the failed control, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. Nothing else moves the page. What doesn't fit beside a label goes below the field.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. For a row or switch that saves at once that is its label, and a switch goes back. While saving, its line says "Saving…", it keeps the focus, and no switch there works. For a field it is the line under it, else its label. Beside an action or another field, keep an empty line under the field or the pair. For a button it is the line above it, and the button becomes "Try again". The longer text's room is always kept. It has the negative colour and an icon, and gives way on the next try, a change to what failed, or reopening the sheet. If the sheet closed first, it is a message.
@@ -150,10 +150,10 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 
 ## Logo and icons
 
-- The logo files copy the approved masters. Never redraw, recolour or decorate them; keep a quarter of the mark's height clear around it. The full name and the symbol never stand together.
+- The logo files copy the approved masters. Never redraw, recolour or decorate them; keep a quarter of the mark's height clear around it. The full name and symbol never stand together.
 - Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have a text equivalent. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
 
 ## Enforcement
 
 - Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, components restyled in use and the older colours, type styles and corners. Only `src/components/ui` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
-- The catalogue: `npm run dev`, then `/catalogue.html`. Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out` without the dock, `?section=buttons,tabs`). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
