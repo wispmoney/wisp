@@ -118,7 +118,13 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       change(key ? {series: key} : {series: undefined, payment: undefined}),
     [change],
   );
-  const opened = useOpenSeries({all, settled: isSettled, asked: search.series, onMoved});
+  const opened = useOpenSeries({
+    all,
+    settled: isSettled,
+    asked: search.series,
+    holdsPayment: search.payment !== undefined,
+    onMoved,
+  });
 
   const accepted = useFiguresCurrencyAccepted();
   const areListsAccepted =
@@ -159,7 +165,7 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
         <DataOnItsWay page='Upcoming' connections={connections.filter(isOnFirstFetch)} />
       </Message>
     );
-  if (isShown && !isFound)
+  if (isShown && !isFound && !opened)
     return (
       <UpcomingFrame>
         <StateBlock
@@ -199,7 +205,6 @@ function Recurring({isReady, search, address}: PageProps & {isReady: boolean}) {
       onBack={address.backToAll}
       seriesOpener={address.seriesOpener}
       allOpener={address.allOpener}
-      returnFocus={address.returnFocus}
       paymentId={(!isSeriesUnread && search.payment) || null}
       onPayment={showPayment}
     />

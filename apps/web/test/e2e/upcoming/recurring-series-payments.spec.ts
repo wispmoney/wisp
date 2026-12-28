@@ -7,7 +7,7 @@ import type {
 
 import {formatBankTransactionCompactDate} from '../../../src/features/banking/utils/formatters';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
-import {expect, test, transactionList} from '../../fixtures';
+import {expect, test, transactionDetails, transactionList} from '../../fixtures';
 import {failLaterPages, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -223,11 +223,6 @@ for (const {kind, name, rows, year, months} of histories) {
 
 const longHistory = 'Example Insurance';
 
-const openPayment = (page: Page) =>
-  page
-    .getByRole('complementary', {name: 'Recurring payment'})
-    .filter({has: page.getByRole('button', {name: 'Close transaction details'})});
-
 async function openLongHistory(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
@@ -334,7 +329,7 @@ for (const width of [390, 1280]) {
     await expectLoaded(detail(page));
     const place = await boxOf(eighth);
     const release = await holdRequests(page, `**/bank-transactions/${id}`);
-    const payment = page.getByRole('button', {name: 'Close transaction details'});
+    const payment = transactionDetails(page);
     try {
       await link.click();
       await expect(page).toHaveURL(new RegExp(`[?&]series=[0-9a-f]{32}&payment=${id}`));
@@ -342,15 +337,15 @@ for (const width of [390, 1280]) {
     } finally {
       release();
     }
-    await expect(payment).toBeVisible();
+    await expect(payment.amount).toHaveText('-€11.00');
 
-    await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+    await transactionDetails(page).back.click();
     await expect(page).not.toHaveURL(/[?&]payment=/);
     await expect(link).toBeFocused();
     expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
 
     await link.press('Enter');
-    await expect(payment).toBeVisible();
+    await expect(payment.amount).toHaveText('-€11.00');
     await page.goBack();
     await expect(link).toBeFocused();
     expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
@@ -371,7 +366,7 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
     await page.goto(link);
     await listedPayments(page, longHistory).first().getByRole('link').click();
-    await page.getByRole('button', {name: 'Close transaction details'}).click();
+    await transactionDetails(page).close.click();
     await expect(page).toHaveURL(/\/upcoming$/);
     await expect(detail(page)).toBeHidden();
     await page.goBack();
@@ -399,12 +394,12 @@ test('a listed payment stays open after a reload, and Back still returns to the 
   bankData,
 }) => {
   await openLongHistory(page, bankData);
-  const payment = openPayment(page);
+  const {amount} = transactionDetails(page);
   await listedPayments(page, longHistory).last().getByRole('link').click();
-  await expect(payment).toContainText('-€11.00');
+  await expect(amount).toHaveText('-€11.00');
   await page.reload();
-  await expect(payment).toContainText('-€11.00');
-  await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+  await expect(amount).toHaveText('-€11.00');
+  await transactionDetails(page).back.click();
   await expect(detail(page)).toBeVisible();
 });
 
