@@ -4,7 +4,7 @@ import type {BankTransaction, ScopedBankTransactionBreakdown} from '@wisp/contra
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {FRESHNESS} from '@/features/banking/api/refresh-interval';
 import {type ReportChoice, readScoped} from '@/features/banking/api/report-scope';
-import {shownPeriod} from '@/features/banking/utils/shown-period';
+import {datedInSentence, shownPeriod} from '@/features/banking/utils/shown-period';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 
@@ -41,6 +41,7 @@ export function useMonthSpending(transaction: BankTransaction) {
     failed,
     refetch,
     name: month.name,
+    inPeriod: datedInSentence(month, today),
     from,
     covers,
   };

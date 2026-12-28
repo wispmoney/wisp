@@ -1,5 +1,6 @@
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
+import {payments} from '../../data/recurring-bank-data.data';
 import {
   API_URL,
   createUnverifiedAccount,
@@ -22,7 +23,6 @@ import {
   failureAtButton,
 } from '../../utils/access-pages';
 import {TOO_MANY_REQUESTS, holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
-import {CORRECTED, OTHERS, SHOP} from '../../utils/category-correction';
 import {animationsSettled, recordAuthPageEntrances} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {chooseCategory} from '../../utils/transaction-details';
@@ -38,6 +38,15 @@ const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
     categoryWaitingUntil,
   }),
 );
+
+const SHOP = 'Example Shop';
+const SHOP_PAYMENTS = [
+  ...payments(SHOP, 'SERVICES', [['2026-09-11', '-10.00']]),
+  ...payments(SHOP, 'SHOPPING', [
+    ['2026-09-09', '-12.00'],
+    ['2026-09-07', '-12.00'],
+  ]),
+];
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
@@ -142,7 +151,7 @@ test.describe('Login', () => {
       test.setTimeout(30000);
       const otherAccount = await createVerifiedAccount(request);
       const {bankAccounts} = await bankData({
-        accounts: [{transactions: [CORRECTED, ...OTHERS, ...WAITING]}],
+        accounts: [{transactions: [...SHOP_PAYMENTS, ...WAITING]}],
       });
       const transactionUrl = `/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`;
       const details = transactionDetails(page);

@@ -23,8 +23,10 @@ import {
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import type {PageLink} from '@/hooks/use-opener';
+import {withoutIbans} from '@/utils/account-numbers';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
@@ -32,8 +34,7 @@ import {merchantQueryOptions} from '../api/use-get-merchant';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
 import {type MerchantPeriodsRead, useMerchantPeriods} from '../hooks/use-merchant-periods';
 import {useLeaveMerchant, useMerchantPlace} from '../hooks/use-merchant-place';
-import {FIRST_FACTS, merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
-import {countLabel} from '../utils/merchant-format';
+import {firstFacts, merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
 import type {MerchantInterval} from '../utils/merchant-periods';
 import {MerchantOverTime, MerchantPeriodsTable, OverTimeBones} from './merchant-over-time';
 
@@ -121,7 +122,7 @@ export function MerchantDetails({
           <PanelPayments
             title='Transactions'
             noun='transactions'
-            label={`Transactions with ${merchant.name}`}
+            label={`Transactions with ${withoutIbans(merchant.name)}`}
             count={merchant.count}
             main={main}
             payments={payments}
@@ -160,7 +161,7 @@ function MerchantTotal({
   return (
     <SteadyIdentity
       mark={<MerchantMark merchant={merchant} size='identity' />}
-      title={merchant.name}
+      title={withoutIbans(merchant.name)}
       wholeTitle
       amount={
         <Figure size='figure' longest={longest} className={isIncome ? 'text-positive' : 'text-ink'}>
@@ -227,7 +228,7 @@ function MerchantBones(chart: ComponentProps<typeof OverTimeBones>) {
       <div aria-hidden>
         <SteadyIdentityBones />
         <PropertyGroup>
-          {Object.entries(FIRST_FACTS).map(([label, longest]) => (
+          {Object.entries(firstFacts()).map(([label, longest]) => (
             <SteadyPropertyRow
               key={label}
               loading

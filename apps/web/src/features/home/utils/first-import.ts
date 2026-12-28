@@ -1,6 +1,6 @@
 import type {BankImportSummary, BankTransactionReviewCounts} from '@wisp/contracts';
 
-import {formatCount} from '@/features/file-import/utils/import-format';
+import {formatCount} from '@/utils/count';
 
 type Summary = Pick<BankImportSummary, 'id' | 'rowsAdded' | 'dateFrom' | 'dateTo'>;
 
