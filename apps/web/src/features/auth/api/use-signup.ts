@@ -5,7 +5,8 @@ import type {SignUpRequest} from '@wisp/contracts';
 import {HttpError, api} from '@/utils/api';
 import {browserTimeZone} from '@/utils/time-zones';
 
-import {normalizeEmail, rememberSignUpPassword} from '../utils/sign-up-password';
+import {normalizeEmail} from '../utils/normalize-email';
+import {rememberSignUpPassword} from './open-sign-up';
 
 function sourceTag(): Pick<SignUpRequest, 'ref' | 'referrer'> {
   const ref = new URLSearchParams(window.location.search).get('ref') ?? undefined;

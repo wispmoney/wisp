@@ -8,12 +8,11 @@ type WrongField = {'aria-invalid'?: true; 'aria-describedby'?: string};
 
 type FieldPairProps = {
   holds: 'dates' | 'amounts';
-  hint?: ReactNode;
   failure?: FailureInPlace;
   children: (wrongField: WrongField) => ReactNode;
 };
 
-export function FieldPair({holds, hint, failure, children}: FieldPairProps) {
+export function FieldPair({holds, failure, children}: FieldPairProps) {
   const lineId = useId();
   const failed = failure?.text !== undefined;
   return (
@@ -29,7 +28,7 @@ export function FieldPair({holds, hint, failure, children}: FieldPairProps) {
       {failure && (
         <p className='font-text text-detail text-ink-quiet'>
           <FailingLine failure={failure} id={lineId}>
-            <span aria-hidden={failed || undefined}>{hint}</span>
+            {null}
           </FailingLine>
         </p>
       )}
