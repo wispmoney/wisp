@@ -388,8 +388,8 @@ test('pointing at a day or focusing it marks all its payments, and a payment mar
   await bankData({
     accounts: [
       {
-        transactions: [GYM, 'Example Pool'].flatMap((name) =>
-          MONTHS.map((month) => payment(`${month}-03`, '-29.99', name, 'HEALTH')),
+        transactions: MONTHS.map((month) =>
+          payment(`${month}-03`, '-12.50', 'Example Pool', 'HEALTH'),
         ),
       },
     ],
@@ -411,7 +411,9 @@ test('pointing at a day or focusing it marks all its payments, and a payment mar
   await page.getByRole('heading', {level: 1}).hover();
   await expect(calendar(page).locator('[data-lit]')).toHaveCount(0);
   await day.focus();
-  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await expect(day).toBeFocused();
   await expect(marked).toHaveCount(2);
   await gym.getByRole('button').focus();
   await expect(marked).toHaveCount(1);

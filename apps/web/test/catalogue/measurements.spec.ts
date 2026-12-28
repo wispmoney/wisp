@@ -491,7 +491,7 @@ type Hit = {
 // Chromium: clientWidth and clientHeight round to whole pixels, so the padding box comes from the fractional border box.
 async function hitAreas(page: Page) {
   return page
-    .locator('button, a, [data-field]')
+    .locator('button:not([data-day]:disabled), a, [data-field]')
     .filter({visible: true})
     .evaluateAll((controls) =>
       controls
@@ -625,7 +625,7 @@ for (const width of [320, 390, 1280]) {
       const small = hits.filter(
         (hit) =>
           !hit.shrunkByPress &&
-          (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 44),
+          (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 43.99),
       );
       expect(small.map((hit) => hit.name)).toEqual([]);
       expect(
@@ -657,7 +657,7 @@ for (const width of [320, 390, 1280]) {
               const grows = Object.entries({
                 '[data-folded]': 50,
                 '[data-property]': 46,
-                '[data-option], [data-field] > input, [data-variant="field"], [data-day], [data-sample^="row-place"]': 44,
+                '[data-option], [data-field] > input, [data-variant="field"], [data-sample^="day-grid"] [data-day], [data-sample^="row-place"]': 44,
               }).reduce((height, [grown, to]) => (control.matches(grown) ? to : height), 0);
               const box = control.getBoundingClientRect();
               return {

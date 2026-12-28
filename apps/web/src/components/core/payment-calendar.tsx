@@ -63,6 +63,11 @@ const DATES = {
 } as const;
 const AMOUNTS = {wide: 'text-pin', compact: 'text-axis font-semibold'} as const;
 
+const LOW_ROW_REACH = {
+  first: 'low-day-reach pointer-coarse:before:bottom-0',
+  last: 'low-day-reach pointer-coarse:before:top-0',
+} as const;
+
 const TODAY = 'text-action group-aria-pressed/day:text-on-action';
 
 function LateIcon() {
@@ -173,6 +178,10 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
   const lowWeeks = [weeks[0], weeks[weeks.length - 1]].filter(
     (week) => rows.due && !week.some((day) => rows.due!.includes(day)),
   );
+  const lowEndOf = (week: string[]) => {
+    if (!lowWeeks.includes(week)) return undefined;
+    return week === weeks[0] ? 'first' : 'last';
+  };
   const heightOf = (week: string[]) => {
     if (lowWeeks.includes(week)) return 'var(--spacing-day-low)';
     return hasRoom ? 'var(--spacing-day-full)' : 'var(--spacing-day)';
@@ -209,7 +218,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     event.preventDefault();
   };
 
-  const cell = (day: string, isLow: boolean) => {
+  const cell = (day: string, low: keyof typeof LOW_ROW_REACH | undefined) => {
     if (!isShown(day)) return <span key={day} aria-hidden />;
     const date = parseCalendarDate(day);
     const payment = payments.get(day);
@@ -264,6 +273,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           ROOMS[look],
           payment && payment.kinds.length > 1 && 'wide:py-1',
           FILLS[fill],
+          payment && low && LOW_ROW_REACH[low],
           isToday && look === 'compact' && !waits && 'today-outline',
         )}
       >
@@ -281,7 +291,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
               <FittingText texts={texts} />
             </span>
           </span>
-          {payment && !isLow && (
+          {payment && !low && (
             <>
               <Marks kinds={payment.kinds} look={look} />
               {length && <Amounts kinds={payment.kinds} look={look} length={length} />}
@@ -312,7 +322,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
         style={{gridTemplateRows: weeks.map(heightOf).join(' ')}}
         className='grid grid-cols-7 gap-day-gap text-center max-wide:[--spacing-cell-mark:var(--spacing-day-mark)]'
       >
-        {weeks.flatMap((week) => week.map((day) => cell(day, lowWeeks.includes(week))))}
+        {weeks.flatMap((week) => week.map((day) => cell(day, lowEndOf(week))))}
       </div>
       <span
         aria-hidden

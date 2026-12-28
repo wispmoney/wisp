@@ -223,7 +223,10 @@ export function CalendarParts() {
           ] as const
         ).map(([name, payments, chosen]) => (
           <Specimen key={name} state={`Today on a phone without room for its word, ${name}`}>
-            <div data-sample={`payment-calendar-today-${name}`} className='max-wide:max-w-72'>
+            <div
+              data-sample={`payment-calendar-today-${name}`}
+              className='max-wide:max-w-72 max-wide:[--text-day:0.9rem]'
+            >
               <PaymentCalendar
                 {...TWO_WEEKS}
                 payments={payments}

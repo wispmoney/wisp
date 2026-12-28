@@ -2077,6 +2077,18 @@
   }
 }
 
+@utility low-day-reach {
+  @media (pointer: coarse) {
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: var(--spacing-touch);
+    }
+  }
+}
+
 @utility focus-ring {
   &:focus-visible {
     outline: var(--focus-width) solid var(--color-action);
