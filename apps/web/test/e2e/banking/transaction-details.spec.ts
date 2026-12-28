@@ -7,6 +7,7 @@ import type {
 } from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 
+import {shopRow} from '../../data/test-bank-data.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -20,6 +21,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {recordLayerFromLoad, settledLayerFrames} from '../../utils/layer-frames';
 import {
   animationsSettled,
@@ -459,6 +461,32 @@ for (const {viewport, dialogs, close} of [
     await expect(coffee.open).toBeFocused();
   });
 }
+
+test('the list keeps a scroll made while the details are closing', async ({page, bankData}) => {
+  await page.addInitScript(() => {
+    const go = history.go.bind(history);
+    history.go = (by) => void setTimeout(go, 700, by);
+  });
+  const transactions = Array.from({length: 40}, (_, index) => shopRow(index, '2026-11-08'));
+  await bankData({accounts: [{transactions}]});
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const main = page.getByRole('main');
+  const {rows} = transactionList(page);
+  await expect(rows).toHaveCount(40);
+  await wheelPage(main, 300);
+  await rows.nth(12).getByRole('button').click();
+  const details = transactionDetails(page);
+  await animationsSettled(details.root);
+  const {y} = await boxOf(rows.nth(12));
+  await details.close.click();
+  await wheelPage(main, 100);
+  await expect(page).toHaveURL(/transactionId=/);
+  await expect(page).not.toHaveURL(/transactionId=/);
+  await expect(details.root).toBeHidden();
+  await nextFrames(page);
+  expect((await boxOf(rows.nth(12))).y).toBeCloseTo(y - 100, 0);
+});
 
 for (const viewport of [
   {width: 390, height: 844},

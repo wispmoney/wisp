@@ -8,9 +8,11 @@ import {
   sidebar,
   test,
   transactionDetails,
+  transactionList,
   transactionRow,
 } from '../../fixtures';
-import {animationsSettled, boxOf, scrollPlace} from '../../utils/layout';
+import {nextFrames} from '../../utils/bank-refresh';
+import {animationsSettled, boxOf, scrollPlace, wheelPage} from '../../utils/layout';
 import {coloursIn, isLike} from '../../utils/pixels';
 
 const A_TENTH = 25.5;
@@ -157,6 +159,30 @@ test.describe('on a phone', () => {
       const clear = (await footOf(details.findCategory)) + FADE;
       await expect.poll(async () => (await boxOf(marked)).y).toBeGreaterThanOrEqual(clear);
     }
+  });
+
+  test('Escape in a transaction’s details leaves the list where it was, with its row partly under the search', async ({
+    page,
+  }) => {
+    await page.goto('/transactions');
+    const {toolbar} = transactionList(page);
+    const row = transactionRow(page, 'Example Market 13').open;
+    const underSearch = async () => {
+      const [bar, box] = await Promise.all([toolbar, row].map(boxOf));
+      return bar.y + bar.height - box.y;
+    };
+    await wheelPage(page.getByRole('main'), 200);
+    await wheelPage(page.getByRole('main'), 10 - (await underSearch()));
+    expect(await underSearch()).toBeCloseTo(10, 0);
+    const {x, y, width, height} = await boxOf(row);
+    await page.mouse.click(x + width / 2, y + height - 6);
+    const details = transactionDetails(page);
+    await animationsSettled(details.root);
+    await page.keyboard.press('Escape', {delay: 100});
+    await expect(details.root).toBeHidden();
+    await expect(row).toBeFocused();
+    await nextFrames(page);
+    expect((await boxOf(row)).y).toBeCloseTo(y, 0);
   });
 
   test('all categories in Categorize fade under their search, below the slim bar', async ({

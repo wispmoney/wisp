@@ -1742,6 +1742,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: SHEET, opener: 'once-layer-open', part: 'header button', both: {opacity: '1'}},
   ],
+  'Tall layer that starts with a search field': [
+    {
+      sample: SHEET,
+      opener: 'search-layer-open',
+      both: {borderRadius: '20px', paddingTop: 8, paddingLeft: 24, paddingBottom: 8, width: 460},
+      ...paint('backgroundColor', PAPER),
+    },
+    {sample: SHEET, opener: 'search-layer-open', part: 'header', both: {columnGap: 10}},
+  ],
   'Tall layer with a side panel': [
     {
       sample: SHEET,

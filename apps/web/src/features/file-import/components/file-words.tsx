@@ -2,8 +2,9 @@ import type {ReactNode} from 'react';
 
 import {Fold} from '@/components/core/fold';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 
-import {formatCount, formatFileSize, plural} from '../utils/import-format';
+import {formatCount, formatFileSize} from '../utils/import-format';
 import {FileList, FileName} from './file-choice';
 
 export function FileWords({files, children}: {files: readonly File[]; children?: ReactNode}) {
@@ -17,7 +18,7 @@ export function FileWords({files, children}: {files: readonly File[]; children?:
           </span>
         </span>
       ) : (
-        <span className='block'>{plural(files.length, 'file')}</span>
+        <span className='block'>{countLabel(files.length, 'file')}</span>
       )}
       {children && <span className='block tabular-nums'>{children}</span>}
     </>

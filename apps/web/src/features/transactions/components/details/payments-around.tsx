@@ -16,8 +16,8 @@ import {
   formatBankTransactionCompactDate,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {countLabel} from '@/utils/count-label';
 import {centsMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 

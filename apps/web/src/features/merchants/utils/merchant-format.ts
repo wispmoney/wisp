@@ -1,5 +1,6 @@
 import type {MerchantGroup} from '@wisp/contracts';
 
+import {countLabel} from '@/utils/count-label';
 import {toCents} from '@/utils/money';
 import {formatMonth} from '@/utils/month';
 
@@ -44,8 +45,4 @@ export function merchantSummary(merchant: MerchantGroup) {
 
 function sinceMonth(date: string | null) {
   return date && `since ${formatMonth(date.slice(0, 7), 'MMM yyyy')}`;
-}
-
-export function countLabel(count: number, singular: string, plural = `${singular}s`) {
-  return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 }

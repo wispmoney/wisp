@@ -17,6 +17,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {pauseInstalledClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -251,8 +252,9 @@ test('with the merchants and the chosen one both refused, Try again loads both',
   await expect(root.getByRole('option', {selected: true})).toHaveText(['Example Payer']);
 });
 
-test('a chosen merchant that is gone leaves the others to choose from', async ({
+test('a chosen merchant that is gone leaves the others to choose from, also while it is asked for again', async ({
   page,
+  context,
   bankData,
 }) => {
   await bankData({accounts: [{transactions: [paying('Example Payer', '1200.00')]}]});
@@ -260,6 +262,15 @@ test('a chosen merchant that is gone leaves the others to choose from', async ({
   const root = await filterPanel(page).open('Merchant');
   await expect(root.getByRole('option')).toHaveText(['Example Payer']);
   await expect(root.getByRole('alert')).toHaveCount(0);
+  const release = await holdRequests(page, `**/merchants/${GONE_MERCHANT}`);
+  try {
+    for (const isOffline of [true, false]) await context.setOffline(isOffline);
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await nextFrames(page);
+    await expect(root.getByRole('option')).toHaveText(['Example Payer'], {timeout: 1});
+  } finally {
+    release();
+  }
 });
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const)
@@ -281,12 +292,13 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const)
     const button = await boxOf(sort.more);
     await sort.more.click();
     const before = await place(menu);
-    await sort.item.dblclick();
+    await sort.item.click({clickCount: 3});
     const movement = await sort.root
       .locator('[data-step]')
       .evaluate((step) => getComputedStyle(step).animationName);
     expect(movement).toBe({'no-preference': 'enter', reduce: 'none'}[reducedMotion]);
     await expect(sort.heading).toBeFocused();
+    await expect(page).not.toHaveURL(/sort/);
     expect(layoutShifts(before, await place(sort.root))).toEqual([]);
     await back.click();
     await expect(sort.item).toBeFocused();
@@ -361,7 +373,7 @@ test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by
   await expect(back).toBeFocused();
 });
 
-test('a window made narrower keeps the open three-dots menu, its arrow keys and the way back from Sort by', async ({
+test('a window made narrower and wide again keeps the open three-dots menu, its arrow keys and the way back from Sort by', async ({
   page,
   bankData,
 }) => {
@@ -385,6 +397,40 @@ test('a window made narrower keeps the open three-dots menu, its arrow keys and 
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
+
+  test('a category reached with Tab is in sight when the key is let go, also when its list was scrolled meanwhile', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: history()}]});
+    await openHistory(page, {width: 390, height: 500});
+    const {root, facet} = await openLayer(page);
+    await facet('Category').click();
+    await animationsSettled(root);
+    const options = root.getByRole('option');
+    await options.nth(12).focus();
+    await page.keyboard.down('Tab');
+    await expect(options.nth(13)).toBeFocused();
+    await options.nth(12).hover();
+    await page.mouse.wheel(0, -2000);
+    await expect(options.nth(13)).not.toBeInViewport();
+    await page.keyboard.up('Tab');
+    await expect(options.nth(13)).toBeInViewport({ratio: 1});
+  });
+
+  test('two quick taps on Back go one step back', async ({page, bankData}) => {
+    await bankData({accounts: [{transactions: history()}]});
+    await openHistory(page, {width: 390, height: 844});
+    const {facet, heading, back} = await openLayer(page);
+    for (const title of ['Category', 'Merchant']) {
+      await facet(title).click();
+      await expect(heading(title)).toBeVisible();
+      await animationsSettled(page.locator('[data-step]').first());
+      await back.dblclick();
+      await expect(facet(title)).toBeFocused();
+      await expect(heading('Filters')).toBeVisible();
+    }
+  });
 
   test('one tap on an option counts while its step still slides in, in Filters and in a transaction’s details', async ({
     page,

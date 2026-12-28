@@ -30,12 +30,12 @@ import {
 import {PENDING_SIGN} from '@/features/banking/utils/spoken-signs';
 import {categoryOf} from '@/features/banking/utils/transaction-lines';
 import {merchantQueryOptions} from '@/features/merchants/api/use-get-merchant';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useIsOnline} from '@/hooks/use-connection';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
