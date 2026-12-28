@@ -1,5 +1,4 @@
 import '@fontsource-variable/geist';
-import '@fontsource-variable/inter';
 import '@fontsource-variable/newsreader/opsz.css';
 import {onlineManager} from '@tanstack/react-query';
 import {PersistQueryClientProvider} from '@tanstack/react-query-persist-client';
@@ -68,18 +67,6 @@ window.addEventListener('pageshow', (event) => {
 ignoreDoublePresses();
 drawUnderAndroidGestureBar();
 
-const PAGES_WITHOUT_INTER = [
-  '/transactions',
-  '/login',
-  '/signup',
-  '/verify-email',
-  '/reset-password',
-  '/reminder-off',
-  '/help',
-  '/privacy',
-  '/terms',
-];
-
 const isSavedOnDevice = () =>
   'serviceWorker' in navigator && navigator.serviceWorker.controller !== null;
 
@@ -115,7 +102,6 @@ if (!('locks' in navigator)) {
     </ThemeProvider>
   );
   const {pathname} = router.state.location;
-  if (!PAGES_WITHOUT_INTER.includes(pathname)) void startFont('Inter Variable');
   const [initialRoutes] = router.getMatchedRoutes(pathname);
   const loadInitialPage = () => {
     if (pathname === '/') void startFont('Newsreader Figures');

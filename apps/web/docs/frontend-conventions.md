@@ -69,11 +69,11 @@ Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide amounts. Names
 
 ## Fonts
 
-- `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins once it draws nothing in Inter, or its text would change font.
+- Text without a font class is in Geist, which `index.html` preloads.
 - Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is its own family: letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
 - Start-up with a session waits at most 300 ms for Geist, then 100 for a saved Newsreader (if later: `src/components/core/use-title-font.ts`): Safari draws preloaded fonts late. The login page never waits; Help, the Privacy notice and Terms wait for both, Help for its banner too.
 - A main page's title keeps room for either typeface (`roomInAnyFont`): its row never rebreaks.
-- Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
+- Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears; the rest of Inter isn't in the build.
 - After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence (SIL Open Font License, no reserved name) allows it and ships with the build (`config/font-licences.ts`).
 
 ```sh

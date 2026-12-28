@@ -536,7 +536,7 @@ jobs:
                       echo "The production build contains the catalogue page."
                       exit 1
                   fi
-                  for font in geist newsreader inter; do
+                  for font in geist newsreader inter-greek; do
                       test -s "dist/licenses/$font.txt" || { echo "dist/licenses/$font.txt is missing."; exit 1; }
                   done
 
