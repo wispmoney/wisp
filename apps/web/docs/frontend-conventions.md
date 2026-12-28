@@ -10,7 +10,7 @@ Code imports only from its own folder and from lower layers.
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                       |
 | 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                          |
-| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`      |
+| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`, `quick-search` |
 | 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other |
 | 5. App       | Navigation (`src/components/shell`) and routes                                                                                                     |
 

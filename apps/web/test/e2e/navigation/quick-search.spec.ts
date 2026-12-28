@@ -1,0 +1,300 @@
+import type {Page} from '@playwright/test';
+import type {BankTransactionsResponse} from '@wisp/contracts';
+
+import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
+import {withRows} from '../../data/spending-bank-data.data';
+import {expect, test, transactionList} from '../../fixtures';
+import {expectAccessible, recordAnnouncements} from '../../utils/accessibility';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  pageScroller,
+  storeTheme,
+} from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
+
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
+
+const LIST = /\/bank-transactions\?/;
+
+const BOOKS = Array.from({length: 7}, (_, index) =>
+  paid(`2026-10-${10 + index}`, `-${20 + index}.50`, 'Example Bookshop', 'SHOPPING'),
+);
+const withBooks = () => withRows(cashFlowBankData(), ...BOOKS);
+
+const searches =
+  (text: string) =>
+  (request: {url: () => string}): boolean => {
+    const {searchParams} = new URL(request.url());
+    return [searchParams.get('filter[search]'), searchParams.get('search')].includes(text);
+  };
+
+function quickSearch(page: Page) {
+  const layer = page.getByRole('dialog', {name: 'Search', exact: true});
+  const group = (name: string) => layer.getByRole('group', {name});
+  return {
+    layer,
+    field: layer.getByRole('searchbox', {name: 'Search'}),
+    button: page.getByRole('banner').getByRole('button', {name: 'Search', exact: true}),
+    pages: group('Pages'),
+    merchants: group('Merchants'),
+    recent: group('Recent transactions'),
+    transactions: group('Transactions'),
+    results: layer.getByRole('link', {name: 'See results in Transactions'}),
+    status: layer.getByRole('status').first(),
+  };
+}
+
+async function openWithSlash(page: Page) {
+  const search = quickSearch(page);
+  await page.keyboard.press('/');
+  await expect(search.field).toBeFocused();
+  return search;
+}
+
+test.describe('quick search', () => {
+  test.beforeEach(async ({page, bankData}) => {
+    await page.clock.setFixedTime(HOME_NOW);
+    await bankData(withBooks());
+  });
+
+  test('opens with / on the latest transactions, and Back from the one opened returns to the same place', async ({
+    page,
+  }) => {
+    await page.goto('/upcoming');
+    await expectLoaded(page);
+    const scroller = pageScroller(page);
+    await scroller.evaluate((element) => element.scrollTo(0, 200));
+    const placed = await scroller.evaluate(({scrollTop}) => scrollTop);
+    const {layer, field, recent} = await openWithSlash(page);
+    await expect(recent.getByRole('link')).toHaveCount(5);
+    await expect(layer.getByRole('link', {name: 'View all transactions'})).toBeVisible();
+
+    await page.keyboard.type('bookshop');
+    const {transactions} = quickSearch(page);
+    await expect(transactions).toContainText('7 in all');
+    await expect(transactions.getByRole('link')).toHaveCount(5);
+    await expect(page).toHaveURL(/\/upcoming$/);
+
+    await transactions.getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/transactions\?transactionId=/);
+    await expect(layer).toHaveCount(0);
+    await expect(page.getByRole('complementary', {name: 'Transaction'})).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/upcoming$/);
+    await expect(layer).toHaveCount(0);
+    await expect.poll(() => scroller.evaluate(({scrollTop}) => scrollTop)).toBe(placed);
+
+    await page.keyboard.press('/');
+    await expect(field).toHaveValue('');
+  });
+
+  test('finds a merchant and a page, each opened with the arrow keys and Enter', async ({page}) => {
+    await page.goto('/accounts');
+    await expectLoaded(page);
+    const {field, merchants, pages} = await openWithSlash(page);
+    await page.keyboard.type('bookshop');
+    await expect(merchants.getByRole('link')).toHaveText(/Example Bookshop/);
+    await page.keyboard.press('ArrowDown');
+    await expect(merchants.getByRole('link')).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(field).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/trends\?merchant=/);
+    await expect(page.getByRole('complementary', {name: 'Merchant'})).toBeVisible();
+
+    await openWithSlash(page);
+    await page.keyboard.type('secur');
+    await expect(pages.getByRole('link')).toHaveText(/Security/);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.type('i');
+    await expect(field).toHaveValue('securi');
+    await expect(field).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/settings\/security/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/trends\?merchant=/);
+  });
+
+  test('Enter in the field opens all it counted in Transactions, and says the counts aloud', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    const {field, results, status} = quickSearch(page);
+    await quickSearch(page).button.click();
+    await expect(field).toBeFocused();
+    const heard = await recordAnnouncements(status);
+    await field.fill('bookshop');
+    await expect(results).toBeVisible();
+    await expect.poll(heard).toContain('1 merchant, 7 transactions');
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/transactions\?search=bookshop$/);
+    await expect(transactionList(page).search).toHaveValue('bookshop');
+    await expect(page.getByRole('main')).toContainText('7 transactions');
+  });
+
+  test('Escape closes it, returns focus and keeps the text nowhere', async ({page}) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    const {button, field, layer, transactions} = quickSearch(page);
+    await button.click();
+    await field.fill('bookshop');
+    await expect(transactions.getByRole('link').first()).toBeVisible();
+    await field.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expect(button).toBeFocused();
+    expect(page.url()).not.toContain('bookshop');
+    await page.reload();
+    await expectLoaded(page);
+    const stored = await page.evaluate(() =>
+      JSON.stringify([{...localStorage}, {...sessionStorage}]),
+    );
+    expect(stored).toContain('recent-transactions');
+    expect(stored).not.toContain('"bookshop"');
+  });
+
+  test('/ stays a character in a field, and does nothing over an open sheet or in Add data', async ({
+    page,
+  }) => {
+    await page.goto('/transactions');
+    await expectLoaded(page);
+    const {layer} = quickSearch(page);
+    const {search} = transactionList(page);
+    await search.press('/');
+    await expect(search).toHaveValue('/');
+    await search.fill('');
+    await page.getByRole('button', {name: 'Filters', exact: true}).click();
+    const filters = page.getByRole('dialog', {name: 'Filters'});
+    await expect(filters).toBeVisible();
+    await page.keyboard.press('/');
+    await page.keyboard.press('Escape');
+    await expect(filters).toHaveCount(0);
+    await expect(layer).toHaveCount(0);
+
+    await page.goto('/add-data');
+    await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+    await page.keyboard.press('/');
+    await page.goto('/settings/appearance');
+    await expect(page.getByRole('heading', {name: 'Appearance'})).toBeVisible();
+    await openWithSlash(page);
+  });
+
+  test('a group that failed says so with Try again, and the others can be used', async ({page}) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    let failing = true;
+    await errorReply(page, LIST, {when: (request) => failing && searches('bookshop')(request)});
+    const {merchants, transactions} = await openWithSlash(page);
+    await page.keyboard.type('bookshop');
+    await expect(merchants.getByRole('link')).toBeVisible();
+    await expect(transactions).toContainText("Couldn't load transactions.");
+    failing = false;
+    await transactions.getByRole('button', {name: 'Try again'}).click();
+    await expect(transactions.getByRole('link')).toHaveCount(5);
+  });
+
+  test('a late answer to earlier text never shows under the newer text', async ({page}) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    const late = page.waitForResponse((response) => searches('housing')(response.request()));
+    const release = await holdRequests(page, LIST, {when: searches('housing')});
+    const asked = recordQueries(page, /\/bank-transactions$/, (query) =>
+      query.has('filter[search]'),
+    );
+    const {field, transactions} = await openWithSlash(page);
+    try {
+      await field.fill('housing');
+      await expect.poll(() => release.held.length).toBe(1);
+      await field.fill('bookshop');
+      await expect(transactions).toContainText('7 in all');
+    } finally {
+      release();
+    }
+    await (await late).finished();
+    await expect(transactions).toContainText('7 in all');
+    await expect(transactions.getByRole('link', {name: /^Example Bookshop/})).toHaveCount(5);
+    expect(asked.all.map((query) => query.get('filter[search]'))).toEqual(['housing', 'bookshop']);
+  });
+
+  test('text without a match says so, and the panel keeps its height', async ({page}) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    const {field, layer} = await openWithSlash(page);
+    await animationsSettled(layer);
+    const {height} = await boxOf(layer);
+    await field.fill('nothing like this');
+    await expect(layer).toContainText('No matches for "nothing like this".');
+    expect((await boxOf(layer)).height).toBe(height);
+    await expect(layer.getByRole('link')).toHaveCount(0);
+  });
+
+  test('offline, pages and the latest transactions can be opened, and a search says why it waits', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    const {field, layer, pages, recent, transactions} = await openWithSlash(page);
+    await expect(recent.getByRole('link')).toHaveCount(5);
+    await context.setOffline(true);
+    await field.fill('trends');
+    await expect(transactions).toContainText("You're offline");
+    await expect(layer.getByRole('group', {name: 'Merchants'})).toHaveCount(0);
+    await field.fill('');
+    await expect(recent.getByRole('link')).toHaveCount(5);
+    await field.fill('trends');
+    await expect(pages.getByRole('link')).toHaveText(/Trends/);
+  });
+
+  for (const {width, theme} of [
+    {width: 320, theme: 'light'},
+    {width: 390, theme: 'dark'},
+    {width: 1000, theme: 'dark'},
+  ] as const)
+    test(`fits at ${width} px in the ${theme} theme, also at large text`, async ({page}) => {
+      await page.setViewportSize({width, height: 800});
+      await storeTheme(page, theme);
+      await page.goto('/');
+      await expectTheme(page, theme);
+      await expectLoaded(page);
+      const check = async () => {
+        const {field, layer, transactions} = await openWithSlash(page);
+        await field.fill('bookshop');
+        await expect(transactions.getByRole('link')).toHaveCount(5);
+        await animationsSettled(layer);
+        const {x, width: wide} = await boxOf(layer);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + wide).toBeLessThanOrEqual(width);
+        await expectNoHorizontalOverflow(page);
+        await expectAccessible(page);
+        await field.press('Escape');
+        await expect(layer).toHaveCount(0);
+      };
+      await check();
+      await atLargeText(page, check);
+    });
+});
+
+test('without any transaction, quick search leads to Add data', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const answered = page.waitForResponse((response) => LIST.test(response.url()));
+  await page.goto('/accounts');
+  await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  const {layer} = await openWithSlash(page);
+  expect(((await (await answered).json()) as BankTransactionsResponse).total).toBe(0);
+  await expect(layer).toContainText('No transactions yet.');
+  await layer.getByRole('link', {name: 'Add data'}).click();
+  await expect(page).toHaveURL(/\/add-data/);
+  await expect(layer).toHaveCount(0);
+});

@@ -22,6 +22,7 @@ type TransactionPagesOptions = {
   keepPrevious?: boolean;
   startsFrom?: QueryKey;
   enabled?: boolean;
+  keepsOffDevice?: boolean;
 };
 
 export const useTransactionPages = (
@@ -34,6 +35,7 @@ export const useTransactionPages = (
     keepPrevious,
     startsFrom,
     enabled,
+    keepsOffDevice = false,
   }: TransactionPagesOptions = {},
 ) => {
   const client = useQueryClient();
@@ -62,5 +64,6 @@ export const useTransactionPages = (
       startsFrom && lastRead<InfiniteData<BankTransactionsResponse, number>>(client, startsFrom),
     initialDataUpdatedAt: 0,
     refetchOnReconnect: 'always',
+    meta: keepsOffDevice ? {background: true} : undefined,
   });
 };

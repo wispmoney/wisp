@@ -6,6 +6,7 @@ import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {ProfileButton} from '@/components/shared/layout/profile-button';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {SearchButton} from '@/features/quick-search/components/search-button';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 
@@ -34,7 +35,8 @@ export function AppShell({children}: {children: ReactNode}) {
           {!isDockless && <AppNav />}
         </Held>
         <AppStateLine place='bar' className='min-w-0 flex-1 basis-0 max-wide:hidden' />
-        <div className='flex shrink-0 max-wide:hidden'>
+        <div className='flex shrink-0 items-center gap-2 max-wide:hidden'>
+          <SearchButton />
           <ProfileButton />
         </div>
       </header>

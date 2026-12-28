@@ -50,6 +50,7 @@ export type LayerProps = {
   progress?: number;
   onClosed?: () => void;
   action?: ReactNode;
+  search?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 };
@@ -128,6 +129,8 @@ type HeaderProps = {
   onClose: () => void;
   locked?: boolean;
   action?: ReactNode;
+  search?: ReactNode;
+  headerRef?: RefObject<HTMLElement | null>;
 };
 
 export function LayerHeader({
@@ -141,6 +144,8 @@ export function LayerHeader({
   onClose,
   locked = false,
   action,
+  search,
+  headerRef,
 }: HeaderProps) {
   const centred = presentation !== 'panel';
   const close = (
@@ -150,9 +155,23 @@ export function LayerHeader({
       icon={<X />}
       locked={locked}
       tabIndex={decorative ? -1 : undefined}
-      className={cn(centred && 'absolute right-0')}
+      className={cn(centred && !search && 'absolute right-0')}
     />
   );
+  if (search)
+    return (
+      <header
+        ref={headerRef}
+        className={cn(
+          'flex shrink-0 items-center gap-2.5 [--lid-past:var(--spacing-past-pinned)]',
+          GROUND[ground],
+          HEADER[presentation],
+        )}
+      >
+        <span className='min-w-0 flex-1'>{search}</span>
+        <IconButton {...close.props} onClick={onClose} />
+      </header>
+    );
   return (
     <header
       aria-hidden={decorative || undefined}
@@ -256,11 +275,14 @@ export function Layer({
   progress,
   onClosed,
   action,
+  search,
   footer,
   children,
 }: LayerProps) {
   const wide = useWide();
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const firstFocus = search ? () => headerRef.current!.querySelector('input') : titleRef;
   const [bodyNode] = useState(() => {
     const body = document.createElement('div');
     return body;
@@ -327,6 +349,8 @@ export function Layer({
       onClose={onClose}
       locked={locked}
       action={action}
+      search={search}
+      headerRef={headerRef}
     />
   );
   const content = (
@@ -359,7 +383,7 @@ export function Layer({
               <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
-                  initialFocus={titleRef}
+                  initialFocus={firstFocus}
                   finalFocus={returnFocus}
                   aria-labelledby={undefined}
                   aria-label={title}
@@ -387,7 +411,7 @@ export function Layer({
           <Dialog.Portal>
             <Dialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
             <Dialog.Popup
-              initialFocus={titleRef}
+              initialFocus={firstFocus}
               finalFocus={returnFocus}
               aria-label={title}
               ref={marksLayerOpen}
@@ -417,7 +441,7 @@ export function Layer({
               className='z-40'
             >
               <Popover.Popup
-                initialFocus={titleRef}
+                initialFocus={firstFocus}
                 finalFocus={returnFocus}
                 aria-label={title}
                 ref={marksLayerOpen}
