@@ -10,6 +10,7 @@ import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {errorReply, mockBankRefresh} from '../../utils/api-mocks';
 import {animationsSettled, boxOf} from '../../utils/layout';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const BANK = 'Example Bank';
@@ -302,6 +303,7 @@ test.describe('in a fixed time zone', () => {
     bankData,
   }) => {
     await page.setViewportSize({width: 1280, height: 900});
+    expect((await chooseCurrencyElsewhere(page, 'EUR')).status()).toBe(200);
     const {bankAccounts} = await bankData({
       bankName: BANK,
       accounts: [

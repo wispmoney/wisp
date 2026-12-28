@@ -153,7 +153,7 @@ test('opens an account in the panel without moving its row, and closing the pane
   const accounts = accountsPage(page);
   const row = accounts.bank(BANK).getByRole('button', {name: /^Daily spending/});
 
-  await page.getByRole('radio', {name: '3 months'}).click();
+  await accounts.balanceRange(accounts.total).getByRole('tab', {name: '3 months'}).click();
   await page.setViewportSize({width: 1100, height: 400});
   await expect(row).not.toBeInViewport();
   await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
