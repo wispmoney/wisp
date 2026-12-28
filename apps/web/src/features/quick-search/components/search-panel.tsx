@@ -112,7 +112,7 @@ export function SearchPanel({
         open={open}
         title='Search'
         opener={opener}
-        returnTo={() => (isHidden(opener) ? pageHeading() : opener)}
+        returnTo={() => (isHidden(opener) ? (pageHeading() ?? null) : opener)}
         onClose={onClose}
         onClosed={onClosed}
         search={
