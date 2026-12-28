@@ -2,6 +2,7 @@ export * from './account.js';
 export * from './auth.js';
 export * from './banks.js';
 export * from './categories.js';
+export * from './closed-tasks.js';
 export * from './connections.js';
 export * from './dashboard.js';
 export * from './data-export.js';

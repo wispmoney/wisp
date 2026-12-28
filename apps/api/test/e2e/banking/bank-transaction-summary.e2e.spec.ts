@@ -2,6 +2,7 @@ import type {BankTransactionDayTotals, BankTransactionReviewCounts, BankTransact
 import TestAgent from 'supertest/lib/agent';
 
 import {bankRow, createOwnerWithoutMainCurrency} from '../../utils/bank-rows';
+import {bankingRepositories} from '../../utils/banking-repositories';
 import {createOwner} from '../../utils/owner';
 import {LIST, SUMMARY, TOTALS, cents, createReportOwner, euros} from '../../utils/report-utils';
 import {
@@ -511,6 +512,10 @@ describe('Bank transaction summary', () => {
 			bankRow('2026-08-03', '-7.00', {category: null, categoryStatus: 'PROCESSING'}),
 		]);
 		await removeDates(moreIds[0]);
+		const newestUncategorizedAt = new Date('2099-01-02T08:00:00Z');
+		const rows = bankingRepositories().transactionRows;
+		await rows.update({id: moreIds.at(-2)}, {createdAt: newestUncategorizedAt});
+		await rows.update({id: moreIds.at(-1)}, {createdAt: new Date('2099-01-03T08:00:00Z')});
 		const {agent: other} = await createSeptemberOwner([bankRow('2026-08-03', '-8.00', {category: 'NEEDS_REVIEW'})]);
 
 		const {body} = await agent.get(REVIEW_COUNTS).expect(200);
@@ -523,9 +528,10 @@ describe('Bank transaction summary', () => {
 			waiting: 0,
 			waitingUntil: null,
 			waitingLast: null,
+			uncategorizedNewestAt: newestUncategorizedAt.toISOString(),
 		});
 
-		const {waitingUntil, waitingLast, ...listedCounts} = body as BankTransactionReviewCounts;
+		const {waitingUntil, waitingLast, uncategorizedNewestAt, ...listedCounts} = body as BankTransactionReviewCounts;
 		const listTotal = async (filter: Record<string, string | string[]>, reader = agent) =>
 			(await reader.get(LIST).query(filter).expect(200)).body.total;
 		expect({
@@ -538,7 +544,10 @@ describe('Bank transaction summary', () => {
 				'filter[baseAmount]': 'MISSING',
 				'filter[cashFlows][]': ['SPENDING', 'INCOME'],
 			}),
-		} satisfies Omit<BankTransactionReviewCounts, 'waitingUntil' | 'waitingLast'>).toEqual(listedCounts);
+		} satisfies Omit<
+			BankTransactionReviewCounts,
+			'waitingUntil' | 'waitingLast' | 'uncategorizedNewestAt'
+		>).toEqual(listedCounts);
 		const {body: totals} = await agent.get(TOTALS).query({'filter[uncategorized]': 'true'}).expect(200);
 		expect(totals.count).toBe(body.uncategorized);
 		expect(await listTotal({'filter[needsAttention]': 'true'})).toBe(2);

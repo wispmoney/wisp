@@ -167,6 +167,10 @@ async function insertAccountRows(
 			`INSERT INTO "recurring_snapshots" ("accountId", "inputVersion", "rulesVersion", "payload") VALUES ($1, '1', '1', '{}')`,
 			[accountId],
 		],
+		[
+			`INSERT INTO "closed_tasks" ("accountId", "kind", "subjectId", "state", "closedAt") VALUES ($1, 'homeScreen', $1, '{}', now())`,
+			[accountId],
+		],
 		[`INSERT INTO "tags" ("accountId", "name") VALUES ($1, 'Example tag')`, [accountId]],
 	];
 	for (const [sql, parameters] of rows) await dataSource.query(sql, parameters);
