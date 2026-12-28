@@ -10,6 +10,7 @@ import {
   CircleAlert,
   CircleQuestionMark,
   CircleSlash2,
+  Clock3,
   House,
   Inbox,
   ReceiptText,
@@ -78,6 +79,7 @@ import {CalendarParts, DayGrids} from './calendar-parts';
 import {FormParts} from './form-parts';
 import {Interactive} from './interactive';
 import {MarkParts} from './marks';
+import {Outlines} from './outlines';
 import {
   Chapter,
   ForcedWithin,
@@ -1366,6 +1368,14 @@ export function Catalogue() {
               action={<Button variant='text'>Install</Button>}
             />
           </Specimen>
+          <Specimen state='With an icon'>
+            <Card
+              data-sample='card-icon'
+              icon={<Clock3 aria-hidden />}
+              title='No transactions from Example Bank yet'
+              detail='Automatic sync is rate-limited. It retries on its own.'
+            />
+          </Specimen>
           <Specimen state='Long text'>
             <Card
               title={LONG_NAME}
@@ -2223,6 +2233,8 @@ export function Catalogue() {
           </div>
         </Specimen>
       </Chapter>
+
+      <Outlines />
 
       <ReportParts />
 

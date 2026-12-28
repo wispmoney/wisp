@@ -5,12 +5,14 @@ import type {PickedDay} from '@/hooks/use-picked-day';
 
 import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
+import type {ShownPeriod} from '../utils/shown-period';
 import {flowLinks, spendingDays} from '../utils/spending-days';
 import {PeriodReading} from './period-reading';
 import {type NewAccounts, SpendingDelta} from './spending-comparison';
 
 type SpendingReadingProps = {
   part: string;
+  period: Pick<ShownPeriod, 'start' | 'end' | 'isRunning'>;
   today: string;
   pace: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
@@ -22,6 +24,7 @@ type SpendingReadingProps = {
   pickedDay: PickedDay;
   noData: string;
   isRoomKnown: boolean;
+  areDatesKnown?: boolean;
   failed?: ReactNode;
   against: Against;
   deltaRoom?: (delta: ReactNode) => ReactNode;
