@@ -429,7 +429,7 @@ for (const [name, viewport, standsAt] of [
         const {y, width, height} = await boxOf(revoke.getByRole('button', {name}));
         return {y, width, height};
       };
-      expect(await sizeOf('Cancel')).toEqual(await sizeOf('Revoke token'));
+      expect(await sizeOf('Cancel')).toEqual(await sizeOf('Delete token'));
       const before = await places(revoke);
       await revoke.getByRole('button', {name: 'Delete token'}).click();
       await expect(revoke.getByRole('button', {name: 'Close'})).toBeVisible();

@@ -375,7 +375,7 @@ for (const {read, url, section, failed, loaded} of [
     read: 'what is coming up',
     url: '**/recurring-series?**',
     section: 'Upcoming',
-    failed: "Couldn't load what's coming up",
+    failed: "Couldn't load upcoming payments and income",
     loaded: 'Example Mobile',
   },
   {

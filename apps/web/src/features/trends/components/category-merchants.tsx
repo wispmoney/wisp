@@ -185,7 +185,7 @@ export function CategoryMerchants({
     if (merchants.length === 0)
       return (
         <BreakdownText>
-          No merchants {mayHaveUncounted && 'in totals '}in this period.
+          No merchants {mayHaveUncounted && 'count in totals '}in this period.
         </BreakdownText>
       );
     return (

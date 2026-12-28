@@ -580,7 +580,7 @@ function ShortSelect() {
     <div data-sample='select-field'>
       <SelectField
         label='Works for'
-        hint='You can revoke it earlier.'
+        hint='You can delete it earlier.'
         value={lifetime}
         onValueChange={setLifetime}
         options={LIFETIMES}

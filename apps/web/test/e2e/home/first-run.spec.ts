@@ -565,7 +565,7 @@ test.describe('First run on an iPhone', () => {
     await expect(needRows(page)).toHaveText([
       /^1 uncategorized transaction/,
       /^Set an import reminder/,
-      /^Add Wisp to your Home Screen/,
+      /^Add Wisp to your home screen/,
     ]);
     await expect(importedLine(page)).toHaveCount(0);
   });

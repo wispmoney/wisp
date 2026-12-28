@@ -19,7 +19,7 @@ const merchantList = (page: Page) => {
     region,
     rows: region.getByRole('listitem'),
     more: region.getByRole('button', {
-      name: /^(All [\d,]+ merchants|Loading…|Couldn't load them\. Try again)$/,
+      name: /^(All [\d,]+ merchants|Loading…|Couldn't load more\. Try again)$/,
     }),
   };
 };

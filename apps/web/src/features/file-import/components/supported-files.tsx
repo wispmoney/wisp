@@ -36,7 +36,11 @@ export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
         <p>Several files or a zip at once work too. {NO_PDF}.</p>
         <p>If you open the file in Excel, don&apos;t save it. Excel can change the dates.</p>
         {failure && (
-          <FailedLoad size='line' title="Couldn't load the files you added" failure={failure} />
+          <FailedLoad
+            size='line'
+            title="Couldn't load the file types you added"
+            failure={failure}
+          />
         )}
         {layouts.length > 0 && <YourLayouts layouts={layouts} emptied={words} />}
       </div>

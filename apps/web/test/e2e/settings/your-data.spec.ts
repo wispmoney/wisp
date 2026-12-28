@@ -183,7 +183,7 @@ test.describe('Your data', () => {
       {
         name: 'Delete Wisp account',
         off: 'Offline · Connect to delete',
-        said: "You're offline. Connect to the internet to delete your account.",
+        said: "You're offline. Connect to the internet to delete your Wisp account.",
       },
     ]) {
       await settingsDialog(page).root.getByRole('button', {name, exact: true}).click();

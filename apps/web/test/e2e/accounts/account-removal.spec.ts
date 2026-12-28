@@ -179,7 +179,7 @@ test.describe('removing a bank connection', () => {
     await expect(accounts.removalChoice('Keep accounts and history')).toBeChecked();
     await expect(
       accounts.removal.getByText(
-        'Syncing stops. Your 2 accounts and their transactions stay, and you can add statement files.',
+        'Syncing stops. Your 2 accounts and their transactions stay, and you can add statements.',
       ),
     ).toBeVisible();
     await expect(accounts.confirmRemoval).toHaveText('Remove connection');
