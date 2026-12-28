@@ -102,6 +102,7 @@ function Session({
     <Layer
       open={open}
       alreadyOpen={alreadyOpen}
+      keepsPlace
       title={TITLES[step]}
       opener={null}
       returnTo={returnTo}

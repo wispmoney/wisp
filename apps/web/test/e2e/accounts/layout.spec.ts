@@ -305,11 +305,13 @@ async function expectPanelWhole(page: Page, width: number, what: string) {
   } else expect(width - panelBox.width, what).toBeLessThanOrEqual(2);
   const parts = await panel.locator('h2, h3, p, dl, button, a, label, input').evaluateAll((found) =>
     found.map((part) => {
-      const contents = document.createRange();
-      contents.selectNodeContents(part);
-      const isField = part instanceof HTMLInputElement;
-      const {left, right} = (isField ? part : contents).getBoundingClientRect();
-      return {text: part.textContent.slice(0, 40), left, right};
+      const {left, right} = part.getBoundingClientRect();
+      const {paddingLeft, paddingRight} = getComputedStyle(part);
+      return {
+        text: part.textContent.slice(0, 40),
+        left: left + parseFloat(paddingLeft),
+        right: right - parseFloat(paddingRight),
+      };
     }),
   );
   for (const {text, left, right} of parts) {
