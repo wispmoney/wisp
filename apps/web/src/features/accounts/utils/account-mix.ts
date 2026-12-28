@@ -4,9 +4,13 @@ import {
   centsInTotal,
 } from '@/features/banking/utils/account-groups';
 import {lacksRateFor} from '@/features/banking/utils/missing-rates';
-import {getFormatter} from '@/utils/money';
 
 const WHOLE = 1000;
+const percent = new Intl.NumberFormat(undefined, {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 const TONES = [
   'var(--color-share-1)',
   'var(--color-share-2)',
@@ -61,11 +65,6 @@ export function accountMix(entries: AccountEntry[]) {
 export type AccountMix = NonNullable<ReturnType<typeof accountMix>>;
 
 export function shareText(tenths: number, share: number) {
-  const percent = getFormatter('share', {
-    style: 'percent',
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
   return share > 0 && share < 1 / WHOLE
     ? `<${percent.format(1 / WHOLE)}`
     : percent.format(tenths / WHOLE);

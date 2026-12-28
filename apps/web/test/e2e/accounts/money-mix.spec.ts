@@ -15,6 +15,7 @@ import {
   mockBankRefresh,
   transformBankConnections,
 } from '../../utils/api-mocks';
+import {expectNoAmounts, hideAmountsElsewhere} from '../../utils/hidden-amounts';
 import {
   animationsSettled,
   atLargeText,
@@ -28,7 +29,7 @@ import {
   wheelIntoView,
 } from '../../utils/layout';
 import {reconnect} from '../../utils/requests';
-import {daysAgo} from '../../utils/statement-files';
+import {EXAMPLE_IBAN, daysAgo} from '../../utils/statement-files';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -116,22 +117,26 @@ test('beside the list, each account has its share of the total, and opening one 
   expect(await Promise.all((await accounts.all()).map(boxOf))).toEqual(listed);
 });
 
-test('with a balance below zero there is no bar, and each account has its amount instead of a share', async ({
+test('with a balance below zero there is no bar, and each account has its amount instead of a share, hidden with every other amount and account number', async ({
   page,
   bankData,
 }) => {
   await withDollarsWorth(page, '100.00');
   const {mixRows, mixParts} = await openAccounts(page, bankData, [
-    {...current, balance: '-40.00'},
+    {...current, alias: `Example ${EXAMPLE_IBAN}`, balance: '-40.00'},
     savings,
     dollars,
   ]);
   await expect(mixRows).toHaveText([
     /^Example Savings€1,300\.00$/,
     /^Example Dollars€100\.00$/,
-    /^Example Current-€40\.00$/,
+    new RegExp(`^Example ${EXAMPLE_IBAN}-€40\\.00$`),
   ]);
   await expect(mixParts).toHaveCount(0);
+
+  await hideAmountsElsewhere(page);
+  await expect(mixRows).toContainText(['••••', '••••', '••••']);
+  await expectNoAmounts(page);
 });
 
 test('Back from the transactions of an account opened from the shares leads to its row there once it closes', async ({

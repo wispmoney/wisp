@@ -1,6 +1,6 @@
 import {FoldStep} from '@/components/core/fold';
 import {useAddData} from '@/features/add-data/use-add-data';
-import {formatCount} from '@/features/file-import/utils/import-format';
+import {formatCount} from '@/utils/count';
 
 const NAME = 'Import history';
 
