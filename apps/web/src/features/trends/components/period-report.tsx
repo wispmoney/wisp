@@ -272,7 +272,6 @@ function PeriodSpending(figures: ReadingProps) {
       chosen={accounts}
       pickedDay={pickedDay}
       isRoomKnown={figures.isRoomKnown}
-      noData={`No data for ${period.name} yet`}
       nothing={figures.nothing}
       lineRoom={reportLineRoom(figures.calendar)}
       against={flowAgainst(figures)}

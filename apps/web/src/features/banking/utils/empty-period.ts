@@ -18,13 +18,13 @@ export function emptyPeriod(
 ): EmptyPeriod | null {
   const around = (day: string) =>
     shownPeriod({interval: interval === 'custom' ? 'month' : interval, period: day}, calendar);
+  if (isKnown) return null;
   if (firstDate !== null && end < firstDate)
     return {
       title: 'No data this far back',
       detail: `Your data starts on ${fullDay(firstDate)}.`,
       goTo: around(firstDate),
     };
-  if (isKnown) return null;
   if (firstDate !== null && lastCoveredDay === null)
     return {
       title: 'No data yet',
@@ -49,6 +49,14 @@ export function emptyPeriod(
     ...(lastCoveredDay < start && {goTo: around(lastCoveredDay)}),
   };
 }
+
+export const noBalanceIn = ({isRunning}: Pick<ShownPeriod, 'isRunning'>): EmptyWords =>
+  isRunning
+    ? {title: 'No balance yet', detail: 'It appears once your bank or a file gives one.'}
+    : {
+        title: 'No balance for these days',
+        detail: 'Your bank or files gave Wisp none for them.',
+      };
 
 export const wordsOf = (
   {title, detail, goTo}: EmptyPeriod,

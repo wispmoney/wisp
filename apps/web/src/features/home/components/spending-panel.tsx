@@ -147,7 +147,6 @@ export function SpendingPanel({
           )}
           against={againstOf(period, comparisonOf(undefined, period), {today, startDay})}
           failed={failed && <FailedLoad title="Couldn't load your spending" failure={failed} />}
-          noData={`No data for ${period.name} yet`}
         >
           {(day) => (
             <Stats

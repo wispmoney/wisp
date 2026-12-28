@@ -219,7 +219,7 @@ test('the transactions are those of the period alone, and All and each payment o
   await page.goto('/?interval=custom&period=2026-10-08&to=2026-10-10');
   await expect.poll(() => datesOf(page)).toEqual(['10 Oct', '8 Oct', '8 Oct']);
   await page.goto('/?interval=custom&period=2026-10-09&to=2026-10-09');
-  await expect(home(page).latest).toContainText('No transactions in this period.');
+  await expect(home(page).latest).toContainText('No transactions in this period');
   await expect(section('By category')).toContainText('No spending in this period');
   expect(await all.getAttribute('href')).toContain(`date=${day('2026-10-09', '2026-10-09')}`);
 });
@@ -253,10 +253,10 @@ test('after days without payments, Latest transactions keeps its place while oth
   await bankData(HISTORY);
   await page.goto('/?interval=custom&period=2026-10-09&to=2026-10-09');
   const {latest, previousPeriod} = home(page);
-  await expect(latest).toContainText('No transactions in this period.');
+  await expect(latest).toContainText('No transactions in this period');
   await expectLoaded(page.getByRole('main'));
   for (const {open, shown} of [
-    {open: () => page.reload(), shown: 'No transactions in this period.'},
+    {open: () => page.reload(), shown: 'No transactions in this period'},
     {open: () => previousPeriod.click(), shown: 'Example Store'},
   ]) {
     await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));

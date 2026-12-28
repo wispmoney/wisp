@@ -2,6 +2,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {periodDrill} from '@/features/banking/utils/drill-links';
+import {noBalanceIn} from '@/features/banking/utils/empty-period';
 import {withoutRate} from '@/features/banking/utils/known-accounts';
 import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
@@ -89,7 +90,7 @@ export function BalanceReading(figures: ReadingProps) {
 
   const words = (day: ReadingDay | undefined) => {
     if (!reading || !isSentenceKnown) return <DeltaBone />;
-    if (!latest || !day) return `No balance for ${period.name} yet`;
+    if (!day) return null;
     if (day.lacksRate) return null;
     if (day.through === null) return `No balance known for ${longDayLabel(day.date)}`;
     return (
@@ -118,7 +119,7 @@ export function BalanceReading(figures: ReadingProps) {
       pickedDay={pickedDay}
       isRoomKnown={isRoomKnown}
       zero='when-near'
-      nothing={figures.nothing}
+      nothing={figures.nothing ?? (known && !latest ? noBalanceIn(period) : undefined)}
       pageStep={interval === 'day' ? 7 : undefined}
       isDated={interval !== 'day'}
       nameOf={nameOf}

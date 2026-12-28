@@ -24,7 +24,6 @@ type SpendingReadingProps = {
   names: (id: string) => string;
   chosen: string[] | undefined;
   pickedDay: PickedDay;
-  noData: string;
   isRoomKnown: boolean;
   areDatesKnown?: boolean;
   failed?: ReactNode;
@@ -46,7 +45,6 @@ export function SpendingReading({
   startedAccounts,
   names,
   chosen,
-  noData,
   against,
   deltaRoom = (delta) => delta,
   lineRoom,
@@ -81,7 +79,7 @@ export function SpendingReading({
       delta={(day) =>
         deltaRoom(
           <SpendingDelta
-            {...{today, pace, room: rooms, startedAccounts, reading, day, names, against, noData}}
+            {...{today, pace, room: rooms, startedAccounts, reading, day, names, against}}
             currency={currency ?? frame.fallbackCurrency}
           />,
         )

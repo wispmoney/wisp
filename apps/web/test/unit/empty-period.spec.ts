@@ -70,7 +70,9 @@ describe('a period without data', () => {
       });
   });
 
-  test('with known figures is not empty, also when nothing was spent', () => {
-    expect(emptyPeriod({...READ, isKnown: true}, week, CALENDAR, NOW)).toBeNull();
+  test('with known figures is not empty, also when nothing was spent or nothing was paid yet', () => {
+    const known = {...READ, isKnown: true};
+    expect(emptyPeriod(known, week, CALENDAR, NOW)).toBeNull();
+    expect(emptyPeriod(known, past('2025-11-01'), CALENDAR, NOW)).toBeNull();
   });
 });

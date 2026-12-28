@@ -33,12 +33,12 @@ export function AccountBalances({
     if (count > 0) rememberTrendsRows({accounts: count});
   }, [count]);
 
+  if (known && !latest) return null;
   const rows = () => {
     if (!known && failure)
       return <BreakdownText>Your accounts appear once your balance loads.</BreakdownText>;
-    if (!known || !(names.accounts ?? names.failure))
+    if (!known || !latest || !(names.accounts ?? names.failure))
       return <LoadingRows label='Loading your accounts' count={remembered} />;
-    if (!latest) return <BreakdownText>No balance for {period.name} yet.</BreakdownText>;
     const counted = [...latest.accounts].sort(
       (one, other) => Number(other.balance ?? 0) - Number(one.balance ?? 0),
     );

@@ -451,8 +451,9 @@ test('files imported without a balance keep every month and year of their transa
   await expect(previous).toBeDisabled();
   await showTab(page, 'Balance').click();
   await expect(page.getByRole('region', {name: 'Balance in December 2024'})).toContainText(
-    'No balance for December 2024 yet',
+    'No balance for these daysYour bank or files gave Wisp none for them.',
   );
+  await expect(page.getByRole('region', {name: 'By account'})).toHaveCount(0);
 
   await page.goto('/trends/categories/GROCERIES?interval=year&period=2025-01-01');
   await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText('2025');

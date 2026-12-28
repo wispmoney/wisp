@@ -114,7 +114,6 @@ type WithTotal = {spending: ScopedPeriodSpending | undefined; grown: GrownRows};
 export function MerchantRows({
   answer: {merchants, spending: total, baseCurrency, total: count},
   spending,
-  period,
   against,
   search,
   grown,
@@ -124,7 +123,7 @@ export function MerchantRows({
   useEffect(() => {
     if (count > 0) rememberTrendsRows({merchants: count});
   }, [count]);
-  if (total === null) return <BreakdownText>No data for {period.name} yet.</BreakdownText>;
+  if (total === null) return null;
   if (count === 0) return <NothingSpent />;
   return (
     <ReportRows
@@ -161,7 +160,6 @@ export function MerchantRows({
 export function TagRows({
   answer: byTag,
   spending,
-  period,
   accounts,
   against,
   grown,
@@ -171,7 +169,7 @@ export function TagRows({
   useEffect(() => {
     if (count > 0) rememberTrendsRows({tagRows: count});
   }, [count]);
-  if (tagged === null) return <BreakdownText>No data for {period.name} yet.</BreakdownText>;
+  if (tagged === null) return null;
   if (count === 0 && toCents(tagged) === 0)
     return (
       <EmptyText

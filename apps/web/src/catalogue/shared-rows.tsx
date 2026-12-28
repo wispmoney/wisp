@@ -1095,6 +1095,15 @@ function PageStates() {
           />
         </div>
       </Specimen>
+      <Specimen state='A period without data on a page without a chart'>
+        <div data-sample='empty-period-no-chart'>
+          <EmptyChart
+            hasNoChart
+            title='These days are missing'
+            detail='Your bank or files gave Wisp no data for them.'
+          />
+        </div>
+      </Specimen>
       <Specimen state='Words of an empty page and of an empty section'>
         <div data-sample='empty-page'>
           <EmptyText

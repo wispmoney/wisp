@@ -30,9 +30,16 @@ type EmptyChartProps = Omit<ComponentProps<typeof EmptyText>, 'size'> & {
   size?: ComponentProps<typeof EmptyText>['size'];
   room?: ReactNode;
   dates?: LabelledPoint[];
+  hasNoChart?: boolean;
 };
 
-export function EmptyChart({room, dates, size = 'page', ...words}: EmptyChartProps) {
+export function EmptyChart({
+  room,
+  dates,
+  hasNoChart = false,
+  size = 'page',
+  ...words
+}: EmptyChartProps) {
   return (
     <div>
       <HoldRoom
@@ -46,7 +53,7 @@ export function EmptyChart({room, dates, size = 'page', ...words}: EmptyChartPro
       >
         <EmptyText size={size} {...words} />
       </HoldRoom>
-      <EmptyFrame dates={dates} />
+      {!hasNoChart && <EmptyFrame dates={dates} />}
     </div>
   );
 }

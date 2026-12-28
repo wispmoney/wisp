@@ -10,11 +10,12 @@ type Read = {
   isAsked: boolean;
   accounts: string[] | undefined;
   isAwaited: boolean;
+  hasFailed: boolean;
   isOff: boolean;
 };
 
 export function useEmptyHomePeriod(
-  {pace, period, isAsked, accounts, isAwaited, isOff}: Read,
+  {pace, period, isAsked, accounts, isAwaited, hasFailed, isOff}: Read,
   calendar: Calendar,
 ): EmptyPeriod | null {
   const key = JSON.stringify(accounts ?? null);
@@ -26,7 +27,7 @@ export function useEmptyHomePeriod(
   if (pace)
     return emptyPeriod({...pace, isKnown: pace.spending !== null}, period, calendar, {isAwaited});
   const isOutside = period.start > covered.last || period.end < covered.first;
-  if (!isAsked || covered.key !== key || !isOutside) return null;
+  if (hasFailed || !isAsked || covered.key !== key || !isOutside) return null;
   return emptyPeriod(
     {firstDate: covered.first, lastCoveredDay: covered.last, isKnown: false},
     period,

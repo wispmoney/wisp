@@ -2,6 +2,7 @@ import type {BankConnection} from '@wisp/contracts';
 import {type ComponentProps, type ReactNode, useEffect, useState} from 'react';
 
 import {TextLink} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {usePageContent} from '@/components/shared/page-status';
@@ -162,7 +163,15 @@ export function HomeSections({
   const spendingFailure = recalculating ? undefined : heldFailure;
 
   const empty = useEmptyHomePeriod(
-    {pace, period, isAsked, accounts, isAwaited, isOff: recalculating},
+    {
+      pace,
+      period,
+      isAsked,
+      accounts,
+      isAwaited,
+      hasFailed: heldFailure !== undefined,
+      isOff: recalculating,
+    },
     calendar,
   );
   const nothing =
@@ -325,7 +334,7 @@ export function HomeSections({
         ) : (
           <HomeSection part='categories' note={rangeRoom}>
             <RememberedRoom as={`${view.categories}Room`} isRemembered={hasData} height={usualRoom}>
-              <SectionNote>{'No spending in this period.'}</SectionNote>
+              <EmptyText title='No spending in this period' />
             </RememberedRoom>
           </HomeSection>
         )}
@@ -347,7 +356,7 @@ export function HomeSections({
         roomFor={periodRows ?? 0}
         remembersAs={view.latest}
         isRemembered={hasData}
-        nothing={'No transactions in this period.'}
+        nothing='No transactions in this period'
       />
     ),
   };
@@ -414,7 +423,9 @@ export function HomeSections({
       ? Boolean(failures[key])
       : key === 'needs' && remindersFailure !== undefined;
   const isGone = (key: HomeSectionKey) =>
-    empty !== null && (key === 'categories' || (key === 'latest' && !listed?.transactions.length));
+    empty !== null &&
+    (key === 'categories' ||
+      (key === 'latest' && (listed ? listed.transactions.length === 0 : !latestFailure)));
   const columnOf = (keys: HomeSectionKey[]) => {
     const isShown = (key: HomeSectionKey) => firstVisit.isOpen(key) || firstVisit.isPlaced(key);
     const grey = keys.filter((key) => !isShown(key) && rowsLoading[key] > 0);

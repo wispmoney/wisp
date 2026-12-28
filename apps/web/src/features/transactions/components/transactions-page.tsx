@@ -75,6 +75,7 @@ import {savedDataStatus} from '@/utils/query-status';
 
 import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
 import {useBulkEdit} from '../hooks/use-bulk-edit';
+import {useDatesWithoutData} from '../hooks/use-dates-without-data';
 import {useExportView} from '../hooks/use-export-view';
 import {useNoteWithList} from '../hooks/use-note-with-list';
 import {organizingIn, useOrganize} from '../hooks/use-organize';
@@ -333,12 +334,24 @@ function Ledger({searchParams: asked}: PageProps) {
     text: string | null;
     isChanged: boolean;
   }>({view, text: '', isChanged: false});
+  const withoutDates = {...filters, date: undefined, bankAccountIds: undefined};
+  const isOnlyDated = !filters.search?.trim() && countActiveFilters(withoutDates) === 0;
+  const datesWithoutData = useDatesWithoutData({
+    dates: filters.date,
+    accounts: filters.bankAccountIds,
+    isAsked: noMatches && isOnlyDated,
+  });
+  const noMatchesSaid = () => {
+    const {empty} = datesWithoutData;
+    return empty ? `${empty.title}. ${empty.detail}` : NO_MATCHES;
+  };
   const resultsText = () => {
     if (isEmpty) return emptyResult(state);
-    if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : NO_MATCHES;
+    if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : noMatchesSaid();
     return transactionCount(total);
   };
-  const isFetched = settled && !isError && pages.fetchStatus !== 'fetching';
+  const isFetched =
+    settled && !isError && pages.fetchStatus !== 'fetching' && !datesWithoutData.isReading;
   if (announced.view !== view) setAnnounced({view, text: null, isChanged: true});
   else if (announced.text && isEmpty && announced.text !== emptyResult(state))
     setAnnounced({...announced, text: emptyResult(state)});
@@ -443,14 +456,13 @@ function Ledger({searchParams: asked}: PageProps) {
         }
       />
     );
-    if (!filters.date) return noMatchesText;
+    if (!datesWithoutData.empty) return noMatchesText;
     return (
       <DatesWithoutData
-        dates={filters.date}
-        accounts={filters.bankAccountIds}
+        empty={datesWithoutData.empty}
+        today={today}
         onDates={(date) => void navigate({search: (prev) => ({...prev, date})})}
         onAllDates={() => clearAndFocusFilters(['date'])}
-        otherwise={noMatchesText}
       />
     );
   };
@@ -533,7 +545,7 @@ function Ledger({searchParams: asked}: PageProps) {
   const byDay = sort.by === 'date';
   const withYear = !isWithinYear(filters.date, today);
   const list = () => {
-    if (isPending || (rows.length === 0 && !settled))
+    if (isPending || (rows.length === 0 && (!settled || datesWithoutData.isReading)))
       return (
         <div aria-busy>
           <span className='sr-only' role='status'>

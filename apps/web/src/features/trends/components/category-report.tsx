@@ -2,7 +2,6 @@ import {useRouter} from '@tanstack/react-router';
 import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
 import {type ReactNode, useEffect, useState} from 'react';
 
-import {EmptyChart} from '@/components/charts/empty-chart';
 import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns, UnderTitleRow} from '@/components/core/page-columns';
@@ -46,7 +45,11 @@ import {categoryPeriod, datesShown, periodChoices} from '../utils/category-perio
 import {merchantRow} from '../utils/merchant-row';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {CategoryMerchants, MoreMerchantsBone} from './category-merchants';
-import {CategorySpending, LoadingCategorySpending} from './category-spending';
+import {
+  CategorySpending,
+  EmptyCategorySpending,
+  LoadingCategorySpending,
+} from './category-spending';
 import {
   CategoryTransactions,
   LoadingCategoryTransactions,
@@ -147,11 +150,13 @@ export function CategoryReport({
   });
   usePageContent(months !== undefined);
 
-  const isPeriodKnown = period.opened ? pace?.spending !== null : months?.scope.through !== null;
+  const isPeriodKnown = period.opened
+    ? pace?.spending !== null
+    : months?.periods.some(({total}) => total !== null);
   const empty =
     pace && months
       ? emptyPeriod(
-          {...pace, isKnown: isPeriodKnown},
+          {...pace, isKnown: Boolean(isPeriodKnown)},
           {...period, interval: period.opened?.interval ?? 'month'},
           calendar,
           {isAwaited},
@@ -259,8 +264,9 @@ export function CategoryReport({
       return <LoadingCategorySpending {...{period, calendar, currency}} isRoomKnown={false} />;
     if (empty)
       return (
-        <EmptyChart
-          {...wordsOf(empty, ({name, query}) => (
+        <EmptyCategorySpending
+          {...{period, calendar, currency}}
+          words={wordsOf(empty, ({name, query}) => (
             <TextLink
               to='/trends/categories/$category'
               params={{category}}
