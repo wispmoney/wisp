@@ -11,8 +11,10 @@ import {
   formatBankTransactionCompactDate,
   formatBankTransactionDate,
   formatOwnTransferEvidence,
+  formatWaitingTransactions,
   isUncategorized,
 } from '@/features/banking/utils/formatters';
+import {categoryOf} from '@/features/banking/utils/transaction-lines';
 
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
@@ -20,15 +22,19 @@ export const isMovement = (transaction: BankTransaction) =>
 export const movementLabel = ({financialEventType}: BankTransaction) =>
   financialEventType === 'CURRENCY_EXCHANGE' ? 'Currency exchange' : 'Own transfer';
 
-export const USUAL_REASON = formatBankTransactionCategorySource('AI')!;
-
 export function categoryReason(transaction: BankTransaction) {
   const {categoryStatus, categorySource, categoryWaitingUntil} = transaction;
-  if (categoryWaitingUntil)
-    return `Waiting until ${formatBankTransactionCompactDate(categoryWaitingUntil)}`;
+  if (categoryWaitingUntil) return `${formatWaitingTransactions(1, categoryWaitingUntil)}.`;
   if (categoryStatus === 'FAILED') return 'Categorization failed. Choose a category.';
   if (isUncategorized(transaction)) return null;
   return categorySource === 'MANUAL' ? null : formatBankTransactionCategorySource(categorySource);
+}
+
+export function categoryValue(transaction: BankTransaction) {
+  if (transaction.categoryWaitingUntil)
+    return `Waiting until ${formatBankTransactionCompactDate(transaction.categoryWaitingUntil)}`;
+  const {label, kind} = categoryOf(transaction);
+  return kind === 'uncategorized' ? 'Choose a category' : label;
 }
 
 export const canSetCategory = (transaction: BankTransaction) =>

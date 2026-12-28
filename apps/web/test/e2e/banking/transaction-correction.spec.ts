@@ -112,9 +112,7 @@ for (const {name, viewport} of [
         release();
       }
       await expect(details.root.getByRole('status')).toHaveText('Change undone');
-      await expect(details.category).toHaveText(
-        'UndoneChoose categoryCategorization failed. Choose a category.',
-      );
+      await expect(details.category).toHaveText('UndoneChoose a category');
       expect(
         layoutShifts(
           before.slice(1),

@@ -2989,12 +2989,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontWeight: '535', textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },
-    {
-      sample: 'property-reason',
-      part: ':scope > span:last-child',
-      both: {fontSize: 12.8, textAlign: 'right', textDecorationLine: 'none'},
-      ...paint('color', INK_QUIET),
-    },
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
