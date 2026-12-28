@@ -6,7 +6,9 @@ import {ScrollEdge} from '@/components/core/scroll-edge';
 const DAYS = ['Today', 'Yesterday', 'Wed 10 June'];
 const PAYMENTS = ['Example Shop', 'Example Gym', 'Example Water', 'Example Phone'];
 
-export function ScrolledList({sample, scrolledBy}: {sample: string; scrolledBy: number}) {
+type ScrolledListProps = {sample: 'scroll-edge' | 'scroll-edge-pushed'; scrolledBy: number};
+
+export function ScrolledList({sample, scrolledBy}: ScrolledListProps) {
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     scroller.current!.scrollTop = scrolledBy;
