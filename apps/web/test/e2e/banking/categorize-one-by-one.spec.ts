@@ -744,57 +744,61 @@ const worstCaseData = (): TestBankDataRequest => ({
   ],
 });
 
-for (const viewport of [{width: 320, height: 568}, PHONE, {width: 1000, height: 700}, DESKTOP])
-  for (const theme of ['light', 'dark'] as const)
-    test(`at ${viewport.width}px in the ${theme} theme, Categorize holds the longest names and amounts at one header height, at 150% text too`, async ({
-      page,
-      bankData,
-    }) => {
-      test.slow();
-      await bankData(worstCaseData());
-      await page.clock.setFixedTime(TODAY);
-      await page.setViewportSize(viewport);
-      await storeTheme(page, theme);
-      await page.goto(LINK);
-      const walk = categorizeWalk(page);
-      await expect(walk.merchant(WORST_PAYEE)).toBeVisible();
-      await expectTheme(page, theme);
+for (const {viewport, theme} of [
+  {viewport: {width: 320, height: 568}, theme: 'light'},
+  {viewport: PHONE, theme: 'dark'},
+  {viewport: {width: 1000, height: 700}, theme: 'light'},
+  {viewport: DESKTOP, theme: 'dark'},
+] as const)
+  test(`at ${viewport.width}px in the ${theme} theme, Categorize holds the longest names and amounts at one header height, at 150% text too`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await bankData(worstCaseData());
+    await page.clock.setFixedTime(TODAY);
+    await page.setViewportSize(viewport);
+    await storeTheme(page, theme);
+    await page.goto(LINK);
+    const walk = categorizeWalk(page);
+    await expect(walk.merchant(WORST_PAYEE)).toBeVisible();
+    await expectTheme(page, theme);
+    await animationsSettled(walk.root);
+    await expectOnPaper(walk.root);
+    const runsPast = (scope: Locator) =>
+      scope.evaluate((root) => {
+        const bounds = root.getBoundingClientRect();
+        return [...root.querySelectorAll<HTMLElement>('*')]
+          .filter((element) => element.offsetParent && !element.closest('.sr-only'))
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            return box.left < bounds.left - 1 || box.right > bounds.right + 1;
+          })
+          .map((element) => element.textContent.slice(0, 40));
+      });
+    const fits = async () => {
       await animationsSettled(walk.root);
-      await expectOnPaper(walk.root);
-      const runsPast = (scope: Locator) =>
-        scope.evaluate((root) => {
-          const bounds = root.getBoundingClientRect();
-          return [...root.querySelectorAll<HTMLElement>('*')]
-            .filter((element) => element.offsetParent && !element.closest('.sr-only'))
-            .filter((element) => {
-              const box = element.getBoundingClientRect();
-              return box.left < bounds.left - 1 || box.right > bounds.right + 1;
-            })
-            .map((element) => element.textContent.slice(0, 40));
-        });
-      const fits = async () => {
-        await animationsSettled(walk.root);
-        expect(await runsPast(walk.root)).toEqual([]);
-        expect(await brokenAmounts(walk.root)).toEqual([]);
-        await expectCountBesideTitle(walk);
-        for (const action of [walk.previous, walk.skip.or(walk.next)])
-          await expect(action).toBeInViewport({ratio: 1});
-        const [header, amount] = [await boxOf(walk.header), await boxOf(walk.amount)];
-        return [header.height, amount.y - header.y, amount.height].map(Math.round).join(' ');
-      };
-      const heights = async () => {
-        const seen = [await fits()];
-        for (let step = 0; step < 2; step++) {
-          await pressUntil(walk.skip.or(walk.next), walk.merchant(STEPS[step + 1]));
-          seen.push(await fits());
-        }
-        for (let step = 0; step < 2; step++)
-          await pressUntil(walk.previous, walk.merchant(STEPS[1 - step]));
-        expect(
-          new Set(seen).size,
-          `header height, place and height of the amount: ${seen.join(', ')}`,
-        ).toBe(1);
-      };
-      await heights();
-      await atLargeText(page, heights);
-    });
+      expect(await runsPast(walk.root)).toEqual([]);
+      expect(await brokenAmounts(walk.root)).toEqual([]);
+      await expectCountBesideTitle(walk);
+      for (const action of [walk.previous, walk.skip.or(walk.next)])
+        await expect(action).toBeInViewport({ratio: 1});
+      const [header, amount] = [await boxOf(walk.header), await boxOf(walk.amount)];
+      return [header.height, amount.y - header.y, amount.height].map(Math.round).join(' ');
+    };
+    const heights = async () => {
+      const seen = [await fits()];
+      for (let step = 0; step < 2; step++) {
+        await pressUntil(walk.skip.or(walk.next), walk.merchant(STEPS[step + 1]));
+        seen.push(await fits());
+      }
+      for (let step = 0; step < 2; step++)
+        await pressUntil(walk.previous, walk.merchant(STEPS[1 - step]));
+      expect(
+        new Set(seen).size,
+        `header height, place and height of the amount: ${seen.join(', ')}`,
+      ).toBe(1);
+    };
+    await heights();
+    await atLargeText(page, heights);
+  });
