@@ -16,6 +16,7 @@ import {FirstFetchMessage} from '@/features/banking/components/first-fetch-messa
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {awaitsTransactions, isArriving} from '@/features/banking/utils/first-fetch';
 import {type PageState, outlineLookOf} from '@/features/banking/utils/page-state';
+import {SearchButton} from '@/features/quick-search/components/search-button';
 import {
   asksForCurrency,
   reportingCurrencyKnown,
@@ -64,13 +65,16 @@ export function HomePage() {
             failure={wide || start.connections ? undefined : start.failure}
             now={now}
           />
-          <AddDataButton className='ml-auto' />
-          <ProfileButton
-            data-opener-part='title'
-            data-report-opener={profile['data-report-opener']}
-            onClick={profile.onClick}
-            className='wide:hidden'
-          />
+          <div className='ml-auto flex shrink-0 items-center [gap:inherit]'>
+            <SearchButton />
+            <AddDataButton />
+            <ProfileButton
+              data-opener-part='title'
+              data-report-opener={profile['data-report-opener']}
+              onClick={profile.onClick}
+              className='wide:hidden'
+            />
+          </div>
         </>
       }
     >

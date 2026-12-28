@@ -55,7 +55,7 @@ function quickSearch(page: Page) {
   return {
     layer,
     field: layer.getByRole('searchbox', {name: 'Search'}),
-    button: page.getByRole('banner').getByRole('button', {name: 'Search', exact: true}),
+    button: page.getByRole('button', {name: 'Search', exact: true}).filter({visible: true}),
     pages: group('Pages'),
     merchants: group('Merchants'),
     recent: group('Recent transactions'),
@@ -664,6 +664,42 @@ for (const width of [320, 1440])
       await rowsFit(transactions);
       await expectNoHorizontalOverflow(page);
       await field.press('Escape');
+    };
+    await check();
+    await atLargeText(page, check);
+  });
+
+for (const width of [320, 390])
+  test(`at ${width} px the magnifying glass in Home's title row opens quick search, beside a balance that stays whole`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await page.clock.setFixedTime(HOME_NOW);
+    await bankData(withWorstNames());
+    await page.goto('/');
+    await expectLoaded(page);
+    const {button, field, layer} = quickSearch(page);
+    const row = page.getByTestId('page-title-row').filter({visible: true});
+    const parts = row.locator('a, button');
+    const check = async () => {
+      await expect(parts).toHaveCount(4);
+      const [balance, ...controls] = await Promise.all((await parts.all()).map(boxOf));
+      expect(new Set(controls.map(({y, height: tall}) => Math.round(y + tall / 2))).size).toBe(1);
+      const [first, second, third] = controls;
+      expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+      expect(third.x).toBeGreaterThanOrEqual(second.x + second.width);
+      const isBeside = balance.x + balance.width <= first.x;
+      const isAbove = balance.y + balance.height <= first.y;
+      expect(isBeside || isAbove).toBe(true);
+      expect(await brokenAmounts(row)).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await button.dblclick();
+      await animationsSettled(layer);
+      await expect(field).toBeFocused();
+      await field.press('Escape');
+      await expect(layer).toHaveCount(0);
+      await expect(button).toBeFocused();
     };
     await check();
     await atLargeText(page, check);
