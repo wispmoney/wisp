@@ -74,14 +74,14 @@ const WIDE_SECTIONS = [
   'Total balance',
   'By category',
   'Stands out this month',
-  'Coming up',
+  'Upcoming',
 ];
 const PHONE_SECTIONS = [
   'Spending',
   'By category',
   'Needs you',
   'Stands out this month',
-  'Coming up',
+  'Upcoming',
   'Latest transactions',
 ];
 
@@ -122,7 +122,7 @@ async function expectHomeFits(page: Page, name: string, width: number, theme: st
 
 async function expectAwaitedRow(page: Page) {
   const row = home(page)
-    .section('Coming up')
+    .section('Upcoming')
     .getByRole('link', {name: /No data yet from/});
   await expect(row).toHaveAccessibleName(new RegExp(UNBROKEN_BANK));
   const line = await row
@@ -226,7 +226,7 @@ for (const [width, height] of [
     await page.clock.setFixedTime(FULL_MONTH_NOW);
     await page.goto('/');
     const {balance, latest, section} = home(page);
-    const coming = section('Coming up');
+    const coming = section('Upcoming');
     await expect(latest.getByRole('listitem').first()).toContainText('Example Employer');
     await expectLoaded(page);
     await expect(section('Needs you')).toHaveCount(0);
@@ -273,7 +273,7 @@ test.describe('with worst-case data', () => {
         '52,840 transactions will be categorized from 28 Oct 2027',
         'Set an import reminder',
       ]);
-      await expect(home(page).section('Coming up').getByRole('listitem')).toHaveCount(3);
+      await expect(home(page).section('Upcoming').getByRole('listitem')).toHaveCount(3);
       await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(
         3,
       );

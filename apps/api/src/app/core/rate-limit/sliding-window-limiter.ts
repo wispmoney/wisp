@@ -4,26 +4,39 @@ import {randomUUID} from 'node:crypto';
 
 import {REDIS} from '@core/redis/redis.constants';
 
-type SlidingWindow = {limit: number; windowMs: number};
+export type SlidingWindow = {limit: number; windowMs: number};
+export type LimitedCount = {key: string; windows: SlidingWindow[]};
 
-const TAKE_SCRIPT = `
+const longestOf = (windows: SlidingWindow[]) => Math.max(...windows.map(({windowMs}) => windowMs));
+
+const TAKE_ALL_SCRIPT = `
 local now = tonumber(ARGV[1])
-local longest = tonumber(ARGV[3])
-redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - longest)
 local wait = 0
-for i = 4, #ARGV, 2 do
-	local limit = tonumber(ARGV[i])
-	local window = tonumber(ARGV[i + 1])
-	local recent = redis.call('ZRANGEBYSCORE', KEYS[1], '(' .. (now - window), '+inf', 'WITHSCORES')
-	local count = #recent / 2
-	if count >= limit then
-		local freesAt = tonumber(recent[(count - limit + 1) * 2]) + window
-		if freesAt - now > wait then wait = freesAt - now end
+local next = 3
+for _, key in ipairs(KEYS) do
+	local longest = tonumber(ARGV[next])
+	local windows = tonumber(ARGV[next + 1])
+	next = next + 2
+	redis.call('ZREMRANGEBYSCORE', key, '-inf', now - longest)
+	for _ = 1, windows do
+		local limit = tonumber(ARGV[next])
+		local window = tonumber(ARGV[next + 1])
+		next = next + 2
+		local recent = redis.call('ZRANGEBYSCORE', key, '(' .. (now - window), '+inf', 'WITHSCORES')
+		local count = #recent / 2
+		if count >= limit then
+			local freesAt = tonumber(recent[(count - limit + 1) * 2]) + window
+			if freesAt - now > wait then wait = freesAt - now end
+		end
 	end
 end
 if wait > 0 then return wait end
-redis.call('ZADD', KEYS[1], now, ARGV[2])
-redis.call('PEXPIRE', KEYS[1], longest)
+next = 3
+for _, key in ipairs(KEYS) do
+	redis.call('ZADD', key, now, ARGV[2])
+	redis.call('PEXPIRE', key, ARGV[next])
+	next = next + 2 + 2 * tonumber(ARGV[next + 1])
+end
 return 0
 `;
 
@@ -31,19 +44,32 @@ return 0
 export class SlidingWindowLimiter {
 	constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
-	async takeOrGetWait(key: string, windows: SlidingWindow[]): Promise<number> {
-		const now = Date.now();
-		const longest = Math.max(...windows.map((window) => window.windowMs));
+	takeOrGetWait(key: string, windows: SlidingWindow[], entry?: string): Promise<number> {
+		return this.takeAllOrGetWait([{key, windows}], entry);
+	}
+
+	async takeAllOrGetWait(counts: LimitedCount[], entry: string = randomUUID()): Promise<number> {
 		return Number(
 			await this.redis.eval(
-				TAKE_SCRIPT,
-				1,
-				key,
-				now,
-				`${now}-${randomUUID()}`,
-				longest,
-				...windows.flatMap((window) => [window.limit, window.windowMs]),
+				TAKE_ALL_SCRIPT,
+				counts.length,
+				...counts.map(({key}) => key),
+				Date.now(),
+				entry,
+				...counts.flatMap(({windows}) => [
+					longestOf(windows),
+					windows.length,
+					...windows.flatMap(({limit, windowMs}) => [limit, windowMs]),
+				]),
 			),
 		);
+	}
+
+	async giveBack(key: string, entry: string): Promise<void> {
+		await this.redis.zrem(key, entry);
+	}
+
+	async clear(key: string): Promise<void> {
+		await this.redis.del(key);
 	}
 }

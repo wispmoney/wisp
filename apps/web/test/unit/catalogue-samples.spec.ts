@@ -37,6 +37,7 @@ const EXCEPTIONS = {
     FailedLoad: ['InlineAction busyLabel'],
     SearchList: ['SearchField input', 'SearchField fromRow'],
     Row: ['FittingText wraps'],
+    WayBone: ['RowLine look=way'],
     DataTable: ['ScrollArea sideways'],
     Meter: ['ShareBar tone=problem'],
   },

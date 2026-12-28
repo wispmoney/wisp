@@ -1,4 +1,4 @@
-export const APP_TITLE = 'Wisp';
+const APP_TITLE = 'Wisp';
 
 const titleOf = (title: string) => ({meta: [{title}]});
 

@@ -3,7 +3,7 @@ import {useRef, useState} from 'react';
 import {useMeasured, widthOf} from './use-measured';
 
 export function lineFit(line: Element) {
-  const room = widthOf(line) / widthOf(line.children[0]);
+  const room = widthOf(line) / widthOf(line.firstElementChild!);
   const least = parseFloat(getComputedStyle(line).getPropertyValue('--title-least-scale'));
   return {
     fits: room >= 1,

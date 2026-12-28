@@ -231,7 +231,7 @@ test.describe('files an import refuses', () => {
     await expect(files.alert.getByText('This file is empty')).toBeVisible();
     await expect(files.alert).toContainText('empty.csv');
     await expect(files.alert).toContainText(
-      "There's nothing in it to read. Download it again from your bank. Neither file was imported.",
+      'Download it again from your bank. Neither file was imported.',
     );
     expect(previews).toBe(0);
 

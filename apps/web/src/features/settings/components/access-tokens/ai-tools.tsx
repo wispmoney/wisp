@@ -136,7 +136,7 @@ const copilotSteps = ({url, createToken}: StepsContext): NumberedStep[] => [
       <StepBody>
         <InstallLink href={vsCodeInstallLink(url)} label='Install in VS Code' />
         <p>When VS Code asks for your Wisp access token, paste it.</p>
-        <p>Or run MCP: Open User Configuration and add this by hand.</p>
+        <p>Or run MCP: Open User Configuration and add this yourself.</p>
         <CodeBlock
           label='mcp.json'
           code={JSON.stringify(
@@ -160,7 +160,7 @@ const cursorSteps = ({url, createToken}: StepsContext): NumberedStep[] => [
       <StepBody>
         <InstallLink href={cursorInstallLink(url)} label='Install in Cursor' />
         <p>
-          Or add it to ~/.cursor/mcp.json by hand. If the file already lists MCP servers, add the
+          Or add it to ~/.cursor/mcp.json yourself. If the file already lists MCP servers, add the
           wisp entry to them.
         </p>
         <CodeBlock
