@@ -3759,7 +3759,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-page-busy',
       opener: 'step-page-busy-open',
-      part: 'header > :last-child',
+      part: 'header [aria-label="Close"]',
       both: {opacity: '0.5'},
     },
     {
