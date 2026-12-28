@@ -9,6 +9,7 @@ import {twoFactorCodeOrNothing} from '@/utils/reauth';
 import {PasswordReauthDto, passwordReauthDtoSchema} from '../types/password-reauth.dto';
 import {FormButtons} from './form-buttons';
 import {CurrentPasswordField, LoginCodeField} from './reauth-fields';
+import {SettingsForm} from './settings-form';
 import {useFormFailure} from './use-form-failure';
 import {useReauth} from './use-reauth';
 import {useSettingsForm} from './use-settings-form';
@@ -62,7 +63,7 @@ export function ReauthForm({
   };
 
   return (
-    <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(send)} noValidate>
+    <SettingsForm onSubmit={form.handleSubmit(send)}>
       <LayerIntro>{intro}</LayerIntro>
       <CurrentPasswordField control={form.control} name='password' busy={isPending} autoFocus />
       {asksForCode && (
@@ -76,6 +77,6 @@ export function ReauthForm({
         action={action}
         negative={negative}
       />
-    </form>
+    </SettingsForm>
   );
 }

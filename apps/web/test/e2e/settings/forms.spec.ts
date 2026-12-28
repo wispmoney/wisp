@@ -11,7 +11,7 @@ import {
   test,
 } from '../../fixtures';
 import {TOO_MANY_REQUESTS, fulfillError, fulfillJson, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {enterAuthenticatorCode} from '../../utils/two-factor';
@@ -297,6 +297,11 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
       expect(explained.y + explained.height).toBeLessThanOrEqual(first.y);
       await input.fill(typed);
       await more(form, freshAccount.password);
+      await page.setViewportSize({width, height: 480});
+      await atLargeText(page, () =>
+        expect(form.getByRole('button', {name: sends.submit})).toBeInViewport({ratio: 1}),
+      );
+      await page.setViewportSize({width, height: 900});
       await animationsSettled(form);
       const failing = {
         form,

@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
-import type {ReactNode, RefObject} from 'react';
+import {type ReactNode, type RefObject, useId, useState} from 'react';
 
 import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
@@ -16,7 +16,11 @@ import {MonthStartForm} from './month-start-form';
 import {PasswordChangeForm} from './password-change/password-change-form';
 import {TwoFactorOffForm} from './two-factor/two-factor-off-form';
 import {TwoFactorSetupForm} from './two-factor/two-factor-setup-form';
-import {SettingsFormContext, type useSettingsForms} from './use-settings-form';
+import {
+  SettingsFormContext,
+  SettingsFormFootContext,
+  type useSettingsForms,
+} from './use-settings-form';
 
 type SettingsFormEntry = {
   title: string;
@@ -73,6 +77,8 @@ export function FormSheet({
   forms: ReturnType<typeof useSettingsForms>;
   heading: RefObject<HTMLElement | null>;
 }) {
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
+  const formId = useId();
   if (!opening) return null;
   const {title, content} = FORMS[opening.form.form];
   return (
@@ -85,11 +91,14 @@ export function FormSheet({
       onClose={form.close}
       onBack={goBack}
       opener={() => opener.current?.() ?? heading.current}
+      footer={<div ref={setFoot} className='w-full' />}
     >
       <SettingsFormContext value={form}>
-        <StepMovement key={opening.firstId} step={opening.form.form} place={0}>
-          <div className='pt-2'>{content(opening.form)}</div>
-        </StepMovement>
+        <SettingsFormFootContext value={{foot, formId}}>
+          <StepMovement key={opening.firstId} step={opening.form.form} place={0}>
+            <div className='pt-2'>{content(opening.form)}</div>
+          </StepMovement>
+        </SettingsFormFootContext>
       </SettingsFormContext>
     </Layer>
   );
