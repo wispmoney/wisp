@@ -241,17 +241,20 @@ describe('Balance trend of one named account', () => {
 							transactionsFetchedThrough: '2026-08-01',
 							transactions: [bankRow('2026-07-20', '30.00'), bankRow('2026-08-05', '-20.00')],
 						},
+						{balance: '12.00'},
 					],
 				},
 			],
 		});
-		const [{id}] = bankData[0].bankAccounts;
+		const [{id}, {id: withoutPayments}] = bankData[0].bankAccounts;
 		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request can date a balance.
-		await bankingRepositories().accountRows.update(id, {balanceUpdatedAt: new Date('2026-08-06T10:00:00.000Z')});
-		const carried = async (interval: string, from: string) => {
+		await bankingRepositories().accountRows.update([id, withoutPayments], {
+			balanceUpdatedAt: new Date('2026-08-06T10:00:00.000Z'),
+		});
+		const carried = async (interval: string, from: string, named = id) => {
 			const {body} = await agent
 				.get(BALANCE_TREND)
-				.query({interval, from, to: AS_OF, asOf: AS_OF, ...scopeTo(id), outOfDate: 'carryOn'})
+				.query({interval, from, to: AS_OF, asOf: AS_OF, ...scopeTo(named), outOfDate: 'carryOn'})
 				.expect(200);
 			return linesOf(body as ScopedBankBalanceTrend);
 		};
@@ -264,5 +267,6 @@ describe('Balance trend of one named account', () => {
 			['2026-09-30', '120.00', '120.00'],
 			[AS_OF, '120.00', '120.00'],
 		]);
+		expect(await carried('month', '2026-08-01', withoutPayments)).toEqual([[AS_OF, '12.00', '12.00']]);
 	});
 });
