@@ -2,6 +2,7 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {expect, test, transactionDetails, transactionList} from '../../fixtures';
 import {boxOf, pageScroller} from '../../utils/layout';
+import {chooseCategory} from '../../utils/transaction-details';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -74,6 +75,29 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(details.otherSide).toHaveText('Other sideTravel · -€80.00');
   await details.otherSide.click();
   await expect(page).toHaveURL(new RegExp(`transactionId=${outgoing}`));
+});
+
+test('an exchange whose category was set by hand shows it, and the category can be changed', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({
+    accounts: [
+      {
+        transactions: [
+          {...exchangeLeg('-80.00', '2026-08-16'), category: 'TRAVEL', categorySource: 'MANUAL'},
+        ],
+      },
+      {currency: 'USD', transactions: [exchangeLeg('92.00', '2026-08-16', 'USD')]},
+    ],
+  });
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await expect(details.field('Type')).toContainText('Currency exchange');
+  await expect(details.category).toHaveText('CategoryTravel');
+  await chooseCategory(page, 'Services');
+  await details.update.click();
+  await expect(details.category).toContainText('Services');
 });
 
 test('says when the other side is not matched', async ({page, bankData}) => {

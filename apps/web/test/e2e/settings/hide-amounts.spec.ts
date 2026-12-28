@@ -11,7 +11,6 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {filterPanel} from '../../parts/filter-panel';
-import {paymentDetails} from '../../parts/payment-details';
 import {transactionList} from '../../parts/transaction-list';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {
@@ -21,7 +20,6 @@ import {
   showAmountsElsewhere,
 } from '../../utils/hidden-amounts';
 import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
-import {paymentPath} from '../../utils/payment-details';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
 import {type BankData, merchantIdOf} from '../../utils/trends';
@@ -319,14 +317,12 @@ test("a merchant's first payment names it with only the end of its account numbe
       fetchedThrough('2026-11-05', [paid('2026-11-02', '-35.00', 'Example Bookshop', 'SHOPPING')]),
     ),
   );
-  const path = await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], HOME_NOW);
   await setAmountsHidden(page);
-  await page.goto(path);
-  await expect(
-    paymentDetails(page).history.getByRole('heading', {
-      name: 'First payment to Example Bookshop ••4300',
-    }),
-  ).toBeVisible();
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  await expect(transactionDetails(page).around).toContainText(
+    'First payment to Example Bookshop ••4300.',
+  );
   await expectNoAmounts(page);
 });
 
