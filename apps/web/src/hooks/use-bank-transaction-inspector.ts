@@ -6,6 +6,7 @@ import {canTakeFocusBack} from '@/utils/is-shown';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 import {useListedRow} from './use-listed-row';
+import {useStepBack} from './use-step-back';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -33,7 +34,7 @@ const viewOf = (search: Record<string, unknown>) =>
 export function useBankTransactionInspector() {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
-  const pendingCloseRef = useRef<(() => void) | null>(null);
+  const {isSteppingBack, stepBackBefore} = useStepBack();
   const transactionTriggerRef = useRef<HTMLElement | null>(null);
   const shownRef = useRef<Shown | null>(null);
   const location = useRouterState({select: (state) => state.location});
@@ -54,8 +55,6 @@ export function useBankTransactionInspector() {
           view === shownRef.current.view ? shownRef.current.index : OPENED_BY_ADDRESS,
       });
   }, [isOpen, index, view, router]);
-
-  useEffect(() => () => pendingCloseRef.current?.(), []);
 
   const shownId = (location.search as {transactionId?: string}).transactionId;
   const shownRow = shownId && rowOf(shownId);
@@ -83,7 +82,7 @@ export function useBankTransactionInspector() {
   };
 
   const closeTransaction = (open: boolean, returnTo?: HTMLElement) => {
-    if (open || pendingCloseRef.current) return;
+    if (open || isSteppingBack()) return;
     if (returnTo) transactionTriggerRef.current = returnTo;
 
     const trigger = detailsOpener();
@@ -91,14 +90,10 @@ export function useBankTransactionInspector() {
     keepRowInView(ROWS, trigger);
     const openedAt = state.transactionOpenedAt ?? OPENED_BY_ADDRESS;
     if (openedAt > OPENED_BY_ADDRESS) {
-      const unsubscribe = router.subscribe('onResolved', () => {
-        unsubscribe();
-        pendingCloseRef.current = null;
+      holdPageScroll();
+      stepBackBefore(openedAt, () => {
         if (canTakeFocusBack(trigger)) trigger.focus();
       });
-      pendingCloseRef.current = unsubscribe;
-      holdPageScroll();
-      router.history.go(openedAt - 1 - state.__TSR_index);
       return;
     }
 

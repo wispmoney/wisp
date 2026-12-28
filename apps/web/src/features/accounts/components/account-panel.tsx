@@ -46,6 +46,7 @@ import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-
 import {AccountBalanceAction} from '@/features/file-import/components/account-balance';
 import {ImportRow} from '@/features/file-import/components/imports-list';
 import {balanceActionOf} from '@/features/file-import/utils/balance-copy';
+import {useOpenersIn} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -90,6 +91,7 @@ export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelP
     shownId.current = id;
     if (!opener) headingRef.current?.focus({preventScroll: true});
   }, [pinClose, id, opener]);
+  const openers = useOpenersIn('account');
   const closeButton = (
     <PanelCornerButton
       action='close'
@@ -99,7 +101,7 @@ export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelP
     />
   );
   return (
-    <div className='relative flex min-h-0 flex-1 flex-col' data-testid='account-panel'>
+    <div {...openers} className='relative flex min-h-0 flex-1 flex-col' data-testid='account-panel'>
       {pinClose && closeButton}
       <ScrollArea key={id} type='auto' className={SCROLL_AREA}>
         <div

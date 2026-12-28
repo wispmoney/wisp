@@ -191,10 +191,13 @@ test('opens an account in the panel without moving its row, and closing it by it
   await row.click();
   await expect(panel).toBeVisible();
   await accounts.balanceRange(panel).getByRole('tab', {name: '1 year'}).click();
+  await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height - 1);
+  const leftAt = await scroller.evaluate((element) => element.scrollTop);
   await page.goBack();
   await expect(panel).toBeHidden();
   await expect(page).toHaveURL(/\/accounts\?range=3m$/);
   await expect(row).toBeFocused();
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(leftAt);
   await page.goBack();
   await expect(page).toHaveURL('/');
 });

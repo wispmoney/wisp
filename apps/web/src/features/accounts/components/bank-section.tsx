@@ -4,6 +4,7 @@ import {type MouseEvent, type ReactNode, useId} from 'react';
 
 import {Button} from '@/components/core/button';
 import {GroupHeading} from '@/components/core/group-heading';
+import {MarkColumn} from '@/components/core/mark';
 import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import type {BankArtworkLookup} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
@@ -49,7 +50,7 @@ export function BankHeading({
     <GroupHeading
       title={
         <span className='flex items-center gap-row-gap py-1.5'>
-          <span className='-mt-display-top grid w-mark shrink-0 place-items-center'>{mark}</span>
+          <MarkColumn className='-mt-display-top'>{mark}</MarkColumn>
           <span className='min-w-0'>
             <span id={nameId} className='block'>
               {name}

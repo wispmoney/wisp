@@ -1,5 +1,5 @@
 import {Figure} from '@/components/core/figure';
-import {Mark} from '@/components/core/mark';
+import {Mark, MarkColumn} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {AccountTypeIcon} from '@/features/banking/components/account-tiles';
@@ -38,9 +38,9 @@ export function AccountRow({
         onClick={() => onOpen(account.id)}
         leading={
           bank ? (
-            <span className='grid w-mark shrink-0 place-items-center'>
+            <MarkColumn>
               <BankMark name={account.bankName} artwork={bank.artwork} />
-            </span>
+            </MarkColumn>
           ) : (
             <Mark icon={<AccountTypeIcon type={account.cashAccountType} />} />
           )

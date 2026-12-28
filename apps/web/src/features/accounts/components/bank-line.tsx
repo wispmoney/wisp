@@ -1,5 +1,7 @@
 import type {ReactNode} from 'react';
 
+import {MarkColumn} from '@/components/core/mark';
+
 export function BankLine({
   icon,
   children,
@@ -17,12 +19,9 @@ export function BankLine({
       data-testid={testId}
     >
       <span className='flex min-w-0 flex-[1_1_calc(var(--spacing-title-room)+var(--spacing-mark))] items-center gap-row-gap'>
-        <span
-          aria-hidden
-          className='grid w-mark shrink-0 place-items-center [&_svg]:size-4.5 [&_svg]:icon-stroke'
-        >
+        <MarkColumn aria-hidden className='[&_svg]:size-4.5 [&_svg]:icon-stroke'>
           {icon}
-        </span>
+        </MarkColumn>
         <span className='min-w-0 flex-1 text-balance wrap-anywhere'>{children}</span>
       </span>
       {action && <span className='ml-auto flex'>{action}</span>}

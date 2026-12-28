@@ -3,6 +3,7 @@ import {useCallback, useEffect, useRef} from 'react';
 
 import {useListedRow} from '@/hooks/use-listed-row';
 import {withoutOpener} from '@/hooks/use-shown-entry';
+import {useStepBack} from '@/hooks/use-step-back';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 declare module '@tanstack/react-router' {
@@ -18,10 +19,13 @@ const ROWS = 'main [data-testid^="account-row-"]';
 
 type View = {accountId?: string; range?: '3m' | 'all'; day?: string};
 
+const accountIn = (location: {search: View} | undefined) => location?.search.accountId;
+
 export function useOpenedAccount({accountId, range, day}: View) {
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
   const {remember, rowOrNearest, buttonOf} = useListedRow(ROWS, accountId && accountRow(accountId));
+  const {stepBackBefore} = useStepBack();
   const shown = useRef<View>({});
   const lastOpened = useRef<string>(undefined);
 
@@ -45,6 +49,17 @@ export function useOpenedAccount({accountId, range, day}: View) {
     });
   }, [accountId, range, day, navigate, returnFocus]);
 
+  useEffect(
+    () =>
+      router.subscribe('onBeforeLoad', ({fromLocation, toLocation, pathChanged}) => {
+        const closing = accountIn(fromLocation);
+        if (pathChanged || !closing || accountIn(toLocation)) return;
+        keepRowInView(ROWS, buttonOf(accountRow(closing)));
+        holdPageScroll();
+      }),
+    [router, buttonOf],
+  );
+
   const openAccount = (id: string) => {
     const row = accountRow(id);
     const button = buttonOf(row);
@@ -62,12 +77,8 @@ export function useOpenedAccount({accountId, range, day}: View) {
   const closeAccount = () => {
     const {location} = router.state;
     if (!accountId || location.search.accountId !== accountId) return;
-    keepRowInView(ROWS, buttonOf(accountRow(accountId)));
-    const {accountOpenedAt, __TSR_index: index} = location.state;
-    if (accountOpenedAt !== undefined) {
-      holdPageScroll();
-      return router.history.go(accountOpenedAt - 1 - index);
-    }
+    const {accountOpenedAt} = location.state;
+    if (accountOpenedAt !== undefined) return stepBackBefore(accountOpenedAt);
     void navigate({
       search: (prev) => ({...prev, accountId: undefined}),
       state: withoutOpener,

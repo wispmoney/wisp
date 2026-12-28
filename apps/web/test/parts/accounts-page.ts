@@ -24,6 +24,7 @@ export function accountsPage(page: Page) {
     accounts: main.getByRole('region').getByRole('listitem').getByRole('button'),
     attention: page.getByRole('button', {name: /^\d+ banks? needs? attention$/}),
     hiddenAccounts: main.getByRole('button', {name: /^Hidden accounts · \d+$/}),
+    hiddenList: main.getByRole('list', {name: 'Hidden accounts'}),
     total,
     totalFigure: total.getByRole('paragraph').filter({hasText: MONEY_ALONE}),
     readLabel: (scope: Locator) => scope.getByText(/^(Total balance|Balance)( on \d.*)?$/),

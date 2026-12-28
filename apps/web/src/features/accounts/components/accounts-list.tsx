@@ -8,8 +8,8 @@ import {LineBone, WordBone} from '@/components/core/line-bone';
 import {OpenMessage} from '@/components/core/open-message';
 import {RowBones} from '@/components/core/row-bones';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
-import {connectionProblem} from '@/features/banking/utils/account-freshness';
-import {groupAccounts} from '@/features/banking/utils/account-groups';
+import {accountFreshness, connectionProblem} from '@/features/banking/utils/account-freshness';
+import {type AccountEntry, groupAccounts} from '@/features/banking/utils/account-groups';
 import {
   isConnectedBank,
   isFileConnection,
@@ -49,8 +49,7 @@ export function AccountsList({
   line: LineOfTotal;
   totalRef?: Ref<HTMLDivElement>;
 }) {
-  const {bankSync, now, openId, onOpen} = list;
-  const [showsHidden, setShowsHidden] = useState(false);
+  const {bankSync, now} = list;
   const artwork = useBankArtwork(
     connections.flatMap((connection) =>
       isFileConnection(connection)
@@ -130,34 +129,64 @@ export function AccountsList({
             )}
           />
         ))}
-        {hidden.length > 0 && (
-          <div>
-            <Fold
-              title={
-                <span className='flex items-center gap-2 [&_svg]:size-4.25 [&_svg]:icon-stroke'>
-                  <EyeOff aria-hidden />
-                  Hidden accounts · {hidden.length}
-                </span>
-              }
-              shown={showsHidden}
-              onShownChange={setShowsHidden}
-            >
-              <ul aria-label='Hidden accounts' className='[&_button]:scroll-below-group'>
-                {hidden.map((entry) => (
-                  <AccountRow
-                    key={entry.account.id}
-                    entry={entry}
-                    isOpen={openId === entry.account.id}
-                    onOpen={onOpen}
-                    bank={{artwork: artwork(entry.account.bankName, entry.connection)}}
-                  />
-                ))}
-              </ul>
-            </Fold>
-          </div>
-        )}
+        {hidden.length > 0 && <HiddenAccounts {...list} hidden={hidden} artwork={artwork} />}
       </FigureRoom>
     </AccountsFrame>
+  );
+}
+
+function HiddenAccounts({
+  hidden,
+  artwork,
+  openId,
+  onOpen,
+  coveredThrough,
+  bankSync,
+  now,
+}: ListProps & {hidden: AccountEntry[]}) {
+  const [isShown, setShown] = useState(false);
+  const [openHere, setOpenHere] = useState<string>();
+  const openNow = hidden.find(({account}) => account.id === openId)?.account.id;
+  if (openNow !== openHere) {
+    setOpenHere(openNow);
+    if (openNow) setShown(true);
+  }
+  const freshness = ({account, connection}: AccountEntry) =>
+    isFileConnection(connection)
+      ? accountFreshness({
+          connection,
+          coveredThrough: coveredThrough(account.id),
+          now,
+          bankSync,
+          besideSync: true,
+        })
+      : null;
+  return (
+    <div>
+      <Fold
+        title={
+          <span className='flex items-center gap-2 [&_svg]:size-4.25 [&_svg]:icon-stroke'>
+            <EyeOff aria-hidden />
+            Hidden accounts · {hidden.length}
+          </span>
+        }
+        shown={isShown}
+        onShownChange={setShown}
+      >
+        <ul aria-label='Hidden accounts' className='[&_button]:scroll-below-group'>
+          {hidden.map((entry) => (
+            <AccountRow
+              key={entry.account.id}
+              entry={entry}
+              freshness={freshness(entry)}
+              isOpen={openId === entry.account.id}
+              onOpen={onOpen}
+              bank={{artwork: artwork(entry.account.bankName, entry.connection)}}
+            />
+          ))}
+        </ul>
+      </Fold>
+    </div>
   );
 }
 

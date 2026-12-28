@@ -139,6 +139,7 @@ test('the details of a hidden account show the days missing between two statemen
   await animationsSettled(chart);
   await expect(chart).toHaveAccessibleName('Balance at the end of each month');
   await expect(chart.locator('[data-chart-missing]')).toHaveCount(1);
+  await expect(parts.hiddenList.getByText(/Imported · up to \d/)).toBeVisible();
   await parts.balanceRange(panel).getByRole('tab', {name: '3 months'}).click();
   await expect(chart).toHaveAccessibleName('Balance at the end of each day');
   await expect(chart.locator('[data-chart-missing]')).toHaveCount(1);
@@ -150,7 +151,7 @@ test('the details of a hidden account show the days missing between two statemen
 });
 
 for (const width of [390, 1440])
-  test(`at ${width}px, Back from the transactions of a read day returns to their link in the account's details`, async ({
+  test(`at ${width}px, Back from Transactions returns to the link that was followed in the account's details: of a read day, of one transaction or of all`, async ({
     page,
     bankData,
   }) => {
@@ -182,4 +183,55 @@ for (const width of [390, 1440])
     await page.goBack();
     await expect(accounts.readLabel(panel)).toHaveText(`Balance on ${label(daysAgo(40))}`);
     await expect(transactions).toBeFocused();
+    const recent = panel.getByRole('region', {name: 'Transactions'});
+    for (const link of [
+      recent.getByRole('listitem').getByRole('link'),
+      recent.getByRole('link', {name: 'All'}),
+    ]) {
+      await link.click();
+      await expect(page).toHaveURL(/\/transactions\?/);
+      await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
+      await page.goBack();
+      await expect(panel).toBeVisible();
+      await expect(link).toBeFocused();
+    }
+  });
+
+for (const {width, opened} of [
+  {width: 390, opened: ['Example Checking']},
+  {width: 1100, opened: ['Example Checking', 'Example Savings']},
+])
+  test(`at ${width}px, Back closes the open account and focuses its row after opening ${opened.join(' and then ')}, and Close pressed twice stays on Accounts`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await bankData({
+      bankName: 'Example Bank',
+      accounts: [{name: 'Example Checking'}, {name: 'Example Savings'}],
+    });
+    await page.goto('/');
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    const {panel} = accounts;
+    const last = opened[opened.length - 1];
+    for (const name of opened) {
+      await accounts.account(name).click();
+      await expect(panel.getByRole('heading', {name})).toBeVisible();
+    }
+    await page.goBack();
+    await expect(panel).toBeHidden();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(accounts.account(last)).toBeFocused();
+
+    await accounts.account(last).click();
+    await expect(panel).toBeVisible();
+    await accounts.closePanel.evaluate((button: HTMLElement) => {
+      button.click();
+      button.click();
+    });
+    await expect(panel).toBeHidden();
+    await expect(accounts.account(last)).toBeFocused();
+    await page.goForward();
+    await expect(panel.getByRole('heading', {name: last})).toBeVisible();
   });

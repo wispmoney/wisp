@@ -57,6 +57,10 @@ export function Mark({
   );
 }
 
+export function MarkColumn({className, ...props}: ComponentProps<'span'>) {
+  return <span className={cn('grid w-mark shrink-0 place-items-center', className)} {...props} />;
+}
+
 export function MarkBone({size}: {size: MarkSize}) {
   return (
     <span
