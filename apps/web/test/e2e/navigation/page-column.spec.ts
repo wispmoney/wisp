@@ -216,7 +216,7 @@ test('going offline on a 320px phone keeps the height of the bar over a category
 });
 
 for (const width of [390, 720, 999])
-  test(`at ${width}px, the offline line starts where the page's title starts`, async ({
+  test(`at ${width}px, the offline line starts where the page's title row starts`, async ({
     page,
     bankData,
   }) => {
@@ -224,15 +224,22 @@ for (const width of [390, 720, 999])
     await page.setViewportSize({width, height: 844});
     await addHistory(page, bankData);
     const starts: Record<string, number> = {};
-    for (const path of ['/transactions', '/trends', '/upcoming', '/accounts', '/help']) {
+    const title = page.getByRole('heading', {level: 1}).filter({visible: true});
+    const back = page.getByRole('link', {name: 'Back to Home'});
+    for (const [path, first] of [
+      ['/transactions', title],
+      ['/trends', title],
+      ['/upcoming', title],
+      ['/accounts', back],
+      ['/help', title],
+    ] as const) {
       await page.goto(path);
-      const title = page.getByRole('heading', {level: 1}).filter({visible: true});
       await expect(title).toBeVisible();
       await expectLoaded(page);
       await page.context().setOffline(true);
       const icon = page.locator('main [data-state-line] svg').filter({visible: true});
       await expect(icon).toBeVisible();
-      starts[path] = Math.round((await boxOf(icon)).x - (await boxOf(title)).x);
+      starts[path] = Math.round((await boxOf(icon)).x - (await boxOf(first)).x);
       await page.context().setOffline(false);
     }
     expect(
