@@ -57,51 +57,57 @@ for (const {what, transaction, value, reason} of [
     what: 'suggested by AI',
     transaction: {category: 'GROCERIES', categorySource: 'AI'},
     value: 'Groceries',
-    reason: 'Suggested by AI',
+    reason: ['Suggested by AI'],
   },
   {
     what: 'taken from earlier choices',
     transaction: {category: 'GROCERIES', categorySource: 'HISTORY'},
     value: 'Groceries',
-    reason: 'From your history',
+    reason: ['From your history'],
   },
   {
     what: 'whose latest check failed',
     transaction: {category: 'GROCERIES', categoryStatus: 'FAILED', categorySource: 'AI'},
     value: 'Groceries',
-    reason: 'Categorization failed. Choose a category.',
+    reason: ['Categorization failed. Choose a category.'],
+  },
+  {
+    what: 'missing because categorizing failed',
+    transaction: {category: null, categoryStatus: 'FAILED'},
+    value: 'Choose a category',
+    reason: ['Categorization failed. Choose a category.'],
   },
   {
     what: 'waiting for the AI allowance',
     transaction: {category: null, categoryStatus: 'PENDING', categoryWaitingUntil: '2026-12-03'},
-    value: 'Choose category',
-    reason: 'Waiting until 3 Dec',
+    value: 'Waiting until 3 Dec',
+    reason: ['1 transaction is over the AI limit and will be categorized from 3 Dec.'],
   },
   {
     what: 'kept while AI categorization is off',
     transaction: {category: 'GROCERIES', categoryStatus: 'SKIPPED', categorySource: 'AI'},
     value: 'Groceries',
-    reason: 'Suggested by AI',
+    reason: ['Suggested by AI'],
   },
   {
     what: 'missing because AI categorization is off',
     transaction: {category: null, categoryStatus: 'SKIPPED'},
-    value: 'Choose category',
-    reason: '',
+    value: 'Choose a category',
+    reason: [],
   },
   {
     what: 'chosen by hand',
     transaction: {category: 'GROCERIES', categorySource: 'MANUAL'},
     value: 'Groceries',
-    reason: '',
+    reason: [],
   },
 ] satisfies {
   what: string;
   transaction: Partial<TestBankTransactionInput>;
   value: string;
-  reason: string;
+  reason: string[];
 }[])
-  test(`a category ${what} shows as "${value}" with ${reason ? `"${reason}"` : 'nothing'} under it`, async ({
+  test(`a category ${what} shows as "${value}" in the details, and the page behind it says ${reason.join() || 'nothing more'}`, async ({
     page,
     bankData,
   }) => {
@@ -121,7 +127,12 @@ for (const {what, transaction, value, reason} of [
       ],
     });
     await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
-    await expect(transactionDetails(page).category).toHaveText(`Category${value}${reason}`);
+    const details = transactionDetails(page);
+    await expect(details.category).toHaveText(`Category${value}`);
+    await details.category.click();
+    await expect(details.findCategory).toBeVisible();
+    await expect(details.categoryReason).toHaveText(reason);
+    await expect(details.findCategory).toHaveAccessibleDescription(reason.join());
   });
 
 for (const viewport of [

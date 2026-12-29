@@ -12,7 +12,7 @@ test('the catalogue shows only the sections its address asks for', async ({page}
 test('the list of sections the tests go through names every section the catalogue shows', async ({
   page,
 }) => {
-  await openCatalogue(page);
+  await openCatalogue(page, {onlyHeadings: true});
   const shown = await page.locator(`${headings}[id]`).evaluateAll((all) => all.map(({id}) => id));
   expect([...CATALOGUE_SECTIONS].sort()).toEqual(shown.sort());
 });

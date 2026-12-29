@@ -13,6 +13,7 @@ import {
   mixOklab,
   mixed,
   paint,
+  resolve,
   translucent,
   utility,
   utilityRule,
@@ -431,6 +432,17 @@ for (const context of CONTEXTS) {
         },
       ),
     );
+    expect(failures).toEqual([]);
+  });
+
+  test(`every tag's colour stands out in a tooltip, whose ground is the text colour: ${contextName(context)}`, () => {
+    const inTooltip = utilityRule('on-ink');
+    const failures = TAGS.flatMap((tag) => {
+      const colour = inTooltip.get(`--color-tag-${tag}`)?.match(/^var\((--[\w-]+)\)$/)?.[1];
+      if (!colour) return [`${tag} has no colour of its own on ink`];
+      const ratio = contrast(resolve(colour, context.theme), designColour('ink', context));
+      return ratio < GRAPHIC ? [`${tag}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
+    });
     expect(failures).toEqual([]);
   });
 
