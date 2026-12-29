@@ -1,11 +1,5 @@
 import type {ScopedPeriodSpending} from '@wisp/contracts';
-import {
-  type ReactNode,
-  type SyntheticEvent,
-  useEffectEvent,
-  useLayoutEffect,
-  useState,
-} from 'react';
+import {type ReactNode, type SyntheticEvent, useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
@@ -17,7 +11,7 @@ import {useReportingCurrency} from '@/features/reporting-currency/api/use-report
 import {ROWS_AT_ONCE, useGrownList} from '@/hooks/use-grown-list';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useHeldSwap} from '@/hooks/use-held-swap';
-import type {KeptRoom} from '@/hooks/use-kept-room';
+import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
 
 import {useMerchants, useTagTotals} from '../api/report-reads';
 import {usePrefetchReport} from '../api/use-prefetch-report';
@@ -64,11 +58,11 @@ export function SpendingBreakdown({
   const {data: merchants, read: merchantsRead} = useMerchants(today, choice, by === 'merchant');
   const {data: tags, read: tagsRead} = useTagTotals(today, choice, by === 'tag');
   const merchantsFailure = useHeldFailure(merchantsRead, {
-    scope: round,
+    scope: `${round} ${by}`,
     section: {missing: !merchants, reads: [reporting]},
   });
   const tagsFailure = useHeldFailure(tagsRead, {
-    scope: round,
+    scope: `${round} ${by}`,
     section: {missing: !tags, reads: [reporting]},
   });
   const hasSettled = (answer: unknown, failed: unknown) => Boolean(answer ?? failed);
@@ -83,10 +77,12 @@ export function SpendingBreakdown({
   const failures = {category: categoriesFailure, merchant: merchantsFailure, tag: tagsFailure};
   const failure = failures[shownBy];
   const isShown = isGroupedReady || isHeld;
-  const keepPlace = useEffectEvent(() => room.keepPlace(columns));
-  useLayoutEffect(() => {
-    if (isGroupedReady) keepPlace();
-  }, [by, isGroupedReady]);
+  const tabsPlace = useRef<HTMLDivElement>(null);
+  useSettledRoom(room, columns, {
+    isSettled: isGroupedReady && !isTogether,
+    answer: `${round} ${by}`,
+    start: tabsPlace,
+  });
   const grown = useGrownList('report', `${shownBy} ${round}`);
   const wide = useWide();
   const prefetch = usePrefetchReport(today);
@@ -136,13 +132,18 @@ export function SpendingBreakdown({
     ? ['category', 'merchant', 'tag']
     : ['category', 'merchant'];
   const tabs = (
-    <div className='pb-1.5' onPointerOver={readAhead} onFocus={readAhead}>
+    <div
+      ref={tabsPlace}
+      className='scroll-mt-(--group-top) pb-1.5'
+      onPointerOver={readAhead}
+      onFocus={readAhead}
+    >
       {isKnown ? (
         <Tabs
           label='Group by'
           value={by}
           onValueChange={(next) => {
-            room.keepWhole(columns);
+            room.keepPlace(columns);
             onGroup(next === 'category' ? undefined : (next as 'merchant' | 'tag'));
           }}
           items={offered.map((value) => ({value, label: LABELS[value], 'data-grouping': value}))}

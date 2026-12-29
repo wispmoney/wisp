@@ -348,6 +348,20 @@ const accounts: OpeningPage = {
             <BankBones />
           </>
         }
+        side={
+          <div data-mix>
+            <SectionHeading title={<WordBone words='Where your money is' />} />
+            <div data-share-bar className='pt-1 pb-2'>
+              <LineBone className='h-share-bar' />
+            </div>
+            <RowBones
+              count={2}
+              look='wrapped'
+              dotted
+              rows={[{title: 'Example account', value: '50.0%'}]}
+            />
+          </div>
+        }
       />
     </PageFrame>
   ),
@@ -513,7 +527,7 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   signup: accessPage('Create your account'),
   reset: stepPage({top: accessTop, title: 'Reset your password'}),
   link: stepPage({top: accessTop, title: 'Check your email'}),
-  addData: stepPage({top: <WordBone words='Home' />, title: 'Add data', ribbon: 'weave'}),
+  addData: stepPage({top: <WordBone words='Home' />, title: 'Add data', ribbon: 'sweep'}),
   setup: stepPage({
     top: (
       <>
@@ -522,7 +536,7 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
       </>
     ),
     title: SETUP_TITLE,
-    ribbon: 'weave',
+    ribbon: 'sweep',
     isRibbonTall: true,
   }),
   step: stepPage({top: <WordBone words='Accounts' />, title: 'Add your data'}),

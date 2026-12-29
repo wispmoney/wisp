@@ -3,7 +3,7 @@ const widthOf = (element: Element) => element.getBoundingClientRect().width;
 export const WIDEST_STAND_IN = 1.1;
 
 export function lineFit(line: Element, tooWideBy = 1) {
-  const room = widthOf(line) / widthOf(line.children[0]);
+  const room = widthOf(line) / widthOf(line.firstElementChild!);
   const least =
     parseFloat(getComputedStyle(line).getPropertyValue('--title-least-scale')) / tooWideBy;
   return {

@@ -24,8 +24,11 @@ export function calendarWeeks({
   const lateWeeks = rows.late.map(mondayOf).filter((monday) => monday < thisWeek);
   const earlier = isWide ? [...new Set(lateWeeks)].sort() : [];
   const weeks = [...earlier, ...mondays].map(weekFrom);
-  const lowWeeks = [weeks[0], weeks[weeks.length - 1]].filter(
-    (week) => rows.high && !week.some((day) => rows.high!.includes(day)),
+  const lowWeeks = weeks.filter(
+    (week, index) =>
+      (index === 0 || index === weeks.length - 1) &&
+      rows.high &&
+      !week.some((day) => rows.high!.includes(day)),
   );
   return {weeks, lowWeeks};
 }

@@ -5,9 +5,15 @@ import {
 	UploadWaitEnded,
 } from './bank-import-upload-queue';
 
-function track(queue: BankImportUploadQueue, signal = new AbortController().signal) {
+let accounts = 0;
+const anotherAccount = () => `account-${++accounts}`;
+
+function track(
+	queue: BankImportUploadQueue,
+	{signal = new AbortController().signal, accountId = anotherAccount()} = {},
+) {
 	const state: {settled: boolean; error?: unknown; release?: () => void} = {settled: false};
-	const promise = queue.acquire(signal).then(
+	const promise = queue.acquire(accountId, signal).then(
 		(release) => Object.assign(state, {settled: true, release}),
 		(error: unknown) => Object.assign(state, {settled: true, error}),
 	);
@@ -53,11 +59,33 @@ describe('BankImportUploadQueue', () => {
 		expect(again[2].settled).toBe(true);
 	});
 
+	it('holds one upload of an account at once, passing its next one over for another account', async () => {
+		const queue = new BankImportUploadQueue();
+		const [mine, other] = [anotherAccount(), anotherAccount()];
+		const first = track(queue, {accountId: mine});
+		const second = track(queue, {accountId: mine});
+		await flush();
+		expect([first.settled, second.settled, queue.uploads]).toEqual([true, false, {reading: 1, waiting: 1}]);
+
+		const neighbour = track(queue, {accountId: other});
+		await flush();
+		expect([second.settled, neighbour.settled]).toEqual([false, true]);
+		neighbour.release!();
+		await flush();
+		expect(second.settled).toBe(false);
+
+		first.release!();
+		await flush();
+		expect(second.settled).toBe(true);
+		second.release!();
+		expect(queue.uploads).toEqual({reading: 0, waiting: 0});
+	});
+
 	it('lets a waiter whose client leaves go without taking or freeing a slot', async () => {
 		const queue = new BankImportUploadQueue();
 		const holders = [track(queue), track(queue)];
 		const leaving = new AbortController();
-		const gone = track(queue, leaving.signal);
+		const gone = track(queue, {signal: leaving.signal});
 		const next = track(queue);
 		await flush();
 
@@ -71,7 +99,7 @@ describe('BankImportUploadQueue', () => {
 		expect(next.release).toBeDefined();
 		const late = new AbortController();
 		holders[1].release!();
-		const after = track(queue, late.signal);
+		const after = track(queue, {signal: late.signal});
 		await flush();
 		late.abort();
 		expect(after.release).toBeDefined();
@@ -101,7 +129,7 @@ describe('BankImportUploadQueue', () => {
 		const queue = new BankImportUploadQueue();
 		const left = new AbortController();
 		left.abort();
-		await expect(queue.acquire(left.signal)).rejects.toEqual(new UploadWaitEnded('aborted'));
+		await expect(queue.acquire(anotherAccount(), left.signal)).rejects.toEqual(new UploadWaitEnded('aborted'));
 		const both = [track(queue), track(queue)];
 		await flush();
 		expect(both.every(({release}) => release)).toBe(true);

@@ -22,7 +22,7 @@ import {datedRangeLabel} from '@/utils/day-labels';
 import {type BalanceRange, RANGE_TABS, trendWindow} from '../utils/balance-range';
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
 import {BalanceChange, BalanceChangeRoom} from './balance-change';
-import {HeldBackLine} from './held-back-line';
+import {TotalNotes} from './total-notes';
 
 const FAILED = "Couldn't load your earlier balances";
 
@@ -166,7 +166,7 @@ export function useBalanceOverTime({
             items={RANGE_TABS}
           />
         </div>
-        {!onlyAccount && <HeldBackLine scope={isKnownAtAll ? trend?.scope : undefined} />}
+        {!onlyAccount && <TotalNotes scope={trend?.scope} />}
       </>
     ),
   };

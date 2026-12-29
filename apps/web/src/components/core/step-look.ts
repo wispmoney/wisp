@@ -1,6 +1,6 @@
 import {cn} from '@/utils/cn';
 
-export type StepRibbon = 'weave' | 'edge' | 'room';
+export type StepRibbon = 'sweep' | 'edge' | 'room';
 
 export const stepColumns = (ribbon: StepRibbon | undefined) =>
-  cn('step-columns', ribbon && ribbon !== 'weave' && 'step-ends');
+  cn('step-columns', ribbon && ribbon !== 'sweep' && 'step-ends');

@@ -42,6 +42,7 @@ export function useAmountLength(
     JSON.stringify([look, ruler]),
     (element) => [...element.querySelectorAll('[data-day-room], [data-length]')],
     (_, [day, ...measured]) => {
+      if (!day) return;
       const width = widthOf(day);
       const at = measured.findIndex((texts) => widthOf(texts) <= width - SIDE_ROOM[look]);
       const hasRoom = amountsHaveRoom(width, look === 'wide');

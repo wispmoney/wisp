@@ -80,6 +80,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const actions = useMemo(
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
+      openHistory: (event?: Opener) => ask({kind: 'history'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
       openBankFile: (bankId: string, event?: Opener) => ask({kind: 'import', bankId}, event),
       openConnect: (event?: Opener) => ask({kind: 'connect'}, event),

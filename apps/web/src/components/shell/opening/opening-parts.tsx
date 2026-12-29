@@ -123,6 +123,7 @@ export const SpendingDeltaRoom = () => (
     today={today}
     room={[]}
     startedAccounts={[]}
+    missingRooms={[]}
     currency='EUR'
     names={String}
     against={againstOf(month, comparisonOf(undefined, month), CALENDAR)}
@@ -143,6 +144,7 @@ const REPORT = {
     room: [],
     unscoped: undefined,
     startedAccounts: [],
+    missingRooms: [],
   },
   fallbackCurrency: 'EUR',
   currencies: new Map(),

@@ -56,19 +56,20 @@ function markCurrent(frame: HTMLElement, kind: OpeningKind) {
   tab.prepend(fill);
 }
 
-function keepNeeds(frame: HTMLElement, count: number, isRoomKnown: boolean) {
-  const needs = frame.querySelector('[data-needs]');
-  if (count === 0) needs?.remove();
-  if (isRoomKnown) return;
-  const row = needs?.querySelector('[data-bone-row]');
-  for (let more = 1; more < count; more++) row?.after(row.cloneNode(true));
+function keepRows(section: Element | null, count: number | undefined) {
+  if (count === 0) section?.remove();
+  const rows = section?.querySelectorAll('[data-bone-row]') ?? [];
+  for (let at = rows.length; at < (count ?? 0); at++) rows[0]?.after(rows[0].cloneNode(true));
+  for (let at = count ?? rows.length; at < rows.length; at++) rows[at].remove();
 }
 
 function keepRooms(frame: HTMLElement) {
   const sizes = readKnownSizes();
   const hasSameLayout =
     sizes['home.windowWidth'] === innerWidth && sizes['home.textSize'] === textSizeNow();
-  keepNeeds(frame, sizes['home.needs'] ?? 1, hasSameLayout && sizes['home.needsRoom'] > 0);
+  keepRows(frame.querySelector('[data-needs]'), sizes['home.needs']);
+  keepRows(frame.querySelector('[data-mix]'), sizes.accountMix);
+  if (sizes.accountShares === 0) frame.querySelector('[data-share-bar]')?.remove();
   if (!hasSameLayout) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
     const height = sizes[`home.${room.dataset.room}`];

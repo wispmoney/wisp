@@ -52,6 +52,7 @@ const PAGES: {
   loaded: (page: Page) => Locator;
   controls: (page: Page) => Parts;
   figures: (page: Page) => Parts;
+  side?: (page: Page) => Parts;
 }[] = [
   {
     name: 'Home',
@@ -134,6 +135,7 @@ const PAGES: {
       'group-heading': groupHeading(page),
       'bone-row': page.getByRole('main').getByRole('listitem').first(),
     }),
+    side: (page) => ({mix: page.getByRole('region', {name: 'Where your money is'})}),
   },
   {
     name: 'Transactions with a search',
@@ -165,6 +167,9 @@ const PAGES: {
 
 const markedTabs = ({tab, phoneTab = tab}: (typeof PAGES)[number], width: number) =>
   [width >= 1000 ? tab : phoneTab].flatMap((name) => (name ? [new RegExp(name)] : []));
+
+const sideOf = ({side}: (typeof PAGES)[number], width: number, page: Page) =>
+  width >= 1000 ? side?.(page) : {};
 
 const SIZES = [
   {name: 'a small phone', width: 320, height: 640},
@@ -224,7 +229,11 @@ test.describe('before the app code runs', () => {
             expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 
             const {frame, part} = openingFrame(page);
-            const real = {...controls(page), ...figures(page)};
+            const real = {
+              ...controls(page),
+              ...figures(page),
+              ...sideOf(opened, viewport.width, page),
+            };
             const drawn = Object.fromEntries(Object.keys(real).map((one) => [one, part(one)]));
             const expectSamePlaces = await takesPlaceOf(drawn, real);
             const marked = markedTabs(opened, viewport.width);
@@ -405,6 +414,10 @@ test.describe('before the app code runs', () => {
       try {
         await page.goto(path, {waitUntil: 'commit'});
         await expect(part).toBeVisible();
+        await expect
+          .poll(() => page.evaluate(() => document.fonts.check('1em "Geist Variable"')))
+          .toBe(true);
+        await nextFrames(page);
         const tops = await recordTops(part);
         await expect.poll(() => font.held.length).toBeGreaterThan(0);
         font();

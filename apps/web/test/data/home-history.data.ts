@@ -753,6 +753,7 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
   waiting: 0,
   waitingUntil: null,
   waitingLast: null,
+  uncategorizedNewestAt: null,
 };
 
 const NOVEMBER = {

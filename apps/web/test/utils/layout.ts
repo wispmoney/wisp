@@ -535,6 +535,41 @@ export const stateLines = (stateLine: Locator) =>
     return [...lines.values()];
   });
 
+export const unevenWords = (line: Locator) =>
+  line.evaluate((sentence) => {
+    const texts = document.createTreeWalker(sentence, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (texts.nextNode())
+      if (texts.currentNode.textContent?.trim()) nodes.push(texts.currentNode as Text);
+    const range = document.createRange();
+    const pieces = nodes.map((node) => {
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()];
+      const [first, last] = [rects[0], rects[rects.length - 1]];
+      const mark = document.createElement('i');
+      mark.style.cssText = 'display:inline-block;width:0;height:0';
+      node.before(mark);
+      const baseline = mark.getBoundingClientRect().bottom;
+      mark.remove();
+      return {
+        words: node.data.trim(),
+        size: parseFloat(getComputedStyle(node.parentElement!).fontSize),
+        left: first.left,
+        right: last.right,
+        baseline,
+        lastBaseline: baseline + last.bottom - first.bottom,
+      };
+    });
+    return pieces
+      .filter(({size, left, baseline}, at) => {
+        const before = pieces[Math.max(0, at - 1)];
+        const startsLine = at === 0 || left < before.right - 1;
+        const isOff = !startsLine && Math.abs(baseline - before.lastBaseline) > 0.6;
+        return isOff || Math.abs(size - pieces[0].size) > 0.6;
+      })
+      .map(({words, size, baseline}) => `${words}: ${size}px at ${Math.round(baseline * 10) / 10}`);
+  });
+
 export const lineCount = (text: Locator) =>
   text.evaluate((element) => {
     const range = document.createRange();
@@ -841,6 +876,31 @@ export async function expectPressableAcross44px(scope: Locator) {
   );
   expect(missed, 'controls that miss a press within 44 px').toEqual([]);
 }
+
+export const pressableHeight = (control: Locator) =>
+  control.evaluate((element) => {
+    element.scrollIntoView({block: 'center', behavior: 'instant'});
+    const {left, right, top, bottom} = element.getBoundingClientRect();
+    const [x, middle] = [(left + right) / 2, (top + bottom) / 2];
+    const takes = (y: number) => element.contains(document.elementFromPoint(x, y));
+    let height = 0;
+    for (let y = middle; takes(y); y--) height++;
+    for (let y = middle + 1; takes(y); y++) height++;
+    return height;
+  });
+
+export const firstWordTop = (part: Locator) =>
+  part.evaluate((element) => {
+    const words = document.createRange();
+    words.selectNodeContents(
+      document
+        .createTreeWalker(element, NodeFilter.SHOW_TEXT, (text) =>
+          text.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+        )
+        .nextNode()!,
+    );
+    return words.getBoundingClientRect().top;
+  });
 
 export const setTextSize = (page: Page, text: string) =>
   page.addInitScript((size) => {

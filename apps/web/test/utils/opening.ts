@@ -33,7 +33,7 @@ export async function openBeforeCode(page: Page, address: string) {
 }
 
 const MOST_MOVED = 1;
-const AS_HIGH_AS_THEIR_WORDS = ['bone-row', 'group-heading', 'section', 'first-row'];
+const AS_HIGH_AS_THEIR_WORDS = ['bone-row', 'group-heading', 'section', 'first-row', 'mix'];
 const AS_WIDE = ['tab-pill'];
 
 const lookOf = async (part: Locator, name: string) => {

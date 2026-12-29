@@ -204,7 +204,7 @@ export function RibbonPlace({
       className={cn(
         'step-ribbon',
         isTall && 'step-ribbon-tall',
-        ribbon !== 'weave' && 'step-ribbon-gives-way',
+        ribbon !== 'sweep' && 'step-ribbon-gives-way',
       )}
       data-hidden={isHidden || undefined}
     >

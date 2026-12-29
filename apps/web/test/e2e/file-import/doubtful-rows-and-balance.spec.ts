@@ -162,7 +162,7 @@ test.describe('possible duplicates and balances', () => {
     await expect(review.inFile).toContainText('1 Oct');
     await expect(page.getByText(SYNCED_LINE)).toBeVisible();
     await expect(page.getByRole('radiogroup')).toHaveAccessibleName(
-      'Which payment is Example Grocer?',
+      'Which transaction is Example Grocer?',
     );
     await expect(review.matches).toHaveCount(2);
     for (const match of await review.matches.all()) await expect(match).not.toBeChecked();
