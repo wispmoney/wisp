@@ -513,6 +513,9 @@ test.describe('in a fixed time zone', () => {
       await balanceRange(part).getByRole('tab', {name: 'All time'}).click();
       await expect(line).toHaveAttribute('aria-valuemax', '20');
     }
+    await balanceRange(panel).getByRole('tab', {name: '3 months'}).click();
+    await expect(balanceLine(panel)).toHaveAccessibleName('Balance at the end of each day');
+    await expect(balanceLine(total)).toHaveAttribute('aria-valuemax', '20');
   });
 
   test("an account's panel draws and reads out its balance line in the account's own currency, over a range of its own and through its own last day", async ({
@@ -576,9 +579,6 @@ test.describe('in a fixed time zone', () => {
     const panelThreeMonths = accounts.balanceRange(panel).getByRole('tab', {name: '3 months'});
     await panelThreeMonths.click();
     await expect(panelThreeMonths).toHaveAttribute('aria-selected', 'true');
-    await expect(
-      accounts.balanceRange(accounts.total).getByRole('tab', {name: '1 year'}),
-    ).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${bankAccounts[0].id}$`));
     await expect(chart).toHaveAccessibleName('Balance at the end of each day');
     const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
