@@ -15,6 +15,7 @@ import {shortDate} from '@/features/banking/utils/account-freshness';
 import {ImportRow} from '@/features/file-import/components/imports-list';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {formatCount} from '@/utils/count';
 
 import {RECENT_TRANSACTIONS, type useAccountTransactions} from '../../api/use-account-transactions';
 
@@ -138,7 +139,7 @@ export function AccountImports({
       {list()}
       {more > 0 && (
         <Button variant='text' className='self-start' onClick={() => setIsWhole(true)}>
-          Show {more} more
+          Show {formatCount(more)} more
         </Button>
       )}
     </PropertyGroup>

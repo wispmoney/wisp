@@ -1,5 +1,4 @@
 import {type BankAccount, type BankConnection, type BankImportSummary} from '@wisp/contracts';
-import {format} from 'date-fns';
 import {type MouseEvent, useLayoutEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -8,7 +7,7 @@ import {FailingLine} from '@/components/core/gives-way';
 import {Identity} from '@/components/core/identity';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {Switch} from '@/components/core/switch';
-import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
+import {RECONNECT_START_FAILED, useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useUpdateBankAccount} from '@/features/banking/api/use-bank-account-settings';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
@@ -23,6 +22,7 @@ import type {AccountEntry} from '@/features/banking/utils/account-groups';
 import {ADD_BALANCE} from '@/features/banking/utils/balance-copy';
 import {formatAccountType} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
 import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
@@ -117,7 +117,7 @@ export function Overview({
             label='Access until'
             value={
               connection.consentValidUntil
-                ? format(new Date(connection.consentValidUntil), 'd MMM yyyy')
+                ? formatBankTransactionDate(connection.consentValidUntil)
                 : '—'
             }
           />
@@ -174,8 +174,6 @@ function Status({freshness: {tone, label, detail}}: {freshness: AccountFreshness
   );
 }
 
-const RECONNECT_FAILED = "Couldn't reconnect the bank. Try again in a moment.";
-
 function Reconnect({
   connection,
   freshness: {label, detail},
@@ -185,7 +183,7 @@ function Reconnect({
 }) {
   const {reconnect, isStarting} = useConnectBank();
   const online = useIsOnline();
-  const failure = useFailureInPlace(RECONNECT_FAILED);
+  const failure = useFailureInPlace(RECONNECT_START_FAILED);
   return (
     <div className='flex flex-col gap-1.5 pb-4'>
       <FailingLine failure={failure.inPlace}>

@@ -20,8 +20,8 @@ import {newestSyncedConnection} from '@/features/banking/utils/bank-sync-status'
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import type {ConnectingBank} from '@/utils/connecting-bank';
-import {formatCurrency} from '@/utils/format-currency';
 import {areAmountsHidden} from '@/utils/hidden-amounts';
+import {formatMoney} from '@/utils/money';
 import {doneWords} from '@/utils/place-name';
 
 import {CONNECTED_INTRO} from '../utils/returned-words';
@@ -258,6 +258,6 @@ function accountRows({bankAccounts}: BankConnection) {
     balance:
       account.currentBalanceAmount === null
         ? null
-        : formatCurrency(Number(account.currentBalanceAmount), account.currency),
+        : formatMoney(account.currentBalanceAmount, account.currency),
   }));
 }

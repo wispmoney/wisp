@@ -13,7 +13,6 @@ import {PropertyControl} from '@/components/core/property-row';
 import {Select, type ShortOption} from '@/components/core/select';
 import {StepAction} from '@/components/core/step-form';
 import {StepHint} from '@/components/core/step-page';
-import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {NetworkError} from '@/utils/api';
 
 import {
@@ -44,8 +43,8 @@ import {DateReadings} from './date-readings';
 import {FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
+import {useRereadFailure} from './use-reread-failure';
 
-const READ_FAILED = "Couldn't read your file again";
 const LOST = 'The connection was lost while reading your file. Try again.';
 const MINUS_MEANS = [
   {value: 'moneyOut', label: 'Money out'},
@@ -81,10 +80,7 @@ export function ChangeColumnsStep({
   const draft = step.draft ?? draftOf(proposal.mapping);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string>();
-  const {inPlace, giveWay, attempt} = useFailureInPlace(`${READ_FAILED}. Try again.`, {
-    toastId: 'bank-import-columns-failed',
-    toast: {title: READ_FAILED, description: 'Try again in a moment.'},
-  });
+  const {inPlace, giveWay, attempt} = useRereadFailure();
   const cell = dateCell(proposal, draft);
   const shape = cell ?? dateCell(proposal, draftOf(proposal.mapping));
   const reading = cell && readDate(cell, draft.dateFormat);

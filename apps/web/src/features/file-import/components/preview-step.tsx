@@ -40,9 +40,9 @@ import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
 import {LayoutBankField} from './layout-bank-field';
 import {PreviewList, PreviewTotals} from './preview-rows';
+import {useRereadFailure} from './use-reread-failure';
 
 const SAVE_FAILED = "Couldn't save these columns";
-const READ_FAILED = "Couldn't read your file again";
 
 type ColumnsStep = Extract<ImportStep, {kind: 'preview'}>;
 
@@ -76,10 +76,7 @@ export function PreviewStep({
     toast: {title: SAVE_FAILED, description: 'Try again in a moment.'},
   });
   const [isRereading, setIsRereading] = useState(false);
-  const reread = useFailureInPlace(`${READ_FAILED}. Try again.`, {
-    toastId: 'bank-import-columns-failed',
-    toast: {title: READ_FAILED, description: 'Try again in a moment.'},
-  });
+  const reread = useRereadFailure();
   const busy = isSaving || isReading || isRereading;
   const said = refusal ?? inPlace.text;
   const bankChoice = typed?.bank ?? guessedBankChoice(proposal.bankName, banks);
