@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {HOME_NOW, OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
@@ -66,7 +66,7 @@ for (const {width, text} of [
     {last: 'the dates of the data', order: [REST, TOTAL, DATES]},
     {last: 'the rest', order: [TOTAL, DATES, REST]},
   ])
-    test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends when ${last} comes last`, async ({
+    test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends, and the first row is as far under its heading as its grey one, when ${last} comes last`, async ({
       page,
       bankData,
     }) => {
@@ -91,7 +91,11 @@ for (const {width, text} of [
         address: '/trends/categories/GROCERIES',
         shown: categorySpent(page).amount,
       };
-      for (const {address, shown} of [...reports, category]) {
+      const main = page.getByRole('main');
+      const answered = async (
+        {address, shown}: typeof category,
+        whileWaiting?: () => Promise<unknown>,
+      ) => {
         const answers = await Promise.all(
           order.map(async (url) => ({url, release: await holdRequests(page, url)})),
         );
@@ -99,14 +103,27 @@ for (const {width, text} of [
           await page.goto(address);
           await expect.poll(() => answers.every(({release}) => release.held.length > 0)).toBe(true);
           await page.clock.runFor(2_500);
+          await whileWaiting?.();
           for (const {url, release} of answers) await arriveAfter(page, url, release);
         } finally {
           for (const {release} of answers) release();
         }
         await expect(shown).toBeVisible();
-        await expectLoaded(page.getByRole('main'));
+        await expectLoaded(main);
         expect.soft(await movedPlaces(page), address).toEqual([]);
+      };
+      const underHeading = async (row: Locator) =>
+        (await boxOf(row)).y - (await boxOf(main.locator('h2').last())).y;
+      const greyRow = main.locator('[data-bone-row]').first();
+      const firstRow = breakdown.locator('li, p').first();
+      for (const report of reports) {
+        const waiting = {room: 0};
+        await answered(report, async () => (waiting.room = await underHeading(greyRow)));
+        expect
+          .soft(await underHeading(firstRow), `${report.address}: first row`)
+          .toBeCloseTo(waiting.room, 0);
       }
+      await answered(category);
     });
 
 for (const {name, width, address, words} of [

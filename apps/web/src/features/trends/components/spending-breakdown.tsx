@@ -12,6 +12,7 @@ import {ROWS_AT_ONCE, useGrownList} from '@/hooks/use-grown-list';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useHeldSwap} from '@/hooks/use-held-swap';
 import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
+import {cn} from '@/utils/cn';
 
 import {useMerchants, useTagTotals} from '../api/report-reads';
 import {usePrefetchReport} from '../api/use-prefetch-report';
@@ -24,6 +25,7 @@ import {BreakdownText, PART} from './report-rows';
 import {CategoryRows, MerchantRows, TagRows} from './spending-rows';
 import {UncountedNote} from './uncounted-note';
 
+const UNDER_TABS = 'pb-1.5';
 const LABELS: Record<Grouping, string> = {category: 'Category', merchant: 'Merchant', tag: 'Tag'};
 const COUNTS = {category: 'categories', merchant: 'merchants', tag: 'tagRows'} as const;
 const THINGS = {category: 'categories', merchant: 'merchants', tag: 'tags'} as const;
@@ -134,7 +136,7 @@ export function SpendingBreakdown({
   const tabs = (
     <div
       ref={tabsPlace}
-      className='scroll-mt-(--group-top) pb-1.5'
+      className={cn('scroll-mt-(--group-top)', UNDER_TABS)}
       onPointerOver={readAhead}
       onFocus={readAhead}
     >
@@ -172,6 +174,11 @@ export function SpendingBreakdown({
       label={sectionName}
       isTogether={isTogether}
       count={remembered.categories}
+      tabs={
+        <div className={UNDER_TABS}>
+          <TabsBone />
+        </div>
+      }
     >
       {wide ? <SidePlace list={section} panel={merchantPanel} /> : section}
     </BreakdownPlace>
