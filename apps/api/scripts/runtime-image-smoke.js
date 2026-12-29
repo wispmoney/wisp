@@ -92,7 +92,7 @@ Object.assign(process.env, {
 	PASSWORD_RESET_EXPIRATION: '1d',
 	PASSWORD_RESET_REDIS_KEY: 'synthetic:reset',
 	THROTTLE_TTL: '60s',
-	THROTTLE_LIMIT: '100',
+	THROTTLE_LIMIT: '300',
 });
 
 for (const dependency of [
