@@ -1827,6 +1827,9 @@
       display: none;
     }
   }
+  &.also-wide:not(:has(.pinned-paper) ~ .also-wide) {
+    display: none;
+  }
   @media (forced-colors: active) or (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
     z-index: 32 !important;
     height: 0;
@@ -1887,6 +1890,9 @@
     --fade-to: to bottom;
     top: var(--under-lid);
     transform-origin: top;
+  }
+  :has(.pinned-paper) ~ &[data-edge-fade='top'] {
+    display: none;
   }
   &[data-edge-fade='bottom'] {
     --fade-to: to top;

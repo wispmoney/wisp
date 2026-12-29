@@ -1,8 +1,8 @@
 import {useEffect, useEffectEvent, useRef} from 'react';
 
-import {PINNED} from './page-marks';
 import {useWide} from './use-wide';
 
+const PINNED = 'pinned-paper';
 const PUT_AWAY = 'data-put-away';
 const TOUCHING = 2;
 const FOCUS_RING = 4;

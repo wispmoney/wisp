@@ -1,6 +1,5 @@
-import {type RefObject, useLayoutEffect, useRef, useState} from 'react';
+import {type RefObject, useLayoutEffect, useRef} from 'react';
 
-import {PINNED} from './page-marks';
 import {ScrollEdge} from './scroll-edge';
 
 const EDGES = ['top', 'bottom', 'left', 'right'] as const;
@@ -27,21 +26,7 @@ const beyond = ({
   right: scrollWidth - clientWidth - scrollLeft,
 });
 
-function useHasPinned(scroller: RefObject<HTMLElement | null>) {
-  const [hasPinned, setHasPinned] = useState(false);
-  useLayoutEffect(() => {
-    const view = scroller.current!;
-    const look = () => setHasPinned(view.querySelector(`.${PINNED}`) !== null);
-    look();
-    const parts = new MutationObserver(look);
-    parts.observe(view, {childList: true, subtree: true, attributeFilter: ['class']});
-    return () => parts.disconnect();
-  }, [scroller]);
-  return hasPinned;
-}
-
 export function EdgeFades({scroller}: {scroller: RefObject<HTMLElement | null>}) {
-  const hasPinned = useHasPinned(scroller);
   const strips = useRef<Partial<Record<Edge, HTMLSpanElement | null>>>({});
   useLayoutEffect(() => {
     const view = scroller.current!;
@@ -86,7 +71,7 @@ export function EdgeFades({scroller}: {scroller: RefObject<HTMLElement | null>})
       content.disconnect();
       view.removeEventListener('scroll', draw);
     };
-  }, [scroller, hasPinned]);
+  }, [scroller]);
   const strip = (edge: Edge) => (
     <span
       key={edge}
@@ -100,7 +85,8 @@ export function EdgeFades({scroller}: {scroller: RefObject<HTMLElement | null>})
   );
   return (
     <>
-      {hasPinned ? <ScrollEdge isAlsoWide scrollerOf={() => scroller.current} /> : strip('top')}
+      <ScrollEdge isAlsoWide scrollerOf={() => scroller.current} />
+      {strip('top')}
       {strip('bottom')}
       {strip('left')}
       {strip('right')}

@@ -2,8 +2,6 @@ import {useSyncExternalStore} from 'react';
 
 import {guardsOpened} from '@/utils/double-press';
 
-export const PINNED = 'pinned-paper';
-
 function holds(onChange: (isHeld: boolean) => void) {
   let holders = 0;
   const change = (by: 1 | -1) => {
