@@ -1,4 +1,4 @@
-import {type Page, expect, test} from '@playwright/test';
+import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {openCatalogue} from '../utils/catalogue';
 import {runClock} from '../utils/clock';
@@ -13,6 +13,8 @@ import {
 import {toasts} from '../utils/toasts';
 
 const FAILURE = "Couldn't delete your Wisp account. Try again.";
+const LONG_FAILURE =
+  "Can't reach Wisp, so the change may not be saved. Check it before you try again.";
 const MAIN_BUTTONS = ':is([data-variant="primary"], [data-variant="negative"], footer button)';
 
 const layer = (page: Page) => page.locator('[data-layer]');
@@ -332,6 +334,42 @@ for (const {over, sample, focus, height, inView, endsBy} of [
       await expect(toasts(page)).toBeHidden();
     });
   });
+
+test('a message over a sheet leaves the field being typed in free where it can, and shows over it where no other place is left', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await openCatalogue(page, {sections: ['layers']});
+  await press(page, 'filters-open');
+  await animationsSettled(layer(page));
+  const field = layer(page).getByLabel('Note contains');
+  await field.focus();
+  await openPhoneKeyboard(page, 480);
+  await raiseFailure(page, LONG_FAILURE);
+  await animationsSettled(toasts(page));
+  const spaceTo = async (part: Locator) => {
+    const notice = await boxOf(toasts(page));
+    return Math.round((await boxOf(part)).y - notice.y - notice.height);
+  };
+  const buttons = layer(page).locator('footer');
+  await expect.poll(() => spaceTo(field)).toBe(12);
+  await expectWhole(page, 480);
+
+  await openPhoneKeyboard(page, 844);
+  await page.setViewportSize({width: 390, height: 480});
+  await layer(page).getByLabel('From').focus();
+  await expect.poll(() => spaceTo(buttons)).toBe(12);
+  await field.focus();
+  await expect.poll(() => spaceTo(field)).toBe(12);
+
+  await field.evaluate((one) => {
+    one.style.height = '600px';
+    one.scrollIntoView({block: 'end'});
+  });
+  await expect.poll(() => spaceTo(buttons)).toBe(12);
+  expect(await spaceTo(field)).toBeLessThan(0);
+  await expectWhole(page, 480);
+});
 
 for (const label of ['Undo', 'Close'])
   test(`a tap on ${label} in a message over a sheet leaves the sheet open with its focus`, async ({
