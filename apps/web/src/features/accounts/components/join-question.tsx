@@ -37,6 +37,7 @@ import {
 import {JOIN_FAILED, JOIN_QUESTION, JOIN_UNAVAILABLE, SYNC_RUNNING} from '../utils/join-copy';
 
 const APART = 'apart';
+const ASKED_ONCE = "You won't be asked again.";
 
 type JoinQuestionProps = Pick<LayerProps, 'panel' | 'opener' | 'onClose'> & {
   connection: BankConnection | undefined;
@@ -115,6 +116,7 @@ function Question({
   const entries = joinEntries(candidates);
   const answer = joinAnswer(entries, choices);
   const count = answer.join.length;
+  const leavesApart = entries.some((entry) => chosenIn(entry, choices) === null);
   const choose = (importedAccountId: string, syncedAccountId: string | null) => {
     giveWay();
     setChoices((current) => ({...current, [importedAccountId]: syncedAccountId}));
@@ -154,7 +156,13 @@ function Question({
       onClose={onClose}
       footer={
         <div className='flex w-full flex-col gap-2'>
-          <FailureAboveButton failure={failure.inPlace} />
+          <FailureAboveButton failure={failure.inPlace}>
+            <span role='status' className='block text-detail text-ink-quiet'>
+              <HoldRoom as='text' room={[ASKED_ONCE]}>
+                {leavesApart && ASKED_ONCE}
+              </HoldRoom>
+            </span>
+          </FailureAboveButton>
           <CommitButton
             busy={isPending}
             busyLabel={count === 0 ? 'Saving…' : 'Joining…'}
@@ -170,7 +178,7 @@ function Question({
       {...layer}
     >
       <p className='pb-4 text-copy text-pretty wrap-anywhere text-ink-soft'>
-        {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days in both, the bank's transactions are kept, with your categories, notes and tags. You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked again.`}
+        {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days in both, the bank's transactions are kept, with your categories, notes and tags.`}
       </p>
       {readFailure && (
         <FailedLoad size='line' title="Couldn't load your accounts" failure={readFailure} />

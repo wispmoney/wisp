@@ -176,11 +176,8 @@ for (const width of [1440, 390]) {
     await expect(entries.nth(1).getByRole('checkbox')).not.toBeChecked();
     await expect(into.getByRole('radio')).toHaveCount(3);
     await expect(into.getByRole('radio', {name: 'Keep apart'})).toBeChecked();
-    await expect(dialog).toContainText(
-      "You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked again.",
-    );
     await animationsSettled(dialog);
-    const effect = await boxOf(dialog.getByText('You can undo joining for an hour.'));
+    const effect = await boxOf(dialog.getByText('Joining turns the two into one account.'));
     expect(effect.y + effect.height).toBeLessThanOrEqual((await boxOf(entries.first())).y);
     await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', {name: 'Not now'}).click();
@@ -285,6 +282,16 @@ for (const width of [1440, 390]) {
     await option('••1234').click();
     await expect(option('••5678')).not.toBeChecked();
     await expect(confirm).toHaveAccessibleName('Join 3 accounts');
+    const once = dialog.getByRole('status');
+    await expect(once).toHaveText('');
+    await animationsSettled(dialog);
+    const places = () => Promise.all([confirm, entries.first(), once].map(boxOf));
+    const allJoined = await places();
+    await entries.nth(1).getByRole('checkbox').click();
+    await expect(once).toHaveText("You won't be asked again.");
+    expect(await places()).toEqual(allJoined);
+    await entries.nth(1).getByRole('checkbox').click();
+    await expect(once).toHaveText('');
     await entries.nth(0).getByRole('checkbox').click();
     await entries.nth(1).getByRole('checkbox').click();
     await option('Keep apart').click();
@@ -364,7 +371,7 @@ for (const width of [1440, 390]) {
     ];
     for (const part of [
       ...inView,
-      dialog.getByText('You can undo joining for an hour.'),
+      dialog.getByText('Joining turns the two into one account.'),
       dialog.getByRole('button', {name: 'Not now'}),
     ])
       await expect(part).toBeInViewport({ratio: 1});
