@@ -2058,6 +2058,13 @@
   padding-top: var(--spacing-hairline);
 }
 
+@utility rises-once-scrolled {
+  --pinned-rise: 0px;
+  [data-app-shell][data-scrolled] & {
+    --pinned-rise: calc(var(--spacing-hairline) * -1);
+  }
+}
+
 @utility under-lid {
   --under-lid: var(--spacing-hairline);
   margin-top: calc(var(--under-lid) * -1);

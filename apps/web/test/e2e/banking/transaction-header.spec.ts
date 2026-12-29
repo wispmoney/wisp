@@ -17,7 +17,6 @@ import {
 } from '../../fixtures';
 import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
 import {
-  UNDER_THE_LID,
   animationsSettled,
   atLargeDefaultFont,
   atLargeText,
@@ -198,7 +197,8 @@ test('in a short window, the pinned search line leaves room for rows under it', 
   await expect(rows).toHaveCount(50);
   await wheelPage(page.getByRole('main'), 600);
   const [card, bar] = [await contentBox(page), await boxOf(toolbar)];
-  expect(Math.round(bar.y)).toBe(Math.round(card.top) - UNDER_THE_LID);
+  expect(Math.round(bar.y)).toBe(Math.round(card.top));
+  await expect(toolbar).toHaveCSS('box-shadow', /px -1px /);
   await expect(chips.first(), 'the filters scroll with the page').not.toBeInViewport();
   expect(bar.y + bar.height).toBeLessThan((card.top + card.bottom) / 2);
   const row = await boxOf(rows.first());
@@ -218,9 +218,7 @@ test('with a larger default font, the search line stays in reach over the scroll
   await expect(rows).toHaveCount(50);
   await atLargeDefaultFont(page, async () => {
     await wheelPage(page.getByRole('main'), 1200);
-    expect(Math.round((await boxOf(toolbar)).y)).toBe(
-      Math.round((await contentBox(page)).top) - UNDER_THE_LID,
-    );
+    expect(Math.round((await boxOf(toolbar)).y)).toBe(Math.round((await contentBox(page)).top));
     expect(await coversRows(toolbar)).toBe(true);
     const button = await boxOf(filters);
     await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
@@ -248,9 +246,7 @@ async function expectPinnedOverRows(page: Page, width: number) {
     .poll(() => pageScroller(page).evaluate((element) => element.scrollTop))
     .toBeGreaterThan(1000);
   const [card, bar] = [await contentBox(page), await boxOf(toolbar)];
-  expect(Math.round(bar.y), `${width}px search line pinned`).toBe(
-    Math.round(card.top) - UNDER_THE_LID,
-  );
+  expect(Math.round(bar.y), `${width}px search line pinned`).toBe(Math.round(card.top));
   expect((await boxOf(rows.first())).y).toBeLessThan(card.top);
   expect(await coversRows(toolbar), `${width}px rows pass under the search line`).toBe(true);
 }

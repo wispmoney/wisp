@@ -47,10 +47,7 @@ function BelowToolbar() {
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   return (
     <>
-      <div
-        ref={setToolbar}
-        className='pinned-paper -top-hairline z-20 pt-2 pb-1 [--pinned-rise:0px]'
-      >
+      <div ref={setToolbar} className='pinned-paper top-0 z-20 pt-2 pb-1'>
         <SearchField label='Search transactions' />
       </div>
       <GroupTop below={toolbar}>
@@ -77,7 +74,7 @@ export function PinnedParts() {
         </Specimen>
         <Specimen state='Search under the top of a step'>
           <Scroller name='step-top'>
-            <header className='pinned-paper step-top'>Step 3 of 4</header>
+            <header className='pinned-paper step-top font-text text-group'>Step 3 of 4</header>
             <div className={BELOW_STEP_TOP}>
               <PinnedSearch />
               <PassesUnder />
