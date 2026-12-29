@@ -49,17 +49,20 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
       } catch (error) {
         const accountIn = (connections: BankConnection[]) =>
           connections.flatMap(({bankAccounts}) => bankAccounts).find(({id}) => id === accountId);
+        const holdsEntry = (account: BankAccount | undefined) =>
+          account?.balanceSource === 'stated' &&
+          mayHoldEntry(account, enteredOn) &&
+          Number(account.currentBalanceAmount) === Number(amount);
         const account = accountIn(
           await readAfterLostAnswer(error, readBankConnections, (connections) =>
-            mayHoldEntry(accountIn(connections), enteredOn),
+            holdsEntry(accountIn(connections)),
           ),
         );
         if (!account) throw new AccountGoneError();
-        if (!mayHoldEntry(account, enteredOn)) throw new Error('The balance was not saved.');
-        const isEntry = account.balanceSource === 'stated';
-        if (!isEntry || Number(account.currentBalanceAmount) !== Number(amount))
-          throw unconfirmed(error);
-        return account;
+        if (holdsEntry(account)) return account;
+        throw mayHoldEntry(account, enteredOn)
+          ? unconfirmed(error)
+          : new Error('The balance was not saved.');
       }
     },
     onSuccess: (account) => {

@@ -27,4 +27,5 @@ test('a moment falls on the day of its time zone', () => {
   const moment = new Date('2026-12-31T22:30:00Z');
   expect(dayIn('Europe/Amsterdam', moment)).toBe('2026-12-31');
   expect(dayIn('Asia/Tokyo', moment)).toBe('2027-01-01');
+  expect(dayIn('Example/Nowhere', moment)).toBe(dayIn(undefined, moment));
 });

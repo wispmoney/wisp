@@ -538,15 +538,14 @@ test.describe('imports in Settings and on Accounts', () => {
       'Example Savings',
       statement('savings.xml', {iban: OTHER_IBAN, entries: [shopping('2026-10-29')]}),
     );
-    const stated = await page.request.put(
-      `${API_URL}/bank-connections/${savings.connectionId}/accounts/${savings.accountId}/balance`,
-      {
-        data: {amount: '-42.10'} satisfies SetBankAccountBalanceRequest,
-        headers: APP_ORIGIN_HEADERS,
-      },
-    );
-    expect(stated.ok()).toBe(true);
-    return savings;
+    const url = `${API_URL}/bank-connections/${savings.connectionId}/accounts/${savings.accountId}/balance`;
+    const enter = async (amount: string) => {
+      const data = {amount} satisfies SetBankAccountBalanceRequest;
+      const entered = await page.request.put(url, {data, headers: APP_ORIGIN_HEADERS});
+      expect(entered.ok()).toBe(true);
+    };
+    await enter('-42.10');
+    return {...savings, url, enter};
   }
 
   test("imported accounts show the balance they have, and a statement's details say it comes from that statement", async ({
@@ -676,6 +675,33 @@ test.describe('imports in Settings and on Accounts', () => {
     );
     await back.click();
     await expect(panelBalance).toHaveText('€87.50');
+  });
+
+  test("a balance that replaces today's entry and is still being saved at the first look after a lost answer is found at the second", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {accountId, url, enter} = await importSavingsWithBalance(page);
+    await page.goto(`/accounts?accountId=${accountId}`);
+    const {balanceToday, edit, panelBalance} = accountsPage(page);
+    await expect(panelBalance).toHaveText('-€42.10');
+    await loseReplies(page, url, {method: 'PUT', arrives: false, times: 1});
+    await edit('Balance').click();
+    await balanceToday.fill('200');
+    const answerLook = await holdRequests(page, `${API_URL}/bank-connections`, {
+      method: 'GET',
+      serverFirst: true,
+      times: 1,
+    });
+    try {
+      await balanceToday.press('Enter');
+      await expect.poll(() => answerLook.held.length).toBe(1);
+      await enter('200');
+    } finally {
+      answerLook();
+    }
+    await expect(edit('Balance')).toBeVisible();
+    await expect(panelBalance).toHaveText('€200.00');
   });
 
   test('a name saved after its step was left leaves the step open now, and what is typed there, alone', async ({
