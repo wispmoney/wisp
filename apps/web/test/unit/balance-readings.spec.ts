@@ -464,7 +464,7 @@ test('for any mix of currencies, gaps, empty, hidden and held-back accounts, eve
   expect(Math.min(...Object.values(seen))).toBeGreaterThan(300);
 });
 
-test('the sentence keeps room for the balance now, known first, or a larger change among its own days', () => {
+test('the most a sentence can say is the balance now, or a larger change among its own days', () => {
   const now = {cents: 3000, currency: 'EUR'};
   const counted = [holds('one', 'EUR', 3000)];
   const mostToSay = (...amounts: string[]) =>
@@ -479,5 +479,5 @@ test('the sentence keeps room for the balance now, known first, or a larger chan
   expect(balanceReadings(undefined, {counted, now}).mostToSay).toBe(3000);
   expect(mostToSay('20.00', '25.00', '30.00')).toBe(3000);
   expect(mostToSay('20.00', '-1480.00', '30.00')).toBe(150_000);
-  expect(balanceReadings(undefined, {counted}).mostToSay).toBeUndefined();
+  expect(balanceReadings(undefined, {counted}).mostToSay).toBe(0);
 });

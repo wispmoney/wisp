@@ -169,7 +169,7 @@ export function balanceReadings(
   return {
     currency,
     days,
-    mostToSay: now || trend ? Math.max(Math.abs(now?.cents ?? 0), ...changes) : undefined,
+    mostToSay: Math.max(Math.abs(now?.cents ?? 0), ...changes),
     since: start?.day.date,
     noRateAfter,
     atRest,

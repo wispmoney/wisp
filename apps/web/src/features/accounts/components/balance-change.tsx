@@ -1,7 +1,7 @@
 import {Comparison, DELTA} from '@/features/banking/components/spending-comparison';
 
 export const LONGEST_DATE = '28 Sep 2025';
-const USUAL_CENTS = 9_999_999;
+export const USUAL_CENTS = 9_999_999;
 
 type BalanceChangeProps = {through: number; compared: number; since: string; currency: string};
 

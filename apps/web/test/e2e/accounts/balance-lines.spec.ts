@@ -54,7 +54,16 @@ test.beforeEach(async ({page}) => {
   await mockBankRefresh(page);
 });
 
-async function totalBalanceLine(page: Page, bankData: BankData, width = 1280) {
+const STEADY = {balance: '12110.00', transactions: monthStarts(21, '10.00')};
+const ONE_LARGE_CHANGE = {
+  balance: '30.00',
+  transactions: [
+    ...monthStarts(21, '10.00'),
+    {amount: '-1480.00', bookingDate: iso(startOfMonth(subMonths(new Date(), 5)))},
+  ],
+};
+
+async function totalBalanceLine(page: Page, bankData: BankData, width = 1280, money = STEADY) {
   await page.setViewportSize({width, height: 900});
   const {bankAccounts} = await bankData({
     bankName: BANK,
@@ -62,9 +71,8 @@ async function totalBalanceLine(page: Page, bankData: BankData, width = 1280) {
       {name: 'Example Hidden', balance: '5.00', hidden: true},
       {
         name: 'Example Checking',
-        balance: '12110.00',
         transactionsFetchedThrough: iso(new Date()),
-        transactions: monthStarts(21, '10.00'),
+        ...money,
       },
     ],
   });
@@ -136,15 +144,16 @@ for (const width of [390, 1280])
     await expect(accounts.transactionsOf(total)).toHaveText(/ so far/);
   });
 
-for (const {startDay, width} of [
+for (const {startDay, width, money = STEADY} of [
   {startDay: 1, width: 390},
   {startDay: 25, width: 430},
+  {startDay: 1, width: 375, money: ONE_LARGE_CHANGE},
 ])
-  test(`at ${width}px with 150% text and months from day ${startDay}, the range buttons stay where they are while the line loads and as months are read, over a year and over all time`, async ({
+  test(`at ${width}px with 150% text, months from day ${startDay} and €${money.balance} now, the range buttons stay where they are while the line loads and as months are read, over a year and over all time`, async ({
     page,
     bankData,
   }) => {
-    const {label, chart, range} = await totalBalanceLine(page, bankData, width);
+    const {label, chart, range} = await totalBalanceLine(page, bankData, width, money);
     await startMonthOn(page, startDay);
     const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
     await page.goto('/accounts');
