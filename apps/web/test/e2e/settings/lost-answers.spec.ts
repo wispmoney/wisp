@@ -14,7 +14,7 @@ import {errorReply, holdRequests, loseReplies} from '../../utils/api-mocks';
 import {allOf} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {toasts} from '../../utils/toasts';
-import {enterAuthenticatorCode} from '../../utils/two-factor';
+import {enterAuthenticatorCode, expectOnlyDone} from '../../utils/two-factor';
 
 test.use({serviceWorkers: 'block'});
 
@@ -55,16 +55,15 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await enterAuthenticatorCode(form);
   await sendAndLose(page, form, 'Turn on', `${API_URL}/auth/two-factor/enable`, 'POST');
 
-  const isOn = 'Already on. For backup codes, turn it off, then on.';
   await button(form, 'Try again').click();
-  await expect(reason(form)).toHaveText(isOn);
-  await button(form, 'Close').click();
+  await expectOnlyDone(form);
+  await button(form, 'Done').click();
   await expect(form).toBeHidden();
   await page.goForward();
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
-  await expect(reason(form)).toHaveText(isOn);
-  await button(form, 'Close').click();
+  await expectOnlyDone(form);
+  await button(form, 'Done').click();
   await expect(loginSettings(page).twoFactor).toHaveAccessibleName('Two-factor authentication On');
 });
 

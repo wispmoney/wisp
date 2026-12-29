@@ -28,6 +28,7 @@ import {
   authenticatorCode,
   endOpenSetup,
   enterAuthenticatorCode,
+  expectOnlyDone,
   setupKey,
   turnOnThroughApi,
 } from '../../utils/two-factor';
@@ -393,6 +394,35 @@ test.describe('Settings: two-factor authentication', () => {
       const code = form.getByLabel('Code from your authenticator app', {exact: true});
       await expect(code).toBeFocused();
       await expect(code).toHaveAccessibleDescription(AUTH_ERROR_MESSAGES.two_factor_required);
+    });
+
+  for (const {step, reach, submit} of [
+    {step: 'password', reach: () => Promise.resolve(), submit: 'Continue'},
+    {
+      step: 'code',
+      reach: async (form: Locator) => {
+        await form.getByRole('button', {name: 'Continue', exact: true}).click();
+        await enterAuthenticatorCode(form);
+      },
+      submit: 'Turn on',
+    },
+  ])
+    test(`turned on in another window, the ${step} step says so, and Done leads to Settings, which shows it as on`, async ({
+      page,
+      freshAccount,
+    }) => {
+      await page.goto('/settings/login');
+      const {twoFactor} = loginSettings(page);
+      await twoFactor.click();
+      const form = settingsDialog(page).form('Two-factor authentication');
+      await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
+      await reach(form);
+      await turnOnThroughApi(page.request, freshAccount.password);
+      await form.getByRole('button', {name: submit, exact: true}).click();
+      await expectOnlyDone(form);
+      await form.getByRole('button', {name: 'Done', exact: true}).click();
+      await expect(form).toBeHidden();
+      await expect(twoFactor).toHaveAccessibleName('Two-factor authentication On');
     });
 
   test('once it is on, login asks for a code from the app, refuses a wrong one and goes on to the page asked for', async ({

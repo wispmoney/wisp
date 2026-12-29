@@ -13,7 +13,6 @@ import {SelectField} from '@/components/core/select-field';
 import {StepAction} from '@/components/core/step-form';
 import {countryOptions} from '@/features/banking/utils/country-options';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {NetworkError} from '@/utils/api';
 import {browserRegion} from '@/utils/countries';
 
 import {useBankRequest} from '../api/use-bank-request';
@@ -59,7 +58,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
       await sendBankRequest(request);
       onSent();
     } catch (error) {
-      reportFailure(error instanceof NetworkError ? new NetworkError() : error);
+      reportFailure(error);
     }
   };
 

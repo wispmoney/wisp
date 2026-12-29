@@ -48,3 +48,11 @@ export async function endOpenSetup(request: APIRequestContext, password: string)
   });
   expect(disabled.ok()).toBe(true);
 }
+
+export async function expectOnlyDone(form: Locator) {
+  await expect(form.getByText('Already on. For backup codes, turn it off, then on.')).toBeVisible();
+  const done = form.getByRole('button', {name: 'Done', exact: true});
+  await expect(done).toBeFocused();
+  await expect(form.getByRole('button')).toHaveText(['', 'Done']);
+  await expect(form.getByRole('textbox')).toHaveCount(0);
+}
