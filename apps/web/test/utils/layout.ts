@@ -294,6 +294,12 @@ export async function fingerOn(page: Page) {
     async lift() {
       await send('touchEnd', []);
     },
+    /** Playwright: tap() first scrolls a part that a pinned bar half covers, which a finger does not. */
+    async pressLowerEdge(part: Locator) {
+      const {x, y, width, height} = await boxOf(part);
+      await send('touchStart', [{x: x + width / 2, y: y + height - 8}]);
+      await send('touchEnd', []);
+    },
   };
 }
 

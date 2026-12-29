@@ -116,6 +116,7 @@ export function Switch({
         id={detailId}
         className={cn(WORDS, 'row-start-2 row-end-4 pt-0.75 text-detail text-ink-quiet')}
       >
+        {failed !== undefined && <span className='sr-only'>{detail} </span>}
         {holdsFailureRoom && failure ? (
           <GivesWay failure={withoutText(failure)} announced={false} className='items-start'>
             {line}
