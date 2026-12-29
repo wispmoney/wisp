@@ -18,6 +18,7 @@ import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {BankMark} from '@/features/banking/components/bank-mark';
+import {ReminderDay} from '@/features/banking/components/reminder-day';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
@@ -30,7 +31,6 @@ import {
   type ImportReminderAccount,
   importReminderAccounts,
 } from '../utils/import-reminder-accounts';
-import {ReminderDay} from './reminder-day';
 
 const TITLE = 'Emails';
 const DETAIL = 'A monthly reminder to add your latest statement.';

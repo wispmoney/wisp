@@ -27,7 +27,15 @@ function Words({kind, title, text, action}: FormMessageContent) {
   );
 }
 
-export function FormMessage({id, message}: {id?: string; message: FormMessageContent | null}) {
+export function FormMessage({
+  id,
+  message,
+  room = [],
+}: {
+  id?: string;
+  message: FormMessageContent | null;
+  room?: readonly string[];
+}) {
   const isFailure = message?.kind === 'failure';
   return (
     <div
@@ -38,6 +46,14 @@ export function FormMessage({id, message}: {id?: string; message: FormMessageCon
     >
       <div role='alert'>{isFailure && <Words {...message} />}</div>
       <div role='status'>{message && !isFailure && <Words {...message} />}</div>
+      {room.map((words) => (
+        <div key={words} aria-hidden className='invisible'>
+          <Words
+            kind='failure'
+            text={<span data-words={words} className='after:content-[attr(data-words)]' />}
+          />
+        </div>
+      ))}
     </div>
   );
 }

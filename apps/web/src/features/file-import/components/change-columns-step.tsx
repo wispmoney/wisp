@@ -207,7 +207,7 @@ export function ChangeColumnsStep({
         </form>
       }
       foot={
-        <StepAction message={messageOf(said, misfit)}>
+        <StepAction message={messageOf(said, misfit)} room={inPlace.room}>
           <Button
             type='submit'
             form={formId}

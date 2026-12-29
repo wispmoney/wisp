@@ -1,8 +1,4 @@
-import {
-  IMPORT_REMINDER_FIRST_DAY,
-  IMPORT_REMINDER_LAST_DAY,
-  type ImportReminder,
-} from '@wisp/contracts';
+import {IMPORT_REMINDER_FIRST_DAY, type ImportReminder} from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 import {useRef, useState} from 'react';
 
@@ -10,9 +6,9 @@ import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {KeepsRoom} from '@/components/core/keeps-room';
-import {SelectField} from '@/components/core/select-field';
 import {Switch} from '@/components/core/switch';
 import {useUpdateImportReminders} from '@/features/banking/api/import-reminders';
+import {ReminderDay} from '@/features/banking/components/reminder-day';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
@@ -24,14 +20,6 @@ import {type SummaryReads, lacksReminder} from './use-summary-reads';
 const LABEL = 'Remind me every month to add the next statement';
 const OFF = 'By email, off';
 const SAVE_FAILED = "Couldn't save the reminder. Try again.";
-
-const DAYS = Array.from(
-  {length: IMPORT_REMINDER_LAST_DAY - IMPORT_REMINDER_FIRST_DAY + 1},
-  (_, index) => {
-    const day = String(IMPORT_REMINDER_FIRST_DAY + index);
-    return {value: day, label: `Day ${day}`};
-  },
-);
 
 const nextEmail = (date: string | null) =>
   date ? `Next email on ${format(parseISO(date), 'd MMMM')}` : 'By email, on';
@@ -71,6 +59,7 @@ export function MonthlyReminder({
   const failure = useFailureInPlace(SAVE_FAILED);
   const [asked, setAsked] = useState<Asked>();
   const [failedDay, setFailedDay] = useState<AskedDay>();
+  const [isNewDay, setNewDay] = useState(false);
   const dayField = useRef<HTMLButtonElement>(null);
 
   const own = known?.filter(({bankAccountId}) => accountIds.includes(bankAccountId));
@@ -95,7 +84,9 @@ export function MonthlyReminder({
   };
   const saveDay = async (next: AskedDay) => {
     if (failedDay) setFailedDay(next);
+    setNewDay(true);
     const isSaved = await save(next);
+    setNewDay(false);
     setFailedDay(isSaved ? undefined : next);
   };
   const idsOf = (some: readonly ImportReminder[]) => some.map(({bankAccountId}) => bankAccountId);
@@ -123,17 +114,12 @@ export function MonthlyReminder({
       )}
       <div className='flex items-center justify-between gap-4'>
         <div className={cn('min-w-0', !on && 'invisible')}>
-          <SelectField
+          <ReminderDay
             ref={dayField}
-            look='text'
-            label='Day of the month'
-            value={shownDay === null ? '' : String(shownDay)}
-            shown={shownDay === null ? 'Different days' : undefined}
-            options={DAYS}
-            busy={update.isPending}
-            onValueChange={(value) =>
-              own && void saveDay({bankAccountIds: idsOf(own), day: Number(value)})
-            }
+            day={shownDay}
+            saving={update.isPending && isNewDay && !failedDay}
+            locked={update.isPending}
+            onChange={(next) => own && void saveDay({bankAccountIds: idsOf(own), day: next})}
           />
         </div>
         <KeepsRoom gone={!failedDay} returnTo={dayField}>
