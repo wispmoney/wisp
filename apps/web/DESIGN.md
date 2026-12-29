@@ -19,7 +19,7 @@ The phone comes first: one hand, often ten seconds.
 - **Neutrals** are near-white and near-black with a trace of warmth; both themes are finished designs.
 - **Mulberry** means "you can act on this" or "you are here". It never decorates.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems never use the spending colour.
-- **The attention colour** means something still works but is late, old, incomplete or ends soon, and can be acted on. **The negative colour** marks what was refused, failed or expired, destructive actions and an amount that went the wrong way.
+- **Attention colour:** still works but is late, old, incomplete or ends soon, and can be acted on. **Negative colour:** refused, failed or expired, destructive actions, amounts gone the wrong way.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
@@ -82,11 +82,11 @@ A phone sheet and a desktop panel or popover share content and unfinished input.
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). Once done, the next step's button leads, in place. At a layer's foot, equal room below and beside.
-- Light actions (Clear, Reconnect) are coloured text in line with the text around; the press area never covers the next word. A control that can't be used now (offline, busy) keeps place and focus, greyed; a choice that can never apply to this item isn't shown. Icon buttons have a soft fill and spoken name.
+- Light actions (Clear, Reconnect) are coloured text in line with the text around; the press area never covers the next word. What can't be used now (offline, busy) keeps place and focus, greyed; a choice that can never apply isn't shown. Icon buttons have a soft fill and spoken name.
 - A control has one place; a chip may show its choice and open it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves nothing; the dock changes only inside its place.
-- Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink: one fact, one line in a row (`PropertyRow`), a second only for text that doesn't fit. The action beside a section's title is coloured text.
+- Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink, one per row (`PropertyRow`), on one line if it fits. The action beside a section's title is coloured text.
 
 ## Marks
 
@@ -135,7 +135,7 @@ Every component and screen handles these, and long content.
 - **Failed** says what failed and what to do, where it happened; typed text stays. A retry appears on the failed control, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. What doesn't fit beside a label goes below the field.
-- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. A row saving at once gives its label. A switch goes back and gives the line under its name; among others, long ones may add one. While saving, it says "Saving…", keeps focus, and no switch there works. A field gives the line under it, else its label. Beside an action or another field, keep an empty line under both. For a button it is the line above it, inside the space above buttons (8 px on both sides), and the button becomes "Try again". One known on opening takes the introduction's place. Else the longer text's room is kept. It has the negative colour and an icon, until the next try, a change to what failed, or reopening. Once the sheet is closed, it is a message.
+- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. A row saving at once gives its label. A switch goes back and gives the line under its name; among others, long ones may add one. While saving, it says "Saving…", keeps focus, and no switch there works. A field gives the line under it, else its label. Beside an action or another field, keep an empty line under both. For a button it is the line above, in the buttons' own space (8 px both sides), and the button becomes "Try again". One known on opening takes the introduction's place. Else the longer text's room is kept. It has the negative colour and an icon, until the next try, a change to what failed, or reopening. Once the sheet is closed, it is a message.
 - **Unclear** (the connection dropped during a change): the screen checks whether the change arrived; if it can't, the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the Settings button.
