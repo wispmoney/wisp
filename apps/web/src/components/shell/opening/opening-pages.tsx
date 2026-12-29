@@ -74,6 +74,8 @@ const homeRow = (
   </>
 );
 
+const ACCOUNT_WORDS = [{title: 'Example account', value: '€1,000.00'}];
+
 const home: OpeningPage = {
   phoneHeader: homeRow,
   content: (
@@ -112,10 +114,10 @@ const home: OpeningPage = {
                 <Stat />
               </FigureRoom>
             </div>
-            <div className='wide:hidden'>
+            <div data-sized className='wide:hidden'>
               <Section words='By category' rows={3} hasBar />
             </div>
-            <div className='max-wide:hidden'>
+            <div data-sized className='max-wide:hidden'>
               <Section words='Latest transactions' rows={4} />
             </div>
           </div>
@@ -143,10 +145,15 @@ const home: OpeningPage = {
                 data-room='accountsRoom'
                 className='mt-4 overflow-hidden border-t border-rule [&_[data-bone-row]]:border-b [&_[data-bone-row]]:border-rule'
               >
-                <RowBones count={2} rows={[{title: 'Example account', value: '€1,000.00'}]} />
+                <RowBones count={1} rows={ACCOUNT_WORDS} />
+                <div data-sized>
+                  <RowBones count={1} rows={ACCOUNT_WORDS} />
+                </div>
               </div>
             </div>
-            <Section words='By category' rows={5} hasBar />
+            <div data-sized>
+              <Section words='By category' rows={5} hasBar />
+            </div>
           </div>
         }
       />

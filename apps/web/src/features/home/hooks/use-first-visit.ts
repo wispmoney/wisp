@@ -4,28 +4,32 @@ import {hasAccountCount, hasSectionCounts} from '../utils/section-counts';
 import type {HomeSectionKey} from '../utils/section-names';
 import {useHeadingFont} from './use-heading-font';
 
-type Part = HomeSectionKey | 'balance';
+type Part = HomeSectionKey | 'spending' | 'balance';
+
+const isSection = (part: Part): part is HomeSectionKey => part !== 'spending' && part !== 'balance';
 
 export function useFirstVisit({
   columns,
   isRoomKnown,
   isInTime,
   isFigureSettled,
-  isAnswered,
+  isAnswered: isPartAnswered,
 }: {
   columns: Part[][];
   isRoomKnown: boolean;
   isInTime: boolean;
   isFigureSettled: boolean;
-  isAnswered: (part: Part) => boolean;
+  isAnswered: (part: HomeSectionKey | 'balance') => boolean;
 }) {
   const parts = columns.flat();
-  const [isFirst] = useState(
+  const [hasSizes] = useState(
     () =>
-      !isRoomKnown ||
-      !hasSectionCounts(parts.filter((part) => part !== 'balance')) ||
-      (parts.includes('balance') && !hasAccountCount()),
+      hasSectionCounts(parts.filter(isSection)) &&
+      (!parts.includes('balance') || hasAccountCount()),
   );
+  const [isFirst] = useState(!isRoomKnown || !hasSizes);
+  const isAnswered = (part: Part) =>
+    part === 'spending' ? hasSizes || isFigureSettled : isPartAnswered(part);
   const hasHeadingFont = useHeadingFont(isFirst && isFigureSettled);
   const [opened, setOpened] = useState<Part[]>([]);
   const isTogether = isInTime && !(parts.every(isAnswered) && hasHeadingFont);
@@ -39,6 +43,7 @@ export function useFirstVisit({
   const newlyOpen = isFirst ? ready.filter((key) => !opened.includes(key)) : [];
   if (newlyOpen.length > 0) setOpened([...opened, ...newlyOpen]);
   return {
+    hasSizes,
     isOpen: (key: HomeSectionKey) => !isFirst || opened.includes(key) || ready.includes(key),
     isPlaced: (key: HomeSectionKey) => !isFirst || (!isTogether && waiting.includes(key)),
   };

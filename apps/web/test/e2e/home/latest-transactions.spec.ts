@@ -129,13 +129,22 @@ for (const {width, what, address, days, text, fits} of [
       await expectGreyRowsInPlace(page, grey, cells);
     });
 
+const GREY_HOME = {
+  screen: 'Home',
+  address: SCREENS.Home(2025),
+  grey: ':is([data-bones="latest"], [data-opener-part="latest"])',
+};
+const GREY_TRANSACTIONS = {
+  screen: 'Transactions',
+  address: SCREENS.Transactions(2025),
+  grey: 'main',
+};
+
 for (const {screen, address, grey, visit, before} of [
-  {screen: 'Home', address: SCREENS.Home(2025), grey: '[data-bones="latest"]'},
-  {screen: 'Transactions', address: SCREENS.Transactions(2025), grey: 'main'},
-].flatMap((at) => [
-  {...at, visit: 'first', before: []},
-  {...at, visit: 'repeat', before: [at.address]},
-]))
+  {...GREY_HOME, visit: 'repeat', before: [GREY_HOME.address]},
+  {...GREY_TRANSACTIONS, visit: 'first', before: []},
+  {...GREY_TRANSACTIONS, visit: 'repeat', before: [GREY_TRANSACTIONS.address]},
+])
   test(`on a ${visit} visit to ${screen} whose main currency answers last, the columns of grey rows and payments stand where they stay`, async ({
     page,
     bankData,

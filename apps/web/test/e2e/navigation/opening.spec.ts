@@ -125,6 +125,40 @@ test.describe('before the app code runs', () => {
         });
     });
 
+  test('without sizes kept from an earlier visit, Home’s frame draws Spending and Total balance with one account, and Home takes their places', async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await addHistory(page, bankData);
+    await saveAccountOnDevice(page);
+    await expect(home(page).dayByDay).toBeVisible();
+    const {frame} = openingFrame(page);
+    const rows = frame.locator('[data-page] [data-bone-row]').filter({visible: true});
+    const kept = await openBeforeCode(page, '/');
+    try {
+      expect(await rows.count()).toBeGreaterThan(1);
+    } finally {
+      kept();
+    }
+    await expect(frame).toHaveCount(0);
+    await page.unroute(MAIN_CODE);
+    await page.addInitScript(() => localStorage.removeItem('wisp-known-sizes'));
+    const release = await openBeforeCode(page, '/');
+    try {
+      await expect(rows).toHaveCount(1);
+      const expectSamePlaces = await takesPlaceOf(
+        {previous: openingFrame(page).part('previous'), days: openingFrame(page).part('days')},
+        {previous: home(page).previousPeriod, days: home(page).dayByDay},
+      );
+      release();
+      await expect(frame).toHaveCount(0);
+      await expectSamePlaces();
+    } finally {
+      release();
+    }
+  });
+
   test('a person whose session has ended sees the login page once the check answers', async ({
     page,
     freshAccount: _account,
