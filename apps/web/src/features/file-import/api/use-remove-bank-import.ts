@@ -1,15 +1,24 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
+import type {BankImportList} from '@wisp/contracts';
 
 import {api} from '@/utils/api';
+import {readAfterLostAnswer} from '@/utils/unconfirmed-write';
 
-import {invalidateAfterImportChange, updateImports} from './use-bank-imports';
+import {invalidateAfterImportChange, readBankImports, updateImports} from './use-bank-imports';
 
 export function useRemoveBankImport() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation({
     meta: {savesChange: true},
-    mutationFn: (importId: string) =>
-      api.delete<null>(`/bank-imports/${importId}`, undefined, {failsInPlace: true}),
+    mutationFn: async (importId: string) => {
+      try {
+        await api.delete<null>(`/bank-imports/${importId}`, undefined, {failsInPlace: true});
+      } catch (error) {
+        const isGone = ({imports}: BankImportList) => imports.every(({id}) => id !== importId);
+        const list = await readAfterLostAnswer(error, readBankImports, isGone);
+        if (!isGone(list)) throw new Error('The import was not deleted.');
+      }
+    },
     onSuccess: (_, importId) => {
       updateImports(queryClient, (imports) => imports.filter((summary) => summary.id !== importId));
     },

@@ -1,11 +1,32 @@
 import {type QueryFilters, useQueryClient} from '@tanstack/react-query';
 
-import {HttpError, NetworkError, SessionChangedError} from '@/utils/api';
+import {HttpError, NetworkError, SessionChangedError, isReportedElsewhere} from '@/utils/api';
 
 export function isUnconfirmed(error: unknown) {
   if (error instanceof NetworkError) return error.sent;
   if (error instanceof SessionChangedError) return false;
   return !(error instanceof HttpError) || error.status >= 500;
+}
+
+const STILL_SAVING_MS = 1500;
+
+export const unconfirmed = (error: unknown) =>
+  error instanceof NetworkError ? error : new NetworkError(true, true);
+
+export async function readAfterLostAnswer<State>(
+  error: unknown,
+  read: () => Promise<State>,
+  hasArrived: (state: State) => boolean,
+) {
+  if (!isUnconfirmed(error)) throw error;
+  const look = () =>
+    read().catch((readError: unknown) => {
+      throw isReportedElsewhere(readError) ? readError : unconfirmed(error);
+    });
+  const state = await look();
+  if (hasArrived(state)) return state;
+  await new Promise((resolve) => setTimeout(resolve, STILL_SAVING_MS));
+  return look();
 }
 
 type AnswerUse<Answer, Sent> = {
