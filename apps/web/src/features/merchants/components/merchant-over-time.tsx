@@ -48,12 +48,14 @@ export function MerchantOverTime({
   const drawing = drawingOf(merchant, periods);
   const chart = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLSpanElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
   const isPart = (target: Node) =>
     [chart, table].some(({current}) => current?.contains(target) ?? false);
   const release = () => pick(null);
   usePinRelease(isPicked, isPart, release);
   const releaseOnLeave = ({relatedTarget}: FocusEvent) => {
-    if (relatedTarget && !isPart(relatedTarget)) release();
+    if (relatedTarget && !isPart(relatedTarget) && !tabs.current?.contains(relatedTarget))
+      release();
   };
   const instead = () => {
     if (failure)
@@ -75,7 +77,7 @@ export function MerchantOverTime({
       }
       showsAction={!failure && !isEmpty}
     >
-      <div className='pb-2.5'>
+      <div ref={tabs} onBlur={releaseOnLeave} className='pb-2.5'>
         <Tabs
           label='Group by'
           value={interval}

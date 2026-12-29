@@ -51,6 +51,13 @@ export function PopupContent({whole, onParts, className, children}: PopupContent
     onParts?.(partsOf(content.current!));
   }, [onParts, children]);
   useEffect(() => {
+    const foot = content.current!.querySelector(':scope > footer');
+    if (!onParts || !foot) return;
+    const sizes = new ResizeObserver(() => onParts(partsOf(content.current!)));
+    sizes.observe(foot);
+    return () => sizes.disconnect();
+  }, [onParts]);
+  useEffect(() => {
     const scroller = content.current!;
     if (!whole) return;
     const keepTypingInView = () => {
