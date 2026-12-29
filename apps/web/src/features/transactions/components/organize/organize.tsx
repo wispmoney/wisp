@@ -92,7 +92,7 @@ export function Organize({
   const organize = useOrganize(asked);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const [said, setSaid] = useState<{words: string; on: OrganizeStep} | null>(null);
-  const left = useRef<Left | null>(null);
+  const left = useRef(new Map<string | undefined, Left>());
   const latest = useRef({run, open});
   useEffect(() => {
     latest.current = {run, open};
@@ -101,6 +101,12 @@ export function Organize({
     };
   }, [run, open]);
   const entry = () => router.history.location.state.__TSR_key;
+  const returnedTo = () => left.current.get(entry());
+  const leaveBy = (link: HTMLElement) =>
+    left.current.set(entry(), {
+      top: scrollerOf(link)!.scrollTop,
+      link: link.dataset.opens!,
+    });
 
   const shown = asked ?? visit.asked;
   const screen = shown && screenOf(shown);
@@ -127,7 +133,8 @@ export function Organize({
               setSaid({words, on: 'merge-tag'});
               organize.back();
             },
-            goTo: (to) => {
+            goTo: (to, by) => {
+              if (by) leaveBy(by);
               setSaid(null);
               organize.goTo(to);
             },
@@ -135,17 +142,15 @@ export function Organize({
               setSaid(words === undefined ? null : {words, on: 'tags'});
               organize.toTags();
             },
-            leaveBy: (link) => {
-              left.current = {
-                entry: entry(),
-                top: scrollerOf(link)!.scrollTop,
-                link: link.dataset.opens!,
-              };
-            },
-            returnedTo: () => (left.current?.entry === entry() ? left.current : null),
+            leaveBy,
+            returnedTo,
           }}
         >
-          <StepMovement step={keyOf(shown)!} place={screen.place}>
+          <StepMovement
+            step={keyOf(shown)!}
+            place={screen.place}
+            topBefore={() => returnedTo()?.top}
+          >
             <div key={run}>{screen.content}</div>
           </StepMovement>
         </OrganizeContext>

@@ -48,7 +48,7 @@ const someOfEach = (): TestBankDataRequest => ({
 });
 
 const manyTags = Array.from({length: 24}, (_, index) => ({
-  name: `Tag ${String(index + 1).padStart(2, '0')}`,
+  name: `Trip (${String(index + 1).padStart(2, '0')})`,
   color: TAG_COLORS[index % TAG_COLORS.length],
 }));
 
@@ -102,8 +102,8 @@ for (const viewport of [
     await page.goto('/transactions?search=Example');
     const sheet = organizeSheet(page);
     await sheet.openTags();
-    const tag = sheet.edit('Tag 23');
-    await expect(tag).toHaveAccessibleName('Edit Tag 23 with 1 transaction');
+    const tag = sheet.edit('Trip (23)');
+    await expect(tag).toHaveAccessibleName('Edit Trip (23) with 1 transaction');
     await animationsSettled(sheet.root);
     await sheet.rows.first().hover();
     await page.mouse.wheel(0, 9000);
@@ -114,6 +114,14 @@ for (const viewport of [
     await tag.click();
     await expect(sheet.transactions).toHaveText('See 1 transaction');
     await sheet.back.click();
+    await expect(tag).toBeFocused();
+    await expect.poll(async () => (await scrollPlace(tag)).scrolled).toBe(scrolled);
+    await tag.click();
+    await sheet.transactions.click();
+    await expect(sheet.root).toHaveCount(0);
+    await page.goBack();
+    await expect(sheet.transactions).toBeFocused();
+    await page.goBack();
     await expect(tag).toBeFocused();
     await expect.poll(async () => (await scrollPlace(tag)).scrolled).toBe(scrolled);
     await sheet.close.click();
