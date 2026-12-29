@@ -2973,10 +2973,6 @@
   }
 }
 
-body:has([data-side-sheet][data-state='open']) [data-notices] {
-  margin-inline: 0 auto;
-}
-
 @layer base {
   @media (width < 415px) {
     :root {
