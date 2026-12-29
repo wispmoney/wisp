@@ -15,6 +15,7 @@ const COVERAGE: DataCoverage = {
   accounts: ACCOUNTS.map((bankAccountId) => ({
     bankAccountId,
     source: 'sync',
+    coveredFrom: '2026-02-05',
     coveredThrough: '2026-12-10',
     ranges: [],
   })),
@@ -35,7 +36,7 @@ test('dates too long for a report are not judged by the report of another period
         accounts: ACCOUNTS,
         period: shownPeriod(period, CALENDAR).query,
       }),
-      {firstDate: '2026-02-05', lastCoveredDay: '2026-12-10', spending: null},
+      {lastCoveredDay: '2026-12-10', spending: null},
     );
   const emptyIn = (from: string, to: string) =>
     renderHook<{empty: {title: string} | null}>(

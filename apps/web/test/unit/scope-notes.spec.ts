@@ -11,6 +11,7 @@ import {
   missingDaysWords,
   newAccountsWords,
   reachableMissingDays,
+  startedInWindow,
 } from '../../src/features/banking/utils/scope-notes';
 
 const TODAY = '2026-11-12';
@@ -171,6 +172,7 @@ describe('the note on days without data between two statements', () => {
     const gapped = {
       bankAccountId: 'Card',
       source: 'file' as const,
+      coveredFrom: '2026-09-01',
       coveredThrough: '2026-10-14',
       ranges: [
         {from: '2026-09-01', to: '2026-10-09'},
@@ -180,6 +182,7 @@ describe('the note on days without data between two statements', () => {
     const behind = {
       bankAccountId: 'Savings',
       source: 'file' as const,
+      coveredFrom: '2026-09-01',
       coveredThrough: '2026-10-08',
       ranges: [{from: '2026-09-01', to: '2026-10-08'}],
     };
@@ -194,6 +197,24 @@ describe('the note on days without data between two statements', () => {
 });
 
 describe('the note on accounts that joined later', () => {
+  test('covers accounts whose first covered day is in the window, not one with a gap at its start', () => {
+    const covered = (bankAccountId: string, coveredFrom: string | null) => ({
+      bankAccountId,
+      source: 'file' as const,
+      coveredFrom,
+      coveredThrough: coveredFrom && '2026-11-02',
+      ranges: coveredFrom ? [{from: '2026-10-20', to: '2026-11-02'}] : [],
+    });
+    const accounts = [
+      covered('Current', '2026-10-20'),
+      covered('Gapped', '2026-01-05'),
+      covered('Empty', null),
+    ];
+    expect(
+      startedInWindow({from: '2026-10-14', to: TODAY, lastCoveredDay: '2026-11-02', accounts}),
+    ).toEqual([{bankAccountId: 'Current', coveredFrom: '2026-10-20'}]);
+  });
+
   const savings = {bankAccountId: 'Savings', coveredFrom: '2026-10-06'};
   const card = {bankAccountId: 'Card', coveredFrom: '2025-12-10'};
 
