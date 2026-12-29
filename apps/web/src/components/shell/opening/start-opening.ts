@@ -127,7 +127,8 @@ function placePills(frame: HTMLElement) {
     place();
     pill.style.transition = 'none';
     pill.hidden = false;
-    new ResizeObserver(place).observe(tabs);
+    const watch = new ResizeObserver(place);
+    for (const part of [tabs, ...tabs.querySelectorAll('[role=tab]')]) watch.observe(part);
   }
 }
 

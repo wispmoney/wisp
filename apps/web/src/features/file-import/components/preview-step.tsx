@@ -115,7 +115,7 @@ export function PreviewStep({
       await onConfirm({bankName, ...(currencyNeeded ? {currency} : {})});
     } catch (error) {
       const isBankRefused =
-        error instanceof HttpError && errorCode(error, ['bank_name_reserved']) !== null;
+        error instanceof HttpError && errorCode(error, ['bank_name_reserved']) !== undefined;
       const words = isBankRefused ? error.message : layoutRefusal(error);
       if (words)
         report(error, {

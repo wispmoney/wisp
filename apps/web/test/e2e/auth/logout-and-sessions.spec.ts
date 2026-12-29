@@ -109,11 +109,12 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   await page.addInitScript(() => {
     delete (Navigator.prototype as {locks?: unknown}).locks;
   });
+  await page.goto('about:blank');
   const apiRequests: string[] = [];
   page.on('request', (request) => {
     if (request.url().startsWith(API_URL)) apiRequests.push(request.url());
   });
-  await page.reload();
+  await page.goto('/');
   await expect(page.getByRole('heading', {name: 'Wisp needs a secure connection'})).toBeVisible();
   await expect(sidebar(page).navigation).toBeHidden();
   await expect(page.getByText(freshAccount.email)).toBeHidden();
