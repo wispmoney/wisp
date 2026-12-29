@@ -31,7 +31,10 @@ const someOfEach = (): TestBankDataRequest => ({
         paid('2026-10-05', '-22.00', 'Example Market', 'GROCERIES'),
         {...paid(LAST_DAY_OF_NEXT_YEAR, '-25.00', 'Example Market', 'GROCERIES'), tags: TRIP},
         {...paid('2026-10-06', '-23.00', 'Example Store', 'SHOPPING'), tags: TRIP},
-        paid('2026-10-07', '2400.00', 'Example Employer', 'INCOME'),
+        {
+          ...paid('2026-10-07', '2400.00', 'Example Employer', 'INCOME'),
+          tags: [{name: 'Edit', color: 'blue' as const}],
+        },
         paid('2026-10-08', '-24.00', 'Example Unknown', 'NEEDS_REVIEW'),
       ],
     },
@@ -52,6 +55,17 @@ const manyTags = Array.from({length: 24}, (_, index) => ({
   color: TAG_COLORS[index % TAG_COLORS.length],
 }));
 
+const oneOfEachTag = (): TestBankDataRequest => ({
+  accounts: [
+    {
+      transactions: manyTags.map((tag, index) => ({
+        ...paid('2026-10-05', '-22.00', `Example Shop ${index + 1}`, 'GROCERIES'),
+        tags: [tag],
+      })),
+    },
+  ],
+});
+
 test('Tags starts with New tag, and a tag opens Edit tag, whose link lists its transactions, a hidden account and a later date counted too', async ({
   page,
   bankData,
@@ -64,6 +78,7 @@ test('Tags starts with New tag, and a tag opens Edit tag, whose link lists its t
   const tag = sheet.edit('Example trip');
   await expect(tag).toHaveAccessibleName('Edit Example trip with 4 transactions');
   await expect(tag.locator('[data-tag-label]')).toHaveText('Example trip');
+  await expect(sheet.edit('Edit')).toHaveAccessibleName('Edit Edit with 1 transaction');
   await expectAccessible(page);
 
   await tag.click();
@@ -88,16 +103,7 @@ for (const viewport of [
     page,
     bankData,
   }) => {
-    await bankData({
-      accounts: [
-        {
-          transactions: manyTags.map((tag, index) => ({
-            ...paid('2026-10-05', '-22.00', `Example Shop ${index + 1}`, 'GROCERIES'),
-            tags: [tag],
-          })),
-        },
-      ],
-    });
+    await bankData(oneOfEachTag());
     await page.setViewportSize(viewport);
     await page.goto('/transactions?search=Example');
     const sheet = organizeSheet(page);
@@ -133,6 +139,27 @@ for (const viewport of [
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/transactions\?search=Example$/);
   });
+
+test('Back to a tag low in a window that got lower meanwhile brings its row into view', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(oneOfEachTag());
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/transactions');
+  const sheet = organizeSheet(page);
+  await sheet.openTags();
+  const tag = sheet.edit('Trip (10)');
+  await tag.click();
+  await sheet.transactions.click();
+  await expect(sheet.root).toHaveCount(0);
+  await page.setViewportSize({width: 1280, height: 500});
+  await page.goBack();
+  await expect(sheet.transactions).toBeFocused();
+  await page.goBack();
+  await expect(tag).toBeFocused();
+  await expect(tag).toBeInViewport({ratio: 1});
+});
 
 for (const {width, by, choose} of [
   {width: 390, by: 'a press', choose: (item: Locator) => item.click()},
