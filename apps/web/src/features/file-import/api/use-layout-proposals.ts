@@ -12,23 +12,16 @@ import {readAfterLostAnswer} from '@/utils/unconfirmed-write';
 
 import type {PickedBankId} from '../utils/picked-bank';
 import {bankImportQueryKeys} from './use-bank-imports';
+import {dropForm} from './use-import-files';
 
 export function useProposeLayout() {
   const {mutateAsync} = useMutation({
-    mutationFn: ({
-      file,
-      bankId,
-      signal,
-    }: {
-      file: File;
-      bankId: PickedBankId;
-      signal: AbortSignal;
-    }) => {
-      const form = new FormData();
-      form.append('files', file);
-      if (bankId) form.append('bankId', bankId);
-      return api.post<BankImportLayoutProposal>('/bank-imports/layout-proposals', form, {signal});
-    },
+    mutationFn: ({file, bankId, signal}: {file: File; bankId: PickedBankId; signal: AbortSignal}) =>
+      api.post<BankImportLayoutProposal>(
+        '/bank-imports/layout-proposals',
+        dropForm({files: [file], bankId}),
+        {signal},
+      ),
   });
   return {proposeLayout: mutateAsync};
 }

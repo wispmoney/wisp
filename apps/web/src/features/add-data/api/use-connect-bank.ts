@@ -12,6 +12,11 @@ export const CONNECT_START_FAILED_TOAST = {
   title: "Couldn't add the bank connection",
   description: 'Try again in a moment.',
 };
+export const RECONNECT_START_FAILED = "Couldn't reconnect the bank. Try again in a moment.";
+export const RECONNECT_START_FAILED_TOAST = {
+  title: "Couldn't reconnect the bank",
+  description: 'Try again in a moment.',
+};
 
 export function useConnectBank() {
   const router = useRouter();
@@ -36,8 +41,9 @@ export function useConnectBank() {
     } catch (error) {
       if (report) return report(error);
       if (wasToasted(error) || reportedAsOfflineOrRateLimit(error)) return;
-      notice.failure("Couldn't reconnect the bank", {
-        description: 'Try again in a moment.',
+      const {title, description} = RECONNECT_START_FAILED_TOAST;
+      notice.failure(title, {
+        description,
         id: 'bank-reconnection-start-failed',
       });
     }

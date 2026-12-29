@@ -12,6 +12,8 @@ import {
   keepRowInView,
 } from '@/utils/page-scroller';
 
+import type {BalanceRange} from '../utils/balance-range';
+
 declare module '@tanstack/react-router' {
   interface HistoryState {
     accountOpenedAt?: number;
@@ -25,7 +27,7 @@ export const mixRow = (accountId: string) => `account-mix-${accountId}`;
 
 const ROWS = 'main [data-testid^="account-row-"]';
 
-type View = {accountId?: string; join?: string; range?: '3m' | 'all'; day?: string};
+type View = {accountId?: string; join?: string; range?: Exclude<BalanceRange, '1y'>; day?: string};
 
 const accountIn = (location: {search: View} | undefined) => location?.search.accountId;
 

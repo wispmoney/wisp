@@ -121,7 +121,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const {rows} = check;
     await expect(check.heading).toBeFocused();
     expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);
-    await expect(dialog.getByText('9 transactions · 2 Mar – 10 Mar 2026')).toBeVisible();
+    await expect(dialog.getByText('9 transactions · 2 – 10 Mar', {exact: true})).toBeVisible();
     await expect(check.dates.getByRole('row').last()).toHaveText('02.03.20262 March 2026');
     await expect(rows).toHaveCount(7);
     await expect(rows.first()).toContainText('Card payment Example Shop');
@@ -534,7 +534,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(alert.getByText("You've reached the limit of 5 tries in 24 hours")).toBeVisible();
     await expect(alert).toContainText(
-      /Every try counts, also one that didn't work or that you cancelled\. You can try again today at (16:30|4:30\sPM)\. Nothing was imported\./,
+      "Every try counts, also one that didn't work or that you cancelled. You can try again today at 16:30. Nothing was imported.",
     );
   });
 
