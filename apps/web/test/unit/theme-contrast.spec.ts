@@ -520,3 +520,16 @@ test('every design colour has a value in the dark theme of its own', () => {
   );
   expect(colours.filter((property) => !designBlocks.dark.has(property))).toEqual([]);
 });
+
+test('neighbouring parts of the bar of accounts differ, and the lightest stands out from its track', () => {
+  for (const context of CONTEXTS) {
+    const tones = [1, 2, 3, 4, 5, 6].map((step) => designColour(`share-${step}`, context));
+    const track = designColour('surface', context);
+    const where = contextName(context);
+    for (const [i, tone] of tones.entries()) {
+      expect(contrast(tone, track), `${where} part ${i + 1}`).toBeGreaterThanOrEqual(GRAPHIC);
+      if (i > 0)
+        expect(contrast(tones[i - 1], tone), `${where} beside ${i}`).toBeGreaterThanOrEqual(1.25);
+    }
+  }
+});

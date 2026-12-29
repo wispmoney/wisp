@@ -21,7 +21,7 @@ import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
-import {Fold, FoldBones} from '@/components/core/fold';
+import {Fold, FoldBones, FoldStep} from '@/components/core/fold';
 import {FullPageMessage} from '@/components/core/full-page-message';
 import {
   Identity,
@@ -298,6 +298,12 @@ function PropertyRows() {
           <Fold title='Paid in June' value='€1,025.00'>
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
+        </div>
+        <div data-sample='fold-step'>
+          <FoldStep title='Import history' onClick={nothing} />
+        </div>
+        <div data-sample='fold-step-value'>
+          <FoldStep title='Import history' value='2 to review' onClick={nothing} />
         </div>
         <Fold title={LONG_NAME}>
           <FactsList facts={[['Booking date', '18 Jun 2026']]} />
