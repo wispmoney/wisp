@@ -35,7 +35,7 @@ export function transactionList(page: Page) {
     missingAmounts: main.getByRole('link', {name: /in [A-Z]{3} totals$/}),
     waitingNote: main
       .locator('section')
-      .filter({has: page.getByRole('heading', {level: 3, name: /over the AI limit/})}),
+      .filter({has: page.getByRole('heading', {level: 3, name: /will be categorized from/})}),
     categorize: page.getByRole('button', {name: 'Categorize', exact: true}),
     search: page.getByRole('searchbox', {name: 'Search transactions'}),
     clearSearchAndFilters: main.getByRole('button', {name: 'Clear search and filters'}),

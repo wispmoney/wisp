@@ -228,9 +228,9 @@ test('says so when nothing recurring is found and when loading fails', async ({p
   await page.setViewportSize({width: 390, height: 844});
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await expect(page.getByText('No recurring payments found yet')).toBeVisible();
+  await expect(page.getByText('No bills or recurring income yet')).toBeVisible();
   await expect(
-    page.getByText('A yearly payment of the same amount counts after two', {exact: false}),
+    page.getByText('They show up here once Wisp has seen them repeat, usually after three times.'),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
@@ -241,5 +241,5 @@ test('says so when nothing recurring is found and when loading fails', async ({p
   await expect(page.getByText("Couldn't load your bills and income")).toBeVisible();
   await page.unroute('**/recurring-series?**');
   await page.getByRole('button', {name: 'Try again'}).click();
-  await expect(page.getByText('No recurring payments found yet')).toBeVisible();
+  await expect(page.getByText('No bills or recurring income yet')).toBeVisible();
 });

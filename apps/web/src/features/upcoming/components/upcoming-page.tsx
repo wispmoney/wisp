@@ -200,8 +200,8 @@ function Recurring({
       <UpcomingFrame>
         <StateBlock
           icon={<Repeat />}
-          title='No recurring payments found yet'
-          detail='Payments to the same place on a regular rhythm show up here. Most patterns need at least three payments. A yearly payment of the same amount counts after two, unless both are everyday shopping, it goes to a person, or you pay that merchant often in between.'
+          title='No bills or recurring income yet'
+          detail='They show up here once Wisp has seen them repeat, usually after three times.'
         />
       </UpcomingFrame>
     );

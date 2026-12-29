@@ -36,6 +36,7 @@ const TERMS = [
   { avoid: /\brate-limited\b/i, use: "The bank limits syncing" },
   { avoid: /\bunlink(?:ed)? from\b/i, use: "kept apart from" },
   { avoid: /\bverification links?\b/i, use: "confirmation link" },
+  { avoid: /\bAI limits?\b/i, use: "AI allowance" },
   { avoid: /\bAI providers?\b/i, use: "AI service" },
 ];
 

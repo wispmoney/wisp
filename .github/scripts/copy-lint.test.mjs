@@ -40,6 +40,7 @@ test('a rejected wording names the one to use', () => {
   for (const [rejected, agreed] of [
     ['Try again later', 'Try again in a moment'],
     ['overdue', 'late'],
+    ['AI limit', 'AI allowance'],
     ['internal movements', 'own transfers and exchanges'],
     ['automatic sync', 'bank sync'],
     ['rate-limited', 'The bank limits syncing'],

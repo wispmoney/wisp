@@ -144,15 +144,11 @@ export function isUncategorized(transaction: Pick<BankTransaction, 'category' | 
 export const unbrokenDate = (day: string) =>
   formatBankTransactionCompactDate(day).replace(/ /g, '\u00a0');
 
-export function formatWaitingTransactions(count: number, until: string) {
-  const rows = count === 1 ? 'transaction' : 'transactions';
-  return `${count.toLocaleString()} ${rows} will be categorized from ${unbrokenDate(until)}`;
-}
+export const formatWaitingTransactions = (count: number, until: string) =>
+  `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'} will be categorized from ${unbrokenDate(until)}`;
 
-export function formatWaitingNote(count: number, until: string) {
-  const rows = count === 1 ? 'transaction is' : 'transactions are';
-  return `${count.toLocaleString()} ${rows} over the AI limit and will be categorized from ${unbrokenDate(until)}`;
-}
+export const formatWaitingTransaction = (until: string) =>
+  `Will be categorized from ${unbrokenDate(until)}.`;
 
 export const formatWaitingMeanwhile = (count: number) =>
   `You can choose ${count === 1 ? 'its category' : 'their categories'} yourself now`;

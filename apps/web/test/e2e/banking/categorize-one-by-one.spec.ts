@@ -530,7 +530,7 @@ test("a merchant's transactions that fail to load say so in Categorize and in th
   const details = transactionDetails(page);
   await details.merchant.click();
   await retry(details.root, "Couldn't load transactions");
-  await expect(details.root.getByText('This payment')).toBeVisible();
+  await expect(details.root.getByText('This one')).toBeVisible();
 });
 
 test('a merchant paid in two currencies shows its total in the main one, also when that changes during the step', async ({

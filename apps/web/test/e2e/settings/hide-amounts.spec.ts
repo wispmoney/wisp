@@ -388,7 +388,7 @@ test("a transaction's details hide the amounts around it, in its bank details an
   await hideAmountsElsewhere(page);
   await expect(details.amount).toHaveText('-€••••');
   await expect(details.aroundRows).toHaveText([
-    '29 OctThis payment · More than before-€••••Original amount -$••••',
+    '29 OctThis one · More than before-€••••Original amount -$••••',
     '29 SepLess than before-€••••Original amount -$••••',
     '29 Aug-€••••Original amount -$••••',
   ]);

@@ -81,7 +81,7 @@ for (const {what, transaction, value, reason} of [
     what: 'waiting for the AI allowance',
     transaction: {category: null, categoryStatus: 'PENDING', categoryWaitingUntil: '2026-12-03'},
     value: 'Waiting until 3 Dec',
-    reason: ['1 transaction is over the AI limit and will be categorized from 3 Dec.'],
+    reason: ['Will be categorized from 3 Dec.'],
   },
   {
     what: 'kept while AI categorization is off',
@@ -151,7 +151,7 @@ for (const viewport of [
     await expect(details.series).toContainText(/Monthly · Next expected \d+ Nov 2026/);
     await expect(details.aroundRows).toHaveText([
       /^29 Sep.*€1\.50 less than before-€11\.49$/,
-      /^29 Aug.*This payment · €2\.00 more than before-€12\.99$/,
+      /^29 Aug.*This one · €2\.00 more than before-€12\.99$/,
       /^29 Jul.*€1\.00 more than before-€10\.99$/,
     ]);
     await expect(details.allAround).toHaveText('All 5 payments');
@@ -188,7 +188,7 @@ test('a one-off shows its merchant’s payments around it without comparing them
   await expect(details.series).toHaveCount(0);
   await expect(details.aroundRows).toHaveText([
     /^29 Aug.*-€12\.99$/,
-    /^15 Aug.*This payment.*-€54\.00$/,
+    /^15 Aug.*This one.*-€54\.00$/,
     /^29 Jul.*-€10\.99$/,
   ]);
   await expect(details.around).not.toContainText('than before');
@@ -201,15 +201,51 @@ test('a one-off shows its merchant’s payments around it without comparing them
   await expect(page).toHaveURL(/[?&]merchantGroup=/);
 });
 
-test('the only payment to a merchant says it is the first', async ({page, bankData}) => {
-  const {bankAccounts} = await bankData(fetchedThrough(TODAY, ONE_OFF));
+test('income that repeats is called recurring income, among the transactions around it', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(
+    fetchedThrough(
+      TODAY,
+      payments(MERCHANT, 'INCOME', [
+        ['2026-10-29', '900.00'],
+        ['2026-09-29', '900.00'],
+        ['2026-08-29', '900.00'],
+      ]),
+    ),
+  );
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
   const details = transactionDetails(page);
-  await expect(details.around).toContainText(
-    `First payment to ${MERCHANT}. Later ones will show up here.`,
-  );
-  await expect(details.allAround).toHaveCount(0);
+  await expect(details.series).toContainText(/^Recurring income.*Next expected \d+ Nov 2026/);
+  await expect(details.around).toHaveAccessibleName('Transactions around this one');
+  await expect(details.aroundRows.first()).toContainText('This one');
 });
+
+for (const {what, amount, first, title} of [
+  {
+    what: 'payment to a merchant',
+    amount: '-54.00',
+    first: `First payment to ${MERCHANT}. Later ones will show up here.`,
+    title: 'Payments around this one',
+  },
+  {
+    what: 'income from a merchant',
+    amount: '54.00',
+    first: `First transaction from ${MERCHANT}. Later ones will show up here.`,
+    title: 'Transactions around this one',
+  },
+])
+  test(`the only ${what} says it is the first`, async ({page, bankData}) => {
+    const {bankAccounts} = await bankData(
+      fetchedThrough(TODAY, payments(MERCHANT, 'ENTERTAINMENT', [['2026-08-15', amount]])),
+    );
+    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+    const details = transactionDetails(page);
+    await expect(details.around).toContainText(first);
+    await expect(details.around).toHaveAccessibleName(title);
+    await expect(details.allAround).toHaveCount(0);
+  });
 
 test('six payments to a merchant on one day: the last one listed shows with two others, and the link to them counts them all', async ({
   page,
@@ -230,7 +266,7 @@ test('six payments to a merchant on one day: the last one listed shows with two 
   await page.goto(`/transactions?transactionId=${transactions[5].id}`);
   const details = transactionDetails(page);
   await expect(details.aroundRows).toHaveCount(3);
-  await expect(details.aroundRows.last()).toContainText('This payment');
+  await expect(details.aroundRows.last()).toContainText('This one');
   await expect(details.allAround).toHaveText('All 6 transactions');
 });
 

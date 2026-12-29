@@ -413,7 +413,7 @@ test('rows past the AI allowance say Waiting under a note with their count, the 
   const {list, note, row} = await waitingHistory(page, bankData);
   await openList(page);
   await expect(note.getByRole('heading')).toHaveText(
-    '2 transactions are over the AI limit and will be categorized from 3 Dec.',
+    '2 transactions will be categorized from 3 Dec.',
   );
   await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
   const [searchLine, shown] = await Promise.all([boxOf(list.toolbar), boxOf(note)]);
@@ -481,7 +481,7 @@ for (const width of [320, 390, 1440]) {
   });
 }
 
-test('with nothing over the AI limit, late counts bring the rows in where the grey ones stood', async ({
+test('with nothing waiting for a date, late counts bring the rows in where the grey ones stood', async ({
   page,
   bankData,
 }) => {
@@ -566,7 +566,7 @@ for (const width of [320, 390, 1440])
       })
       .toContainEqual(expect.objectContaining({waiting: 1, waitingUntil: '2027-02-10'}));
     await page.reload();
-    await expect(note.getByRole('heading')).toContainText('1 transaction is over the AI limit');
+    await expect(note.getByRole('heading')).toContainText('1 transaction will be categorized from');
   });
 
 test('at 390px a waiting note whose words grow a line leaves the rows in place', async ({
@@ -638,7 +638,7 @@ test('a waiting row given a category in the rail leaves the waiting list, and th
   await details.update.click();
   await expect(list.rows).toHaveCount(1);
   await expect(note.getByRole('heading')).toHaveText(
-    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027.',
+    '1 transaction will be categorized from 15 Jan 2027.',
   );
   await expect(note).toContainText('You can choose its category yourself now. AI allowance');
 });
@@ -680,7 +680,7 @@ test('a closed waiting note gives its room back and stays closed over reloads wh
   await page.clock.setFixedTime(Date.parse(closedAt) + 31 * 24 * 60 * 60 * 1000);
   await page.reload();
   await expect(note.getByRole('heading')).toHaveText(
-    '1 transaction is over the AI limit and will be categorized from 1 Mar 2029.',
+    '1 transaction will be categorized from 1 Mar 2029.',
   );
   await expect(note).toContainText('You can choose its category yourself now. AI allowance');
 });
