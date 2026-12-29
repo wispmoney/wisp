@@ -7,6 +7,10 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {notice} from '@/components/core/notice';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {
+  bankConnectionsQueryOptions,
+  useGetAllBankConnections,
+} from '@/features/banking/api/use-get-all-bank-connections';
+import {
   useIsAccountRemoval,
   useRemoveBankAccount,
   useUpdateBankAccount,
@@ -78,12 +82,20 @@ export function RemoveAccountDialog({
     ...asking,
     queryKey: bankImportsQueryOptions.queryKey,
   });
+  const {bankConnections, ...read} = useGetAllBankConnections();
+  const {answer: connections, failure: accountFailure} = useFreshAnswer(
+    {...read, data: bankConnections},
+    {...asking, queryKey: bankConnectionsQueryOptions.queryKey},
+  );
   const transactionCount = counted?.pages[0]?.total;
   const importCount = listed?.filter(
     ({accounts}) => accounts.length > 0 && accounts.every(({id}) => id === account.id),
   ).length;
   const countsImports = imports.state !== 'off';
-  const isCounted = transactionCount !== undefined && (!countsImports || importCount !== undefined);
+  const isCounted =
+    connections !== undefined &&
+    transactionCount !== undefined &&
+    (!countsImports || importCount !== undefined);
   const ref = {connectionId: connection.id, accountId: account.id};
 
   const remove = async () => {
@@ -145,6 +157,9 @@ export function RemoveAccountDialog({
           ...(countsImports ? [['Imports', count(importCount)] satisfies [string, string]] : []),
         ]}
       />
+      {accountFailure && (
+        <FailedLoad size='line' title="Couldn't load your accounts" failure={accountFailure} />
+      )}
       {transactionFailure && (
         <FailedLoad size='line' title="Couldn't load transactions" failure={transactionFailure} />
       )}

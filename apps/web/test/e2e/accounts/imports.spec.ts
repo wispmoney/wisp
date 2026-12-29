@@ -15,6 +15,7 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside} from '../../utils/file-import';
 import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -41,13 +42,19 @@ async function importAs(page: Page, alias: string, file: ReturnType<typeof state
     await page.request.get(`${API_URL}/bank-connections`)
   ).json()) as BankConnection[];
   const connectionId = connections.find(({provider}) => provider === 'file')!.id;
-  const accountId = accounts[0].id;
+  const account = {connectionId, accountId: accounts[0].id};
+  await rename(page, account, alias);
+  return account;
+}
+
+type AccountIds = {connectionId: string; accountId: string};
+
+async function rename(page: Page, {connectionId, accountId}: AccountIds, alias: string) {
   const named = await page.request.patch(
     `${API_URL}/bank-connections/${connectionId}/accounts/${accountId}`,
     {data: {alias} satisfies UpdateBankAccountRequest, headers: APP_ORIGIN_HEADERS},
   );
   expect(named.ok()).toBe(true);
-  return {connectionId, accountId};
 }
 
 const importRows = (scope: Page | Locator) =>
@@ -156,24 +163,28 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(rows.filter({hasText: '2 files · 5 new'})).toHaveCount(0);
   });
 
-  test('an import can be deleted only once what goes with it is read, and a failed read is tried again there', async ({
+  test('an import can be deleted only once what goes with it is read, by the names it has now, and a failed read is tried again there', async ({
     page,
     freshAccount: _account,
   }) => {
-    await importStatements(page.request, [
+    const account = await importAs(
+      page,
+      'Example Old Name',
       statement('current.xml', {entries: [shopping('2026-10-01'), shopping('2026-10-02')]}),
-    ]);
+    );
     await page.goto('/settings/data');
     await importRows(page).first().click();
     const remove = addDataPage(page)
       .showing('Statement imported')
       .getByRole('button', {name: 'Delete import'});
     await expect(remove).toBeVisible();
+    await rename(page, account, 'Example New Name');
     const url = `${API_URL}/bank-imports`;
     const release = await holdRequests(page, url, {
       method: 'GET',
       then: (route) => fulfillError(route, 429),
     });
+    const answerNames = await holdRequests(page, `${API_URL}/bank-connections`, {method: 'GET'});
     const question = addDataPage(page).showing('Delete this import?');
     const confirm = question.getByRole('button', {name: 'Delete import'});
     const goesToo = question.getByRole('list', {name: 'Deleted too'});
@@ -188,9 +199,18 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(question).toContainText("Couldn't load your imports");
     await expect(confirm).toBeDisabled();
     await page.unroute(url);
-    await question.getByRole('button', {name: 'Try again'}).click();
+    try {
+      const counted = page.waitForResponse(url);
+      await question.getByRole('button', {name: 'Try again'}).click();
+      await (await counted).finished();
+      await nextFrames(page);
+      await expect(question).toContainText('This deletes the … transactions it added');
+      await expect(confirm).toBeDisabled();
+    } finally {
+      answerNames();
+    }
     await expect(question).toContainText('This deletes the 2 transactions it added');
-    await expect(goesToo.getByRole('listitem')).toHaveCount(1);
+    await expect(goesToo.getByRole('listitem')).toHaveText(['Example New NameDeleted too']);
     await expect(confirm).toBeEnabled();
   });
 

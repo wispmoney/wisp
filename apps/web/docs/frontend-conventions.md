@@ -167,7 +167,7 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
 - `useCurrentAccount` reads only query fields that change with the account: TanStack Query re-renders per field read, so `isFetching` would push the stale account into the router context.
 - A read that a write waits for runs in its mutation or `useAwaitedRead`: a query pauses offline, a bare request misses an ended session.
-- A question before a deletion or a merge states and allows only what a read since it opened says (`src/hooks/use-fresh-answer.ts`): from cached data someone would delete more than they were told.
+- A question before a deletion or a merge states and allows only what a read begun after opening says (`src/hooks/use-fresh-answer.ts`): from cached data someone would delete more than they were told.
 - A finished request, password included, goes after one second (`src/query-client.ts`).
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData` (as in `src/features/transactions/components/transactions-page.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is a `bankTransactionFilterSchema` field, listed by `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); others miss the request, Clear filters and chips. The Filters count includes the dates and leaves out the search and the order.
