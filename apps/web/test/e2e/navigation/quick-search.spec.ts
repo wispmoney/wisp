@@ -99,7 +99,7 @@ test.describe('quick search', () => {
     const placed = await scroller.evaluate(({scrollTop}) => scrollTop);
     const {layer, field, recent} = await openQuickSearch(page);
     await expect(recent.getByRole('link')).toHaveCount(5);
-    await expect(layer.getByRole('link', {name: 'View all transactions'})).toBeVisible();
+    await expect(layer.getByRole('link', {name: 'See all transactions'})).toBeVisible();
 
     await page.keyboard.type('bookshop');
     const {results, transactions} = quickSearch(page);

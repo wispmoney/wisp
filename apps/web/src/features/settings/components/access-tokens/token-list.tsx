@@ -21,10 +21,7 @@ import {RevokeTokenDialog} from './revoke-token-dialog';
 import {useOpenCreateToken} from './use-open-create-token';
 
 const EXPIRES_SOON_DAYS = 14;
-const NO_TOKENS = {
-  title: 'No access tokens yet',
-  detail: 'A token lets another program, such as an AI tool, read your data in Wisp.',
-};
+const NO_TOKENS = 'No access tokens yet';
 const TOKEN_WORDS = [{title: 'Example integration', detail: 'Last used yesterday'}];
 
 function lastUse(lastUsedAt: string | null) {
@@ -71,10 +68,7 @@ export function TokenList({
         <div role='status'>
           <span className='sr-only'>Loading access tokens</span>
           {size === 0 ? (
-            <EmptyText
-              title={<WordBone words={NO_TOKENS.title} />}
-              detail={<WordBone words={NO_TOKENS.detail} />}
-            />
+            <EmptyText title={<WordBone words={NO_TOKENS} />} />
           ) : (
             <RowBones look='wrapped' rows={TOKEN_WORDS} count={size} />
           )}
@@ -83,7 +77,7 @@ export function TokenList({
     return (
       <>
         {tokens.length === 0 ? (
-          <EmptyText {...NO_TOKENS} />
+          <EmptyText title={NO_TOKENS} />
         ) : (
           <RowList ref={list}>
             {tokens.map((token, index) => (
@@ -114,7 +108,7 @@ export function TokenList({
     <>
       <PropertyGroup
         title='Access tokens'
-        detail="An AI tool can read everything in your account, but can't change anything."
+        detail="An AI tool can read your accounts, transactions and tags, but can't change anything."
         action={
           <Button ref={create} variant='text' onClick={(event) => openCreate(event)}>
             New token

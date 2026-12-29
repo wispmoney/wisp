@@ -79,7 +79,7 @@ export function SearchPanel({
   const seeResults = hasMore
     ? `See all ${countLabel(transactions.total, 'transaction')}`
     : 'See results in Transactions';
-  const allLink = isSearching ? seeResults : 'View all transactions';
+  const allLink = isSearching ? seeResults : 'See all transactions';
 
   const openFromField = (event: KeyboardEvent) => {
     event.preventDefault();
