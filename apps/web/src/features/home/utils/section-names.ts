@@ -4,7 +4,7 @@ export const HOME_SECTIONS = {
   categories: 'By category',
   needs: 'Needs you',
   standsOut: 'Stands out this month',
-  coming: 'Coming up',
+  coming: 'Upcoming',
   latest: 'Latest transactions',
 } as const;
 

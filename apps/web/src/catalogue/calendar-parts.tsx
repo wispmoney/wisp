@@ -14,11 +14,12 @@ import {formatEstimate, signed} from '@/features/banking/utils/recurring-format'
 import {amountTexts} from '@/features/upcoming/utils/amount-texts';
 import {formatMoney} from '@/utils/money';
 
+import {inTurn} from './in-turn';
 import {Chapter, ForcedWithin, Specimen} from './parts';
 import {type SampleLogo, sampleLogoUrl} from './sample-logos';
 
-const ICONS = [Zap, House, Tv, Dumbbell, ShoppingBasket];
-const LOGOS: SampleLogo[] = ['stripes', 'diamond', 'steps', 'moons', 'corner'];
+const ICONS = [Zap, House, Tv, Dumbbell, ShoppingBasket] as const;
+const LOGOS = ['stripes', 'diamond', 'steps', 'moons', 'corner'] as const;
 const FROM = '2026-06-16';
 const TODAY = '2026-06-18';
 const TO = '2026-07-17';
@@ -37,13 +38,13 @@ function amountOf(
 
 const iconMarks = (count: number) =>
   Array.from({length: count}, (_, index) => {
-    const Icon = ICONS[index % ICONS.length];
+    const Icon = inTurn(ICONS, index);
     return <Mark key={index} solid size='cell' icon={<Icon />} />;
   });
 const logoMarks = (logos: SampleLogo[]) =>
   logos.map((logo, index) => <LogoMark key={index} src={sampleLogoUrl(logo)} size='cell' />);
 const logosFor = (count: number) =>
-  logoMarks(Array.from({length: count}, (_, index) => LOGOS[index % LOGOS.length]));
+  logoMarks(Array.from({length: count}, (_, index) => inTurn(LOGOS, index)));
 
 const bills = (marks: ReactNode[], amount: DayAmount): DayPayments => ({marks, amount});
 const income = (marks: ReactNode[], amount: DayAmount): DayPayments => ({

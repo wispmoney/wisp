@@ -260,6 +260,10 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		[accountId, transactionId],
 	);
 	await dataSource.query(
+		`INSERT INTO "closed_tasks" ("accountId", "kind", "subjectId", "state", "closedAt") VALUES ($1, 'homeScreen', $1, '{}', now())`,
+		[accountId],
+	);
+	await dataSource.query(
 		`INSERT INTO "recurring_snapshots" ("accountId", "inputVersion", "rulesVersion", "payload") VALUES ($1, 'v1', 'v1', '{}')`,
 		[accountId],
 	);

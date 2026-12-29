@@ -55,5 +55,3 @@ export const coversSameDays = (range: Partial<DayRange> | undefined, candidate: 
 
 export const findDateFilterPreset = (range: Partial<DayRange> | undefined, calendar: Calendar) =>
   DATE_FILTER_PRESETS.find((candidate) => coversSameDays(range, candidate.getRange(calendar)));
-
-export const DATE_FILTER_HISTORY_YEARS = 10;

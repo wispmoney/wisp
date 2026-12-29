@@ -10,11 +10,12 @@ function keepBehindTab(highlight: HTMLElement, tab: number) {
   const place = () => {
     placedColumns = tabColumns();
     const widths = placedColumns.split(' ').map(parseFloat);
-    const isOnTab = widths[tab] > 0;
+    const width = widths[tab] ?? 0;
+    const isOnTab = width > 0;
     highlight.hidden = !isOnTab;
     if (!isOnTab) return;
     highlight.style.translate = `${sum(widths.slice(0, tab))}px`;
-    fill.style.translate = `${widths[tab] - sum(widths)}px`;
+    fill.style.translate = `${width - sum(widths)}px`;
   };
   const tabsResize = new ResizeObserver(() => {
     if (tabColumns() === placedColumns) return;

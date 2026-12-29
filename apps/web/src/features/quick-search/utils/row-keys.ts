@@ -16,6 +16,6 @@ export function moveAmongRows(event: KeyboardEvent, results: HTMLElement | null)
   const step = STEPS[event.key];
   if (step) {
     event.preventDefault();
-    stops[Math.min(Math.max(at + step, 0), stops.length - 1)].focus();
+    stops[Math.min(Math.max(at + step, 0), stops.length - 1)]?.focus();
   } else if (at > 0 && (isCharacter(event) || event.key === 'Backspace')) field.focus();
 }

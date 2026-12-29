@@ -89,7 +89,7 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
         </>
       }
     >
-      {`Add ${offersImport ? 'a statement file' : 'data'} ${rest}`}
+      {`Add ${offersImport ? 'a statement' : 'data'} ${rest}`}
     </BandMessage>
   );
 }
