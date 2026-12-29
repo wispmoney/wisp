@@ -550,14 +550,26 @@ for (const {change, wasHidden, before, after, first} of [
       },
     );
     expect(saved.ok()).toBe(true);
+    const reminders = `${API_URL}/import-reminders`;
+    const release = await holdRequests(page, reminders, {serverFirst: true, times: 1});
     await page.goto(`/accounts?accountId=${id}`);
     const {button, panel, rows, open} = toDo(page);
-    await expect(button).toHaveAccessibleName(before);
-    await accountsPage(page).hideSwitch.click();
-    await expect(button).toHaveAccessibleName(after);
+    const {hideSwitch} = accountsPage(page);
+    try {
+      await expect.poll(() => release.held).toHaveLength(1);
+      await hideSwitch.click();
+      await expect(button).toHaveAccessibleName(after);
+    } finally {
+      release();
+    }
+    await (await release.held[0].response())?.finished();
     await open();
     await expect(rows.first()).toContainText(first);
-    await expect(panel).not.toContainText('Loading what to do');
+    await expect(panel).not.toContainText("Couldn't check your last imports");
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAccessibleName(after);
+    await hideSwitch.click();
+    await expect(button).toHaveAccessibleName(before);
   });
 
 test('To do says there is nothing to do only once the account of every reminder is listed', async ({
