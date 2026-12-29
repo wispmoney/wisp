@@ -920,6 +920,9 @@
   --spacing-control-line: clamp(1.05em, var(--spacing-control) / 2, 1.25em);
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
   --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
+  --spacing-switch-line: calc(
+    --spacing(0.75) + var(--text-detail) * var(--text-detail--line-height)
+  );
   --spacing-note-line: max(var(--spacing-link), 2 * 1.5 * var(--text-meta));
   --spacing-total: calc(var(--text-total) * (var(--text-total--line-height) + 0.12));
   --spacing-reading-gap: 10px;

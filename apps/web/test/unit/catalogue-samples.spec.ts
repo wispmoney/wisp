@@ -40,7 +40,6 @@ const EXCEPTIONS = {
     Row: ['FittingText wraps'],
     DataTable: ['ScrollArea sideways'],
     Meter: ['ShareBar tone=problem'],
-    Switch: ['FailureRoom'],
   },
 };
 const PROGRAM = {timeout: 60_000};

@@ -2,9 +2,8 @@ import {Switch as BaseSwitch} from '@base-ui/react/switch';
 import {type ReactNode, useId, useState} from 'react';
 
 import {cn} from '@/utils/cn';
-import {withoutText} from '@/utils/save-failure';
 
-import {type FailureInPlace, FailureRoom, FailureWords} from './gives-way';
+import {type FailureInPlace, FailureWords} from './gives-way';
 import {HoldRoom} from './hold-room';
 import {LineBone} from './line-bone';
 
@@ -35,15 +34,13 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   );
 
 const ROW =
-  'grid w-full grid-rows-[1fr_auto_auto] gap-x-2.5 text-left font-text text-ink [&_svg]:icon-stroke';
+  'grid w-full grid-rows-[auto_var(--spacing-switch-line)_auto] gap-x-2.5 text-left font-text text-ink [&_svg]:icon-stroke';
 const COLUMNS = {
   marked: 'grid-cols-[auto_minmax(0,1fr)_auto]',
   plain: 'grid-cols-[minmax(0,1fr)_auto]',
 };
-const WORDS = '-col-start-3 min-w-0 wrap-anywhere text-balance';
-const LABEL = cn(WORDS, 'row-start-2 text-row');
-const FAILURE = cn(WORDS, 'row-start-1 row-end-3 self-end text-row');
-const BESIDE = 'row-start-2 row-end-4 self-center';
+const WORDS = '-col-start-3 text-balance wrap-anywhere';
+const BESIDE = 'row-start-1 row-end-3 self-center';
 const TRACK = cn('-col-start-2 h-switch-height w-switch-width rounded-full', BESIDE);
 
 const DIMMED_WHILE_OFF = 'group-disabled/switch:opacity-50 group-aria-disabled/switch:opacity-50';
@@ -69,7 +66,7 @@ export function Switch({
   waitsFor,
   mark,
   action,
-  failure: ownFailure,
+  failure,
   loading = false,
   checked,
   onCheckedChange,
@@ -82,8 +79,7 @@ export function Switch({
   const id = useId();
   const labelId = useId();
   const detailId = useId();
-  const failureId = useId();
-  const failure = ownFailure && whyOff ? withoutText(ownFailure) : ownFailure;
+  const failed = saving || whyOff !== undefined ? undefined : failure?.text;
   const changed = useChanged(detail, loading);
   const loadingLine = waitsFor && (
     <>
@@ -93,31 +89,30 @@ export function Switch({
       </span>
     </>
   );
+  const shownLine = () => {
+    if (saving) return SAVING;
+    if (failed === undefined) return whyOff ?? detail;
+    return (
+      <span className='text-negative'>
+        <FailureWords text={failed} />
+      </span>
+    );
+  };
   const line = (
     <HoldRoom as='text' room={[detail, lineRoom].filter((words) => words !== undefined)}>
-      {loadingLine ?? (saving ? SAVING : (whyOff ?? detail))}
+      {loadingLine ?? shownLine()}
     </HoldRoom>
   );
-  const described = failure?.text ? `${detailId} ${failureId}` : detailId;
   const words = (
     <>
       {mark && <span className={cn('col-start-1', BESIDE, DIMMED_WHILE_OFF)}>{mark}</span>}
-      <span
-        id={labelId}
-        data-gives-way
-        className={cn(LABEL, DIMMED_WHILE_OFF, failure?.text !== undefined && 'opacity-0')}
-      >
+      <span id={labelId} className={cn(WORDS, 'row-start-1 text-row', DIMMED_WHILE_OFF)}>
         {label}
       </span>
-      {failure && (
-        <>
-          <FailureRoom room={failure.room} className={FAILURE} />
-          <span id={failureId} className={cn(FAILURE, 'text-negative')}>
-            {failure.text !== undefined && <FailureWords text={failure.text} />}
-          </span>
-        </>
-      )}
-      <span id={detailId} className={cn(WORDS, 'row-start-3 mt-0.75 text-detail text-ink-quiet')}>
+      <span
+        id={detailId}
+        className={cn(WORDS, 'row-start-2 row-end-4 pt-0.75 text-detail text-ink-quiet')}
+      >
         {line}
       </span>
     </>
@@ -142,7 +137,7 @@ export function Switch({
         nativeButton
         render={<button type='button' />}
         aria-labelledby={labelId}
-        aria-describedby={described}
+        aria-describedby={detailId}
         {...data}
         className={cn('group/switch row-surface outline-none', room)}
       >
@@ -187,7 +182,7 @@ export function Switch({
       </span>
       {failure && (
         <span role='alert' className='sr-only font-text'>
-          {failure.text}
+          {failed}
         </span>
       )}
     </>

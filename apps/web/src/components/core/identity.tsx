@@ -5,7 +5,7 @@ import {cn} from '@/utils/cn';
 import {WordBone} from './line-bone';
 
 const IDENTITY = 'flex flex-col items-center text-center font-text text-balance';
-const IDENTITY_TITLE = '-mx-1 px-1 font-display text-identity wrap-anywhere text-ink';
+const IDENTITY_TITLE = '-mx-3 px-3 font-display text-identity wrap-anywhere text-ink';
 export const IDENTITY_MARK = 'size-identity-mark wide:size-identity-mark-wide';
 
 export function MarkRoom({className, children}: {className?: string; children: ReactNode}) {
