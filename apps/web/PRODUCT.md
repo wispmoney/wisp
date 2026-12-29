@@ -1,10 +1,10 @@
 # Product
 
-What Wisp is for, what it promises and what its screens show. How it looks and behaves is in `DESIGN.md`, how the code is written in `docs/frontend-conventions.md`, and the meaning of each term in the root `GLOSSARY.md`.
+What Wisp is for, what it promises and what its screens show. How it looks and behaves is in `DESIGN.md`, code rules in `docs/frontend-conventions.md`, and terms in the root `GLOSSARY.md`.
 
 ## Who it is for
 
-People with accounts at one or more banks, in any country Enable Banking covers, who want to know where their money goes. They open Wisp on a phone for quick answers, on a computer for longer work. Each person owns their data. Sign-up is meant to be open.
+People with bank accounts, in any country Enable Banking covers, who want to know where their money goes. They use a phone for quick answers, a computer for longer work. Each person owns their data. Sign-up is meant to be open.
 
 The question they come with: am I spending more than usual, and why?
 
@@ -59,7 +59,9 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Deleting an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. Only the API can undo a join, for an hour, if nothing changed since.
 
-**Settings.** Includes read-only, revocable access for AI tools, which expires unless people choose otherwise. It has no clean-up controls.
+**Quick search.** From 1000 px, not in Add data. Its text is never stored.
+
+**Settings.** Includes hiding amounts per device, and read-only, revocable AI access, which expires unless chosen otherwise. No clean-up controls.
 
 ## Rules for figures
 

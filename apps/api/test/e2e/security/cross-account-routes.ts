@@ -143,6 +143,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /mcp', request: () => ({path: '/mcp', bearer: true}), status: 405},
 	{route: 'delete /mcp', request: () => ({path: '/mcp', bearer: true}), status: 405},
 
+	{route: 'get /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 200},
 	{
 		route: 'post /auth/change-email/request',
 		request: (a, b) => ({
@@ -151,7 +152,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 204,
 	},
-	{route: 'get /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 200},
 	{route: 'delete /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 204},
 	{
 		route: 'post /auth/change-email/verify',

@@ -10,8 +10,9 @@ import {
   transactionDetails,
   transactionList,
 } from '../../fixtures';
+import {rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
-import {type BankData, NOW, payment, row} from '../../utils/transaction-correction';
+import {BREAKDOWN_URL, type BankData, NOW, payment, row} from '../../utils/transaction-correction';
 import {chooseCategory} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
 import {startMonthOn} from '../../utils/trends';
@@ -156,6 +157,37 @@ for (const {similar, accounts, hiddenAccount, preview, after} of [
     await expect(details.undo).toBeVisible();
     expect(await groceriesInDecember(page)).toBe(after);
   });
+
+test("when only a similar transaction can change the month's spending and that can't load, the review says so, and Try again brings the effect", async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({
+    accounts: [
+      {
+        ...FETCHED,
+        transactions: [
+          payment('2026-12-09', '20.00', {category: 'TRANSFER_IN', categoryStatus: 'COMPLETED'}),
+          payment('2026-12-08', '5.00', {category: 'REFUND', categoryStatus: 'COMPLETED'}),
+        ],
+      },
+    ],
+  });
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await expect(details.amount).toContainText('€20.00');
+  await rateLimited(page, BREAKDOWN_URL, {times: 1});
+  await chooseCategory(page, 'Income');
+  const failure = details.root.getByText(
+    "Couldn't load this month's spending, so its effect isn't shown.",
+  );
+  await expect(failure).toBeVisible();
+  await details.button('Try again').click();
+  await expect(failure).toHaveCount(0);
+  await expect(details.effect).toHaveCount(0);
+  await expect(details.similar.getByRole('checkbox')).toHaveAccessibleName(/5\.00 in December$/);
+});
 
 test('with months that start on the 25th, the effect and the ready-made dates count that month', async ({
   page,

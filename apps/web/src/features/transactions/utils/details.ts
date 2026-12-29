@@ -6,13 +6,35 @@ import type {
   UndoState,
 } from '@/features/banking/api/use-category-correction';
 import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
-import {formatOwnTransferEvidence} from '@/features/banking/utils/formatters';
+import {
+  formatBankTransactionCategorySource,
+  formatBankTransactionCompactDate,
+  formatBankTransactionDate,
+  formatOwnTransferEvidence,
+  isUncategorized,
+} from '@/features/banking/utils/formatters';
 
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
 
 export const movementLabel = ({financialEventType}: BankTransaction) =>
   financialEventType === 'CURRENCY_EXCHANGE' ? 'Currency exchange' : 'Own transfer';
+
+export const USUAL_REASON = formatBankTransactionCategorySource('AI')!;
+
+export function categoryReason(transaction: BankTransaction) {
+  const {categoryStatus, categorySource, categoryWaitingUntil} = transaction;
+  if (categoryWaitingUntil)
+    return `Waiting until ${formatBankTransactionCompactDate(categoryWaitingUntil)}`;
+  if (categoryStatus === 'FAILED') return 'Categorization failed. Choose a category.';
+  if (isUncategorized(transaction)) return null;
+  return categorySource === 'MANUAL' ? null : formatBankTransactionCategorySource(categorySource);
+}
+
+export const canSetCategory = (transaction: BankTransaction) =>
+  !isMovement(transaction) ||
+  (transaction.financialEventType === 'CURRENCY_EXCHANGE' &&
+    transaction.categorySource === 'MANUAL');
 
 export const saysMoreInTotals = (transaction: BankTransaction) =>
   !isMovement(transaction) || transaction.bankAccountHidden || transaction.leftOutOfTotals;
@@ -164,3 +186,13 @@ export function detailsMessage({
 
 export const messageText = ({text, refreshFailure}: DetailsMessage) =>
   [text, refreshFailure].filter(Boolean).join(' ');
+
+const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
+  formatBankTransactionDate(`2026-${String(month + 1).padStart(2, '0')}-28`),
+);
+
+export const RECURRING_ROOM = {
+  title: 'Recurring payment',
+  words: 'Monthly · Next expected 28 Sep 2026',
+  room: EVERY_MONTH.map((date) => `Every 4 weeks · Next expected ${date}`),
+};

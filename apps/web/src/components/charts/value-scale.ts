@@ -1,3 +1,4 @@
+import {formatCompactCount, formatCount} from '@/utils/count';
 import {formatCompactMoney, formatWholeMoney} from '@/utils/money';
 
 import {axisTicks} from './chart-axis';
@@ -88,8 +89,13 @@ export function runsOf<T>(items: readonly T[], keep: (item: T) => boolean) {
 }
 
 export function axisLabels(ticks: readonly number[], currency: string | null, wide: boolean) {
-  const values = currency === null ? ticks : ticks.map((cents) => cents / 100);
-  const short = values.map((value) => formatCompactMoney(value, currency));
-  const isExact = values.every((value, i) => formatCompactMoney(value, currency, 9) === short[i]);
-  return isExact && !wide ? short : values.map((value) => formatWholeMoney(value, currency));
+  const compact = (tick: number, digits?: number) =>
+    currency === null
+      ? formatCompactCount(tick, digits)
+      : formatCompactMoney(tick / 100, currency, digits);
+  const whole = (tick: number) =>
+    currency === null ? formatCount(tick) : formatWholeMoney(tick / 100, currency);
+  const short = ticks.map((tick) => compact(tick));
+  const isExact = ticks.every((tick, i) => compact(tick, 9) === short[i]);
+  return isExact && !wide ? short : ticks.map(whole);
 }

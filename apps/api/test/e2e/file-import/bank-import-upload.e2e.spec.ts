@@ -57,8 +57,12 @@ describe('Bank import uploads', () => {
 		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(0);
 	});
 
-	it('reads at most two uploads at once, in arrival order, and lets a waiting upload whose client left go', async () => {
-		const {agent, cookie} = await createOwnerWithCookie();
+	it('reads at most two uploads at once and one for each account, in arrival order, and lets a waiting upload whose client left go', async () => {
+		const [first, second, third] = [
+			await createOwnerWithCookie(),
+			await createOwnerWithCookie(),
+			await createOwnerWithCookie(),
+		];
 		const queue = getApp().get(BankImportUploadQueue);
 		const uploadsAre = (reading: number, waiting: number) =>
 			waitFor(
@@ -66,32 +70,33 @@ describe('Bank import uploads', () => {
 				(uploads) => uploads.reading === reading && uploads.waiting === waiting,
 			);
 
-		const first = await openUpload(cookie, [STATEMENT_FILES[0]]);
+		const reading = await openUpload(first.cookie, [STATEMENT_FILES[0]]);
 		await uploadsAre(1, 0);
-		const second = await openUpload(cookie, [STATEMENT_FILES[1]]);
-		await uploadsAre(2, 0);
-		const third = await openUpload(cookie, [STATEMENT_FILES[2]]);
+		const sameAccount = await openUpload(first.cookie, [STATEMENT_FILES[1]]);
+		await uploadsAre(1, 1);
+		const neighbour = await openUpload(second.cookie, [STATEMENT_FILES[2]]);
 		await uploadsAre(2, 1);
-		const leaving = await openUpload(cookie, [CAMT_FILES[3]]);
+		const leaving = await openUpload(third.cookie, [CAMT_FILES[3]]);
 		await uploadsAre(2, 2);
 		leaving.leave();
 		await uploadsAre(2, 1);
-		const fifth = await openUpload(cookie, [MT940_FILE]);
+		const last = await openUpload(third.cookie, [MT940_FILE]);
 		await uploadsAre(2, 2);
 
-		first.finish();
-		expect(await first.reply).toMatchObject({status: 201});
+		neighbour.finish();
+		expect(await neighbour.reply).toMatchObject({status: 201});
 		await uploadsAre(2, 1);
-		third.finish();
-		expect(await third.reply).toMatchObject({status: 201});
-		await uploadsAre(2, 0);
-		fifth.finish();
-		expect(await fifth.reply).toMatchObject({status: 201});
-		second.finish();
-		expect(await second.reply).toMatchObject({status: 201});
+		last.finish();
+		expect(await last.reply).toMatchObject({status: 201});
+		await uploadsAre(1, 1);
+		reading.finish();
+		expect(await reading.reply).toMatchObject({status: 201});
+		await uploadsAre(1, 0);
+		sameAccount.finish();
+		expect(await sameAccount.reply).toMatchObject({status: 201});
 		await uploadsAre(0, 0);
 
-		await Promise.all([importFile(agent, TXT_FILE), importFile(agent, CAMT_FILES[3])]);
+		await Promise.all([importFile(first.agent, TXT_FILE), importFile(first.agent, CAMT_FILES[3])]);
 	});
 
 	it('works out no columns while the column mapper is off', async () => {

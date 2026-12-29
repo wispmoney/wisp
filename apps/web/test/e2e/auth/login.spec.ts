@@ -1,5 +1,6 @@
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
+import {payments} from '../../data/recurring-bank-data.data';
 import {
   API_URL,
   createUnverifiedAccount,
@@ -21,8 +22,7 @@ import {
   expectUnrecognizedFailures,
   failureAtButton,
 } from '../../utils/access-pages';
-import {holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
-import {CORRECTED, OTHERS, SHOP} from '../../utils/category-correction';
+import {TOO_MANY_REQUESTS, holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, recordAuthPageEntrances} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {chooseCategory} from '../../utils/transaction-details';
@@ -38,6 +38,15 @@ const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
     categoryWaitingUntil,
   }),
 );
+
+const SHOP = 'Example Shop';
+const SHOP_PAYMENTS = [
+  ...payments(SHOP, 'SERVICES', [['2026-09-11', '-10.00']]),
+  ...payments(SHOP, 'SHOPPING', [
+    ['2026-09-09', '-12.00'],
+    ['2026-09-07', '-12.00'],
+  ]),
+];
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
@@ -142,7 +151,7 @@ test.describe('Login', () => {
       test.setTimeout(30000);
       const otherAccount = await createVerifiedAccount(request);
       const {bankAccounts} = await bankData({
-        accounts: [{transactions: [CORRECTED, ...OTHERS, ...WAITING]}],
+        accounts: [{transactions: [...SHOP_PAYMENTS, ...WAITING]}],
       });
       const transactionUrl = `/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`;
       const details = transactionDetails(page);
@@ -305,6 +314,17 @@ test.describe('Login', () => {
       await rateLimited(page, `${API_URL}/auth/login`, {times: 1});
       await form.submit.click();
       await expectSaidOnce(page, failureAtButton(page, 'Too many requests. Wait 30 seconds.'));
+      for (const [minutes, wait] of [
+        [15, '15 minutes'],
+        [24 * 60, '24 hours'],
+      ] as const) {
+        await rateLimited(page, `${API_URL}/auth/login`, {
+          times: 1,
+          body: {...TOO_MANY_REQUESTS, retryAfterSeconds: minutes * 60},
+        });
+        await form.submit.click();
+        await expectSaidOnce(page, failureAtButton(page, `Too many requests. Wait ${wait}.`));
+      }
       await loseReplies(page, `${API_URL}/auth/login`, {times: 1, arrives: false});
       await form.submit.click();
       await expectSaidOnce(page, failureAtButton(page, "Couldn't log you in. Try again."));
