@@ -25,7 +25,7 @@ const ANDROID_EDGE =
 const SAMSUNG_INTERNET =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36';
 
-const STEPS = 'Add Wisp to your Home Screen';
+const STEPS = 'Add Wisp to your home screen';
 
 const needRows = (page: Page) =>
   page
@@ -66,7 +66,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     const rows = needRows(page);
     await expect(rows.first()).toContainText('3 uncategorized');
     const card = rows.nth(1);
-    await expect(card).toContainText('Add Wisp to your Home Screen');
+    await expect(card).toContainText('Add Wisp to your home screen');
     await card.getByRole('button', {name: 'Add'}).click();
     const steps = page.getByRole('dialog', {name: STEPS});
     await expect(steps.getByRole('listitem')).toHaveText([
@@ -84,14 +84,14 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.keyboard.press('Escape');
     await expect(steps).toBeHidden();
     await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
-    await expect(card).toContainText('Add Wisp to your Home Screen');
+    await expect(card).toContainText('Add Wisp to your home screen');
 
     await card.getByRole('button', {name: 'Close'}).press('Enter');
     await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    await expect(page.getByText('Add Wisp to your home screen')).toHaveCount(0);
     await page.reload();
     await expect(rows.first()).toContainText('3 uncategorized');
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    await expect(page.getByText('Add Wisp to your home screen')).toHaveCount(0);
   });
 
   test('Appearance opens the steps over Settings, and closing them any way leaves Settings open', async ({
@@ -157,7 +157,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(needRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
+    await expect(needRows(page).nth(1)).toContainText('Add Wisp to your home screen');
 
     await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', []);
     await home(page).phoneBalance.click();
@@ -165,10 +165,10 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.evaluate(() => localStorage.setItem('wisp-install-card-dismissed', '1'));
     await sidebar(page).link('Home').click();
     await expect(needRows(page).first()).toContainText('3 uncategorized');
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    await expect(page.getByText('Add Wisp to your home screen')).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem('wisp-install-card-dismissed'));
     await page.reload();
-    await expect(needRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
+    await expect(needRows(page).nth(1)).toContainText('Add Wisp to your home screen');
 
     await page.evaluate(() => {
       localStorage.setItem('wisp-install-card-dismissed', '1');
@@ -176,7 +176,7 @@ test.describe('Installing Wisp on an iPhone', () => {
         new StorageEvent('storage', {key: 'wisp-install-card-dismissed', newValue: '1'}),
       );
     });
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    await expect(page.getByText('Add Wisp to your home screen')).toHaveCount(0);
   });
 
   test('neither Home nor Appearance offers it when Wisp runs from the Home Screen', async ({
@@ -187,7 +187,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     });
     await page.goto('/');
     await expect(needRows(page).first()).toContainText('3 uncategorized');
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    await expect(page.getByText('Add Wisp to your home screen')).toHaveCount(0);
 
     await page.goto('/settings/appearance');
     await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
@@ -234,11 +234,11 @@ test.describe('Installing Wisp on Android', () => {
     await page.goto('/');
 
     const card = needRows(page).nth(1);
-    await expect(card).toContainText('Add Wisp to your Home Screen');
+    await expect(card).toContainText('Add Wisp to your home screen');
     await card.getByRole('button', {name: 'Add'}).click();
     await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     // Chrome: its prompt opens once per event.
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    await expect(page.getByText('Add Wisp to your home screen')).toHaveCount(0);
   });
 });
 

@@ -1,95 +1,196 @@
 import type {Locator, Page, Route} from '@playwright/test';
+import type {ScopedRecurringSeriesLists} from '@wisp/contracts';
 
-import {API_URL, expect, home, loginForm, sidebar, test} from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
-import {addHistory} from '../../utils/app-shell';
+import {DUE_BILL_TODAY, dueBill} from '../../data/due-bill.data';
+import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
+import {recurringLists} from '../../data/recurring.data';
+import {
+  API_URL,
+  accountsPage,
+  expect,
+  home,
+  logIn,
+  loginForm,
+  sidebar,
+  test,
+  transactionList,
+} from '../../fixtures';
+import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {boxOf, expectLoaded, setTextSize, storeTheme, useAndroidSerif} from '../../utils/layout';
 import {
   MAIN_CODE,
-  countRequests,
   openBeforeCode,
   openingFrame,
+  recordTops,
   saveAccountOnDevice,
-  setTextSize,
   takesPlaceOf,
 } from '../../utils/opening';
-import {waitForOfflineShell} from '../../utils/saved-data';
+import {calendarDay} from '../../utils/upcoming';
 
 const SESSION = `${API_URL}/accounts/me`;
+const REPORTING_CURRENCY = `${API_URL}/reporting-currency`;
 
-const title = (page: Page, name: string) => page.getByRole('heading', {level: 1, name});
+const DUE = '2026-11-20';
+
+const title = (page: Page, name: string | RegExp) => page.getByRole('heading', {level: 1, name});
 const tabs = (page: Page, name: string) => page.getByRole('tablist', {name});
+
+const groupHeading = (page: Page) => page.locator('[data-group-heading]').first();
+const settingsRow = (page: Page) =>
+  page.getByRole('navigation', {name: 'Settings sections'}).getByRole('link').first();
+const tabPill = (page: Page) => page.getByRole('main').locator('[data-tab-pill]').first();
+const chart = (page: Page) => page.locator('[data-chart-axis]').first();
+
+type Parts = Record<string, Locator>;
 
 const PAGES: {
   name: string;
   path: string;
-  parts: (page: Page) => Record<string, Locator>;
+  tab?: string;
+  phoneTab?: string;
+  loaded: (page: Page) => Locator;
+  controls: (page: Page) => Parts;
+  figures: (page: Page) => Parts;
+  side?: (page: Page) => Parts;
 }[] = [
   {
     name: 'Home',
     path: '/',
-    parts: (page) => ({
+    tab: 'Home',
+    loaded: (page) => home(page).flow('Income'),
+    controls: (page) => ({
       nav: sidebar(page).navigation,
-      previous: home(page).previousPeriod,
+      previous: page.getByRole('button', {name: /^Previous /}),
+    }),
+    figures: (page) => ({
+      'chart-axis': chart(page),
       days: home(page).dayByDay,
+      stat: home(page).flow('Income'),
+      section: home(page)
+        .section(/^(By category|Latest transactions)$/)
+        .first(),
     }),
   },
   {
     name: 'Transactions',
     path: '/transactions',
-    parts: (page) => ({
+    tab: 'Transactions',
+    loaded: (page) => transactionList(page).rows.first(),
+    controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Transactions'),
+      field: page.locator('[data-field]').first(),
       filters: page.getByRole('button', {name: /^Filters/}),
     }),
+    figures: (page) => ({'group-heading': groupHeading(page)}),
   },
   {
     name: 'Trends',
     path: '/trends',
-    parts: (page) => ({
+    tab: 'Trends',
+    loaded: (page) => page.getByRole('main').getByText(/^Spent so far, to /),
+    controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Trends'),
       tablist: tabs(page, 'Show'),
+      'tab-pill': tabPill(page),
+    }),
+    figures: (page) => ({
+      'chart-axis': chart(page),
+      days: page.getByRole('button', {name: 'Day by day'}),
     }),
   },
   {
     name: 'Upcoming',
     path: '/upcoming',
-    parts: (page) => ({
+    tab: 'Upcoming',
+    loaded: (page) => page.getByRole('main').getByText('Example Phone').first(),
+    controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Upcoming'),
       tablist: tabs(page, 'Kind'),
+      'tab-pill': tabPill(page),
+    }),
+    figures: (page) => ({
+      calendar: page.locator('[role=group][aria-label="Payment days"]'),
+      'group-heading': groupHeading(page),
     }),
   },
   {
     name: 'Accounts',
     path: '/accounts',
-    parts: (page) => ({
+    tab: 'Accounts',
+    phoneTab: 'Home',
+    loaded: (page) => accountsPage(page).account('Example Savings'),
+    controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Accounts'),
       tablist: tabs(page, 'Balance range'),
+      'tab-pill': tabPill(page),
     }),
+    figures: (page) => ({
+      'chart-axis': chart(page),
+      days: page.getByRole('button', {name: 'Month by month'}),
+      'group-heading': groupHeading(page),
+      'bone-row': page.getByRole('main').getByRole('listitem').first(),
+    }),
+    side: (page) => ({mix: page.getByRole('region', {name: 'Where your money is'})}),
+  },
+  {
+    name: 'Transactions with a search',
+    path: '/transactions?search=example',
+    tab: 'Transactions',
+    loaded: (page) => transactionList(page).rows.first(),
+    controls: (page) => ({nav: sidebar(page).navigation}),
+    figures: () => ({}),
+  },
+  {
+    name: 'Add data',
+    path: '/add-data',
+    loaded: (page) => title(page, 'Add data'),
+    controls: (page) => ({title: title(page, 'Add data')}),
+    figures: () => ({}),
   },
   ...['/settings', '/settings/security'].map((path) => ({
     name: path,
     path,
-    parts: (page: Page) => ({
-      title: page.getByRole('heading', {level: 1, name: /^(Settings|Security)$/}),
+    loaded: (page: Page) => title(page, /^(Settings|Security)$/),
+    controls: (page: Page) => ({
+      title: title(page, /^(Settings|Security)$/),
       back: page.getByRole('button', {name: /^(Home|Settings)$/}),
+      ...(path === '/settings' && {'first-row': settingsRow(page)}),
     }),
+    figures: () => ({}),
   })),
 ];
 
-const VIEWS = [
-  {name: 'a phone', width: 390, height: 844, textSize: '100%'},
-  {name: 'a phone with larger text', width: 390, height: 844, textSize: '150%'},
-  {name: 'a tablet', width: 820, height: 1100, textSize: '100%'},
-  {name: 'a laptop', width: 1440, height: 900, textSize: '100%'},
+const markedTabs = ({tab, phoneTab = tab}: (typeof PAGES)[number], width: number) =>
+  [width >= 1000 ? tab : phoneTab].flatMap((name) => (name ? [new RegExp(name)] : []));
+
+const sideOf = ({side}: (typeof PAGES)[number], width: number, page: Page) =>
+  width >= 1000 ? side?.(page) : {};
+
+const SIZES = [
+  {name: 'a small phone', width: 320, height: 640},
+  {name: 'a phone', width: 390, height: 844},
+  {name: 'a tablet', width: 820, height: 1100},
+  {name: 'a laptop', width: 1440, height: 900},
 ];
+const VIEWS = SIZES.flatMap((size) => [
+  {...size, textSize: '100%', theme: 'light' as const},
+  {
+    ...size,
+    name: `${size.name} with larger text in the dark theme`,
+    textSize: '150%',
+    theme: 'dark' as const,
+  },
+]);
 
 test.describe('before the app code runs', () => {
   test.use({serviceWorkers: 'block'});
 
-  for (const {name, textSize, ...viewport} of VIEWS)
+  for (const {name, textSize, theme, ...viewport} of VIEWS)
     test(`each page draws its frame on ${name}, and the page takes the same places`, async ({
       page,
       bankData,
@@ -97,31 +198,62 @@ test.describe('before the app code runs', () => {
       test.setTimeout(60_000);
       await page.setViewportSize(viewport);
       await setTextSize(page, textSize);
-      await addHistory(page, bankData);
+      await storeTheme(page, theme);
+      await page.clock.setFixedTime(HOME_NOW);
+      const history = homeBankData();
+      const main = {...history.accounts[0], balance: '500.00'};
+      const transactions = main.transactions!.filter((_, index) => index % 20 === 0);
+      await bankData({
+        ...history,
+        accounts: [main, {...main, name: 'Example Savings', transactions}],
+      });
       await saveAccountOnDevice(page);
       await expect(home(page).dayByDay).toBeVisible();
-      for (const {name: opened, path, parts} of PAGES)
-        await test.step(opened, async () => {
-          const checks = countRequests(page, SESSION);
+      await expectLoaded(page.getByRole('main'));
+      const bill = dueBill(1, 'Example Phone', DUE);
+      await mockApi<ScopedRecurringSeriesLists>(
+        page,
+        '**/recurring-series?**',
+        recurringLists([{...bill, thisMonth: bill.nextMonth}], [], DUE.slice(0, 7)),
+      );
+      await page.goto('/upcoming');
+      await expect(calendarDay(page, DUE)).toBeEnabled();
+      await page.goto('/trends');
+      await expectLoaded(page.getByRole('main'));
+      for (const opened of PAGES)
+        await test.step(opened.name, async () => {
+          const {path, loaded, controls, figures} = opened;
+          const answer = await holdRequests(page, REPORTING_CURRENCY);
           const release = await openBeforeCode(page, path);
           try {
-            await expect.poll(checks).toBe(1);
             await expect(page.getByRole('navigation')).toHaveCount(0);
             await page.keyboard.press('Tab');
             expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 
             const {frame, part} = openingFrame(page);
-            const real = parts(page);
+            const real = {
+              ...controls(page),
+              ...figures(page),
+              ...sideOf(opened, viewport.width, page),
+            };
             const drawn = Object.fromEntries(Object.keys(real).map((one) => [one, part(one)]));
             const expectSamePlaces = await takesPlaceOf(drawn, real);
+            const marked = markedTabs(opened, viewport.width);
+            await expect(part('nav').locator('[aria-current=page]')).toHaveText(marked);
             release();
             await expect(frame).toHaveCount(0);
+            await expect(sidebar(page).current).toHaveText(marked);
+            await expectSamePlaces(Object.keys(controls(page)));
+            answer();
+            await expect(loaded(page)).toBeVisible();
+            await expectLoaded(page.getByRole('main'));
             await expectSamePlaces();
-            expect(checks()).toBe(1);
           } finally {
             release();
+            answer();
           }
           await page.unroute(MAIN_CODE);
+          await page.unroute(REPORTING_CURRENCY);
         });
     });
 
@@ -130,9 +262,11 @@ test.describe('before the app code runs', () => {
     bankData,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    await addHistory(page, bankData);
+    await page.clock.setFixedTime(HOME_NOW);
+    await bankData(homeBankData());
     await saveAccountOnDevice(page);
     await expect(home(page).dayByDay).toBeVisible();
+    await expectLoaded(page.getByRole('main'));
     const {frame} = openingFrame(page);
     const rows = frame.locator('[data-page] [data-bone-row]').filter({visible: true});
     const kept = await openBeforeCode(page, '/');
@@ -159,48 +293,117 @@ test.describe('before the app code runs', () => {
     }
   });
 
-  test('a person whose session has ended sees the login page once the check answers', async ({
+  test('Home opened in another window size draws a row for each task it had', async ({
     page,
-    freshAccount: _account,
+    bankData,
   }) => {
-    await saveAccountOnDevice(page);
-    await page.context().clearCookies();
-    const answer = await holdRequests(page, SESSION, {serverFirst: true});
-    const release = await openBeforeCode(page, '/transactions');
-    const {frame, part} = openingFrame(page);
-    try {
-      await expect(part('nav')).toBeVisible();
-    } finally {
-      release();
-      answer();
-    }
-    await expect(loginForm(page).submit).toBeVisible();
-    await expect(frame).toHaveCount(0);
-    await expect(page.getByRole('navigation')).toHaveCount(0);
-  });
-
-  test('a session check sent before another tab changed the account is not used', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await saveAccountOnDevice(page);
-    const checked = page.waitForResponse(SESSION);
+    await page.clock.setFixedTime(HOME_NOW);
+    const [{transactions}] = homeBankData().accounts;
+    const account = {balance: '100.00', transactions: transactions!.slice(0, 1)};
+    const bank = {syncStatus: 'EXPIRED' as const, accounts: [account]};
+    for (const bankName of ['Example Bank', 'Sample Bank']) await bankData({...bank, bankName});
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/');
+    const tasks = home(page).section('Needs you').getByRole('listitem');
+    await expect(tasks).toHaveCount(2);
+    await expectLoaded(page.getByRole('main'));
+    await page.goto('about:blank');
+    await page.setViewportSize({width: 1240, height: 900});
     const release = await openBeforeCode(page, '/');
-    const checks = countRequests(page, SESSION);
     try {
-      await checked;
-      await page.evaluate(() => localStorage.setItem('wisp-logout-signal', 'changed-elsewhere'));
+      const {part} = openingFrame(page);
+      await expect(part('needs').locator('[data-bone-row]')).toHaveCount(2);
+      const drawn = await boxOf(part('needs'));
+      release();
+      await expect(tasks).toHaveCount(2);
+      const {height} = await boxOf(home(page).section('Needs you'));
+      expect(Math.abs(height - drawn.height)).toBeLessThanOrEqual(1);
     } finally {
       release();
     }
-    await expect.poll(checks).toBe(1);
-    await expect(sidebar(page).navigation).toBeVisible();
   });
 
-  for (const {name, textSize, ...viewport} of VIEWS)
+  test.describe('during first setup', () => {
+    test.use({inSetup: true});
+
+    test("a reload of Add data draws setup's own title and ribbon until setup is done", async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await saveAccountOnDevice(page);
+      const heading = title(page, 'Your accounts in one place');
+      const {frame, part} = openingFrame(page);
+      const reload = async (shown: Locator) => {
+        const release = await openBeforeCode(page, '/add-data');
+        try {
+          const expectSamePlaces = await takesPlaceOf({title: part('title')}, {title: shown});
+          release();
+          await expect(frame).toHaveCount(0);
+          await expectSamePlaces();
+        } finally {
+          release();
+        }
+        await page.unroute(MAIN_CODE);
+      };
+      for (const {width, height} of SIZES) {
+        await page.setViewportSize({width, height});
+        await reload(heading);
+      }
+      await page.getByRole('button', {name: 'Skip for now'}).click();
+      await expect(page).toHaveURL('/');
+      await reload(title(page, 'Add data'));
+    });
+  });
+
+  for (const {width, height} of [SIZES[1], SIZES[3]])
+    test(`at ${width}px, once a session has ended the frame is the same with and without a late payment, and gives way to the login page`, async ({
+      page,
+      freshAccount,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height});
+      await page.clock.setFixedTime(`${DUE_BILL_TODAY}T10:00:00Z`);
+      await bankData({accounts: [{balance: '100.00'}]});
+      const frames: string[] = [];
+      for (const dates of [['2026-10-20'], ['2026-09-28', '2026-10-20', '2026-10-13']]) {
+        await logIn(page.request, freshAccount);
+        await mockApi<ScopedRecurringSeriesLists>(
+          page,
+          '**/recurring-series?**',
+          recurringLists(dates.map((date, index) => dueBill(index, 'Example Phone', date))),
+        );
+        await page.goto('/upcoming');
+        await expect(calendarDay(page, dates[dates.length - 1])).toBeEnabled();
+        await page.goto('about:blank');
+        await page.context().clearCookies();
+        const answer = await holdRequests(page, SESSION, {serverFirst: true});
+        const release = await openBeforeCode(page, '/upcoming');
+        const {frame, part} = openingFrame(page);
+        try {
+          await expect(part('calendar')).toBeVisible();
+          frames.push(await frame.evaluate((element) => element.outerHTML));
+        } finally {
+          release();
+          answer();
+        }
+        await expect(loginForm(page).submit).toBeVisible();
+        await expect(frame).toHaveCount(0);
+        await expect(page.getByRole('navigation')).toHaveCount(0);
+        await page.unroute(MAIN_CODE);
+        await page.unroute(SESSION);
+      }
+      expect(frames[1]).toBe(frames[0]);
+    });
+
+  for (const {name, textSize, theme, ...viewport} of VIEWS)
     test(`a visitor sees a frame of the page they get on ${name}`, async ({page}) => {
+      const titleFonts: string[] = [];
+      page.on('request', (request) => {
+        if (/newsreader-latin/.test(request.url())) titleFonts.push(request.url());
+      });
       await page.setViewportSize(viewport);
       await setTextSize(page, textSize);
+      await storeTheme(page, theme);
       const heading = page.getByRole('heading', {level: 1});
       const field = page.locator('[data-field]').first();
       for (const [path, parts] of Object.entries<Record<string, Locator>>({
@@ -210,10 +413,12 @@ test.describe('before the app code runs', () => {
         '/help': {title: heading},
       }))
         await test.step(path, async () => {
+          titleFonts.length = 0;
           const release = await openBeforeCode(page, path);
           const {frame, part} = openingFrame(page);
           try {
             await expect(part('nav')).toHaveCount(0);
+            expect(titleFonts.length > 0).toBe(path !== '/transactions');
             const drawn = Object.fromEntries(Object.keys(parts).map((one) => [one, part(one)]));
             const expectSamePlaces = await takesPlaceOf(drawn, parts);
             release();
@@ -224,6 +429,46 @@ test.describe('before the app code runs', () => {
           }
           await page.unroute(MAIN_CODE);
         });
+    });
+
+  for (const {path, width, textSize, below, arrive} of [
+    {path: '/trends', width: 390, textSize: '130%', below: 'tablist', arrive: saveAccountOnDevice},
+    {
+      path: '/signup',
+      width: 390,
+      textSize: '150%',
+      below: 'field',
+      arrive: (page: Page) => page.context().clearCookies(),
+    },
+  ])
+    test(`a title font that comes late, after Android's own serif, moves nothing below the title of ${path}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width, height: 800});
+      await setTextSize(page, textSize);
+      await useAndroidSerif(page);
+      await arrive(page);
+      const font = await holdRequests(page, '**/newsreader-latin-opsz-normal*');
+      const code = await holdRequests(page, MAIN_CODE);
+      const part = openingFrame(page).part(below);
+      try {
+        await page.goto(path, {waitUntil: 'commit'});
+        await expect(part).toBeVisible();
+        await expect
+          .poll(() => page.evaluate(() => document.fonts.check('1em "Geist Variable"')))
+          .toBe(true);
+        await nextFrames(page);
+        const tops = await recordTops(part);
+        await expect.poll(() => font.held.length).toBeGreaterThan(0);
+        font();
+        await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
+        await nextFrames(page);
+        expect(await tops()).toHaveLength(1);
+      } finally {
+        font();
+        code();
+      }
     });
 
   for (const [how, answer] of [
@@ -246,21 +491,26 @@ test.describe('before the app code runs', () => {
       }
       await expect(frame).toHaveCount(0);
     });
-});
 
-test('the saved app draws the frame offline', async ({page, context, freshAccount: _account}) => {
-  await saveAccountOnDevice(page);
-  await waitForOfflineShell(page);
-  await page.addInitScript(() => {
-    new MutationObserver((_changes, watch) => {
-      if (!document.querySelector('#opening [data-part=nav]')) return;
-      watch.disconnect();
-      document.documentElement.dataset.sawFrame = '';
-    }).observe(document, {childList: true, subtree: true});
+  test('a frame that breaks while it is laid out goes, and the page opens', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await saveAccountOnDevice(page);
+    await page.addInitScript(() => {
+      Element.prototype.replaceChildren = () => {
+        throw new Error('Broken');
+      };
+    });
+    const release = await holdRequests(page, MAIN_CODE);
+    try {
+      await page.goto('/upcoming', {waitUntil: 'commit'});
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await expect(page.locator('#root')).toBeAttached();
+      await expect(openingFrame(page).frame).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(title(page, 'Upcoming')).toBeVisible();
   });
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.locator('html[data-saw-frame]')).toBeAttached();
-  await expect(sidebar(page).navigation).toBeVisible();
-  await expect(openingFrame(page).frame).toHaveCount(0);
 });

@@ -1,43 +1,32 @@
-import {ChevronRight} from 'lucide-react';
 import {useMemo, useState} from 'react';
 
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
-import {Button, LinkEnd, TextLink} from '@/components/core/button';
-import {MoneyWords} from '@/components/core/figure';
-import {HoldRoom} from '@/components/core/hold-room';
+import {Button, TextLink} from '@/components/core/button';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
-import {TEXT_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {useLeavePage, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
-import {cn} from '@/utils/cn';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {HIDDEN_AMOUNT, areAmountsHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {ReadDay} from '../hooks/use-read-day';
-import {LONGEST_DAY} from '../utils/line-room';
 import {type ReadingDay, lastCoveredPeriod} from '../utils/reading-days';
 import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
+import {DayLine, type LineRoom, NothingOn, OnlyDay} from './day-line';
 
-export type LongestLink = {day: ReadingDay; only?: (day: ReadingDay) => string};
-
-export type LineWords = {
+export type LineWords = LineRoom & {
   chart: string;
   spoken: (amount: string) => string;
   compared: string;
   only?: (day: ReadingDay) => string;
   nothing?: (day: string) => string;
-  longest?: LongestLink[];
   row?: (day: ReadingDay) => string;
   noChart?: string;
-  tableTitles?: string[];
   table: DayNames;
 };
-
-export type LineRoom = Pick<LineWords, 'longest' | 'tableTitles'>;
 
 type ReadingLineProps = {
   name: `${string}-chart`;
@@ -62,7 +51,6 @@ type ReadingLineProps = {
 };
 
 const NO_ROOM: ReadingDay[] = [];
-const NO_TITLES: string[] = [];
 
 export function ReadingLine({
   name,
@@ -147,64 +135,47 @@ export function ReadingLine({
             : {children: words.noChart})}
         />
       )}
-      <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
-        <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
-          <div className='min-w-0 grow'>
-            <HoldRoom
-              room={[
-                ...(words.longest ?? LONGEST_DAY).map(({day, only}, i) => (
-                  <span key={i} className={cn('inline-flex items-center', TEXT_LOOK, TEXT_ROOM)}>
-                    <OnlyDay day={day} currency={currency ?? fallbackCurrency} only={only} />
-                  </span>
-                )),
-                <NothingOn key='nothing' day={LONGEST_DAY[0].day} words={words} />,
-              ]}
-            >
-              <div className='flex h-full items-center'>
-                {isLoading && <WordBone className='w-40 text-link' />}
-                {linked?.hasNothing && <NothingOn day={linked} words={words} />}
-                {links && currency && linked?.known && !(linked.hasNothing && words.nothing) && (
-                  <TextLink
-                    {...linkFrom('only', {to: '/transactions', search: links.only})}
-                    data-testid='only-day-link'
-                  >
-                    <OnlyDay day={linked} currency={currency} only={words.only} />
-                  </TextLink>
-                )}
-              </div>
-            </HoldRoom>
-          </div>
-        </div>
-        <div className='min-h-link shrink-0'>
-          <HoldRoom
-            room={(words.tableTitles ?? NO_TITLES).map((title) => (
-              <span key={title} className={cn('inline-flex items-center', TEXT_LOOK, TEXT_ROOM)}>
-                {title}
+      <DayLine
+        longest={words.longest}
+        tableTitles={words.tableTitles}
+        nothing={words.nothing}
+        currency={currency ?? fallbackCurrency}
+        link={
+          <>
+            {isLoading && <WordBone className='w-40 text-link' />}
+            {linked?.hasNothing && <NothingOn day={linked} nothing={words.nothing} />}
+            {links && currency && linked?.known && !(linked.hasNothing && words.nothing) && (
+              <TextLink
+                {...linkFrom('only', {to: '/transactions', search: links.only})}
+                data-testid='only-day-link'
+              >
+                <OnlyDay day={linked} currency={currency} only={words.only} />
+              </TextLink>
+            )}
+          </>
+        }
+        table={
+          <>
+            {isLoading && (
+              <span className='text-link'>
+                <BoneOver>{words.table.title}</BoneOver>
               </span>
-            ))}
-          >
-            <div className='flex min-h-link items-center justify-end @max-day-line:justify-start'>
-              {isLoading && (
-                <span className='text-link'>
-                  <BoneOver>{words.table.title}</BoneOver>
-                </span>
-              )}
-              {day && currency && !hasNoChart && (
-                <Button
-                  variant='text'
-                  data-report-opener='daily'
-                  onClick={(event) => {
-                    setOpener(event.currentTarget);
-                    setTableOpen(true);
-                  }}
-                >
-                  {words.table.title}
-                </Button>
-              )}
-            </div>
-          </HoldRoom>
-        </div>
-      </div>
+            )}
+            {day && currency && !hasNoChart && (
+              <Button
+                variant='text'
+                data-report-opener='daily'
+                onClick={(event) => {
+                  setOpener(event.currentTarget);
+                  setTableOpen(true);
+                }}
+              >
+                {words.table.title}
+              </Button>
+            )}
+          </>
+        }
+      />
       {!isLoading && currency && (
         <DayByDay
           {...words.table}
@@ -229,29 +200,6 @@ export function ReadingLine({
         />
       )}
     </>
-  );
-}
-
-function NothingOn({day, words: {nothing}}: {day: ReadingDay; words: LineWords}) {
-  return nothing && <p className='text-link text-ink-quiet'>{nothing(dayLabel(day.date))}</p>;
-}
-
-function OnlyDay({day, currency, only}: LongestLink & {currency: string}) {
-  const end = <ChevronRight aria-hidden />;
-  if (only || day.only === null)
-    return (
-      <span>
-        {only?.(day)}
-        <LinkEnd icon={end}>{'\u2060'}</LinkEnd>
-      </span>
-    );
-  return (
-    <span>
-      On {dayLabel(day.date)}:{' '}
-      <LinkEnd icon={end}>
-        <MoneyWords size='link'>{centsMoney(day.only, currency)}</MoneyWords>
-      </LinkEnd>
-    </span>
   );
 }
 

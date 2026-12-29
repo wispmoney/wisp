@@ -9,13 +9,15 @@ import {
   init,
   linkedErrorsIntegration,
 } from '@sentry/browser';
-
-import {router} from '@/router';
+import type {RegisteredRouter} from '@tanstack/react-router';
 
 import {scrubBreadcrumb, scrubErrorEvent} from './error-event-scrub';
-import {currentRouteTemplate, routeTemplateOf} from './monitoring';
+import {routeTemplateOf} from './monitoring';
 
-export function startErrorTracking(dsn: string): (error: unknown) => void {
+export function startErrorTracking(
+  dsn: string,
+  router: RegisteredRouter,
+): (error: unknown) => void {
   // Sentry: without its default integrations the SDK records no clicks, console output, requests or page URLs.
   init({
     dsn,
@@ -41,13 +43,13 @@ export function startErrorTracking(dsn: string): (error: unknown) => void {
     sendClientReports: false,
     beforeBreadcrumb: scrubBreadcrumb,
     beforeSend: (event, hint) =>
-      scrubErrorEvent({...event, transaction: currentRouteTemplate()}, hint),
+      scrubErrorEvent({...event, transaction: routeTemplateOf(router)}, hint),
   });
 
-  let route = currentRouteTemplate();
+  let route = routeTemplateOf(router);
   router.history.subscribe(({location}) => {
     const from = route;
-    route = routeTemplateOf(location.pathname);
+    route = routeTemplateOf(router, location.pathname);
     if (route !== from) addBreadcrumb({category: 'navigation', data: {from, to: route}});
   });
 

@@ -151,8 +151,7 @@ export function SchedulePage({
     return {value, label, alert: own && alertOf(own)};
   });
   const drawn = (part: ReactNode) => (outline ? <Outline look={outline}>{part}</Outline> : part);
-  const waitsForTotal =
-    outline !== undefined || waitsForMessage || (recalculating && currency === null);
+  const waitsForTotal = !schedule || waitsForMessage || (recalculating && currency === null);
 
   return (
     <>
@@ -182,7 +181,7 @@ export function SchedulePage({
           >
             <section aria-label={SUMMARY[direction]}>
               <div className={SUMMARY_ROW}>
-                <div className={KIND_PLACE}>
+                <div data-stands className={KIND_PLACE}>
                   <PageSwitch
                     label='Kind'
                     value={direction}

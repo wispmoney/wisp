@@ -1,9 +1,8 @@
 import {type BankAccountJoinCandidate, UNKNOWN_BANK} from '@wisp/contracts';
 import {CircleAlert, FileUp, RefreshCw} from 'lucide-react';
-import {type MouseEvent, type ReactNode, useId} from 'react';
+import {type MouseEvent, useId} from 'react';
 
 import {Button} from '@/components/core/button';
-import {GroupHeading} from '@/components/core/group-heading';
 import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import type {BankArtworkLookup} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
@@ -19,8 +18,8 @@ import {formatMoney} from '@/utils/money';
 
 import {JoinReviewLine} from './account-join-dialog';
 import {AccountRow} from './account-row';
+import {BankHeading} from './bank-heading';
 import {BankLine} from './bank-line';
-import {MarkColumn} from './mark-column';
 
 export type ListProps = {
   artwork: BankArtworkLookup;
@@ -32,37 +31,6 @@ export type ListProps = {
   onImport?: (event: MouseEvent<HTMLElement>) => void;
   onReview: (connectionId: string) => void;
 };
-
-export function BankHeading({
-  mark,
-  name,
-  nameId,
-  detail,
-  value,
-}: {
-  mark: ReactNode;
-  name: ReactNode;
-  nameId?: string;
-  detail?: ReactNode;
-  value?: ReactNode;
-}) {
-  return (
-    <GroupHeading
-      title={
-        <span className='flex items-center gap-row-gap py-1.5'>
-          <MarkColumn className='-mt-display-top'>{mark}</MarkColumn>
-          <span className='min-w-0'>
-            <span id={nameId} className='block'>
-              {name}
-            </span>
-            {detail && <span className='block font-text text-detail text-ink-quiet'>{detail}</span>}
-          </span>
-        </span>
-      }
-      value={value}
-    />
-  );
-}
 
 export function BankSection({
   group,

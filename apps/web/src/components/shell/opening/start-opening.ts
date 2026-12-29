@@ -1,15 +1,18 @@
-import {startEarlySessionCheck} from '@/utils/early-session-check';
-import {readKnownSizes} from '@/utils/known-sizes';
+import {amountsHaveRoom, calendarWeeks, weekHeight} from '@/components/core/calendar-weeks';
+import {WIDEST_STAND_IN, lineFit} from '@/components/core/line-fit';
+import {daysAfter} from '@/utils/calendar-days';
+import {IN_SETUP, LOW_WEEKS, readKnownSizes} from '@/utils/known-sizes';
+import {hasRowCounts} from '@/utils/remembered-counts';
+import {TITLE_FONT, hasFont, startFont} from '@/utils/start-font';
 import {readStorage} from '@/utils/storage';
 import {SAVED_DATA_KEY} from '@/utils/storage-keys';
 import {textSizeNow} from '@/utils/text-size';
 
-import {type OpeningKind, isOutside, openingKind} from './opening-kind';
+import {type OpeningKind, isGuess, isOutside, openingKind} from './opening-kind';
 
 type Markup = {shell: string; pages: Record<OpeningKind, string>; tags: string[]};
 type Opening = Markup & {
   base: string;
-  sessionUrl: string;
   files: string[];
   code: Partial<Record<OpeningKind, number[]>>;
 };
@@ -24,7 +27,7 @@ const NAV_PLACES: Partial<Record<OpeningKind, number>> = {
 const TAB_FILL =
   'absolute inset-0 -z-1 rounded-tab bg-tab-current wide:hidden forced-colors:invisible';
 
-const isWide = () => matchMedia('(width >= 1000px)').matches;
+const isInWideWindow = () => matchMedia('(width >= 1000px)').matches;
 const isDrawable = () => !matchMedia('(width < 1000px) and (height < 300px)').matches;
 
 function preload(files: string[]) {
@@ -38,7 +41,7 @@ function preload(files: string[]) {
 }
 
 function markCurrent(frame: HTMLElement, kind: OpeningKind) {
-  const wide = isWide();
+  const wide = isInWideWindow();
   if (kind === 'settings' || kind === 'section') {
     if (wide) frame.querySelector('[data-part=profile]')!.ariaCurrent = 'page';
     else frame.querySelectorAll('[data-part=nav], .dock-fade').forEach((part) => part.remove());
@@ -54,14 +57,30 @@ function markCurrent(frame: HTMLElement, kind: OpeningKind) {
   tab.prepend(fill);
 }
 
-function keepRooms(frame: HTMLElement) {
+function keepRows(section: Element | null, count: number | undefined) {
+  if (count === 0) section?.remove();
+  const rows = section?.querySelectorAll('[data-bone-row]') ?? [];
+  for (let at = rows.length; at < (count ?? 0); at++) rows[0]?.after(rows[0].cloneNode(true));
+  for (let at = count ?? rows.length; at < rows.length; at++) rows[at].remove();
+}
+
+const hasHomeCounts = () =>
+  hasRowCounts('home', [
+    ...['categories', 'needs', 'standsOut', 'due', 'latest'],
+    ...(isInWideWindow() ? ['accounts'] : []),
+  ]);
+
+function keepRooms(frame: HTMLElement, page: OpeningKind) {
   const sizes = readKnownSizes();
-  if (sizes['home.windowWidth'] !== innerWidth || sizes['home.textSize'] !== textSizeNow()) {
-    frame.querySelectorAll('[data-sized]').forEach((part) => part.remove());
-    return;
-  }
+  if (!hasHomeCounts()) frame.querySelectorAll('[data-sized]').forEach((part) => part.remove());
+  const hasSameLayout =
+    sizes[`${page}.windowWidth`] === innerWidth && sizes[`${page}.textSize`] === textSizeNow();
+  keepRows(frame.querySelector('[data-needs]'), sizes['home.needs']);
+  keepRows(frame.querySelector('[data-mix]'), sizes.accountMix);
+  if (sizes.accountShares === 0) frame.querySelector('[data-share-bar]')?.remove();
+  if (!hasSameLayout) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
-    const height = sizes[`home.${room.dataset.room}`];
+    const height = sizes[`${page}.${room.dataset.room}`];
     if (height > 0) room.style.height = `${height}px`;
   }
 }
@@ -69,20 +88,68 @@ function keepRooms(frame: HTMLElement) {
 function placeDays(frame: HTMLElement) {
   const calendar = frame.querySelector<HTMLElement>('[data-days]');
   if (!calendar) return;
-  const first = (new Date().getDay() + 6) % 7;
-  const end = first + Number(calendar.dataset.days);
-  const shown = Math.ceil(end / 7) * 7;
-  const day = calendar.firstElementChild!;
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 10);
+  const to = daysAfter(today, Number(calendar.dataset.days) - 1);
+  const isWide = isInWideWindow();
+  const {weeks} = calendarWeeks({rows: {late: []}, to, today, isWide});
+  const lowWeeks = readKnownSizes()[LOW_WEEKS] ?? 0;
+  const hasRoom = amountsHaveRoom(
+    frame.querySelector('[data-day-room]')!.getBoundingClientRect().width,
+    isWide,
+  );
+  const heights = weeks.map((_, index) => weekHeight(index < lowWeeks, hasRoom));
+  calendar.style.height = `calc(${heights.join(' + ')} + ${weeks.length - 1} * var(--spacing-day-gap))`;
+  calendar.style.gridAutoRows = '1fr';
+  const empty = calendar.firstElementChild!;
   calendar.replaceChildren(
-    ...Array.from({length: shown}, (_, index) => {
-      const cell = day.cloneNode() as Element;
-      cell.classList.toggle('invisible', index < first || index >= end);
+    ...weeks.flat().map((day) => {
+      const cell = empty.cloneNode() as Element;
+      const isShown = day >= today && day <= to;
+      cell.classList.toggle('invisible', !isShown);
       return cell;
     }),
   );
 }
 
-function draw(kind: OpeningKind, {shell, pages, tags}: Markup) {
+function placePills(frame: HTMLElement) {
+  for (const pill of frame.querySelectorAll<HTMLElement>('[data-tab-pill]')) {
+    const {offsetLeft, offsetTop, offsetWidth, offsetHeight} =
+      pill.parentElement!.querySelector<HTMLElement>('[role=tab][data-active]')!;
+    const sizes = {left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight};
+    for (const [side, size] of Object.entries(sizes))
+      pill.style.setProperty(`--active-tab-${side}`, `${size}px`);
+    pill.hidden = false;
+  }
+}
+
+function fitTitle(frame: HTMLElement) {
+  const copy = frame.querySelector('[data-line-fit]');
+  if (!copy) return;
+  const words = copy.nextElementSibling as HTMLElement;
+  const fit = () => {
+    const {scale, staysOnLine} = lineFit(copy, hasFont(TITLE_FONT) ? 1 : WIDEST_STAND_IN);
+    words.style.whiteSpace = staysOnLine ? 'nowrap' : '';
+    words.style.fontSize = scale < 1 ? `${scale}em` : '';
+  };
+  fit();
+  new ResizeObserver(fit).observe(copy.children[0]);
+}
+
+const skipTitleFont = (frame: HTMLElement) =>
+  frame.querySelectorAll('.font-display').forEach(({classList}) => {
+    classList.replace('font-display', 'font-display-late');
+    classList.add('whitespace-nowrap');
+  });
+
+function draw(
+  kind: OpeningKind,
+  tab: OpeningKind,
+  isGuessed: boolean,
+  {shell, pages, tags}: Markup,
+) {
   const whole = (markup: string) =>
     markup.replace(/~(\d+)~/g, (_, index: string) => tags[Number(index)]);
   const root = document.getElementById('root')!;
@@ -95,12 +162,9 @@ function draw(kind: OpeningKind, {shell, pages, tags}: Markup) {
   else {
     frame.innerHTML = whole(shell);
     frame.querySelector('[data-page]')!.innerHTML = whole(pages[kind]);
-    markCurrent(frame, kind);
+    markCurrent(frame, tab);
   }
-  root.after(frame);
-  keepRooms(frame);
-  placeDays(frame);
-
+  if (isGuessed) skipTitleFont(frame);
   const watch = new MutationObserver(() => {
     if (root.querySelector('main')) end();
   });
@@ -114,15 +178,35 @@ function draw(kind: OpeningKind, {shell, pages, tags}: Markup) {
   };
   watch.observe(root, {childList: true, subtree: true});
   addEventListener('error', endWithoutCode, true);
+
+  try {
+    keepRooms(frame, kind);
+    root.after(frame);
+    placeDays(frame);
+    placePills(frame);
+    fitTitle(frame);
+  } catch {
+    end();
+  }
 }
 
-export function startOpening({base, sessionUrl, files, code, ...markup}: Opening) {
-  startEarlySessionCheck(sessionUrl);
-  const kind = openingKind({
+function startFonts(kind: OpeningKind, isGuessed: boolean) {
+  void startFont('Geist Variable');
+  if (kind !== 'transactions' && !isOutside(kind)) void startFont('Inter Variable');
+  if (kind === 'home') void startFont('Newsreader Figures');
+  if (!isGuessed) void startFont(TITLE_FONT);
+}
+
+export function startOpening({base, files, code, ...markup}: Opening) {
+  const address = {
     path: `/${location.pathname.slice(base.length)}`,
-    hasSearch: location.search !== '',
     hasSavedAccount: readStorage('local', SAVED_DATA_KEY) !== null,
-  });
-  preload((code[kind] ?? []).map((index) => base + files[index]));
-  if (isDrawable()) draw(kind, markup);
+    isInSetup: readKnownSizes()[IN_SETUP] === 1,
+  };
+  const kind = openingKind({...address, hasSearch: location.search !== ''});
+  const tab = openingKind({...address, hasSearch: false});
+  const isGuessed = isGuess(address.path, kind);
+  if (!isGuessed) preload((code[kind] ?? []).map((index) => base + files[index]));
+  if (navigator.serviceWorker?.controller) startFonts(kind, isGuessed);
+  if (isDrawable()) draw(kind, tab, isGuessed, markup);
 }

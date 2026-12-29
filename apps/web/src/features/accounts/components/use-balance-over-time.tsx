@@ -5,13 +5,12 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {Tabs} from '@/components/core/tabs';
 import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balance-trend';
 import {type LineWords, ReadingLine} from '@/features/banking/components/reading-line';
-import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
+import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import {ROOM_CENTS} from '@/features/banking/utils/spending-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -20,18 +19,12 @@ import {useFocusOpener} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {datedRangeLabel} from '@/utils/day-labels';
 
-import {type BalanceRange, trendWindow} from '../utils/balance-range';
+import {type BalanceRange, RANGE_TABS, trendWindow} from '../utils/balance-range';
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
-import {HeldBackLine} from './held-back-line';
-
-const RANGES = [
-  {value: '3m', label: '3M', spokenLabel: '3M, 3 months'},
-  {value: '1y', label: '1Y', spokenLabel: '1Y, 1 year'},
-  {value: 'all', label: 'All', spokenLabel: 'All time'},
-] satisfies {value: BalanceRange; label: string; spokenLabel: string}[];
+import {BalanceChange, BalanceChangeRoom} from './balance-change';
+import {TotalNotes} from './total-notes';
 
 const FAILED = "Couldn't load your earlier balances";
-const LONGEST_DATE = '28 Sep 2025';
 
 type BalanceOverTime = {
   part: string;
@@ -78,18 +71,6 @@ export function useBalanceOverTime({
   const dateLabel = (date: string) => datedRangeLabel(date, date, today);
   const soFar = (day: ReadingDay) => (day.isRunning ? ' so far' : '');
 
-  const comparison = (through: number, compared: number, since: string, unit: string) => (
-    <Comparison
-      moreIsGood
-      joins='on'
-      compared={compared}
-      through={through}
-      newAccounts={[]}
-      currency={unit}
-      names={String}
-      against={{value: 'previous', name: since, title: since}}
-    />
-  );
   const deltaWords = () => {
     if (!trend) return failure ? null : <DeltaBone />;
     if (reading.noDataAfter) return `No data after ${dateLabel(reading.noDataAfter)}`;
@@ -97,17 +78,18 @@ export function useBalanceOverTime({
     if (day && !day.known) return `No balance known for ${dateLabel(day.date)}`;
     const {cents, change} = reading;
     if (cents === null || !change || !reading.currency) return null;
-    return comparison(cents, change.cents, dateLabel(change.since), reading.currency);
+    return (
+      <BalanceChange
+        through={cents}
+        compared={change.cents}
+        since={dateLabel(change.since)}
+        currency={reading.currency}
+      />
+    );
   };
   const roomCurrency = currency ?? now?.currency ?? 'EUR';
   const delta = (
-    <HoldRoom
-      room={[
-        <p key='comparison' className={DELTA}>
-          {comparison(0, ROOM_CENTS, LONGEST_DATE, roomCurrency)}
-        </p>,
-      ]}
-    >
+    <HoldRoom room={[<BalanceChangeRoom key='comparison' currency={roomCurrency} />]}>
       <p className={DELTA}>{deltaWords()}</p>
     </HoldRoom>
   );
@@ -173,16 +155,18 @@ export function useBalanceOverTime({
     line: (
       <>
         {drawn}
-        <Tabs
-          label='Balance range'
-          value={range}
-          onValueChange={(next) => {
-            pickedDay.read(undefined);
-            onRange(next as BalanceRange);
-          }}
-          items={RANGES}
-        />
-        {!onlyAccount && <HeldBackLine scope={isKnownAtAll ? trend?.scope : undefined} />}
+        <div data-stands>
+          <Tabs
+            label='Balance range'
+            value={range}
+            onValueChange={(next) => {
+              pickedDay.read(undefined);
+              onRange(next as BalanceRange);
+            }}
+            items={RANGE_TABS}
+          />
+        </div>
+        {!onlyAccount && <TotalNotes scope={trend?.scope} />}
       </>
     ),
   };

@@ -2,8 +2,10 @@ import {expect, test} from 'vitest';
 
 import {openingKind} from '@/components/shell/opening/opening-kind';
 
-const kindOf = (path: string, {hasSavedAccount = true, hasSearch = false} = {}) =>
-  openingKind({path, hasSavedAccount, hasSearch});
+const kindOf = (
+  path: string,
+  {hasSavedAccount = true, hasSearch = false, isInSetup = false} = {},
+) => openingKind({path, hasSavedAccount, hasSearch, isInSetup});
 
 test('a device with a saved account opens the frame of the page in the address', () => {
   expect(
@@ -29,8 +31,10 @@ test('a public page has its own frame for a visitor, and the bar or dock with a 
   expect(kindOf('/help')).toBe('app');
 });
 
-test('a link from an email and a step page get a plain step frame', () => {
-  expect(kindOf('/reset-password', {hasSavedAccount: false, hasSearch: true})).toBe('link');
+test('Add data has its own frame, during first setup too, and a link from an email or a later step a plain one', () => {
+  expect(kindOf('/add-data')).toBe('addData');
+  expect(kindOf('/add-data', {isInSetup: true})).toBe('setup');
+  expect(kindOf('/reset-password', {hasSavedAccount: false, hasSearch: true})).toBe('reset');
   expect(kindOf('/verify-email', {hasSearch: true})).toBe('link');
   expect(kindOf('/add-data', {hasSearch: true})).toBe('step');
 });

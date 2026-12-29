@@ -13,9 +13,11 @@ import {
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
-import {useBankSync, useCurrentAccountId} from '@/hooks/use-current-account';
+import {isInSetup, useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
+import {useKnownSize} from '@/hooks/use-known-size';
 import {type Opener, useReturnFocus} from '@/hooks/use-return-focus';
 import {takeConnectingBank} from '@/utils/connecting-bank';
+import {IN_SETUP} from '@/utils/known-sizes';
 
 import {useConnectBank} from '../api/use-connect-bank';
 import {
@@ -53,7 +55,9 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const isShown = useMatch({from: ADD_DATA_PATH, shouldThrow: false}) !== undefined;
   if (isShown && !wanted) setWanted(true);
   const rememberOpener = useReturnFocus('Add data');
-  const accountId = useCurrentAccountId();
+  const {currentAccount} = useCurrentAccount({skipFetch: true});
+  const accountId = currentAccount?.id;
+  useKnownSize(IN_SETUP, currentAccount ? Number(isInSetup(currentAccount)) : undefined);
   const firstRunRef = useRef(false);
 
   const ask = useCallback(
@@ -76,6 +80,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const actions = useMemo(
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
+      openHistory: (event?: Opener) => ask({kind: 'history'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
       openBankFile: (bankId: string, event?: Opener) => ask({kind: 'import', bankId}, event),
       openConnect: (event?: Opener) => ask({kind: 'connect'}, event),

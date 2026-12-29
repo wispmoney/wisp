@@ -343,7 +343,7 @@ export function HomeSections({
     categories: '',
     needs: "Couldn't load what needs you",
     standsOut: "Couldn't load what stands out",
-    coming: "Couldn't load what's coming up",
+    coming: "Couldn't load upcoming payments and income",
     latest: "Couldn't load your latest transactions",
   };
   const heights: Partial<Record<HomeSectionKey, number>> = {

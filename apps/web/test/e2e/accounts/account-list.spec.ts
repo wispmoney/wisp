@@ -36,6 +36,7 @@ import {
 import {expectLogoPlate} from '../../utils/bank-connections';
 import {
   animationsSettled,
+  atDoubleText,
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
@@ -272,11 +273,13 @@ test.describe('the Accounts total on a 320px phone', () => {
     });
 
   test('shows zero balances and their total as €0.00', async ({page, bankData}) => {
-    await show(page, bankData, [
+    const accounts = await show(page, bankData, [
       {...checking, balance: '0.00'},
       {...savings, balance: '0.00'},
     ]);
-    await expect(page.getByText('€0.00', {exact: true})).toHaveCount(4);
+    await expect(accounts.bank(BANK).getByText('€0.00', {exact: true})).toHaveCount(3);
+    await expect(accounts.totalFigure).toHaveText('€0.00');
+    await expect(accounts.mix.getByText('€0.00', {exact: true})).toHaveCount(2);
   });
 
   test('adds up a negative and a positive balance to €0.00', async ({page, bankData}) => {
@@ -423,20 +426,19 @@ test('keeps the account list usable at phone widths and with enlarged text', asy
   expect(tabBox.height).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);
 
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '200%';
-  });
-  await expect(row).toBeVisible();
-  await expectNoHorizontalOverflow(page);
+  await atDoubleText(page, async () => {
+    await expect(row).toBeVisible();
+    await expectNoHorizontalOverflow(page);
 
-  await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
-  await expect(page).toHaveURL('/');
-  await page.getByRole('link', {name: /^(Accounts|\d+ accounts?)/}).click();
-  await expect(row).toBeVisible();
-  await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
-  await expect(page).toHaveURL('/');
-  await page.goForward();
-  await expect(row).toBeVisible();
+    await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
+    await expect(page).toHaveURL('/');
+    await page.getByRole('link', {name: /^(Accounts|\d+ accounts?)/}).click();
+    await expect(row).toBeVisible();
+    await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
+    await expect(page).toHaveURL('/');
+    await page.goForward();
+    await expect(row).toBeVisible();
+  });
 });
 
 async function importedAccounts(page: Page, bankData: BankData) {
@@ -498,7 +500,7 @@ test('lists imported accounts under their bank or Unknown bank, and offers a new
   await expect(staleLine).toBeVisible();
   const unknownBank = accounts.bank('Unknown bank');
   await expect(unknownBank.getByText(/^Imported · up to/)).toBeVisible();
-  await expect(accounts.main.getByRole('region').last()).toHaveAccessibleName('Unknown bank');
+  await expect(accounts.banks.last()).toHaveAccessibleName('Unknown bank');
   await expect(accounts.attention).toHaveCount(0);
 
   await ing.getByRole('button', {name: 'Import a newer file'}).click();

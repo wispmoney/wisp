@@ -1,7 +1,8 @@
-import {type ReactNode, type Ref, useEffect, useState} from 'react';
+import {type ReactNode, type Ref, useEffect, useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {SidePlace} from '@/components/core/side-place';
+import {heightOf, useMeasured} from '@/components/core/use-measured';
 import {useWide} from '@/components/core/use-wide';
 import {BandMessage} from '@/components/shared/band-message';
 import {usePageContent} from '@/components/shared/page-status';
@@ -23,15 +24,16 @@ import {
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
-import type {KeptRoom} from '@/hooks/use-kept-room';
+import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
 import {dayLabel} from '@/utils/day-labels';
 
 import type {useCategories} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
+import {useIsEarlierBalanceIn} from '../hooks/use-is-earlier-balance-in';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
 import {currenciesOf, missingRateRooms} from '../utils/missing-rate-rooms';
-import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
+import {rememberDeltaRoom, rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
 import {BalanceReading} from './balance-reading';
 import {FlowReading} from './flow-reading';
@@ -50,7 +52,7 @@ import {
 import {SpendingBreakdown} from './spending-breakdown';
 import {UncountedNote} from './uncounted-note';
 
-type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null};
+type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null; room: KeptRoom};
 
 const VIEWS: Record<
   NonNullable<TrendsSearch['view']> | 'spending',
@@ -152,6 +154,11 @@ export function PeriodReport({
   });
   usePageContent(pace !== undefined && spending !== undefined);
 
+  const hasSeveral = (accounts?.length ?? answered.accountNames.size) !== 1;
+  const isEarlierBalanceIn = useIsEarlierBalanceIn(
+    {today, choice, period, compare: search.compare, calendar},
+    search.view === 'balance' && hasSeveral,
+  );
   const failure = pace ? undefined : totalFailure;
   const {isTogether, reachable, currencies, fallbackCurrency, ...fixed} = useWaitsForNotes({
     round,
@@ -160,11 +167,12 @@ export function PeriodReport({
     hasTotal: reading.pace !== undefined,
     hasFigures: pace !== undefined,
     hasFailed: failure !== undefined,
-    areAnswersIn,
+    areAnswersIn: areAnswersIn && isEarlierBalanceIn,
     total: pace,
     accountNames: answered.accountNames,
     basis: {
       reachable: answered.reachable,
+      missingRooms: answered.missingRooms,
       startedAccounts: answered.startedAccounts,
       unscoped: answered.unscoped,
       currencies: currenciesOf(connections.bankConnections),
@@ -177,6 +185,7 @@ export function PeriodReport({
     : pace && noPaceData(pace, period, {words, isAwaited});
   const isPeriodKnown = !isTogether || notCovered === null;
   const missing = isTogether ? null : notCovered;
+  useSettledRoom(room, columns, {isSettled: Boolean(missing), answer: round});
   const notesAbove = !isTogether && (
     <SpendingNotes
       part={PART}
@@ -228,7 +237,7 @@ export function PeriodReport({
           {(pickedDay) => readingOf({...figures, pickedDay})}
         </PickedDayKeeper>
       </section>
-      {breakdown?.({figures, columns}) ?? (
+      {breakdown?.({figures, columns, room}) ?? (
         <SpendingBreakdown
           {...{figures, columns, room, search, isVisitInTime, categoriesFailure}}
           spending={isPeriodKnown ? spending : undefined}
@@ -257,6 +266,7 @@ function PeriodSpending(figures: ReadingProps) {
       pace={pace}
       unscoped={notes.unscoped}
       room={notes.room}
+      missingRooms={notes.missingRooms}
       startedAccounts={notes.startedAccounts}
       fallbackCurrency={figures.fallbackCurrency}
       names={notes.names}
@@ -268,7 +278,11 @@ function PeriodSpending(figures: ReadingProps) {
       against={flowAgainst(figures)}
       figureRoom={<LeftOverRoom {...figures} />}
       reasonRoom={missingRateRooms(figures).map(noTotal)}
-      deltaRoom={(delta) => <ReportDelta figures={figures}>{delta}</ReportDelta>}
+      deltaRoom={(delta) => (
+        <RememberedDelta isRemembered={pace !== undefined && figures.isRoomKnown && !accounts}>
+          <ReportDelta figures={figures}>{delta}</ReportDelta>
+        </RememberedDelta>
+      )}
       failed={failure && <FailedLoad title="Couldn't load your spending" failure={failure} />}
       above={(picked) => (
         <ReadingLabel note={<UncountedNote figures={figures} part={PART} />}>
@@ -277,4 +291,21 @@ function PeriodSpending(figures: ReadingProps) {
       )}
     />
   );
+}
+
+function RememberedDelta({
+  isRemembered,
+  children,
+}: {
+  isRemembered: boolean;
+  children: ReactNode;
+}) {
+  const delta = useRef<HTMLDivElement>(null);
+  useMeasured(
+    delta,
+    isRemembered ? 'delta' : null,
+    () => [],
+    (element) => rememberDeltaRoom(heightOf(element)),
+  );
+  return <div ref={delta}>{children}</div>;
 }

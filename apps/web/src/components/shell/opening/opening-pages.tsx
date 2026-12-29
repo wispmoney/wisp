@@ -4,37 +4,56 @@ import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FIELD_LOOK} from '@/components/core/field';
-import {Figure, FigureRoom} from '@/components/core/figure';
+import {Figure} from '@/components/core/figure';
 import {FormMessage} from '@/components/core/form-message';
 import {IconButton} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
+import {LineFitCopy} from '@/components/core/line-fit-copy';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PAGE_TITLE, TITLE_BESIDE_SIGN} from '@/components/core/page-look';
 import {PageSwitch} from '@/components/core/page-switch';
-import {Ribbon} from '@/components/core/ribbon';
+import {WeekDays} from '@/components/core/payment-calendar';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
-import {STEP_TITLE, StepSheet} from '@/components/core/step-page';
+import {SectionHeading} from '@/components/core/section-heading';
+import {type StepRibbon, stepColumns} from '@/components/core/step-look';
+import {RibbonPlace, STEP_TITLE, StepSheet} from '@/components/core/step-page';
 import {Tabs} from '@/components/core/tabs';
+import {QUIET_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {TitleLine} from '@/components/core/title-line';
 import {TotalBone} from '@/components/core/total';
 import {WordmarkPicture} from '@/components/core/wordmark';
 import {GroupBones} from '@/components/shared/group-bones';
+import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
+import {BankBones} from '@/features/accounts/components/bank-bones';
+import {TotalLabel} from '@/features/accounts/components/total-label';
+import {RANGE_TABS} from '@/features/accounts/utils/balance-range';
+import {SETUP_TITLE, SKIP_SETUP} from '@/features/add-data/utils/first-setup-copy';
+import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
+import {SectionRowBones} from '@/features/home/components/home-bones';
+import {HOME_SECTIONS} from '@/features/home/utils/section-names';
 import {SETTINGS_GROUPS} from '@/features/settings/sections';
 import {
+  BESIDE_SECTION,
   SECTIONS,
   SECTIONS_NAME,
   SECTION_COLUMN,
   SETTINGS_COLUMNS,
+  UNDER_TITLE,
 } from '@/features/settings/settings-look';
 import {
+  DOCUMENTS,
   DOCUMENT_ALONE,
   DOCUMENT_COLUMNS,
   DOCUMENT_HEADER,
   DOCUMENT_HEADER_ALONE,
+  DOCUMENT_LINKS,
   DOCUMENT_PAGE,
   DOCUMENT_TITLE,
 } from '@/features/support/document-look';
+import {COUNTS_FAILED, ListMeta} from '@/features/transactions/components/list-meta';
+import {ReadingLabel} from '@/features/trends/components/report-frame';
+import {TRENDS_TABS} from '@/features/trends/trends-tabs';
 import {
   KIND_PLACE,
   NOTE_PLACE,
@@ -45,18 +64,22 @@ import {
 } from '@/features/upcoming/schedule-look';
 import {cn} from '@/utils/cn';
 
+import {CALENDAR} from './opening-calendar';
 import type {InApp, Outside} from './opening-kind';
 import {
   AddButton,
   Balance,
   ChartBones,
   Circle,
-  DayLine,
+  DayLineBones,
   Delta,
   FieldBones,
   type OpeningPage,
+  ReportDeltaBones,
+  ReportTotal,
   Section,
-  Stat,
+  SpendingDeltaRoom,
+  StatBones,
   StepperBones,
   TabletRow,
   TitleBone,
@@ -101,23 +124,22 @@ const home: OpeningPage = {
               <div data-room='notesRoom' />
               <Total />
               <div data-room='deltaRoom'>
-                <Delta />
+                <Delta room={<SpendingDeltaRoom />} />
               </div>
               <ChartBones />
-              <DayLine />
-              <FigureRoom
-                as='pair'
-                longest={{text: '€10,000.00'}}
-                className='mt-1.5 border-b border-rule pt-1.75 pb-4.5'
-              >
-                <Stat />
-                <Stat />
-              </FigureRoom>
+              <DayLineBones title='Day by day' />
+              <StatBones />
             </div>
-            <div data-sized className='wide:hidden'>
+            <div data-sized data-part='section' className='wide:hidden'>
               <Section words='By category' rows={3} hasBar />
             </div>
-            <div data-sized className='max-wide:hidden'>
+            <div data-sized data-needs className='max-wide:hidden'>
+              <SectionHeading title={<WordBone words={HOME_SECTIONS.needs} />} />
+              <div data-room='needsRoom' className='overflow-hidden'>
+                <SectionRowBones part='needs' count={1} />
+              </div>
+            </div>
+            <div data-sized data-part='section' className='max-wide:hidden'>
               <Section words='Latest transactions' rows={4} />
             </div>
           </div>
@@ -173,14 +195,14 @@ const transactions: OpeningPage = {
               </TitleLine>
             </div>
             <div className='flex items-center gap-2.25 pt-2 pb-1'>
-              <span className={cn(FIELD_LOOK, 'min-h-field min-w-0 flex-1')} />
+              <span data-part='field' className={cn(FIELD_LOOK, 'min-h-field min-w-0 flex-1')} />
               <Button data-part='filters' variant='field' icon={<SlidersHorizontal />}>
                 <span className='max-wide:sr-only'>Filters</span>
               </Button>
             </div>
-            <div className='flex min-h-meta items-center text-meta'>
+            <ListMeta failed={COUNTS_FAILED}>
               <WordBone className='w-32' />
-            </div>
+            </ListMeta>
             <GroupBones counts={[2, 1, 3, 2]} cells />
           </>
         }
@@ -189,8 +211,6 @@ const transactions: OpeningPage = {
     </PageFrame>
   ),
 };
-
-const TRENDS_TABS = ['Spending', 'Income', 'Left over', 'Balance'];
 
 const tabsOf = (labels: string[]) => labels.map((label) => ({value: label, label}));
 
@@ -215,19 +235,21 @@ const trends: OpeningPage = {
               </div>
               <PageSwitch
                 label='Show'
-                value='Spending'
+                value='spending'
                 onValueChange={nothing}
-                items={tabsOf(TRENDS_TABS)}
+                items={TRENDS_TABS}
               />
             </div>
             <div className='@container'>
-              <div className='flex min-h-link items-center font-text text-delta'>
+              <ReadingLabel>
                 <WordBone className='w-24' />
+              </ReadingLabel>
+              <ReportTotal />
+              <div data-room='deltaRoom'>
+                <ReportDeltaBones />
               </div>
-              <Total />
-              <Delta />
               <ChartBones />
-              <DayLine />
+              <DayLineBones title='Day by day' {...reportLineRoom(CALENDAR)} />
             </div>
           </>
         }
@@ -279,16 +301,11 @@ const upcoming: OpeningPage = {
                 <WordBone className='w-44 text-meta' />
               </div>
               <div className='pt-3'>
-                <div className='grid grid-cols-7 gap-day-gap py-1.5 text-center font-text text-tick text-ink-quiet wide:pb-3'>
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
-                    <span key={day} className='truncate'>
-                      {day}
-                    </span>
-                  ))}
-                </div>
+                <WeekDays />
                 <div
+                  data-part='calendar'
                   data-days={RECURRING_UPCOMING_DAYS}
-                  className='grid auto-rows-(--spacing-day-full) grid-cols-7 gap-day-gap'
+                  className='grid grid-cols-7 gap-day-gap'
                 >
                   <span className='rounded-row bg-surface' />
                 </div>
@@ -319,8 +336,6 @@ const accountsTitle = (
   </>
 );
 
-const RANGES = ['3M', '1Y', 'All'];
-
 const accounts: OpeningPage = {
   phoneHeader: accountsTitle,
   content: (
@@ -330,45 +345,58 @@ const accounts: OpeningPage = {
           <>
             <TitleInPage>{accountsTitle}</TitleInPage>
             <div className='@container'>
-              <div className='flex min-h-link items-center font-text text-delta'>
+              <TotalLabel>
                 <WordBone words='Total balance' />
-              </div>
+              </TotalLabel>
               <Total />
-              <Delta />
+              <Delta room={<BalanceChangeRoom currency='EUR' />} />
               <ChartBones />
-              <DayLine />
-              <Tabs label='Range' value='1Y' onValueChange={nothing} items={tabsOf(RANGES)} />
-              <div className='mt-6'>
-                <RowBones largeMark count={3} />
-              </div>
+              <DayLineBones title='Month by month' {...balancesLineRoom(CALENDAR)} />
+              <Tabs label='Range' value='1y' onValueChange={nothing} items={RANGE_TABS} />
             </div>
+            <BankBones />
           </>
+        }
+        side={
+          <div data-mix>
+            <SectionHeading title={<WordBone words='Where your money is' />} />
+            <div data-share-bar className='pt-1 pb-2'>
+              <LineBone className='h-share-bar' />
+            </div>
+            <RowBones
+              count={2}
+              look='wrapped'
+              dotted
+              rows={[{title: 'Example account', value: '50.0%'}]}
+            />
+          </div>
         }
       />
     </PageFrame>
   ),
 };
 
-const placeRow = (title: string, mark: string, detail?: ReactNode) => (
+const placeRow = (title: string, mark: string, detail?: string) => (
   <Row
     key={title}
     look='place'
     icon={false}
     leading={<LineBone className={mark} />}
     title={<WordBone words={title} />}
-    detail={detail}
+    detail={detail && <WordBone words={detail} />}
   />
 );
 
+const EMAIL = 'user@example.com';
+
 const settingsList = (
   <>
-    {placeRow(
-      'user@example.com',
-      'size-avatar',
-      <span className='max-wide:hidden'>
-        <WordBone words='Profile' />
-      </span>,
-    )}
+    <div data-part='first-row' className='wide:hidden'>
+      {placeRow(EMAIL, 'size-avatar')}
+    </div>
+    <div data-part='first-row' className='max-wide:hidden'>
+      {placeRow(EMAIL, 'size-avatar', 'Profile')}
+    </div>
     {SETTINGS_GROUPS.map(({label, sections}) => (
       <div key={label} className={SECTIONS}>
         <div className={SECTIONS_NAME}>
@@ -393,9 +421,9 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
       <TabletRow>{back}</TabletRow>
       <div className='max-wide:hidden'>{back}</div>
       <div className={cn(SETTINGS_COLUMNS, 'max-wide:mt-0 max-wide:block')}>
-        <div className={cn('wide:pr-columns', isSection && 'max-wide:hidden')}>
+        <div className={cn(BESIDE_SECTION, isSection && 'max-wide:hidden')}>
           <TitleBone words='Settings' />
-          <div className='mt-3 wide:mt-2 wide:pb-4'>{settingsList}</div>
+          <div className={UNDER_TITLE}>{settingsList}</div>
         </div>
         <div
           className={cn(
@@ -414,29 +442,26 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
 function stepPage({
   top,
   title,
-  hasRibbon = false,
+  ribbon = 'room',
+  isRibbonTall,
   children,
 }: {
   top: ReactNode;
   title: string;
-  hasRibbon?: boolean;
+  ribbon?: StepRibbon;
+  isRibbonTall?: boolean;
   children?: ReactNode;
 }) {
   return (
     <StepSheet top={top}>
-      <div className='step-columns step-ends'>
+      <div className={stepColumns(ribbon)}>
         <div className='step-lead'>
-          <div className='step-ribbon step-ribbon-gives-way'>
-            {hasRibbon && <Ribbon look='edge' />}
-          </div>
-          <div
-            data-part='title'
-            className={cn(
-              STEP_TITLE,
-              title.split(' ').length < 4 && 'overflow-hidden whitespace-nowrap',
-            )}
-          >
-            <WordBone words={title} />
+          <RibbonPlace ribbon={ribbon} isTall={isRibbonTall} />
+          <div data-part='title' className={STEP_TITLE}>
+            {title.split(' ').length < 4 && <LineFitCopy words={title} />}
+            <span className='tracking-(--text-step-title--letter-spacing)'>
+              <WordBone words={title} />
+            </span>
           </div>
         </div>
         <div className='step-body'>{children}</div>
@@ -456,7 +481,7 @@ const accessPage = (title: string, passwordAction?: string) =>
   stepPage({
     top: accessTop,
     title,
-    hasRibbon: true,
+    ribbon: 'edge',
     children: (
       <>
         <div className='flex flex-col gap-5.25'>
@@ -474,9 +499,16 @@ const documentPage = (
     <PageFrame className='mb-6'>
       <div className={cn(DOCUMENT_HEADER, DOCUMENT_HEADER_ALONE)}>
         <WordmarkPicture />
-        <span className='flex min-h-control items-center wide:min-h-0'>
-          <WordBone className='w-48' />
-        </span>
+        <div className={DOCUMENT_LINKS}>
+          {DOCUMENTS.map(({to, label}) => (
+            <span
+              key={to}
+              className={cn('inline-flex items-center font-text', TEXT_ROOM, QUIET_LOOK)}
+            >
+              <WordBone words={label} />
+            </span>
+          ))}
+        </div>
       </div>
       <div className={DOCUMENT_COLUMNS}>
         <div className='max-wide:hidden' />
@@ -502,7 +534,20 @@ export const OPENING_PAGES: Record<InApp, OpeningPage> = {
 export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   login: accessPage('Log in to Wisp', 'Forgot your password?'),
   signup: accessPage('Create your account'),
+  reset: stepPage({top: accessTop, title: 'Reset your password'}),
   link: stepPage({top: accessTop, title: 'Check your email'}),
+  addData: stepPage({top: <WordBone words='Home' />, title: 'Add data', ribbon: 'sweep'}),
+  setup: stepPage({
+    top: (
+      <>
+        <WordmarkPicture />
+        <WordBone words={SKIP_SETUP} />
+      </>
+    ),
+    title: SETUP_TITLE,
+    ribbon: 'sweep',
+    isRibbonTall: true,
+  }),
   step: stepPage({top: <WordBone words='Accounts' />, title: 'Add your data'}),
   document: documentPage,
 };

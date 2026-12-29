@@ -35,6 +35,7 @@ export function useMerchantPeriods(
   const picked = periods?.find(({start}) => start === pickedStart);
   const bars = merchant && periods && periodBars(merchant, periods, interval, calendar);
   const read = pointed === null ? picked : periods?.[pointed];
+  const readBar = read && bars?.[periods?.indexOf(read) ?? -1];
   const at = bars?.findIndex(({key}) => key === pickedStart) ?? -1;
   return {
     isShown,
@@ -46,8 +47,7 @@ export function useMerchantPeriods(
     isEmpty: periods?.every((period) => period.count === 0) ?? false,
     at: at < 0 ? Math.max(0, (bars?.length ?? 0) - 1) : at,
     isPicked: picked !== undefined,
-    read: merchant &&
-      read && {...periodTotal(merchant, read), name: bars![periods!.indexOf(read)].name},
+    read: merchant && read && readBar && {...periodTotal(merchant, read), name: readBar.name},
     point: setPointed,
     pick: (index: number | null) =>
       setPickedStart(index === null ? null : (periods?.[index]?.start ?? null)),

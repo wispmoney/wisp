@@ -44,7 +44,7 @@ Code imports only from its own folder and from lower layers.
 - Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form or page). A notice when it has closed or never existed (inline edits, background saves, a dialog closed while saving). A failed row may name it in a line instead.
 - An open core sheet shows failures in place (`DESIGN.md`, "States"): `useFailureReport().inPlace`, and `failsInPlace` on the write.
 - A write whose answer got lost may have saved: it names all it changes in `useWritesTo` (`src/utils/unconfirmed-write.ts`), which reads that again.
-- Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)`. A loading notice goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without a notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
+- Failures the `api` wrapper (`src/utils/api.ts`) already reported get no `Alert` or notice at the call site: check `wasToasted(error)`. A write Wisp makes without a user action passes `quiet: true`, so it throws without a notice. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the notice (`src/query-client.ts`) unless it passes `meta: {background: true}`.
 - A failed read with nothing saved shows `FailedLoad` with `useHeldFailure`, given the query and the other reads its section needs: a retry holds the message until all have settled. No notice.
 - Warnings: an `Alert` for a lasting state that needs action; a notice for a passing one with no place on screen (offline storage unavailable).
 - Info: neither, except a notice explaining a redirect (email already verified, log in to finish).
@@ -59,7 +59,7 @@ Code imports only from its own folder and from lower layers.
 
 ## Hidden amounts
 
-Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide amounts. Names and bank text use `withoutIbans`, or unseen `realText` (`src/utils/account-numbers.ts`). Changing sentences ask `areAmountsHidden`. `src/utils/redraw-pages.ts` redraws pages: state and `useMemo` keep real values. Name fields mask until edited.
+Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide amounts. Names and bank text use `withoutIbans`, or unseen `realText` (`src/utils/account-numbers.ts`). Changing sentences ask `areAmountsHidden`. `src/utils/redraw-pages.ts` redraws pages: state and `useMemo` keep real values. Name fields mask until edited. Real amounts stay where the person checks a file's columns; `formatAmountInFile` and `signedAmountInFile` are for those rows only.
 
 ## Merchant logos
 
@@ -72,6 +72,7 @@ Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide amounts. Names
 - `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins once it draws nothing in Inter, or its text would change font.
 - Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is its own family: letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
 - Start-up with a session waits at most 300 ms for Geist, then 100 for a saved Newsreader (if later: `src/components/core/use-title-font.ts`): Safari draws preloaded fonts late. The login page never waits; Help, the Privacy notice and Terms wait for both, Help for its banner too.
+- A main page's title keeps room for either typeface (`roomInAnyFont`, sized for Android's Noto Serif): its row never rebreaks.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
 - After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence (SIL Open Font License, no reserved name) allows it and ships with the build (`config/font-licences.ts`).
 
@@ -95,7 +96,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 - Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Never add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
-- A long list asks for more rows before its end, where a failed page can be retried. One loaded whole uses `LoadedListEnd` with `useGrownList`; opened lists too. A failed first page shows the error state. Older lists: `LoadMore`.
+- A long list asks for more rows before its end, where a failed page can be retried. One loaded whole uses `LoadedListEnd` with `useGrownList`; opened lists too. A failed first page shows the error state.
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.
 - Optional columns keep their grid track, so the next column's x never changes.
 - Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`); its heading and rows pad 16px (`px-4`).
@@ -122,7 +123,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - **Day:** at rest the figure is today's; a read point gives its own day and balance. No amount stands beside a day without data: a carried point (`carriedFrom`) names the last covered day, links to its transactions and starts no comparison.
 - **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it.
 - **Months** are the owner's, for the range and the points.
-- **An import that ends the total's line early** is named under the range buttons (`HeldBackLine`).
+- **An import that ends the total's line early** is named under the range buttons (`TotalNotes`).
 - **The link's room** is the longest link's, in every range and view (`src/features/banking/utils/line-room.ts`).
 
 ## Settings
@@ -134,7 +135,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room.
 - A yes/no confirmation is a core `Dialog`; closed while running, it reports a failure as a message (`src/features/settings/components/session/log-out-dialog.tsx`).
 - A form that shows something once (backup codes, a new token) calls `hold` while its request runs, blocking every way out. The secret lives only in the form's state (requests: "Query caches"). Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
-- A managed list comes before its setup steps. Create sits in the list's heading line. Row buttons name their item (`Revoke <name>`).
+- A managed list comes before its setup steps. Create sits in the list's heading line. Row buttons name their item (`Delete <name>`).
 - A long list's heading stays in view, except in a short window (`PropertyGroup pinned`). A loading list keeps its row count (`useKnownSize`).
 - AI tool logos: Simple Icons (CC0), in `src/assets/icons/ai-tools/`.
 
@@ -150,7 +151,7 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Input limits that reach the URL: one constant for schema and `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
-- Start-up without a saved account waits for the session check before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once. `App` keeps that answer, and checks again only when it failed for another reason than being signed out.
+- Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once. `App` keeps that answer; it checks again only when the check failed for another reason than being signed out.
 - After a session ends by itself, that account's next login returns to the open page; the first kept wins. A Settings page asked for while logged out, or where a session ended, opens for any account, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id as saved data lasts a day; never the login page's address, which could hold search text. Logging out forgets both.
 
 ## Query caches
@@ -180,4 +181,3 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
 - A sheet or dialog with a search field focuses its title (`initialFocus` in `src/components/core/layer.tsx`), so a phone's keyboard stays closed until it is tapped; quick search, not on phones, focuses the field.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
-- Recharts draws the charts not yet rebuilt: use `ChartContainer` and `ChartTooltip` for pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/components/charts/chart-axis.ts`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

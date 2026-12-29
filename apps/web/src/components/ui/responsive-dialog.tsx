@@ -11,7 +11,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   Drawer,
@@ -21,7 +20,6 @@ import {
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from '@/components/ui/drawer';
 import {SheetContent} from '@/components/ui/sheet';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
@@ -91,17 +89,6 @@ const ResponsiveDialog = ({
   );
 };
 
-const ResponsiveDialogTrigger = ({className, children, ...props}: ResponsiveDialogProps) => {
-  const {isDesktop} = useResponsiveDialogContext();
-  const ResponsiveDialogTrigger = isDesktop ? DialogTrigger : DrawerTrigger;
-
-  return (
-    <ResponsiveDialogTrigger className={className} {...props}>
-      {children}
-    </ResponsiveDialogTrigger>
-  );
-};
-
 const ResponsiveDialogClose = ({className, children, ...props}: ResponsiveDialogProps) => {
   const {isDesktop} = useResponsiveDialogContext();
   const ResponsiveDialogClose = isDesktop ? DialogClose : DrawerClose;
@@ -166,7 +153,6 @@ const ResponsiveDialogContent = ({
       )}
       onEscapeKeyDown={escapeToTopmost}
       onPointerDownOutside={keepOpenForNotices}
-      data-side-sheet={isDesktop && side ? '' : undefined}
       {...(isDesktop && {closeButton: dismiss === 'close'})}
       {...(isDesktop && !side && {ownScroll})}
       {...props}
@@ -245,12 +231,9 @@ const ResponsiveDialogFooter = ({className, children, ...props}: ResponsiveDialo
 export {
   ResponsiveDialog,
   ResponsiveDialogBody,
-  ResponsiveDialogClose,
   ResponsiveDialogContent,
-  ResponsiveDialogCornerClose,
   ResponsiveDialogDescription,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
-  ResponsiveDialogTrigger,
 };

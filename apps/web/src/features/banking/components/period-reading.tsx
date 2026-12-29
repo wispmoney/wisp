@@ -233,17 +233,16 @@ function ReadingFigure({
       {figure()}
     </FigureBesideReset>
   );
-  const room = [
-    figureRoom,
-    ...reasonRoom.map((words) => (
-      <FigureBesideReset key={words}>
-        <Reason>{words}</Reason>
-      </FigureBesideReset>
-    )),
-  ];
+  const room = [figureRoom, ...reasonRoom.map((words) => <ReasonRoom key={words} words={words} />)];
   return (
     <div className={cn('grid min-h-reading', isAtRest ? 'items-end' : 'items-center')}>
       <HoldRoom room={room}>{line}</HoldRoom>
     </div>
   );
 }
+
+export const ReasonRoom = ({words}: {words: string}) => (
+  <FigureBesideReset>
+    <Reason>{words}</Reason>
+  </FigureBesideReset>
+);

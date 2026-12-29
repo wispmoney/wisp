@@ -566,7 +566,7 @@ test.describe('What a page says before it has data', () => {
       }
       await expect(latest.getByRole('listitem').first()).toBeVisible();
       await expect(section('Stands out this month')).toBeVisible();
-      await expect(section('Coming up')).toBeVisible();
+      await expect(section('Upcoming')).toBeVisible();
     });
 
   for (const {path, name, content} of [

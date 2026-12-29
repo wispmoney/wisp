@@ -112,7 +112,7 @@ for (const width of [390, 1440])
     });
 
 for (const {who, banks, note, answers} of [
-  {who: 'two accounts behind', banks: LATE_BANKS, note: 'Leave out', answers: {}},
+  {who: 'two accounts behind', banks: LATE_BANKS, note: 'Leave it out', answers: {}},
   {
     who: 'an account that counts from August',
     banks: [SINCE_AUGUST],
@@ -154,7 +154,7 @@ test('on a first visit whose figures come last, the notes come into room already
   await openRecorded(page, {answers: {[PACE]: 1300}});
   await expect(home(page).heldBack).toBeVisible();
   const placed = await placedOn(page);
-  const heading = placed.find(({what}) => what === 'Coming up: h2 Coming up')!;
+  const heading = placed.find(({what}) => what === 'Upcoming: h2 Upcoming')!;
   const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
   expect(heading.frame).toBeLessThanOrEqual(figure.frame);
   expect(await movedPlaces(page)).toEqual([]);
@@ -167,7 +167,7 @@ async function expectOneChange(page: Page) {
   const income = placed.find(({what}) => what === 'Spending: span Income')!;
   expect(income.places).toHaveLength(2);
   expect(income.moved, 'the room changes as the new figures come').toEqual([changed]);
-  for (const {what, frame, until} of placed.filter(({what}) => /Leave out/.test(what)))
+  for (const {what, frame, until} of placed.filter(({what}) => /Leave it out/.test(what)))
     expect([frame, until + 1], what).toContain(changed);
 }
 

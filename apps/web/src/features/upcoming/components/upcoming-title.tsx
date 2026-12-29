@@ -2,6 +2,7 @@ import {Repeat} from 'lucide-react';
 import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
+import {roomInAnyFont} from '@/components/core/page-look';
 import {TitleLine} from '@/components/core/title-line';
 import {useTitleFont} from '@/components/core/use-title-font';
 
@@ -33,7 +34,12 @@ export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitlePr
         )
       }
     >
-      <h1 ref={title} tabIndex={-1} className={`${font} ${UPCOMING_TITLE}`}>
+      <h1
+        ref={title}
+        tabIndex={-1}
+        style={roomInAnyFont('Upcoming')}
+        className={`${font} ${UPCOMING_TITLE}`}
+      >
         Upcoming
       </h1>
     </TitleLine>

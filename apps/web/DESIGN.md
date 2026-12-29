@@ -3,7 +3,7 @@
 Why Wisp looks and behaves as it does: rules, not numbers.
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
-- **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
+- **Components** live in `src/components/core`, each in every state on the catalogue page (`catalogue.html`), which only the development server serves.
 - **Expected measurements** (`test/catalogue`) compare both with what the browser draws, at phone and desktop width in both themes.
 
 Screens keep old components until rebuilt.
@@ -81,7 +81,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot it has the same room below as beside it.
-- Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them, but never over the next word. An unusable one keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
+- Light actions (Clear, a task row's Reconnect) are coloured text, whose letters line up with the text around them: the press area reaches past them, but never over the next word. An unusable one keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
@@ -89,11 +89,11 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 ## Marks
 
-A round mark starts a row and only decorates. One shared part draws each kind.
+A round mark starts a row and only decorates. One part draws each kind.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, to weigh as much as a logo. A payment has its category's icon on it, a merchant the first letter or digit of its name, in its main category's colour. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), in any row: a logo wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, to weigh like a logo. A payment has its category's icon on it, a merchant the first letter or digit of its name, in its main category's colour. Without a category it is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
 - **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
-- **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). Without room for names, an icon in the first tag's colour stands for them, with their number from two on. The list of tags has that icon on a pale circle (`TagMark`).
+- **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). In tooltips, only dot and name; one shown whole opens none. Without room, an icon in the first tag's colour stands for tags, with their number from two on. The tag list has it on a pale circle (`TagMark`).
 - **An account** has its bank's logo, or its initials; under its bank's heading, its type's icon.
 
 ## Transactions
@@ -119,17 +119,17 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links.
 - The link under a chart reads "On 27 Dec: €12.40"; an empty day says so, without a link. A bar's link names what it opens ("Open December"), with accounts and comparison.
-- Bars start at zero, in their category's colour. Beside money received spending keeps its own, as green would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
+- Bars start at zero, in their category's colour, an account's in ink. Beside money received spending keeps its own, as green would look like money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
 - Lines and markers never stretch.
-- A chart that needs a sentence to explain it is wrong.
+- A chart that needs explaining is wrong.
 - A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Amounts share one notation, or all go. A pressed day narrows only the list.
 
 ## States
 
 Every component and screen handles the states below and long content.
 
-- **Loading** has the shape, places and sizes of what comes, in one grey. A later count or total has its room from the start, and the action beside it always one place. It depends on width and text size, never figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; words beside Home's total, Trends' tabs and Transactions' rows, 2 seconds. A device's first Home fills from the top, after Spending and Total balance. First visits wait for the main currency. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
+- **Loading** has the shape, places and sizes of what comes, in one grey. A later count or total has its room from the start, and the action beside it one place. It depends on width and text size, never figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; words beside Home's total, Trends' tabs and Transactions' rows, 2 seconds. A first Home fills from the top, after Spending and Total balance. First visits wait for the main currency. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data** is the page without answers under one message. Real headings and dates stay; no amount is made up. _Nothing yet_, or no main currency: thin, still lines, open circles. _On its way_: grey shapes with one slow sweep; after a bank's silent day, a clock and still lines. _Recalculating_: only waiting amounts are grey. Only the message is read aloud and in the Tab order; dead choosers are dimmed. When data comes the message folds away. A failed bank is named.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **A message in a page** stands open, never in a box (a drop area's failure keeps its frame): an icon, title, what to do. A failure or warning about someone's money, bank or action colours icon and title; a section that couldn't load stays quiet.
@@ -158,4 +158,4 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Enforcement
 
 - Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, components restyled in use and the older colours, type styles and corners. Only `src/components/ui` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out` without the dock, `?section=buttons,tabs`). Measurements: `npx playwright test --project=catalogue`.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out` without dock, `?section=buttons,tabs`, `?headings` alone). Measurements: `npx playwright test --project=catalogue`.

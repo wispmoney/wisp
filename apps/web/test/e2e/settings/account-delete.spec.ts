@@ -3,7 +3,7 @@ import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {expectAskedAgain} from '../../utils/settings';
 import {toasts} from '../../utils/toasts';
 
-test.describe('Account Settings: Delete account', () => {
+test.describe('Account Settings: Delete Wisp account', () => {
   test.use({viewport: {width: 393, height: 852}});
 
   test('asks for the password before deleting, and Close clears what was typed', async ({
@@ -77,11 +77,11 @@ test.describe('Account Settings: Delete account', () => {
       await dialog.getByRole('button', {name: 'Close'}).last().click();
       await expect(dialog).toBeHidden();
       await open.click();
-      await expect(dialog.getByRole('button', {name: 'Deleting account…'})).toBeDisabled();
+      await expect(dialog.getByRole('button', {name: 'Deleting Wisp account…'})).toBeDisabled();
     } finally {
       release();
     }
-    const failure = "Couldn't delete your account. Try again.";
+    const failure = "Couldn't delete your Wisp account. Try again.";
     await expect(toasts(page)).toHaveText(failure);
     await field.fill(password);
     await confirm.click();
