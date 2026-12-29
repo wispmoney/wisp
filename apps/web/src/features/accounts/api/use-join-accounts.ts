@@ -10,9 +10,7 @@ export function useJoinAccounts() {
     meta: {savesChange: true},
     mutationFn: (body) =>
       api.post<void>('/bank-connections/join', body satisfies BankAccountJoinRequest),
-    onSuccess: async () => {
-      await invalidateAfterImportChange(queryClient);
-    },
+    onSettled: () => invalidateAfterImportChange(queryClient),
   });
   return {joinAccounts: mutateAsync, isPending};
 }

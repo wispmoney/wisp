@@ -189,7 +189,6 @@ export const MAY_SCROLL_BY_THEMSELVES = {
     ...['scroll-area', 'menu', 'popup-content', 'tabs'].map(
       (name) => `src/components/core/${name}.tsx`,
     ),
-    'src/components/ui/scroll-area.tsx',
   ],
   'the older sheet is the box that scrolls, so nothing can lie over its edges': [
     'src/components/ui/drawer.tsx',

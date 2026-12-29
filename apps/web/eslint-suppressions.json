@@ -1,9 +1,4 @@
 {
-  "src/features/accounts/components/account-join-dialog.tsx": {
-    "design/values": {
-      "count": 15
-    }
-  },
   "src/features/banking/components/account-tiles.tsx": {
     "design/values": {
       "count": 1

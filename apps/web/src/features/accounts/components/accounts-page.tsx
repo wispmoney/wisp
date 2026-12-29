@@ -1,6 +1,6 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useRouter} from '@tanstack/react-router';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns, PageFrame, UnderTitleRow} from '@/components/core/page-columns';
@@ -47,21 +47,23 @@ import {withoutOpener} from '@/hooks/use-shown-entry';
 import {entryKey} from '@/utils/page-scroller';
 
 import {joinCandidatesQueryOptions, useJoinCandidates} from '../api/use-join-candidates';
+import {useJoinReview} from '../hooks/use-join-review';
 import {useOpenedAccount} from '../hooks/use-opened-account';
 import {ownerBanks} from '../utils/account-labels';
 import {accountMix} from '../utils/account-mix';
 import type {BalanceRange} from '../utils/balance-range';
 import {shownAccounts} from '../utils/missing-total';
-import {JoinDialog} from './account-join-dialog';
 import {MoneyMix, MoneyMixBones} from './account-mix';
 import {AccountsBones, AccountsList} from './accounts-list';
 import {AccountsTitle} from './accounts-title';
 import {AccountDetails} from './details/account-details';
+import {JoinQuestion} from './join-question';
 
 type AccountsPageProps = {
   search: {
     result?: ConnectResult;
     accountId?: string;
+    join?: string;
     range?: Exclude<BalanceRange, '1y'>;
     day?: string;
   };
@@ -76,7 +78,7 @@ export function AccountsPage(props: AccountsPageProps) {
 }
 
 function Accounts({search}: AccountsPageProps) {
-  const {result, accountId, day} = search;
+  const {result, accountId, join: joinFor, day} = search;
   const range: BalanceRange = search.range ?? '1y';
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
@@ -97,7 +99,8 @@ function Accounts({search}: AccountsPageProps) {
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
   const pairs = useJoinCandidates(bankSync);
   const candidates = useMemo(() => pairs ?? [], [pairs]);
-  const [joinFor, setJoinFor] = useState<string | null>(null);
+  const {review, leaveReview, reviewOpener} = useJoinReview(joinFor);
+  const askToJoin = useEffectEvent(review);
 
   const handled = useRef<typeof result>(undefined);
   useEffect(() => {
@@ -128,7 +131,7 @@ function Accounts({search}: AccountsPageProps) {
               newest &&
               open.some(({syncedConnectionId}) => syncedConnectionId === newest.id)
             )
-              setJoinFor(newest.id);
+              void askToJoin(newest.id);
             else tell();
           })
           .catch(tell);
@@ -211,7 +214,15 @@ function Accounts({search}: AccountsPageProps) {
 
   const line = {range, onRange, pickedDay};
 
-  const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
+  const joinConnection = connections.find(({id}) => id === joinFor);
+  const joinCandidates = bankSync
+    ? candidates.filter(({syncedConnectionId}) => syncedConnectionId === joinFor)
+    : [];
+  const joinOpen = joinConnection !== undefined && joinCandidates.length > 0;
+  const sideLabel = () => {
+    if (joinOpen) return 'Joining accounts';
+    return panelOpen ? 'Account details' : undefined;
+  };
   const title = (
     <AccountsTitle
       attention={attentionCount(connections, now, bankSync)}
@@ -244,7 +255,7 @@ function Accounts({search}: AccountsPageProps) {
         onOpen={openAccount}
         onImport={importOn ? addData.openImport : undefined}
         candidates={bankSync ? candidates : []}
-        onReview={setJoinFor}
+        onReview={(connectionId) => void review(connectionId)}
         line={line}
         totalRef={totalFigure}
         mix={!wide && !addData.awaitsImportAnswer && moneyMix()}
@@ -268,11 +279,14 @@ function Accounts({search}: AccountsPageProps) {
           }
           side={
             wide &&
-            (panelOpen || besideList) && (
-              <SidePlace list={besideList} panel={{ref: setDetailsHost, isOpen: panelOpen}} />
+            (panelOpen || joinOpen || besideList) && (
+              <SidePlace
+                list={besideList}
+                panel={{ref: setDetailsHost, isOpen: panelOpen || joinOpen}}
+              />
             )
           }
-          sideLabel={panelOpen ? 'Account details' : undefined}
+          sideLabel={sideLabel()}
         />
       </PageFrame>
       <AccountDetails
@@ -294,15 +308,13 @@ function Accounts({search}: AccountsPageProps) {
         onImport={addData.openImport}
         onOpenImport={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
       />
-      <JoinDialog
-        open={
-          !!joinConnection &&
-          candidates.some(({syncedConnectionId}) => syncedConnectionId === joinFor)
-        }
-        onOpenChange={(open) => !open && setJoinFor(null)}
+      <JoinQuestion
         connection={joinConnection}
-        candidates={candidates.filter(({syncedConnectionId}) => syncedConnectionId === joinFor)}
+        candidates={joinCandidates}
         connections={connections}
+        panel={detailsHost}
+        opener={() => reviewOpener(joinConnection?.bankAccounts.map(({id}) => id) ?? [])}
+        onClose={leaveReview}
       />
     </>
   );

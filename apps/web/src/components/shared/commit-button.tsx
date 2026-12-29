@@ -26,6 +26,7 @@ export function CommitButton({
   negative = false,
   type,
   className,
+  other,
   onClick,
 }: {
   children: ReactNode;
@@ -39,6 +40,7 @@ export function CommitButton({
   negative?: boolean;
   type?: 'submit';
   className?: string;
+  other?: {label: string; onSelect: () => void};
   onClick?: () => void;
 }) {
   const offline = !useIsOnline() && !busy;
@@ -47,7 +49,7 @@ export function CommitButton({
     return busy ? (status ?? busyLabel) : null;
   };
   return (
-    <div className={cn('@container relative w-full', className)}>
+    <div className={cn('@container relative grid w-full grid-cols-1 gap-2', className)}>
       <Button
         type={type}
         variant={negative ? 'negative' : 'primary'}
@@ -61,6 +63,11 @@ export function CommitButton({
       >
         {children}
       </Button>
+      {other && (
+        <Button variant='quiet' labelLook='long' onClick={other.onSelect}>
+          {other.label}
+        </Button>
+      )}
       <p role='status' className='sr-only'>
         {announced()}
       </p>

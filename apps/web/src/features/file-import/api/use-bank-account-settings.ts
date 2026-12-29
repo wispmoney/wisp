@@ -13,6 +13,7 @@ import type {
 
 import {invalidateBankDerivedData} from '@/features/banking/api/invalidate-bank-derived-data';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
+import {storeBankAccount} from '@/features/banking/api/use-get-all-bank-connections';
 import {HttpError, api} from '@/utils/api';
 
 import {invalidateAfterImportChange} from './use-bank-imports';
@@ -34,14 +35,7 @@ export function useUpdateBankAccount({savesChange = true, failsInPlace = false} 
         {failsInPlace},
       ),
     onSuccess: async (account) => {
-      queryClient.setQueryData<BankConnection[]>(bankQueryKeys.connections, (connections) =>
-        connections?.map((connection) => ({
-          ...connection,
-          bankAccounts: connection.bankAccounts.map((existing) =>
-            existing.id === account.id ? account : existing,
-          ),
-        })),
-      );
+      storeBankAccount(queryClient, account);
       await Promise.all([
         queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
         invalidateBankDerivedData(queryClient),

@@ -973,6 +973,17 @@ function ChoiceParts() {
           />
         </div>
       </Specimen>
+      <Specimen state='Until its accounts are read'>
+        <div data-sample='choice-rows-locked'>
+          <ChoiceRows
+            label='Accounts, being read'
+            rows={REMOVAL}
+            value='keep'
+            locked
+            onValueChange={nothing}
+          />
+        </div>
+      </Specimen>
       <Specimen state='Refused'>
         <div data-sample='choice-rows-error'>
           <ChoiceRows
