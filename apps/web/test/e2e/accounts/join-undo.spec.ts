@@ -31,6 +31,7 @@ import {
   sameAccountTwice,
   undoElsewhere,
   undoPart,
+  undoWithFailedRefresh,
 } from '../../utils/join-accounts';
 
 test.use({serviceWorkers: 'block'});
@@ -40,10 +41,10 @@ test.beforeEach(async ({page}) => {
 });
 
 for (const {undone, undoIn} of [
-  {undone: 'here', undoIn: (page: Page) => undoPart(page).undo.click()},
+  {undone: 'here', undoIn: undoWithFailedRefresh},
   {
     undone: 'in another tab',
-    undoIn: async (page: Page, syncedAccountId: string) => {
+    undoIn: async (page: Page, {syncedAccountId}: {syncedAccountId: string}) => {
       await undoElsewhere(page, syncedAccountId);
       await reopenTab(page);
     },
@@ -62,7 +63,7 @@ for (const {undone, undoIn} of [
     await reviewAndJoin(page);
     await expect(offer).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`accountId=${syncedAccountId}`));
-    await undoIn(page, syncedAccountId);
+    await undoIn(page, {importedAccountId, syncedAccountId});
     await expect(offer).toHaveCount(0);
     await expect(accounts.account('Example Current')).toBeVisible();
     await expect(accounts.panel).toContainText('Example Checking');

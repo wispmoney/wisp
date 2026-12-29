@@ -326,6 +326,7 @@ test.describe('quick search', () => {
     try {
       const {field, layer, merchants, results, transactions} = await openQuickSearch(page);
       await field.fill('bookshop');
+      await expect(results).toHaveText('See all 7 transactions');
       await expect(transactions.getByRole('link')).toHaveCount(5);
       await animationsSettled(layer);
       const places = () =>
