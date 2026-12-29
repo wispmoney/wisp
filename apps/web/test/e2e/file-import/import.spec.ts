@@ -275,7 +275,7 @@ test.describe('importing statement files', () => {
       ['Possible duplicates', '1'],
     ])
       await expect(files.fact(label)).toContainText(value);
-    await expect(dialog.getByText(RANGE)).toBeVisible();
+    await expect(dialog.getByText(RANGE, {exact: true})).toBeVisible();
     await expect(files.wentTo).toHaveCount(1);
     await expect(files.wentTo).toContainText('Example everyday account');
     await expect(files.wentTo).toContainText('Current account · EUR · Example Bank');
