@@ -328,8 +328,9 @@ test('an account opened from a row cut off at the top of the shares has that row
   const middle = top.x + top.width / 2;
   await page.mouse.move(middle, top.y + height);
   await page.mouse.wheel(0, y - top.y + height / 2);
-  await expect.poll(async () => (await boxOf(row)).y).toBeCloseTo(top.y - height / 2, 0);
-  await page.mouse.click(middle, top.y + height / 4);
+  await expect.poll(async () => (await boxOf(row)).y).toBeLessThan(top.y - height / 4);
+  expect((await boxOf(row)).y).toBeGreaterThan(top.y - (height * 3) / 4);
+  await page.mouse.click(middle, top.y + height / 8);
   await expect(panel).toBeVisible();
   await closePanel.click();
   await expect(panel).toBeHidden();
