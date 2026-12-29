@@ -120,7 +120,7 @@ export function SeriesPanel({
         title={payment.id ? 'Transaction' : (tableTitle ?? title)}
         stepId={payment.id ? step.name : undefined}
         panel={host}
-        roomy={last.view !== undefined}
+        fillsPhone
         opener={opener}
         onClose={onClose}
         onBack={goBack}

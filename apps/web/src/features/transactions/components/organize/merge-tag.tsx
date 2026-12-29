@@ -25,7 +25,7 @@ import {
 
 const MERGE_FAILED = "Couldn't merge the tags. Try again.";
 const textOf = failureTextOf(MERGE_FAILED);
-const BOTH_FAILED = "Couldn't count the transactions that have both tags. You can still merge";
+const BOTH_FAILED = "Couldn't count the transactions with both tags. You can still merge them";
 
 function Count({
   isCounting,

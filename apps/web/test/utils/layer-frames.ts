@@ -1,6 +1,12 @@
 import type {Page} from '@playwright/test';
 
-type LayerFrame = {top: number; opacity: number; focused: boolean; animated: boolean};
+type LayerFrame = {
+  top: number;
+  footBottom: number | undefined;
+  opacity: number;
+  focused: boolean;
+  animated: boolean;
+};
 type Recording = {layerFrames: LayerFrame[]};
 
 function record() {
@@ -12,6 +18,7 @@ function record() {
     if (layer)
       frames.push({
         top: layer.getBoundingClientRect().top,
+        footBottom: layer.querySelector('footer')?.getBoundingClientRect().bottom,
         opacity: Number(getComputedStyle(layer).opacity),
         focused: layer.contains(document.activeElement),
         animated: layer.getAnimations().length > 0,

@@ -77,8 +77,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
 - A dialog is for a decision that comes first.
 - A popover keeps its side of the button; a second press closes it. One from a field has its exact width. Without room a searchable list slides over the button and stays put while typing.
-- Layers are as tall as their content; `fillsPhone` ones fill a phone.
-- A searchable list takes its layer's full height at once, with grey rows while it loads, and keeps it.
+- **Height.** If a phone sheet's step has a searchable list or can fill the screen, every step has the full height (`fillsPhone`). Others follow their content and slide between steps ("change"), at once with reduced motion. From 1000 px every step follows its content, but a searchable list keeps one height.
 - A layer's form with an X has one full-width button and at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
 - Closing is always visible; Escape, a press outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 

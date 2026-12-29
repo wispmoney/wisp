@@ -127,6 +127,7 @@ function Session({
       open={open}
       alreadyOpen={alreadyOpen}
       keepsPlace
+      fillsPhone
       title={TITLES[step]}
       opener={null}
       returnTo={returnTo}

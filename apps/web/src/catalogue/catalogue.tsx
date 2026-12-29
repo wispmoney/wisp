@@ -911,6 +911,11 @@ export function Catalogue() {
               Merchant history
             </TextLink>
           </Specimen>
+          <Specimen state='With an icon in front'>
+            <TextLink data-sample='link-text-icon' to='/' icon={<ReceiptText aria-hidden />}>
+              See 12 transactions
+            </TextLink>
+          </Specimen>
           <Specimen state='Hover'>
             <TextLink
               data-sample='link-text-hover'
@@ -919,11 +924,6 @@ export function Catalogue() {
               trailingIcon={<ArrowRight aria-hidden />}
             >
               Merchant history
-            </TextLink>
-          </Specimen>
-          <Specimen state='With an icon before it'>
-            <TextLink data-sample='link-text-icon' to='/' icon={<ReceiptText aria-hidden />}>
-              See 12 transactions
             </TextLink>
           </Specimen>
           <Specimen state='Focus'>
