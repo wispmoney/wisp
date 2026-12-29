@@ -1112,12 +1112,14 @@ function PageStates() {
             detail='Your data starts on 11 December 2025.'
           />
         </div>
-        <div data-sample='empty-page-room' aria-hidden className='invisible'>
-          <EmptyTextRoom
-            title='No data this far back'
-            detail='Your data starts on 11 December 2025.'
-            step='Show December 2025'
-          />
+        <div data-sample='empty-page-room'>
+          <div aria-hidden className='invisible'>
+            <EmptyTextRoom
+              title='No data this far back'
+              detail='Your data starts on 11 December 2025.'
+              step='Show December 2025'
+            />
+          </div>
         </div>
         <div data-sample='empty-section'>
           <EmptyText

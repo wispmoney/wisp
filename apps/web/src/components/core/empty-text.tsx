@@ -13,11 +13,21 @@ const LOOK: Record<Size, {place?: string; title: string; detail: string}> = {
   section: {place: 'pb-3', title: 'text-copy', detail: 'mt-1 text-detail'},
 };
 
-type LinesProps = {title: ReactNode; detail?: ReactNode; step?: ReactNode; size: Size};
+const WIDER_FACE_FROM_THE_START = 'font-text';
 
-const Lines = ({title, detail, step, size}: LinesProps) => (
+type LinesProps = {
+  title: ReactNode;
+  detail?: ReactNode;
+  step?: ReactNode;
+  size: Size;
+  titleFace?: string;
+};
+
+const Lines = ({title, detail, step, size, titleFace}: LinesProps) => (
   <>
-    <p className={cn('text-balance wrap-anywhere text-ink', LOOK[size].title)}>{title}</p>
+    <p className={cn('text-balance wrap-anywhere text-ink', LOOK[size].title, titleFace)}>
+      {title}
+    </p>
     {detail && (
       <p className={cn('text-balance wrap-anywhere text-ink-quiet', LOOK[size].detail)}>{detail}</p>
     )}
@@ -28,7 +38,7 @@ const Lines = ({title, detail, step, size}: LinesProps) => (
 const placeOf = (size: Size) => cn('flex flex-col items-start pt-2 font-text', LOOK[size].place);
 
 export const EmptyText = ({size = 'section', ...words}: EmptyWords & {size?: Size}) => (
-  <div role='status' className={placeOf(size)}>
+  <div className={placeOf(size)}>
     <Lines size={size} {...words} />
   </div>
 );
@@ -43,6 +53,7 @@ export const EmptyTextRoom = ({title, detail, step}: LongestEmpty) => (
   <div className={placeOf('page')}>
     <Lines
       size='page'
+      titleFace={WIDER_FACE_FROM_THE_START}
       title={<Unsaid words={title} />}
       detail={<Unsaid words={detail} />}
       step={

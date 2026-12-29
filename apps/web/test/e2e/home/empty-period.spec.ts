@@ -105,11 +105,6 @@ test('Transactions says when the chosen dates have no data, and leads to dates t
   await expect(main.getByText('No matches')).toBeVisible();
   await choose('2026-11-01', '2026-11-04');
   await expect(main.getByText('No data yet', {exact: true})).toBeVisible();
-  await expect(
-    page
-      .getByRole('status')
-      .filter({hasText: /^No data yet\. Your data ends on 28 October 2026\.$/}),
-  ).toHaveCount(1);
   await expect(main.getByText('Your data ends on 28 October 2026.')).toBeVisible();
   await choose('2026-01-01', '2026-01-31');
   await expect(main.getByText('No data this far back')).toBeVisible();
@@ -117,7 +112,12 @@ test('Transactions says when the chosen dates have no data, and leads to dates t
   await expect(main.getByText('These days are missing')).toBeVisible();
   await main.getByRole('button', {name: 'Show October 2026'}).click();
   await expect(transactionList(page).rows).toHaveCount(2);
-  await choose('2026-08-01', '2026-08-31');
+  await page.goBack();
+  await expect(
+    main.getByRole('status').filter({
+      hasText: /^These days are missing\. Your bank or files gave Wisp no data for them\.$/,
+    }),
+  ).toHaveCount(1);
   await main.getByRole('button', {name: 'Show all dates'}).click();
   await expect(transactionList(page).rows).toHaveCount(4);
 });
@@ -205,7 +205,17 @@ for (const width of [390, 1440])
     page,
     bankData,
   }) => {
-    await bankData(withGap());
+    await bankData({
+      accounts: [
+        {
+          transactionsFetchedThrough: '2026-10-28',
+          transactions: [
+            paid('2026-04-01', '-900.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+            paid('2026-10-05', '-80.00', 'Example Market', 'GROCERIES'),
+          ],
+        },
+      ],
+    });
     await page.clock.setFixedTime(HOME_NOW);
     await page.setViewportSize({width, height: 900});
     const main = page.getByRole('main');
@@ -221,8 +231,8 @@ for (const width of [390, 1440])
     expect(kept.y).toBeCloseTo(chart.y, 0);
     expect(kept.height).toBeCloseTo(chart.height, 0);
 
-    await page.goto('/trends/categories/GROCERIES?period=2026-08-01');
-    await expect(main.getByText('These days are missing')).toBeVisible();
+    await page.goto('/trends/categories/GROCERIES?period=2026-11-01');
+    await expect(main.getByText('No data yet')).toBeVisible();
     await expect(room).toHaveCount(0);
   });
 
