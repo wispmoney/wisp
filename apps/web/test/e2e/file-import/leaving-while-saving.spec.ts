@@ -280,6 +280,37 @@ test.describe('leaving while an import is still saving, against a mocked API', (
         await expectToldOnceOnAccounts(page, [says]);
       });
 
+    test('an import that finishes on the way back shows its summary to a person who returned before the other page loaded', async ({
+      page,
+    }) => {
+      await mockFileImport(page, {uploads: [created(importSummary({filesCount: 1}))]});
+      const accounts = await holdRequests(page, '**/assets/accounts-*.js');
+      await page.goto('/');
+      await sidebar(page).link('Accounts').click();
+      await expect(page).toHaveURL(/\/accounts$/);
+      const root = await openImport(page);
+      await root.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
+      const importing = await holdRequests(page, IMPORTS, {method: 'POST'});
+      try {
+        await importFound(root);
+        await expect.poll(() => importing.held.length).toBe(1);
+        const steps = await page.evaluate(
+          () => (history.state as {__TSR_index: number}).__TSR_index - 1,
+        );
+        const answered = page.waitForResponse(IMPORTS);
+        await page.evaluate((by) => history.go(-by), steps);
+        await expect(page).toHaveURL(/\/accounts$/);
+        importing();
+        await (await answered).finished();
+        await page.evaluate((by) => history.go(by), steps);
+      } finally {
+        importing();
+        accounts();
+      }
+      await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    });
+
     test('columns refused after the step was closed say why once in a notice', async ({page}) => {
       const root = await openFile(page, [refused({code: 'layout_unknown', file: 1})]);
       await root.getByRole('button', {name: 'Work out the columns'}).click();

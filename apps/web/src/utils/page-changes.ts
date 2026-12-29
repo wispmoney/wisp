@@ -58,3 +58,5 @@ export const pageLanded = () =>
     if (isUnderWay()) oncePageLands(resolve);
     else resolve();
   });
+
+export const afterLanding = <Answer>(answer: Promise<Answer>) => answer.finally(pageLanded);

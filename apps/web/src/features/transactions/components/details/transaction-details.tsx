@@ -21,6 +21,7 @@ import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
 import {opensNewTab} from '@/utils/opens-new-tab';
+import {afterLanding} from '@/utils/page-changes';
 
 import {
   canUndo,
@@ -190,8 +191,11 @@ export function TransactionSteps({
       setDraft((now) => (now[kind] === null ? now : {...now, sent: {...now.sent, [kind]: state}}));
     mark('sent');
     try {
-      if (kind === 'note') await updateNote({id: transactionId, note: note?.trim() || null});
-      else await updateTransactionTags({id: transactionId, tagIds: tags ?? []});
+      await afterLanding(
+        kind === 'note'
+          ? updateNote({id: transactionId, note: note?.trim() || null})
+          : updateTransactionTags({id: transactionId, tagIds: tags ?? []}),
+      );
     } catch (error) {
       if (isReportedElsewhere(error)) return;
       mark('failed');
@@ -213,7 +217,7 @@ export function TransactionSteps({
     current: BankTransaction,
     sent: ReturnType<typeof correction.check>,
   ) => {
-    const outcome = await sent;
+    const outcome = await afterLanding(sent);
     if (!outcome || outcome === 'reported') return;
     if (outcome === 'saved') return goTo('details');
     if (!latest.current.open)
@@ -223,7 +227,7 @@ export function TransactionSteps({
   };
 
   const takeBack = async (current: BankTransaction) => {
-    const outcome = await correction.takeBack();
+    const outcome = await afterLanding(correction.takeBack());
     const message = outcome && undoMessage(outcome);
     if (!message || latest.current.open) return;
     const about = {description: resolveBankTransactionDisplayTitle(current)};

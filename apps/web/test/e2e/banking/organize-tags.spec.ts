@@ -31,6 +31,7 @@ import {pastTheRetries} from '../../utils/clock';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {refocus} from '../../utils/saved-data';
+import {slowStepsBack} from '../../utils/slow-history';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
@@ -476,6 +477,42 @@ test('a merge left behind finishes and says so', async ({page, bankData}) => {
   await sheet.close.click();
   await expect(toasts(page)).toHaveText('Merged Rome trip into Italy');
 });
+
+for (const {what, url, open, says} of [
+  {
+    what: 'merge',
+    url: MERGE,
+    open: (page: Page) => openMerge(page, 'Rome trip', 'Italy'),
+    says: 'Merged Rome trip into Italy',
+  },
+  {
+    what: 'delete',
+    url: ONE_TAG,
+    open: (page: Page) => openDelete(page, 'Rome trip'),
+    says: 'Deleted Rome trip',
+  },
+])
+  test(`a ${what} that finishes while its sheet is closing says so once in a notice`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(travels());
+    await page.goto('/transactions');
+    const sheet = await open(page);
+    await slowStepsBack(page);
+    const release = await holdRequests(page, url);
+    try {
+      await sheet.commit.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await sheet.close.click();
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toHaveText(says);
+    await expect(sheet.root).toBeHidden();
+    await expect(page).toHaveURL(/\/transactions$/);
+    expect(await countAfterToasts(page, toasts(page))).toBe(1);
+  });
 
 test('deleting a tag says what it touches and why it failed, then takes the tag from the list, the filter and its rows', async ({
   page,

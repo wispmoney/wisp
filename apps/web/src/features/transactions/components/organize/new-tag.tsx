@@ -2,6 +2,7 @@ import {type TagColor, nextTagColor} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {useCreateTag, useGetTags} from '@/features/banking/api/use-notes-and-tags';
+import {pageLanded} from '@/utils/page-changes';
 
 import {useOrganizeForm} from './organize-form';
 import {StepFoot} from './step-foot';
@@ -26,6 +27,7 @@ export function NewTag() {
     setChosenColor(color);
     try {
       await createTag({name: trimmed, color});
+      await pageLanded();
       if (isLive()) toTags();
     } catch (error) {
       reportFailure(error);
