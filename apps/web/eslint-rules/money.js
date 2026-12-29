@@ -38,12 +38,15 @@ const PERSONAL_TEXT = new Set([
   'description',
   'details',
   'displayDescription',
+  'example',
+  'header',
   'label',
   'name',
   'previousName',
   'providerTransactionDescription',
   'referenceNumber',
   'remittanceInformation',
+  'written',
 ]);
 
 const CONTRACTS = /[\\/]contracts[\\/]/;

@@ -8,11 +8,13 @@ import type {
 import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
 import {
   formatBankTransactionCategorySource,
-  formatBankTransactionCompactDate,
   formatBankTransactionDate,
   formatOwnTransferEvidence,
+  formatWaitingNote,
   isUncategorized,
+  unbrokenDate,
 } from '@/features/banking/utils/formatters';
+import {categoryOf} from '@/features/banking/utils/transaction-lines';
 import {formatMoney} from '@/utils/money';
 
 export const isMovement = (transaction: BankTransaction) =>
@@ -21,15 +23,19 @@ export const isMovement = (transaction: BankTransaction) =>
 export const movementLabel = ({financialEventType}: BankTransaction) =>
   financialEventType === 'CURRENCY_EXCHANGE' ? 'Currency exchange' : 'Own transfer';
 
-export const USUAL_REASON = formatBankTransactionCategorySource('AI')!;
-
 export function categoryReason(transaction: BankTransaction) {
   const {categoryStatus, categorySource, categoryWaitingUntil} = transaction;
-  if (categoryWaitingUntil)
-    return `Waiting until ${formatBankTransactionCompactDate(categoryWaitingUntil)}`;
+  if (categoryWaitingUntil) return `${formatWaitingNote(1, categoryWaitingUntil)}.`;
   if (categoryStatus === 'FAILED') return 'Categorization failed. Choose a category.';
   if (isUncategorized(transaction)) return null;
   return categorySource === 'MANUAL' ? null : formatBankTransactionCategorySource(categorySource);
+}
+
+export function categoryValue(transaction: BankTransaction) {
+  if (transaction.categoryWaitingUntil)
+    return `Waiting until ${unbrokenDate(transaction.categoryWaitingUntil)}`;
+  const {label, kind} = categoryOf(transaction);
+  return kind === 'uncategorized' ? 'Choose a category' : label;
 }
 
 export const canSetCategory = (transaction: BankTransaction) =>
