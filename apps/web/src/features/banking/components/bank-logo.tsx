@@ -1,11 +1,11 @@
 import {useQuery} from '@tanstack/react-query';
-import type {BankConnectionAspsp, BankLogo as LogoMetadata} from '@wisp/contracts';
+import type {BankConnectionAspsp} from '@wisp/contracts';
 import {Building2} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 
-import {api} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
+import {bankLogoQueryOptions} from '../api/bank-logo';
 import {bankInitials} from '../utils/mark-letter';
 
 export type BankArtwork = Pick<BankConnectionAspsp, 'logoUrl' | 'logo'>;
@@ -32,11 +32,8 @@ export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}
     return () => observer.disconnect();
   }, [metadataUrl, visible]);
   const {data: logo} = useQuery({
-    queryKey: ['bank-logo', metadataUrl],
-    queryFn: () => api.get<LogoMetadata>(metadataUrl!, {expectUnauthorized: true}),
+    ...bankLogoQueryOptions(metadataUrl),
     enabled: !!metadataUrl && visible,
-    staleTime: 24 * 60 * 60_000,
-    retry: false,
   });
 
   const [failed, setFailed] = useState<string>();

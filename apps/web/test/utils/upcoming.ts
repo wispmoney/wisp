@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {BankTransactionRecurring} from '@wisp/contracts';
 
 import {API_URL, expect} from '../fixtures';
-import {animationsSettled, isInScroller, placeSettled} from './layout';
+import {allOf, animationsSettled, isInScroller, placeSettled} from './layout';
 
 export const row = (scope: Page | Locator, name: string) =>
   scope.locator('li[data-series-key]').filter({hasText: name});
@@ -97,7 +97,7 @@ export async function openSeries(page: Page, name: string) {
 }
 
 export async function expectPropertiesOnOneLine(page: Page) {
-  for (const property of await properties(page).all()) {
+  for (const property of await allOf(properties(page))) {
     const lines = await property.evaluate((element) =>
       [...element.children].map((part) => {
         const tops: number[] = [];

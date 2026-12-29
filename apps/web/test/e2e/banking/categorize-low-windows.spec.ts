@@ -3,6 +3,7 @@ import type {Page} from '@playwright/test';
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {categorizeWalk, expect, test} from '../../fixtures';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -56,7 +57,7 @@ for (const {viewport, at, text} of [
       const ticks = walk.root
         .getByRole('group', {name: 'Payments', exact: true})
         .getByRole('checkbox');
-      for (const tick of await ticks.all()) await tick.click();
+      for (const tick of await allOf(ticks)) await tick.click();
       await page.mouse.wheel(0, 2000);
       await expect(walk.slimBar).toHaveCSS('opacity', '1');
       const reason = walk.slimBar.getByText('Tick a payment first');

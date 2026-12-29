@@ -10,6 +10,7 @@ import {
 import {expect, merchantPanel, test} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -286,13 +287,13 @@ for (const width of [320, 390, 1000]) {
       try {
         await expect(details.root.getByRole('status', {name: 'Loading merchant'})).toBeVisible();
         await animationsSettled(details.root);
-        const waiting = (await Promise.all((await labels.all()).map(boxOf))).map(({y}) => y);
+        const waiting = (await Promise.all((await allOf(labels)).map(boxOf))).map(({y}) => y);
         const firstRow = details.root.locator('[data-bone-row]').first();
         const rowAwaited = await boxOf(firstRow);
         releaseMerchant();
         await expect(details.name(BURGER)).toBeVisible();
         expect(layoutShifts(rowAwaited, await boxOf(firstRow))).toEqual([]);
-        const shown = (await Promise.all((await labels.all()).map(boxOf))).map(({y}) => y);
+        const shown = (await Promise.all((await allOf(labels)).map(boxOf))).map(({y}) => y);
         expect(layoutShifts(waiting, shown)).toEqual([]);
 
         const parts = async () => ({
@@ -322,7 +323,7 @@ for (const width of [320, 390, 1000]) {
         details.root.getByRole('group', {name: 'Merchant', exact: true}),
       );
       const parts = details.root.locator('dt, dd, h2, h3, a, button').filter({visible: true});
-      const ends = (await Promise.all((await parts.all()).map(boxOf))).map(
+      const ends = (await Promise.all((await allOf(parts)).map(boxOf))).map(
         (box) => box.x + box.width,
       );
       expect(Math.max(...ends)).toBeLessThanOrEqual(x + room);

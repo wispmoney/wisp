@@ -10,7 +10,7 @@ import type {
 import {type CashFlowOptions, HOME_NOW, cashFlowBankData} from '../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
 import {bankSync, fulfillJson} from './api-mocks';
-import {animationsSettled, boxOf, expectLoaded, outside} from './layout';
+import {allOf, animationsSettled, boxOf, expectLoaded, outside} from './layout';
 
 export type BankData = (data: TestBankDataRequest) => Promise<unknown>;
 
@@ -233,7 +233,7 @@ export async function expectPeriodControlsFit(page: Page, width: number) {
     .getByRole('main')
     .getByRole('button', {name: /^(Previous (month|year|period)|Period, |Next |Accounts, )/});
   await expect(controls).toHaveCount(4);
-  const boxes = await Promise.all((await controls.all()).map(boxOf));
+  const boxes = await Promise.all((await allOf(controls)).map(boxOf));
   const ends = boxes.map((box) => box.x + box.width);
   expect.soft(boxes[0].x).toBeGreaterThanOrEqual(0);
   expect.soft(ends[3]).toBeLessThanOrEqual(width);
