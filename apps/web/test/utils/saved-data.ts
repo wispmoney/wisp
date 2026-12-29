@@ -15,7 +15,7 @@ export const readSavedData = (page: Page) =>
     SAVED_DATA_KEY,
   );
 
-// Radix: an open modal hides the header status from assistive tech but not from sight.
+// Base UI: an open modal hides the header status from assistive tech but not from sight.
 export const offlineStatus = (page: Page) =>
   page.getByRole('status', {includeHidden: true}).filter({hasText: /^Offline/, visible: true});
 

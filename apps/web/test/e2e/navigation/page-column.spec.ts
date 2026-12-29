@@ -28,7 +28,7 @@ test.skip(({browserName}) => browserName !== 'chromium', 'Only Chromium shows th
 const scrolls = (page: Page) =>
   pageScroller(page).evaluate((scroller) => scroller.scrollHeight > scroller.clientHeight);
 
-// Radix: an open menu or dialog hides the page from the accessibility tree.
+// Base UI: an open menu or dialog hides the page from the accessibility tree.
 const column = async (page: Page) => {
   const shellX = (await boxOf(pageColumn(page))).x;
   const content = await boxOf(

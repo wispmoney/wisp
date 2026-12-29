@@ -72,17 +72,6 @@ onAmountsHidden(() => {
 export const isInNotices = (place: EventTarget | null) =>
   place instanceof Element && place.closest('[data-notices]') !== null;
 
-const pressesOnNotices = new WeakSet<Event>();
-
-export const rememberPress = ({nativeEvent}: {nativeEvent: Event}) =>
-  void pressesOnNotices.add(nativeEvent);
-
-// Radix: on a touch screen, reports a press outside a dialog at the next click, when the pressed notice may be gone.
-export function keepOpenForNotices(event: KeyboardEvent | CustomEvent<{originalEvent: Event}>) {
-  const cause = event instanceof CustomEvent ? event.detail.originalEvent : event;
-  if (pressesOnNotices.has(cause) || isInNotices(event.target)) event.preventDefault();
-}
-
 export function ignoresNotices<Details extends {event: Event; cancel: () => void}>(
   onOpenChange: (open: boolean, details: Details) => void,
 ) {
