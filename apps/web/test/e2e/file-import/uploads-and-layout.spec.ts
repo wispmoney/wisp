@@ -237,7 +237,7 @@ test.describe('statement file uploads on Accounts', () => {
     expect(sent.uploads).toHaveLength(0);
   });
 
-  test('a server failure after Add data was left is told in a toast, Import a file reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
+  test('a server failure after Add data was left is told in a toast, Add a statement reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
     page,
     bankData,
   }) => {

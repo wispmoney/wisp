@@ -10,11 +10,11 @@ import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {rowSearch, searchableRows} from '../utils/file-row-search';
 import {namesIn} from '../utils/found-accounts';
 import {fileRowsTitle} from '../utils/import-format';
+import type {ImportStep, RowsView} from '../utils/import-step';
 import {FileWords} from './file-words';
 import {ImportButton} from './import-button';
 import {PaymentPreview} from './preview-rows';
 import {RowsPage} from './rows-page';
-import type {ImportStep, RowsView} from './use-file-import';
 
 const OUTCOME_WORDS = {
   add: null,

@@ -434,7 +434,7 @@ test('a category’s page shows no total while the days its period counts are un
   await expect(categorySpent(page).amount).toContainText('€');
 });
 
-test('files imported without a balance keep every month and year of their transactions', async ({
+test('files imported without a balance keep every month and year of their transactions, and Balance says none is known, without a chart', async ({
   page,
   bankData,
 }) => {
@@ -450,9 +450,11 @@ test('files imported without a balance keep every month and year of their transa
   await expect(page).toHaveURL('/trends?period=2024-12-01');
   await expect(previous).toBeDisabled();
   await showTab(page, 'Balance').click();
-  await expect(page.getByRole('region', {name: 'Balance in December 2024'})).toContainText(
-    'No balance for these daysYour bank or files gave Wisp none for them.',
+  const balance = page.getByRole('region', {name: 'Balance in December 2024'});
+  await expect(balance).toContainText(
+    'No balance yetIt appears once your bank or a file gives one.',
   );
+  await expect(balance.getByTestId('chart-room')).toHaveCount(0);
   await expect(page.getByRole('region', {name: 'By account'})).toHaveCount(0);
 
   await page.goto('/trends/categories/GROCERIES?interval=year&period=2025-01-01');

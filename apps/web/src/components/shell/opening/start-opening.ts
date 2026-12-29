@@ -76,7 +76,8 @@ function keepRooms(frame: HTMLElement, page: OpeningKind) {
   const hasSameLayout =
     sizes[`${page}.windowWidth`] === innerWidth && sizes[`${page}.textSize`] === textSizeNow();
   keepRows(frame.querySelector('[data-mix]'), sizes.accountMix);
-  if (sizes.accountShares === 0) frame.querySelector('[data-share-bar]')?.remove();
+  if (sizes.accountShares === 0)
+    frame.querySelectorAll('[data-share-bar]').forEach((bar) => bar.parentElement!.remove());
   if (!hasSameLayout) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
     const height = sizes[`${page}.${room.dataset.room}`];

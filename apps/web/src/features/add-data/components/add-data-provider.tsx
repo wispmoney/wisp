@@ -12,7 +12,7 @@ import {
 
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
-import type {ImportStep} from '@/features/file-import/components/use-file-import';
+import type {ImportStep} from '@/features/file-import/utils/import-step';
 import {isInSetup, useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {type Opener, useReturnFocus} from '@/hooks/use-return-focus';

@@ -6,18 +6,26 @@ import {FigureRoom} from '@/components/core/figure';
 import {Fold} from '@/components/core/fold';
 import {OpenMessage} from '@/components/core/open-message';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
-import {accountFreshness, connectionProblem} from '@/features/banking/utils/account-freshness';
-import {type AccountEntry, groupAccounts} from '@/features/banking/utils/account-groups';
+import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
+import {useHasLine} from '@/features/banking/hooks/use-has-line';
+import {connectionProblem} from '@/features/banking/utils/account-freshness';
+import {
+  type AccountEntry,
+  accountBalance,
+  groupAccounts,
+} from '@/features/banking/utils/account-groups';
 import {
   isConnectedBank,
   isFileConnection,
   isReauthorizationRequired,
 } from '@/features/banking/utils/bank-sync-status';
 import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
+import {formatCount} from '@/utils/count';
 import {longestOf} from '@/utils/figure-text';
 
-import {useHasBalance} from '../hooks/use-has-balance';
 import {useImportHistory} from '../hooks/use-import-history';
+import {countedAccounts, hasLineOf} from '../utils/balance-readings';
+import {shownAccounts} from '../utils/missing-total';
 import {balanceText} from '../utils/row-balance';
 import {TotalSection} from './account-charts';
 import {AccountRow} from './account-row';
@@ -69,18 +77,31 @@ export function AccountsList({
     ),
   );
 
-  const hasBalance = useHasBalance(connections, {
-    isAsked: !isPending && !isAsking && !hasNothingYet,
+  const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
+  const shown = shownAccounts(connections);
+  const isAllHidden = shown.length === 0 && hidden.length > 0;
+  const hasTotal = !hasNothingYet && !isAllHidden && (!isAsking || total !== null);
+  const mayHaveLine = hasTotal && shown.length > 0;
+  const isLineLikely =
+    total !== null &&
+    shown.some(({account}) => accountBalance(account) && list.coveredThrough(account.id) !== null);
+  const lineFound = useHasLine({
+    isAsked: !isPending && mayHaveLine && (isAsking || !isLineLikely),
+    hasLineIn: (all) => hasLineOf(all, countedAccounts(shown)),
   });
+  const hasLine = lineFound ?? (isLineLikely || undefined);
 
-  if (isPending || hasBalance === undefined)
+  const isLineKnown = !isPending && hasLine !== undefined;
+  const [isDrawn, setDrawn] = useState(isLineKnown);
+  if (isLineKnown && !isDrawn) setDrawn(true);
+
+  if (isPending || (!isLineKnown && !isDrawn))
     return (
       <div className='only-bones'>
         <AccountsBones {...line} />
       </div>
     );
 
-  const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
   const synced = connections.filter((connection) => !isFileConnection(connection));
   const asksToReconnect =
     bankSync &&
@@ -96,8 +117,9 @@ export function AccountsList({
 
   const frame = {
     sweeps: recalculating,
-    hasTotal: !hasNothingYet && (!isAsking || total !== null),
-    hasBalance,
+    hasTotal,
+    message: isAllHidden && !hasNothingYet && !isAsking && <AllHiddenMessage page='accounts' />,
+    hasLine: mayHaveLine && hasLine === true,
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,
@@ -127,7 +149,7 @@ export function AccountsList({
       <FigureRoom
         as='column'
         longest={longestOf(listed.map((entry) => ({text: balanceText(entry)})))}
-        className='mt-6 flex flex-col gap-2.75'
+        className='mt-6 flex flex-col gap-6'
       >
         {groups.map((group) => (
           <BankSection
@@ -141,7 +163,15 @@ export function AccountsList({
             )}
           />
         ))}
-        {hidden.length > 0 && <HiddenAccounts {...list} hidden={hidden} artwork={artwork} />}
+        {hidden.length > 0 && (
+          <HiddenAccounts
+            hidden={hidden}
+            isAllHidden={isAllHidden}
+            artwork={artwork}
+            openId={list.openId}
+            onOpen={list.onOpen}
+          />
+        )}
         {!isHistoryLate && historyRow}
       </FigureRoom>
       {mix && <div className='mt-6'>{mix}</div>}
@@ -152,51 +182,47 @@ export function AccountsList({
 
 function HiddenAccounts({
   hidden,
+  isAllHidden,
   artwork,
   openId,
   onOpen,
-  coveredThrough,
-  bankSync,
-  now,
-}: ListProps & {hidden: AccountEntry[]}) {
-  const [isShown, setShown] = useState(false);
+}: Pick<ListProps, 'artwork' | 'openId' | 'onOpen'> & {
+  hidden: AccountEntry[];
+  isAllHidden: boolean;
+}) {
+  const [isShown, setShown] = useState(isAllHidden);
+  const [wasAllHidden, setWasAllHidden] = useState(isAllHidden);
+  if (isAllHidden !== wasAllHidden) {
+    setWasAllHidden(isAllHidden);
+    if (isAllHidden) setShown(true);
+  }
   const [openHere, setOpenHere] = useState<string>();
   const openNow = hidden.find(({account}) => account.id === openId)?.account.id;
   if (openNow !== openHere) {
     setOpenHere(openNow);
     if (openNow) setShown(true);
   }
-  const freshness = ({account, connection}: AccountEntry) =>
-    isFileConnection(connection)
-      ? accountFreshness({
-          connection,
-          coveredThrough: coveredThrough(account.id),
-          now,
-          bankSync,
-          besideSync: true,
-        })
-      : null;
   return (
     <div>
       <Fold
         title={
           <span className='flex items-center gap-2 [&_svg]:size-4.25 [&_svg]:icon-stroke'>
             <EyeOff aria-hidden />
-            Hidden accounts · {hidden.length}
+            Hidden accounts · {formatCount(hidden.length)}
           </span>
         }
         shown={isShown}
         onShownChange={setShown}
       >
-        <ul aria-label='Hidden accounts' className='[&_button]:scroll-below-group'>
+        <ul aria-label='Hidden accounts' className='[&_button]:scroll-mt-(--group-top)'>
           {hidden.map((entry) => (
             <AccountRow
               key={entry.account.id}
               entry={entry}
-              freshness={freshness(entry)}
               isOpen={openId === entry.account.id}
               onOpen={onOpen}
-              bank={{artwork: artwork(entry.account.bankName, entry.connection)}}
+              artwork={artwork(entry.account.bankName, entry.connection)}
+              namesBank
             />
           ))}
         </ul>
@@ -208,16 +234,18 @@ function HiddenAccounts({
 function AccountsFrame({
   sweeps = false,
   hasTotal = true,
+  message,
   children,
   ...total
 }: ComponentProps<typeof TotalSection> & {
   sweeps?: boolean;
   hasTotal?: boolean;
+  message?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div data-sweeps={sweeps || undefined}>
-      {hasTotal && <TotalSection {...total} />}
+      {hasTotal ? <TotalSection {...total} /> : message}
       {children}
     </div>
   );

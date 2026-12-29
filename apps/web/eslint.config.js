@@ -167,7 +167,6 @@ const TEST_ID_REASONS = {
   'a hidden file input, which has no role': ['bank-import-file-input'],
   'a decorative part a layout check measures': [
     'bank-import-account-tile',
-    'bank-logo',
     'bank-step-skeleton',
     'category-icon',
     'account-bank-logo',

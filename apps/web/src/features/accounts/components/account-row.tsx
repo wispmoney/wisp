@@ -1,68 +1,49 @@
 import {Figure} from '@/components/core/figure';
-import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {useAccountName} from '@/features/banking/api/use-account-names';
-import {AccountTypeIcon} from '@/features/banking/components/account-tiles';
-import type {BankArtwork} from '@/features/banking/components/bank-logo';
-import {BankMark} from '@/features/banking/components/bank-mark';
+import {type BankArtwork, BankMark} from '@/features/banking/components/bank-mark';
 import {accountBankName} from '@/features/banking/utils/account-bank-name';
-import type {AccountFreshness} from '@/features/banking/utils/account-freshness';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
+import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 
 import {accountRow} from '../hooks/use-opened-account';
 import {accountDetail} from '../utils/account-labels';
 import {balanceText, convertedText} from '../utils/row-balance';
-import {MarkColumn} from './mark-column';
 
 export function AccountRow({
   entry,
-  freshness = null,
   isOpen,
   onOpen,
-  bank,
+  artwork,
+  namesBank = false,
+  oldImport,
 }: {
   entry: AccountEntry;
-  freshness?: AccountFreshness | null;
   isOpen: boolean;
   onOpen: (accountId: string) => void;
-  bank?: {artwork?: BankArtwork};
+  artwork?: BankArtwork;
+  namesBank?: boolean;
+  oldImport?: string;
 }) {
-  const {account} = entry;
+  const {account, connection} = entry;
   const name = useAccountName()(account);
   const balance = balanceText(entry);
   const converted = convertedText(entry);
-  const facts = [bank && accountBankName(account), accountDetail(account, name)].filter(Boolean);
+  const facts = [
+    namesBank && accountBankName(account),
+    accountDetail(account, name),
+    isFileConnection(connection) && (oldImport ?? 'Imported'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <li data-testid={accountRow(account.id)} className='@container/rows min-h-row'>
       <Row
         selected={isOpen}
         onClick={() => onOpen(account.id)}
-        leading={
-          bank ? (
-            <MarkColumn>
-              <BankMark name={account.bankName} artwork={bank.artwork} />
-            </MarkColumn>
-          ) : (
-            <Mark icon={<AccountTypeIcon type={account.cashAccountType} />} />
-          )
-        }
+        leading={<BankMark size='row' name={account.bankName} artwork={artwork} />}
         title={name}
-        detail={
-          <>
-            {facts.join(' · ')}
-            {freshness && (
-              <>
-                {facts.length > 0 && ' · '}
-                <span
-                  data-tone={freshness.tone}
-                  className={freshness.tone === 'warning' ? 'text-attention' : undefined}
-                >
-                  {freshness.label}
-                </span>
-              </>
-            )}
-          </>
-        }
+        {...(oldImport ? {wrappingDetail: [{text: facts}]} : {detail: facts})}
         value={
           <Figure size='amount' longest={{text: balance}}>
             {balance}

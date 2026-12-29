@@ -27,9 +27,9 @@ import {GroupBones} from '@/components/shared/group-bones';
 import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
 import {BankBones} from '@/features/accounts/components/bank-bones';
 import {TotalLabel} from '@/features/accounts/components/total-label';
-import {RANGE_TABS} from '@/features/accounts/utils/balance-range';
 import {SETUP_TITLE, SKIP_SETUP} from '@/features/add-data/utils/first-setup-copy';
 import {ReadingHead} from '@/features/banking/components/reading-head';
+import {RANGE_TABS} from '@/features/banking/utils/balance-range';
 import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
 import {SETTINGS_SECTIONS} from '@/features/settings/sections';
 import {
@@ -345,7 +345,7 @@ const accounts: OpeningPage = {
                 <WordBone words='Total balance' />
               </TotalLabel>
               <Total />
-              <Delta room={<BalanceChangeRoom currency='EUR' />} />
+              <Delta isBalance room={<BalanceChangeRoom currency='EUR' />} />
               <ChartBones />
               <DayLineBones title='Month by month' {...balancesLineRoom(CALENDAR)} />
               <Tabs label='Range' value='1y' onValueChange={nothing} items={RANGE_TABS} />
@@ -356,13 +356,10 @@ const accounts: OpeningPage = {
         side={
           <div data-mix>
             <SectionHeading title={<WordBone words='Where your money is' />} />
-            <div data-share-bar className='pt-1 pb-2'>
-              <LineBone className='h-share-bar' />
-            </div>
             <RowBones
               count={2}
               look='wrapped'
-              dotted
+              barred
               rows={[{title: 'Example account', value: '50.0%'}]}
             />
           </div>

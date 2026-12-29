@@ -11,12 +11,12 @@ import type {
   UpdateBankAccountRequest,
 } from '@wisp/contracts';
 
-import {invalidateBankDerivedData} from '@/features/banking/api/invalidate-bank-derived-data';
-import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {storeBankAccount} from '@/features/banking/api/use-get-all-bank-connections';
 import {HttpError, api} from '@/utils/api';
 
-import {invalidateAfterImportChange} from './use-bank-imports';
+import {invalidateAfterImportChange} from './invalidate-after-import-change';
+import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
+import {bankQueryKeys} from './query-keys';
+import {storeBankAccount} from './use-get-all-bank-connections';
 
 type AccountRef = {connectionId: BankConnection['id']; accountId: BankAccount['id']};
 

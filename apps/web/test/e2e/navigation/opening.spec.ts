@@ -38,6 +38,7 @@ const title = (page: Page, name: string | RegExp) => page.getByRole('heading', {
 const tabs = (page: Page, name: string) => page.getByRole('tablist', {name});
 
 const groupHeading = (page: Page) => page.locator('[data-group-heading]').first();
+const bankLabel = (page: Page) => page.locator('[data-bank-label]').first();
 const settingsRow = (page: Page) =>
   page.getByRole('navigation', {name: 'Settings sections'}).getByRole('link').first();
 const tabPill = (page: Page) => page.getByRole('main').locator('[data-tab-pill]').first();
@@ -133,7 +134,7 @@ const PAGES: {
     figures: (page) => ({
       'chart-axis': chart(page),
       days: page.getByRole('button', {name: 'Month by month'}),
-      'group-heading': groupHeading(page),
+      'bank-label': bankLabel(page),
       'bone-row': page.getByRole('main').getByRole('listitem').first(),
     }),
     side: (page) => ({mix: page.getByRole('region', {name: 'Where your money is'})}),

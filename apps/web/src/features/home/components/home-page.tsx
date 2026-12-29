@@ -13,10 +13,11 @@ import {usePageState} from '@/features/add-data/use-page-state';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
+import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
-import {arrivalOf, isArriving} from '@/features/banking/utils/first-fetch';
+import {arrivalOf, hasOnlyHiddenAccounts, isArriving} from '@/features/banking/utils/first-fetch';
 import {type PageState, isMessageAlone} from '@/features/banking/utils/page-state';
 import {
   asksForCurrency,
@@ -111,9 +112,9 @@ function useHomeStart() {
   const {data} = reading;
   const readingFailure = useHeldFailure(reading);
   const {isCurrencyKnown} = useCurrencyAnswer();
-  const hasHiddenAccount = connections?.some(({bankAccounts}) =>
-    bankAccounts.some(({isHidden}) => isHidden),
-  );
+  const hasHiddenAccount =
+    connections?.some(({bankAccounts}) => bankAccounts.some(({isHidden}) => isHidden)) &&
+    !hasOnlyHiddenAccounts(connections);
   const firstDate = data && !reporting.data?.recalculating ? data.firstDate !== null : undefined;
   const figures = firstDate ?? (readingFailure ? 'failed' : undefined);
   const state = usePageState({
@@ -153,6 +154,8 @@ function wholeMessage(state: PageState) {
       return <FirstFetchMessage page='home' connections={state.connections} />;
     case 'bankFailed':
       return <FirstFetchFailedMessage page='home' connections={state.connections} />;
+    case 'allHidden':
+      return <AllHiddenMessage page='home' />;
     case 'unread':
     case 'recalculating':
     case 'failed':

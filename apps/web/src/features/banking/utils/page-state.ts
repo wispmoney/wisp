@@ -9,6 +9,7 @@ type FirstState =
   | {is: 'firstFetch'; isLate: boolean; connections: BankConnection[]}
   | {is: 'bankFailed'; connections: BankConnection[]}
   | {is: 'failed' | 'offline'; failure: Failure}
+  | {is: 'allHidden'}
   | {is: 'data'};
 
 export type PageState =
@@ -19,6 +20,7 @@ export type PageState =
 
 export type PageFacts = {
   banks: BankConnection[] | undefined;
+  areAllHidden: boolean;
   banksFailure: Failure | undefined;
   offline: Failure | undefined;
   awaitsImportAnswer: boolean;
@@ -27,7 +29,13 @@ export type PageFacts = {
   hasData: boolean | 'failed' | undefined;
 };
 
-function firstStateOf({banks, banksFailure, offline, hasData}: PageFacts): FirstState {
+function firstStateOf({
+  banks,
+  areAllHidden,
+  banksFailure,
+  offline,
+  hasData,
+}: PageFacts): FirstState {
   const fetching = banks?.filter(isOnFirstFetch) ?? [];
   const failed = banks?.filter(failedFirstFetch) ?? [];
   const isWithoutData = !banks || fetching.length > 0 || failed.length > 0;
@@ -36,6 +44,7 @@ function firstStateOf({banks, banksFailure, offline, hasData}: PageFacts): First
     return {is: 'firstFetch', isLate: !fetching.some(isArriving), connections: fetching};
   if (hasData === true) return {is: 'data'};
   if (!banks && !banksFailure) return {is: 'unread'};
+  if (areAllHidden && failed.length === 0) return {is: 'allHidden'};
   if (hasData === undefined) return {is: banks && isWithoutData && !offline ? 'unread' : 'data'};
   if (hasData === false && banksFailure && !banks) return {is: 'failed', failure: banksFailure};
   const mayHaveOwnData = hasData === 'failed' && banks?.some((one) => !failedFirstFetch(one));
@@ -51,7 +60,7 @@ export function pageStateOf(facts: PageFacts): PageState {
   if (!isCurrencyKnown) return {is: 'unread'};
   const otherwise = firstStateOf(facts);
   if (settings?.setupRequired && settings.currency === null) return {is: 'asking', otherwise};
-  if (['offline', 'firstFetch', 'bankFailed'].includes(otherwise.is)) return otherwise;
+  if (['offline', 'firstFetch', 'bankFailed', 'allHidden'].includes(otherwise.is)) return otherwise;
   if (settings?.recalculating && !offline)
     return {is: 'recalculating', currency: settings.currency, otherwise};
   return otherwise;
@@ -61,5 +70,5 @@ export const withoutCurrency = (state: PageState) =>
   'otherwise' in state ? state.otherwise : state;
 
 export const isMessageAlone = (state: PageState) =>
-  ['nothing', 'asking', 'bankFailed'].includes(state.is) ||
+  ['nothing', 'asking', 'bankFailed', 'allHidden'].includes(state.is) ||
   (state.is === 'firstFetch' && state.isLate);

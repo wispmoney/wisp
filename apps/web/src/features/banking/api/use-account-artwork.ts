@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 
-import type {BankArtwork} from '../components/bank-logo';
+import type {BankArtwork} from '../components/bank-mark';
 import {useBankArtwork} from './use-bank-artwork';
 import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 

@@ -1,7 +1,7 @@
 import {Button} from '@/components/core/button';
 import {countLabel} from '@/utils/count-label';
 
-import type {ImportStep} from './use-file-import';
+import type {ImportStep} from '../utils/import-step';
 
 export function ImportButton({
   step: {preview, files, failure},

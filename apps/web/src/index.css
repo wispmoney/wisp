@@ -144,10 +144,6 @@
   --color-warning-muted: var(--warning-muted);
   --color-scrim: var(--scrim);
 
-  --color-bank-logo-plate: var(--bank-logo-plate);
-  --color-bank-logo-plate-foreground: var(--bank-logo-plate-foreground);
-  --color-bank-logo-plate-border: var(--bank-logo-plate-border);
-
   --color-category-housing: var(--category-housing);
   --color-category-home-improvement: var(--category-home-improvement);
   --color-category-groceries: var(--category-groceries);
@@ -270,12 +266,6 @@
   --color-logo-plate: #ffffff;
   --color-logo-ring: color-mix(in srgb, var(--color-ink) 13%, transparent);
   --color-forced-edge: CanvasText;
-  --color-share-1: var(--color-ink);
-  --color-share-2: color-mix(in srgb, var(--color-ink) 89%, var(--color-paper));
-  --color-share-3: color-mix(in srgb, var(--color-ink) 80%, var(--color-paper));
-  --color-share-4: color-mix(in srgb, var(--color-ink) 72%, var(--color-paper));
-  --color-share-5: color-mix(in srgb, var(--color-ink) 63%, var(--color-paper));
-  --color-share-6: color-mix(in srgb, var(--color-ink) 53%, var(--color-paper));
   --color-glass: #fffdfdeb;
   --color-fade-near: color-mix(in srgb, var(--color-paper) 74%, transparent);
   --color-fade-far: color-mix(in srgb, var(--color-paper) 30%, transparent);
@@ -630,6 +620,7 @@
   );
   --spacing-sign: 1.08em;
   --spacing-mark: 39px;
+  --spacing-mark-logo: calc(0.17 * var(--spacing-mark));
   --spacing-display-top: 0.12em;
   --spacing-heading-top: 0.18em;
   --spacing-row-gap: 12px;
@@ -2486,9 +2477,6 @@
     --bgColor-danger-muted: var(--red-3);
     --bgColor-danger-emphasis: var(--red-11);
     --bgColor-backdrop: var(--grey-dark-1);
-    --bgColor-plate: var(--grey-1);
-    --fgColor-onPlate: var(--grey-12);
-    --borderColor-plate: var(--grey-6);
 
     --borderColor-default: var(--grey-5);
     --borderColor-emphasis: var(--grey-10);
@@ -2561,9 +2549,6 @@
     --bgColor-danger-muted: var(--red-dark-3);
     --bgColor-danger-emphasis: var(--red-dark-11);
     --bgColor-backdrop: var(--grey-dark-0);
-    --bgColor-plate: var(--grey-3);
-    --fgColor-onPlate: var(--grey-12);
-    --borderColor-plate: var(--grey-6);
 
     --borderColor-default: var(--grey-dark-5);
     --borderColor-emphasis: var(--grey-dark-10);
@@ -2646,10 +2631,6 @@
     --warning: var(--bgColor-warning-emphasis);
     --warning-muted: var(--bgColor-warning-muted);
     --scrim: var(--bgColor-backdrop);
-
-    --bank-logo-plate: var(--bgColor-plate);
-    --bank-logo-plate-foreground: var(--fgColor-onPlate);
-    --bank-logo-plate-border: var(--borderColor-plate);
 
     --category-housing: var(--categoryColor-housing);
     --category-home-improvement: var(--categoryColor-home-improvement);
@@ -3001,11 +2982,6 @@
     --color-action-inverse: #98335a;
     --color-negative-inverse: #98411d;
     --color-shade: #07070955;
-    --color-share-2: color-mix(in srgb, var(--color-ink) 85%, var(--color-paper));
-    --color-share-3: color-mix(in srgb, var(--color-ink) 72%, var(--color-paper));
-    --color-share-4: color-mix(in srgb, var(--color-ink) 61%, var(--color-paper));
-    --color-share-5: color-mix(in srgb, var(--color-ink) 51%, var(--color-paper));
-    --color-share-6: color-mix(in srgb, var(--color-ink) 42%, var(--color-paper));
     --color-thumb: #ffffff;
     --color-bank-mark-plate: #efeff1;
     --color-logo-plate: #efeff1;

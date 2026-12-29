@@ -267,12 +267,10 @@ test('the balance is compared with the end of the previous period or the same pe
   await expectViewed(page, 'balance', [
     'Balance on 31 Mar',
     '€18,500.00',
-    /^€500\.00 less than on 28 Feb 28 Feb €19,000\.00\s*$/,
+    /^€500\.00 less than on 28 Feb\s*$/,
   ]);
   await pickComparison(page, 'Same period last year');
-  await expect(balance.delta).toHaveText(
-    '€14,500.00 more than on 31 Mar 2025 31 Mar 2025 €4,000.00',
-  );
+  await expect(balance.delta).toHaveText('€14,500.00 more than on 31 Mar 2025');
   await balance.chart.press('ArrowLeft');
   await expect(balance.dayLink).toContainText('Transactions, 30 Mar');
   await balance.region.getByRole('button', {name: 'Day by day'}).click();
@@ -374,7 +372,7 @@ test('an account with money before its history leaves the balance uncompared, an
   await expect(transactionList(page).rows.filter({hasText: 'Example Kiosk'})).toHaveCount(0);
 });
 
-test('without an exchange rate for an account the balance says why it has no total, and the account keeps its own amount', async ({
+test('without an exchange rate for an account the balance says why it has no total, with the chart’s place only when an earlier period has one, and the account keeps its own amount', async ({
   page,
   bankData,
 }) => {
@@ -395,13 +393,17 @@ test('without an exchange rate for an account the balance says why it has no tot
   });
   await openReport(page, bankData, `view=balance&${MARCH}`);
   const {region, amount, chart, delta} = viewed(page, 'balance');
-  await expect(region.getByTestId('chart-room')).toBeEmpty();
-  await expect(chart).toHaveCount(0);
   await expect(
     region.getByText('No total, because an exchange rate for EUR is missing'),
   ).toBeVisible();
+  await expect(region.getByTestId('chart-room')).toHaveCount(0);
   await expect(region).not.toContainText('18,500');
   await expect(breakdownRows(page, 'By account')).toContainText('€18,500.00');
+
+  withoutRate = (day) => day >= '2026-03-01';
+  await page.reload();
+  await expect(region.getByTestId('chart-room')).toBeEmpty();
+  await expect(chart).toHaveCount(0);
 
   withoutRate = (day) => day === '2026-03-30';
   await page.reload();
@@ -418,6 +420,37 @@ test('without an exchange rate for an account the balance says why it has no tot
   await expect(delta).toHaveText(
     'Not compared with 28 Feb, because an exchange rate for EUR is missing',
   );
+});
+
+test('a month without a balance says so and keeps the chart’s place when another month has one for the chosen account', async ({
+  page,
+  bankData,
+}) => {
+  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+    const response = await route.fetch();
+    const trend = (await response.json()) as ScopedBankBalanceTrend;
+    const isForChosen = route
+      .request()
+      .url()
+      .includes(encodeURIComponent('scope[bankAccountIds][]'));
+    const periods = trend.periods.map((period) =>
+      !isForChosen || period.end.startsWith('2026-03')
+        ? {
+            ...period,
+            total: null,
+            accounts: period.accounts.map((one) => ({...one, balance: null, ownBalance: null})),
+          }
+        : period,
+    );
+    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+  });
+  const {bankAccounts} = await bankData(cashFlowBankData());
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto(`/trends?view=balance&${MARCH}&${chosenAddress([bankAccounts[0].id])}`);
+  const {region, chart} = viewed(page, 'balance');
+  await expect(region).toContainText('No balance for these days');
+  await expect(region.getByTestId('chart-room')).toHaveCount(1);
+  await expect(chart).toHaveCount(0);
 });
 
 test('when the banks can’t be read, every view still shows its figures, and an account in another currency only what is known of it', async ({

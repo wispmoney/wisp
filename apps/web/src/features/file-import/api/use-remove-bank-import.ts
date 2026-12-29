@@ -1,9 +1,10 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
+import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
 import {api} from '@/utils/api';
 import {sendOrFind} from '@/utils/unconfirmed-write';
 
-import {invalidateAfterImportChange, readBankImports, updateImports} from './use-bank-imports';
+import {readBankImports, updateImports} from './use-bank-imports';
 
 export function useRemoveBankImport() {
   const queryClient = useQueryClient();

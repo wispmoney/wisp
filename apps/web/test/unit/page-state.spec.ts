@@ -1,7 +1,7 @@
 import type {BankConnection} from '@wisp/contracts';
 import {describe, expect, test} from 'vitest';
 
-import {arrivalOf} from '../../src/features/banking/utils/first-fetch';
+import {arrivalOf, hasOnlyHiddenAccounts} from '../../src/features/banking/utils/first-fetch';
 import {
   type PageFacts,
   type PageState,
@@ -32,6 +32,7 @@ const offline = {error: new Error('Offline'), retry: () => undefined};
 
 const READ: PageFacts = {
   banks: [synced],
+  areAllHidden: false,
   banksFailure: undefined,
   offline: undefined,
   awaitsImportAnswer: false,
@@ -41,6 +42,7 @@ const READ: PageFacts = {
 };
 const NO_SETTINGS = {settings: undefined, isCurrencyKnown: false};
 const RECALCULATING = {settings: {...EUR, recalculating: true}};
+const HIDDEN = {areAllHidden: true};
 const ASKING = {settings: {...EUR, currency: null, setupRequired: true}};
 
 const CASES: [string, Partial<PageFacts>, PageState['is']][] = [
@@ -84,6 +86,22 @@ const CASES: [string, Partial<PageFacts>, PageState['is']][] = [
   ],
   ['a synced bank, read again', {banks: [readAgain], hasData: false}, 'data'],
   ['a bank silent for a day', {banks: [silent], hasData: false}, 'firstFetch'],
+
+  ['only hidden accounts', {...HIDDEN, hasData: false}, 'allHidden'],
+  ['only hidden accounts, own data unread', {...HIDDEN, hasData: undefined}, 'allHidden'],
+  ['only hidden accounts, own data failed', {...HIDDEN, hasData: 'failed'}, 'allHidden'],
+  [
+    'only hidden accounts, recalculating',
+    {...RECALCULATING, ...HIDDEN, hasData: false},
+    'allHidden',
+  ],
+  ['only hidden accounts, no main currency', {...ASKING, ...HIDDEN, hasData: false}, 'asking'],
+  ['only hidden accounts on a page that lists them', {...HIDDEN, hasData: true}, 'data'],
+  [
+    'only hidden accounts, a failed first fetch',
+    {...HIDDEN, banks: [failed], hasData: false},
+    'bankFailed',
+  ],
 
   ['a failed first fetch', {banks: [failed], hasData: false}, 'bankFailed'],
   ['an expired first fetch', {banks: [expired], hasData: false}, 'bankFailed'],
@@ -166,10 +184,10 @@ describe('what a page shows, from what is read so far', () => {
       ...synced,
       bankAccounts: hidden.map((isHidden) => ({...account, isHidden})),
     });
-    expect(arrivalOf([withHidden(true, true)])).toBe('all-hidden');
-    expect(arrivalOf([withHidden(true, false)])).toBe('awaited');
-    expect(arrivalOf([withHidden()])).toBe('awaited');
-    expect(arrivalOf([withHidden(true), {...queued, bankAccounts: []}])).toBe('awaited');
+    expect(hasOnlyHiddenAccounts([withHidden(true, true)])).toBe(true);
+    expect(hasOnlyHiddenAccounts([withHidden(true, false)])).toBe(false);
+    expect(hasOnlyHiddenAccounts([withHidden()])).toBe(false);
+    expect(hasOnlyHiddenAccounts([withHidden(true), {...queued, bankAccounts: []}])).toBe(false);
   });
 
   test.each(CASES)('%s', (_name, facts, state) => {

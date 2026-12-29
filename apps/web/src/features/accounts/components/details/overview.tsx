@@ -1,5 +1,4 @@
 import {type BankAccount, type BankConnection, type BankImportSummary} from '@wisp/contracts';
-import {format} from 'date-fns';
 import {type MouseEvent, useLayoutEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -8,8 +7,9 @@ import {FailingLine} from '@/components/core/gives-way';
 import {Identity} from '@/components/core/identity';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {Switch} from '@/components/core/switch';
-import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
+import {RECONNECT_START_FAILED, useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {useAccountName} from '@/features/banking/api/use-account-names';
+import {useUpdateBankAccount} from '@/features/banking/api/use-bank-account-settings';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {accountBankName} from '@/features/banking/utils/account-bank-name';
@@ -19,11 +19,11 @@ import {
   shortDate,
 } from '@/features/banking/utils/account-freshness';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
+import {ADD_BALANCE} from '@/features/banking/utils/balance-copy';
 import {formatAccountType} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-settings';
+import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
 import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
-import {ADD_BALANCE} from '@/features/file-import/utils/balance-copy';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -103,9 +103,10 @@ export function Overview({
       <JoinUndo account={account} />
       <div className='pb-4'>{line.chart}</div>
       <PropertyGroup>
-        <PropertyRow label='Name' value={name} onClick={() => onEdit('name')} />
+        <PropertyRow data-opens='name' label='Name' value={name} onClick={() => onEdit('name')} />
         {isImported && !importOff && (
           <PropertyRow
+            data-opens='balance'
             label='Balance'
             value={balanceSource(account)}
             onClick={() => onEdit('balance')}
@@ -117,7 +118,7 @@ export function Overview({
             label='Access until'
             value={
               connection.consentValidUntil
-                ? format(new Date(connection.consentValidUntil), 'd MMM yyyy')
+                ? formatBankTransactionDate(connection.consentValidUntil)
                 : '—'
             }
           />
@@ -125,6 +126,7 @@ export function Overview({
         <PropertyRow label='Type' value={formatAccountType(account.cashAccountType) ?? 'Account'} />
         {isImported ? (
           <PropertyRow
+            data-opens='bank'
             label='Bank'
             value={account.bankName ?? 'Choose a bank'}
             onClick={() => onEdit('bank')}
@@ -174,8 +176,6 @@ function Status({freshness: {tone, label, detail}}: {freshness: AccountFreshness
   );
 }
 
-const RECONNECT_FAILED = "Couldn't reconnect the bank. Try again in a moment.";
-
 function Reconnect({
   connection,
   freshness: {label, detail},
@@ -185,7 +185,7 @@ function Reconnect({
 }) {
   const {reconnect, isStarting} = useConnectBank();
   const online = useIsOnline();
-  const failure = useFailureInPlace(RECONNECT_FAILED);
+  const failure = useFailureInPlace(RECONNECT_START_FAILED);
   return (
     <div className='flex flex-col gap-1.5 pb-4'>
       <FailingLine failure={failure.inPlace}>
