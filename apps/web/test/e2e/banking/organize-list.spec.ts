@@ -122,6 +122,7 @@ for (const viewport of [
     await sheet.back.click();
     await expect(tag).toBeFocused();
     await expect.poll(async () => (await scrollPlace(tag)).scrolled).toBe(scrolled);
+    await animationsSettled(sheet.root);
     await tag.click();
     await sheet.transactions.click();
     await expect(sheet.root).toHaveCount(0);
