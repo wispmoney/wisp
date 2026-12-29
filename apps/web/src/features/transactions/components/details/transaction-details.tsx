@@ -190,8 +190,9 @@ export function TransactionSteps({
       setDraft((now) => (now[kind] === null ? now : {...now, sent: {...now.sent, [kind]: state}}));
     mark('sent');
     try {
-      if (kind === 'note') await updateNote({id: transactionId, note: note?.trim() || null});
-      else await updateTransactionTags({id: transactionId, tagIds: tags ?? []});
+      await (kind === 'note'
+        ? updateNote({id: transactionId, note: note?.trim() || null})
+        : updateTransactionTags({id: transactionId, tagIds: tags ?? []}));
     } catch (error) {
       if (isReportedElsewhere(error)) return;
       mark('failed');

@@ -3,7 +3,9 @@ import type {Page} from '@playwright/test';
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {categorizeWalk, expect, test, transactionList} from '../../fixtures';
 import {errorReply, holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
+import {expectLockedOnPausedClock, pauseInstalledClock} from '../../utils/clock';
 import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
+import {dropNextStepBack, slowStepsBack} from '../../utils/slow-history';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {pressUntil} from '../../utils/transaction-category';
 import {REFUSED} from '../../utils/transaction-correction';
@@ -99,6 +101,57 @@ for (const width of [320, 390, 1440])
     await groceries.click();
     await expect(walk.merchant('City Transit')).toBeVisible();
   });
+
+test('a save that fails while Categorize is closing is told once in a notice', async ({page}) => {
+  await page.goto('/transactions?uncategorized=true');
+  await transactionList(page).categorize.click();
+  const walk = categorizeWalk(page);
+  await expect(walk.merchant('Example Market')).toBeVisible();
+  await errorReply(page, SAVE, REFUSED);
+  const release = await holdRequests(page, SAVE);
+  await slowStepsBack(page);
+  try {
+    await walk.onTop(/^Groceries/).click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await walk.close.click();
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toContainText(NOT_SAVED);
+  await expect(walk.root).toBeHidden();
+  expect(await countAfterToasts(page, toasts(page))).toBe(1);
+});
+
+test('a save that fails while a step back that Close asked for never comes stays on its category, and no other one can be chosen before', async ({
+  page,
+}) => {
+  await page.clock.install({time: TODAY});
+  await page.goto('/transactions?uncategorized=true');
+  await transactionList(page).categorize.click();
+  const walk = categorizeWalk(page);
+  await expect(walk.merchant('Example Market')).toBeVisible();
+  await animationsSettled(walk.root);
+  await errorReply(page, SAVE, REFUSED);
+  const release = await holdRequests(page, SAVE);
+  await dropNextStepBack(page);
+  await pauseInstalledClock(page);
+  const answered = page.waitForResponse(SAVE);
+  try {
+    await walk.onTop(/^Groceries/).click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await walk.close.click();
+  } finally {
+    release();
+  }
+  await (await answered).finished();
+  await expectLockedOnPausedClock(page, walk.onTop(/^Eating out/), 'aria-disabled');
+  await walk.onTop(/^Eating out/).press('Enter');
+  await page.clock.runFor(1_000);
+  await page.clock.resume();
+  await expect(walk.root.getByRole('alert')).toHaveText(NOT_SAVED);
+  expect(release.held).toHaveLength(1);
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+});
 
 test('a save refused for too many requests says how long to wait', async ({page}) => {
   const walk = await openWalk(page);

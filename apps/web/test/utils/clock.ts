@@ -38,3 +38,14 @@ export async function pastTheRetries(page: Page, failure: Locator) {
     })
     .toBe(1);
 }
+
+export async function expectLockedOnPausedClock(
+  page: Page,
+  control: Locator,
+  attribute: 'aria-busy' | 'aria-disabled',
+) {
+  for (let step = 0; step < 15; step++) {
+    await page.clock.runFor(20);
+    await expect(control).toHaveAttribute(attribute, 'true');
+  }
+}

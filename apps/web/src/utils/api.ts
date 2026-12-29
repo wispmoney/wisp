@@ -284,6 +284,9 @@ type RequestOptions = RequestInit & {
   neededByWholeApp?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
+type WriteBody = (object | Record<string, unknown>) & {
+  [Option in 'quiet' | 'quietIfUnanswered' | 'failsInPlace' | 'startsByItself']?: never;
+};
 
 function request(resource: string, init?: RequestOptions & {parseJson: false}): Promise<Response>;
 function request<T = unknown>(resource: string, init?: RequestOptions): Promise<T>;
@@ -428,19 +431,19 @@ const json = (body: unknown) => {
   return JSON.stringify(body);
 };
 
-function post<T = unknown>(resource: string, body?: unknown, init?: WriteOptions): Promise<T> {
+function post<T = unknown>(resource: string, body?: WriteBody, init?: WriteOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'POST', body: json(body)});
 }
 
-function put<T = unknown>(resource: string, body?: unknown, init?: WriteOptions): Promise<T> {
+function put<T = unknown>(resource: string, body?: WriteBody, init?: WriteOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'PUT', body: json(body)});
 }
 
-function patch<T = unknown>(resource: string, body?: unknown, init?: WriteOptions): Promise<T> {
+function patch<T = unknown>(resource: string, body?: WriteBody, init?: WriteOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'PATCH', body: json(body)});
 }
 
-function _delete<T = unknown>(resource: string, body?: unknown, init?: WriteOptions): Promise<T> {
+function _delete<T = unknown>(resource: string, body?: WriteBody, init?: WriteOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'DELETE', body: json(body)});
 }
 

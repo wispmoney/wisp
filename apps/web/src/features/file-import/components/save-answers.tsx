@@ -17,6 +17,7 @@ import {HttpError, NetworkError, SessionChangedError, errorCode} from '@/utils/a
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {pageLanded} from '@/utils/page-changes';
 
 import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
 import {
@@ -137,6 +138,7 @@ export function SaveAnswers({
     }
     if (withoutMatch.size > 0) onRefused(withoutMatch);
     if (isOutdated) await onChanged(answeredElsewhere);
+    await pageLanded();
     setSaving(false);
     setSaved(new Set());
     setFailed(refused);

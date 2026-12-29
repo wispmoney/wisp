@@ -1,8 +1,9 @@
 import {expect, test, transactionDetails, transactionRow} from '../../fixtures';
-import {errorReply} from '../../utils/api-mocks';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {atLargeText} from '../../utils/layout';
+import {slowStepsBack} from '../../utils/slow-history';
 import {countAfterToasts, toasts} from '../../utils/toasts';
-import {REFUSED} from '../../utils/transaction-correction';
+import {REFUSED, UNDO_URL} from '../../utils/transaction-correction';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
@@ -152,4 +153,86 @@ for (const {kind, choose, change, isKept} of [
     await expect(details.root.getByRole('alert')).toHaveCount(0);
     await details.back.click();
     await isKept(details);
+  });
+
+const recategorize = async ({category, option, button}: Details) => {
+  await category.click();
+  await option('Groceries').click();
+  await button('Update 1 transaction').click();
+};
+
+for (const {what, url, save, says} of [
+  {
+    what: 'a note',
+    url: '**/bank-transactions/*/note',
+    save: async ({note, noteText, button}: Details) => {
+      await note.click();
+      await noteText.fill('Two coffees');
+      await button('Save note').click();
+    },
+    says: "Couldn't save the note. Write it again.",
+  },
+  {
+    what: 'a new tag',
+    url: '**/tags',
+    save: async ({tags, findTag, button}: Details) => {
+      await tags.click();
+      await findTag.fill('Example trip');
+      await button('Add "Example trip"').click();
+    },
+    says: "Couldn't create the tag. Try again.",
+  },
+  {
+    what: 'an In totals change',
+    url: '**/left-out-of-totals',
+    save: async ({inTotals, totalsChoice}: Details) => {
+      await inTotals.click();
+      await totalsChoice('Left out').click();
+    },
+    says: "Couldn't save how this transaction counts. Try again.",
+  },
+  {
+    what: 'a category',
+    url: '**/bank-transactions/*/category',
+    save: recategorize,
+    says: "Couldn't save the change. Nothing was changed.",
+  },
+  {
+    what: 'an Undo',
+    url: UNDO_URL,
+    save: async (details: Details) => {
+      await recategorize(details);
+      await details.undo.click();
+    },
+    says: "Couldn't undo the change.",
+  },
+])
+  test(`${what} refused while the details are closing says so once in a notice`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      accounts: [
+        {transactions: [{amount: '-4.50', bookingDate: '2026-08-24', description: COFFEE}]},
+      ],
+    });
+    await page.goto('/transactions');
+    await transactionRow(page, COFFEE).open.click();
+    const details = transactionDetails(page);
+    await expect(details.root).toBeVisible();
+    await slowStepsBack(page);
+    const release = await holdRequests(page, url, {
+      when: (request) => request.method() !== 'GET',
+      then: (route) => route.fulfill({status: 422}),
+    });
+    try {
+      await save(details);
+      await expect.poll(() => release.held.length).toBe(1);
+      await details.close.click();
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toContainText(says);
+    await expect(details.root).toBeHidden();
+    expect(await countAfterToasts(page, toasts(page))).toBe(1);
   });

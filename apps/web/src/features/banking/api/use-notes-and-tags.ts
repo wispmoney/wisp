@@ -290,7 +290,7 @@ export const useDeleteTag = () => {
       writeTransactions(queryClient, {
         kind: 'tags',
         ids: 'any',
-        send: () => api.delete<void>(`/tags/${id}`, {failsInPlace: true}),
+        send: () => api.delete<void>(`/tags/${id}`, undefined, {failsInPlace: true}),
       }),
   });
   return {deleteTag: mutateAsync};

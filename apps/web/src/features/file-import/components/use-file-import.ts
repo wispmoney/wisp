@@ -36,6 +36,7 @@ import {
   wasToasted,
 } from '@/utils/api';
 import {firstHomeOf, keepFirstHome} from '@/utils/first-home';
+import {pageLanded} from '@/utils/page-changes';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -539,7 +540,7 @@ export function useFileImport(place: ImportPlace) {
         fillsHome: isInSetup(currentAccount) || (connected !== undefined && hasNoData(connected)),
       };
       advance(importing);
-      try {
+      const saveAndName = async () => {
         const summary = await importFiles({
           files,
           accountChoices,
@@ -555,6 +556,10 @@ export function useFileImport(place: ImportPlace) {
         if (buildingHome(importing, firstRunRef.current))
           await queryClient.refetchQueries({queryKey: bankConnectionsQueryOptions.queryKey});
         kept.current.clear();
+        return summary;
+      };
+      try {
+        const summary = await saveAndName().finally(pageLanded);
         const isShown = showsCurrent();
         putCurrent(START);
         const done: ImportStep = {kind: 'summary', summary};
@@ -687,7 +692,7 @@ export function useFileImport(place: ImportPlace) {
         keepTyped({...read, kind: 'change'});
         advance(read);
       } catch (error) {
-        if (!answer.counts()) return;
+        if (!answer.counts()) throw error;
         const refused = toFailure(error, {mapper, file});
         if (refused.kind !== 'refused' || refused.code !== 'layout_proposal_expired') throw error;
         showFailure(refused, files, refused.mapFile !== null);
@@ -711,7 +716,7 @@ export function useFileImport(place: ImportPlace) {
       const save = () =>
         confirmLayout({proposalId: proposal.id, ...request, version: proposal.version});
       let readAgain: BankImportCorrectedLayoutProposal | undefined;
-      try {
+      const saveOrReadAgain = async () => {
         try {
           await save();
         } catch (error) {
@@ -726,8 +731,11 @@ export function useFileImport(place: ImportPlace) {
           if (!answer.counts() || readAgain.version !== proposal.version) throw error;
           await save();
         }
+      };
+      try {
+        await saveOrReadAgain();
       } catch (error) {
-        if (!answer.counts()) return;
+        if (!answer.counts()) throw error;
         if (readAgain && readAgain.version !== proposal.version)
           advance({...step, proposal: {...proposal, ...readAgain}});
         const failure = toFailure(error, {mapper, file});
@@ -806,7 +814,9 @@ export function useFileImport(place: ImportPlace) {
       putImported(opening);
       const isWaiting = () => importedRef.current === opening;
       try {
-        const {imports} = await queryClient.ensureQueryData(bankImportsQueryOptions);
+        const {imports} = await queryClient
+          .ensureQueryData(bankImportsQueryOptions)
+          .finally(pageLanded);
         if (!isWaiting()) return;
         const summary = imports.find(({id}) => id === importId);
         if (!summary) return miss();
