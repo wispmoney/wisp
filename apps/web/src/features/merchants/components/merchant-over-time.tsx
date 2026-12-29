@@ -83,7 +83,7 @@ export function MerchantOverTime({
         {isEmptyShown ? (
           <EmptyChart
             size='section'
-            title={`No payments in the last ${count} ${interval}s`}
+            title={`No transactions in the last ${count} ${interval}s`}
             detail={`The last one was on ${formatBankTransactionCompactDate(merchant.lastCountedDate)}.`}
             step={
               <Button variant='text' onClick={() => change('year')}>

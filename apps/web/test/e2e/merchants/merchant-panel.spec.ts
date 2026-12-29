@@ -480,7 +480,7 @@ for (const {width, weeks} of [
       },
     },
   ])
-    test(`at ${width}px, a merchant last paid two years ago opens on its years in ${where}, and weeks or months without payments say so in words alone, with the tabs still`, async ({
+    test(`at ${width}px, a merchant last paid two years ago opens on its years in ${where}, and weeks or months without transactions say so in words alone, with the tabs still`, async ({
       page,
       bankData,
     }) => {
@@ -495,8 +495,8 @@ for (const {width, weeks} of [
       const place = await boxOf(interval('Year'));
       const step = overTime.getByRole('button', {name: 'Show by year'});
       for (const {name, title} of [
-        {name: 'Week', title: `No payments in the last ${weeks} weeks`},
-        {name: 'Month', title: 'No payments in the last 12 months'},
+        {name: 'Week', title: `No transactions in the last ${weeks} weeks`},
+        {name: 'Month', title: 'No transactions in the last 12 months'},
       ] as const) {
         await interval(name).click();
         await expect(overTime.getByText(title)).toBeVisible();
