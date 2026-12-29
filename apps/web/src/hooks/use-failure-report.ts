@@ -2,19 +2,14 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
-import {
-  NetworkError,
-  isReportedElsewhere,
-  reportedAsOfflineOrRateLimit,
-  wasToasted,
-} from '@/utils/api';
+import {isReportedElsewhere, reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {useAmountsHidden} from '@/utils/hidden-amounts';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 const SHOWN = {};
 
 type Away = {title: string; description: string};
-type Known = {said?: string; away?: Away; outcomeRead?: boolean};
+type Known = {said?: string; away?: Away};
 
 export function useFailureReport(
   messages: string | readonly [string, ...string[]],
@@ -22,9 +17,9 @@ export function useFailureReport(
 ) {
   const [message, ...others] = typeof messages === 'string' ? [messages] : messages;
   const openingRef = useRef<object | null>(null);
-  const [said, setSaid] = useState<string>();
+  const [failure, setFailure] = useState<{error: unknown; said: string}>();
   useAmountsHidden();
-  const text = said && withoutAccountNumbers(said);
+  const text = failure && withoutAccountNumbers(failure.said);
   useEffect(
     () => () => {
       openingRef.current = null;
@@ -32,11 +27,11 @@ export function useFailureReport(
     [],
   );
 
-  const giveWay = useCallback(() => setSaid(undefined), []);
+  const giveWay = useCallback(() => setFailure(undefined), []);
 
   const trackOpen = useCallback((open: boolean) => {
     openingRef.current = open ? {} : null;
-    if (open) setSaid(undefined);
+    if (open) setFailure(undefined);
   }, []);
 
   const trackShown = useCallback((shown: boolean) => {
@@ -46,16 +41,12 @@ export function useFailureReport(
   const attempt = useCallback(
     (expected: string = message) => {
       const opening = openingRef.current;
-      setSaid(undefined);
-      return (
-        error: unknown,
-        {said: words = expected, away = toastText, outcomeRead = false}: Known = {},
-      ) => {
+      setFailure(undefined);
+      return (error: unknown, {said: words = expected, away = toastText}: Known = {}) => {
         if (wasToasted(error)) return;
-        const isKnownUnsaved = outcomeRead && error instanceof NetworkError && error.sent;
         if (opening && openingRef.current === opening)
-          setSaid(isKnownUnsaved ? words : saveFailureText(error, words));
-        else if (isKnownUnsaved || !reportedAsOfflineOrRateLimit(error))
+          setFailure({error, said: saveFailureText(error, words)});
+        else if (!reportedAsOfflineOrRateLimit(error))
           notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
       };
     },
@@ -68,7 +59,15 @@ export function useFailureReport(
     return {text, room: [first, ...longer.split('\n').filter(Boolean), ...rest] as const};
   }, [message, longer, text]);
 
-  return {failed: text !== undefined, inPlace, giveWay, trackOpen, trackShown, attempt};
+  return {
+    failed: failure !== undefined,
+    error: failure?.error,
+    inPlace,
+    giveWay,
+    trackOpen,
+    trackShown,
+    attempt,
+  };
 }
 
 export function useFailureInPlace(...options: Parameters<typeof useFailureReport>) {

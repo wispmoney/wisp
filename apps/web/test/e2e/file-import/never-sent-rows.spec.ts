@@ -487,8 +487,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await expect(listRow).toContainText('3 files · 209 new');
     await expect(listRow).not.toContainText(/removed|never sent/i);
     await listRow.click();
-    const dialog = addDataPage(page).root;
-    const summaryBody = dialog;
+    const summaryBody = addDataPage(page).root;
     await expect(summaryBody.getByText('Possible duplicates')).toHaveCount(0);
     await expect(summaryBody.getByRole('button', {name: /^Not added/})).toHaveCount(0);
     const {neverSent} = statementImport(page);
@@ -685,13 +684,15 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     expect(last).toBeLessThan(0.8);
   });
 
-  test('when the list cannot be read after an add, the page says so instead of what is left', async ({
+  test('when the list cannot be read after an add, the page says so, and counts what is left once it can', async ({
     page,
   }) => {
-    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
-    await mockFileImport(page, {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 3});
+    const shop = missing(3, 'Example Shop');
+    const api = await mockFileImport(page, {
       imports: [summary],
-      neverSentRows: [missing(1, 'Example Gift'), missing(2, 'Example Fee')],
+      neverSentRows: [missing(1, 'Example Gift'), missing(2, 'Example Fee'), shop],
+      failAdds: {0: 409},
     });
     let fails = false;
     await errorReply(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
@@ -700,9 +701,20 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
       body: {statusCode: 404, message: 'Synthetic failure'},
     });
     await page.goto(`/add-data?step=summary&import=${summary.id}`);
-    const {neverSent, sheet} = statementImport(page);
+    const {neverSent, alert, sheet} = statementImport(page);
     const loadFailed = sheet.getByText("Couldn't load these transactions");
     await neverSent.way.click();
+    await neverSent.tick(/^Example Gift/).click();
+    await neverSent.tick(/^Example Shop/).click();
+    api.added.add(shop.id);
+    fails = true;
+    await neverSent.add.click();
+    await expect(loadFailed).toBeVisible();
+    fails = false;
+    await neverSent.again.click();
+    await expect(neverSent.rows).toHaveCount(2);
+    await expect(alert).toHaveText("Couldn't add 1 transaction. Try again.");
+    await neverSent.tick(/^Example Gift/).click();
     for (const {name, left} of [
       {name: /^Example Gift/, left: '1 transaction not added'},
       {name: /^Example Fee/, left: 'No transactions left to add'},
@@ -718,6 +730,35 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
       await neverSent.again.click();
       await expect(sheet.getByRole('heading', {name: left})).toBeVisible();
     }
+  });
+
+  test('a connection that drops while the list is read again after an add leaves the page usable', async ({
+    page,
+    context,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
+    await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: [missing(1, 'Example Gift'), missing(2, 'Example Fee')],
+    });
+    await page.goto(`/add-data?step=not-added&import=${summary.id}`);
+    const {neverSent} = statementImport(page);
+    await neverSent.tick(/^Example Gift/).click();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
+      then: (route) => route.abort('internetdisconnected'),
+    });
+    try {
+      await neverSent.add.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await context.setOffline(true);
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toContainText('1 transaction added');
+    await expect(neverSent.rows).toHaveText([/^Example Fee/]);
+    await neverSent.tick(/^Example Fee/).click();
+    await expect(neverSent.add).toHaveText(/^Add 1 transaction/);
+    await expect(neverSent.add).toBeEnabled();
   });
 
   test('an answer about the list from before an add does not bring the added ones back', async ({

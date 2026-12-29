@@ -20,9 +20,10 @@ import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useMounted} from '@/hooks/use-mounted';
-import {SessionChangedError, errorCode} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 import {countLabel} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
+import {saveFailureText} from '@/utils/save-failure';
 
 import {
   useAddNeverSentRows,
@@ -53,15 +54,13 @@ export function NeverSentStep({
 }) {
   const copy = NEVER_SENT_COPY[kind];
   const read = useBankImportNeverSentRows(summary.id);
-  const {addNeverSentRows, rowsOnServer} = useAddNeverSentRows(summary.id);
-  const isAddingAnywhere = useIsAddingNeverSentRows(summary.id);
+  const {addNeverSentRows} = useAddNeverSentRows(summary.id);
+  const isAdding = useIsAddingNeverSentRows(summary.id);
   const isHere = useMounted();
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
-  const [held, setHeld] = useState<BankImportNeverSentRow[]>();
-  const isAdding = held !== undefined || isAddingAnywhere;
   const listed = read.data && rowsOfKind(read.data, kind);
-  const isUnconfirmed = listed?.length === 0 && read.isStale;
-  const rows = held ?? (isUnconfirmed ? undefined : listed);
+  const isUnconfirmed = listed?.length === 0 && (isAdding || read.isStale);
+  const rows = isUnconfirmed ? undefined : listed;
   const {isError, error, fetchStatus, isPlaceholderData, refetch} = read;
   const loadFailure = useHeldFailure(
     {data: rows, isError, error, fetchStatus, isPlaceholderData, refetch},
@@ -83,6 +82,9 @@ export function NeverSentStep({
 
   const ticked = rows?.filter(({id}) => marked.has(id)).map(({id}) => id) ?? [];
   const hasFailed = failure.failed && ticked.length > 0;
+  const failedText = hasFailed
+    ? saveFailureText(failure.error, copy.failed(ticked.length))
+    : undefined;
   const tick = (some: readonly BankImportNeverSentRow[], on: boolean) => {
     failure.giveWay();
     const next = new Set(marked);
@@ -95,31 +97,19 @@ export function NeverSentStep({
 
   const add = async () => {
     const report = failure.attempt();
-    const landed = new Set<string>();
-    setHeld(rows);
     try {
-      await addNeverSentRows({
-        rowIds: ticked,
-        onAdded: (ids) => ids.forEach((id) => landed.add(id)),
-      });
+      const answer = await addNeverSentRows(ticked);
+      notice(copy.added(ticked.length));
+      if (answer && neverSentCount(answer, kind) === 0 && isHere.current) onDone();
     } catch (error) {
       if (errorCode(error, ['import_not_found'])) {
         const {title, description} = BANK_IMPORT_REQUEST_ERROR_COPY.import_not_found;
         notice.failure(title, {description, id: `bank-import-gone-${summary.id}`});
-        return;
-      }
-      if (error instanceof SessionChangedError) return;
-      const onServer = rowsOnServer();
-      const open = new Set(onServer?.map(({id}) => id) ?? ticked);
-      const missed = ticked.filter((id) => !landed.has(id) && open.has(id)).length;
-      if (missed > 0)
-        return report(error, {said: copy.failed(missed), outcomeRead: onServer !== undefined});
-    } finally {
-      setHeld(undefined);
+      } else
+        report(error, {
+          away: {title: copy.failedAway, description: 'Open the import to see which are left.'},
+        });
     }
-    notice(copy.added(ticked.length));
-    const left = rowsOnServer();
-    if (left && rowsOfKind(left, kind).length === 0 && isHere.current) onDone();
   };
 
   return (
@@ -168,11 +158,7 @@ export function NeverSentStep({
               {ticked.length === 0 ? 'Tick a transaction first' : copy.add(ticked.length)}
             </Button>
             <div className='w-full text-center text-detail text-balance text-ink-quiet'>
-              <FailingLine
-                failure={hasFailed ? failure.inPlace : {...failure.inPlace, text: undefined}}
-              >
-                {null}
-              </FailingLine>
+              <FailingLine failure={{...failure.inPlace, text: failedText}}>{null}</FailingLine>
             </div>
           </>
         )

@@ -25,6 +25,7 @@ export const NEVER_SENT_COPY: Record<
     adding: string;
     added: (count: number) => string;
     failed: (count: number) => string;
+    failedAway: string;
     noneLeft: string;
   }
 > = {
@@ -38,6 +39,7 @@ export const NEVER_SENT_COPY: Record<
     adding: 'Adding…',
     added: (count) => `${transactions(count)} added`,
     failed: (count) => `Couldn't add ${transactions(count)}. Try again.`,
+    failedAway: "Couldn't add all ticked transactions",
     noneLeft: 'No transactions left to add',
   },
   removed_by_sync: {
@@ -50,6 +52,7 @@ export const NEVER_SENT_COPY: Record<
     adding: 'Adding back…',
     added: (count) => `${transactions(count)} added back`,
     failed: (count) => `Couldn't add back ${transactions(count)}. Try again.`,
+    failedAway: "Couldn't add back all ticked transactions",
     noneLeft: 'No transactions left to add back',
   },
 };

@@ -13,6 +13,7 @@ import {
 } from '@wisp/contracts';
 
 import {api} from '@/utils/api';
+import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {
   bankImportQueryKeys,
@@ -36,42 +37,46 @@ const addKey = (importId: string) => [...bankImportQueryKeys.neverSentRows(impor
 export const useIsAddingNeverSentRows = (importId: string) =>
   useIsMutating({mutationKey: addKey(importId)}) > 0;
 
+async function addRows(importId: string, rowIds: string[]) {
+  const path = `/bank-imports/${importId}/never-sent-rows` as const;
+  try {
+    return await api.post<BankImportSummary>(
+      `${path}/add`,
+      {rowIds} satisfies AddBankImportNeverSentRowsRequest,
+      {failsInPlace: true},
+    );
+  } catch (error) {
+    if (!isUnconfirmed(error)) throw error;
+    const left = await api.get<BankImportNeverSentRow[]>(path).catch(() => {
+      throw error;
+    });
+    if (left.some(({id}) => rowIds.includes(id))) throw new Error('The rows were not added.');
+    return undefined;
+  }
+}
+
 export function useAddNeverSentRows(importId: string) {
   const queryClient = useQueryClient();
   const {queryKey} = neverSentRowsQueryOptions(importId);
   const {mutateAsync} = useMutation({
     mutationKey: addKey(importId),
     onMutate: () => queryClient.cancelQueries({queryKey}),
-    mutationFn: async ({
-      rowIds,
-      onAdded,
-    }: {
-      rowIds: string[];
-      onAdded: (rowIds: string[]) => void;
-    }) => {
+    mutationFn: async (rowIds: string[]) => {
+      let summary: BankImportSummary | undefined;
       for (let start = 0; start < rowIds.length; start += BANK_IMPORT_MAX_ROWS_PER_ADD) {
         const chunk = rowIds.slice(start, start + BANK_IMPORT_MAX_ROWS_PER_ADD);
-        const summary = await api.post<BankImportSummary>(
-          `/bank-imports/${importId}/never-sent-rows/add`,
-          {rowIds: chunk} satisfies AddBankImportNeverSentRowsRequest,
-          {failsInPlace: true},
-        );
+        summary = await addRows(importId, chunk);
         const added = new Set(chunk);
         queryClient.setQueryData(queryKey, (rows) => rows?.filter(({id}) => !added.has(id)));
-        storeImportSummary(queryClient, summary);
-        onAdded(chunk);
+        if (summary) storeImportSummary(queryClient, summary);
       }
+      return summary;
     },
     onSettled: async () => {
       void invalidateAfterImportChange(queryClient);
       await queryClient.cancelQueries({queryKey});
-      const reading = queryClient.invalidateQueries({queryKey});
-      if (queryClient.getQueryState(queryKey)?.fetchStatus !== 'paused') await reading;
+      void queryClient.invalidateQueries({queryKey});
     },
   });
-  const rowsOnServer = () => {
-    const state = queryClient.getQueryState(queryKey);
-    return state?.isInvalidated ? undefined : state?.data;
-  };
-  return {addNeverSentRows: mutateAsync, rowsOnServer};
+  return {addNeverSentRows: mutateAsync};
 }
