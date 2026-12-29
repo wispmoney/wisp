@@ -22,6 +22,7 @@ import {
 } from '@/features/banking/api/use-correction-attempt';
 import {getSessionSignal, isReportedElsewhere} from '@/utils/api';
 import {formatCount} from '@/utils/count';
+import {pageLanded} from '@/utils/page-changes';
 import {saveFailureText, saveFailureTexts, whenToTryAgain} from '@/utils/save-failure';
 
 export type Filing = {category: BankTransactionCategory; transactionIds: string[]};
@@ -132,6 +133,7 @@ export function useCategorizeSave({
       if (isOpen.current) onSaved(filing);
     } catch (error) {
       if (isReportedElsewhere(error)) return setSent(null);
+      if (!(error instanceof UnconfirmedSaveError)) await pageLanded();
       const saved = arrived.current;
       if (isOpen.current && saved.length > 0) onPartSaved({...filing, transactionIds: saved});
       const left = filing.transactionIds.filter((id) => !saved.includes(id));

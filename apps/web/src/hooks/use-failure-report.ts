@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useReducer, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
@@ -10,7 +10,7 @@ import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 const SHOWN = {};
 
 type Away = {title: string; description: string};
-type Known = {said?: string; away?: Away; show?: (text: string) => void};
+export type Known = {said?: string; away?: Away; show?: (text: string) => void};
 
 const isAlwaysLive = () => true;
 
@@ -27,25 +27,18 @@ export function useFailureReport(
   const [failure, setFailure] = useState<{error: unknown; said: string}>();
   useAmountsHidden();
   const text = failure && withoutAccountNumbers(failure.said);
-  const undecided = useRef(new Set<() => void>());
-  const [landings, addLanding] = useReducer((count: number) => count + 1, 0);
-  const decide = useCallback(() => {
-    const reports = [...undecided.current];
-    undecided.current.clear();
-    for (const report of reports) report();
-  }, []);
-  useEffect(() => {
-    if (landings > 0) decide();
-  }, [landings, decide]);
+  const waiting = useRef<{isOutdated: boolean; drop: () => void} | null>(null);
   useEffect(
     () => () => {
       openingRef.current = null;
-      decide();
     },
-    [decide],
+    [],
   );
 
-  const giveWay = useCallback(() => setFailure(undefined), []);
+  const giveWay = useCallback(() => {
+    setFailure(undefined);
+    if (waiting.current) waiting.current.isOutdated = true;
+  }, []);
 
   const trackOpen = useCallback((open: boolean) => {
     openingRef.current = open ? {} : null;
@@ -60,18 +53,25 @@ export function useFailureReport(
     (expected: string = message) => {
       const opening = openingRef.current;
       setFailure(undefined);
+      waiting.current?.drop();
+      waiting.current = null;
       return (error: unknown, {said: words = expected, away = toastText, show}: Known = {}) => {
         if (wasToasted(error)) return;
         const isShown = () => opening !== null && openingRef.current === opening && isLive();
+        const showInPlace = () =>
+          show ? show(words) : setFailure({error, said: saveFailureText(error, words)});
         const report = () => {
-          const text = saveFailureText(error, words);
-          if (isShown()) (show ?? ((said) => setFailure({error, said})))(text);
-          else if (!reportedAsOfflineOrRateLimit(error))
+          if (isShown()) showInPlace();
+          else if (show || !reportedAsOfflineOrRateLimit(error))
             notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
         };
         if (!isShown() || !isPageChanging()) return report();
-        undecided.current.add(report);
-        oncePageLands(addLanding);
+        const drop = oncePageLands(() => {
+          waiting.current = null;
+          if (!isShown() || !held.isOutdated) report();
+        });
+        const held = {isOutdated: false, drop};
+        waiting.current = held;
       };
     },
     [isLive, message, toastId, toastText],

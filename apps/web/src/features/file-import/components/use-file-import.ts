@@ -36,6 +36,7 @@ import {
   wasToasted,
 } from '@/utils/api';
 import {firstHomeOf, keepFirstHome} from '@/utils/first-home';
+import {pageLanded} from '@/utils/page-changes';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -469,6 +470,7 @@ export function useFileImport(place: ImportPlace) {
       advance({kind: 'reading', files, ...started});
       try {
         const preview = await previewFiles({files, accountChoices, bankId: bankRef.current});
+        await pageLanded();
         if (attempt !== reading.current) return;
         if (preview.rowCount === 0) return showFailure(refuseHere('no_transactions'), files);
         const found = {
@@ -486,6 +488,7 @@ export function useFileImport(place: ImportPlace) {
             action: {label: 'Check', run: () => showFound(found)},
           });
       } catch (error) {
+        await pageLanded();
         if (attempt === reading.current) showFailed(error, files);
       }
     },
@@ -557,6 +560,7 @@ export function useFileImport(place: ImportPlace) {
         if (buildingHome(importing, firstRunRef.current))
           await queryClient.refetchQueries({queryKey: bankConnectionsQueryOptions.queryKey});
         kept.current.clear();
+        await pageLanded();
         const isShown = showsCurrent();
         putCurrent(START);
         const done: ImportStep = {kind: 'summary', summary};
@@ -566,6 +570,7 @@ export function useFileImport(place: ImportPlace) {
           action: {label: 'View', run: () => show(done)},
         });
       } catch (error) {
+        await pageLanded();
         const failure = error instanceof SessionChangedError ? null : toFailure(error, {mapper});
         if (failure?.kind === 'failed' || (failure?.kind === 'refused' && failure.retry)) {
           const kept = {...found, names, failure};
@@ -610,6 +615,7 @@ export function useFileImport(place: ImportPlace) {
           bankId: bankRef.current,
           signal: controller.signal,
         });
+        await pageLanded();
         if (controller.signal.aborted) return;
         const preview: ImportStep = {
           kind: 'preview',
@@ -626,6 +632,7 @@ export function useFileImport(place: ImportPlace) {
             action: {label: 'Check', run: () => reopen(preview)},
           });
       } catch (error) {
+        await pageLanded();
         if (controller.signal.aborted) return;
         if (error instanceof SessionChangedError) return showFailed(error, files);
         const next = toFailure(error, {mapper, file});
@@ -683,12 +690,14 @@ export function useFileImport(place: ImportPlace) {
           file: files[file - 1],
           mapping,
         });
+        await pageLanded();
         if (!answer.counts()) return;
         const read = checkOf({...step, proposal: {...proposal, ...corrected}});
         if (step.kind === 'preview') return keepTyped(read);
         keepTyped({...read, kind: 'change'});
         advance(read);
       } catch (error) {
+        await pageLanded();
         if (!answer.counts()) return;
         const refused = toFailure(error, {mapper, file});
         if (refused.kind !== 'refused' || refused.code !== 'layout_proposal_expired') throw error;
@@ -729,6 +738,7 @@ export function useFileImport(place: ImportPlace) {
           await save();
         }
       } catch (error) {
+        await pageLanded();
         if (!answer.counts()) return;
         if (readAgain && readAgain.version !== proposal.version)
           advance({...step, proposal: {...proposal, ...readAgain}});
@@ -737,6 +747,7 @@ export function useFileImport(place: ImportPlace) {
         showFailure(failure, files, failure.mapFile !== null);
         return;
       }
+      await pageLanded();
       if (answer.counts()) await run(files, {answered: step});
     },
     [advance, confirmLayout, correctLayout, startAnswer, mapper, run, showFailure],
@@ -809,6 +820,7 @@ export function useFileImport(place: ImportPlace) {
       const isWaiting = () => importedRef.current === opening;
       try {
         const {imports} = await queryClient.ensureQueryData(bankImportsQueryOptions);
+        await pageLanded();
         if (!isWaiting()) return;
         const summary = imports.find(({id}) => id === importId);
         if (!summary) return miss();

@@ -11,6 +11,7 @@ import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 import {BrokenApp} from '@/components/shared/layout/broken-page';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {AppShell} from '@/components/shell/app-shell';
+import {PageLandings} from '@/components/shell/page-landings';
 import {QuickSearchProvider} from '@/components/shell/quick-search-provider';
 import {SettingsReturnFocus} from '@/components/shell/settings-return-focus';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
@@ -43,6 +44,7 @@ function Root() {
     return (
       <>
         <HeadContent />
+        <PageLandings />
         <main>
           <Outlet />
         </main>
@@ -54,6 +56,7 @@ function Root() {
   return (
     <>
       <HeadContent />
+      <PageLandings />
       <EarlyReads />
       <AddDataProvider>
         {isAddingData ? (

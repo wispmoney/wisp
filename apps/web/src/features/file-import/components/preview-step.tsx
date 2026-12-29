@@ -117,13 +117,16 @@ export function PreviewStep({
     try {
       await onConfirm({bankName, ...(currencyNeeded ? {currency} : {})});
     } catch (error) {
-      if (error instanceof HttpError && errorCode(error, ['bank_name_reserved']))
-        setBankRefusal(error.message);
-      else {
-        const words = layoutRefusal(error);
-        if (words) setRefusal(words);
-        else report(error);
-      }
+      const isBankRefused =
+        error instanceof HttpError && errorCode(error, ['bank_name_reserved']) !== null;
+      const words = isBankRefused ? error.message : layoutRefusal(error);
+      if (words)
+        report(error, {
+          said: words,
+          show: isBankRefused ? setBankRefusal : setRefusal,
+          away: {title: SAVE_FAILED, description: words},
+        });
+      else report(error);
     }
     setIsSaving(false);
   };

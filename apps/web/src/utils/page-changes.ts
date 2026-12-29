@@ -5,29 +5,29 @@ const LONGEST_STEP_WAIT = 1000;
 let isUnderWay = () => false;
 const waiting = new Set<() => void>();
 
-function tellWaiting() {
+export function tellPageLanded() {
   if (isUnderWay()) return;
   const landed = [...waiting];
   waiting.clear();
   for (const act of landed) act();
 }
 
-export function followPageChanges(router: {
+export function followPageChanges({
+  history,
+  state,
+}: {
   history: RouterHistory;
-  subscribe: AnyRouter['subscribe'];
-  state: Pick<AnyRouter['state'], 'resolvedLocation'>;
+  state: () => Pick<AnyRouter['state'], 'resolvedLocation'>;
 }) {
-  const {history} = router;
   let askedStep: ReturnType<typeof setTimeout> | undefined;
   const endStep = () => {
     clearTimeout(askedStep);
     askedStep = undefined;
   };
   const beginStep = () => {
-    endStep();
-    askedStep = setTimeout(() => {
+    askedStep ??= setTimeout(() => {
       endStep();
-      tellWaiting();
+      tellPageLanded();
     }, LONGEST_STEP_WAIT);
   };
   // WebKit: goes back in the history some time after the call that asked for it.
@@ -41,12 +41,20 @@ export function followPageChanges(router: {
     back(...step);
   };
   history.subscribe(endStep);
-  router.subscribe('onResolved', tellWaiting);
   isUnderWay = () =>
     askedStep !== undefined ||
-    router.state.resolvedLocation?.state.__TSR_key !== history.location.state.__TSR_key;
+    state().resolvedLocation?.state.__TSR_key !== history.location.state.__TSR_key;
 }
 
 export const isPageChanging = () => isUnderWay();
 
-export const oncePageLands = (act: () => void) => void waiting.add(act);
+export function oncePageLands(act: () => void) {
+  waiting.add(act);
+  return () => void waiting.delete(act);
+}
+
+export const pageLanded = () =>
+  new Promise<void>((resolve) => {
+    if (isUnderWay()) oncePageLands(resolve);
+    else resolve();
+  });

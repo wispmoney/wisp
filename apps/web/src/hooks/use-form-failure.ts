@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
-import {useFailureReport} from './use-failure-report';
+import {type Known, useFailureReport} from './use-failure-report';
 
 type FormFailureOptions = {isLive: () => boolean; textOf?: (error: unknown) => string};
 
@@ -24,11 +24,11 @@ export function useFormFailure(
   const wasUnconfirmed = useRef(false);
   const mayHaveSaved = useCallback(() => wasUnconfirmed.current, []);
   const attempt = useCallback(() => {
-    giveWay();
-    return (error: unknown, known?: Parameters<ReturnType<typeof attemptAt>>[1]) => {
+    const report = attemptAt();
+    return (error: unknown, known?: Known) => {
       if (isUnconfirmed(error)) wasUnconfirmed.current = true;
-      attemptAt(textOf?.(error))(error, known);
+      report(error, {said: textOf?.(error), ...known});
     };
-  }, [attemptAt, giveWay, textOf]);
+  }, [attemptAt, textOf]);
   return {inPlace, attempt, mayHaveSaved};
 }

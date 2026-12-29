@@ -8,6 +8,7 @@ import {Mark} from '@/components/core/mark';
 import {RowLine} from '@/components/core/row';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useMounted} from '@/hooks/use-mounted';
+import {pageLanded} from '@/utils/page-changes';
 
 import {doneWords, formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
 import {countsIn} from '../utils/preview-counts';
@@ -95,6 +96,7 @@ export function RemoveStep({
     const report = failure.attempt();
     try {
       const tell = await remove(summary);
+      await pageLanded();
       if (isHere.current) onRemoved();
       tell();
     } catch (error) {

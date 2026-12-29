@@ -17,6 +17,7 @@ import {HttpError, NetworkError, SessionChangedError, errorCode} from '@/utils/a
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {pageLanded} from '@/utils/page-changes';
 
 import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
 import {
@@ -121,6 +122,7 @@ export function SaveAnswers({
       done.add(row.id);
       setSaved(new Set(done));
     }
+    await pageLanded();
     const missed = answered.filter(
       ({row}) => !done.has(row.id) && !answeredElsewhere.has(row.id),
     ).length;

@@ -23,7 +23,7 @@ export const router = createRouter({
 });
 
 keepPageScrollForBack(router);
-followPageChanges(router);
+followPageChanges({history: router.history, state: () => router.state});
 followAmountsInOtherTabs();
 redrawPagesWithAmounts(router);
 

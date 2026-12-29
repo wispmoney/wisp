@@ -2,11 +2,14 @@ import type {Page} from '@playwright/test';
 import {
   BANK_IMPORT_MAX_ROWS_PER_ADD,
   type BankImportDoubtfulRow,
+  type BankImportLayoutError,
   type BankImportNeverSentRow,
+  bankImportLayoutErrorMessage,
 } from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {fileRow} from '../../data/bank-import-file-row.data';
+import {layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {
   API_URL,
   addDataPage,
@@ -16,22 +19,44 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
+import {columnCheck} from '../../parts/column-check';
 import {sidebar} from '../../parts/sidebar';
-import {errorReply, holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  mockBankConnections,
+} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   CHECKING,
   FILE_ACCOUNT_ID,
   IMPORTED_FILES,
+  RESERVED_BANK_NAME,
   TODAY,
+  type UploadAnswer,
+  created,
+  importFound,
   importSummary,
   mockFileImport,
+  openImport,
+  proposed,
+  refused,
+  statement,
 } from '../../utils/file-import';
 import {REMINDERS, mockReminders, reminder} from '../../utils/import-reminders';
 import {slowStepsBack} from '../../utils/slow-history';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const RESOLVES = `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`;
+const IMPORTS = `${API_URL}/bank-imports`;
+const PROPOSALS = `${IMPORTS}/layout-proposals`;
+const UNREADABLE = {
+  statusCode: 400,
+  code: 'layout_unreadable',
+  message: bankImportLayoutErrorMessage({code: 'layout_unreadable'}),
+} as const;
 const FAILED = {statusCode: 500, message: 'Internal server error'};
 
 const question = (index: number): BankImportDoubtfulRow => ({
@@ -195,6 +220,77 @@ test.describe('leaving while an import is still saving, against a mocked API', (
     await expect(toasts(page)).toContainText("Couldn't delete the import. Try again.");
     await expect(root).toBeHidden();
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
+  });
+
+  test.describe('on the way out, with a file', () => {
+    const openFile = async (page: Page, uploads: UploadAnswer[]) => {
+      await mockFileImport(page, {
+        mapper: true,
+        uploads,
+        proposals: [proposed(layoutProposal())],
+        corrections: [(route) => fulfillJson<BankImportLayoutError>(route, UNREADABLE, 400)],
+      });
+      await page.goto('/accounts');
+      const root = await openImport(page);
+      await root.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
+      return root;
+    };
+    const closeWhileSaving = async (page: Page, url: string, save: () => Promise<unknown>) => {
+      const release = await holdRequests(page, url, {method: 'POST'});
+      await slowStepsBack(page);
+      try {
+        await save();
+        await expect.poll(() => release.held.length).toBe(1);
+        await addDataPage(page).close.click();
+      } finally {
+        release();
+      }
+    };
+    const expectToldOnceOnAccounts = async (page: Page, says: string[]) => {
+      for (const words of says) await expect(toasts(page)).toContainText(words);
+      await expect(addDataPage(page).root).toBeHidden();
+      await expect(page).toHaveURL(/\/accounts$/);
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
+    };
+
+    for (const {ends, failure, says} of [
+      {ends: 'fails', failure: FAILED, says: "Couldn't import these files"},
+      {ends: 'finishes', failure: null, says: 'Statement imported'},
+    ])
+      test(`an import that ${ends} after the step was closed says so once in a notice, and stays closed`, async ({
+        page,
+      }) => {
+        const root = await openFile(page, [created(importSummary({filesCount: 1}))]);
+        await errorReply(page, IMPORTS, {
+          method: 'POST',
+          when: () => failure !== null,
+          body: FAILED,
+        });
+        await closeWhileSaving(page, IMPORTS, () => importFound(root));
+        await expectToldOnceOnAccounts(page, [says]);
+      });
+
+    test('columns refused after the step was closed say why once in a notice', async ({page}) => {
+      const root = await openFile(page, [refused({code: 'layout_unknown', file: 1})]);
+      await root.getByRole('button', {name: 'Work out the columns'}).click();
+      const check = columnCheck(page);
+      await check.chooseBank('Other');
+      await check.bankName.fill('Revolut');
+      await closeWhileSaving(page, `${PROPOSALS}/*/confirm`, () => check.confirm.click());
+      await expectToldOnceOnAccounts(page, ["Couldn't save these columns", RESERVED_BANK_NAME]);
+    });
+
+    test('changed columns refused after the step was closed say why once in a notice', async ({
+      page,
+    }) => {
+      const root = await openFile(page, [refused({code: 'layout_unknown', file: 1})]);
+      await root.getByRole('button', {name: 'Work out the columns'}).click();
+      await root.getByRole('button', {name: 'Change columns'}).click();
+      await closeWhileSaving(page, `${PROPOSALS}/*/correct`, () =>
+        root.getByRole('button', {name: 'Show transactions'}).click(),
+      );
+      await expectToldOnceOnAccounts(page, ["Couldn't read your file again", UNREADABLE.message]);
+    });
   });
 
   for (const {list, fails, says} of [

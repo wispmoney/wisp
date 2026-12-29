@@ -18,7 +18,7 @@ import {
   mockApi,
   worstCaseReply,
 } from '../../utils/api-mocks';
-import {pastTheRetries} from '../../utils/clock';
+import {pastTheRetries, pauseInstalledClock, runClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -35,6 +35,11 @@ import {slowStepsBack} from '../../utils/slow-history';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.use({serviceWorkers: 'block'});
+
+const NAME_TAKEN = {
+  status: 409,
+  body: {statusCode: 409, code: 'tag_name_taken', message: 'Synthetic failure'},
+};
 
 const BOTH = `${API_URL}/bank-transactions/totals?**`;
 
@@ -283,11 +288,7 @@ test('a tag name that turns out to be taken after its form was closed is told on
   await sheet.openTags();
   await sheet.newTag.click();
   await sheet.name.fill('Example trip');
-  await errorReply(page, `${API_URL}/tags`, {
-    method: 'POST',
-    status: 409,
-    body: {statusCode: 409, code: 'tag_name_taken', message: 'Synthetic failure'},
-  });
+  await errorReply(page, `${API_URL}/tags`, {method: 'POST', ...NAME_TAKEN});
   const release = await holdRequests(page, `${API_URL}/tags`, {method: 'POST'});
   await slowStepsBack(page);
   try {
@@ -300,4 +301,53 @@ test('a tag name that turns out to be taken after its form was closed is told on
   await expect(toasts(page)).toContainText('You already have a tag with this name.');
   await expect(sheet.root).toBeHidden();
   expect(await countAfterToasts(page, toasts(page))).toBe(1);
+});
+
+test.describe('while a step back that Close asked for never comes', () => {
+  const failOnceClosing = async (page: Page, reply: Parameters<typeof errorReply>[2]) => {
+    await page.clock.install();
+    await page.goto('/transactions');
+    const sheet = organizeSheet(page);
+    await sheet.openTags();
+    await sheet.newTag.click();
+    await sheet.name.fill('Example trip');
+    await animationsSettled(sheet.root);
+    await errorReply(page, `${API_URL}/tags`, {method: 'POST', ...reply});
+    const release = await holdRequests(page, `${API_URL}/tags`, {method: 'POST'});
+    await page.evaluate(() => (history.go = () => undefined));
+    await pauseInstalledClock(page);
+    try {
+      await sheet.commit.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await sheet.close.click();
+    } finally {
+      release();
+    }
+    await expect(sheet.commit).toHaveAccessibleName('Create tag');
+    return sheet;
+  };
+
+  test.beforeEach(async ({bankData}) => {
+    await bankData({
+      accounts: [{transactions: [paid('2026-10-10', '-9.00', 'Example Bar', 'EATING_OUT')]}],
+    });
+  });
+
+  test('a failed save is told in the form after a second, without a notice', async ({page}) => {
+    const sheet = await failOnceClosing(page, {status: 500});
+    await expect(sheet.failure).toHaveCount(0);
+    await runClock(page, 1_000);
+    await expect(sheet.failure).toHaveText("Couldn't create the tag. Try again.");
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
+
+  test('a name typed after the save was refused is not marked as taken', async ({page}) => {
+    const sheet = await failOnceClosing(page, NAME_TAKEN);
+    await sheet.name.fill('Example journey');
+    await runClock(page, 1_000);
+    await expect(sheet.name).not.toHaveAccessibleDescription(
+      'You already have a tag with this name.',
+    );
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
 });
