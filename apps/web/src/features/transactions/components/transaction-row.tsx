@@ -1,5 +1,5 @@
 import type {BankTransaction} from '@wisp/contracts';
-import {Circle, CircleCheck} from 'lucide-react';
+import {CircleCheck} from 'lucide-react';
 import {Fragment, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react';
 
 import {WordsBone} from '@/components/core/line-bone';
@@ -19,7 +19,7 @@ import {shortDate} from '../utils/lines';
 export type RowPicking = {
   active: boolean;
   isLocked: boolean;
-  isPicked: (id: string) => boolean;
+  isPicked: boolean;
   toggle: (id: string, options?: {range?: boolean; from?: HTMLElement}) => void;
 };
 
@@ -67,7 +67,7 @@ export function TransactionRow({
   onOpen,
 }: TransactionRowProps) {
   const title = resolveBankTransactionDisplayTitle(transaction);
-  const isPicked = picking?.isPicked(transaction.id) ?? false;
+  const isPicked = picking?.isPicked ?? false;
   const picked = picking?.active ? isPicked : undefined;
   const date = dated ? shortDate(transaction.date, dated.withYear) : null;
   const longPress = useLongPress((held) =>
@@ -186,14 +186,14 @@ export function TransactionRow({
             onClick={pickByMark}
             className={cn(
               QUICK_PICK,
-              isPicked ? 'text-paper [&_svg]:fill-action' : 'text-ink-quiet',
+              isPicked ? 'text-paper [&_svg]:fill-action' : 'text-ink-quiet [&_path]:hidden',
               picking.active && (isPicked ? '[&_svg]:p-picked-inset' : '[&_svg]:p-unpicked-inset'),
               picking.active ? '[&_svg]:size-full' : '[&_svg]:size-glyph',
               !picking.active &&
                 'opacity-0 focus-visible:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/item:opacity-100',
             )}
           >
-            {isPicked ? <CircleCheck aria-hidden /> : <Circle aria-hidden />}
+            <CircleCheck aria-hidden />
           </button>
           {!picking.active && (
             <span

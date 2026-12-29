@@ -1,5 +1,7 @@
+import {deepEqual} from '@tanstack/react-router';
 import type {BankTransaction, BankTransactionDayTotal} from '@wisp/contracts';
 import {parseISO} from 'date-fns';
+import {memo, useLayoutEffect, useRef, useState} from 'react';
 
 import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
@@ -12,6 +14,11 @@ import {dayName, dayTitle} from '../utils/lines';
 import {DatedRoom} from './dated-room';
 import {type RowPicking, TransactionRow} from './transaction-row';
 
+type RowActions = {
+  open: (id: string, trigger: HTMLButtonElement) => void;
+  toggle?: RowPicking['toggle'];
+};
+
 type TransactionListProps = {
   transactions: BankTransaction[];
   byDay: boolean;
@@ -19,11 +26,25 @@ type TransactionListProps = {
   today: string;
   openId?: string;
   dayTotals?: Map<string, BankTransactionDayTotal & {currency: string}>;
-  picking?: RowPicking;
-  onOpen: (id: string, trigger: HTMLButtonElement) => void;
+  picking?: Omit<RowPicking, 'isPicked'> & {isPicked: (id: string) => boolean};
+  onOpen: RowActions['open'];
 };
 
 const LIST = 'flex flex-col [&_button]:scroll-below-group';
+
+const ListedRow = memo(TransactionRow, deepEqual);
+
+function useSteadyActions(actions: RowActions) {
+  const latest = useRef(actions);
+  useLayoutEffect(() => {
+    latest.current = actions;
+  });
+  const [steady] = useState<Required<RowActions>>(() => ({
+    open: (...opened) => latest.current.open(...opened),
+    toggle: (...toggled) => latest.current.toggle?.(...toggled),
+  }));
+  return steady;
+}
 
 export function TransactionList({
   transactions,
@@ -36,6 +57,7 @@ export function TransactionList({
   onOpen,
 }: TransactionListProps) {
   const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
+  const {open, toggle} = useSteadyActions({open: onOpen, toggle: picking?.toggle});
   const now = parseISO(today);
   const clearOfBar = picking?.active && '[&_button]:scroll-mb-(--bar-room)';
   const row = (
@@ -43,15 +65,15 @@ export function TransactionList({
     index: number,
     rows: ListedTransaction[],
   ) => (
-    <TransactionRow
+    <ListedRow
       key={transaction.id}
       transaction={transaction}
       {...drawn}
       dated={byDay ? false : {withYear}}
       open={transaction.id === openId}
-      picking={picking}
+      picking={picking && {...picking, isPicked: picking.isPicked(transaction.id), toggle}}
       isNextPicked={index + 1 < rows.length && picking?.isPicked(rows[index + 1].transaction.id)}
-      onOpen={onOpen}
+      onOpen={open}
     />
   );
 
