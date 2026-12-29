@@ -22,6 +22,7 @@ import {
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {expectEscapeClears} from '../../utils/keyboard';
 import {
   animationsSettled,
   boxOf,
@@ -436,7 +437,7 @@ test.describe('notes and tags', () => {
       await expectNoHorizontalOverflow(page);
     });
 
-    test(`Escape in the Tags step on a 320 px phone in ${colorScheme} goes back to the transaction without saving`, async ({
+    test(`Escape in the Tags step on a 320 px phone in ${colorScheme} clears the search, then goes back to the transaction without saving`, async ({
       page,
       bankData,
     }) => {
@@ -445,6 +446,9 @@ test.describe('notes and tags', () => {
       const saves = recordTagSaves(page);
       await details.option('Example trip').click();
       await animationsSettled(details.root);
+      await details.findTag.fill('trip');
+      await expectEscapeClears(details.findTag);
+      await expect(details.step).toHaveText('Tags');
       await page.keyboard.press('Escape');
       await expect(details.step).toHaveText('Transaction');
       await expect(details.tags).toHaveText('TagsAdd tag');

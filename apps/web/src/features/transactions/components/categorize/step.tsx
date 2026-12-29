@@ -263,7 +263,6 @@ export function Step({
         <SearchList
           label='Find category'
           what='category'
-          escapeClears
           folded={
             top.length > 0
               ? {

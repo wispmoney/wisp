@@ -10,7 +10,7 @@ import {
   rateLimited,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {tabTo} from '../../utils/keyboard';
+import {expectEscapeClears, tabTo} from '../../utils/keyboard';
 import {
   animationsSettled,
   atLargeText,
@@ -135,7 +135,7 @@ for (const {name, viewport} of [
   });
 }
 
-test('from scrolled details, the categories open with the chosen one in sight, scroll by finger and wheel, and Escape leads back', async ({
+test('from scrolled details, the categories open with the chosen one in sight, scroll by finger and wheel, and Escape clears the search, then leads back', async ({
   page,
   bankData,
   browserName,
@@ -176,6 +176,9 @@ test('from scrolled details, the categories open with the chosen one in sight, s
     await page.mouse.wheel(0, -300);
     expect(await isInScroller(first)).toBe(true);
   }).toPass();
+  await details.findCategory.fill('groc');
+  await expectEscapeClears(details.findCategory);
+  await expect(details.step).toHaveText('Category');
   await page.keyboard.press('Escape');
   await expect(details.step).toHaveText('Transaction');
   await expect(details.category).toBeFocused();

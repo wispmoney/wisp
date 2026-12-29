@@ -1,7 +1,6 @@
 import {Combobox} from '@base-ui/react/combobox';
 import {ChevronDown, ChevronRight} from 'lucide-react';
 import {
-  type KeyboardEvent,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -88,7 +87,6 @@ type Shared = {
   instead?: ReactNode;
   answer?: Answer;
   onQueryChange?: (query: string) => void;
-  escapeClears?: boolean;
   folded?: Folded;
   leadsOn?: boolean;
   off?: boolean;
@@ -116,15 +114,7 @@ const OwnNote = ({note, clear}: {note: NoteOf; clear: () => void}) => note(clear
 export function SearchList(props: SearchListProps) {
   const {what, help, hasOwnStep = false} = props;
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {
-    escapeClears = false,
-    folded,
-    leadsOn = false,
-    off = false,
-    line,
-    answer,
-    ownScroll,
-  } = props;
+  const {folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
   const lineId = useId();
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -153,12 +143,6 @@ export function SearchList(props: SearchListProps) {
     setQuery('');
     onQueryChange?.('');
     list.current!.querySelector('input')!.focus();
-  };
-  const clearFirst = (event: KeyboardEvent) => {
-    if (!escapeClears || event.key !== 'Escape' || !query) return;
-    event.preventDefault();
-    event.stopPropagation();
-    clear();
   };
   const pick = (value: string) => {
     if (props.multiple || !saves || saves.locked?.(value)) return;
@@ -297,12 +281,7 @@ export function SearchList(props: SearchListProps) {
             label={label}
             text={query}
             maxLength={maxLength}
-            input={
-              <Combobox.Input
-                aria-describedby={line ? lineId : undefined}
-                onKeyDownCapture={clearFirst}
-              />
-            }
+            input={<Combobox.Input aria-describedby={line ? lineId : undefined} />}
             onClear={clear}
             fromRow={wasFolded}
           />
