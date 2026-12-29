@@ -13,7 +13,7 @@ import {
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
-import {addHistory} from '../../utils/app-shell';
+import {addHistory, pinADay} from '../../utils/app-shell';
 import {chooseByKeyboard, coveredStops} from '../../utils/keyboard';
 import {
   atDoubleText,
@@ -27,6 +27,7 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+import {pinOnArrival} from '../../utils/placed';
 
 const STATE_LINE = 16;
 
@@ -319,20 +320,23 @@ test.describe('on a touch phone', () => {
     ).toBe(0);
   });
 
-  test("on a phone, another page opens at its top, Back returns to a scrolled list's place, and tapping the open page scrolls it to its top", async ({
+  test("on a phone, another page opens at its top, Back returns to a scrolled list's place, its day pinned at once, and tapping the open page scrolls it to its top", async ({
     page,
     bankData,
   }) => {
-    const {scroller, rows, scrollTop} = await phoneTransactions(page, bankData);
+    const {scrollTop} = await phoneTransactions(page, bankData);
     const {item} = sidebar(page);
-    await scroller.evaluate((element) => element.scrollTo(0, 300));
-    await expect.poll(scrollTop).toBe(300);
+    const {day, name, pin, pinnedAt} = await pinADay(page);
+    const left = await scrollTop();
+    expect(left).toBeGreaterThan(0);
     await item('Upcoming').tap();
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Upcoming');
     expect(await scrollTop()).toBe(0);
+    const arrival = await pinOnArrival(page, name);
     await page.goBack();
-    await expect(rows.first()).toBeAttached();
-    await expect.poll(scrollTop).toBe(300);
+    expect(await arrival()).toBe(pin);
+    await expect.poll(scrollTop).toBe(left);
+    expect((await boxOf(day)).y).toBeCloseTo(pinnedAt, 0);
     await item('Transactions').tap();
     await expect.poll(scrollTop).toBe(0);
   });
