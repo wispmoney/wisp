@@ -20,7 +20,7 @@ type TaskAction = {label: string} & (
 
 type TaskRowProps = {
   icon: ReactNode;
-  urgent?: boolean;
+  tone?: 'attention' | 'negative';
   title: ReactNode;
   detail?: ReactNode;
   action?: TaskAction;
@@ -28,18 +28,10 @@ type TaskRowProps = {
   closeRef?: Ref<HTMLButtonElement>;
 };
 
-export function TaskRow({
-  icon,
-  urgent = false,
-  title,
-  detail,
-  action,
-  onClose,
-  closeRef,
-}: TaskRowProps) {
+export function TaskRow({icon, tone, title, detail, action, onClose, closeRef}: TaskRowProps) {
   return (
     <div className='flex min-h-row items-center gap-x-row-gap py-2 font-text text-row text-ink'>
-      <Mark icon={icon} tone={urgent ? 'var(--color-attention)' : undefined} />
+      <Mark icon={icon} tone={tone && `var(--color-${tone})`} />
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5'>
         <div className='min-w-0 flex-[1_1_9rem]'>
           <p className='text-balance wrap-anywhere'>{title}</p>

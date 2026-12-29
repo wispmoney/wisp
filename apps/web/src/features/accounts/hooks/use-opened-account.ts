@@ -1,5 +1,5 @@
 import {useNavigate, useRouter} from '@tanstack/react-router';
-import {useCallback, useEffect, useRef} from 'react';
+import {useCallback, useEffect, useEffectEvent, useRef} from 'react';
 
 import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {useHistoryStepBack} from '@/hooks/use-history-step-back';
@@ -30,7 +30,10 @@ type View = {accountId?: string; join?: string; range?: Exclude<BalanceRange, '1
 
 const accountIn = (location: {search: View} | undefined) => location?.search.accountId;
 
-export function useOpenedAccount({accountId, range, day}: View) {
+export function useOpenedAccount(
+  {accountId, range, day}: View,
+  joinedInto: string | null | undefined,
+) {
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
   const {remember, rowOrNearest, buttonOf} = useListedRow(ROWS, accountId && accountRow(accountId));
@@ -108,6 +111,19 @@ export function useOpenedAccount({accountId, range, day}: View) {
       resetScroll: false,
     });
   };
+
+  const followJoin = useEffectEvent((into: string | null) => {
+    if (into === null) return closeAccount();
+    void navigate({
+      search: (prev) => ({...prev, accountId: into}),
+      state: withoutOpener,
+      replace: true,
+      resetScroll: false,
+    });
+  });
+  useEffect(() => {
+    if (joinedInto !== undefined) followJoin(joinedInto);
+  }, [joinedInto]);
 
   return {openAccount, closeAccount, returnFocus};
 }

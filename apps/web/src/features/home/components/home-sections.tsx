@@ -16,7 +16,7 @@ import {periodDrill} from '@/features/banking/utils/drill-links';
 import type {Arrival} from '@/features/banking/utils/first-fetch';
 import {hiddenKeys} from '@/features/banking/utils/hidden-series';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
-import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
+import {type TransactionsSearch, chosenAccounts} from '@/features/banking/utils/spending-days';
 import {
   useFiguresCurrencyAccepted,
   useReportingCurrency,
@@ -188,7 +188,7 @@ export function HomeSections({
     to === period.end && period.isRunning ? undefined : to;
   const allTransactions: TransactionsSearch = {
     ...(!isUndated && periodDrill(period.start, throughDay ?? period.end)),
-    ...(accounts && {bankAccountIds: pace?.scope.bankAccountIds ?? accounts}),
+    ...chosenAccounts(pace, accounts),
   };
 
   const hidden = hiddenKeys(recurring.data);

@@ -1,12 +1,12 @@
 import type {RecurringChange} from '@wisp/contracts';
 
 import type {FittingTexts} from '@/components/core/fitting-text';
-import {formatAmount} from '@/features/banking/utils/recurring-format';
+import {formatAmount, riseTone} from '@/features/banking/utils/recurring-format';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, toCents} from '@/utils/money';
 
-import {type Hint, riseHintTone} from './price-hint';
+import type {Hint} from './price-hint';
 
 export function changeRow(
   change: RecurringChange,
@@ -32,7 +32,7 @@ export function changeRow(
       difference > 0
         ? {
             text: unlessHidden(`${money(difference)} more`, 'More than before'),
-            tone: riseHintTone(series),
+            tone: riseTone(series),
           }
         : {text: unlessHidden(`${money(-difference)} less`, 'Less than before')},
   };

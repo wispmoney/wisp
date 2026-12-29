@@ -324,7 +324,7 @@ test('accounts current to different days give the balance on the day they all co
   expect(name.x + name.width).toBeLessThanOrEqual(amount.x);
 });
 
-test('an account with money before its history leaves the balance uncompared, and the line starts with it; a hidden one counts in none', async ({
+test('an account with money before its history leaves the balance uncompared, and the line starts with it; a hidden one counts in none, its payments marked in the list the balance opens', async ({
   page,
   bankData,
 }) => {
@@ -367,9 +367,11 @@ test('an account with money before its history leaves the balance uncompared, an
   await balance.dayLink.click();
   const {searchParams} = new URL((await asked).url());
   expect(searchParams.get('filter[date][from]')).toBe('2026-10-10');
-  expect(searchParams.getAll('filter[bankAccountIds][]')).toHaveLength(2);
-  await expect(transactionList(page).rows.filter({hasText: 'Example Florist'})).toHaveCount(1);
-  await expect(transactionList(page).rows.filter({hasText: 'Example Kiosk'})).toHaveCount(0);
+  expect(searchParams.getAll('filter[bankAccountIds][]')).toEqual([]);
+  const {rows, summary} = transactionList(page);
+  await expect(rows.filter({hasText: 'Example Florist'})).toHaveCount(1);
+  await expect(rows.filter({hasText: 'Example Kiosk'})).toContainText('Hidden account');
+  await expect(summary).toHaveText('2 transactions · Left over -€10.00');
 });
 
 test('without an exchange rate for an account the balance says why it has no total, with the chart’s place only when an earlier period has one, and the account keeps its own amount', async ({

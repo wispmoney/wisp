@@ -367,7 +367,7 @@ test.describe('an open setup', () => {
       }
     }
 
-    test('a bank that gives the file on its website only leads with a link by email, which opens that step on a computer after logging in', async ({
+    test('a bank that gives the file on its website only leads with a link by email, then with the file once that is sent, and the link opens that step on a computer after logging in', async ({
       page,
       browser,
       freshAccount,
@@ -376,30 +376,39 @@ test.describe('an open setup', () => {
       await setTextSize(page, '150%');
       await page.goto('/add-data?step=file&bank=rabobank');
       const {root, heading} = addDataPage(page);
-      const link = linkButton(page);
-      await expect(link).toHaveAttribute('data-variant', 'primary');
-      await expect(root.getByRole('button', {name: 'Choose file'})).toHaveAttribute(
-        'data-variant',
-        'text',
-      );
       const chooseFile = root.getByRole('button', {name: 'Choose file'});
-      const leading = root.locator('[data-variant="primary"]');
+      const link = chooseFile.locator('xpath=preceding-sibling::button');
       const places = async () => {
-        const above = await boxOf(leading.locator('xpath=preceding-sibling::*[1]'));
-        const {y, width, height} = await boxOf(leading);
-        return {line: y - above.y, width, height, below: (await boxOf(chooseFile)).y - y};
+        const above = await boxOf(link.locator('xpath=preceding-sibling::*[1]'));
+        const [first, second] = [await boxOf(link), await boxOf(chooseFile)];
+        return {
+          line: first.y - above.y,
+          heights: [first.height, second.height],
+          below: second.y - first.y,
+          middles: [first, second].map(({x, width}) => Math.round(x + width / 2)),
+        };
       };
+      await expect(linkButton(page)).toBeVisible();
       const atFirst = await places();
+      const standsStill = async (linkLook: string, fileLook: string) => {
+        await expect(link).toHaveAttribute('data-variant', linkLook);
+        await expect(chooseFile).toHaveAttribute('data-variant', fileLook);
+        expect(await places()).toEqual(atFirst);
+      };
+      const linkLeads = () => standsStill('primary', 'text');
+      const fileLeads = () => standsStill('text', 'primary');
+      await linkLeads();
 
       await errorReply(page, COMPUTER_LINK, {times: 1});
       await link.click();
       await expect(addDataPage(page).alert).toHaveText("Couldn't send the link. Try again.");
+      await linkLeads();
 
       const release = await holdRequests(page, COMPUTER_LINK);
       try {
         await root.getByRole('button', {name: 'Try again'}).click();
         await expect(root.getByRole('button', {name: 'Sending…'})).toBeVisible();
-        expect(await places()).toEqual(atFirst);
+        await linkLeads();
       } finally {
         release();
       }
@@ -409,13 +418,16 @@ test.describe('an open setup', () => {
       const sent = root.getByRole('button', {name: 'Link sent', exact: true});
       await expect(sent).toBeFocused();
       await expect(sent).toHaveAttribute('aria-disabled', 'true');
-      expect(await places()).toEqual(atFirst);
+      await fileLeads();
       await skipClock(page, '00:04');
       await expect(root.getByRole('button', {name: /^Resend in \d+s$/})).toBeFocused();
-      expect(await places()).toEqual(atFirst);
+      await fileLeads();
       await skipClock(page, '01:00');
+      const resend = root.getByRole('button', {name: 'Resend email'});
+      await expect(resend).toBeFocused();
+      await fileLeads();
       const again = page.waitForResponse(COMPUTER_LINK);
-      await root.getByRole('button', {name: 'Resend email'}).click();
+      await resend.click();
       expect((await again).ok()).toBe(true);
       await expect(sent).toBeFocused();
       await expect(heading('Get your file from Rabobank')).toBeVisible();

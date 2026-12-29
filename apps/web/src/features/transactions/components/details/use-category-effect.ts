@@ -68,7 +68,8 @@ export function useCategoryEffect({
   similar: SimilarRow[];
   ticked: string[];
 }) {
-  const {breakdown, failed, refetch, name, inPeriod, from, covers} = useMonthSpending(transaction);
+  const {breakdown, failed, refetch, name, inPeriod, from, covers, inAnotherMonth} =
+    useMonthSpending(transaction);
   const own = transaction.cashFlowTreatment === 'INTERNAL' ? [] : [transaction];
   const movesOf = (rows: (BankTransaction | SimilarRow)[]) =>
     rows
@@ -76,6 +77,7 @@ export function useCategoryEffect({
       .map((row) => move(Number(row.amountInBaseCurrency), row.category, category))
       .filter((row) => row.from !== row.to);
   const period = breakdown?.periods.find((candidate) => candidate.start === from);
+  const elsewhere = similar.filter((row) => inAnotherMonth(row.date));
   const before: Amounts = new Map(period?.parts.map((part) => [part.key, Number(part.amount)]));
   const {all} = changesBy(movesOf([...own, ...similar.filter(({id}) => ticked.includes(id))]));
   const possible = movesOf([...own, ...similar]);
@@ -107,6 +109,10 @@ export function useCategoryEffect({
     refetch,
     currency: breakdown?.baseCurrency,
     above,
+    elsewhere: {
+      ticked: elsewhere.filter(({id}) => ticked.includes(id)).length,
+      most: elsewhere.length,
+    },
     hasEffect: lines.size > 0,
     underTick: (key: string) =>
       above.some((line) => line.key === key) ? undefined : lines.get(key),

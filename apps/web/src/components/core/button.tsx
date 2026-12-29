@@ -94,7 +94,12 @@ const WAITS_AT = {
     'after:w-ring-gap after:min-w-ring-room after:grow',
   ),
 } as const;
-const TEXT_HEIGHTS = {row: TEXT_ROOM, line: 'min-h-6'} as const;
+const TEXT_HEIGHTS = {
+  row: TEXT_ROOM,
+  line: 'min-h-6',
+  filled:
+    'mx-0 min-h-input w-full justify-center gap-2.5 px-4 py-button-room text-center text-button text-balance [&_svg]:size-4.5',
+} as const;
 const TONES = {
   action: undefined,
   quiet: 'text-ink-quiet',
@@ -272,7 +277,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         width?: undefined;
         waitsAt?: keyof typeof WAITS_AT;
         bleeds?: keyof typeof BLEEDS;
-        height?: 'row' | 'line';
+        height?: keyof typeof TEXT_HEIGHTS;
         labelLook?: undefined;
         whyOff?: undefined;
         tone?: keyof typeof TONES;
@@ -343,6 +348,7 @@ export function Button({
       )}
     </>
   );
+  const align = height === 'filled' ? 'justify-items-center' : LABEL_ALIGN[variant];
   const stacked = (
     <>
       <IconInLine className={busy ? undefined : iconClassName}>
@@ -351,7 +357,7 @@ export function Button({
       <span
         className={cn(
           'relative grid min-w-0 items-center',
-          LABEL_ALIGN[variant],
+          align,
           (variant === 'primary' || variant === 'negative') && 'wrap-anywhere',
         )}
       >
@@ -385,9 +391,7 @@ export function Button({
           </span>
         )}
         {busy && !icon && waitingLabel === undefined && (
-          <span className={cn('absolute inset-0 grid items-center', LABEL_ALIGN[variant])}>
-            {spinner}
-          </span>
+          <span className={cn('absolute inset-0 grid items-center', align)}>{spinner}</span>
         )}
       </span>
     </>

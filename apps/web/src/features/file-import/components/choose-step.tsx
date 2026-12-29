@@ -14,7 +14,7 @@ import {formatFileSize, readingWords} from '../utils/import-format';
 import type {ImportStep} from '../utils/import-step';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {type RefusalCode, type ShownFailure} from '../utils/refusal-copy';
-import {LeadingComputerLink, QuietComputerLink} from './computer-link';
+import {ComputerLinkFirst, QuietComputerLink} from './computer-link';
 import {useCanDropFiles} from './drop-files';
 import {ExportSteps, FileHints} from './export-steps';
 import {FileList, FileName} from './file-choice';
@@ -157,7 +157,7 @@ export function ChooseStep({
   ) : (
     KEPT
   );
-  const chooseFile = {busy: isReading, busyLabel: reads, onClick: browse, children: 'Choose file'};
+  const chooseFile = {busy: isReading, busyLabel: reads, onClick: browse};
 
   const chosenFiles = isReading && <ChosenFiles isApart files={step.files} />;
 
@@ -219,15 +219,18 @@ export function ChooseStep({
         !panel &&
         !area &&
         (linkLeads && bankId ? (
-          <LeadingComputerLink link={computerLink} locked={isReading} line={kept}>
-            <Button variant='text' waitsAt='middle' {...chooseFile} />
-          </LeadingComputerLink>
+          <ComputerLinkFirst
+            link={computerLink}
+            locked={isReading}
+            line={kept}
+            chooseFile={chooseFile}
+          />
         ) : (
           <>
             <div className='flex max-w-full justify-center text-center font-text text-detail text-balance text-ink-quiet'>
               {kept}
             </div>
-            <Button {...chooseFile} />
+            <Button {...chooseFile}>Choose file</Button>
           </>
         ))
       }

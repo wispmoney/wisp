@@ -121,4 +121,10 @@ export function taskKey({kind, open}: Task) {
   return open && 'bankAccountId' in open ? `${kind} ${open.bankAccountId}` : kind;
 }
 
-export const isUrgent = ({kind}: Task) => kind === 'bankAccess' || kind === 'syncFailing';
+export const strongestTone = (tasks: Task[]) =>
+  tasks.some((task) => taskTone(task) === 'negative') ? 'negative' : 'attention';
+
+export function taskTone(task: Task): 'attention' | 'negative' | undefined {
+  if (task.kind === 'bankAccess') return task.ends ? 'attention' : 'negative';
+  return task.kind === 'syncFailing' ? 'attention' : undefined;
+}

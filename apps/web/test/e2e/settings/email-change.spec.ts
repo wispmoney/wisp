@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {AUTH_ERROR_COPY, type Account, type PendingEmailChange} from '@wisp/contracts';
 
 import {
@@ -29,6 +29,11 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 import {LOGIN_PAGE} from '../../utils/url';
 
 const emailForm = (page: Page) => page.getByRole('dialog', {name: 'Change email', exact: true});
+
+const bottomOf = async (part: Locator) => {
+  const {y, height} = await boxOf(part);
+  return y + height;
+};
 
 const mockWaiting = (page: Page, email: string | null) =>
   mockApi<PendingEmailChange>(page, '**/auth/change-email', {
@@ -308,36 +313,55 @@ test.describe('Account Settings: Email change', () => {
     await expect(twoFactor).toBeVisible();
   });
 
-  test('a check that fails moves nothing in the Email form, and New email fills in the waiting address once it succeeds', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    const {emailForm: form, newEmail, sendLink} = loginSettings(page);
-    await page.setViewportSize({width: 320, height: 800});
-    const releaseCheck = await holdRequests(page, '**/auth/change-email', {
-      then: (route) => fulfillError(route, 500),
-    });
-    const unknown = form.getByText("Couldn't check if an email change is already waiting.");
-    const places = async () => [await boxOf(newEmail), await boxOf(sendLink)];
-    let before: Awaited<ReturnType<typeof places>>;
-    try {
-      await page.goto('/settings/login?form=change-email');
-      await expect(newEmail).toBeVisible();
-      await animationsSettled(form);
-      before = await places();
-      await expect(unknown).toBeHidden();
-    } finally {
-      releaseCheck();
-    }
-    await expect(unknown).toBeVisible();
-    expect(await places()).toEqual(before);
-    await expect(newEmail).toBeEmpty();
+  for (const width of [320, 390, 1480])
+    test(`at ${width}px, a check that fails says so under the title of the Email form, moves nothing, and New email fills in the waiting address once it succeeds`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const {emailForm: form, newEmail, sendLink} = loginSettings(page);
+      await page.setViewportSize({width, height: 800});
+      const releaseCheck = await holdRequests(page, '**/auth/change-email', {
+        then: (route) => fulfillError(route, 500),
+      });
+      const unknown = form.getByText("Couldn't check if an email change is already waiting.");
+      const places = async () => [await boxOf(newEmail), await boxOf(sendLink)];
+      let before: Awaited<ReturnType<typeof places>>;
+      try {
+        await page.goto('/settings/login?form=change-email');
+        await expect(newEmail).toBeVisible();
+        await animationsSettled(form);
+        before = await places();
+        await expect(unknown).toBeHidden();
+      } finally {
+        releaseCheck();
+      }
+      await expect(unknown).toBeVisible();
+      expect(await places()).toEqual(before);
+      await expect(newEmail).toBeEmpty();
+      expect(await bottomOf(unknown)).toBeLessThanOrEqual((await boxOf(newEmail)).y);
 
-    await page.unroute('**/auth/change-email');
-    await mockWaiting(page, 'next@example.com');
-    await form.getByRole('button', {name: 'Try again'}).click();
-    await expect(newEmail).toHaveValue('next@example.com');
-  });
+      const tryAgain = form.getByRole('button', {name: 'Try again'});
+      await newEmail.press('Shift+Tab');
+      await expect(tryAgain).toBeFocused();
+      const releaseAgain = await holdRequests(page, '**/auth/change-email', {
+        then: (route) => fulfillError(route, 500),
+      });
+      try {
+        await page.keyboard.press('Enter');
+        await expect(form.getByRole('button', {name: 'Trying again…'})).toBeFocused();
+      } finally {
+        releaseAgain();
+      }
+      await expect(tryAgain).toBeFocused();
+      expect(await places()).toEqual(before);
+
+      await page.unroute('**/auth/change-email');
+      await mockWaiting(page, 'next@example.com');
+      await page.keyboard.press('Enter');
+      await expect(newEmail).toHaveValue('next@example.com');
+      await expect(newEmail).toBeFocused();
+      expect(await places()).toEqual(before);
+    });
 
   test('New email follows the newest waiting address until someone types', async ({
     page,

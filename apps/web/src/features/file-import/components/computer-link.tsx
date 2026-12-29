@@ -1,5 +1,5 @@
 import {Check, Mail} from 'lucide-react';
-import type {ReactNode} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailingLine} from '@/components/core/gives-way';
@@ -61,18 +61,22 @@ export function QuietComputerLink({link}: {link: ComputerLink}) {
   );
 }
 
-export function LeadingComputerLink({
+const LEADING = {variant: 'primary'} as const;
+const SECOND = {variant: 'text', height: 'filled'} as const;
+
+export function ComputerLinkFirst({
   link,
   locked,
   line,
-  children,
+  chooseFile,
 }: {
   link: ComputerLink;
   locked: boolean;
   line: ReactNode;
-  children: ReactNode;
+  chooseFile: Pick<ComponentProps<typeof Button>, 'busy' | 'busyLabel' | 'onClick'>;
 }) {
   const {send, isPending, failed, failure, email, again} = link;
+  const [forLink, forFile] = again.isSent ? [SECOND, LEADING] : [LEADING, SECOND];
   return (
     <>
       <div
@@ -86,6 +90,7 @@ export function LeadingComputerLink({
         </FailingLine>
       </div>
       <Button
+        {...forLink}
         busy={isPending}
         busyLabel={COMPUTER_LINK.sending}
         failed={failed}
@@ -99,7 +104,9 @@ export function LeadingComputerLink({
           className='justify-items-center'
         />
       </Button>
-      {children}
+      <Button {...forFile} {...chooseFile}>
+        Choose file
+      </Button>
     </>
   );
 }

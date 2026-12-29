@@ -1,4 +1,4 @@
-import {ChevronDown, ChevronLeft, ChevronRight, ListTodo, Plus, Settings} from 'lucide-react';
+import {ChevronDown, ChevronLeft, ChevronRight, Plus, Settings, SquareCheck} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {ChartRoom} from '@/components/charts/plot-frame';
@@ -35,7 +35,7 @@ export const TitleBone = ({words, look = PAGE_TITLE}: {words: string; look?: str
   </h1>
 );
 
-export const ToDoMark = () => <IconButton label='To do' icon={<ListTodo />} />;
+export const ToDoMark = () => <IconButton label='To do' icon={<SquareCheck />} />;
 
 export const SettingsMark = () => (
   <IconButton data-part='settings' label='Settings' icon={<Settings />} mark={<PlaceMark />} />
