@@ -1,6 +1,5 @@
-import type {BankConnection} from '@wisp/contracts';
+import type {BankConnection, BankSyncRun} from '@wisp/contracts';
 
-import type {BankSyncRun} from '../../src/features/banking/types/bank-sync-run';
 import {successfulBankRefresh} from './bank-sync-run.data';
 
 export const TARGET_ASPSP = {name: 'Mock ASPSP', country: 'NL'};

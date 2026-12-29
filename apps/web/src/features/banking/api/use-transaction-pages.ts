@@ -1,6 +1,8 @@
 import {
   type InfiniteData,
+  type QueryClient,
   type QueryKey,
+  infiniteQueryOptions,
   keepPreviousData,
   useInfiniteQuery,
   useQueryClient,
@@ -34,7 +36,8 @@ type TransactionPagesOptions = {
   keepsOffDevice?: boolean;
 };
 
-export const useTransactionPages = (
+const transactionPagesQueryOptions = (
+  client: QueryClient,
   queryKey: QueryKey,
   filters: Record<string, string> | URLSearchParams,
   {
@@ -48,9 +51,8 @@ export const useTransactionPages = (
     keepsOffDevice = false,
   }: TransactionPagesOptions = {},
 ) => {
-  const client = useQueryClient();
   // eslint-disable-next-line @tanstack/query/exhaustive-deps -- each caller's key already names what its filters select
-  return useInfiniteQuery({
+  return infiniteQueryOptions({
     queryKey,
     queryFn: ({pageParam, signal}) => {
       const params = new URLSearchParams(filters);
@@ -80,3 +82,9 @@ export const useTransactionPages = (
     meta: keepsOffDevice ? {background: true} : undefined,
   });
 };
+
+export const useTransactionPages = (
+  queryKey: QueryKey,
+  filters: Record<string, string> | URLSearchParams,
+  options?: TransactionPagesOptions,
+) => useInfiniteQuery(transactionPagesQueryOptions(useQueryClient(), queryKey, filters, options));

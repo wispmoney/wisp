@@ -40,8 +40,8 @@ const DONE = {EXPENSE: 'Paid', INCOME: 'Received'} as const;
 const ONE_PAYMENT = [1];
 const NOT_COUNTED: Hint = {text: 'Not counted yet'};
 
-const isOneKind = ([first, ...others]: readonly MonthItem[]) =>
-  others.every(({series}) => series.direction === first.series.direction);
+const isOneKind = (items: readonly MonthItem[]) =>
+  items.every(({series}) => series.direction === items[0]?.series.direction);
 
 type PaymentListProps = {
   direction: RecurringSeriesDirection;
@@ -110,6 +110,7 @@ export function PaymentList({
     );
   };
   const onDay = day ? itemsOn(schedule, day) : [];
+  const [first] = onDay;
   const done = DONE[direction];
   const month = monthName(today);
 
@@ -147,9 +148,10 @@ export function PaymentList({
         <PaymentGroup
           title={dayName(day, today)}
           value={
+            first &&
             onDay.length > 1 &&
             isOneKind(onDay) &&
-            signedTotal(onDay, onDay[0].series.direction, currency)
+            signedTotal(onDay, first.series.direction, currency)
           }
           action={
             <Button variant='text' onClick={onAllDates}>
