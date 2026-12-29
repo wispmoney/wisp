@@ -112,7 +112,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - New screens use `LineChart` and `PeriodBars` (`src/components/charts/`). Both take cents (`PeriodBars` also counts: `currency={null}`) and a reading the screen holds; null is latest. `onPoint` gives the pointed day. `tableInHeading`: a `TableButton` in the heading opens it.
 - Charts are Wisp's own SVG. Reading adds no history entry or request, except for Home's transactions once it rests.
 - Touch reading begins with a brief hold or sideways drag, so the page scrolls and pinch-zooms. Letting go never navigates.
-- A link from a figure sets only filters a person would recognise: its dates, flow or category, and accounts only when chosen on that screen. A balance's link always names its accounts: the list also holds hidden ones. It never narrows to rows in the totals, and doesn't change after it is shown.
+- A link from a figure sets only filters a person would recognise: its dates, flow or category, and accounts only when somebody chose them or the figure is one account's (`chosenAccounts`). Hidden accounts' payments then show, marked and outside the sums. It never narrows to rows in the totals, and doesn't change after it is shown.
 
 ## Balance readings
 
@@ -123,6 +123,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - **Unknown:** a sum is unknown where one of its accounts is. One whose history starts later (`scope.newAccounts`) counts as nothing until then, with or without an exchange rate. A gap stays, also where the range starts in it.
 - **Day:** at rest the figure is today's; a read point gives its own day and balance. No amount stands beside a day without data: a carried point (`carriedFrom`) names the last covered day, links to its transactions and starts no comparison.
 - **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it.
+- **The sentence's room** is for €99,999.99 while loading, loaded and in every range, so nothing moves. Only a larger balance or change (`mostToSay`) makes it longer.
 - **Months** are the owner's, for the range and the points.
 - **An import that ends the total's line early** is named under the range buttons (`TotalNotes`).
 - **The link's room** is the longest link's, in every range and view (`src/features/banking/utils/line-room.ts`).

@@ -117,12 +117,29 @@ export function spendingDays(
   return {days, counted: days[counted - 1] ?? null, comparison};
 }
 
-export type TransactionsSearch = Partial<BankTransactionSearchParams>;
+declare const chosenByPerson: unique symbol;
+
+export type TransactionsSearch = Omit<Partial<BankTransactionSearchParams>, 'bankAccountIds'> & {
+  bankAccountIds?: string[] & {[chosenByPerson]: true};
+};
 
 export const chosenAccounts = (
-  {scope}: {scope: Pick<ReportScope, 'bankAccountIds'>},
+  answer: {scope: Pick<ReportScope, 'bankAccountIds'>} | undefined,
   chosen: string[] | undefined,
-): TransactionsSearch => (chosen ? {bankAccountIds: scope.bankAccountIds} : {});
+) =>
+  (chosen ? {bankAccountIds: answer?.scope.bankAccountIds ?? chosen} : {}) as Pick<
+    TransactionsSearch,
+    'bankAccountIds'
+  >;
+
+export const balanceDrill = (
+  {from, date}: ReadingDay,
+  answer: Parameters<typeof chosenAccounts>[0],
+  chosen: string[] | undefined,
+): TransactionsSearch => ({
+  ...periodDrill(from ?? date, date),
+  ...chosenAccounts(answer, chosen),
+});
 
 export function flowLinks(
   flows: BankTransactionCashFlowFilterValue[],

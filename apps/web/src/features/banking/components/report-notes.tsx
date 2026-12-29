@@ -117,7 +117,7 @@ function MissingLine({
       className={cn(
         TEXT_ROW,
         'min-h-control text-control',
-        isHeldBack ? 'text-negative' : 'text-ink-quiet',
+        isHeldBack ? 'text-attention' : 'text-ink-quiet',
       )}
     >
       <span className='inline-flex min-w-0 items-center gap-1.5 wrap-anywhere'>

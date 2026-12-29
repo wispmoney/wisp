@@ -189,7 +189,7 @@ test("when only a similar transaction can change the month's spending and that c
   await expect(details.similar.getByRole('checkbox')).toHaveAccessibleName(/5\.00 in December$/);
 });
 
-test('with months that start on the 25th, the effect and the ready-made dates count that month', async ({
+test('with months that start on the 25th, the effect and the ready-made dates count that month, and the effect says how many ticked ones are in others', async ({
   page,
   bankData,
 }) => {
@@ -198,6 +198,8 @@ test('with months that start on the 25th, the effect and the ready-made dates co
       {
         ...FETCHED,
         transactions: [
+          payment('2026-11-18', '-2.00', {leftOutOfTotals: true}),
+          payment('2026-11-20', '-4.00'),
           payment('2026-11-24', '-3.00'),
           payment('2026-11-26', '-8.10'),
           payment('2026-12-02', '-12.40'),
@@ -207,6 +209,7 @@ test('with months that start on the 25th, the effect and the ready-made dates co
   });
   await startMonthOn(page, 25);
   await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({width: 320, height: 844});
   await page.goto('/transactions');
   await row(page, '-€12.40').open.click();
   const details = transactionDetails(page);
@@ -214,6 +217,26 @@ test('with months that start on the 25th, the effect and the ready-made dates co
   await expect(details.effect).toHaveAccessibleName('25 Nov – 24 Dec · All visible accounts');
   await expect(details.effect).toContainText('Uncategorized€20.50 becomes €8.10');
 
+  const similar = (name: RegExp) => details.similar.getByRole('checkbox', {name});
+  const elsewhere = details.effect.getByRole('status');
+  const reviewPlaces = () => Promise.all([details.effect, similar(/^All 4/)].map(boxOf));
+  await animationsSettled(details.root);
+  const still = await reviewPlaces();
+  for (const [tick, will, line] of [
+    [/-€8\.10/, '€0.00', ''],
+    [/-€3\.00/, '€0.00', "1 of these is in another month, so it doesn't count here."],
+    [/-€8\.10/, '€8.10', "1 of these is in another month, so it doesn't count here."],
+    [/-€2\.00/, '€8.10', "2 of these are in other months, so they don't count here."],
+    [/^All 4/, '€0.00', "3 of these are in other months, so they don't count here."],
+    [/^All 4/, '€8.10', ''],
+  ] as const) {
+    await similar(tick).click();
+    await expect(details.effect).toContainText(`Uncategorized€20.50 becomes ${will}`);
+    await expect(elsewhere).toHaveText(line);
+    expect(layoutShifts(still, await reviewPlaces())).toEqual([]);
+  }
+
+  await page.setViewportSize({width: 1280, height: 900});
   await page.goto('/transactions');
   await filterPanel(page).open('Dates');
   const {root} = filterPanel(page);

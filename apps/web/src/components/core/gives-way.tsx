@@ -89,3 +89,12 @@ export function FailingLine({failure, id, children}: FailingLineProps) {
     </span>
   );
 }
+
+export const FailureAboveButton = ({
+  failure,
+  children,
+}: Pick<FailingLineProps, 'failure' | 'children'>) => (
+  <div data-above-button className='font-text text-copy text-pretty'>
+    <FailingLine failure={failure}>{children}</FailingLine>
+  </div>
+);

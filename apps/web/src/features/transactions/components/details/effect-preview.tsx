@@ -2,11 +2,13 @@ import type {BankTransactionCategory} from '@wisp/contracts';
 import {ArrowRight} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
+import {HoldRoom} from '@/components/core/hold-room';
 import {LineBone} from '@/components/core/line-bone';
 import {categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
 import {useIsOnline} from '@/hooks/use-connection';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {CategoryChoiceMark} from './category-step';
@@ -101,8 +103,13 @@ export function EffectUnderTick({
   );
 }
 
+const elsewhereLine = (count: number) =>
+  count === 1
+    ? "1 of these is in another month, so it doesn't count here."
+    : `${formatCount(count)} of these are in other months, so they don't count here.`;
+
 export function EffectPreview({
-  effect: {name, failed, refetch, currency, above, hasEffect},
+  effect: {name, failed, refetch, currency, above, elsewhere, hasEffect},
 }: {
   effect: CategoryEffect;
 }) {
@@ -156,6 +163,13 @@ export function EffectPreview({
               </div>
             );
           })}
+          {elsewhere.most > 0 && (
+            <p role='status' className='text-detail text-pretty text-ink-quiet'>
+              <HoldRoom as='text' room={[elsewhereLine(1), elsewhereLine(elsewhere.most)]}>
+                {currency && elsewhere.ticked > 0 && elsewhereLine(elsewhere.ticked)}
+              </HoldRoom>
+            </p>
+          )}
         </section>
       )}
       {failed && (

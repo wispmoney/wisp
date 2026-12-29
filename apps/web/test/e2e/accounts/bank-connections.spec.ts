@@ -32,9 +32,11 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
+  heightsOf,
   layoutShifts,
   storeTheme,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -141,10 +143,17 @@ test.describe('a bank that needs attention', () => {
       await expect(region.getByRole('button', {name: 'Reconnect'})).toHaveCount(reconnect ? 1 : 0);
       await expect(accounts.attention).toHaveText('1 bank needs attention');
 
+      await page.setViewportSize({width: 1480, height: 900});
       await accounts.account('Example Checking').click();
-      await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(
-        reconnect ? 1 : 0,
-      );
+      const {panel} = accounts;
+      await expect(accounts.property('Status')).toHaveText(label);
+      const colour = await themeColour(page, reconnect ? 'negative' : 'attention');
+      for (const place of [region, accounts.property('Status')])
+        await expect(place.getByText(label, {exact: true})).toHaveCSS('color', colour);
+      await expect(panel.getByText(`${label} · ${detail}`)).toBeVisible();
+      await expect(panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(reconnect ? 1 : 0);
+      await animationsSettled(panel);
+      expect(new Set(await heightsOf(panel.locator('dl'))).size).toBe(1);
     });
   }
 
@@ -427,7 +436,7 @@ for (const {width, theme} of [
     const accounts = accountsPage(page);
     const row = accounts.account('Example Checking');
     await expect(row).toContainText('Current account · ••1234');
-    const plate = accounts.bank(BANK).getByTestId('account-bank-logo');
+    const plate = row.getByTestId('account-bank-logo');
     await expectLogoPlate(plate);
     const image = plate.locator('img:visible');
     await expect(image).toHaveAttribute('src', /example-neutral\.svg$/);

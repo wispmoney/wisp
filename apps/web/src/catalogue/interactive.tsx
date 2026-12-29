@@ -27,7 +27,7 @@ import {Checkbox} from '@/components/core/checkbox';
 import {Choice, ChoiceBones, ChoiceStep} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {Dialog} from '@/components/core/dialog';
-import {FailedLoad} from '@/components/core/failed-load';
+import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {KeyHint} from '@/components/core/key-hint';
@@ -325,6 +325,42 @@ function CentredDemo() {
     </>
   );
 }
+
+function FailedIntroDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='centred-failed-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Change an email
+      </Button>
+      <Layer centred open={open} title='Change name' opener={opener} onClose={() => setOpen(false)}>
+        <LayerIntro
+          failure={
+            <FailedLoad
+              size='line'
+              isInForm
+              title={CHECK_FAILED}
+              failure={{error: null, retry: () => undefined}}
+            />
+          }
+          room={<FailedLineRoom title={CHECK_FAILED} />}
+        >
+          As high as what is in it
+        </LayerIntro>
+      </Layer>
+    </>
+  );
+}
+
+const CHECK_FAILED = "Couldn't check your name";
 
 function SearchLayerDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
@@ -1933,6 +1969,7 @@ export function Interactive() {
           </Specimen>
           <Specimen state='A form, in a dialog on a wide screen'>
             <CentredDemo />
+            <FailedIntroDemo />
           </Specimen>
           <Specimen state='Held open until an answer arrives; what is shown once stays through a press outside'>
             <HeldLayersDemo />

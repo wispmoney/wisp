@@ -169,3 +169,18 @@ export async function keepConnectingBank(page: Page, bank: {name: string; countr
     {...bank, accountId},
   );
 }
+
+const MONOCHROME_LOGO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect x="8" y="8" width="144" height="24" fill="#000"/></svg>';
+
+export async function mockBankLogos(page: Page, banks: BankConnectionAspsp[]) {
+  await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, banks);
+  await bankProvider(page, 'https://enablebanking.com/brands/NL/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      headers: {'Access-Control-Allow-Origin': '*'},
+      body: MONOCHROME_LOGO_SVG,
+    }),
+  );
+}

@@ -54,17 +54,19 @@ async function importedCard(page: Page) {
   return nameCard(page, 'Example Card');
 }
 
-async function nameCard(page: Page, alias: string) {
+const nameCard = (page: Page, alias: string) => patchCard(page, {alias});
+
+async function patchCard(page: Page, change: UpdateBankAccountRequest) {
   const connections = (await (
     await page.request.get(`${API_URL}/bank-connections`)
   ).json()) as BankConnection[];
   const files = connections.find(({provider}) => provider === 'file')!;
   const cardId = files.bankAccounts.find(({name}) => name === 'NL91 ABNA 0417 1643 00')!.id;
-  const named = await page.request.patch(
+  const changed = await page.request.patch(
     `${API_URL}/bank-connections/${files.id}/accounts/${cardId}`,
-    {data: {alias} satisfies UpdateBankAccountRequest, headers: APP_ORIGIN_HEADERS},
+    {data: change, headers: APP_ORIGIN_HEADERS},
   );
-  expect(named.ok()).toBe(true);
+  expect(changed.ok()).toBe(true);
   return cardId;
 }
 
@@ -80,7 +82,7 @@ async function askToDelete(page: Page) {
 const accountRemovals = (page: Page) =>
   sent(page, 'DELETE', /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/);
 
-test('the question before deleting an imported account names what goes, by the name it has now, and hides it instead', async ({
+test('the question before deleting an imported account names what goes, by the name it has now, and hides it instead unless it is hidden already', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -99,7 +101,21 @@ test('the question before deleting an imported account names what goes, by the n
   await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
   const renamed = page.getByRole('alertdialog', {name: 'Delete Example Travel Card?'});
   await expect(renamed.getByRole('definition')).toHaveText(['Example Travel Card', '3', '1']);
-  await expect(renamed.getByRole('button', {name: 'Hide it instead'})).toBeDisabled();
+  await expect(renamed.getByRole('button', {name: 'Hide it instead'})).toHaveCount(0);
+  await renamed.getByRole('button', {name: 'Cancel'}).click();
+  await accounts.hideSwitch.click();
+  await expect(accounts.hideSwitch).not.toBeChecked();
+
+  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
+  const instead = renamed.getByRole('button', {name: 'Hide it instead'});
+  await expect(instead).toBeEnabled();
+  await animationsSettled(renamed);
+  const places = async () => [await boxOf(renamed), await boxOf(instead)];
+  const before = await places();
+  await patchCard(page, {isHidden: true});
+  await reopenTab(page);
+  await expect(instead).toBeDisabled();
+  expect(await places()).toEqual(before);
   expect(removals).toEqual([]);
 });
 

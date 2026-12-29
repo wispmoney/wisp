@@ -59,12 +59,12 @@ function monthLinks(bars: CategoryBar[], calendar: Calendar): LinkLabel {
   };
 }
 
-function Head({label, total, children}: {label: ReactNode; total: ReactNode; children: ReactNode}) {
+function Head({label, total, below}: {label: ReactNode; total: ReactNode; below: ReactNode}) {
   return (
     <>
       {label}
       <p className='@container min-h-total content-center'>{total}</p>
-      <div className={DELTA}>{children}</div>
+      {below && <div className={DELTA}>{below}</div>}
     </>
   );
 }
@@ -93,9 +93,8 @@ export function LoadingCategorySpending({
           )
         }
         total={<TotalBone />}
-      >
-        {mayHaveBars(period) && <WordBone className='w-44' />}
-      </Head>
+        below={mayHaveBars(period) && <WordBone className='w-44' />}
+      />
       {mayHaveBars(period) && (
         <div className={ABOVE_BARS}>
           <LoadingBars
@@ -130,9 +129,11 @@ export function EmptyCategorySpending({
       hasNoChart={!hasBars}
       room={
         <>
-          <Head label={<ReadingLabel>Spent</ReadingLabel>} total={<TotalBone />}>
-            {hasBars && AVERAGE}
-          </Head>
+          <Head
+            label={<ReadingLabel>Spent</ReadingLabel>}
+            total={<TotalBone />}
+            below={hasBars && AVERAGE}
+          />
           {hasBars && (
             <div className={cn(ABOVE_BARS, '@container font-text')}>
               <BarReadingRoom series={[SPENT]} currency={currency} by='month' />
@@ -200,6 +201,26 @@ export function CategorySpending({
   const [first, last] = [bars[0], bars[bars.length - 1]];
   const joined = joinedAccounts(scope);
   const {missingDays} = scope;
+  const hasNote = joined.length > 0 || missingDays.length > 0;
+  const below = (mayHaveBars(period) || hasNote) && (
+    <>
+      {average !== null && (
+        <p>
+          {AVERAGE}{' '}
+          <span className='font-semibold text-ink'>
+            <MoneyWords size='delta'>{centsMoney(average, currency)}</MoneyWords>
+          </span>
+        </p>
+      )}
+      {hasNote && (
+        <p className='basis-full text-pretty'>
+          {joined.length > 0 && <NewAccounts accounts={joined} names={names} />}
+          {joined.length > 0 && missingDays.length > 0 && '. '}
+          {missingDays.length > 0 && <MissingDays days={missingDays} names={names} />}
+        </p>
+      )}
+    </>
+  );
   return (
     <>
       <Head
@@ -213,23 +234,8 @@ export function CategorySpending({
           </ReadingLabel>
         }
         total={<Total amount={total / 100} currency={currency} />}
-      >
-        {average !== null && (
-          <p>
-            {AVERAGE}{' '}
-            <span className='font-semibold text-ink'>
-              <MoneyWords size='delta'>{centsMoney(average, currency)}</MoneyWords>
-            </span>
-          </p>
-        )}
-        {(joined.length > 0 || missingDays.length > 0) && (
-          <p className='basis-full text-pretty'>
-            {joined.length > 0 && <NewAccounts accounts={joined} names={names} />}
-            {joined.length > 0 && missingDays.length > 0 && '. '}
-            {missingDays.length > 0 && <MissingDays days={missingDays} names={names} />}
-          </p>
-        )}
-      </Head>
+        below={below}
+      />
       {first && last && (
         <div className={ABOVE_BARS}>
           <PeriodBars

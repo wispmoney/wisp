@@ -33,6 +33,7 @@ export function useMonthSpending(transaction: BankTransaction) {
   const countedThrough = data ? data.scope.through : end;
   const covers = (date: string | null) =>
     date !== null && countedThrough !== null && date >= from && date <= countedThrough;
+  const inAnotherMonth = (date: string | null) => date !== null && (date < from || date > end);
   const unconfirmed = isPending || isError || !isFetchedAfterMount;
   const loading = isFetching && unconfirmed;
   const failed = !loading && (isError || (isPaused && unconfirmed) || !data?.baseCurrency);
@@ -44,5 +45,6 @@ export function useMonthSpending(transaction: BankTransaction) {
     inPeriod: datedInSentence(month, today),
     from,
     covers,
+    inAnotherMonth,
   };
 }

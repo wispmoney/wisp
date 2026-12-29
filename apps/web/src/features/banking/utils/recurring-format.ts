@@ -59,7 +59,7 @@ export const signed = ({direction}: Pick<RecurringSeries, 'direction'>, text: st
   direction === 'INCOME' ? text.replace(/^(about )?/, '$1+') : text;
 
 export const riseTone = ({direction}: Pick<RecurringSeries, 'direction'>) =>
-  direction === 'INCOME' ? ('success' as const) : ('warning' as const);
+  direction === 'INCOME' ? ('positive' as const) : ('negative' as const);
 
 export const newSeriesTitle = (name: string) => `New recurring payment: ${name}`;
 

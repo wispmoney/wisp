@@ -17,8 +17,9 @@ const MINUTE = 60_000;
 const STALE_FILE_DAYS = 35;
 
 export type AccountFreshness = {
-  tone: 'ok' | 'warning' | 'quiet';
+  tone: 'ok' | 'warning' | 'expired' | 'quiet';
   label: string;
+  short?: string;
   detail?: string;
   action: 'import' | 'reconnect' | null;
   soon?: true;
@@ -39,7 +40,7 @@ export function accountFreshness({
 }): AccountFreshness {
   if (isFileConnection(connection)) {
     const imported = importedFreshness(coveredThrough, now);
-    return besideSync ? {tone: 'quiet', label: imported.label, action: null} : imported;
+    return besideSync ? {...imported, tone: 'quiet', action: null} : imported;
   }
   if (!bankSync) {
     const through = coveredThrough ?? connection.lastSuccessfulSyncAt;
@@ -84,7 +85,7 @@ export function connectionProblem(
   const problem = getAutomaticSyncProblem(connection);
   if (problem && isReauthorizationRequired(connection))
     return {
-      tone: 'warning',
+      tone: 'expired',
       label: problem,
       detail: lastSuccess
         ? `no updates since ${shortDate(lastSuccess, now)}`
@@ -114,17 +115,22 @@ export function connectionProblem(
   return null;
 }
 
+export const PROBLEM_LOOK: Partial<Record<AccountFreshness['tone'], string>> = {
+  warning: 'text-attention',
+  expired: 'text-negative',
+};
+
 function importedFreshness(
   coveredThrough: string | null | undefined,
   now: number,
 ): AccountFreshness {
   if (coveredThrough === undefined) return {tone: 'quiet', label: 'Imported', action: null};
   if (coveredThrough === null) return {tone: 'quiet', label: 'Imported', action: 'import'};
-  const label = `Imported · up to ${shortDate(coveredThrough, now)}`;
+  const day = shortDate(coveredThrough, now);
+  const words = {label: `Imported · up to ${day}`, short: `Up to ${day}`};
   const age = differenceInCalendarDays(now, parseISO(coveredThrough));
-  if (age > STALE_FILE_DAYS)
-    return {tone: 'warning', label, detail: `${countLabel(age, 'day')} ago`, action: 'import'};
-  return {tone: 'ok', label, action: null};
+  if (age > STALE_FILE_DAYS) return {tone: 'warning', ...words, action: 'import'};
+  return {tone: 'ok', ...words, action: null};
 }
 
 function timeAgo(ms: number) {

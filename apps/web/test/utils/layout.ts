@@ -181,6 +181,9 @@ export async function bandAcross(bar: Locator, past = 12) {
     .screenshot({clip: {x: left, y: top, width: right - left, height: bottom - top}});
 }
 
+export const heightsOf = (parts: Locator) =>
+  parts.evaluateAll((all: HTMLElement[]) => all.map(({offsetHeight}) => offsetHeight));
+
 export async function pastTheCover(inside: Locator, rows: Locator) {
   const cover = await inside.evaluate((element) => {
     let pinned: Element | null = element;

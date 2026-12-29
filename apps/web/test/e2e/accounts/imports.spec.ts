@@ -744,7 +744,7 @@ test.describe('imports in Settings and on Accounts', () => {
 
     await accounts.account('Example Card').click();
     const panel = accounts.panel;
-    await expect(accounts.property('Status')).toContainText('Imported · up to 30 Oct');
+    await expect(accounts.property('Status')).toHaveText('Up to 30 Oct');
     await expect(accounts.edit('Bank')).toHaveText('BankChoose a bank');
     await expect(
       panel
