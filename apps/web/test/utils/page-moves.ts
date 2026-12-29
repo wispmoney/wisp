@@ -19,9 +19,10 @@ export async function recordPageMoves(page: Page) {
       moves.push(isFromRight ? 'from the right' : 'from the left');
     };
     new MutationObserver((changes) => {
-      const changed = new Set(changes.map(({target}) => target as Element));
+      const began = changes.filter(({oldValue}) => !oldValue?.includes('slide-in-from-'));
+      const changed = new Set(began.map(({target}) => target as Element));
       [...changed].filter((part) => part.matches('[data-page-movement]')).forEach(record);
-    }).observe(document, {subtree: true, attributeFilter: ['class']});
+    }).observe(document, {subtree: true, attributeFilter: ['class'], attributeOldValue: true});
   });
   return () =>
     page.evaluate(
