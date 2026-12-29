@@ -1,6 +1,13 @@
 import {type AccountEntry, accountBalance} from './account-groups';
 
-const listed = (currencies: string[]) => [...new Set(currencies)].join(' and ');
+function listed(currencies: string[]) {
+  const each = [...new Set(currencies)];
+  const last = each.pop() ?? '';
+  return each.length > 0 ? `${each.join(', ')} and ${last}` : last;
+}
+
+export const currenciesOf = (accounts: {id: string; currency: string}[], ids: string[]) =>
+  accounts.flatMap(({id, currency}) => (ids.includes(id) ? currency : []));
 
 export function lacksRateFor(currencies: string[]) {
   const all = listed(currencies);

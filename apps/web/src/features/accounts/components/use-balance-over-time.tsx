@@ -9,7 +9,7 @@ import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spendi
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
-import {lacksRateFor, noTotalAfter} from '@/features/banking/utils/missing-rates';
+import {currenciesOf, lacksRateFor, noTotalAfter} from '@/features/banking/utils/missing-rates';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {ROOM_CENTS} from '@/features/banking/utils/spending-days';
@@ -157,14 +157,18 @@ export function useBalanceOverTime({
       hasNoChart={!isKnownAtAll}
     />
   );
-  const currenciesOf = (ids: string[]) =>
-    counted.flatMap(({id, currency}) => (ids.includes(id) ? currency : []));
-  const missing = withoutRate.length > 0 && noTotalAfter(LONGEST_DATE, lacksRateFor(withoutRate));
   const noTotalNow = !now && noRateAfter && (
     <p className={SCOPE_LINE}>
-      {noTotalAfter(dateLabel(noRateAfter.date), lacksRateFor(currenciesOf(noRateAfter.accounts)))}
+      {noTotalAfter(
+        dateLabel(noRateAfter.date),
+        lacksRateFor(currenciesOf(counted, noRateAfter.accounts)),
+      )}
     </p>
   );
+  const missing =
+    withoutRate.length > 0 &&
+    (!trend || noTotalNow) &&
+    noTotalAfter(LONGEST_DATE, lacksRateFor(withoutRate));
   const drawn =
     failure && !trend ? (
       <HoldRoom room={[chart(true)]}>

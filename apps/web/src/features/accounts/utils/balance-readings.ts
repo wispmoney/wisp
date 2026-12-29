@@ -140,7 +140,7 @@ export function balanceReadings(
     latest && sinceLatest.length > 0 && sinceLatest.every(({lacksRate}) => lacksRate)
       ? {
           date: latest.day.date,
-          accounts: sinceLatest.flatMap(({accountsWithoutRate}) => accountsWithoutRate),
+          accounts: sinceLatest[sinceLatest.length - 1].accountsWithoutRate,
         }
       : undefined;
 

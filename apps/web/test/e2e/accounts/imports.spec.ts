@@ -142,7 +142,7 @@ test.describe('imports in Settings and on Accounts', () => {
     const confirm = addDataPage(page).showing('Delete this import?');
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(
-      'This deletes the 5 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
+      "This deletes the 5 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept. This can't be undone.",
     );
     await expect(
       confirm.getByRole('list', {name: 'Deleted too'}).getByRole('listitem'),

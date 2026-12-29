@@ -256,7 +256,7 @@ test.describe('the Accounts total on a 320px phone', () => {
 
   for (const {name, accountsShown, reason} of [
     {
-      name: 'names both currencies when neither can be converted into a main one',
+      name: 'names only the currency that can’t be converted into the main one',
       accountsShown: [checking, {...savings, currency: 'USD'}],
       reason: /^No total, because an exchange rate for USD is missing$/,
     },

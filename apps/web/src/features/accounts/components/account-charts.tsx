@@ -6,7 +6,12 @@ import {Total, TotalBone} from '@/components/core/total';
 import {useIsOutline} from '@/components/shared/use-outline';
 import {FigureBesideReset, Reason} from '@/features/banking/components/figure-beside-reset';
 import {type Money, accountBalance} from '@/features/banking/utils/account-groups';
-import {currenciesWithoutRate, lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
+import {
+  currenciesOf,
+  currenciesWithoutRate,
+  lacksRateFor,
+  noTotal,
+} from '@/features/banking/utils/missing-rates';
 import {longestFigure} from '@/features/banking/utils/reading-days';
 import {useLocalDate} from '@/hooks/use-local-date';
 import type {PickedDay} from '@/hooks/use-picked-day';
@@ -39,6 +44,11 @@ export function TotalSection({
   const isLoading = total === undefined;
   const isOutline = useIsOutline();
   const shown = shownAccounts(connections);
+  const counted = shown.map(({account}) => ({
+    id: account.id,
+    currency: account.currency,
+    amountNow: accountBalance(account)?.amount ?? null,
+  }));
   const {
     day,
     days,
@@ -55,19 +65,15 @@ export function TotalSection({
     onRange,
     pickedDay,
     now: total ? {cents: Math.round(total.amount * 100), currency: total.currency} : undefined,
-    counted: shown.map(({account}) => ({
-      id: account.id,
-      currency: account.currency,
-      amountNow: accountBalance(account)?.amount ?? null,
-    })),
+    counted,
     withoutRate: total === null ? currenciesWithoutRate(shown) : undefined,
     isWaiting: isLoading,
   });
-  const currenciesOf = (ids: string[]) =>
-    shown.flatMap(({account}) => (ids.includes(account.id) ? account.currency : []));
   const reason = () => {
     if (!day) return total === null ? whyNoTotal(shown, today) : undefined;
-    return day.lacksRate ? noTotal(lacksRateFor(currenciesOf(day.accountsWithoutRate))) : undefined;
+    return day.lacksRate
+      ? noTotal(lacksRateFor(currenciesOf(counted, day.accountsWithoutRate)))
+      : undefined;
   };
   const why = reason();
   const figure = () => {

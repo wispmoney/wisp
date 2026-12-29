@@ -105,14 +105,15 @@ test('a month without a total says whether an exchange rate is what it lacks', (
   expect(days.map(({lacksRate}) => lacksRate)).toEqual([true, false, false]);
 });
 
-test('names the last day with a total and the accounts whose rate every later day lacks', () => {
+test('names the last day with a total and the accounts whose rate the last day lacks', () => {
   const lacksRate = {one: has('10.00'), two: {ownBalance: '99.00'}};
+  const lackedBoth = {one: {ownBalance: '10.00'}, two: {ownBalance: '99.00'}};
   const known = period('2026-08-31', '10.00', {one: has('10.00'), two: has('0.00')});
   const {noRateAfter} = balanceReadings(
-    trend(known, period('2026-09-30', null, lacksRate), period('2026-10-31', null, lacksRate)),
+    trend(known, period('2026-09-30', null, lackedBoth), period('2026-10-31', null, lacksRate)),
     {counted: MIXED},
   );
-  expect(noRateAfter).toEqual({date: '2026-08-31', accounts: ['two', 'two']});
+  expect(noRateAfter).toEqual({date: '2026-08-31', accounts: ['two']});
   const unknownSince = trend(known, period('2026-09-30', null, {one: has('10.00'), two: unknown}));
   expect(balanceReadings(unknownSince, {counted: MIXED}).noRateAfter).toBeUndefined();
 });
