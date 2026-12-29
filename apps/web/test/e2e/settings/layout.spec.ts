@@ -222,6 +222,9 @@ async function expectSettingsScreensFit(
   await page.goto('/settings/preferences');
   await expectTheme(page, theme);
   await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
+  await expect(settings.getByRole('switch', {name: 'Categorize with AI'})).toBeVisible();
+  await expect(settings).toContainText(allowanceWords);
+  await expect(settings.getByRole('link', {name: / waiting$/})).toHaveCount(waitingLinks);
   await page.evaluate(() => document.fonts.ready);
   await animationsSettled(settings);
   await capture(page, `preferences-${name}-${theme}-${width}`);
@@ -283,15 +286,6 @@ async function expectSettingsScreensFit(
   ).toBeVisible();
   await animationsSettled(settings);
   await capture(page, `notifications-${name}-${theme}-${width}`);
-  await expectNoHorizontalOverflow(page);
-  await atLargeText(page, () => expectSettingsFits(settings));
-  expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
-
-  await page.goto('/settings/categorization');
-  await expect(settings.getByRole('switch', {name: 'Categorize with AI'})).toBeVisible();
-  await expect(settings).toContainText(allowanceWords);
-  await expect(settings.getByRole('link', {name: / waiting$/})).toHaveCount(waitingLinks);
-  await capture(page, `categorization-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
   await atLargeText(page, () => expectSettingsFits(settings));
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);

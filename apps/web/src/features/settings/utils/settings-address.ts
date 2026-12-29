@@ -27,6 +27,7 @@ const MOVED = {
   '/settings/profile': ({form}: SettingsSearch) => homeOfForm(form) ?? FIRST_SECTION,
   '/settings/security': () => '/settings/login',
   '/settings/appearance': () => '/settings/preferences',
+  '/settings/categorization': () => '/settings/preferences',
 } as const;
 
 const isMoved = (path: string): path is keyof typeof MOVED => path in MOVED;

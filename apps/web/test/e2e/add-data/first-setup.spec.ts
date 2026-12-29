@@ -280,30 +280,30 @@ test.describe('an open setup', () => {
     await page.goto('/add-data');
     await root.getByRole('button', {name: 'What happens with your data'}).click();
     const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
-    const openSettings = async (sentence: string) => {
+    const openSettings = async (sentence: string, link: string) => {
       const opened = page.waitForEvent('popup');
       await sheet
         .getByRole('definition')
         .filter({hasText: sentence})
-        .getByRole('link', {name: 'Settings'})
+        .getByRole('link', {name: link})
         .click();
       return opened;
     };
 
-    const data = await openSettings('export your data');
+    const data = await openSettings('export your data', 'Settings');
     await expect(data).toHaveURL(/\/settings\/data$/);
     await expect(data.getByRole('button', {name: 'Export all data'})).toBeVisible();
     await data.close();
 
-    const categorization = await openSettings('turn categorizing off');
-    await expect(categorization).toHaveURL(/\/settings\/categorization$/);
-    const aiSwitch = categorization.getByRole('switch', {name: /Categorize with AI/});
+    const preferences = await openSettings('turn categorizing off', 'Preferences');
+    await expect(preferences).toHaveURL(/\/settings\/preferences$/);
+    const aiSwitch = preferences.getByRole('switch', {name: /Categorize with AI/});
     await expect(aiSwitch).toBeChecked();
     await aiSwitch.click();
     await expect(aiSwitch).toHaveAccessibleDescription(/^Off\./);
-    await categorization.reload();
+    await preferences.reload();
     await expect(aiSwitch).not.toBeChecked();
-    await categorization.close();
+    await preferences.close();
 
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();

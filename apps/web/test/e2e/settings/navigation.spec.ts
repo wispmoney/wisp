@@ -52,11 +52,6 @@ const SECTIONS = [
     shows: (page: Page) => page.getByRole('region', {name: 'Notifications on this device'}),
   },
   {
-    path: 'categorization',
-    label: 'Categorization',
-    shows: (page: Page) => page.getByRole('switch', {name: 'Categorize with AI'}),
-  },
-  {
     path: 'integrations',
     label: 'Connected apps',
     shows: (page: Page) => page.getByRole('heading', {name: 'Access tokens', exact: true}),
@@ -67,6 +62,7 @@ const SECTIONS = [
 const OLD_ADDRESSES = [
   {old: 'profile', now: 'preferences', title: 'Preferences'},
   {old: 'appearance', now: 'preferences', title: 'Preferences'},
+  {old: 'categorization', now: 'preferences', title: 'Preferences'},
   {old: 'security', now: 'login', title: 'Login and security'},
   {old: 'profile?form=change-email', now: 'login?form=change-email', title: 'Change email'},
   {
@@ -200,7 +196,7 @@ test.describe('Settings over a page', () => {
     const settings = settingsDialog(page);
     await expect(settings.title('Preferences')).toBeVisible();
     await expect(settings.close).toHaveText('Transactions');
-    for (const name of ['Login and security', 'Notifications', 'Categorization']) {
+    for (const name of ['Login and security', 'Notifications', 'Connected apps']) {
       await settings.section(name).click();
       await expect(settings.title(name)).toBeVisible();
     }
