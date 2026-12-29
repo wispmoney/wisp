@@ -110,9 +110,11 @@ const httpExceptions = {
 	},
 };
 
-const REQUEST_LIMIT = `A request limit is a named @Throttle window. sliding-window-limiter.ts is only for a limit that must stay silent inside a flow, in a file eslint.config.js allows (apps/api/docs/request-limits.md, "Which limiter").`;
-const requestLimits = restrictedSyntax('Request limits are throttler windows.', {
+const REQUEST_LIMIT = `A request limit is a named @Throttle window. sliding-window-limiter.ts is only for what a window can't do, in a file eslint.config.js allows (apps/api/docs/request-limits.md, "Which limiter").`;
+const SKIPPED_LIMIT = `Every route is limited: raise a limit with @Throttle and a number that fits the route, never skip it (apps/api/docs/request-limits.md, "A route's own limit").`;
+const requestLimits = restrictedSyntax('Request limits are throttler windows, and no route skips them.', {
 	"ImportSpecifier[imported.name='SlidingWindowLimiter']": REQUEST_LIMIT,
+	"ImportSpecifier[imported.name='SkipThrottle']": SKIPPED_LIMIT,
 });
 
 const positionalDoubles = restrictedSyntax('Test doubles are passed by name.', {

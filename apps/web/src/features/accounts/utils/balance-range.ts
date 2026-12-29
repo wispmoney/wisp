@@ -3,8 +3,7 @@ import {addDays, addMonths, format, parseISO} from 'date-fns';
 
 import {monthsAfter, ownerMonthStart} from '@/features/banking/utils/owner-months';
 
-export const BALANCE_RANGES = ['3m', '1y', 'all'] as const;
-export type BalanceRange = (typeof BALANCE_RANGES)[number];
+export type BalanceRange = '3m' | '1y' | 'all';
 
 export function trendWindow(
   range: BalanceRange,

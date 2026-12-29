@@ -11,7 +11,7 @@ export function AccountDelete() {
       data-setting='delete-account'
       onClick={({currentTarget}) => openForm({form: 'delete-account'}, currentTarget)}
     >
-      Delete account
+      Delete Wisp account
     </Button>
   );
 }

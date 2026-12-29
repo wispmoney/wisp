@@ -139,7 +139,7 @@ export type BankImportError = ErrorResponse<BankImportErrorCode> & {
 };
 
 /** An account an import wrote to. Accounts removed since (for example by an undo) are left out. */
-export type BankImportAccount = {
+type BankImportAccount = {
 	id: string;
 	name: string | null;
 	currency: string;
@@ -162,7 +162,7 @@ export type BankImportStatementGap = {
 };
 
 /** An account the owner can give a balance (`SetBankAccountBalanceRequest`). */
-export type BankImportAccountWithoutBalance = {
+type BankImportAccountWithoutBalance = {
 	id: string;
 	name: string | null;
 	currency: string;
@@ -175,8 +175,9 @@ export type BankImportAccountWithoutBalance = {
  * - `accountChoices`: a JSON object answering `accountQuestions`, from `<bank>:<currency>` (for example
  *   `Revolut:EUR`) to a bank account id or `new` (the imported-files account of that bank and currency, created when
  *   missing). A statement with a key goes where it says; the others are routed automatically.
- * Either may come with `bankId`, the bank the user picked (`BankImportPickedBank`), and `importId`, a UUID the client
- * makes for this import and the summary returns as `id`. Sending an import again with its `importId` saves nothing
+ * Either may come with `bankId`, the bank the user picked: a `BANK_LIST` id or `OTHER_BANK_ID`, and any other value is
+ * refused (400). The import records it. Either may also come with `importId`, a UUID the client makes for this import
+ * and the summary returns as `id`. Sending an import again with its `importId` saves nothing
  * more: the answer is the saved import's summary. A preview ignores it.
  */
 export type BankImportSummary = {
@@ -339,7 +340,7 @@ export type BankImportDoubtfulRow = {
 	candidates: BankImportDoubtfulCandidate[];
 };
 
-export const BANK_IMPORT_DOUBTFUL_DECISIONS = ['new', 'duplicate'] as const;
+const BANK_IMPORT_DOUBTFUL_DECISIONS = ['new', 'duplicate'] as const;
 export type BankImportDoubtfulDecision = (typeof BANK_IMPORT_DOUBTFUL_DECISIONS)[number];
 
 /**
@@ -572,9 +573,9 @@ export const BANK_IMPORT_MAX_IMPORTED_ACCOUNTS = 100;
 export const BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY = 5;
 
 /**
- * `POST /bank-imports/layout-proposals` (201): one file, multipart field `files`, and optionally `bankId`
- * (`BankImportPickedBank`). The file's columns as the model
- * worked them out, read through the whole file. Confirm it within an hour, or reject it.
+ * `POST /bank-imports/layout-proposals` (201): one file, multipart field `files`, and optionally `bankId`,
+ * as `POST /bank-imports` takes it; the confirmed layout keeps it. The file's columns as the model worked them out, read
+ * through the whole file. Confirm it within an hour, or reject it.
  */
 export type BankImportLayoutProposal = {
 	id: string;
@@ -606,7 +607,7 @@ export type BankImportLayoutProposal = {
 };
 
 /** A column of a correction, as `BankImportLayoutColumn` names it; a `header` sent with it is ignored. */
-export type BankImportLayoutCorrectionColumn = Omit<BankImportLayoutColumn, 'header'>;
+type BankImportLayoutCorrectionColumn = Omit<BankImportLayoutColumn, 'header'>;
 
 /**
  * `POST /bank-imports/layout-proposals/:proposalId/correct` (200): the proposal's own file again, multipart field

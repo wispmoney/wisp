@@ -104,7 +104,7 @@ function Setup({settings}: {settings: ReportingCurrency}) {
       }
     >
       {settings.currencyUnavailable && settings.currency
-        ? `Can't convert amounts into ${settings.currency}, because there are no current exchange rates for it. Choose another main currency. Each account and transaction keeps its own.`
+        ? `Can't convert amounts into ${settings.currency}, because it has no current exchange rates. Choose another main currency.`
         : `Your accounts are in ${listed(settings.connectedCurrencies)}. Totals and charts add them up in one currency. Each account and transaction keeps its own.`}
     </BandMessage>
   );
@@ -115,7 +115,7 @@ export function RecalculatingTotals({currency}: {currency: string | null}) {
     <WaitingMessage
       title={currency ? `Recalculating totals in ${currency}` : 'Recalculating totals'}
     >
-      Converting amounts, which can take a minute.
+      Converting amounts. This can take a minute.
     </WaitingMessage>
   );
 }

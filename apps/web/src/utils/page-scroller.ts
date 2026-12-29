@@ -50,10 +50,7 @@ export function isPartlyInView(part: HTMLElement) {
 }
 
 export function keepRowInView(rows: string, opened?: HTMLElement | null) {
-  if (opened?.isConnected && isPartlyInView(opened)) {
-    if (opened.closest(rows)) opened.scrollIntoView({block: 'nearest'});
-    return keepInPlace(opened);
-  }
+  if (opened?.isConnected && isPartlyInView(opened)) return keepInPlace(opened);
   const row = [...document.querySelectorAll<HTMLElement>(rows)].find(isPartlyInView);
   if (row) keepInPlace(row);
 }
