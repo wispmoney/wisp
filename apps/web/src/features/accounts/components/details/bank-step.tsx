@@ -9,6 +9,7 @@ import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailingLine} from '@/components/core/gives-way';
+import {HoldRoom} from '@/components/core/hold-room';
 import {SearchList} from '@/components/core/search-list';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
@@ -16,6 +17,9 @@ import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {offlineReason} from '@/utils/offline-reason';
+
+const SAME_BANK = 'Files you import into this account later need to come from this bank.';
+const OFFLINE = offlineReason('save');
 
 export function BankStep({
   account,
@@ -64,7 +68,12 @@ export function BankStep({
     >
       <SearchList
         label='Search or type a bank'
-        line={online ? undefined : <span role='status'>{offlineReason('save')}</span>}
+        line={
+          <HoldRoom as='text' room={[SAME_BANK, OFFLINE]}>
+            <span role='status'>{!online && OFFLINE}</span>
+            {online && SAME_BANK}
+          </HoldRoom>
+        }
         items={found.map((bank) => ({
           value: bank,
           label: bank,
@@ -88,9 +97,7 @@ export function BankStep({
       <FailingLine
         failure={{...failure.inPlace, text: hasTypedFailed ? failure.inPlace.text : undefined}}
       >
-        <span className='text-detail text-balance text-ink-quiet'>
-          Files you import into this account later need to come from this bank.
-        </span>
+        {null}
       </FailingLine>
       {typed && !isListed && (
         <Button

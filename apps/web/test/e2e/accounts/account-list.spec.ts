@@ -565,15 +565,17 @@ test('finds a bank whatever its spaces and capitals, says why its list is off wh
   const use = panel.getByRole('button', {name: 'Use "Example Savings Bank"'});
   const note = panel.getByText('Files you import into this account later need to come from');
   await accounts.edit('Bank').click();
+  await animationsSettled(panel);
+  const search = await boxOf(findBank);
   await context.setOffline(true);
   await expect(panel.getByRole('status').filter({hasText: 'Connect to save'})).toBeVisible();
+  expect(await boxOf(findBank)).toEqual(search);
   await context.setOffline(false);
   await findBank.fill('example  bank');
   await expect(panel.getByRole('option')).toHaveText([BANK]);
 
   await findBank.fill('Example Savings Bank');
   await context.setOffline(true);
-  await expect(panel.getByRole('status').filter({hasText: 'Connect to save'})).toBeVisible();
   await expect(use).toBeDisabled();
   await context.setOffline(false);
   await expect(use).toBeEnabled();

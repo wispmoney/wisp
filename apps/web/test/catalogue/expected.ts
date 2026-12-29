@@ -2425,7 +2425,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Failure in a sheet': [
     {
       sample: 'switch-failed',
-      part: '[data-gives-way] ~ .text-negative',
+      part: '.text-negative',
       ...paint('color', COLOURS.negative),
     },
     {sample: 'button-failed', both: {height: 48}, wide: {height: 40}},
