@@ -346,16 +346,18 @@ function Ledger({searchParams: asked}: PageProps) {
     const {empty} = datesWithoutData;
     return empty ? `${empty.title}. ${empty.detail}` : NO_MATCHES;
   };
+  const wasWaiting = Boolean(currency.settings?.recalculating);
+  const emptySaid = state.is === 'bankFailed' && wasWaiting ? '' : emptyResult(state);
   const resultsText = () => {
-    if (isEmpty) return emptyResult(state);
+    if (isEmpty) return emptySaid;
     if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : noMatchesSaid();
     return transactionCount(total);
   };
   const isFetched =
     settled && !isError && pages.fetchStatus !== 'fetching' && !datesWithoutData.isReading;
   if (announced.view !== view) setAnnounced({view, text: null, isChanged: true});
-  else if (announced.text && isEmpty && announced.text !== emptyResult(state))
-    setAnnounced({...announced, text: emptyResult(state)});
+  else if (announced.text && isEmpty && announced.text !== emptySaid)
+    setAnnounced({...announced, text: emptySaid});
   else if (announced.text === null && isFetched) setAnnounced({...announced, text: resultsText()});
   const heading = useRef<HTMLHeadingElement>(null);
   const isEmptied = isEmpty && announced.isChanged && announced.text !== null;

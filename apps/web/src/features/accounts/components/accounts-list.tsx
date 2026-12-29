@@ -33,6 +33,7 @@ export function AccountsList({
   isAsking,
   recalculating,
   bankFailure,
+  isFailureNamed,
   hasNothingYet,
   candidates,
   awaitsCoverage,
@@ -45,6 +46,7 @@ export function AccountsList({
   isAsking: boolean;
   recalculating: boolean;
   bankFailure: ReactNode;
+  isFailureNamed: boolean;
   hasNothingYet: boolean;
   candidates: BankAccountJoinCandidate[];
   awaitsCoverage: boolean;
@@ -75,7 +77,7 @@ export function AccountsList({
   const synced = connections.filter((connection) => !isFileConnection(connection));
   const asksToReconnect =
     bankSync &&
-    !(bankFailure && synced.every(failedFirstFetch)) &&
+    !(isFailureNamed && synced.every(failedFirstFetch)) &&
     synced.length > 0 &&
     synced.every(
       (connection) => isReauthorizationRequired(connection) || !isConnectedBank(connection),

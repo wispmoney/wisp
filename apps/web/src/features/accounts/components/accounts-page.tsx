@@ -231,6 +231,7 @@ function Accounts({search}: AccountsPageProps) {
         isAsking={isAsking}
         recalculating={recalculating}
         bankFailure={state.is !== 'bankFailed' && bankFailure}
+        isFailureNamed={isFailureNamed}
         hasNothingYet={!hasReceived}
         connections={connections}
         isPending={waits}
