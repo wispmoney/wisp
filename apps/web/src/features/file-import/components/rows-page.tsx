@@ -116,7 +116,7 @@ export function RowsPage({
           >
             <SearchField
               label='Merchant, date or amount'
-              value={typed}
+              text={typed}
               maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
               onChange={(event) => onType(event.target.value)}
               onKeyDown={(event) => {
@@ -124,7 +124,7 @@ export function RowsPage({
                 event.preventDefault();
                 clear();
               }}
-              onClear={typed ? clear : undefined}
+              onClear={clear}
             />
             <p role='status' className='pt-2 font-text text-detail text-ink-quiet tabular-nums'>
               {found === null || typed.trim() === ''

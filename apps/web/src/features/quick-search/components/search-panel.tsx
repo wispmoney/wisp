@@ -129,12 +129,12 @@ export function SearchPanel({
             ref={field}
             label={FIELD}
             shortHint='Search'
-            value={text}
+            text={text}
             maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
             autoComplete='off'
             enterKeyHint='search'
             onChange={(event) => setText(event.target.value)}
-            onClear={text ? clear : undefined}
+            onClear={clear}
           />
         }
       >
