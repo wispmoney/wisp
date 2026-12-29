@@ -1169,6 +1169,15 @@
   }
 }
 
+@utility hit-touch {
+  &::after {
+    --hit-reach: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2);
+    inset: calc(var(--hit-reach) + var(--hit-shift, 0px))
+      min((var(--hit-border, 0px) + var(--hit-side, 0px)) * -1, (100% - var(--spacing-touch)) / 2)
+      calc(var(--hit-reach) - var(--hit-shift, 0px));
+  }
+}
+
 @utility hit-area {
   position: relative;
   isolation: isolate;
@@ -1183,12 +1192,7 @@
     transition: background-color var(--transition-duration-press);
   }
   @media (pointer: coarse) {
-    &::after {
-      --hit-reach: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2);
-      inset: calc(var(--hit-reach) + var(--hit-shift, 0px))
-        min((var(--hit-border, 0px) + var(--hit-side, 0px)) * -1, (100% - var(--spacing-touch)) / 2)
-        calc(var(--hit-reach) - var(--hit-shift, 0px));
-    }
+    @apply hit-touch;
   }
   &:focus-visible:not([data-variant='inline']) {
     outline: none;
