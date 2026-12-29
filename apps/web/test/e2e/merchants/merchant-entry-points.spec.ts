@@ -79,7 +79,7 @@ test('a payment on a hidden account opens a merchant with a count and no total, 
   await page.goto(`/transactions?transactionId=${hidden}`);
   await expect(row).toHaveText(`Merchant${OUTFITTER} · 3 transactions`);
   await row.click();
-  await expect(merchant.total).toHaveText('3 payments');
+  await expect(merchant.total).toHaveText('3 transactions');
   await expect(merchant.caption).toHaveText('Not in totals · since Sep 2026');
   await expect(merchant.all).toHaveText('All 3');
   await expect(merchant.factLabels).toHaveCount(0);

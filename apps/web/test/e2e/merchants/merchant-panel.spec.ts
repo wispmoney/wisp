@@ -332,7 +332,7 @@ for (const {what, overrides, facts} of [
       ]),
     );
     const {details} = await openBurger(page);
-    await expect(details.total).toHaveText('3 payments');
+    await expect(details.total).toHaveText('3 transactions');
     await expect(details.caption).toHaveText('Not in totals · since Aug 2026');
     await expect(details.all).toHaveText('All 3');
     await expect(details.facts).toHaveText(facts);
