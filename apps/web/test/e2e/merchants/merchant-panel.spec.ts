@@ -186,7 +186,9 @@ test.describe('a merchant opened from its category on a phone', () => {
     await pressBar(details, 9);
     await expect(details.total).toHaveText('€40.00');
     await expect(details.caption).toHaveText('Spent · August 2026');
-    await expect(details.identity).toContainText('All accounts and categories');
+    await expect(
+      details.identity.getByText('All accounts and categories', {exact: true}),
+    ).toBeVisible();
     await expect(reading).toHaveText(/^August 2026\s*€40\.00$/);
     expect(layoutShifts(place, await boxOf(details.chart))).toEqual([]);
     await details.overTime.getByRole('heading', {name: 'Over time'}).click();

@@ -68,8 +68,8 @@ export function useBankImports() {
 }
 
 function importState(list: KnownImports | undefined, error: unknown): 'on' | 'off' | 'unknown' {
-  if (list) return list.isOff ? 'off' : 'on';
   if (error instanceof HttpError && isApiServerError(error.status, error.body)) return 'on';
+  if (list) return list.isOff ? 'off' : 'on';
   return 'unknown';
 }
 
