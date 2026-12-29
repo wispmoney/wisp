@@ -38,7 +38,11 @@ export function TransactionList({
   const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
   const now = parseISO(today);
   const clearOfBar = picking?.active && '[&_button]:scroll-mb-(--bar-room)';
-  const row = ({transaction, ...drawn}: ListedTransaction) => (
+  const row = (
+    {transaction, ...drawn}: ListedTransaction,
+    index: number,
+    rows: ListedTransaction[],
+  ) => (
     <TransactionRow
       key={transaction.id}
       transaction={transaction}
@@ -46,6 +50,7 @@ export function TransactionList({
       dated={byDay ? false : {withYear}}
       open={transaction.id === openId}
       picking={picking}
+      isNextPicked={index + 1 < rows.length && picking?.isPicked(rows[index + 1].transaction.id)}
       onOpen={onOpen}
     />
   );

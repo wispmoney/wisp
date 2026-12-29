@@ -109,7 +109,7 @@ test.describe('on a computer', () => {
     }
   });
 
-  test('Shift picks a range, All takes every matching row and Clear drops them all and ends selecting', async ({
+  test('Shift picks a range drawn as one block per day, All takes every matching row and Clear drops them all and ends selecting', async ({
     page,
     bankData,
   }) => {
@@ -119,8 +119,11 @@ test.describe('on a computer', () => {
     await row(3).select.click({modifiers: ['Shift']});
     for (const index of [0, 1, 2, 3]) await expect(row(index).select).toBeChecked();
     await expect(bulk.count).toHaveText('4 selected');
+    const ends = () => Promise.all([0, 1, 2, 3].map((index) => roundEnds(row(index).open)));
+    expect(await ends()).toEqual(['top', 'bottom', 'top', 'bottom']);
     await row(2).select.click();
     await expect(bulk.count).toHaveText('3 selected');
+    expect(await ends()).toEqual(['top', 'bottom', 'top bottom', 'top bottom']);
 
     await expect(bulk.all).toHaveText('All 120');
     await bulk.all.click();
@@ -320,6 +323,16 @@ const fillWhilePressed = (row: Locator) =>
     (element) =>
       !element.hasAttribute('data-picked') && getComputedStyle(element, '::before').backgroundColor,
   );
+
+const roundEnds = (row: Locator) =>
+  row.evaluate((element) => {
+    const fill = getComputedStyle(element, '::before');
+    const radii = {top: fill.borderTopLeftRadius, bottom: fill.borderBottomLeftRadius};
+    return Object.entries(radii)
+      .filter(([, radius]) => radius !== '0px')
+      .map(([end]) => end)
+      .join(' ');
+  });
 
 async function fingerOn(page: Page) {
   const cdp = await page.context().newCDPSession(page);

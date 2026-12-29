@@ -32,11 +32,18 @@ type TransactionRowProps = {
   second?: SecondAmount;
   dated: false | Dated;
 } & (
-  | {link: OpenerLink; open?: undefined; picking?: undefined; onOpen?: undefined}
+  | {
+      link: OpenerLink;
+      open?: undefined;
+      picking?: undefined;
+      isNextPicked?: undefined;
+      onOpen?: undefined;
+    }
   | {
       link?: undefined;
       open: boolean;
       picking?: RowPicking;
+      isNextPicked?: boolean;
       onOpen: (id: string, trigger: HTMLButtonElement) => void;
     }
 );
@@ -56,6 +63,7 @@ export function TransactionRow({
   link,
   open = false,
   picking,
+  isNextPicked,
   onOpen,
 }: TransactionRowProps) {
   const title = resolveBankTransactionDisplayTitle(transaction);
@@ -136,9 +144,10 @@ export function TransactionRow({
     <li
       data-testid={`bank-transaction-row-${transaction.id}`}
       data-picked-row={picked || undefined}
+      data-joins-next={(picked && isNextPicked) || undefined}
       data-presses-row={picking && ''}
       className={cn(
-        'group/item @container/rows relative min-h-row data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]',
+        'group/item @container/rows relative min-h-row data-joins-next:[--fill-radius-bottom:0px] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]',
         picking && 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
       )}
       {...(picking && longPress.handlers)}
