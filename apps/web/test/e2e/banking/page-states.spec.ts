@@ -558,7 +558,7 @@ test.describe('What a page says before it has data', () => {
     {before: 'Upcoming', status: 'RUNNING', says: SENDING, width: 1440},
     {before: 'Upcoming', status: 'FAILED', says: FAILED, width: 390},
   ] as const)
-    test(`when the first transactions arrive on Home, opened after ${before} with a bank that is ${status}, its sections keep their loading shape until their own answers are there`, async ({
+    test(`when the first transactions arrive on Home, opened after ${before} with a bank that is ${status}, a section stays grey until its own answer is there`, async ({
       page,
       bankData,
     }) => {
@@ -583,18 +583,12 @@ test.describe('What a page says before it has data', () => {
       const later = await holdRequests(page, /stands-out|recurring-series/);
       await bankData(standingOutHome());
       fetched = true;
-      const main = page.getByRole('main');
-      const comingUp = main.locator('[data-bones=coming], section[aria-label="Upcoming"]');
-      const standsOut = main.locator(
-        '[data-bones=standsOut], section[aria-label="Stands out this month"]',
-      );
       try {
         await reopenTab(page);
         await page.clock.runFor(5_500);
         await expect(page.locator('[data-outline]')).toHaveCount(0);
         await page.clock.runFor(2_500);
-        await expect(comingUp).toBeVisible();
-        await expect(standsOut).toBeVisible();
+        await expect(section('Stands out this month').locator('[aria-busy="true"]')).toBeVisible();
       } finally {
         later();
       }

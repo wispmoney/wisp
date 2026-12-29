@@ -11,36 +11,50 @@ declare global {
   }
 }
 
-export const recordPlaces = (page: Page, {outsideRegions = false} = {}) =>
-  page.addInitScript((isAnywhere) => {
-    window.__placed = new Map();
-    let frame = 0;
-    const look = () => {
-      frame++;
-      const seen = new Map<string, number>();
-      for (const one of document.querySelectorAll(
-        'main :is(h2, p, a, li, button), section[aria-label="Spending"] span',
-      )) {
-        const region =
-          one.closest('section[aria-label]')?.getAttribute('aria-label') ??
-          (isAnywhere ? 'Page' : undefined);
-        if (
-          !region ||
-          !one.checkVisibility({visibilityProperty: true}) ||
-          one.closest('[aria-hidden="true"]')
-        )
-          continue;
-        if (one.localName === 'p' && !one.textContent.trim()) continue;
-        const hasOwnText = [...one.childNodes].some(({nodeType}) => nodeType === Node.TEXT_NODE);
-        if (
-          one.localName === 'span' &&
-          !(hasOwnText && /^(Income|Left over)/.test(one.textContent))
-        )
-          continue;
-        const name = `${region}: ${one.localName} ${one.textContent}`;
-        const nth = (seen.get(name) ?? 0) + 1;
-        seen.set(name, nth);
-        const what = nth === 1 ? name : `${name} (${nth})`;
+export const recordPlaces = (page: Page, {outsideRegions = false, grey = false} = {}) =>
+  page.addInitScript(
+    ([isAnywhere, isGreyToo]) => {
+      window.__placed = new Map();
+      let frame = 0;
+      const look = () => {
+        frame++;
+        const seen = new Map<string, number>();
+        for (const one of document.querySelectorAll(
+          'main :is(h2, p, a, li, button), section[aria-label="Spending"] span',
+        )) {
+          const region =
+            one.closest('section[aria-label]')?.getAttribute('aria-label') ??
+            (isAnywhere ? 'Page' : undefined);
+          if (
+            !region ||
+            !one.checkVisibility({visibilityProperty: true}) ||
+            one.closest('[aria-hidden="true"]')
+          )
+            continue;
+          if (one.localName === 'p' && !one.textContent.trim()) continue;
+          const hasOwnText = [...one.childNodes].some(({nodeType}) => nodeType === Node.TEXT_NODE);
+          if (
+            one.localName === 'span' &&
+            !(hasOwnText && /^(Income|Left over)/.test(one.textContent))
+          )
+            continue;
+          const name = `${region}: ${one.localName} ${one.textContent}`;
+          const nth = (seen.get(name) ?? 0) + 1;
+          seen.set(name, nth);
+          const what = nth === 1 ? name : `${name} (${nth})`;
+          note(what, one);
+        }
+        if (isGreyToo)
+          for (const one of document.querySelectorAll(
+            'main :is([data-bones], section[data-opener-part])',
+          ))
+            note(
+              `section ${one.getAttribute('data-bones') ?? one.getAttribute('data-opener-part')}`,
+              one,
+            );
+        requestAnimationFrame(look);
+      };
+      const note = (what: string, one: Element) => {
         const {x, y} = one.getBoundingClientRect();
         const place = `${Math.round(x)},${Math.round(y)}`;
         const known = window.__placed.get(what) ?? {
@@ -56,11 +70,11 @@ export const recordPlaces = (page: Page, {outsideRegions = false} = {}) =>
           known.places.push(place);
         }
         window.__placed.set(what, known);
-      }
+      };
       requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-  }, outsideRegions);
+    },
+    [outsideRegions, grey],
+  );
 
 export async function pinOnArrival(page: Page, heading: string) {
   const list = await page.evaluateHandle((text) => {
