@@ -2,6 +2,7 @@ import type {Locator} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
+import {recordPageMoves} from '../../utils/page-moves';
 import {
   categoryPeriods,
   categorySpent,
@@ -81,6 +82,7 @@ test('a year’s spending adds up its transactions, and a category’s page open
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
+  const moves = await recordPageMoves(page);
   await page.goto('/trends?interval=year&period=2026-01-01');
   await expect(page.getByRole('region', {name: 'Spent in 2026'})).toContainText(
     'Spent so far, to 26 Aug€246.00',
@@ -98,6 +100,7 @@ test('a year’s spending adds up its transactions, and a category’s page open
   await categories.getByRole('listitem').first().getByRole('link').click();
   await expect(page).toHaveURL('/trends/categories/GROCERIES?interval=year&period=2026-01-01');
   await expect(categorySpent(page).amount).toHaveText('€200.00');
+  expect(await moves()).toEqual(['from the right']);
   const transactions = page.getByRole('region', {name: 'Transactions'});
   const all = new URL(
     (await transactions.getByRole('link', {name: 'Open in Transactions'}).getAttribute('href'))!,
@@ -119,9 +122,11 @@ test('a year’s spending adds up its transactions, and a category’s page open
   await expect(openMonth).toBeFocused();
   await page.goBack();
   await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText('2026');
+  expect(await moves()).toEqual([]);
   await page.getByRole('link', {name: 'Back to Trends'}).click();
   await expect(page).toHaveURL('/trends?interval=year&period=2026-01-01');
   await expect(shownPeriod(page, '2026')).toBeVisible();
+  expect(await moves()).toEqual(['from the left']);
 });
 
 for (const how of ['keyboard', 'mouse', 'touch'] as const)

@@ -21,7 +21,13 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
+import {
+  errorReply,
+  holdRequests,
+  loseReplies,
+  mockBankConnections,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {TODAY, importSummary, mockFileImport} from '../../utils/file-import';
 import {
@@ -485,11 +491,50 @@ test.describe('possible duplicates and balances', () => {
       body: {statusCode: 500, message: 'Internal server error'},
     });
     await save.click();
-    await expect(field).toHaveAccessibleDescription("Couldn't save the balance. Try again.");
+    await expect(field).toHaveAccessibleDescription(
+      "Couldn't confirm it. Check it before you try again.",
+    );
     await expect(save).toHaveAccessibleName('Try again');
     await expect(save).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await page.unroute(balance);
+    await save.click();
+    await expect(save).toHaveAccessibleName('Saved');
+  });
+
+  async function loseBalanceAnswer(page: Page, {arrives}: {arrives: boolean}) {
+    const {prompt, field} = await importWithoutBalance(page);
+    const save = prompt.getByRole('button');
+    const lost = await loseReplies(page, `${API_URL}/bank-connections/*/accounts/*/balance`, {
+      arrives,
+      times: 1,
+    });
+    await field.fill('1250,4');
+    await save.click();
+    await expect.poll(() => lost.length).toBe(1);
+    return {field, save};
+  }
+
+  test('a balance whose save got no answer shows as saved once the account has it', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {field, save} = await loseBalanceAnswer(page, {arrives: true});
+    await expect(save).toHaveAccessibleName('Saved');
+    await expect(field).toHaveValue('1250,4');
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
+
+  test('a balance whose save got no answer is to be checked, and can be tried again, while the account has none', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {field, save} = await loseBalanceAnswer(page, {arrives: false});
+    await expect(field).toHaveAccessibleDescription(
+      "Couldn't confirm it. Check it before you try again.",
+    );
+    await expect(save).toHaveAccessibleName('Try again');
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await save.click();
     await expect(save).toHaveAccessibleName('Saved');
   });

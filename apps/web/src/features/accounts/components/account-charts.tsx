@@ -1,7 +1,6 @@
 import type {BankConnection} from '@wisp/contracts';
 import type {Ref} from 'react';
 
-import {HoldRoom} from '@/components/core/hold-room';
 import {Total, TotalBone} from '@/components/core/total';
 import {useIsOutline} from '@/components/shared/use-outline';
 import {FigureBesideReset, Reason} from '@/features/banking/components/figure-beside-reset';
@@ -19,6 +18,7 @@ import {longestOf, smallCents} from '@/utils/figure-text';
 
 import type {BalanceRange} from '../utils/balance-range';
 import {shownAccounts, whyNoTotal} from '../utils/missing-total';
+import {TotalLabel} from './total-label';
 import {useBalanceOverTime} from './use-balance-over-time';
 
 const PART = 'total-balance';
@@ -104,11 +104,7 @@ export function TotalSection({
       className='@container'
       data-testid='accounts-total'
     >
-      <h2 className='flex min-h-link items-center font-text text-delta text-ink-quiet'>
-        <HoldRoom as='text' room={['Total balance on 28 Sep 2025']}>
-          {label}
-        </HoldRoom>
-      </h2>
+      <TotalLabel>{label}</TotalLabel>
       <div ref={figureRef} className='grid min-h-reading items-center'>
         <FigureBesideReset isPicked={isPicked} onReset={pickedDay.reset}>
           <p>{figure()}</p>

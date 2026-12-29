@@ -163,7 +163,7 @@ for (const width of [1440, 390]) {
     await expect(entries).toHaveCount(3);
     await expectListCentred(dialog);
     await expect(entries.nth(0)).toContainText(
-      'Example CurrentImported · 21 transactions, 3 Jan 2025 to 31 Oct 2025',
+      'Example CurrentImported · 21 transactions, 3 Jan – 31 Oct 2025',
     );
     await expect(entries.nth(0)).toContainText('K. Example · CardSynced · ••9012');
     await expect(entries.nth(0)).toContainText('Same IBAN');
@@ -429,7 +429,7 @@ test('the question counts the accounts again before they can be joined, and a fa
   await expect(confirm).toBeDisabled();
   await page.unroute(url);
   await dialog.getByRole('button', {name: 'Try again'}).click();
-  await expect(entries.first()).toContainText('Imported · 21 transactions, 3 Jan 2025');
+  await expect(entries.first()).toContainText('Imported · 21 transactions, 3 Jan – 31 Oct 2025');
   for (const free of [confirm, tick, option('Keep apart')]) await expect(free).toBeEnabled();
 });
 

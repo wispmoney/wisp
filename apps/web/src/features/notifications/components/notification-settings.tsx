@@ -21,7 +21,7 @@ export function NotificationSettings() {
     <div className='flex flex-col gap-8'>
       {bankSync && (
         <PropertyGroup title='Notifications on this device'>
-          <HoldRoom room={[<BankAlertsLoading key='usual' />]}>
+          <HoldRoom room={[<BankAlertsLoading key='usual' still />]}>
             {failure ? (
               <FailedLoad
                 size='line'

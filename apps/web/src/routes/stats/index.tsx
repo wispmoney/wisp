@@ -5,6 +5,7 @@ import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 
 export const Route = createFileRoute('/stats/')({
+  staticData: {screen: 'stats'},
   head: pageHead('Stats'),
   component: StatsPage,
   beforeLoad: ({context, location}) => {

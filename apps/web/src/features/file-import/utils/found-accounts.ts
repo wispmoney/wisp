@@ -1,13 +1,12 @@
 import type {BankImportPreview, BankImportPreviewAccount, BankImportSummary} from '@wisp/contracts';
 
-import {realAccountName} from '@/features/banking/utils/bank-account-name';
+import {aliasOf, realAccountName} from '@/features/banking/utils/bank-account-name';
 
 export function typedAlias(
   account: BankImportPreviewAccount,
   typed: string,
 ): string | null | undefined {
-  const name = typed.trim();
-  const next = name === '' || name === realAccountName({...account, alias: null}) ? null : name;
+  const next = aliasOf(typed, account);
   return next === account.alias ? undefined : next;
 }
 

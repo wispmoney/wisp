@@ -4,26 +4,30 @@ import {BrokenPage} from './components/shared/layout/broken-page';
 import {NotFound} from './components/shared/layout/not-found';
 import {currentAddressOf} from './features/settings/utils/settings-address';
 import {routeTree} from './routeTree.gen';
+import {forgetBrowserMoveAtNextStep, noticeBrowserMovesBefore} from './utils/browser-moved-page';
 import {followAmountsInOtherTabs} from './utils/hidden-amounts';
 import {PAGE_SCROLLER, keepPageScrollForBack} from './utils/page-scroller';
 import {redrawPagesWithAmounts} from './utils/redraw-pages';
 
-export const router = createRouter({
-  routeTree,
-  basepath: import.meta.env.BASE_URL.replace(/\/$/, '') || '/',
-  context: {
-    isAuthenticated: undefined!,
-    isEmailVerified: undefined!,
-    shownLocation: (): ParsedLocation | undefined => router.state.resolvedLocation,
-  },
-  notFoundMode: 'root',
-  defaultNotFoundComponent: NotFound,
-  defaultErrorComponent: BrokenPage,
-  scrollToTopSelectors: [PAGE_SCROLLER],
-});
+export const router = noticeBrowserMovesBefore(() =>
+  createRouter({
+    routeTree,
+    basepath: import.meta.env.BASE_URL.replace(/\/$/, '') || '/',
+    context: {
+      isAuthenticated: undefined!,
+      isEmailVerified: undefined!,
+      shownLocation: (): ParsedLocation | undefined => router.state.resolvedLocation,
+    },
+    notFoundMode: 'root',
+    defaultNotFoundComponent: NotFound,
+    defaultErrorComponent: BrokenPage,
+    scrollToTopSelectors: [PAGE_SCROLLER],
+  }),
+);
 
 export const shownAddress = () => currentAddressOf(router.state.location);
 
+forgetBrowserMoveAtNextStep(router);
 keepPageScrollForBack(router);
 followAmountsInOtherTabs();
 redrawPagesWithAmounts(router);

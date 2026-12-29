@@ -48,6 +48,9 @@ export async function waitForOfflineShell(page: Page) {
 
 export const flushPersistence = (page: Page) => page.clock.runFor(1000);
 
+export const readTabStorage = (page: Page) =>
+  page.evaluate(() => JSON.stringify({...sessionStorage}));
+
 export const refocus = (page: Page) =>
   page.evaluate(() => {
     for (const state of ['hidden', 'visible']) {

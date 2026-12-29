@@ -119,7 +119,7 @@ test.describe('leaving while an import is still saving, against a mocked API', (
         await balance.getByRole('textbox').fill('12.50');
         await balance.getByRole('button', {name: 'Save'}).click();
       },
-      says: "Couldn't save the balance. Try again.",
+      says: "Can't reach Wisp, so the change may not be saved. Check it before you try again.",
     },
     {
       what: 'a reminder',

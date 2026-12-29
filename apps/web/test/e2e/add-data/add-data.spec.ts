@@ -34,6 +34,12 @@ import {
   expectLoaded,
   setBottomInset,
 } from '../../utils/layout';
+import {
+  browserMovesPages,
+  countDoubleMoves,
+  recordPageMoves,
+  recordStepMoves,
+} from '../../utils/page-moves';
 import {importStatements, statementFile} from '../../utils/statement-files';
 import {watchSteps} from '../../utils/steps';
 import {toasts} from '../../utils/toasts';
@@ -275,6 +281,7 @@ test.describe('Add data', () => {
     await expect(heading('Statement imported')).toBeVisible();
     for (const size of PHONES) {
       await page.setViewportSize(size);
+      await nextFrames(page);
       await animationsSettled(root);
       const [box, button] = await Promise.all([boxOf(said), boxOf(files.done)]);
       const gap = button.y - (box.y + box.height);
@@ -325,11 +332,14 @@ test.describe('Add data', () => {
   }) => {
     await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Checking'}]});
     await page.setViewportSize({width: 1100, height: 800});
+    const moves = await recordPageMoves(page);
     await page.goto('/accounts');
     await expectLoaded(page);
     await sidebar(page).addData.click();
     const name = 'What happens with your data';
     const {root} = addDataPage(page);
+    await expect(root).toBeVisible();
+    expect(await moves()).toEqual(['from the right']);
     await root.getByRole('button', {name}).click();
     const words = page.getByRole('dialog', {name});
     await expect(words).toBeVisible();
@@ -346,10 +356,57 @@ test.describe('Add data', () => {
     await expect(words).toBeVisible();
     await page.goBack();
     await expect(root).toBeHidden();
+    expect(await moves()).toEqual(['from the left']);
     await sidebar(page).addData.click();
     await expect(root.getByRole('button', {name})).toBeVisible();
     await nextFrames(page);
     await expect(words).toBeHidden();
+  });
+
+  test('a step moves in once, not when the browser moved it back itself, and Forward to an import deleted since then opens the start of Add data, which moves in once too', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    const summary = importSummary();
+    await mockBankConnections(page, [MOCK_CONNECTION]);
+    await mockFileImport(page, {imports: [summary]});
+    const stepMoves = await recordStepMoves(page);
+    await page.goto('/accounts');
+    await sidebar(page).addData.click();
+    const {root, heading} = addDataPage(page);
+    const imported = root.getByRole('button', {name: /212 new/});
+    await root.getByRole('button', {name: 'Import history'}).click();
+    await imported.click();
+    await expect(root.getByRole('button', {name: 'Delete import'})).toBeVisible();
+    await nextFrames(page);
+    expect(await stepMoves()).toEqual(['from the right', 'from the right']);
+    await browserMovesPages(page, true);
+    await page.goBack();
+    await expect(imported).toBeVisible();
+    await nextFrames(page);
+    expect(await stepMoves()).toEqual([]);
+    await browserMovesPages(page, false);
+    await imported.click();
+    await expect(root.getByRole('button', {name: 'Delete import'})).toBeVisible();
+    await nextFrames(page);
+    expect(await stepMoves()).toEqual(['from the right']);
+    const steps = await page.evaluate(() => {
+      const {__TSR_index: index} = history.state as {__TSR_index: number};
+      history.go(-index);
+      return index;
+    });
+    await expect(page).toHaveURL(/\/accounts$/);
+
+    await mockFileImport(page, {imports: []});
+    const doubleMoves = await countDoubleMoves(page);
+    await page.reload();
+    await expect(sidebar(page).addData).toBeVisible();
+    await expectLoaded(page);
+    await page.evaluate((count) => history.go(count), steps);
+    await expect(heading('Add data')).toBeVisible();
+    await nextFrames(page);
+    expect(await doubleMoves()).toBe(0);
   });
 
   test('a file dropped on another page stays open when an import still being removed is gone', async ({

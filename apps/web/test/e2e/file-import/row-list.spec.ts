@@ -258,7 +258,7 @@ test.describe('a drop of 20,000 rows, against a mocked API', () => {
     });
 });
 
-test('the transactions of an import load as they are scrolled, after a refused page and a reload too, and say when they cannot be searched offline', async ({
+test('the transactions of an import load as they are scrolled, after a refused page and a reload too, scroll alone from 1000px, and say when they cannot be searched offline', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -305,6 +305,20 @@ test('the transactions of an import load as they are scrolled, after a refused p
   await page.reload();
   await expect(count).toHaveText('60 transactions');
   await expect(rows.first()).toContainText('Example Shop 1');
+
+  await page.setViewportSize({width: 1280, height: 640});
+  const list = files.sheet.getByRole('group', {name: 'Imported transactions'});
+  const hidden = (part: Locator) => part.evaluate((box) => box.scrollHeight - box.clientHeight);
+  await expect
+    .poll(() => hidden(files.sheet), 'the page is no taller than its window')
+    .toBeLessThanOrEqual(0);
+  expect(await hidden(list)).toBeGreaterThan(0);
+  await rows.first().hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => list.evaluate((box) => box.scrollTop)).toBe(300);
+  await expect(search).toBeInViewport({ratio: 1});
+  await page.setViewportSize({width: 390, height: 844});
+
   await search.fill('shop 60');
   await expect(rows).toContainText(['Example Shop 60']);
 

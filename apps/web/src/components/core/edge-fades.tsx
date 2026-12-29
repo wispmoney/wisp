@@ -8,6 +8,7 @@ type Edge = (typeof EDGES)[number];
 
 const ENDS_WITHIN = 1;
 const CLEAR_SHARE = 0.5;
+const FRAMES_TO_SCROLL = 3;
 
 const scrolls = (view: HTMLElement) => getComputedStyle(view).overflowY !== 'visible';
 
@@ -57,6 +58,17 @@ export function EdgeFades({scroller}: {scroller: RefObject<HTMLElement | null>})
       }
     };
     draw();
+    let frame = 0;
+    const drawNextFrames = () => {
+      cancelAnimationFrame(frame);
+      let left = FRAMES_TO_SCROLL;
+      const next = () => {
+        draw();
+        left -= 1;
+        if (left > 0) frame = requestAnimationFrame(next);
+      };
+      frame = requestAnimationFrame(next);
+    };
     const lookAgain = () => {
       isScroller = scrolls(view);
       draw();
@@ -70,11 +82,17 @@ export function EdgeFades({scroller}: {scroller: RefObject<HTMLElement | null>})
     const content = new MutationObserver(watchContent);
     content.observe(view, {childList: true});
     view.addEventListener('scroll', draw, {passive: true});
+    // WebKit: reports a scroll that moving the focus caused up to a quarter of a second late.
+    view.addEventListener('focusin', drawNextFrames);
+    view.addEventListener('keyup', drawNextFrames);
     window.addEventListener('resize', lookAgain);
     return () => {
       sizes.disconnect();
       content.disconnect();
+      cancelAnimationFrame(frame);
       view.removeEventListener('scroll', draw);
+      view.removeEventListener('focusin', drawNextFrames);
+      view.removeEventListener('keyup', drawNextFrames);
       window.removeEventListener('resize', lookAgain);
     };
   }, [scroller]);

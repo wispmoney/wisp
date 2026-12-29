@@ -9,7 +9,7 @@ export async function expectHomeOpensInPlace(page: Page) {
   const release = await holdRequests(page, '**/bank-transactions?**');
   try {
     await sidebar(page).link('Home').click();
-    const grey = page.locator('[data-bones="latest"] [data-bone-row] > div').first();
+    const grey = page.locator('[data-opener-part="latest"] [data-bone-row] > div').first();
     await expect(grey).toBeVisible();
     const waiting = await cellStarts(grey);
     release();

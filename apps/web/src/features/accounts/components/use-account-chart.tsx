@@ -6,7 +6,7 @@ import {accountBalance} from '@/features/banking/utils/account-groups';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
 import {longestOf} from '@/utils/figure-text';
-import {formatMoney} from '@/utils/money';
+import {formatMoney, toCents} from '@/utils/money';
 
 import type {BalanceRange} from '../utils/balance-range';
 import {useBalanceOverTime} from './use-balance-over-time';
@@ -35,9 +35,7 @@ export function useAccountChart(account: BankAccount) {
     range,
     onRange: (next) => void keep(keptWith(next)),
     pickedDay,
-    now: balance
-      ? {cents: Math.round(balance.amount * 100), currency: balance.currency}
-      : undefined,
+    now: balance ? {cents: toCents(balance.amount), currency: balance.currency} : undefined,
     counted: [{id: account.id, currency: account.currency, amountNow: balance?.amount ?? null}],
     onlyAccount: account.id,
   });

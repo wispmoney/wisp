@@ -52,7 +52,7 @@ function syncHarness() {
 }
 
 const cachedKeys = [
-  dashboardQueryKeys.breakdown('year', 'category', '2007-01-01', '2026-10-01', '2026-10-01'),
+  dashboardQueryKeys.scopedCategories('2026-10-01', {accounts: undefined, period: undefined}),
   dashboardQueryKeys.reviewCounts,
   bankQueryKeys.transactions({cashFlows: ['SPENDING']}, undefined),
   bankQueryKeys.transaction('example-transaction'),

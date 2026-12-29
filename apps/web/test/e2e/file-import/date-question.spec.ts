@@ -91,7 +91,7 @@ test.describe('a date of a file that reads two ways, against a mocked column map
     expect(layoutShifts(listAt, await boxOf(check.list))).toEqual([]);
 
     await march.click();
-    await expect(dialog.getByText('9 transactions · 4 Mar – 4 Dec 2026')).toBeVisible();
+    await expect(dialog.getByText('9 transactions · 4 Mar – 4 Dec', {exact: true})).toBeVisible();
     await expect(march).toBeFocused();
     await expect(march).toBeChecked();
     await expect(check.rows.first()).toContainText('4 Mar');

@@ -5,6 +5,7 @@ import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {cn} from '@/utils/cn';
 
 import {GroupTop} from './group-top';
+import {PHONE_ROW, TITLE_ROW} from './page-look';
 import {useWide} from './use-wide';
 
 type PageColumnsProps = {
@@ -40,11 +41,7 @@ export function PageFrame({phoneRow, className, children, ...props}: PageFramePr
 function PhoneRow({children}: {children: ReactNode}) {
   return (
     <PhoneFrameTop>
-      <div
-        data-testid='page-title-row'
-        data-frame-row=''
-        className='flex items-center gap-x-2 bg-paper px-edge *:has-[+h1,+*_h1]:mr-1 max-md:mx-auto max-md:max-w-page max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-sm:gap-x-1 max-sm:*:has-[+h1,+*_h1]:mr-2 wide:hidden md:-mx-edge'
-      >
+      <div data-testid='page-title-row' data-frame-row='' className={PHONE_ROW}>
         {children}
       </div>
     </PhoneFrameTop>
@@ -60,7 +57,7 @@ export function TitleRow({ref, children}: {ref?: Ref<HTMLElement>; children: Rea
         ref={ref}
         data-testid='page-title-row'
         data-stuck={stuck || undefined}
-        className='pinned-paper top-0 z-20 flex items-center gap-2 border-b border-transparent transition-colors duration-change *:has-[+h1,+*_h1]:mr-1 data-stuck:border-rule short:top-auto'
+        className={TITLE_ROW}
       >
         {children}
       </header>

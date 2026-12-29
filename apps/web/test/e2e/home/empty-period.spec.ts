@@ -363,7 +363,7 @@ test('a month one account has no data for shows what the others spent, on Home a
   await page.goto('/?period=2026-09-01');
   const {spending, figure, delta, section} = home(page);
   await expect(figure).toHaveText('€40.00');
-  await expect(delta).toContainText(/has no data for 1 – 30 Sep/);
+  await expect(delta).toContainText('has no data for 1 – 30 Sep');
   await expect(spending.getByText(/^No data for/)).toHaveCount(0);
   await expect(section('By category').getByRole('link', {name: /Groceries/})).toContainText(
     '€40.00',
@@ -371,7 +371,7 @@ test('a month one account has no data for shows what the others spent, on Home a
   await page.goto('/trends?period=2026-09-01');
   const report = main.getByRole('region', {name: 'Spent in September 2026'});
   await expect(report).toContainText('€40.00');
-  await expect(report).toContainText(/has no data for 1 – 30 Sep/);
+  await expect(report).toContainText('has no data for 1 – 30 Sep');
   await expectLoaded(main);
   const room = main.getByTestId('chart-room').first();
   const {y} = await boxOf(room);

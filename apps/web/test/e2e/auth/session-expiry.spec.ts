@@ -9,6 +9,7 @@ import type {
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
+  type TestAccount,
   accountDeletion,
   createUnverifiedAccount,
   createVerifiedAccount,
@@ -29,6 +30,7 @@ import {
   type SavedData,
   logOutOnServer,
   readSavedData,
+  refocus,
 } from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -192,22 +194,40 @@ test.describe('logging in again after the session expired', () => {
     await home(page).arrived();
   });
 
-  test('someone else who logs in there gets Home, and nothing stays of the page before', async ({
-    page,
-    request,
-    bankData,
-  }) => {
-    const other = await createVerifiedAccount(request);
-    const {bankAccounts} = await bankData(COFFEE);
-    await openTransaction(page, bankAccounts[0].transactionIds[0]);
-    await expire(page);
-    await loginForm(page).submitWith(other.email, other.password);
-    await home(page).arrived();
-    await expect(page).toHaveURL('/');
-    expect(
-      await page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}])),
-    ).not.toContain('coffee');
-  });
+  for (const {where, logIn} of [
+    {
+      where: 'there',
+      logIn: (page: Page, {email, password}: TestAccount) =>
+        loginForm(page).submitWith(email, password),
+    },
+    {
+      where: 'from another tab',
+      logIn: async (page: Page, {email, password}: TestAccount) => {
+        const tab = await page.context().newPage();
+        await loginForm(tab).logIn(email, password);
+        await home(tab).arrived();
+        await refocus(page);
+      },
+    },
+  ])
+    test(`someone else who logs in ${where} gets Home, and nothing stays of the page before`, async ({
+      page,
+      request,
+      bankData,
+    }) => {
+      const other = await createVerifiedAccount(request);
+      const {bankAccounts} = await bankData(COFFEE);
+      await page.goto('/transactions?search=coffee');
+      await settingsDialog(page).open();
+      await openTransaction(page, bankAccounts[0].transactionIds[0]);
+      await expire(page);
+      await logIn(page, other);
+      await home(page).arrived();
+      await expect(page).toHaveURL('/');
+      expect(
+        await page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}])),
+      ).not.toContain('coffee');
+    });
 
   test('someone else who logs in where a Settings form was open gets that Settings page, without the form', async ({
     page,

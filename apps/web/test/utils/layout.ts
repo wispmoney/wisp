@@ -2,7 +2,17 @@ import {Locator, Page, expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
+const pageStandsStill = (page: Page) =>
+  expect
+    .poll(() =>
+      page
+        .locator('[data-page-movement]')
+        .evaluateAll((pages) => pages.flatMap((shown) => shown.getAnimations()).length),
+    )
+    .toBe(0);
+
 export async function boxOf(locator: Locator) {
+  await pageStandsStill(locator.page());
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();
   return box!;
@@ -226,9 +236,11 @@ export async function scrolledToEnd(inside: Locator) {
   await expect
     .poll(() =>
       inside.evaluate((el) => {
+        const scrolls = (box: Element) =>
+          /auto|scroll/.test(getComputedStyle(box).overflowY) &&
+          box.scrollHeight > box.clientHeight + 1;
         let scroller = el.parentElement;
-        while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY))
-          scroller = scroller.parentElement;
+        while (scroller && !scrolls(scroller)) scroller = scroller.parentElement;
         return scroller
           ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop
           : Infinity;
@@ -350,6 +362,8 @@ export async function expectNoHorizontalOverflow(page: Page) {
 export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }
+
+export const UNDER_THE_LID = 1;
 
 export const contentBox = (page: Page) =>
   pageScroller(page).evaluate((card) => {
@@ -639,7 +653,7 @@ export async function recordAuthPageEntrances(page: Page) {
     new MutationObserver((mutations) => {
       for (const mutation of mutations)
         for (const node of mutation.addedNodes) {
-          if (!(node instanceof Element)) continue;
+          if (!(node instanceof Element) || node.closest('#opening')) continue;
           const heading = node.matches('h1') ? node : node.querySelector('h1');
           if (heading) record(heading.textContent ?? '', heading);
           const form = node.matches('.step-body') ? node : node.querySelector('.step-body');
@@ -886,12 +900,26 @@ export const firstWordTop = (part: Locator) =>
     return words.getBoundingClientRect().top;
   });
 
-export const setTextSize = (page: Page, text: string) =>
-  page.addInitScript((size) => {
-    document.addEventListener('DOMContentLoaded', () => {
-      document.documentElement.style.fontSize = size;
-    });
+export async function setTextSize(page: Page, text: string) {
+  await page.addInitScript((size) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`html { font-size: ${size}; }`);
+    document.adoptedStyleSheets.push(sheet);
   }, text);
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size;
+  }, text);
+}
+
+/** Android: has no Georgia and draws Noto Serif, which is this much wider than Liberation Serif. */
+export const useAndroidSerif = (page: Page) =>
+  page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "@font-face { font-family: Georgia; src: local('Liberation Serif'); size-adjust: 124%; }",
+    );
+    document.adoptedStyleSheets.push(sheet);
+  });
 
 export const HOME_INDICATOR = 34;
 

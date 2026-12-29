@@ -19,7 +19,9 @@ import {
   transactionList,
 } from '../../fixtures';
 import {slowReplies} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {allOf, boxOf, layoutShifts, pageScroller} from '../../utils/layout';
+import {browserMovesPages, recordPageMoves} from '../../utils/page-moves';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 import {LOGIN_PAGE} from '../../utils/url';
 
@@ -29,6 +31,9 @@ const NOW = new Date('2026-11-05T12:00:00.000Z');
 const PHONE = {width: 390, height: 844};
 const DESKTOP = {width: 1280, height: 800};
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
+
+const IN = 'from the right';
+const OUT = 'from the left';
 
 const SECTIONS = [
   {
@@ -142,6 +147,7 @@ test.describe('Settings over a page', () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
+    const moves = await recordPageMoves(page);
     await page.goto('/?period=2026-10-01&day=2026-10-12');
     const {latest} = home(page);
     await expect(latest.getByRole('link').first()).toBeVisible();
@@ -172,12 +178,14 @@ test.describe('Settings over a page', () => {
     await expect(latest).toHaveAccessibleName('Up to 12 Oct');
     await expect(sidebar(page).settings).toBeFocused();
     await expect.poll(() => scrollTop(page)).toBe(300);
+    expect(await moves()).toEqual([IN, IN, OUT, OUT]);
   });
 
   test('on desktop, one Back leaves Settings from any section, and Transactions is filtered, scrolled and open as before', async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
+    const moves = await recordPageMoves(page);
     await page.goto(`/transactions?categories=${encodeURIComponent('["GROCERIES","EATING_OUT"]')}`);
     const list = transactionList(page);
     await expect(list.rows.nth(20)).toBeVisible();
@@ -200,15 +208,56 @@ test.describe('Settings over a page', () => {
     await expect(settings.title('Preferences')).toBeVisible();
     await settings.list.getByRole('link', {name: 'Help'}).click();
     await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+    await nextFrames(page);
     await page.goBack();
-    await expect(settings.title('Preferences')).toBeVisible();
     await expect(settings.list.getByRole('link', {name: 'Help'})).toBeFocused();
+    await nextFrames(page);
 
     await page.goBack();
     await expect(page).toHaveURL(opened);
     await expect(details.root).toBeVisible();
     await expect(gear).toBeFocused();
     await expect.poll(() => scrollTop(page)).toBe(top);
+    expect(await moves()).toEqual([IN, IN, OUT, OUT]);
+  });
+
+  test('nothing moves with reduced motion, also when it is turned on during a movement, nor when the browser moved the page back itself', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    const moves = await recordPageMoves(page);
+    await page.goto('/');
+    const {settings: gear} = sidebar(page);
+    const settings = settingsDialog(page);
+    await gear.click();
+    await expect(settings.title('Settings')).toBeVisible();
+    await settings.close.click();
+    await expect(gear).toBeFocused();
+    expect(await moves()).toEqual([]);
+
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await gear.click();
+    await expect(settings.title('Settings')).toBeVisible();
+    expect(await moves()).toEqual([IN]);
+    await browserMovesPages(page, true);
+    await page.goBack();
+    await expect(gear).toBeFocused();
+    expect(await moves()).toEqual([]);
+    await page.addStyleTag({content: '[data-page-movement] {animation-duration: 20s !important}'});
+    await gear.click();
+    await expect(settings.title('Settings')).toBeVisible();
+    expect(await moves()).toEqual([IN]);
+    const moved = page.locator('[data-page-movement]');
+    // WebKit: also lists a transition of the animation's own variable, which moves nothing.
+    const isSliding = () =>
+      moved.evaluate((part) => part.getAnimations().some((one) => one instanceof CSSAnimation));
+    expect(await isSliding()).toBe(true);
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await expect(moved).not.toHaveClass(/slide-in/);
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await nextFrames(page);
+    expect(await isSliding()).toBe(false);
   });
 
   for (const {stays, isBusy} of [
@@ -292,21 +341,26 @@ test.describe('Settings screens', () => {
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
+    const moves = await recordPageMoves(page);
     await page.goto('/help');
     await page.getByRole('link', {name: 'Open Login and security'}).first().click();
     const settings = settingsDialog(page);
     await expect(settings.title('Login and security')).toBeVisible();
     await expect(settings.close).toHaveText('Help');
+    expect(await moves()).toEqual([IN]);
     await sidebar(page).link('Transactions').click();
     await expect(transactionList(page).title).toBeVisible();
+    expect(await moves()).toEqual([]);
     await page.reload();
     await expect(transactionList(page).title).toBeVisible();
 
     await page.goBack();
     await expect(settings.title('Login and security')).toBeVisible();
+    expect(await moves()).toEqual([]);
     await settings.close.click();
     await expect(page).toHaveURL(/\/help$/);
     await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+    expect(await moves()).toEqual([OUT]);
     await expect(settings.root).toHaveCount(0);
   });
 
@@ -336,6 +390,7 @@ test.describe('Settings screens', () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
+    const moves = await recordPageMoves(page);
     await page.goto('/settings/login');
     const settings = settingsDialog(page);
     await expect(settings.title('Login and security')).toBeVisible();
@@ -349,6 +404,25 @@ test.describe('Settings screens', () => {
     await expect(page).toHaveURL(HOME);
     await expect(settings.root).toHaveCount(0);
     expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await moves()).toEqual([OUT]);
+  });
+
+  test('on a phone, a section opened from Help leads back to the list and then to Help, each from the left', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    const moves = await recordPageMoves(page);
+    await page.goto('/help');
+    await page.getByRole('link', {name: 'Open Login and security'}).first().click();
+    const settings = settingsDialog(page);
+    await expect(settings.title('Login and security')).toBeVisible();
+    expect(await moves()).toEqual([IN]);
+    await settings.close.click();
+    await expect(settings.title('Settings')).toBeVisible();
+    expect(await moves()).toEqual([OUT]);
+    await settings.close.click();
+    await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+    expect(await moves()).toEqual([OUT]);
   });
 
   test('on a phone, logged out, a section asks for login and opens after it, also after a wrong password', async ({
