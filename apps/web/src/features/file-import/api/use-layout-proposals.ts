@@ -71,7 +71,7 @@ export function useConfirmLayout() {
   return {confirmLayout: mutateAsync};
 }
 
-export const bankImportLayoutsQueryOptions = queryOptions({
+const bankImportLayoutsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.layouts,
   queryFn: () => api.get<BankImportLayout[]>('/bank-imports/layouts'),
 });

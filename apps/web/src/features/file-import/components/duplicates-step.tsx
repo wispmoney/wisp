@@ -63,7 +63,7 @@ export function DuplicatesStep({
   if (!rows)
     return (
       <ImportFrame
-        title='Is this the same payment?'
+        title='Is this the same transaction?'
         body={
           failure ? (
             <FailedLoad title="Couldn't load the possible duplicates" failure={failure} />

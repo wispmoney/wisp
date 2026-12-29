@@ -7,7 +7,7 @@ export const WEB_VITAL_METRICS = ['LCP', 'INP', 'CLS', 'TTFB'] as const;
 export type WebVitalMetric = (typeof WEB_VITAL_METRICS)[number];
 
 /** Longest route template a speed report may name, in characters. */
-export const WEB_VITALS_ROUTE_MAX_LENGTH = 200;
+const WEB_VITALS_ROUTE_MAX_LENGTH = 200;
 
 const KEPT_ROUTE_SEGMENT = /^(\$[A-Za-z]+|[a-z]+(-[a-z]+)*)$/;
 
@@ -38,7 +38,7 @@ export function errorEventTitle(error: unknown, place?: string): string | undefi
 }
 
 /** Largest value a speed sample may carry. */
-export const WEB_VITAL_VALUE_MAX = 600_000;
+const WEB_VITAL_VALUE_MAX = 600_000;
 
 const webVitalSampleSchema = z.object({
 	metric: z.enum(WEB_VITAL_METRICS),

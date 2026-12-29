@@ -6,9 +6,8 @@ import {
   periodSearch,
   shownPeriod,
 } from '@/features/banking/utils/shown-period';
-import {datedRangeLabel, daysAfter} from '@/utils/day-labels';
+import {datedRangeLabel} from '@/utils/day-labels';
 import {HISTORY_YEARS} from '@/utils/history';
-import {formatMonth} from '@/utils/month';
 
 import type {CategorySearch} from '../types/trends-search';
 
@@ -102,16 +101,9 @@ export function periodChoices(
   ];
 }
 
-const startsMonth = (day: string) => day.endsWith('-01');
-
-export function datesShown(
+export const datesShown = (
   from: string,
   through: string,
-  {end, opened}: Pick<CategoryPeriod, 'end' | 'opened'>,
+  {opened}: Pick<CategoryPeriod, 'opened'>,
   today: string,
-) {
-  if (!startsMonth(from) || !startsMonth(daysAfter(end, 1)))
-    return opened?.name ?? datedRangeLabel(from, through, today);
-  const [first, last] = [formatMonth(from.slice(0, 7)), formatMonth(through.slice(0, 7))];
-  return first === last ? first : `${first} – ${last}`;
-}
+) => opened?.name ?? datedRangeLabel(from, through, today);

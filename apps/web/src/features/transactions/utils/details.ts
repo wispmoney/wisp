@@ -8,11 +8,14 @@ import type {
 import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
 import {
   formatBankTransactionCategorySource,
-  formatBankTransactionCompactDate,
   formatBankTransactionDate,
   formatOwnTransferEvidence,
+  formatWaitingNote,
   isUncategorized,
+  unbrokenDate,
 } from '@/features/banking/utils/formatters';
+import {categoryOf} from '@/features/banking/utils/transaction-lines';
+import {formatMoney} from '@/utils/money';
 
 import {transactionCount} from './lines';
 
@@ -22,15 +25,19 @@ export const isMovement = (transaction: BankTransaction) =>
 export const movementLabel = ({financialEventType}: BankTransaction) =>
   financialEventType === 'CURRENCY_EXCHANGE' ? 'Currency exchange' : 'Own transfer';
 
-export const USUAL_REASON = formatBankTransactionCategorySource('AI')!;
-
 export function categoryReason(transaction: BankTransaction) {
   const {categoryStatus, categorySource, categoryWaitingUntil} = transaction;
-  if (categoryWaitingUntil)
-    return `Waiting until ${formatBankTransactionCompactDate(categoryWaitingUntil)}`;
+  if (categoryWaitingUntil) return `${formatWaitingNote(1, categoryWaitingUntil)}.`;
   if (categoryStatus === 'FAILED') return 'Categorization failed. Choose a category.';
   if (isUncategorized(transaction)) return null;
   return categorySource === 'MANUAL' ? null : formatBankTransactionCategorySource(categorySource);
+}
+
+export function categoryValue(transaction: BankTransaction) {
+  if (transaction.categoryWaitingUntil)
+    return `Waiting until ${unbrokenDate(transaction.categoryWaitingUntil)}`;
+  const {label, kind} = categoryOf(transaction);
+  return kind === 'uncategorized' ? 'Choose a category' : label;
 }
 
 export const canSetCategory = (transaction: BankTransaction) =>
@@ -47,7 +54,8 @@ export function inTotalsLabel(transaction: BankTransaction) {
   return countedLabel(transaction);
 }
 
-function countedLabel({amount, category}: BankTransaction): 'Spending' | 'Refund' | 'Income' {
+function countedLabel({amount, category}: BankTransaction) {
+  if (Number(amount) === 0) return 'No effect';
   if (Number(amount) < 0) return 'Spending';
   return category === 'REFUND' ? 'Refund' : 'Income';
 }
@@ -64,23 +72,24 @@ const COUNTED_DETAIL = {
   Spending: 'Added to your spending',
   Refund: 'Taken off your spending',
 } as const;
-const NOT_CONVERTED_YET_DETAIL = 'Not counted yet';
+
+function countedDetail(transaction: BankTransaction) {
+  const label = countedLabel(transaction);
+  if (label === 'No effect')
+    return `An amount of ${formatMoney(0, transaction.currency)} doesn't change your totals.`;
+  return transaction.amountInBaseCurrency === null ? 'Not counted yet' : COUNTED_DETAIL[label];
+}
 
 export function totalsChoices(
   transaction: BankTransaction,
 ): {choice: TotalsChoice; label: string; detail: [string, ...string[]]}[] {
   const evidence = transaction.ownTransfer?.evidence;
   const reason = evidence && evidence !== 'MANUAL' && formatOwnTransferEvidence(evidence);
-  const counted = countedLabel(transaction);
   return [
     {
       choice: 'counted',
-      label: counted,
-      detail: [
-        transaction.amountInBaseCurrency === null
-          ? NOT_CONVERTED_YET_DETAIL
-          : COUNTED_DETAIL[counted],
-      ],
+      label: countedLabel(transaction),
+      detail: [countedDetail(transaction)],
     },
     {
       choice: 'own-transfer',

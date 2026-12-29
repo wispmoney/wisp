@@ -40,7 +40,7 @@ export type KindSchedule = {
 
 export type Schedule = Record<RecurringSeriesDirection, KindSchedule>;
 
-export const KINDS = ['EXPENSE', 'INCOME'] as const satisfies readonly RecurringSeriesDirection[];
+const KINDS = ['EXPENSE', 'INCOME'] as const satisfies readonly RecurringSeriesDirection[];
 
 export const sumCents = (items: readonly MonthItem[]) =>
   items.reduce((total, {cents}) => total + (cents ?? 0), 0);

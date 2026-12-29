@@ -10,7 +10,7 @@ import {calendarDate, yearMonth} from './request-fields.js';
 export const CASH_FLOW_INTERVALS = ['week', 'month', 'quarter', 'year'] as const;
 export type CashFlowInterval = (typeof CASH_FLOW_INTERVALS)[number];
 /** The balance trend also reads day ends, over a short range. */
-export const BALANCE_TREND_INTERVALS = ['day', ...CASH_FLOW_INTERVALS] as const;
+const BALANCE_TREND_INTERVALS = ['day', ...CASH_FLOW_INTERVALS] as const;
 export type BalanceTrendInterval = (typeof BALANCE_TREND_INTERVALS)[number];
 /** The most periods one cash-flow, balance-trend, breakdown or merchant-periods request may cover. */
 export const MAX_RANGE_PERIODS = {day: 92, week: 104, month: 240, quarter: 80, year: 20} as const satisfies Record<
@@ -90,10 +90,9 @@ export type BankTransactionSummary = {
 };
 
 /** How much of a calendar period the owner's data covers: every day of it, some, or none, whose zeros are unknown. */
-export const PERIOD_COVERAGES = ['whole', 'part', 'none'] as const;
-export type PeriodCoverage = (typeof PERIOD_COVERAGES)[number];
+export type PeriodCoverage = 'whole' | 'part' | 'none';
 
-export type BankTransactionCashFlowPeriod = {
+type BankTransactionCashFlowPeriod = {
 	/** First day of the period: the first day of its week, month, quarter or year. */
 	start: string;
 	/** Last day counted (`ReportScope.through`): the period's last day, or an earlier one. */
@@ -149,7 +148,6 @@ export type BankBalanceTrend = {
 	periods: BankBalanceTrendPeriod[];
 };
 
-export const BREAKDOWN_INTERVALS = CASH_FLOW_INTERVALS;
 export type BreakdownInterval = CashFlowInterval;
 /** The periods a compared report reads: a week, month, quarter or year, or a custom range of days. */
 export const PERIOD_INTERVALS = [...CASH_FLOW_INTERVALS, 'custom'] as const;
@@ -279,6 +277,8 @@ export type BankTransactionReviewCounts = {
 	 * skipped with AI categorization off. Waiting and categorizing rows are not among them.
 	 */
 	uncategorized: number;
+	/** When the newest of the `uncategorized` rows came into Wisp, whatever its booking date; null when there are none. */
+	uncategorizedNewestAt: string | null;
 	/** Rows with no category yet that are past the AI allowance and wait to be categorized. */
 	waiting: number;
 	/** `YYYY-MM-DD`: the day the first waiting rows are categorized; null when none wait. */
@@ -333,15 +333,13 @@ export type HomeReadQuery = {
 
 /** How many complete months before this one the usual pace averages, at most. */
 export const USUAL_PACE_MONTHS = 6;
-/** The usual pace is left out while fewer complete months than this exist. */
-export const MIN_USUAL_PACE_MONTHS = 2;
 /** How many complete periods before it a period's usual spending averages, at most. */
 export const USUAL_PERIODS = {week: 6, month: USUAL_PACE_MONTHS, quarter: 4, year: 3} as const satisfies Record<
 	CashFlowInterval,
 	number
 >;
 /** A period's usual spending is left out while fewer complete periods than this exist. */
-export const MIN_USUAL_PERIODS = MIN_USUAL_PACE_MONTHS;
+export const MIN_USUAL_PERIODS = 2;
 
 /**
  * The usual pace: the average of the complete months before this one (the newest `USUAL_PACE_MONTHS` at most), each
@@ -383,7 +381,7 @@ export type SpendingPace = {
 	/** Spending and income this month through the last covered day. */
 	spending: string;
 	income: string;
-	/** Null while fewer than `MIN_USUAL_PACE_MONTHS` complete months exist. */
+	/** Null while fewer than `MIN_USUAL_PERIODS` complete months exist. */
 	usual: UsualPace | null;
 };
 
@@ -423,8 +421,8 @@ export type DataCoverage = {
  * How far a report counts. `commonCoveredDay`: through the earliest of its accounts' last covered days, leaving aside
  * an account more than `MAX_DAYS_BEHIND` days behind `asOf` or without data.
  */
-export const REPORT_COUNT_THROUGH = ['commonCoveredDay'] as const;
-export type ReportCountThrough = (typeof REPORT_COUNT_THROUGH)[number];
+const REPORT_COUNT_THROUGH = ['commonCoveredDay'] as const;
+type ReportCountThrough = (typeof REPORT_COUNT_THROUGH)[number];
 /** An account whose last covered day is further than this behind the request's date is out of date. */
 export const MAX_DAYS_BEHIND = 35;
 
@@ -628,7 +626,7 @@ export type ScopedBankBalanceTrend = BankBalanceTrend & {scope: ReportScope};
 export const CUSTOM_PERIOD_RANGE =
 	'A custom range needs a last day on or after its first. Other periods take no last day.';
 export const REPORT_CUSTOM_PERIOD_LENGTH = `A custom range in a report scope can cover at most ${REPORT_CUSTOM_PERIOD_MAX_DAYS} days.`;
-export const periodInScope = (field: string) => `The report scope already names the period, so leave out ${field}.`;
+const periodInScope = (field: string) => `The report scope already names the period, so leave out ${field}.`;
 
 const DAY_MS = 86_400_000;
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
@@ -647,7 +645,7 @@ function addMissingIssues(context: z.RefinementCtx, key: string, field: z.ZodTyp
 const periodInterval = z.enum(PERIOD_INTERVALS);
 
 /** Reads {@link ReportScopeQuery}: a period field asks for the interval and the period, and a custom range for its end. */
-export const reportScopeQuerySchema = z
+const reportScopeQuerySchema = z
 	.object({
 		countThrough: z.enum(REPORT_COUNT_THROUGH),
 		bankAccountIds: z.array(z.uuidv4()).optional(),
@@ -753,7 +751,7 @@ export const scopableCashFlowQuerySchema = periodScopable<BankTransactionCashFlo
 
 const CARRY_ON_ONE_ACCOUNT = 'Only one account can be carried on. Name exactly one.';
 
-export const bankBalanceTrendQuerySchema = z.object({
+const bankBalanceTrendQuerySchema = z.object({
 	interval: z.enum(BALANCE_TREND_INTERVALS),
 	...periodRangeFields,
 	outOfDate: z.literal('carryOn').optional(),
@@ -768,7 +766,7 @@ export const scopableBalanceTrendQuerySchema = periodScopable<BankBalanceTrendQu
 }) satisfies z.ZodType<PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>>;
 
 export const bankTransactionBreakdownQuerySchema = z.object({
-	interval: z.enum(BREAKDOWN_INTERVALS),
+	interval: z.enum(CASH_FLOW_INTERVALS),
 	by: z.enum(BREAKDOWN_DIMENSIONS),
 	...periodRangeFields,
 }) satisfies z.ZodType<BankTransactionBreakdownQuery>;
