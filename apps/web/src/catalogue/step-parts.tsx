@@ -357,7 +357,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
           <Button variant='soft' onClick={close}>
             Close
           </Button>
-          <p className='py-3'>{LONG_NAME.repeat(80)}</p>
+          <p className='py-3'>{LONG_NAME.repeat(240)}</p>
         </div>
       </AppScroller>
     </div>
