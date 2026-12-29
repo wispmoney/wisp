@@ -157,7 +157,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Logo and icons
 
 - Never redraw, recolour or decorate the logo files; keep a quarter of the mark's height clear around it. The full name and symbol never stand together.
-- Icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have text. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
+- Icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have text. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside words they stand level with capitals.
 
 ## Enforcement
 
