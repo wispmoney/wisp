@@ -6,7 +6,7 @@ import type {
   TestBankDataResponse,
 } from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
+import {HOME_NOW, homeBankData, paid, withIbans} from '../../data/home-bank-data.data';
 import {createOperatorStats} from '../../data/operator.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {
@@ -21,6 +21,7 @@ import {
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {mockApi} from '../../utils/api-mocks';
+import {expectNoAmounts, hideAmountsElsewhere} from '../../utils/hidden-amounts';
 import {expectLoaded} from '../../utils/layout';
 import {expectPointers} from '../../utils/mouse-pointer';
 import {signInAsOperator} from '../../utils/operator';
@@ -45,10 +46,12 @@ async function signUpWithHistory(page: Page) {
   const account = await signUp(page);
   await page.clock.setFixedTime(HOME_NOW);
   const response = await page.request.post(`${API_URL}/test-data/bank-connections`, {
-    data: withRows(homeBankData(), {
-      ...paid('2026-10-30', '-35.00', 'Example Bookshop', 'SHOPPING'),
-      tags: [{name: 'Example trip', color: 'blue'}],
-    }) satisfies TestBankDataRequest,
+    data: withIbans(
+      withRows(homeBankData(), {
+        ...paid('2026-10-30', '-35.00', 'Example Bookshop', 'SHOPPING'),
+        tags: [{name: 'Example trip', color: 'blue'}],
+      }),
+    ) satisfies TestBankDataRequest,
     headers: APP_ORIGIN_HEADERS,
   });
   expect(response.status()).toBe(201);
@@ -240,7 +243,7 @@ for (const {route, showing = '', width = 1280, visit} of PAGES) {
   test.describe(`${route}${showing}`, () => {
     test.use({timezoneId: 'Europe/Amsterdam', viewport: {width, height: 900}});
 
-    test('has no serious or critical accessibility findings, and a hand on every working control', async ({
+    test('has no serious or critical accessibility findings, a hand on every working control, and no amount once another tab hides amounts', async ({
       page,
     }) => {
       const {url, ready} = await visit(page);
@@ -256,6 +259,8 @@ for (const {route, showing = '', width = 1280, visit} of PAGES) {
       await expectLoaded(page);
       await expectAccessible(page);
       await expectPointers(page);
+      await hideAmountsElsewhere(page);
+      await expectNoAmounts(page);
     });
   });
 }
