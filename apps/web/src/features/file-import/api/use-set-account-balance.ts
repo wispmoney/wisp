@@ -1,5 +1,10 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {BankAccount, BankConnection, SetBankAccountBalanceRequest} from '@wisp/contracts';
+import {
+  BANK_CONNECTION_ERROR_COPY,
+  type BankAccount,
+  type BankConnection,
+  type SetBankAccountBalanceRequest,
+} from '@wisp/contracts';
 
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {
@@ -37,7 +42,7 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
 
 export class AccountGoneError extends Error {
   constructor() {
-    super('Bank account not found.');
+    super(BANK_CONNECTION_ERROR_COPY.bank_account_not_found.title);
     this.name = 'AccountGoneError';
   }
 }

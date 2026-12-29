@@ -41,9 +41,10 @@ export function dayAmount(
   baseCurrency: string | null,
 ): DayAmount | undefined {
   const exact = exactAmount(items, direction, baseCurrency);
-  if (exact === undefined) return undefined;
+  const [first] = items;
+  if (!first || exact === undefined) return undefined;
+  const {series} = first;
   const counted = items.filter(({cents}) => cents !== null);
-  const {series} = items[0];
   const isCounted = counted.length > 0;
   const value = isCounted ? sumCents(counted) / 100 : Number(series.typicalAmount);
   const currency = isCounted ? baseCurrency : series.currency;

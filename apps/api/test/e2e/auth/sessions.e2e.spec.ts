@@ -8,7 +8,7 @@ import {DataSource} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionResponseDto} from '@core/session/session-response.dto';
-import {LAST_SEEN_UPDATE_INTERVAL_MS} from '@core/session/session.service';
+import {LAST_SEEN_UPDATE_INTERVAL_MS, sessionGenerationKey} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 
 import {
@@ -111,10 +111,11 @@ describe('AuthController - Sessions', () => {
 
 	describe('authenticated requests', () => {
 		it('keeps a session saved without a generation signed in until its account ends its sessions', async () => {
-			const {credentials, agent: caller} = await createOwner();
+			const {id, credentials, agent: caller} = await createOwner();
 			const agent = await loginAgent(httpServer, credentials.email, credentials.password);
 			const sessionId = await readCurrentSessionId(agent);
 			const key = sessionPrefix + sessionId;
+			await redis.del(sessionGenerationKey(getApp().get(ConfigurationService).get('SESSION_REDIS_KEY'), id));
 			const {generation: _generation, ...savedBeforeGenerations} = JSON.parse((await redis.get(key))!);
 			await redis.set(key, JSON.stringify(savedBeforeGenerations), 'KEEPTTL');
 

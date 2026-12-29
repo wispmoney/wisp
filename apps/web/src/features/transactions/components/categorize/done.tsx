@@ -66,7 +66,7 @@ export function Done({
           <li key={step.id}>
             <Row
               look='wrapped'
-              leading={<CategoryChoiceMark category={markOf(places[0][0])} />}
+              leading={<CategoryChoiceMark category={markOf(places[0]?.[0] ?? 'left')} />}
               title={resolveBankTransactionDisplayTitle(step.payments[0])}
               detail={places
                 .map(([place, count]) =>

@@ -1,82 +1,7 @@
 {
-  "src/components/charts/use-label-width.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/components/shared/details-rail.tsx": {
     "design/values": {
       "count": 2
-    }
-  },
-  "src/components/shared/layout/page-header.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
-  "src/components/shared/load-more.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/components/shared/loading.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
-  "src/components/shared/note-line.tsx": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/components/shared/section-heading.ts": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/components/shared/text-link.ts": {
-    "design/values": {
-      "count": 3
-    }
-  },
-  "src/features/banking/api/use-bank-logos.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/banking/api/use-bank-transaction-ledger.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/banking/api/use-get-bank-balance-trend.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/banking/api/use-get-bank-transaction-cash-flow.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/banking/api/use-get-bank-transaction-recurring.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/banking/api/use-get-bank-transaction-review-counts.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/banking/api/use-get-recurring-series.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
-  "src/features/banking/api/use-transaction-pages.ts": {
-    "queries/shared-options": {
-      "count": 1
     }
   },
   "src/features/banking/components/account-tiles.tsx": {
@@ -92,32 +17,12 @@
       "count": 1
     }
   },
-  "src/features/banking/components/bank-wordmark.tsx": {
-    "design/values": {
-      "count": 1
-    }
-  },
   "src/features/banking/utils/bank-transaction-category-meta.ts": {
     "design/values": {
       "count": 69
     }
   },
-  "src/features/transactions/api/use-bulk-category-preview.ts": {
-    "queries/shared-options": {
-      "count": 1
-    }
-  },
   "src/query-client.ts": {
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/utils/error-tracking.ts": {
-    "layers/imports": {
-      "count": 1
-    }
-  },
-  "src/utils/monitoring.ts": {
     "layers/imports": {
       "count": 1
     }

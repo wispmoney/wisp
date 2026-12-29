@@ -518,7 +518,7 @@ test.describe('choosing the main currency', () => {
 
     const setup = page.getByRole('region', {name: QUESTION});
     await expect(setup).toContainText(
-      "Can't convert amounts into BGN, because there are no current exchange rates for it.",
+      "Can't convert amounts into BGN, because it has no current exchange rates.",
     );
     await expect(currencyPicker(setup)).toHaveText('EUR · Euro');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();

@@ -2,6 +2,7 @@ import type {AnyRouter, ParsedLocation, RouterHistory} from '@tanstack/react-rou
 
 import {heightOf} from '@/components/core/use-measured';
 
+import {isShown} from './is-shown';
 import {onReaderInput} from './on-reader-input';
 
 export const PAGE_SCROLLER = '[data-page-scroller]';
@@ -18,10 +19,24 @@ export function roomToStay(area: HTMLElement | null) {
   return Math.max(0, scrollTop + clientHeight - around);
 }
 
+const roomAbove = (part: HTMLElement) => parseFloat(getComputedStyle(part).scrollMarginTop) || 0;
+
+export function isScrolledPast(part: HTMLElement) {
+  const pageTop = pageScroller()?.getBoundingClientRect().top ?? 0;
+  return part.getBoundingClientRect().top < Math.floor(pageTop + roomAbove(part));
+}
+
+export function goToPart(part: HTMLElement | null) {
+  if (part) part.scrollIntoView({block: 'start', behavior: 'instant'});
+  else scrollTo(pageScroller(), 0);
+}
+
 const sideScroller = () =>
-  document.querySelector<HTMLElement>(
-    '[data-side-scroller]:is([role=group], [data-radix-scroll-area-viewport]), [data-side-scroller] > [role=group]',
-  );
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-side-scroller]:is([role=group], [data-radix-scroll-area-viewport]), [data-side-scroller] > [role=group]',
+    ),
+  ].find(isShown) ?? null;
 
 let stopKeeping: (() => void) | null = null;
 
@@ -50,10 +65,7 @@ export function isPartlyInView(part: HTMLElement) {
 }
 
 export function keepRowInView(rows: string, opened?: HTMLElement | null) {
-  if (opened?.isConnected && isPartlyInView(opened)) {
-    if (opened.closest(rows)) opened.scrollIntoView({block: 'nearest'});
-    return keepInPlace(opened);
-  }
+  if (opened?.isConnected && isPartlyInView(opened)) return keepInPlace(opened);
   const row = [...document.querySelectorAll<HTMLElement>(rows)].find(isPartlyInView);
   if (row) keepInPlace(row);
 }

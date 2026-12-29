@@ -1,6 +1,8 @@
 import type {BankConnection, DataCoverage} from '@wisp/contracts';
 import {differenceInCalendarDays, format, isSameYear, parseISO} from 'date-fns';
 
+import {countLabel} from '@/utils/count-label';
+
 import {
   getAutomaticSyncProblem,
   isConnectedBank,
@@ -13,7 +15,7 @@ import {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-export const STALE_FILE_DAYS = 35;
+const STALE_FILE_DAYS = 35;
 
 export type AccountFreshness = {
   tone: 'ok' | 'warning' | 'quiet';
@@ -121,7 +123,7 @@ function importedFreshness(
   const label = `Imported · up to ${shortDate(coveredThrough, now)}`;
   const age = differenceInCalendarDays(now, parseISO(coveredThrough));
   if (age > STALE_FILE_DAYS)
-    return {tone: 'warning', label, detail: `${age} days ago`, action: 'import'};
+    return {tone: 'warning', label, detail: `${countLabel(age, 'day')} ago`, action: 'import'};
   return {tone: 'ok', label, action: null};
 }
 
@@ -132,14 +134,14 @@ function timeAgo(ms: number) {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+  return `${countLabel(days, 'day')} ago`;
 }
 
 export function daysUntil(value: string, now: number) {
   const days = differenceInCalendarDays(new Date(value), now);
   if (days <= 0) return 'today';
   if (days === 1) return 'tomorrow';
-  return `in ${days} days`;
+  return `in ${countLabel(days, 'day')}`;
 }
 
 export function shortDate(value: string, now: number | Date = Date.now()) {

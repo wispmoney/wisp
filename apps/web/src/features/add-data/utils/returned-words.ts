@@ -12,7 +12,7 @@ export function returnedWords(result: ConnectResult, bank: ConnectingBank | null
     case 'cancelled':
       return {
         title: `You didn't finish at ${bank?.name ?? 'your bank'}`,
-        text: `You left ${bank ? `${bank.name}'s` : "your bank's"} website before approving access. Nothing was connected.`,
+        text: 'You left before approving access. Nothing was connected.',
       };
     case 'no_accounts':
       return {

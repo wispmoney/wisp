@@ -11,7 +11,7 @@ The operator stats page and the counts behind it. The terms (operator, not count
 
 ## What is stored
 
-- A signed-in session's first request of the day (Amsterdam time) stores `lastVisitOn` (`AccountVisitInterceptor`). Personal access tokens are not visits. No visit history is kept.
+- A signed-in session's first request of the day (Amsterdam time), the login itself included, stores `lastVisitOn` (`AccountVisitInterceptor`). Personal access tokens are not visits. No visit history is kept.
 - The first completed import stores `firstImportOn` in its own transaction, and nothing clears it. Import records go when their connection is removed, so the counts never read activation from them; the migration that added the column backfilled it from them once.
 - Speed samples hold the route template, the measure, its value and the day, with no account. A daily job deletes those older than the 28 days the stats page reads.
 - Account deletion writes the anonymous tally in its delete transaction, from the same rules as the live counts. It holds the source, the sign-up and activation weeks and whether the account was returning, nothing that leads back to it. Unconfirmed and not-counted accounts leave none.

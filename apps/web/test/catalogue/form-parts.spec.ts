@@ -423,15 +423,15 @@ for (const [name, viewport, standsAt] of [
     }) => {
       await openCatalogue(page);
       await sample(page, 'revoke-open').click();
-      const revoke = page.getByRole('alertdialog', {name: 'Revoke Example token?'});
+      const revoke = page.getByRole('alertdialog', {name: 'Delete Example token?'});
       await animationsSettled(revoke);
       const sizeOf = async (name: string) => {
         const {y, width, height} = await boxOf(revoke.getByRole('button', {name}));
         return {y, width, height};
       };
-      expect(await sizeOf('Cancel')).toEqual(await sizeOf('Revoke token'));
+      expect(await sizeOf('Cancel')).toEqual(await sizeOf('Delete token'));
       const before = await places(revoke);
-      await revoke.getByRole('button', {name: 'Revoke token'}).click();
+      await revoke.getByRole('button', {name: 'Delete token'}).click();
       await expect(revoke.getByRole('button', {name: 'Close'})).toBeVisible();
       expect(layoutShifts(before, await places(revoke))).toEqual([]);
       await expect(revoke.getByRole('button', {name: 'Cancel'})).toBeVisible();
@@ -480,7 +480,7 @@ for (const [name, viewport, standsAt] of [
       await page.keyboard.press('End');
       await page.keyboard.press('Enter');
       await expect(layer(page)).toHaveCount(0);
-      await expect(field).toHaveAccessibleName('Works for Until you revoke it');
+      await expect(field).toHaveAccessibleName('Works for Until you delete it');
       await expect(field).toBeFocused();
     });
 
