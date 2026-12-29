@@ -1,5 +1,5 @@
 import type {TagWithCount} from '@wisp/contracts';
-import {Plus} from 'lucide-react';
+import {ChevronRight, Plus} from 'lucide-react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Row} from '@/components/core/row';
@@ -30,7 +30,7 @@ export function TagList() {
           <span role='status' className='sr-only'>
             Loading tags
           </span>
-          <RowBones look='wrapped' marked={false} count={Math.max(size, 1)} rows={BONES} />
+          <RowBones look='wrapped' leadsOn marked={false} count={Math.max(size, 1)} rows={BONES} />
         </>
       );
     return (
@@ -91,6 +91,7 @@ function TagRow({tag}: {tag: TagWithCount}) {
             <span className='sr-only'> {count === 1 ? 'transaction' : 'transactions'}</span>
           </span>
         }
+        icon={<ChevronRight />}
         onClick={() => goTo({step: 'edit-tag', tag: tag.id})}
       />
     </li>

@@ -1,6 +1,7 @@
 import {
   Bell,
   Check,
+  ChevronRight,
   CloudOff,
   FileQuestion,
   Inbox,
@@ -453,12 +454,14 @@ function LinkRows() {
         />
         <Row
           look='wrapped'
+          icon={<ChevronRight />}
           data-sample='row-tag'
           title={<TagLabel size='choice' tag={{name: 'Example trip', color: 'teal'}} />}
           value='12'
         />
         <Row
           look='wrapped'
+          icon={<ChevronRight />}
           title={<TagLabel size='choice' tag={{name: LONG_NAME, color: 'teal'}} />}
           value='12'
         />

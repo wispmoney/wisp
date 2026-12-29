@@ -64,15 +64,46 @@ const firstLine = (part: Locator) =>
     return (top + bottom) / 2;
   });
 
-async function expectWholeNamesBesideCounts(sheet: Locator) {
+const brokenWords = (part: Locator) =>
+  part.evaluate((element) => {
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
+    const words = [...text.textContent!.matchAll(/\S+/g)];
+    const linesOf = ({0: word, index}: RegExpExecArray) => {
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + word.length);
+      return range.getClientRects().length;
+    };
+    return words.filter((word) => linesOf(word) > 1).map(([word]) => word);
+  });
+
+const lineSpacing = (part: Locator) =>
+  part.evaluate((element) => {
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const tops = [...range.getClientRects()].map(({top}) => top);
+    const size = parseFloat(getComputedStyle(text.parentElement!).fontSize);
+    return Math.max(0, ...tops.slice(1).map((top, index) => (top - tops[index]) / size));
+  });
+
+async function expectWholeNames(sheet: Locator, counts: 'beside' | 'under') {
   await expect(sheet.getByRole('term')).toHaveCount(3);
   const names = await sheet.getByRole('term').all();
-  const counts = await sheet.getByRole('definition').all();
+  const values = await sheet.getByRole('definition').all();
   for (const [index, name] of names.entries()) {
     await expectTextInside(name);
-    const [label, count] = [await boxOf(name), await boxOf(counts[index])];
-    expect(label.x + label.width).toBeLessThanOrEqual(count.x);
-    expect(Math.abs((await firstLine(name)) - (await firstLine(counts[index])))).toBeLessThan(3);
+    expect(await brokenWords(name)).toEqual([]);
+    expect(await lineSpacing(name)).toBeLessThan(1.5);
+    const [label, value] = [await boxOf(name), await boxOf(values[index])];
+    const isFirstLine =
+      Math.abs((await firstLine(name)) - (await firstLine(values[index]))) < 3 &&
+      label.x + label.width <= value.x;
+    const isUnder = label.y + label.height <= value.y;
+    expect({beside: isFirstLine, under: isUnder}).toEqual({
+      beside: counts === 'beside',
+      under: counts === 'under',
+    });
   }
 }
 
@@ -90,12 +121,12 @@ async function expectCirclesFromEdgeToEdge(sheet: ReturnType<typeof organizeShee
     expect(x).toBeCloseTo(edge.x + (index % line) * gap, 0);
 }
 
-for (const {width, theme, text, line} of [
-  {width: 1280, theme: 'light', text: '100%', line: 8},
-  {width: 1000, theme: 'dark', text: '150%', line: 8},
-  {width: 390, theme: 'light', text: '100%', line: 8},
-  {width: 320, theme: 'light', text: '100%', line: 4},
-  {width: 320, theme: 'dark', text: '150%', line: 4},
+for (const {width, theme, text, line, counts} of [
+  {width: 1280, theme: 'light', text: '100%', line: 8, counts: 'beside'},
+  {width: 1000, theme: 'dark', text: '150%', line: 8, counts: 'beside'},
+  {width: 390, theme: 'light', text: '100%', line: 8, counts: 'beside'},
+  {width: 320, theme: 'light', text: '100%', line: 4, counts: 'beside'},
+  {width: 320, theme: 'dark', text: '150%', line: 4, counts: 'under'},
 ] as const)
   test.describe(`at ${width}px`, () => {
     test.use({hasTouch: width < 1000});
@@ -141,7 +172,7 @@ for (const {width, theme, text, line} of [
       await expect(sheet.merged).toContainText('149,997 transactions');
       await expect(sheet.commit).toBeInViewport({ratio: 1});
       await expectFits(page, sheet.root);
-      await expectWholeNamesBesideCounts(sheet.root);
+      await expectWholeNames(sheet.root, counts);
     });
   });
 

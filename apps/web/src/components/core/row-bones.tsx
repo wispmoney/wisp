@@ -56,12 +56,14 @@ export function RowBones({
   look = 'list',
   cells = false,
   marked = true,
+  leadsOn = false,
   ...grid
 }: Omit<BoneGridProps, 'children'> & {
   rows?: RowWords[];
   look?: 'list' | 'wrapped';
   cells?: boolean;
   marked?: boolean;
+  leadsOn?: boolean;
   largeMark?: boolean;
 }) {
   return (
@@ -105,7 +107,7 @@ export function RowBones({
                 inCells[1] && <span key='second'>{wordsOf(inCells[1])}</span>,
               ]
             }
-            icon={value === undefined && <LineBone className='size-4.25' />}
+            icon={(leadsOn || value === undefined) && <LineBone className='size-4.25' />}
           />
         );
       }}

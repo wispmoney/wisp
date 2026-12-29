@@ -94,6 +94,38 @@ for (const [screen, viewport] of Object.entries({
     expect(await heights.evaluate((seen) => [...seen])).toHaveLength(1);
   });
 
+for (const [screen, viewport] of Object.entries({
+  phone: {width: 390, height: 844},
+  desktop: {width: 1440, height: 900},
+}))
+  test(`on a ${screen}, Tags with two tags is as tall as Category, also while a name is typed`, async ({
+    page,
+    bankData,
+  }) => {
+    const tags = [
+      {name: 'Example trip', color: 'blue' as const},
+      {name: 'Example town', color: 'teal' as const},
+    ];
+    await bankData({
+      accounts: [{transactions: [{...paying('Example Bakery', '-5.00'), tags}]}],
+    });
+    await openHistory(page, viewport);
+    const layer = await openLayer(page);
+    await layer.open('Category');
+    await animationsSettled(layer.root);
+    const {height} = await boxOf(layer.root);
+    await layer.open('Tags');
+    await expect(layer.root.getByRole('option')).toHaveCount(2);
+    await animationsSettled(layer.root);
+    const heights = await watchHeights(layer.root);
+    const search = layer.root.getByRole('combobox', {name: 'Find tag'});
+    await search.fill('trip');
+    await expect(layer.root.getByRole('option')).toHaveCount(1);
+    await search.fill('nothing');
+    await expect(layer.root.getByText('No matching tag')).toBeVisible();
+    expect(await heights.evaluate((seen) => [...seen])).toEqual([Math.round(height)]);
+  });
+
 for (const more of [0, 8])
   test(`with ${2 + more} accounts, each has its bank’s logo, or its initials without one, and a logo that arrives or fails moves nothing`, async ({
     page,

@@ -2280,6 +2280,17 @@ export function Catalogue() {
             />
           </div>
         </Specimen>
+        <Specimen state='Of rows that lead on'>
+          <div data-sample='bones-leads-on'>
+            <RowBones
+              count={2}
+              look='wrapped'
+              leadsOn
+              marked={false}
+              rows={[{title: 'Groceries', value: '10 transactions'}]}
+            />
+          </div>
+        </Specimen>
         <Specimen state='Over words that are not known to come'>
           <p data-sample='bones-over' className='font-text text-row'>
             <BoneOver>Example words</BoneOver>

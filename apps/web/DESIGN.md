@@ -69,15 +69,15 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Every short text (introductions, hints, messages, empty states) is balanced; a link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier one from the left. A new step opens at its top, a seen one where it was left. A double press's second press does nothing in what the first opened. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
-- **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
+- **A menu item or tag that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, waiting ones until over; a button that waits needs none. Failures, warnings and waiting messages have an icon.
-- A layer is as tall as its content, or a least height (`roomy`); one you search in keeps full height.
+- A layer is as tall as its content, or a least height (`roomy`).
 - A dialog is for a decision that must come first, such as deleting.
 - A popover keeps its side of the button; a second press closes it. Without room a searchable list slides over the button and stays put while typing.
-- A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
+- A searchable list takes its layer's full height at once, with grey rows while it loads, and keeps it.
 - A layer's form with an X has one full-width button, beside it at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 

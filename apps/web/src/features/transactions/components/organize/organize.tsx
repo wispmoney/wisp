@@ -22,7 +22,7 @@ type Screen = {
   title: string;
   place: number;
   isForm?: boolean;
-  isSearched?: boolean;
+
   content: ReactNode;
 };
 
@@ -48,7 +48,6 @@ function screenOf({step, tag, into}: Organizing): Screen {
         return {
           title: 'Merge into',
           place: 2,
-          isSearched: true,
           content: <TagOf id={tag}>{(found) => <ChooseMergeTarget tag={found} />}</TagOf>,
         };
       return {
@@ -110,7 +109,6 @@ export function Organize({
       centred
       open={open}
       alreadyOpen={alreadyOpen}
-      tall={screen?.isSearched}
       roomy
       title={screen?.title ?? ''}
       opener={opener}

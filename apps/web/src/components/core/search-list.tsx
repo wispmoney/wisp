@@ -65,7 +65,6 @@ type Answer = {
   loading: string;
   failed: string;
   failure: Failure | undefined;
-  searches?: boolean;
   marked?: boolean;
 };
 
@@ -102,7 +101,6 @@ type SearchListProps = Shared &
 export function SearchList(props: SearchListProps) {
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
   const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
-  const [fills] = useState(Boolean(answer?.pending || answer?.searches));
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
   const [wasFolded] = useState(folded !== undefined && !folded.open);
@@ -251,7 +249,7 @@ export function SearchList(props: SearchListProps) {
       <div
         ref={list}
         data-search-list
-        data-fills={fills || undefined}
+        data-fills
         data-marks-row={marksRow || undefined}
         className='flow-root'
         onPointerDownCapture={() => setMarksRow(false)}
