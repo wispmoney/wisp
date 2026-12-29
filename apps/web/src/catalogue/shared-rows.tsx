@@ -11,7 +11,6 @@ import {
   Plus,
   Receipt,
   ScanFace,
-  Search,
   Shapes,
   ShoppingBasket,
   TriangleAlert,
@@ -37,6 +36,7 @@ import {
 } from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
+import {NoMatches} from '@/components/core/no-matches';
 import {
   PropertyControl,
   PropertyGroup,
@@ -1164,13 +1164,68 @@ function PageStates() {
           />
         </div>
       </Specimen>
-      <Specimen state='No matches'>
-        <div data-sample='empty'>
-          <StateBlock
-            icon={<Search />}
-            title='No matches'
-            detail='Try a merchant, note, date or exact amount.'
-            action={<Button variant='text'>Clear search and filters</Button>}
+      <Specimen state='No matches, on a page and in a short list, for a short, long and very long search'>
+        <div data-sample='no-matches-short'>
+          <NoMatches
+            size='page'
+            searched={{query: 'dsadas'}}
+            help='Try a merchant, note, date or exact amount.'
+            step={
+              <>
+                <Button variant='text'>Clear search and filters</Button>
+                <Button variant='text'>Search all dates</Button>
+              </>
+            }
+          />
+        </div>
+        <div data-sample='no-matches-long'>
+          <NoMatches
+            size='page'
+            searched={{query: LONG_NAME}}
+            help='Try a merchant, note, date or exact amount.'
+            step={
+              <>
+                <Button variant='text'>Clear search and filters</Button>
+                <Button variant='text'>Search all dates</Button>
+              </>
+            }
+          />
+        </div>
+        <div data-sample='no-matches-very-long'>
+          <NoMatches
+            size='page'
+            searched={{query: UNBROKEN.repeat(8)}}
+            help='Try a merchant, note, date or exact amount.'
+            step={
+              <>
+                <Button variant='text'>Clear search and filters</Button>
+                <Button variant='text'>Search all dates</Button>
+              </>
+            }
+          />
+        </div>
+        <div data-sample='no-matches-list-short'>
+          <NoMatches
+            size='section'
+            searched={{query: 'dsadas', what: 'category'}}
+            help='Check the spelling, or try a shorter word.'
+            onClear={() => undefined}
+          />
+        </div>
+        <div data-sample='no-matches-list-long'>
+          <NoMatches
+            size='section'
+            searched={{query: LONG_NAME, what: 'category'}}
+            help='Check the spelling, or try a shorter word.'
+            onClear={() => undefined}
+          />
+        </div>
+        <div data-sample='no-matches-list-very-long'>
+          <NoMatches
+            size='section'
+            searched={{query: UNBROKEN.repeat(8), what: 'category'}}
+            help='Check the spelling, or try a shorter word.'
+            onClear={() => undefined}
           />
         </div>
       </Specimen>

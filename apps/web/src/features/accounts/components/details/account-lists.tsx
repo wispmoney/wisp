@@ -2,6 +2,7 @@ import type {BankAccount, BankImportSummary, BankTransaction} from '@wisp/contra
 import {type MouseEvent, useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {FigureRoom} from '@/components/core/figure';
 import {PropertyGroup} from '@/components/core/property-row';
@@ -20,10 +21,6 @@ import {formatCount} from '@/utils/count';
 import {RECENT_TRANSACTIONS, type useAccountTransactions} from '../../api/use-account-transactions';
 
 const IMPORTS_SHOWN = 5;
-
-const Nothing = ({children}: {children: string}) => (
-  <p className='py-2 text-copy text-ink-quiet'>{children}</p>
-);
 
 export function RecentTransactions({
   account,
@@ -44,7 +41,13 @@ export function RecentTransactions({
           <RowBones count={RECENT_TRANSACTIONS} />
         </div>
       );
-    if (rows.length === 0) return <Nothing>No transactions yet</Nothing>;
+    if (rows.length === 0)
+      return (
+        <EmptyText
+          title='No transactions yet'
+          detail='They appear here once the account has some.'
+        />
+      );
     return <TransactionRows account={account} rows={rows} />;
   };
   return (
@@ -110,7 +113,7 @@ export function AccountImports({
     if (failure)
       return <FailedLoad titleAs='h3' title="Couldn't load your imports" failure={failure} />;
     if (!imports) return null;
-    if (imports.length === 0) return <Nothing>No imports yet</Nothing>;
+    if (imports.length === 0) return <EmptyText title='No imports yet' />;
     return (
       <ul className='@container/rows flex flex-col'>
         {shown.map((summary) => (

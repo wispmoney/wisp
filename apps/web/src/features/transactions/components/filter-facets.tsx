@@ -8,6 +8,7 @@ import {useState} from 'react';
 
 import {Choice, ChoiceBones} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {AmountField} from '@/components/core/field';
 import {FieldPair} from '@/components/core/field-pair';
@@ -39,6 +40,7 @@ import {formatBankTransactionCategorySource} from '@/features/banking/utils/form
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useAnsweredText} from '@/hooks/use-answered-text';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
@@ -106,6 +108,7 @@ export function MerchantPane({filters, onChange}: PaneProps) {
   const [query, setQuery] = useState('');
   const search = useDebouncedValue(query);
   const merchants = useMerchantOptions(search);
+  const searched = useAnsweredText(search, merchants);
   const chosen = useGetMerchant(filters.merchantGroup);
   const listed = merchants.data ?? [];
   const chosenMissing =
@@ -134,12 +137,14 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     <SearchList
       label='Find merchant'
       items={failure ? [] : items}
-      empty={query.trim() ? 'No matching merchant' : 'No merchants yet'}
+      what='merchant'
+      empty='No merchants yet'
       answer={{
         pending: loading,
         loading: 'Loading merchants…',
         failed: "Couldn't load merchants",
         failure,
+        searched,
       }}
       value={filters.merchantGroup ?? null}
       onValueChange={(merchantGroup) => onChange({merchantGroup})}
@@ -166,7 +171,7 @@ export function CategoryPane({filters, onChange}: PaneProps) {
       multiple
       label='Find category'
       items={items}
-      empty='No matching category'
+      what='category'
       value={filters.categories ?? []}
       onValueChange={(values) =>
         onChange({categories: orNone(values.filter(isBankTransactionCategoryFilterValue))})
@@ -258,6 +263,12 @@ export function AccountPane({filters, onChange}: PaneProps) {
         <ChoiceBones marked label='Loading accounts…' count={BONES} />
       </div>
     );
+  if (accounts.length === 0)
+    return (
+      <div data-fills={fills || undefined}>
+        <EmptyText title='No accounts to choose' />
+      </div>
+    );
   if (accounts.length > SEARCHED_ACCOUNTS)
     return (
       <SearchList
@@ -269,7 +280,7 @@ export function AccountPane({filters, onChange}: PaneProps) {
           keywords: [account.realName, account.bankName].filter(Boolean).join(' '),
           mark: markOf(account),
         }))}
-        empty='No matching account'
+        what='account'
         value={filters.bankAccountIds ?? []}
         onValueChange={(bankAccountIds) => onChange({bankAccountIds: orNone(bankAccountIds)})}
       />
@@ -317,13 +328,14 @@ export function TypePane({filters, onChange}: PaneProps) {
 }
 
 export function TagsPane({filters, onChange}: PaneProps) {
-  const {tags, options, answer} = useTagOptions();
+  const {options, answer} = useTagOptions();
   return (
     <SearchList
       multiple
       label='Find tag'
       items={options}
-      empty={tags?.length === 0 ? 'No tags yet' : 'No matching tag'}
+      what='tag'
+      empty='No tags yet'
       answer={answer}
       value={filters.tagIds ?? []}
       onValueChange={(tagIds) => onChange({tagIds: orNone(tagIds)})}

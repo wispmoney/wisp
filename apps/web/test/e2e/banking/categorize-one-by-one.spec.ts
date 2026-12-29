@@ -331,7 +331,7 @@ test('on a phone, the opened list and a long scroll keep the name and the amount
   const {above, below} = await walk.roomAtSearch(bar.y + bar.height);
   expect(above, 'as much room above the search as below').toBeCloseTo(below, 0);
   await walk.search.fill('zzz');
-  await expect(walk.root.getByText('No categories found.')).toBeVisible();
+  await expect(walk.root.getByText('No category called "zzz"')).toBeVisible();
 });
 
 test.describe('on a touch phone', () => {
@@ -355,7 +355,7 @@ test.describe('on a touch phone', () => {
     const thrown: Error[] = [];
     page.on('pageerror', (error) => thrown.push(error));
     await walk.search.fill('zzz');
-    await expect(walk.root.getByText('No categories found.')).toBeVisible();
+    await expect(walk.root.getByText('No category called "zzz"')).toBeVisible();
     await walk.search.blur();
     await walk.search.tap();
     await expect(walk.search).toBeFocused();

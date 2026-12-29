@@ -41,7 +41,9 @@ const Lines = ({title, detail, step, size, titleFace}: LinesProps) => (
 
 const placeOf = (size: Size) => cn('flex flex-col items-start font-text', LOOK[size].place);
 
-export const EmptyText = ({size = 'section', ...words}: EmptyWords & {size?: Size}) => (
+type EmptyTextProps = Omit<EmptyWords, 'title'> & {title: ReactNode; size?: Size};
+
+export const EmptyText = ({size = 'section', ...words}: EmptyTextProps) => (
   <div className={placeOf(size)}>
     <Lines size={size} {...words} />
   </div>

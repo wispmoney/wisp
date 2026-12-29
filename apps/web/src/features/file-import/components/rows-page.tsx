@@ -1,14 +1,13 @@
 import {BANK_TRANSACTION_SEARCH_MAX_LENGTH} from '@wisp/contracts';
-import {ReceiptText, Search} from 'lucide-react';
+import {ReceiptText} from 'lucide-react';
 import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
 
-import {Button} from '@/components/core/button';
 import {SearchField} from '@/components/core/field';
 import {ListRoom} from '@/components/core/list-room';
 import {Mark} from '@/components/core/mark';
+import {NoMatches} from '@/components/core/no-matches';
 import {BELOW_STEP_TOP, PINNED_SEARCH} from '@/components/core/pinned-search';
 import {Row} from '@/components/core/row';
-import {StateBlock} from '@/components/core/state-block';
 import {bringIntoView} from '@/utils/bring-into-view';
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
@@ -79,7 +78,7 @@ export function RowsPage({
   title: string;
   description?: ReactNode;
   total: number;
-  found: number | null;
+  found: {count: number; text: string} | null;
   view: RowsView;
   typed: string;
   onType: (typed: string) => void;
@@ -102,7 +101,7 @@ export function RowsPage({
     onType('');
     pinned.current!.querySelector('input')!.focus();
   };
-  const isNoMatch = found === 0 && typed.trim() !== '';
+  const isNoMatch = found?.count === 0 && typed.trim() !== '';
   return (
     <ImportFrame
       setupStep={3}
@@ -130,22 +129,18 @@ export function RowsPage({
             <p role='status' className='pt-2 font-text text-detail text-ink-quiet tabular-nums'>
               {found === null || typed.trim() === ''
                 ? countLabel(total, 'transaction')
-                : `${formatCount(found)} of ${countLabel(total, 'transaction')}`}
+                : `${formatCount(found.count)} of ${countLabel(total, 'transaction')}`}
             </p>
           </div>
           <ListRoom label={title} startsOverWith={typed} placeRef={view.topRef}>
             <div ref={box} className='[overflow-anchor:none]'>
               {instead ??
                 (isNoMatch ? (
-                  <StateBlock
-                    size='section'
-                    icon={<Search />}
-                    title='No matching transactions'
-                    action={
-                      <Button variant='text' onClick={clear}>
-                        Clear search
-                      </Button>
-                    }
+                  <NoMatches
+                    size='page'
+                    searched={{query: found.text}}
+                    help='Try a merchant, date or exact amount.'
+                    onClear={clear}
                   />
                 ) : (
                   <>

@@ -16,7 +16,7 @@ test('a signed-in account creates a one-time token with read-only access that is
   const settings = settingsDialog(page).root;
   await expect(settings).toBeVisible();
   const tokens = settings.getByRole('region', {name: 'Access tokens', exact: true});
-  await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+  await expect(settings.getByText('No access tokens yet')).toBeVisible();
   await settings.getByRole('button', {name: 'New token', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
   await dialog.getByLabel('Name', {exact: true}).fill('Example API integration');
@@ -120,11 +120,11 @@ test("a confirmed revocation ends the token's access", async ({page, freshAccoun
   await expect(row).toHaveCount(0);
   for (const width of [1280, 320]) {
     await page.setViewportSize({width, height: 900});
-    await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+    await expect(settings.getByText('No access tokens yet')).toBeVisible();
     await expectNoHorizontalOverflow(page);
   }
   await page.reload();
-  await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+  await expect(settings.getByText('No access tokens yet')).toBeVisible();
   expect(deletions).toHaveLength(1);
   expect(await (await page.request.get(`${API_URL}/personal-access-tokens`)).json()).toEqual([]);
   expect(
@@ -150,7 +150,7 @@ test('a token already revoked on another device leaves the list at once, and its
   } finally {
     release();
   }
-  await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+  await expect(settings.getByText('No access tokens yet')).toBeVisible();
 });
 
 test('while the tokens load again, Connect an AI tool is grey until its place is known', async ({
@@ -199,7 +199,7 @@ test.describe('on a phone 320 px wide', () => {
     isRefused = false;
     await confirmation.getByRole('button', {name: 'Try again', exact: true}).tap();
     await expect(confirmation).toBeHidden();
-    await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+    await expect(settings.getByText('No access tokens yet')).toBeVisible();
     await expect(settings.getByRole('button', {name: 'New token', exact: true})).toBeFocused();
   });
 });

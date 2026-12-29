@@ -102,7 +102,9 @@ test('Transactions says when the chosen dates have no data, and leads to dates t
   const choose = (from: string, to: string) =>
     page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({from, to}))}`);
   await choose('2026-05-05', '2026-05-20');
-  await expect(main.getByText('No matches')).toBeVisible();
+  await expect(transactionList(page).noMatches).toContainText(
+    'No transactions match these filters',
+  );
   await choose('2026-11-01', '2026-11-04');
   await expect(main.getByText('No data yet', {exact: true})).toBeVisible();
   await expect(main.getByText('Your data ends on 28 October 2026.')).toBeVisible();
@@ -154,11 +156,13 @@ test('Transactions says dates have no data only when none of the listed accounts
   const dates = (from: string, to: string) =>
     `date=${encodeURIComponent(JSON.stringify({from, to}))}`;
   await page.goto(`/transactions?${dates('2026-10-14', '2026-10-15')}`);
-  await expect(main.getByText('No matches', {exact: true})).toBeVisible();
+  await expect(transactionList(page).noMatches).toContainText(
+    'No transactions match these filters',
+  );
   await page.goto(`/transactions?${dates('2026-10-30', '2026-11-02')}`);
   await expect(main.getByText('Your data ends on 28 October 2026.')).toBeVisible();
   await page.goto(`/transactions?search=nothing&${dates('2026-10-30', '2026-11-02')}`);
-  await expect(main.getByText('No matches', {exact: true})).toBeVisible();
+  await expect(transactionList(page).noMatches).toContainText('No matches for "nothing"');
 
   const hidden = await page.request.patch(
     `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[1].id}`,
@@ -166,7 +170,9 @@ test('Transactions says dates have no data only when none of the listed accounts
   );
   expect(hidden.status()).toBe(200);
   await page.goto(`/transactions?${dates('2026-10-30', '2026-11-02')}`);
-  await expect(main.getByText('No matches', {exact: true})).toBeVisible();
+  await expect(transactionList(page).noMatches).toContainText(
+    'No transactions match these filters',
+  );
 });
 
 test('in a period without data, a failed answer is said and tried again', async ({

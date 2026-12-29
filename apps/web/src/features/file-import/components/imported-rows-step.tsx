@@ -9,6 +9,7 @@ import {PreviewRowBones} from '@/components/core/preview-row';
 import {StateBlock} from '@/components/core/state-block';
 import {loadFailureText} from '@/components/shared/load-failure';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {useAnsweredText} from '@/hooks/use-answered-text';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {withoutIbans} from '@/utils/account-numbers';
@@ -55,6 +56,7 @@ export function ImportedRowsStep({
   ];
   const total = all.data?.pages[0]?.total;
   const found = pages.data?.pages[0]?.total;
+  const text = useAnsweredText(search, pages);
   const isUnanswered = pages.isPlaceholderData && found === total;
   const failure = useHeldFailure(pages, {scope: search});
   const isEmptied = total === 0;
@@ -89,7 +91,11 @@ export function ImportedRowsStep({
         `${formatCount(total)} of ${formatCount(summary.rowsAdded)} are still in this import.`
       }
       total={total ?? summary.rowsAdded}
-      found={search === '' || failure || isUnanswered ? null : (found ?? null)}
+      found={
+        search === '' || failure || isUnanswered || found === undefined
+          ? null
+          : {count: found, text}
+      }
       view={view}
       typed={typed}
       onType={(next) => {

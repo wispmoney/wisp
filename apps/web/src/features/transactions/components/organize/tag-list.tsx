@@ -2,6 +2,7 @@ import type {TagWithCount} from '@wisp/contracts';
 import {ChevronRight, Plus} from 'lucide-react';
 import {useRef} from 'react';
 
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
@@ -37,13 +38,9 @@ export function TagList() {
           <RowBones look='wrapped' leadsOn marked={false} count={Math.max(size, 1)} rows={BONES} />
         </>
       );
-    return (
-      tags.length === 0 && (
-        <p className='pt-1 font-text text-copy text-balance text-ink-quiet'>
-          No tags yet. Create one here or from a transaction.
-        </p>
-      )
-    );
+    if (tags.length === 0)
+      return <EmptyText title='No tags yet' detail='Create one here or from a transaction.' />;
+    return null;
   };
 
   return (

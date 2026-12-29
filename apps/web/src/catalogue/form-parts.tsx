@@ -570,7 +570,8 @@ const COUNTRIES = [
 ];
 const CURRENCY_SEARCH = {
   label: 'Search by code or name',
-  noMatch: 'No matching currency. Clear the search to see them all.',
+  what: 'currency',
+  help: 'Try its name or its code, such as EUR.',
 };
 const SAVE_FAILED = "Couldn't save. Try again.";
 
@@ -716,7 +717,7 @@ function SelectParts() {
             value={null}
             onValueChange={nothing}
             options={[]}
-            search={{label: 'Find a bank', noMatch: '', state: {loading: 'Loading banks'}}}
+            search={{label: 'Find a bank', what: 'bank', state: {loading: 'Loading banks'}}}
           />
         </div>
       </Specimen>
@@ -730,7 +731,7 @@ function SelectParts() {
             options={[]}
             search={{
               label: 'Find a bank',
-              noMatch: '',
+              what: 'bank',
               state: {
                 failed: "Couldn't load the banks",
                 failure: {error: serverError, retry: answered},
@@ -749,7 +750,7 @@ function SelectParts() {
             options={[]}
             search={{
               label: 'Find a bank',
-              noMatch: '',
+              what: 'bank',
               state: {
                 failed: "Couldn't load the banks",
                 failure: {error: new NetworkError(), retry: answered},
@@ -768,8 +769,8 @@ function SelectParts() {
             options={[]}
             search={{
               label: 'Find a tag',
-              noMatch: 'No matching tags.',
-              empty: 'No other tags yet.',
+              what: 'tag',
+              empty: 'No other tags yet',
             }}
           />
         </div>
@@ -832,7 +833,7 @@ function SelectParts() {
             value='NL'
             onValueChange={nothing}
             options={COUNTRIES}
-            search={{label: 'Search countries', noMatch: (name) => `No country called "${name}"`}}
+            search={{label: 'Search countries', what: 'country'}}
           />
         </div>
       </Specimen>

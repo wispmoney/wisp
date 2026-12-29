@@ -9,6 +9,8 @@ const isApple = () => /Mac/.test(navigator.userAgent);
 
 export const searchKeys = () => `/ ${isApple() ? 'Meta' : 'Control'}+K`;
 
+export const searchChord = () => (isApple() ? '⌘K' : 'Ctrl+K');
+
 const OTHER_ALPHABET = /^(?!\p{Script=Latin})\p{Letter}$/u;
 
 const isKeyK = ({key, code}: KeyboardEvent) =>
