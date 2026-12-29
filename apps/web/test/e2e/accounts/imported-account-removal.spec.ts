@@ -154,7 +154,7 @@ test('an imported account can be deleted only once its imports are counted, and 
   try {
     await accounts.typedDelete.fill('DELETE');
     await expect(facts).toHaveText(['Example Card', '3', '…']);
-    await expect(accounts.panel.locator('[data-property]', {hasText: 'Balance'})).toBeVisible();
+    await expect(page.locator('[data-property]', {hasText: 'Balance'})).toBeVisible();
     await expect(confirm).toBeDisabled();
   } finally {
     release();

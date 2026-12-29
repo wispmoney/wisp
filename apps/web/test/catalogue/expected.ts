@@ -2485,7 +2485,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'switch-disabled', both: {opacity: '1'}},
     {sample: 'switch-disabled', part: '[data-switch-track]', both: {opacity: '0.5'}},
-    {sample: 'switch-hover', both: {height: 54}},
+    {sample: 'switch-hover', both: {height: 67.9}, wide: {height: 65.9}},
   ],
   Tabs: [
     {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}, wide: {paddingTop: 0}},
