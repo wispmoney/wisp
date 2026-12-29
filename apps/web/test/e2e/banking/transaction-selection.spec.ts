@@ -375,15 +375,15 @@ test.describe('on a phone', () => {
     await bulk.cancel.tap();
     await expect(dock).toBeVisible();
 
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const logo = await finger.middleOf(row(3).tile);
-    await finger.down(logo);
+    await page.mouse.move(logo.x, logo.y);
+    // Playwright: an emulated finger never sets :active.
+    await page.mouse.down();
     await expect
       .poll(() => fillWhilePressed(row(3).open))
       .toBe(await themeColour(page, 'row-selected'));
-    await finger.move({x: logo.x + 40, y: logo.y});
-    await finger.up();
-    await page.clock.resume();
+    await page.mouse.move(logo.x, 0);
+    await page.mouse.up();
     await expect(bulk.bar).toHaveCount(0);
     await row(2).open.tap();
     await expect(details.root).toBeVisible();
