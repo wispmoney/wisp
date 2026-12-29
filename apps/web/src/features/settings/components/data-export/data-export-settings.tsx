@@ -4,7 +4,7 @@ import {CircleAlert, FileCheck, LoaderCircle} from 'lucide-react';
 import {useId} from 'react';
 
 import {Button} from '@/components/core/button';
-import {FailedLoad} from '@/components/core/failed-load';
+import {FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {PropertyGroup} from '@/components/core/property-row';
 import {RowBones} from '@/components/core/row-bones';
@@ -67,7 +67,14 @@ function Ready({
 }
 
 const EXPORT_WORDS = [{...WORDS.ready, detail: 'Available until Wed 30 Sep, 00:00.'}];
-const ROOM = [EXPLAINED, PREPARING, FAILED, <Ready key='ready' expiresAt={LONGEST_UNTIL} />];
+const LOAD_FAILED = "Couldn't load your export";
+const ROOM = [
+  EXPLAINED,
+  PREPARING,
+  FAILED,
+  <Ready key='ready' expiresAt={LONGEST_UNTIL} />,
+  <FailedLoadRoom key='not-loaded' title={LOAD_FAILED} />,
+];
 
 function LatestExport({latest}: {latest: DataExport | null}) {
   const download = useDownloadDataExport();
@@ -99,8 +106,7 @@ export function DataExportSettings() {
 
   const state = () => {
     if (latest !== undefined) return <LatestExport latest={latest} />;
-    if (failure)
-      return <FailedLoad size='line' title="Couldn't load your export" failure={failure} />;
+    if (failure) return <FailedLoad size='line' title={LOAD_FAILED} failure={failure} />;
     return <RowBones look='wrapped' rows={EXPORT_WORDS} count={1} />;
   };
   return (

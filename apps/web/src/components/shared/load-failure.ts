@@ -11,6 +11,9 @@ export function rateLimitDescription(error: unknown) {
   return tooManyRequestsMessage(error.retryAfterSeconds);
 }
 
+const LONGEST_WAIT_SECONDS = 59 * 60;
+export const LONGEST_LIMIT = tooManyRequestsMessage(LONGEST_WAIT_SECONDS).replace(/\.$/, '');
+
 export function loadFailureText(what: string, error: unknown) {
   const reason = isDeviceOffline(error) ? "You're offline." : rateLimitDescription(error);
   return [`${what}.`, reason].filter(Boolean).join(' ');

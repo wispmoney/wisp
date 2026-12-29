@@ -3,6 +3,7 @@ import type {BankImportList, BankImportSummary} from '@wisp/contracts';
 
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
+import {isRateLimited} from '@/utils/save-failure';
 
 import {isApiServerError} from '../utils/import-availability';
 
@@ -18,14 +19,25 @@ const isImportSwitchedOff = (error: unknown) =>
 
 export const readBankImports = () => api.get<BankImportList>('/bank-imports');
 
+type KnownImports = BankImportList & {isOff?: true};
+const SWITCHED_OFF: KnownImports = {imports: [], mapper: false, isOff: true};
+
+async function readImports(): Promise<KnownImports> {
+  try {
+    return await readBankImports();
+  } catch (error) {
+    if (isImportSwitchedOff(error)) return SWITCHED_OFF;
+    throw error;
+  }
+}
+
 export const bankImportsQueryOptions = queryOptions({
   queryKey: bankQueryKeys.imports,
-  queryFn: readBankImports,
+  queryFn: readImports,
   retry: (failureCount, error) =>
-    !isImportSwitchedOff(error) &&
     !isAuthError(error) &&
     !(error instanceof SessionChangedError) &&
-    !(error instanceof HttpError && error.status === 429) &&
+    !isRateLimited(error) &&
     failureCount < 3,
 });
 
@@ -39,14 +51,24 @@ export function useBankImports() {
     fetchStatus,
     refetch,
   } = useQuery(bankImportsQueryOptions);
-  const data = list?.imports;
-  const state = importState(data !== undefined, error);
-  return {data, isPlaceholderData, error, isError, isFetching, fetchStatus, refetch, state};
+  const data = list?.isOff ? undefined : list?.imports;
+  const state = importState(list, error);
+  const mapper = list?.mapper ?? false;
+  return {
+    data,
+    isPlaceholderData,
+    error,
+    isError,
+    isFetching,
+    fetchStatus,
+    refetch,
+    state,
+    mapper,
+  };
 }
 
-function importState(loaded: boolean, error: unknown): 'on' | 'off' | 'unknown' {
-  if (loaded) return 'on';
-  if (isImportSwitchedOff(error)) return 'off';
+function importState(list: KnownImports | undefined, error: unknown): 'on' | 'off' | 'unknown' {
+  if (list) return list.isOff ? 'off' : 'on';
   if (error instanceof HttpError && isApiServerError(error.status, error.body)) return 'on';
   return 'unknown';
 }

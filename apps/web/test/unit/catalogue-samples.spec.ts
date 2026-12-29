@@ -33,7 +33,7 @@ const EXCEPTIONS = {
     'the row of day names inside PaymentCalendar, which is shown': ['WeekDays'],
     "the ribbon's place inside StepPage, which is shown": ['RibbonPlace'],
     'only measures how a title fits its line': ['LineFitCopy'],
-    'only keeps the room of the longest label': ['WidestLabel'],
+    'only keeps the room of the longest label': ['WidestLabel', 'FailedLoadRoom'],
     'measured once a button on the page raises or shows it': ['Notices', 'Tooltip'],
   },
   shownBy: {
