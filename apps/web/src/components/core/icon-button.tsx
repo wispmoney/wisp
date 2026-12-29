@@ -51,7 +51,7 @@ export function IconButton({
       {...props}
     >
       {icon}
-      {mark}
+      {mark && <span className='absolute top-urgent-dot right-urgent-dot'>{mark}</span>}
     </button>
   );
 }

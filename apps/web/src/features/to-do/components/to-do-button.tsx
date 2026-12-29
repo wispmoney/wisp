@@ -48,7 +48,7 @@ export function ToDoButton() {
           .filter(Boolean)
           .join(', ')}
         icon={<ListTodo aria-hidden />}
-        mark={urgent > 0 && <UrgentDot className='absolute top-2 right-2' />}
+        mark={urgent > 0 && <UrgentDot />}
         aria-haspopup='dialog'
         aria-expanded={isOpen}
         data-opener-part='to-do'

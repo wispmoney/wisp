@@ -268,6 +268,11 @@ for (const width of [320, 390, 1000, 1440])
     const place = await boxOf(button);
     expect(place.y + place.height / 2).toBeCloseTo(settings.y + settings.height / 2, 0);
     expect(settings.x).toBeGreaterThanOrEqual(place.x + place.width);
+    const dotOnIcon = async () => {
+      const [icon, dot] = [await boxOf(button.locator('svg')), await boxOf(button.locator('i'))];
+      return {right: dot.x - icon.x, down: dot.y - icon.y, icon: icon.width, dot: dot.width};
+    };
+    const usual = await dotOnIcon();
     await open();
     const fits = async () => {
       await animationsSettled(panel);
@@ -280,5 +285,8 @@ for (const width of [320, 390, 1000, 1440])
       }
     };
     await fits();
-    await atLargeText(page, fits);
+    await atLargeText(page, async () => {
+      await fits();
+      expect(layoutShifts(usual, await dotOnIcon())).toEqual([]);
+    });
   });

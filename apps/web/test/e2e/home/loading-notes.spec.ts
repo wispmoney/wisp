@@ -158,8 +158,9 @@ async function expectOneChange(page: Page) {
   const income = placed.find(({what}) => what === 'Spending: span Income')!;
   expect(income.places).toHaveLength(2);
   expect(income.moved, 'the room changes as the new figures come').toEqual([changed]);
-  for (const {what, frame, until} of placed.filter(({what}) => /Leave it out/.test(what)))
-    expect([frame, until + 1], what).toContain(changed);
+  const notes = placed.filter(({what}) => /Leave it out/.test(what));
+  expect(notes, 'the notes that change').not.toEqual([]);
+  for (const {what, frame, until} of notes) expect([frame, until + 1], what).toContain(changed);
 }
 
 async function removeBank(page: Page, id: string) {

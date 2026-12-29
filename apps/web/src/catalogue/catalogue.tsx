@@ -1284,7 +1284,7 @@ export function Catalogue() {
               data-sample='icon-marked'
               label='To do, 3 open, 1 urgent'
               icon={<ListTodo aria-hidden />}
-              mark={<UrgentDot data-sample='icon-mark' className='absolute top-2 right-2' />}
+              mark={<UrgentDot data-sample='icon-mark' />}
             />
           </Specimen>
         </Specimens>
