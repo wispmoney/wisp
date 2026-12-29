@@ -23,8 +23,10 @@ import {datedRangeLabel} from '@/utils/day-labels';
 
 import {type BalanceRange, trendWindow} from '../utils/balance-range';
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
-import {HeldBackLine} from './held-back-line';
-import {SCOPE_LINE} from './scope-line';
+import {TotalNotes} from './total-notes';
+
+const WHY_IT_STOPS =
+  'min-h-control content-center py-2 font-text text-control text-pretty wrap-anywhere text-ink-quiet';
 
 const RANGES = [
   {value: '3m', label: '3M', spokenLabel: '3M, 3 months'},
@@ -159,7 +161,7 @@ export function useBalanceOverTime({
     />
   );
   const whyItStops = noRateAfter && (
-    <p className={SCOPE_LINE}>
+    <p className={WHY_IT_STOPS}>
       {noTotalAfter(
         dateLabel(noRateAfter.date),
         lacksRateFor(currenciesOf(counted, noRateAfter.accounts)),
@@ -202,7 +204,7 @@ export function useBalanceOverTime({
         <HoldRoom
           room={[
             missing && (
-              <p key='missing' className={SCOPE_LINE}>
+              <p key='missing' className={WHY_IT_STOPS}>
                 {missing}
               </p>
             ),
@@ -210,7 +212,7 @@ export function useBalanceOverTime({
         >
           {whyItStops}
         </HoldRoom>
-        {!onlyAccount && <HeldBackLine scope={isKnownAtAll ? trend?.scope : undefined} />}
+        {!onlyAccount && <TotalNotes scope={trend?.scope} />}
       </>
     ),
   };

@@ -232,7 +232,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await addDataPage(page)
       .root.getByRole('button', {name: /^2 possible duplicates/})
       .click();
-    await expect(addDataPage(page).heading('Is this the same payment?')).toBeVisible();
+    await expect(addDataPage(page).heading('Is this the same transaction?')).toBeVisible();
   });
 
   test("an import's summary opens the account it went to and closes", async ({
@@ -323,10 +323,8 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(summary).toBeHidden();
     await expect(importRows(page)).toHaveCount(0);
     const imports = page.getByRole('region', {name: 'Imports'});
-    await expect(imports).toContainText(
-      'No imports yet. Import a statement file from your bank to add its transactions.',
-    );
-    await settingsDialog(page).root.getByRole('button', {name: 'Import a file'}).click();
+    await expect(imports).toContainText('No imports yet. Add a statement from your bank.');
+    await settingsDialog(page).root.getByRole('button', {name: 'Add a statement'}).click();
     await expect(addDataPage(page).root).toBeVisible();
   });
 

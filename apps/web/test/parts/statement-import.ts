@@ -43,7 +43,7 @@ export function statementImport(page: Page) {
       .getByRole('listitem')
       .filter({has: page.getByRole('textbox', {name: /^Account name/})}),
     balance: sheet.getByRole('form', {name: 'Balance today'}),
-    reminder: sheet.getByRole('switch', {name: 'Remind me every month to add the next file'}),
+    reminder: sheet.getByRole('switch', {name: 'Remind me every month to add the next statement'}),
     reminderDay,
     async pickReminderDay(name: string) {
       await reminderDay.click();

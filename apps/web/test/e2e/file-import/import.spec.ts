@@ -420,7 +420,7 @@ test.describe('importing statement files', () => {
     ]);
     await expect(files.sheet.getByText('2 transactions', {exact: true})).toBeVisible();
 
-    await gaps.getByRole('button', {name: 'Import a statement'}).click();
+    await gaps.getByRole('button', {name: 'Add a statement'}).click();
     await expect(gaps).toBeHidden();
     await expect(files.fileInput).toBeAttached();
   });

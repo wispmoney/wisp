@@ -3,9 +3,9 @@ import {useNavigate} from '@tanstack/react-router';
 import type {SignUpRequest} from '@wisp/contracts';
 
 import {HttpError, api} from '@/utils/api';
+import {normalizeEmail} from '@/utils/normalize-email';
 import {browserTimeZone} from '@/utils/time-zones';
 
-import {normalizeEmail} from '../utils/normalize-email';
 import {rememberSignUpPassword} from './open-sign-up';
 
 function sourceTag(): Pick<SignUpRequest, 'ref' | 'referrer'> {

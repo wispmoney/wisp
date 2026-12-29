@@ -4,7 +4,7 @@ import type {AccountEntry} from '@/features/banking/utils/account-groups';
 import {currenciesWithoutRate, lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import {longDayLabel} from '@/utils/day-labels';
 
-export const ALL_HIDDEN = 'All your accounts are hidden. Show one to see your total.';
+const ALL_HIDDEN = 'All your accounts are hidden. Show one to see your total.';
 
 export const shownAccounts = (connections: BankConnection[]): AccountEntry[] =>
   connections.flatMap((connection) =>

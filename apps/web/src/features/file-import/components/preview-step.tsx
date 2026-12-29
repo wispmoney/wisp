@@ -26,10 +26,12 @@ import {
   guessedBankChoice,
   mappingFacts,
   previewWords,
+  shownProposal,
 } from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
 import {countsDays, readDate} from '../utils/written-dates';
+import {AmountsVisible} from './amounts-visible';
 import {DateQuestion} from './date-question';
 import {DateReadings} from './date-readings';
 import {ChosenFiles, FileWords} from './file-words';
@@ -39,7 +41,7 @@ import {LayoutBankField} from './layout-bank-field';
 import {PreviewList, PreviewTotals} from './preview-rows';
 import {COLUMNS_TITLE, type ImportStep} from './use-file-import';
 
-const SAVE_FAILED = "Couldn't save this layout";
+const SAVE_FAILED = "Couldn't save these columns";
 const READ_FAILED = "Couldn't read your file again";
 
 type ColumnsStep = Extract<ImportStep, {kind: 'preview'}>;
@@ -63,7 +65,8 @@ export function PreviewStep({
 }) {
   const formId = useId();
   const listId = useId();
-  const {proposal, typed, files} = step;
+  const {typed, files} = step;
+  const proposal = shownProposal(step.proposal);
   const {preview, mapping, banks, currencyNeeded, defaultCurrency} = proposal;
   const [isSaving, setIsSaving] = useState(false);
   const [bankRefusal, setBankRefusal] = useState<string>();
@@ -164,7 +167,9 @@ export function PreviewStep({
       body={
         <>
           <StepHint id={listId}>{PREVIEW_COPY}</StepHint>
+          <AmountsVisible />
           <PreviewList
+            asInFile
             preview={preview}
             currency={currencyNeeded ? currency : null}
             labelledBy={listId}
