@@ -7,7 +7,7 @@ import type {
   CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 
-import {api} from '@/utils/api';
+import {api, errorCode} from '@/utils/api';
 import {readAfterLostAnswer} from '@/utils/unconfirmed-write';
 
 import type {PickedBankId} from '../utils/picked-bank';
@@ -85,8 +85,10 @@ export function useRemoveLayout() {
           failsInPlace: true,
         });
       } catch (error) {
-        const layouts = await readAfterLostAnswer(error, readLayouts);
-        if (layouts.some(({id}) => id === layoutId)) throw new Error('The layout was not removed.');
+        if (errorCode(error, ['layout_not_found'])) return;
+        const isGone = (layouts: BankImportLayout[]) => layouts.every(({id}) => id !== layoutId);
+        const layouts = await readAfterLostAnswer(error, readLayouts, isGone);
+        if (!isGone(layouts)) throw new Error('The layout was not removed.');
       }
     },
     onSuccess: (_, layoutId) =>
