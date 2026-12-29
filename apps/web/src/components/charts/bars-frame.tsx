@@ -195,9 +195,8 @@ function BarLink({
         </span>
       ))}
       {chosen?.link && (
-        <TextLink ref={linkRef} {...chosen.link}>
+        <TextLink ref={linkRef} {...chosen.link} trailingIcon={chevron}>
           {typeof label === 'string' ? label : label.of(chosen)}
-          {chevron}
         </TextLink>
       )}
     </span>
