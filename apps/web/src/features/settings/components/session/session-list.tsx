@@ -69,7 +69,7 @@ export function SessionList() {
         pinned
         title='Logged-in devices'
         action={
-          <Button variant='text' onClick={(event) => ask(event, {tokensStay})}>
+          <Button variant='text' onClick={(event) => ask(event, 'others')}>
             Log out other devices
           </Button>
         }
@@ -77,7 +77,7 @@ export function SessionList() {
       >
         {content()}
       </PropertyGroup>
-      {leaving && <LogOutDialog leaving={leaving} {...dialog} />}
+      {leaving && <LogOutDialog leaving={leaving} tokensStay={tokensStay} {...dialog} />}
     </>
   );
 }

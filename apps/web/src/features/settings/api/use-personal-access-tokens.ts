@@ -31,8 +31,8 @@ const tokensQueryOptions = queryOptions({
 export const usePersonalAccessTokens = () => useQuery(tokensQueryOptions);
 
 export function useMayHaveWorkingToken() {
-  const {data, isError} = usePersonalAccessTokens();
-  if (!data || isError) return true;
+  const {data, isError, fetchStatus} = usePersonalAccessTokens();
+  if (!data || isError || fetchStatus !== 'idle') return true;
   return data.some(({expiresAt}) => expiresAt === null || isFuture(new Date(expiresAt)));
 }
 
