@@ -145,4 +145,4 @@ function NativeScrollBar({orientation}: {orientation: 'vertical' | 'horizontal'}
   return null;
 }
 
-export {ScrollArea, ScrollBar};
+export {ScrollArea};

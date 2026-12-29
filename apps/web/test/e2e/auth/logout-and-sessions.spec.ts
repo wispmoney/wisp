@@ -543,7 +543,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
     if (request.method() === 'PATCH' && request.url().endsWith('/accounts/me')) writes++;
   });
   await context.setOffline(true);
-  // Radix: a modal hides the header status from assistive tech.
+  // Base UI: a modal hides the header status from assistive tech.
   await expect(offlineStatus(page)).toBeVisible();
   await monthStart(page).row.click();
   await expect(monthStart(page).day('1st')).toBeChecked();
