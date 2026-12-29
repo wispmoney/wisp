@@ -2140,6 +2140,7 @@
 
 @utility lid-room {
   padding-top: var(--under-lid);
+  scroll-padding-top: calc(var(--under-lid) + var(--spacing-fade-room));
 }
 
 @utility pinned-* {

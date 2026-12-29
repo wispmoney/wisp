@@ -327,6 +327,8 @@ for (const width of [390, 1280]) {
     const id = newest(8)[7];
     await wheelDetailsTo(page, eighth, 120);
     await expectLoaded(detail(page));
+    // Playwright: a click first scrolls its target clear of the scroll padding, which a mouse doesn't.
+    await link.click({trial: true});
     const place = await boxOf(eighth);
     const release = await holdRequests(page, `**/bank-transactions/${id}`);
     const payment = transactionDetails(page);

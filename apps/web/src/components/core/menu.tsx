@@ -172,7 +172,7 @@ function MenuBody({children}: {children: ReactNode}) {
       <div
         ref={body}
         data-popup-body
-        className='min-h-0 flex-1 scroll-p-fade-room overflow-auto overscroll-contain rounded-focus px-bleed lid-room pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
+        className='min-h-0 flex-1 scroll-p-fade-room lid-room overflow-auto overscroll-contain rounded-focus px-bleed pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
       >
         {children}
       </div>
