@@ -13,6 +13,7 @@ import {resetLinkFor} from '../../utils/access-pages';
 import {holdRequests, loseConnection, rateLimited, worstCaseReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {
+  allOf,
   animationsSettled,
   boxOf,
   expectLoaded,
@@ -118,7 +119,7 @@ async function formPlaces(page: Page) {
   await animationsSettled(page.locator('main'));
   const parts = [
     page.locator('h1'),
-    ...(await form.locator('[data-field]').all()),
+    ...(await allOf(form.locator('[data-field]'))),
     form.locator('button[type=submit]'),
     page.locator('.page-lines').last(),
   ];
