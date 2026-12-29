@@ -382,12 +382,12 @@ test.describe('Pages for people who are not logged in', () => {
     expect(layoutShifts(refused, await formPlaces(page))).toEqual([]);
   });
 
-  for (const [width, text] of [
-    [390, '100%'],
-    [1440, '100%'],
-    [320, '150%'],
-  ] satisfies [number, string][])
-    test(`a refused code keeps its room at a backup code, a new press and a second refusal, at ${width}px and ${text} text`, async ({
+  for (const {width, text, lines, takesRoom} of [
+    {width: 390, text: '100%', lines: 'one line', takesRoom: false},
+    {width: 1440, text: '100%', lines: 'one line', takesRoom: false},
+    {width: 320, text: '150%', lines: 'two lines', takesRoom: true},
+  ])
+    test(`a refused code of ${lines} keeps its room at a backup code, a new press and a second refusal, at ${width}px and ${text} text`, async ({
       page,
       request,
     }) => {
@@ -405,7 +405,7 @@ test.describe('Pages for people who are not logged in', () => {
       await expect(refused).toBeVisible();
       await expectLoaded(page);
       const refusedAt = await places();
-      expect(refusedAt[0].y).toBeGreaterThan(atRest[0].y);
+      expect(refusedAt[0].y > atRest[0].y).toBe(takesRoom);
 
       for (const kind of ['Use a backup code', 'Use your authenticator app']) {
         await page.getByRole('button', {name: kind}).click();
