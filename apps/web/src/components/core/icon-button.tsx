@@ -71,10 +71,18 @@ type IconLinkProps = Omit<LinkComponentProps<'a'>, 'children' | 'aria-label'> & 
   mark?: ReactNode;
 };
 
-export function IconLink({label, icon, variant = 'bare', className, ...props}: IconLinkProps) {
+export function IconLink({
+  label,
+  icon,
+  variant = 'bare',
+  mark,
+  className,
+  ...props
+}: IconLinkProps) {
   return (
     <Link aria-label={label} className={cn(ICON_BUTTON, VARIANTS[variant], className)} {...props}>
       {icon}
+      {mark}
     </Link>
   );
 }

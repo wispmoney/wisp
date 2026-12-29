@@ -215,7 +215,11 @@ test.describe('a merchant opened from its category on a phone', () => {
     await details.chart.press('ArrowLeft');
     await details.chart.press('ArrowLeft');
     await expect(details.reading).toHaveText(/^August 2026\s*€40\.00$/);
-    for (const passed of [details.showTransactions, details.interval('Month'), details.openTable]) {
+    await page.keyboard.press('Tab');
+    await expect(details.showTransactions).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(details.chart).toBeFocused();
+    for (const passed of [details.interval('Month'), details.openTable]) {
       await page.keyboard.press('Shift+Tab');
       await expect(passed).toBeFocused();
     }

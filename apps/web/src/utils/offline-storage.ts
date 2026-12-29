@@ -15,6 +15,7 @@ import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {lastRefreshOf} from '@/utils/last-refresh';
+import {forgetPagesBefore} from '@/utils/page-before';
 import {forgetReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {reportSessionEnd} from '@/utils/session-end';
@@ -156,6 +157,7 @@ export function createOfflinePersistence(
     if (!signedInAccountId) reportSessionEnd();
     if (!signedInAccountId && !expired) {
       forgetReturnPage();
+      forgetPagesBefore();
       forgetConnectingBank();
     }
     if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))

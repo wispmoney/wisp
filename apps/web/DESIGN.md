@@ -66,19 +66,19 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title or field moves between them, room for the Terms line included.
 - From 1000 px a button without a field above starts level with the title.
 - Titles, centred text and buttons are balanced, the rest `text-pretty`. A link's words stay together.
-- Any other task's steps change its sheet's content. The next step fades in from the right, an earlier from the left. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first press opened. A sheet never opens another.
+- Other tasks' steps change their sheet's content. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first opened. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
 - **A menu item that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **To do**'s red dot means only bank access or a failing sync.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
-- A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
+- A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place; longer names grow upwards.
 - A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
-- A dialog is for a decision that must come first.
+- A dialog is for a decision that comes first.
 - A popover keeps its side of the button; a second press closes it. One from a field has its exact width. Without room a searchable list slides over the button and stays put while typing.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
 - A layer's form with an X has one full-width button, beside it at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
-- Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
+- Closing is always visible; Escape, a press outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls
 
@@ -110,7 +110,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
-- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
+- Dates are a filter like the others. The three-dots menu sorts and exports. Each active filter, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
 - Picking starts in the three-dots menu, on a row's mark or by a long press. Then a press picks, not opens.
 - Details start with merchant, amount and date, then what can change, then the rest.
 - A category change shows its effect before saving; similar transactions are a separate choice.
@@ -146,7 +146,7 @@ Every component and screen handles these and long content.
 
 ## Motion, vibration and sound
 
-Motion explains where something came from or that a press was felt, briefly, in the named timings. With reduced motion nothing moves; a press dims. Figures don't count up. Vibration is off until turned on, then marks only a saved change. No sound.
+Motion says where something came from or that a press was felt. The next step, or a screen over another, fades in from the right; back, also by the navigation, from the left. Places don't slide. With reduced motion nothing moves; a press dims. Figures don't count up. Vibration is off until turned on, then marks saved changes. No sound.
 
 ## Words
 

@@ -28,7 +28,7 @@ export function FirstFetchMessage({
     <WaitingMessage
       isLate
       title={`No transactions from ${listed(bankNamesOf(connections))} yet`}
-      action={page !== 'accounts' && <OpenAccounts page={page} />}
+      action={page !== 'accounts' && <OpenAccounts />}
     >
       {problem ?? 'Automatic sync takes longer than usual'}. It retries on its own.
     </WaitingMessage>

@@ -18,7 +18,6 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     accountOpenedAt?: number;
     isAccountFromMix?: boolean;
-    isFromHome?: boolean;
   }
 }
 
@@ -49,7 +48,7 @@ export function useOpenedAccount({accountId, range, day}: View) {
     const inMix = isFromMix ? buttonOf(mixRow(id)) : null;
     const row = inMix ?? rowOrNearest(accountRow(id));
     row?.focus({preventScroll: true});
-    if (row && (inMix || !isPartlyInView(row))) bringIntoView(row);
+    if (isFromMix && row && (inMix || !isPartlyInView(row))) bringIntoView(row);
   }, [router, rowOrNearest, buttonOf]);
 
   useEffect(() => {

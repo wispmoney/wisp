@@ -21,6 +21,7 @@ const EXCEPTIONS = {
     'only the room an amount is fitted to': ['longest'],
     'only where the next step is scrolled to': ['placesItself', 'stepId'],
     'only where Back finds it scrolled to': ['keepsPlace'],
+    'only whether it moves when the browser goes back itself': ['isInAddress'],
   },
   notAsked: {
     'draws nothing: tells the headings below it where to stop': ['GroupTop'],

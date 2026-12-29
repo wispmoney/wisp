@@ -74,3 +74,11 @@ export function matchesTimeZone(option: TimeZoneOption, query: string): boolean 
     .filter(Boolean)
     .every((word) => haystack.includes(word));
 }
+
+export const dayIn = (timeZone: string | undefined, now = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: timeZone && resolvedTimeZone(timeZone),
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);

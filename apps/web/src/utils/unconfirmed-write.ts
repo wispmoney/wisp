@@ -1,11 +1,51 @@
 import {type QueryFilters, useQueryClient} from '@tanstack/react-query';
 
-import {HttpError, NetworkError, SessionChangedError} from '@/utils/api';
+import {
+  HttpError,
+  NetworkError,
+  SessionChangedError,
+  getSessionSignal,
+  isReportedElsewhere,
+} from '@/utils/api';
 
 export function isUnconfirmed(error: unknown) {
   if (error instanceof NetworkError) return error.sent;
   if (error instanceof SessionChangedError) return false;
   return !(error instanceof HttpError) || error.status >= 500;
+}
+
+const STILL_SAVING_MS = 1500;
+
+export async function sendOrFind<Answer>(
+  send: () => Promise<Answer>,
+  find: () => Promise<Answer | undefined>,
+): Promise<Answer> {
+  const session = getSessionSignal();
+  const assertSameSession = () => {
+    if (session.aborted) throw new SessionChangedError('Session changed');
+  };
+  try {
+    return await send();
+  } catch (error) {
+    assertSameSession();
+    if (!isUnconfirmed(error)) throw error;
+    const unconfirmed = error instanceof NetworkError ? error : new NetworkError(true, true);
+    const look = async () => {
+      const found = await find().catch((readError: unknown) => {
+        assertSameSession();
+        throw isReportedElsewhere(readError) ? readError : unconfirmed;
+      });
+      assertSameSession();
+      return found;
+    };
+    const found = await look();
+    if (found !== undefined) return found;
+    await new Promise((resolve) => setTimeout(resolve, STILL_SAVING_MS));
+    assertSameSession();
+    const foundLater = await look();
+    if (foundLater === undefined) throw unconfirmed;
+    return foundLater;
+  }
 }
 
 type AnswerUse<Answer, Sent> = {
