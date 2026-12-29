@@ -26,7 +26,7 @@ export function ImportsSettings({
       title='Imports'
       action={
         <Button variant='text' onClick={onImport}>
-          Import a file
+          Add a statement
         </Button>
       }
     >

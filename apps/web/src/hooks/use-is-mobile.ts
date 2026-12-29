@@ -11,6 +11,6 @@ const subscribe = (onChange: () => void) => {
   query.addEventListener('change', onChange);
   return () => query.removeEventListener('change', onChange);
 };
-export const isMobileScreen = () => getMobileQuery().matches;
+const isMobileScreen = () => getMobileQuery().matches;
 
 export const useIsMobile = () => useSyncExternalStore(subscribe, isMobileScreen);

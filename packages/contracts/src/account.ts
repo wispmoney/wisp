@@ -91,7 +91,7 @@ export function supportedTimeZone(value: unknown): string | null {
 }
 
 /** A time zone {@link supportedTimeZone} knows, read as its current name. */
-export const timeZoneName = () =>
+const timeZoneName = () =>
 	z.string().transform((value, context) => {
 		const zone = supportedTimeZone(value);
 		if (zone !== null && supportedTimeZone(zone) === zone) return zone;
@@ -99,8 +99,8 @@ export const timeZoneName = () =>
 		return z.NEVER;
 	});
 
-export const MONTH_START_DAY_MIN = 1;
-export const MONTH_START_DAY_MAX = 31;
+const MONTH_START_DAY_MIN = 1;
+const MONTH_START_DAY_MAX = 31;
 
 const pickableBankId = () => z.string().refine(isPickableBankId, 'Must be a bank from the list.');
 

@@ -29,7 +29,7 @@ const baseConfig = {
 	PASSWORD_RESET_EXPIRATION: '1h',
 	PASSWORD_RESET_REDIS_KEY: 'password-reset',
 	THROTTLE_TTL: '1m',
-	THROTTLE_LIMIT: '100',
+	THROTTLE_LIMIT: '300',
 };
 
 describe('secrets and schema configuration', () => {

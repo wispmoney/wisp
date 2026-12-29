@@ -4,14 +4,13 @@ import {type BankImportFormat, bankNameText} from './imports.js';
 import {countryCode} from './request-fields.js';
 
 /** A reader for a whole standard file format, as opposed to one bank's built-in CSV or XLSX layout. */
-export type BankStandardFormat = Exclude<BankImportFormat, 'csv' | 'mixed'>;
+type BankStandardFormat = Exclude<BankImportFormat, 'csv' | 'mixed'>;
 
 /**
  * `verified`: a built-in reader reads a real export of the bank correctly, row for row (see "Verified bank" in
  * `GLOSSARY.md`). `unverified`: the bank's export menu is known, but its files go to the column mapper.
  */
-export const BANK_STATUSES = ['verified', 'unverified'] as const;
-export type BankStatus = (typeof BANK_STATUSES)[number];
+type BankStatus = 'verified' | 'unverified';
 
 /**
  * Where a bank's export steps are followed: on its website, in its app, or in `either` the same way. `unstated` when
@@ -24,7 +23,7 @@ export type BankExportPlace = (typeof BANK_EXPORT_PLACES)[number];
  * How to download the file Wisp reads: short numbered steps in the bank's own menu labels for each place that offers
  * one, and the file to pick.
  */
-export type BankExportSteps = Partial<Record<BankExportPlace, readonly string[]>> & {
+type BankExportSteps = Partial<Record<BankExportPlace, readonly string[]>> & {
 	/** The bank's website, when Wisp knows its address. */
 	address?: string;
 	file: string;
@@ -933,13 +932,6 @@ export const OTHER_BANK_EXPORT_STEPS: readonly string[] = [
 
 /** The pick for a bank the list does not name ("Another bank"); no bank in `BANK_LIST` takes this id. */
 export const OTHER_BANK_ID = 'other';
-
-/**
- * The bank a user picked before importing, sent as the optional multipart text field `bankId` of
- * `POST /bank-imports` and `POST /bank-imports/layout-proposals`: a `BANK_LIST` id or `OTHER_BANK_ID`. Any other value
- * is refused (400). The import records it, and a layout confirmed from the proposal keeps it.
- */
-export type BankImportPickedBank = {bankId?: string};
 
 /** A bank's name without what the list adds in brackets ("ASN Bank" for "ASN Bank (also SNS and RegioBank)"). */
 export const bankShortName = ({name}: Pick<Bank, 'name'>) => name.replace(/\s*\(.*\)$/, '');

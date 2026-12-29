@@ -122,8 +122,8 @@ export const configSchema = z
 
 		THROTTLE_TTL: durationSchema,
 		THROTTLE_LIMIT: z.coerce.number().int().positive(),
-		SIGN_UP_LIMIT_PER_IP_HOUR: z.coerce.number().int().positive().default(5),
-		SIGN_UP_LIMIT_PER_IP_DAY: z.coerce.number().int().positive().default(20),
+		SIGN_UP_LIMIT_PER_IP_HOUR: z.coerce.number().int().positive().default(10),
+		SIGN_UP_LIMIT_PER_IP_DAY: z.coerce.number().int().positive().default(50),
 	})
 	.superRefine((config, context) => {
 		const addIssue = (path: string, message: string) => context.addIssue({code: 'custom', path: [path], message});

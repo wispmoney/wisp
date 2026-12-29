@@ -23,9 +23,9 @@ const ANSWERS: Answer[] = [
     question: 'How do I get my transactions in?',
     answer: (
       <>
-        Download a statement file from your bank&apos;s website, then press the plus on{' '}
-        <Name>Accounts</Name> and choose <Name>Import statements</Name>. Choose your bank first to
-        see where its website keeps the export.
+        Download a statement from your bank&apos;s website, then press the plus on{' '}
+        <Name>Accounts</Name> and choose <Name>Add a statement</Name>. Choose your bank first to see
+        where its website keeps the export.
       </>
     ),
     link: {label: 'Open Accounts', to: '/accounts'},
@@ -118,10 +118,10 @@ const ANSWERS: Answer[] = [
     link: {label: 'Open Your data', to: '/settings/data'},
   },
   {
-    question: 'How do I delete my account?',
+    question: 'How do I delete my Wisp account?',
     answer: (
       <>
-        Choose <Name>Delete account</Name> in <Name>Your data</Name>. This ends your bank
+        Choose <Name>Delete Wisp account</Name> in <Name>Your data</Name>. This ends your bank
         connections and deletes your data. The backups that still hold it are deleted within 45
         days.
       </>
