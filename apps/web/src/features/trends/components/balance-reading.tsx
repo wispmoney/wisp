@@ -94,14 +94,15 @@ export function BalanceReading(figures: ReadingProps) {
   const lacksEveryRate =
     days?.counted?.lacksRate === true && days.days.every(({through}) => through === null);
   const lacksBalance = known !== undefined && !known.hasBalance;
-  const counted = known?.scope.bankAccountIds ?? [];
   const hasLine = useHasLine({
     isAsked: lacksEveryRate || lacksBalance,
-    hasLineIn: ({periods}) => hasTotalOf(periods, counted),
+    accounts: choice.accounts,
+    hasLineIn: ({periods, scope}) => hasTotalOf(periods, scope.bankAccountIds),
   });
   const hasBalanceEver = useHasLine({
     isAsked: lacksBalance,
-    hasLineIn: ({periods}) => hasBalanceOf(periods, counted),
+    accounts: choice.accounts,
+    hasLineIn: ({periods, scope}) => hasBalanceOf(periods, scope.bankAccountIds),
   });
   const reading = hasLine === undefined ? undefined : days;
   const noBalance =

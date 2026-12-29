@@ -32,16 +32,21 @@ export function balanceTrend(
   return {baseCurrency: 'EUR', interval: 'month', periods};
 }
 
-export const loseDollarRate = (page: Page, lost: 'lately' | 'aYearAgo' | 'always' = 'lately') =>
+export const loseDollarRate = (
+  page: Page,
+  lost: 'lately' | 'aYearAgo' | 'atMonthEnds' | 'always' = 'lately',
+) =>
   worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
     const response = await route.fetch();
     const trend = (await response.json()) as ScopedBankBalanceTrend;
     const read = await page.request.get(`${API_URL}/bank-connections`);
     const counted = ((await read.json()) as BankConnection[]).flatMap((one) => one.bankAccounts);
-    const from = new URL(route.request().url()).searchParams.get('from')!;
+    const {searchParams} = new URL(route.request().url());
+    const from = searchParams.get('from')!;
+    const atMonthEnds = searchParams.get('interval') === 'day' ? 10 : 0;
     const months =
       lost === 'aYearAgo' && differenceInMonths(new Date(), parseISO(from)) > 12 ? 24 : 12;
-    const known = {lately: 10, aYearAgo: months - 12, always: 0}[lost];
+    const known = {lately: 10, aYearAgo: months - 12, atMonthEnds, always: 0}[lost];
     const line = balanceTrend(
       counted.map(({id}) => ({id, start: 10, step: 0})),
       months,

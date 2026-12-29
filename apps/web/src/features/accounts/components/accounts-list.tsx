@@ -76,14 +76,15 @@ export function AccountsList({
   const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
   const shown = shownAccounts(connections);
   const isAllHidden = shown.length === 0 && hidden.length > 0;
-  const mayHaveLine = !isAsking && !hasNothingYet && shown.length > 0;
+  const hasTotal = !hasNothingYet && !isAllHidden && (!isAsking || total !== null);
+  const mayHaveLine = hasTotal && shown.length > 0;
   const hasNoDays = shown.every(({account}) => list.coveredThrough(account.id) === null);
-  const mayHaveHadLine = useHasLine({
+  const hasLine = useHasLine({
     isAsked: !isPending && mayHaveLine && (total === null || hasNoDays),
     hasLineIn: (all) => hasLineOf(all, countedAccounts(shown)),
   });
 
-  const isLineKnown = !isPending && mayHaveHadLine !== undefined;
+  const isLineKnown = !isPending && hasLine !== undefined;
   const [isDrawn, setDrawn] = useState(isLineKnown);
   if (isLineKnown && !isDrawn) setDrawn(true);
 
@@ -109,9 +110,9 @@ export function AccountsList({
 
   const frame = {
     sweeps: recalculating,
-    hasTotal: !hasNothingYet && !isAllHidden && (!isAsking || total !== null),
+    hasTotal,
     message: isAllHidden && !hasNothingYet && !isAsking && <AllHiddenMessage page='accounts' />,
-    hasLine: mayHaveLine ? mayHaveHadLine === true : total !== null,
+    hasLine: mayHaveLine && hasLine === true,
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,

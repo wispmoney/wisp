@@ -298,7 +298,7 @@ test.describe('the Accounts total on a 320px phone', () => {
       await expect(accounts.balanceRange(accounts.total)).toHaveCount(0);
     });
 
-  test('without a total in any range there is no chart or range, and with one in All alone both stay, so All leads to it', async ({
+  test('without a total in any range there is no chart or range, and with one in another range alone both stay and lead to it', async ({
     page,
     bankData,
   }) => {
@@ -318,6 +318,11 @@ test.describe('the Accounts total on a 320px phone', () => {
     await expect(accounts.total.getByTestId('chart-room')).toBeEmpty();
     await expect(accounts.balanceLine(accounts.total)).toHaveCount(0);
     await range.getByRole('tab', {name: 'All time'}).click();
+    await expect(accounts.balanceLine(accounts.total)).toHaveAttribute('aria-valuetext', /€30\.00/);
+
+    await loseDollarRate(page, 'atMonthEnds');
+    await page.goto('/accounts');
+    await range.getByRole('tab', {name: '3 months'}).click();
     await expect(accounts.balanceLine(accounts.total)).toHaveAttribute('aria-valuetext', /€30\.00/);
   });
 
