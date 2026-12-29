@@ -182,8 +182,8 @@ export function Dialog({
                   busyLabel={busyLabel}
                   failed={hasFailed(failure)}
                   whyOff={whyOff}
-                  disabled={blocked}
-                  aria-disabled={working || undefined}
+                  locked={blocked}
+                  aria-disabled={working || blocked || undefined}
                 >
                   {eitherLabel(confirm)}
                 </Button>

@@ -14,7 +14,7 @@ import {
   holdRequests,
   mockBankRefresh,
 } from '../../utils/api-mocks';
-import {nextFrames} from '../../utils/bank-refresh';
+import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {sent} from '../../utils/sent-requests';
 import {
@@ -191,6 +191,53 @@ test('an imported account can be deleted only once its imports are counted after
   await dialog.getByRole('button', {name: 'Try again'}).click();
   await expect(facts).toHaveText(['Example Card', '3', '1']);
   await expect(confirm).toBeEnabled();
+});
+
+test('while an imported account is counted again after a sync, the button to delete it keeps the focus and does nothing', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const removals = accountRemovals(page);
+  await importedCard(page);
+  const connections = await watchConnections(page);
+  const {accounts, dialog} = await askToDelete(page);
+  const confirm = dialog.getByRole('button', {name: 'Delete account'});
+  const facts = dialog.getByRole('definition');
+  await accounts.typedDelete.fill('DELETE');
+  await expect(facts).toHaveText(['Example Card', '3', '1']);
+  await expect(confirm).toBeEnabled();
+  await confirm.focus();
+  const answerNewCount = await holdRequests(page, /\/bank-transactions\?/, {method: 'GET'});
+  const syncedNow = new Date().toISOString();
+  let readsOfNewSync = 0;
+  connections.change = () => {
+    readsOfNewSync++;
+    return {lastSyncedAt: syncedNow};
+  };
+  try {
+    await expect
+      .poll(async () => {
+        if (readsOfNewSync === 0) await reopenTab(page);
+        return readsOfNewSync;
+      })
+      .toBeGreaterThan(0);
+    await expect(facts).toHaveText(['Example Card', '…', '1']);
+    await expect(confirm).toBeDisabled();
+    await nextFrames(page);
+    await expect(confirm).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await nextFrames(page);
+    await expect(dialog).toBeVisible();
+    expect(removals).toEqual([]);
+  } finally {
+    answerNewCount();
+  }
+  await expect(facts).toHaveText(['Example Card', '3', '1']);
+  await expect(confirm).toBeEnabled();
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Example Card deleted with its 3 transactions')).toBeVisible();
 });
 
 test('an import shared with a deleted account counts as going with the other one, which waits for that count', async ({

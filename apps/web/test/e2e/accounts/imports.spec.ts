@@ -19,6 +19,7 @@ import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside} from '../../utils/file-import';
 import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
+import {sent} from '../../utils/sent-requests';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -179,7 +180,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(rows.filter({hasText: '2 files · 5 new'})).toHaveCount(0);
   });
 
-  test('an import can be deleted only once what goes with it is read, by the names it has now, and a failed read is tried again there', async ({
+  test('an import can be deleted only once what goes with it is read, by the names it has now, a failed read is tried again there, and the button keeps the focus while it waits', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -195,6 +196,7 @@ test.describe('imports in Settings and on Accounts', () => {
       .getByRole('button', {name: 'Delete import'});
     await expect(remove).toBeVisible();
     await rename(page, account, 'Example New Name');
+    const removals = sent(page, 'DELETE', /^\/bank-imports\/[^/]+$/);
     const url = `${API_URL}/bank-imports`;
     const release = await holdRequests(page, url, {
       method: 'GET',
@@ -222,12 +224,21 @@ test.describe('imports in Settings and on Accounts', () => {
       await nextFrames(page);
       await expect(question).toContainText('This deletes the … transactions it added');
       await expect(confirm).toBeDisabled();
+      await confirm.focus();
+      await expect(confirm).toBeFocused();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Space');
+      await nextFrames(page);
+      expect(removals).toEqual([]);
     } finally {
       answerNames();
     }
     await expect(question).toContainText('This deletes the 2 transactions it added');
     await expect(goesToo.getByRole('listitem')).toHaveText(['Example New NameDeleted too']);
     await expect(confirm).toBeEnabled();
+    await expect(confirm).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Import deleted')).toBeVisible();
   });
 
   test('removing an import that is already gone says so and drops it from the list', async ({
