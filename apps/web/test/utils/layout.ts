@@ -2,7 +2,17 @@ import {Locator, Page, expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
+const pageStandsStill = (page: Page) =>
+  expect
+    .poll(() =>
+      page
+        .locator('[data-page-movement]')
+        .evaluateAll((pages) => pages.flatMap((shown) => shown.getAnimations()).length),
+    )
+    .toBe(0);
+
 export async function boxOf(locator: Locator) {
+  await pageStandsStill(locator.page());
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();
   return box!;
