@@ -22,6 +22,7 @@ import {cn} from '@/utils/cn';
 import type {ConnectingBank} from '@/utils/connecting-bank';
 import {formatCurrency} from '@/utils/format-currency';
 import {areAmountsHidden} from '@/utils/hidden-amounts';
+import {doneWords} from '@/utils/place-name';
 
 import {CONNECTED_INTRO} from '../utils/returned-words';
 import {BankMarkOf, Joined, type StartProps} from './connect-steps';
@@ -164,7 +165,7 @@ export function BankConnected({
       holdsFoot
       foot={
         <Button locked={isStarting} onClick={onDone}>
-          {originName === 'Home' ? 'Go to Home' : `Back to ${originName}`}
+          {doneWords(originName)}
         </Button>
       }
     >

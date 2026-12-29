@@ -6,6 +6,7 @@ import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
+import {LoadingLabel} from '@/components/shared/loading';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {
@@ -69,7 +70,7 @@ export function DuplicatesStep({
             <FailedLoad title="Couldn't load the possible duplicates" failure={failure} />
           ) : (
             <div role='status'>
-              <span className='sr-only'>Loading possible duplicates…</span>
+              <LoadingLabel>Loading possible duplicates…</LoadingLabel>
               <RowBones count={2} />
             </div>
           )

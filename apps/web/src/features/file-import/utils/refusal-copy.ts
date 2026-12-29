@@ -9,9 +9,11 @@ import {
   type ErrorCopy,
   bankImportRefusalCopy,
 } from '@wisp/contracts';
+import {format} from 'date-fns';
 
 import {describeFailure, rateLimitDescription} from '@/components/shared/load-failure';
 import {HttpError, NetworkError, errorCode} from '@/utils/api';
+import {formatCount} from '@/utils/count';
 
 import {layoutBank} from './supported-files';
 
@@ -25,13 +27,11 @@ const MAPPER_COPY: ErrorCopy = {
   description: `Wisp can still work out the columns. ${MAPPER_SENDS}`,
 };
 
-const timeFormat = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit'});
-
 function retryWhen(retryAt: string | undefined, now = new Date()) {
   const at = retryAt ? new Date(retryAt) : null;
   return !at
     ? 'tomorrow'
-    : `${at.toDateString() === now.toDateString() ? 'today' : 'tomorrow'} at ${timeFormat.format(at)}`;
+    : `${at.toDateString() === now.toDateString() ? 'today' : 'tomorrow'} at ${format(at, 'HH:mm')}`;
 }
 
 const RETRYABLE_CODES: readonly RefusalCode[] = ['account_busy', 'import_busy'];
@@ -219,9 +219,11 @@ function outcomeOf(failure: ShownFailure, count: number, kept: 'files' | 'names'
   const isOneOfSeveral = failure.kind === 'refused' && failure.file !== null && count > 1;
   if (isOneOfSeveral) {
     const none =
-      count === 2 ? 'Neither file was imported.' : `None of the ${count} files was imported.`;
+      count === 2
+        ? 'Neither file was imported.'
+        : `None of the ${formatCount(count)} files was imported.`;
     if (kept !== null) return none;
-    return `${none} You can import the other ${count === 2 ? 'one' : count - 1} without it.`;
+    return `${none} You can import the other ${count === 2 ? 'one' : formatCount(count - 1)} without it.`;
   }
   const isKept = failure.kind === 'failed' || failure.retry;
   if (kept === 'names') return failure.kind === 'refused' ? BANK_IMPORT_NOTHING_IMPORTED : '';

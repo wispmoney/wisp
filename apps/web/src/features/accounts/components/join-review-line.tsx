@@ -1,6 +1,7 @@
 import {Link2} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
+import {formatCount} from '@/utils/count';
 
 import {BankLine} from './bank-line';
 
@@ -27,7 +28,7 @@ export function JoinReviewLine({
         </Button>
       }
     >
-      You may already import {count} of these accounts
+      You may already import {formatCount(count)} of these accounts
     </BankLine>
   );
 }

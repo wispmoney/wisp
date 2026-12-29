@@ -51,6 +51,7 @@ async function backFromBank(page: Page, result: 'cancelled' | 'no_accounts') {
 }
 
 const START_FAILED = "Couldn't add the bank connection. Try again in a moment.";
+const RECONNECT_FAILED = "Couldn't reconnect the bank. Try again in a moment.";
 
 test.describe('Connect a bank from Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
@@ -468,7 +469,7 @@ test.describe('Connect a bank from Add data', () => {
     await reconnect.click();
     const retry = root.getByRole('button', {name: 'Try again'});
     await expect(retry).toBeFocused();
-    await expect(root.getByRole('status').getByRole('alert')).toHaveText(START_FAILED);
+    await expect(root.getByRole('status').getByRole('alert')).toHaveText(RECONNECT_FAILED);
     await expect(ended).toHaveCSS('opacity', '0');
     expect(await boxOf(root.getByRole('status'))).toEqual(line);
     expect(await boxOf(retry)).toEqual(before);

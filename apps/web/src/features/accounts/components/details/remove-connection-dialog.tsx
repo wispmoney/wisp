@@ -15,6 +15,7 @@ import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useFreshAnswer} from '@/hooks/use-fresh-answer';
+import {formatCount} from '@/utils/count';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {useDeleteBankConnection} from '../../api/use-delete-bank-connection';
@@ -86,7 +87,10 @@ export function RemoveConnectionDialog({
     },
   );
   const count = answer?.find(({id}) => id === connection.id)?.bankAccounts.length;
-  const accounts = count === 1 ? 'account and its' : `${count ?? '…'} accounts and their`;
+  const accounts =
+    count === 1
+      ? 'account and its'
+      : `${count === undefined ? '…' : formatCount(count)} accounts and their`;
 
   const remove = async () => {
     const report = failure.attempt(failedIn(words));

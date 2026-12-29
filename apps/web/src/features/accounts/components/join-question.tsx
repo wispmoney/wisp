@@ -16,13 +16,14 @@ import {
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
 import {BankMark} from '@/features/banking/components/bank-mark';
-import {shortDate} from '@/features/banking/utils/account-freshness';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {countLabel} from '@/utils/count-label';
+import {datedRangeLabel} from '@/utils/day-labels';
+import {localDate} from '@/utils/month';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
 import {joinCandidatesQueryOptions} from '../api/use-join-candidates';
@@ -87,10 +88,8 @@ function useFreshPairs(asking: {open: boolean; sending: boolean}) {
   };
 }
 
-function dayRange(from: string | null, through: string | null) {
-  if (!from || !through) return null;
-  return from === through ? shortDate(through) : `${shortDate(from)} to ${shortDate(through)}`;
-}
+const dayRange = (from: string | null, through: string | null) =>
+  from && through ? datedRangeLabel(from, through, localDate()) : null;
 
 function Question({
   open,

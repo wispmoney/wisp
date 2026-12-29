@@ -4,7 +4,13 @@ import type {BankImportError} from '@wisp/contracts';
 import {dateExample, layoutProposal} from '../../data/bank-import-layout-proposal.data';
 import {API_URL, addDataPage, expect, sidebar, test} from '../../fixtures';
 import {columnCheck} from '../../parts/column-check';
-import {MALFORMED_REQUEST, errorReply, fulfillJson, rateLimited} from '../../utils/api-mocks';
+import {
+  MALFORMED_REQUEST,
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {
   LAYOUT_ID,
   RESERVED_BANK_NAME,
@@ -121,7 +127,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const {rows} = check;
     await expect(check.heading).toBeFocused();
     expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);
-    await expect(dialog.getByText('9 transactions · 2 Mar – 10 Mar 2026')).toBeVisible();
+    await expect(dialog.getByText('9 transactions · 2 – 10 Mar', {exact: true})).toBeVisible();
     await expect(check.dates.getByRole('row').last()).toHaveText('02.03.20262 March 2026');
     await expect(rows).toHaveCount(7);
     await expect(rows.first()).toContainText('Card payment Example Shop');
@@ -534,7 +540,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(alert.getByText("You've reached the limit of 5 tries in 24 hours")).toBeVisible();
     await expect(alert).toContainText(
-      /Every try counts, also one that didn't work or that you cancelled\. You can try again today at (16:30|4:30\sPM)\. Nothing was imported\./,
+      "Every try counts, also one that didn't work or that you cancelled. You can try again today at 16:30. Nothing was imported.",
     );
   });
 
@@ -606,6 +612,50 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(yours).toHaveText([/^Example Savings Bank/]);
     await expect(removeNext).toBeFocused();
     expect(api.removed).toEqual([LAYOUT_ID]);
+  });
+
+  async function loseRemoval(page: Page, {arrives}: {arrives: boolean}) {
+    const layout = {id: LAYOUT_ID, bankName: 'Example Bank', createdAt: TODAY.toISOString()};
+    const api = await mockFileImport(page, {mapper: true, layouts: [layout]});
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/layouts/${LAYOUT_ID}`, {
+      method: 'DELETE',
+      times: 1,
+      then: async (route) => {
+        api.layouts = arrives ? [] : api.layouts;
+        await route.abort('internetdisconnected');
+      },
+    });
+    const yours = dialog.getByRole('list', {name: 'Added by you'}).getByRole('listitem');
+    const remove = dialog.getByRole('button', {name: 'Remove Example Bank'});
+    try {
+      await remove.click();
+      await expect(yours).toContainText('Removing…');
+    } finally {
+      release();
+    }
+    return {yours, remove};
+  }
+
+  test('a file type of your own whose removal got no answer leaves the list once it is gone', async ({
+    page,
+  }) => {
+    const {yours} = await loseRemoval(page, {arrives: true});
+    await expect(yours).toHaveCount(0);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
+
+  test('a file type of your own whose removal got no answer can be tried again once the list still has it', async ({
+    page,
+  }) => {
+    const {yours, remove} = await loseRemoval(page, {arrives: false});
+    await expect(yours.getByRole('alert')).toHaveText("Couldn't remove Example Bank. Try again.");
+    await expect(remove).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await remove.click();
+    await expect(yours).toHaveCount(0);
   });
 
   test('the currency of a file that names none is found by name or code, among currencies with and without current rates', async ({
