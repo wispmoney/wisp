@@ -133,7 +133,7 @@ ruleTester.run('design/bans', design.rules.bans, {
       name: 'a ring marking a selected state',
       code: `const a = 'data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset';`,
     },
-    {name: 'a decorative edge', code: `const a = 'ring-1 ring-inset ring-chart-secondary-edge';`},
+    {name: 'a decorative edge', code: `const a = 'ring-1 ring-inset ring-logo-ring';`},
     {name: 'a flat background', code: `const a = <div className="bg-card backdrop-opacity-50" />;`},
     {
       name: 'a destructive button with layout and type classes',
