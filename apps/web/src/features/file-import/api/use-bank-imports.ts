@@ -6,6 +6,7 @@ import {invalidateBankDerivedData} from '@/features/banking/api/invalidate-bank-
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
+import {isRateLimited} from '@/utils/save-failure';
 
 import {isApiServerError} from '../utils/import-availability';
 
@@ -27,7 +28,7 @@ export const bankImportsQueryOptions = queryOptions({
     !isImportSwitchedOff(error) &&
     !isAuthError(error) &&
     !(error instanceof SessionChangedError) &&
-    !(error instanceof HttpError && error.status === 429) &&
+    !isRateLimited(error) &&
     failureCount < 3,
 });
 
@@ -43,9 +44,24 @@ export function useBankImports() {
   } = useQuery(bankImportsQueryOptions);
   const data = list?.imports;
   const state = importState(data !== undefined, error);
+  const isHidden =
+    state === 'off' || (state === 'unknown' && fetchStatus === 'idle' && !isUnanswered(error));
   const mapper = list?.mapper ?? false;
-  return {data, isPlaceholderData, error, isError, isFetching, fetchStatus, refetch, state, mapper};
+  return {
+    data,
+    isPlaceholderData,
+    error,
+    isError,
+    isFetching,
+    fetchStatus,
+    refetch,
+    state,
+    isHidden,
+    mapper,
+  };
 }
+
+const isUnanswered = (error: unknown) => error instanceof NetworkError || isRateLimited(error);
 
 function importState(loaded: boolean, error: unknown): 'on' | 'off' | 'unknown' {
   if (loaded) return 'on';

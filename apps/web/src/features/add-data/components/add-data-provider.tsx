@@ -95,12 +95,12 @@ export function AddDataProvider({children}: {children: ReactNode}) {
       ...actions,
       dropEnabled: !steps.open && !steps.busy,
       importOn,
-      importSettled,
+      areImportsHidden: imports.isHidden,
       awaitsImportAnswer,
       bankSync,
       isStarting,
     }),
-    [actions, awaitsImportAnswer, bankSync, importOn, importSettled, isStarting, steps],
+    [actions, awaitsImportAnswer, bankSync, importOn, imports.isHidden, isStarting, steps],
   );
 
   return (
