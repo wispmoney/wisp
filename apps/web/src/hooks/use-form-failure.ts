@@ -11,7 +11,7 @@ export function useFormFailure(
   entered: unknown,
   {isLive, textOf}: FormFailureOptions,
 ) {
-  const {inPlace, giveWay, trackOpen, attempt: attemptAt} = useFailureReport(messages);
+  const {inPlace, giveWay, trackOpen, attempt: attemptAt} = useFailureReport(messages, {isLive});
   useEffect(() => trackOpen(true), [trackOpen]);
 
   const now = JSON.stringify(entered);
@@ -25,11 +25,10 @@ export function useFormFailure(
   const mayHaveSaved = useCallback(() => wasUnconfirmed.current, []);
   const attempt = useCallback(() => {
     giveWay();
-    return (error: unknown) => {
+    return (error: unknown, known?: Parameters<ReturnType<typeof attemptAt>>[1]) => {
       if (isUnconfirmed(error)) wasUnconfirmed.current = true;
-      if (!isLive()) trackOpen(false);
-      attemptAt(textOf?.(error))(error);
+      attemptAt(textOf?.(error))(error, known);
     };
-  }, [attemptAt, giveWay, isLive, textOf, trackOpen]);
+  }, [attemptAt, giveWay, textOf]);
   return {inPlace, attempt, mayHaveSaved};
 }

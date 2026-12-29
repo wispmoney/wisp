@@ -20,10 +20,8 @@ export function useTagFailure(message: string, entered: unknown) {
   const {attempt: attemptAt, ...failure} = useFormFailure(message, entered, {isLive, textOf});
   const attempt = () => {
     const report = attemptAt();
-    return (error: unknown) => {
-      if (tagNameTaken(error) && isLive()) setNameProblem(textOf(error));
-      else report(error);
-    };
+    return (error: unknown) =>
+      report(error, tagNameTaken(error) ? {show: setNameProblem} : undefined);
   };
   return {
     ...failure,

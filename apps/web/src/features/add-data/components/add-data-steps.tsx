@@ -290,7 +290,7 @@ export function AddDataSteps({
   const back =
     search.step === 'change' && before !== addressKey({...search, step: 'columns'})
       ? fileImport.checkColumns
-      : before !== null && (() => window.history.back());
+      : before !== null && (() => router.history.back());
 
   const skipSetup = () => {
     const skippedAt = entryKey(router.state.location);

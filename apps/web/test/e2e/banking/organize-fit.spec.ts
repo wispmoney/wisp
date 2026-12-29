@@ -11,6 +11,7 @@ import {
 import {paid} from '../../data/home-bank-data.data';
 import {API_URL, expect, organizeSheet, test} from '../../fixtures';
 import {
+  errorReply,
   fulfillError,
   fulfillJson,
   holdRequests,
@@ -30,6 +31,7 @@ import {
   setTextSize,
   storeTheme,
 } from '../../utils/layout';
+import {slowStepsBack} from '../../utils/slow-history';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.use({serviceWorkers: 'block'});
@@ -262,7 +264,40 @@ for (const width of [390, 1280])
     await expect(sheet.name).toHaveValue('Example trip');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
+    await slowStepsBack(page);
     await failSaving(() => sheet.close.click());
     await expect(toasts(page)).toContainText(said);
+    await expect(sheet.root).toBeHidden();
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
   });
+
+test('a tag name that turns out to be taken after its form was closed is told once in a notice', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [{transactions: [paid('2026-10-10', '-9.00', 'Example Bar', 'EATING_OUT')]}],
+  });
+  await page.goto('/transactions');
+  const sheet = organizeSheet(page);
+  await sheet.openTags();
+  await sheet.newTag.click();
+  await sheet.name.fill('Example trip');
+  await errorReply(page, `${API_URL}/tags`, {
+    method: 'POST',
+    status: 409,
+    body: {statusCode: 409, code: 'tag_name_taken', message: 'Synthetic failure'},
+  });
+  const release = await holdRequests(page, `${API_URL}/tags`, {method: 'POST'});
+  await slowStepsBack(page);
+  try {
+    await sheet.commit.click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await sheet.close.click();
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toContainText('You already have a tag with this name.');
+  await expect(sheet.root).toBeHidden();
+  expect(await countAfterToasts(page, toasts(page))).toBe(1);
+});
