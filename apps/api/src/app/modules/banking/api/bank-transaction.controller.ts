@@ -87,7 +87,7 @@ import {BankTransactionHistoryService} from '../transactions/bank-transaction-hi
 import {BankTransactionService} from '../transactions/bank-transaction.service';
 import {BulkCategoryService} from '../transactions/bulk-category.service';
 import {toBulkSelection} from '../transactions/bulk-selection';
-import {BROWSING_THROTTLE} from './constants/throttle.constants';
+import {BROWSING_THROTTLE, TRANSACTIONS_THROTTLE} from './constants/throttle.constants';
 import {UUID_PIPE} from './pipes/uuid.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -109,7 +109,7 @@ export class BankTransactionController {
 
 	@Get()
 	@TokenReadable()
-	@Throttle(BROWSING_THROTTLE)
+	@Throttle(TRANSACTIONS_THROTTLE)
 	findAll(
 		@CurrentAccount() account: Account,
 		@Query(TRANSACTIONS_QUERY) query: BankTransactionsQuery,

@@ -40,7 +40,8 @@ export function comparedPace(pace: ScopedSpendingPace, against: SpendingComparis
 
 export function newAccountsOf(pace: ScopedSpendingPace, against: SpendingComparison) {
   const {start, scope} = pace;
-  const compareFrom = [start, ...(comparedPace(pace, against)?.starts ?? [])].sort()[0];
+  const starts = comparedPace(pace, against)?.starts ?? [];
+  const compareFrom = starts.reduce((first, day) => (day < first ? day : first), start);
   return scope.newAccounts.filter(({coveredFrom}) => coveredFrom >= compareFrom);
 }
 
@@ -111,7 +112,7 @@ export function spendingDays(
       compared: known && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
     };
   });
-  return {days, counted: counted > 0 ? days[counted - 1] : null, comparison};
+  return {days, counted: days[counted - 1] ?? null, comparison};
 }
 
 export type TransactionsSearch = Partial<BankTransactionSearchParams>;

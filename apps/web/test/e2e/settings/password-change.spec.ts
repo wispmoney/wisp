@@ -139,7 +139,7 @@ test('says before it is done that it logs out other devices and ends access toke
   await expect(security.devices).toHaveCount(2);
   await security.changePassword.click();
   await expect(security.passwordForm).toContainText(
-    'Changing your password logs out your other devices and ends your access tokens.',
+    'This logs out your other devices, and your access tokens stop working.',
   );
   await security.currentPassword.fill(freshAccount.password);
   await security.newPassword.fill('another-example-password');

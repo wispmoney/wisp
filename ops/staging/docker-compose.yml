@@ -118,7 +118,7 @@ services:
             PASSWORD_RESET_EXPIRATION: 24h
             PASSWORD_RESET_REDIS_KEY: wisp-staging-password-reset
             THROTTLE_TTL: 1m
-            THROTTLE_LIMIT: '100'
+            THROTTLE_LIMIT: '300'
             WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
             WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
             WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}

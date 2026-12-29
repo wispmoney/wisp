@@ -4,9 +4,9 @@ import {useSyncExternalStore} from 'react';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {endExpiredSession, queryClient} from '@/query-client';
 import {HttpError, announceAccountChange, api} from '@/utils/api';
+import {normalizeEmail} from '@/utils/normalize-email';
 import {onSessionEnd} from '@/utils/session-end';
 
-import {normalizeEmail} from '../utils/normalize-email';
 import {
   type SignUpAsk,
   hearSignUpTabs,

@@ -69,8 +69,8 @@ export function BankAlerts({settings}: {settings?: NotificationSettings}) {
           <Row
             look='wrapped'
             action
-            title='Install Wisp to get notifications'
-            detail='Notifications work only in the installed app.'
+            title='Add Wisp to your home screen to get notifications'
+            detail='Then open Wisp from there to turn them on.'
           />
         }
       />

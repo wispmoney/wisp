@@ -1,10 +1,11 @@
-import {Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Req, Res, UseGuards} from '@nestjs/common';
+import {Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Req, Res} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import {
 	type Account as AccountResponse,
 	type EmailChangeRequest,
 	type EmailChangeVerifyRequest,
 	type EmailVerifyRequest,
+	type LogInRequest,
 	type PasswordChangeRequest,
 	type PasswordResetRequest,
 	type PasswordResetVerifyRequest,
@@ -16,6 +17,7 @@ import {
 	emailChangeRequestSchema,
 	emailChangeVerifyRequestSchema,
 	emailVerifyRequestSchema,
+	logInRequestSchema,
 	passwordChangeRequestSchema,
 	passwordResetRequestSchema,
 	passwordResetVerifyRequestSchema,
@@ -26,12 +28,7 @@ import {
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {
-	CODE_RESEND_DAY_WINDOW,
-	CODE_RESEND_MINUTE_WINDOW,
-	SIGN_UP_DAY_WINDOW,
-	SIGN_UP_HOUR_WINDOW,
-} from '@core/rate-limit/rate-limit.module';
+import {SIGN_UP_DAY_WINDOW, SIGN_UP_HOUR_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {SessionService} from '@core/session/session.service';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
@@ -40,11 +37,9 @@ import {toAccountResponse} from '@modules/account/api/account-response';
 import {CurrentAccount} from '../decorators/current-user.decorator';
 import {Public} from '../decorators/public.decorator';
 import {SkipEmailVerification} from '../decorators/skip-email-verification.decorator';
-import {LocalLogInGuard} from '../guards/local-login.guard';
 import {AuthService} from '../services/auth.service';
 import {EmailVerifierService} from '../services/email-verifier.service';
 import {PasswordResetService} from '../services/password-reset.service';
-import {bodyEmail} from './body-email';
 
 @Controller('auth')
 export class AuthController {
@@ -59,7 +54,11 @@ export class AuthController {
 	@Public()
 	@Post('signup')
 	@HttpCode(204)
-	@Throttle({default: {limit: 6, ttl: minutes(1)}, [SIGN_UP_HOUR_WINDOW]: {}, [SIGN_UP_DAY_WINDOW]: {}})
+	@Throttle({
+		default: {limit: 6, ttl: minutes(1)},
+		[SIGN_UP_HOUR_WINDOW]: {},
+		[SIGN_UP_DAY_WINDOW]: {},
+	})
 	async signUp(@Body(new ZodValidationPipe(signUpRequestSchema)) dto: SignUpRequest): Promise<void> {
 		await this.authService.signUp(dto);
 	}
@@ -67,16 +66,17 @@ export class AuthController {
 	@Public()
 	@Post('login')
 	@HttpCode(200)
-	@UseGuards(LocalLogInGuard)
-	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	logIn(@CurrentAccount() account: Account): AccountResponse {
-		return toAccountResponse(account);
+	@Throttle({default: {limit: 20, ttl: minutes(1)}})
+	async logIn(
+		@Body(new ZodValidationPipe(logInRequestSchema)) dto: LogInRequest,
+		@Req() request: Request,
+	): Promise<AccountResponse> {
+		return toAccountResponse(await this.authService.logInWithPassword(dto, request));
 	}
 
 	@Post('logout')
 	@HttpCode(204)
 	@SkipEmailVerification()
-	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async logOut(@Req() request: Request, @Res({passthrough: true}) res: Response): Promise<void> {
 		res.clearCookie(this.configurationService.get('SESSION_COOKIE_NAME'), {
 			path: this.configurationService.get('SESSION_COOKIE_PATH'),
@@ -87,11 +87,7 @@ export class AuthController {
 	@Public()
 	@Post('signup/resend')
 	@HttpCode(204)
-	@Throttle({
-		default: {limit: 6, ttl: minutes(1)},
-		[CODE_RESEND_MINUTE_WINDOW]: {getTracker: bodyEmail},
-		[CODE_RESEND_DAY_WINDOW]: {getTracker: bodyEmail},
-	})
+	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async resendWelcomeEmail(
 		@Body(new ZodValidationPipe(signUpResendRequestSchema)) dto: SignUpResendRequest,
 	): Promise<void> {

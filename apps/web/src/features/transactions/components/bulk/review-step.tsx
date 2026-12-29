@@ -9,6 +9,7 @@ import {formatBankTransactionCategory} from '@/features/banking/utils/formatters
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {realText, withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
 import {signedAmount} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';
@@ -21,7 +22,7 @@ type Similar = BankTransactionBulkCategoryPreview['transactions'];
 function similarDetail(rows: Similar, total: number) {
   const merchants = new Set(rows.map((row) => realText(row.displayDescription))).size;
   if (total === 0) return 'None from these merchants';
-  return `${total.toLocaleString()} more from ${merchants === 1 ? 'this merchant' : 'these merchants'}`;
+  return `${formatCount(total)} more from ${merchants === 1 ? 'this merchant' : 'these merchants'}`;
 }
 
 export function BulkReviewStep({
@@ -89,7 +90,7 @@ export function BulkReviewStep({
           </ul>
           {older > 0 && (
             <p className='pt-2 text-detail text-ink-quiet'>
-              {`Only the newest ${similar.length} can change at once. ${older.toLocaleString()} older ${older === 1 ? 'one stays as it is' : 'ones stay as they are'}.`}
+              {`Only the newest ${formatCount(similar.length)} can change at once. ${formatCount(older)} older ${older === 1 ? 'one stays as it is' : 'ones stay as they are'}.`}
             </p>
           )}
         </div>

@@ -2,6 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 
 import {TODAY, history} from '../../data/test-bank-data.data';
 import {expect, filterPanel, test} from '../../fixtures';
+import {runClock} from '../../utils/clock';
 import {animationsSettled, boxOf} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -10,6 +11,8 @@ test.beforeEach(async ({page, bankData}) => {
   await bankData({accounts: [{name: 'Example Current', transactions: history()}]});
   await page.clock.setFixedTime(TODAY);
 });
+
+const PAST_A_DOUBLE_PRESS = 1_000;
 
 type Press = (page: Page, x: number, y: number) => Promise<void>;
 
@@ -40,6 +43,7 @@ for (const [name, hasTouch, press] of POINTERS)
       await pressButton();
       await expect(heading('Filters')).toBeFocused();
       await animationsSettled(root);
+      await runClock(page, PAST_A_DOUBLE_PRESS);
       await pressButton();
       await expectClosed(page, root, trigger);
 
@@ -47,6 +51,7 @@ for (const [name, hasTouch, press] of POINTERS)
       await facet('Category').click();
       await expect(heading('Category')).toBeFocused();
       await animationsSettled(root);
+      await runClock(page, PAST_A_DOUBLE_PRESS);
       await pressButton();
       await expectClosed(page, root, trigger);
     });
