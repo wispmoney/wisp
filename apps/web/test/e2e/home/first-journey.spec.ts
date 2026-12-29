@@ -18,7 +18,7 @@ const NOT_CHOSEN = {category: 'NEEDS_REVIEW', source: 'AI'};
 
 type Hands = {
   press: (control: Locator, position?: {x: number; y: number}) => Promise<void>;
-  tick: (control: Locator) => Promise<void>;
+  tick: (control: Locator, position?: {x: number; y: number}) => Promise<void>;
   readDay12: (page: Page) => Promise<void>;
   chooseGroceries: (page: Page) => Promise<void>;
 };
@@ -30,14 +30,14 @@ async function pointAtDay12(page: Page, press: (x: number, y: number) => Promise
 
 const touch: Hands = {
   press: (control, position) => control.tap({position}),
-  tick: (control) => control.tap(),
+  tick: (control, position) => control.tap({position}),
   readDay12: (page) => pointAtDay12(page, (x, y) => page.touchscreen.tap(x, y)),
   chooseGroceries: (page) => transactionDetails(page).option('Groceries').tap(),
 };
 
 const mouse: Hands = {
   press: (control, position) => control.click({position}),
-  tick: (control) => control.click(),
+  tick: (control, position) => control.click({position}),
   readDay12: (page) => pointAtDay12(page, (x, y) => page.mouse.click(x, y)),
   chooseGroceries: (page) => transactionDetails(page).option('Groceries').click(),
 };
@@ -67,7 +67,7 @@ const keyboard: Hands = {
 };
 
 const PHONE = {width: 390, height: 844};
-const AWAY_FROM_ROW_PRESS = {x: 24, y: 16};
+const AWAY_FROM_LAST_PRESS = {x: 24, y: 16};
 const DESKTOP = {width: 1280, height: 900};
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -125,9 +125,12 @@ for (const {how, hands, viewport, hasTouch} of [
       const details = transactionDetails(page);
       const rows = main.getByRole('listitem', {includeHidden: true}).filter({hasText: SHOP});
       await hands.press(rows.filter({hasText: '-€12.40'}).getByRole('button', {name: SHOP}));
-      await hands.press(details.category, AWAY_FROM_ROW_PRESS);
+      await hands.press(details.category, AWAY_FROM_LAST_PRESS);
       await hands.chooseGroceries(page);
-      await hands.tick(details.similar.getByRole('checkbox', {name: /-€8\.10/}));
+      await hands.tick(
+        details.similar.getByRole('checkbox', {name: /-€8\.10/}),
+        AWAY_FROM_LAST_PRESS,
+      );
       await hands.press(details.button('Update 2 transactions'));
       await expect(details.category).toHaveText('2 updatedGroceries');
       await expect(rows).toContainText(['Uncategorized', 'Groceries', 'Groceries']);
