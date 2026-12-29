@@ -27,7 +27,7 @@ import {
   worstCase,
   worstConnections,
 } from '../../data/home-worst-case.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {expect, home, sidebar, test, toDo} from '../../fixtures';
 import {SETTLED_REPORTING_CURRENCY, mockApi} from '../../utils/api-mocks';
 import {
   atLargeText,
@@ -437,7 +437,7 @@ async function expectDesktopShell(page: Page, data: ShellData, theme: 'light' | 
   expect(profile).toMatchObject({width: 34, height: 34});
   expect(profile.x + profile.width).toBe(1440 - 72);
   await expect(shownBadge(item('Transactions, '), data)).toBeVisible();
-  await expect(item('Accounts').locator('i')).toHaveCount(Number(data.bankProblem));
+  await expect(toDo(page).dot).toHaveCount(Number(data.bankProblem));
 }
 
 async function expectPhoneShell(

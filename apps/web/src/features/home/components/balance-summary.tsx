@@ -71,20 +71,21 @@ export function BalanceButton({failure, ...balance}: BalanceProps) {
 }
 
 function FailedBalance({failure}: {failure: Failure}) {
+  const usual = totalText(undefined);
   return (
-    <div className='relative min-w-0 flex-1 font-text'>
-      <span aria-hidden className='invisible flex min-h-control flex-col justify-center'>
+    <FigureRoom longest={usual} className='relative'>
+      <span aria-hidden className='invisible flex min-h-control flex-col justify-center font-text'>
         <small className='text-detail'>{'\u00a0'}</small>
         <strong className='flex'>
-          <Figure size='portfolio' longest={{text: '0'}}>
+          <Figure size='portfolio' longest={usual}>
             {'\u00a0'}
           </Figure>
         </strong>
       </span>
-      <div data-opener-part='balance' className='absolute inset-0 flex items-center'>
+      <div data-opener-part='balance' className='absolute inset-0 flex items-center font-text'>
         <FailedLoad size='header' title="Couldn't load your balance" failure={failure} />
       </div>
-    </div>
+    </FigureRoom>
   );
 }
 
