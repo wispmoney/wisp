@@ -7,8 +7,8 @@ import {Layer, type LayerProps} from '@/components/core/layer';
 import {StateBlock} from '@/components/core/state-block';
 import {StepMovement} from '@/components/core/step-movement';
 import {useBankRemoval} from '@/features/banking/api/running-bank-removal';
+import {useIsAccountRemoval} from '@/features/banking/api/use-bank-account-settings';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
-import {useIsAccountRemoval} from '@/features/file-import/api/use-bank-account-settings';
 import {useOpenersIn} from '@/hooks/use-opener';
 
 import {BalanceStep} from './balance-step';

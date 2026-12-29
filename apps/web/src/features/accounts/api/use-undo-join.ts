@@ -1,7 +1,7 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
+import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
 import {dropJoinUndo} from '@/features/banking/api/use-get-all-bank-connections';
-import {invalidateAfterImportChange} from '@/features/file-import/api/use-bank-imports';
 import {type HttpError, NetworkError, api} from '@/utils/api';
 
 const send = (undoId: string) => api.post<void>(`/bank-connections/join/undo/${undoId}`);

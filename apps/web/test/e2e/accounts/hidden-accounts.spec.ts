@@ -1,8 +1,15 @@
 import type {TestBankAccountInput, UpdateBankAccountRequest} from '@wisp/contracts';
+import {format, subDays} from 'date-fns';
 
-import {API_URL, accountsPage, expect, test} from '../../fixtures';
-import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
+import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
+import {
+  errorReply,
+  holdRequests,
+  mockBankRefresh,
+  transformBankConnections,
+} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, pageScroller, wheelIntoView, wheelPage} from '../../utils/layout';
+import {reconnect} from '../../utils/requests';
 import {sent} from '../../utils/sent-requests';
 
 const BANK = 'Example Bank';
@@ -62,6 +69,103 @@ test('hides an account from its panel with the total dropping, lists it under Hi
   await expect(accounts.hiddenAccounts).toHaveCount(0);
   await expect(accounts.totalFigure).toHaveText('€1,335.00');
   expect(updates[updates.length - 1]).toEqual({isHidden: false});
+});
+
+test('the last shown account hidden elsewhere opens the list of hidden ones without taking the focus, and showing one again leaves it open', async ({
+  page,
+  bankData,
+}) => {
+  const {connectionId, bankAccounts} = await bankData({
+    bankName: BANK,
+    accounts: [checking, {...savings, alias: 'Holiday savings', hidden: true}],
+  });
+  await page.goto('/accounts');
+  const {account, hiddenAccounts, hiddenList, hideSwitch} = accountsPage(page);
+  const holiday = hiddenList.getByRole('button', {name: /^Holiday savings/});
+  await expect(hiddenAccounts).toHaveAttribute('aria-expanded', 'false');
+  const hiddenElsewhere = await page.request.patch(
+    `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`,
+    {headers: APP_ORIGIN_HEADERS, data: {isHidden: true}},
+  );
+  expect(hiddenElsewhere.status()).toBe(200);
+  await reconnect(page);
+  await expect(hiddenAccounts).toHaveText('Hidden accounts · 2');
+  await expect(hiddenAccounts).toHaveAttribute('aria-expanded', 'true');
+  await expect(holiday).toBeVisible();
+  await expect(hiddenAccounts).not.toBeFocused();
+
+  await account('Example Checking').click();
+  await hideSwitch.click();
+  await expect(hideSwitch).not.toBeChecked();
+  await expect(hiddenAccounts).toHaveText('Hidden accounts · 1');
+  await expect(hiddenAccounts).toHaveAttribute('aria-expanded', 'true');
+  await expect(holiday).toBeVisible();
+});
+
+for (const width of [390, 1480])
+  test(`at ${width}px hiding the last shown account puts a message in the place of the total and its chart, keeps the open account and the focus, and showing it brings both back`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const {bankAccounts} = await bankData({
+      bankName: BANK,
+      accounts: [
+        {
+          ...checking,
+          transactionsFetchedThrough: format(new Date(), 'yyyy-MM-dd'),
+          transactions: [
+            {amount: '-10.00', bookingDate: format(subDays(new Date(), 40), 'yyyy-MM-dd')},
+          ],
+        },
+      ],
+    });
+    await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+    const {panel, hideSwitch} = accountsPage(page);
+    const total = page.getByRole('region', {name: 'Total balance', includeHidden: true});
+    const chart = total.getByRole('slider', {includeHidden: true});
+    const name = panel.getByRole('heading', {name: 'Example Checking'});
+    const says = page.getByText('All your accounts are hidden', {exact: true});
+    await expect(name).toBeVisible();
+    await expect(chart).toHaveCount(1);
+    await hideSwitch.click();
+    await expect(hideSwitch).toBeChecked();
+    await expect(says).toHaveCount(1);
+    await expect(total).toHaveCount(0);
+    await expect(hideSwitch).toBeFocused();
+    await expect(name).toBeVisible();
+
+    await hideSwitch.click();
+    await expect(hideSwitch).not.toBeChecked();
+    await expect(says).toHaveCount(0);
+    await expect(total).toContainText('€1,234.56');
+    await expect(chart).toHaveCount(1);
+    await expect(hideSwitch).toBeFocused();
+    await expect(name).toBeVisible();
+  });
+
+test('hidden accounts whose bank has given nothing yet stand under the message that all are hidden', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    bankName: BANK,
+    accounts: [{name: 'Example Checking', hidden: true}],
+  });
+  await transformBankConnections(page, (connections) =>
+    connections.map((connection) => ({
+      ...connection,
+      lastSyncedAt: null,
+      lastSuccessfulSyncAt: null,
+      syncStatus: 'PARTIAL',
+    })),
+  );
+  await page.goto('/accounts');
+  const {hiddenList, total} = accountsPage(page);
+  await expect(page.getByText('All your accounts are hidden', {exact: true})).toHaveCount(1);
+  await expect(page.getByText('Show one to see its balance here.')).toBeVisible();
+  await expect(hiddenList.getByRole('button', {name: /^Example Checking/})).toBeVisible();
+  await expect(total).toHaveCount(0);
 });
 
 test('the switch that hides an account keeps what is below it in place while offline and while saving', async ({

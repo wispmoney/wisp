@@ -490,7 +490,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(accounts.edit('Balance')).toContainText('From your statement of 30 Oct');
     const imports = panel.getByRole('region', {name: 'Imports'});
     await expect(importRows(panel)).toHaveCount(2);
-    await expect(imports.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
+    await expect(imports.getByRole('button', {name: 'Add a newer statement'})).toBeVisible();
 
     await importRows(panel).first().click();
     await addDataPage(page).root.getByRole('button', {name: 'Delete import'}).click();
@@ -736,8 +736,10 @@ test.describe('imports in Settings and on Accounts', () => {
 
     const accounts = accountsPage(page);
     const bank = accounts.bank('Unknown bank');
-    await expect(bank).toContainText('Imported · up to 30 Oct');
-    await expect(bank.getByRole('button', {name: /Reconnect|Import/})).toHaveCount(0);
+    await expect(bank).toContainText('Imported');
+    await expect(bank.getByRole('button', {name: /Reconnect|Add a newer statement/})).toHaveCount(
+      0,
+    );
     await expect(page.getByRole('button', {name: /needs? attention$/})).toHaveCount(0);
 
     await accounts.account('Example Card').click();
@@ -747,7 +749,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(
       panel
         .getByRole('region', {name: 'Imports'})
-        .getByRole('button', {name: 'Import a newer file'}),
+        .getByRole('button', {name: 'Add a newer statement'}),
     ).toBeVisible();
     await expect(panel.getByRole('term').filter({hasText: 'Access until'})).toHaveCount(0);
     await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);

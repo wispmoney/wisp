@@ -9,12 +9,11 @@ import {
   isConsentEndingSoon,
   isFileConnection,
   isReauthorizationRequired,
+  isSyncBroken,
   isSyncInProgress,
 } from './bank-sync-status';
 
 const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
 const STALE_FILE_DAYS = 35;
 
 export type AccountFreshness = {
@@ -59,8 +58,9 @@ export function accountFreshness({
       label: isSyncInProgress(connection) ? 'Syncing…' : 'Not synced yet',
       action: null,
     };
-  const ago = now - Date.parse(synced);
-  return {tone: ago > DAY ? 'warning' : 'ok', label: `Synced ${timeAgo(ago)}`, action: null};
+  if (isSyncBroken(connection, now))
+    return {tone: 'quiet', label: `No updates since ${shortDate(synced, now)}`, action: null};
+  return {tone: 'ok', label: `Synced ${timeAgo(now - Date.parse(synced))}`, action: null};
 }
 
 export function attentionCount(connections: BankConnection[], now: number, bankSync: boolean) {
@@ -131,10 +131,7 @@ function timeAgo(ms: number) {
   const minutes = Math.max(0, Math.floor(ms / MINUTE));
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${countLabel(days, 'day')} ago`;
+  return `${Math.floor(minutes / 60)}h ago`;
 }
 
 export function daysUntil(value: string, now: number) {

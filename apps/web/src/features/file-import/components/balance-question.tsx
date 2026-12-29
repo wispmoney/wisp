@@ -2,13 +2,8 @@ import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {AmountField} from '@/components/core/field';
-import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {HIDDEN_DIGITS, areAmountsHidden} from '@/utils/hidden-amounts';
-import {saveFailureTexts} from '@/utils/save-failure';
-
-import {useSetAccountBalance} from '../api/use-set-account-balance';
+import {useSetAccountBalance} from '@/features/banking/api/use-set-account-balance';
 import {
-  type AskedBalance,
   BALANCE_HELP,
   BALANCE_SAVE_FAILED,
   type BalanceFailure,
@@ -16,7 +11,12 @@ import {
   balanceFailure,
   balanceLabel,
   parseBalanceAmount,
-} from '../utils/balance-copy';
+} from '@/features/banking/utils/balance-copy';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {HIDDEN_DIGITS, areAmountsHidden} from '@/utils/hidden-amounts';
+import {saveFailureTexts} from '@/utils/save-failure';
+
+import type {AskedBalance} from '../utils/asked-balance';
 import {type KnownAccount, importAccountName} from './use-known-accounts';
 
 const ROOM = saveFailureTexts(BALANCE_SAVE_FAILED);

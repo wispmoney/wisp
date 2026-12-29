@@ -24,7 +24,6 @@ import {offersKeeping, removalVerb} from '../../utils/connection-removal';
 import {isDeleteTyped} from '../../utils/delete-word';
 import {ConfirmDelete} from './confirm-delete';
 
-const TRY_AGAIN = 'Try again in a moment.';
 const KEEPING = {
   confirm: 'Remove connection',
   pending: 'Removing…',
@@ -37,7 +36,7 @@ const DELETING = {
   done: 'Bank connection deleted',
   failed: "Couldn't delete the bank connection",
 };
-const failedIn = ({failed}: typeof KEEPING) => `${failed}. ${TRY_AGAIN}`;
+const failedIn = ({failed}: typeof KEEPING) => `${failed}. Try again.`;
 const SYNC_IN_PROGRESS =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
 
@@ -102,7 +101,7 @@ export function RemoveConnectionDialog({
       notice(words.done, {id: `bank-connection-removed-${connection.id}`});
       onOpenChange(false);
     } catch (error) {
-      report(error, {away: {title: words.failed, description: TRY_AGAIN}});
+      report(error, {away: {title: words.failed, description: 'Try again.'}});
     }
   };
 

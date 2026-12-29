@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {holdsStatedBalance} from '@/features/file-import/utils/stated-balance';
+import {holdsStatedBalance} from '@/features/banking/utils/stated-balance';
 
 const TODAY = '2026-11-05';
 const stated = {

@@ -1480,6 +1480,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', COLOURS.negative),
     },
     {sample: 'share-bar', part: 'span > span', ...paint('backgroundColor', COLOURS['ink-faint'])},
+    {
+      sample: 'share-bar-ink',
+      part: 'span > span',
+      both: {width: 5, height: 5},
+      ...paint('backgroundColor', INK_SOFT),
+    },
     {sample: 'share-bar-none', part: 'span > span', both: {width: 0}},
   ],
   'Period and account choosers': [
@@ -1545,7 +1551,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Loading: [
     {sample: 'bones-unmarked', both: {height: 128}, wide: {height: 102}},
-    {sample: 'bones-dot', both: {height: 128}, wide: {height: 102}},
+    {sample: 'bones-barred', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated-one', both: {height: 128}, wide: {height: 102}},
@@ -3955,6 +3961,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'row-cells-long',
       part: ':scope > span:nth-child(2) > span:last-child',
       both: {overflowX: 'clip', overflowClipMargin: '1px'},
+    },
+    {
+      sample: 'bank-mark-row',
+      part: 'img',
+      both: {width: 39, height: 39, paddingLeft: 6.63},
+      wide: {width: 32, height: 32, paddingLeft: 5.44},
     },
     {sample: 'bank-mark-unnamed', both: {width: 31, height: 31}},
   ],

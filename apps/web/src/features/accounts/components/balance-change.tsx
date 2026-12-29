@@ -8,7 +8,7 @@ type BalanceChangeProps = {through: number; compared: number; since: string; cur
 export const BalanceChange = ({since, ...figures}: BalanceChangeProps) => (
   <Comparison
     moreIsGood
-    joins='on'
+    isBalance
     {...figures}
     newAccounts={[]}
     names={String}

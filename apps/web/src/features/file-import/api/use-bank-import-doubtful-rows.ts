@@ -12,15 +12,12 @@ import type {
   ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
 
+import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {api, errorCode} from '@/utils/api';
 
-import {
-  bankImportQueryKeys,
-  invalidateAfterImportChange,
-  storeImportSummary,
-} from './use-bank-imports';
+import {bankImportQueryKeys, storeImportSummary} from './use-bank-imports';
 
 const readDoubtfulRows = (importId: string) =>
   api.get<BankImportDoubtfulRow[]>(`/bank-imports/${importId}/doubtful-rows`);

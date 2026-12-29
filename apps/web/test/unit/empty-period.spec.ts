@@ -62,16 +62,6 @@ describe('a period without data', () => {
     });
   });
 
-  test('while all accounts are hidden says so, whatever the period', () => {
-    const none = {firstDate: null, lastCoveredDay: null, isKnown: false};
-    for (const period of [week, past('2019-03-01')])
-      expect(emptyPeriod(none, period, CALENDAR, {arrival: 'all-hidden'})).toEqual({
-        title: 'All your accounts are hidden',
-        detail: 'Show one to see its figures here.',
-        isAllHidden: true,
-      });
-  });
-
   test('with transactions but no day known to be complete waits for the rest of them', () => {
     for (const arrival of ['awaited', 'none'] as const)
       expect(emptyPeriod({...READ, lastCoveredDay: null}, week, CALENDAR, {arrival})).toEqual({

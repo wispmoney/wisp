@@ -1,6 +1,6 @@
 import type {BankImportNeverSentKind} from '@wisp/contracts';
 
-import type {ImportStep} from '../components/use-file-import';
+import type {ImportStep} from './import-step';
 import type {PickedBankId} from './picked-bank';
 
 export const IMPORT_ADDRESS_STEPS = [

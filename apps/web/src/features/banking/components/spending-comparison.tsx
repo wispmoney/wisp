@@ -40,12 +40,13 @@ type DeltaRoomProps = {
   currency: string;
   names: Names;
   against: Against;
+  isBalance?: boolean;
 };
 
-export const DeltaBone = () => (
+export const DeltaBone = ({isBalance = false}: {isBalance?: boolean}) => (
   <>
     <WordBone className='w-44' />
-    <WordBone className='w-26' />
+    {!isBalance && <WordBone className='w-26' />}
   </>
 );
 
@@ -57,6 +58,7 @@ export function DeltaRoom({
   currency,
   names,
   against,
+  isBalance = false,
   children,
   ...data
 }: DeltaRoomProps & {children?: ReactNode; 'data-testid'?: string}) {
@@ -100,7 +102,7 @@ export function DeltaRoom({
       room={[
         ...widest.map((one, i) => (
           <div key={i} className={DELTA}>
-            <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
+            <Comparison isDrawn {...one} {...{isBalance, newAccounts, currency, names}} />
           </div>
         )),
         ...distinctRuns([
@@ -198,7 +200,7 @@ export function Comparison({
   wholePeriod,
   isDrawn = false,
   moreIsGood = false,
-  joins,
+  isBalance = false,
 }: Compared & {
   newAccounts: AccountStarts;
   currency: string | null;
@@ -207,7 +209,7 @@ export function Comparison({
   wholePeriod?: number;
   isDrawn?: boolean;
   moreIsGood?: boolean;
-  joins?: 'on';
+  isBalance?: boolean;
 }) {
   const other = choice ?? name;
   const isUnsettled =
@@ -233,7 +235,7 @@ export function Comparison({
   const more = difference > 0;
   const Trend = more ? TrendingUp : TrendingDown;
   const [before, after] = isCompared
-    ? [[difference === 0 ? 'as' : 'than', joins].filter(Boolean).join(' ')]
+    ? [`${difference === 0 ? 'as' : 'than'}${isBalance ? ' on' : ''}`]
     : wordsAround(uncompared ?? 'too-little-history', names);
   return (
     <>
@@ -265,7 +267,7 @@ export function Comparison({
           {after}
         </span>
       </span>{' '}
-      {isCompared && (isDrawn || !areAmountsHidden()) && (
+      {isCompared && !isBalance && (isDrawn || !areAmountsHidden()) && (
         <span className='inline-flex items-baseline gap-1.5'>
           {isDrawn && (
             <i aria-hidden className='w-4.25 self-center border-t-2 border-dashed border-usual' />
@@ -277,7 +279,7 @@ export function Comparison({
           </span>
         </span>
       )}
-      {uncompared === 'waiting' && <WordBone className='w-26' />} {joined}
+      {!isBalance && uncompared === 'waiting' && <WordBone className='w-26' />} {joined}
     </>
   );
 }

@@ -18,11 +18,11 @@ import {doneWords} from '@/utils/place-name';
 
 import {bankImportsQueryOptions, useBankImports} from '../api/use-bank-imports';
 import {formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
+import type {ImportStep, LeftList} from '../utils/import-step';
 import {countsIn} from '../utils/preview-counts';
 import {ImportFrame} from './import-frame';
 import {ImportSummaryBody} from './import-summary';
 import {LoadingImport} from './opening-import';
-import type {ImportStep, LeftList} from './use-file-import';
 import {REMOVE_FAILED, removalOf, useRemoveImport} from './use-remove-import';
 import {useSummaryReads} from './use-summary-reads';
 

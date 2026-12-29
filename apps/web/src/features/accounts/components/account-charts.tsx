@@ -4,7 +4,8 @@ import type {Ref} from 'react';
 import {Total, TotalBone} from '@/components/core/total';
 import {useIsOutline} from '@/components/shared/use-outline';
 import {FigureBesideReset, Reason} from '@/features/banking/components/figure-beside-reset';
-import {type Money, accountBalance} from '@/features/banking/utils/account-groups';
+import type {Money} from '@/features/banking/utils/account-groups';
+import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {
   currenciesOf,
   currenciesWithoutRate,
@@ -15,8 +16,9 @@ import {longestFigure} from '@/features/banking/utils/reading-days';
 import {useLocalDate} from '@/hooks/use-local-date';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {longestOf, smallCents} from '@/utils/figure-text';
+import {toCents} from '@/utils/money';
 
-import type {BalanceRange} from '../utils/balance-range';
+import {countedAccounts} from '../utils/balance-readings';
 import {shownAccounts, whyNoTotal} from '../utils/missing-total';
 import {TotalLabel} from './total-label';
 import {useBalanceOverTime} from './use-balance-over-time';
@@ -26,7 +28,7 @@ const PART = 'total-balance';
 type TotalSectionProps = {
   connections: BankConnection[] | undefined;
   total: Money | null | undefined;
-  hasBalance?: boolean;
+  hasLine?: boolean;
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
   pickedDay: PickedDay;
@@ -36,7 +38,7 @@ type TotalSectionProps = {
 export function TotalSection({
   connections = [],
   total,
-  hasBalance = true,
+  hasLine = true,
   range,
   onRange,
   pickedDay,
@@ -46,11 +48,7 @@ export function TotalSection({
   const isLoading = total === undefined;
   const isOutline = useIsOutline();
   const shown = shownAccounts(connections);
-  const counted = shown.map(({account}) => ({
-    id: account.id,
-    currency: account.currency,
-    amountNow: accountBalance(account)?.amount ?? null,
-  }));
+  const counted = countedAccounts(shown);
   const hasOneCurrency = new Set(counted.map(({currency}) => currency)).size === 1;
   const {
     day,
@@ -67,10 +65,10 @@ export function TotalSection({
     range,
     onRange,
     pickedDay,
-    now: total ? {cents: Math.round(total.amount * 100), currency: total.currency} : undefined,
+    now: total ? {cents: toCents(total.amount), currency: total.currency} : undefined,
     counted,
     withoutRate: hasOneCurrency ? undefined : currenciesWithoutRate(shown),
-    isWaiting: isLoading || !hasBalance,
+    isWaiting: isLoading || !hasLine,
   });
   const reason = () => {
     if (!day) return total === null ? whyNoTotal(shown, today) : undefined;
@@ -99,7 +97,7 @@ export function TotalSection({
   return (
     <section
       aria-label='Total balance'
-      aria-busy={(!isOutline && (isLoading || (hasBalance && isLineLoading))) || undefined}
+      aria-busy={(!isOutline && (isLoading || (hasLine && isLineLoading))) || undefined}
       data-opener-part={PART}
       className='@container'
       data-testid='accounts-total'
@@ -110,7 +108,7 @@ export function TotalSection({
           <p>{figure()}</p>
         </FigureBesideReset>
       </div>
-      {hasBalance && (
+      {hasLine && (
         <>
           {delta}
           {line}
