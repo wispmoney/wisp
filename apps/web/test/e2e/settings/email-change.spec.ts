@@ -11,9 +11,10 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
+import {brokenWords} from '../../utils/broken-words';
 import {requestsAnswered, runClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, atLargeText, boxOf} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -193,15 +194,21 @@ test.describe('Account Settings: Email change', () => {
   });
 
   for (const width of [320, 1440])
-    test(`at ${width}px a cancel that fails or can't be sent keeps the waiting change, says why in its line and moves nothing`, async ({
+    test(`at ${width}px an email address breaks only between words, and a cancel that fails or can't be sent keeps the waiting change, says why in its line and moves nothing`, async ({
       page,
       freshAccount,
     }) => {
       await page.setViewportSize({width, height: 900});
       const {waitingEmail, cancelChange} = loginSettings(page);
       await loginSettings(page).requestEmailChange('next@example.com', freshAccount.password);
+      const sentTo = loginSettings(page).emailForm.getByText('next@example.com', {exact: true});
+      await expect(sentTo).toBeVisible();
+      await atLargeText(page, async () => expect(await brokenWords(sentTo)).toEqual([]));
       await loginSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
       await expect(waitingEmail).toBeVisible();
+      const addresses = page.getByText(/@example\.com$/);
+      await expect(addresses).toHaveCount(2);
+      await atLargeText(page, async () => expect(await brokenWords(addresses)).toEqual([]));
       const before = await boxOf(waitingEmail);
       for (const {status, says} of [
         {status: 500, says: "Couldn't cancel the change. Try again."},

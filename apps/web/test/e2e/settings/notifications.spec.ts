@@ -349,24 +349,38 @@ test.describe('Notification settings', () => {
     });
   }
 
-  test('on a phone, Emails keeps its place when the bank alert settings arrive', async ({page}) => {
-    await page.setViewportSize({width: 320, height: 844});
-    await stubPush(page);
-    await withPushKey(page);
-    const release = await holdRequests(page, `${API_URL}/notifications`);
-    const emails = page.getByRole('heading', {name: 'Emails', exact: true});
-    try {
+  for (const width of [320, 1440])
+    test(`at ${width}px, Emails keeps its place while the bank alert settings load, once they are in, when they cannot be loaded, and without notifications on the server`, async ({
+      page,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 844});
+      await stubPush(page);
+      const emails = page.getByRole('heading', {name: 'Emails', exact: true});
       await page.goto('/settings/notifications');
-      await expect(emails).toBeVisible();
-      await expect(deviceGroup(page)).toContainText('Bank connections');
-      const before = await boxOf(emails);
-      release();
+      await expect(deviceNote(page)).toHaveText("Notifications aren't available yet.");
+      const place = await boxOf(emails);
+
+      await withPushKey(page);
+      const release = await holdRequests(page, `${API_URL}/notifications`);
+      try {
+        await page.reload();
+        await expect(deviceGroup(page)).toContainText('Bank connections');
+        expect(await boxOf(emails), 'loading').toEqual(place);
+      } finally {
+        release();
+      }
       await expect(deviceSwitch(page)).toBeEnabled();
-      expect(await boxOf(emails)).toEqual(before);
-    } finally {
-      release();
-    }
-  });
+      expect(await boxOf(emails), 'loaded').toEqual(place);
+
+      await errorReply(page, `${API_URL}/notifications`);
+      await page.reload();
+      await expect(deviceGroup(page).getByRole('alert')).toContainText(
+        "Couldn't load notification settings",
+        {timeout: 15_000},
+      );
+      expect(await boxOf(emails), 'failed').toEqual(place);
+    });
 
   test('says how to unblock notifications when permission is refused', async ({page}) => {
     await stubPush(page, {answer: 'denied'});

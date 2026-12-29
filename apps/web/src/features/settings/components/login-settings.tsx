@@ -6,6 +6,7 @@ import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/p
 import {useCurrentAccount, useTwoFactorEnabled} from '@/hooks/use-current-account';
 
 import {pendingEmailQuery} from '../api/use-pending-email-change';
+import {EmailAddress} from './email-change/email-address';
 import {WaitingEmailRow} from './email-change/waiting-email-row';
 import {SessionList} from './session/session-list';
 import {useOpenSettingsForm} from './use-settings-form';
@@ -37,7 +38,7 @@ export function LoginSettings() {
           <PropertyRow
             data-setting='email'
             label='Email'
-            value={email}
+            value={<EmailAddress>{email}</EmailAddress>}
             onClick={({currentTarget}) => {
               setCancelled(false);
               openForm({form: 'change-email'}, currentTarget);
