@@ -8,7 +8,7 @@ import {
   test,
   transactionList,
 } from '../../fixtures';
-import {rateLimited} from '../../utils/api-mocks';
+import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, setTextSize} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
@@ -257,6 +257,9 @@ test('while all accounts are hidden, every report says so and leads to Accounts,
   await expect(total).toContainText('All your accounts are hidden. Show one to see your total.');
   await expect(balanceRange(total)).toHaveCount(0);
   await expect(main.getByRole('button', {name: /Hidden accounts/})).toBeVisible();
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  await expect(home(page).phoneBalance).toHaveText('Total balance—');
 });
 
 test('a month one account has no data for shows what the others spent, on Home and in Trends alike, and names the missing days', async ({
@@ -316,4 +319,19 @@ test('a month one account has no data for shows what the others spent, on Home a
   const report = main.getByRole('region', {name: 'Spent in September 2026'});
   await expect(report).toContainText('€40.00');
   await expect(report).toContainText(/has no data for 1 – 30 Sep/);
+  await expectLoaded(main);
+  const room = main.getByTestId('chart-room').first();
+  const {y} = await boxOf(room);
+  const release = await holdRequests(page, '**/bank-transactions/spending-pace?*');
+  const next = main.getByRole('region', {name: 'Spent in October 2026'});
+  try {
+    await main.getByRole('button', {name: /^Next /}).click();
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(next).toBeVisible();
+    await expect(next).not.toContainText('€40.00');
+    expect((await boxOf(room)).y).toBeCloseTo(y, 0);
+  } finally {
+    release();
+  }
+  await expect(next).toContainText('€12.00');
 });

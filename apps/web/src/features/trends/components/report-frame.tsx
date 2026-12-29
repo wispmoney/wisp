@@ -31,6 +31,10 @@ export const PART = 'report';
 
 const LONGEST_DAY = '28 Sep 2025';
 const LONGEST_RUN = {from: '2025-09-28', to: '2026-09-28'};
+const UNNAMED_MISSING = missingDaysNotes(
+  [{bankAccountId: '', ...LONGEST_RUN}],
+  () => 'Example current account',
+);
 const LONGEST_LABEL = 'Left over so far, to 28 Sep';
 
 export type ReportFigures = {
@@ -76,12 +80,15 @@ export function ReportDelta({figures, children}: {figures: ReportFigures; childr
   const shared = {today, room, names, currency};
   const balance = balanceAgainstOf(figures, lastDay);
   const missingDays = missingDaysNotes(pace?.scope.missingDays ?? [], names);
+  const missingRooms = [
+    missingDays,
+    ...(choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) =>
+      missingDaysNotes([{bankAccountId, ...LONGEST_RUN}], names),
+    ),
+  ].filter(Boolean);
   const uncomparedRooms: Uncompared[] = [
     ...missingRateRooms(figures).map((missingRate) => ({missingRate})),
-    ...(missingDays ? [{missingDays}] : []),
-    ...(choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => ({
-      missingDays: missingDaysNotes([{bankAccountId, ...LONGEST_RUN}], names),
-    })),
+    ...missingRooms.map((missingDays) => ({missingDays})),
   ];
   return (
     <HoldRoom
@@ -106,9 +113,11 @@ export function ReportDelta({figures, children}: {figures: ReportFigures; childr
             />
           </div>
         )),
-        <p key='ended' className={DELTA}>
-          <UnfinishedNote text={comparedOnceEnded(period)} missing={missingDays} />
-        </p>,
+        ...[UNNAMED_MISSING, ...missingRooms].map((missing, i) => (
+          <p key={`ended-${i}`} className={DELTA}>
+            <UnfinishedNote text={comparedOnceEnded(period)} missing={missing} />
+          </p>
+        )),
       ]}
     >
       {children}

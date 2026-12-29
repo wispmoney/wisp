@@ -21,7 +21,7 @@ export function DatesWithoutData({
       title={title}
       detail={detail}
       step={
-        <div className='mt-2.5 flex flex-wrap gap-x-6'>
+        <div className='flex flex-wrap gap-x-6'>
           {goTo && (
             <Button
               variant='text'

@@ -11,7 +11,7 @@ export function home(page: Page) {
   const reset = spending.getByRole('button', {name: 'Reset'});
   const phoneBalance = page
     .getByTestId('page-title-row')
-    .getByRole('link', {name: /^\d+ accounts?\b/});
+    .getByRole('link', {name: /^(\d+ accounts?|Total balance)\b/});
   return {
     title,
     section,
