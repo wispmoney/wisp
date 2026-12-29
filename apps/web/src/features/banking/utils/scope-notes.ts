@@ -6,6 +6,8 @@ import {
 } from '@wisp/contracts';
 
 import {daysAfter, wrappedRangeLabel} from '@/utils/day-labels';
+import {onlyItem} from '@/utils/only-item';
+import {pairsOf} from '@/utils/pairs-of';
 
 type HeldBack = ReportScope['heldBackBy'][number];
 type OutOfDate = ReportScope['outOfDate'][number];
@@ -111,10 +113,12 @@ type On = {today: string; on?: string};
 const runLabel = ({from, to}: MissingRun, today: string) => wrappedRangeLabel(from, to, today);
 
 export function missingDaysWords(days: MissingRuns, names: Names, {on, today}: On) {
-  const ids = new Set(idsOf(days));
-  const who = ids.size === 1 ? `${names(days[0].bankAccountId)} has` : `${ids.size} accounts have`;
+  const ids = [...new Set(idsOf(days))];
+  const id = onlyItem(ids);
+  const run = onlyItem(days);
+  const who = id === undefined ? `${ids.length} accounts have` : `${names(id)} has`;
   const which = on ? wrappedRangeLabel(on, on, today) : 'some days';
-  return `${who} no data for ${days.length === 1 ? runLabel(days[0], today) : which}`;
+  return `${who} no data for ${run ? runLabel(run, today) : which}`;
 }
 
 export const listedMissingDays = (
@@ -148,9 +152,9 @@ export function reachableMissingDays(
     return covered
       .filter(({bankAccountId}) => ids.includes(bankAccountId))
       .flatMap(({bankAccountId, ranges}) =>
-        ranges.slice(1).map((range, i) => {
-          const from = daysAfter(ranges[i].to, 1);
-          const to = daysAfter(range.from, -1);
+        pairsOf(ranges).map(({before, item}) => {
+          const from = daysAfter(before.to, 1);
+          const to = daysAfter(item.from, -1);
           return {bankAccountId, from: from > start ? from : start, to: to < last ? to : last};
         }),
       )
@@ -164,10 +168,12 @@ type NewAccount = ReportScope['newAccounts'][number];
 const firstDayOf = ({coveredFrom}: NewAccount, today: string) =>
   wrappedRangeLabel(coveredFrom, coveredFrom, today);
 
-export const newAccountsWords = (accounts: NewAccount[], names: Names, today: string) =>
-  accounts.length === 1
-    ? `${names(accounts[0].bankAccountId)} counts from ${firstDayOf(accounts[0], today)}`
+export function newAccountsWords(accounts: NewAccount[], names: Names, today: string) {
+  const only = onlyItem(accounts);
+  return only
+    ? `${names(only.bankAccountId)} counts from ${firstDayOf(only, today)}`
     : `${accounts.length} accounts count from a later date`;
+}
 
 export const listedNewAccounts = (
   accounts: NewAccount[],
@@ -181,10 +187,10 @@ export const listedNewAccounts = (
   }));
 
 export function joinedAccounts({bankAccountIds, newAccounts, outOfDate}: ReportScope) {
-  const starts = newAccounts.map(({coveredFrom}) => coveredFrom).sort();
+  const [firstStart = ''] = newAccounts.map(({coveredFrom}) => coveredFrom).sort();
   const empty = outOfDate.filter(({coveredThrough}) => coveredThrough === null);
   const isEveryStartNew = newAccounts.length + empty.length === bankAccountIds.length;
-  const dataStart = isEveryStartNew ? starts[0] : '';
+  const dataStart = isEveryStartNew ? firstStart : '';
   return newAccounts.filter(({coveredFrom}) => coveredFrom > dataStart);
 }
 
@@ -202,12 +208,13 @@ const lastDayOf = ({coveredThrough}: HeldBack, today: string) =>
 export function missingDataTitle({behind, old, empty}: MissingData, names: Names, today: string) {
   const dated = [...behind, ...old];
   const all = [...dated, ...empty];
+  const only = onlyItem(all);
   const missing = () => {
     if (dated.length === 0) return 'no data yet';
-    return all.length === 1 ? `no data after ${lastDayOf(dated[0], today)}` : 'no recent data';
+    return only && hasData(only) ? `no data after ${lastDayOf(only, today)}` : 'no recent data';
   };
-  return all.length === 1
-    ? `${names(all[0].bankAccountId)} has ${missing()}`
+  return only
+    ? `${names(only.bankAccountId)} has ${missing()}`
     : `${all.length} accounts have ${missing()}`;
 }
 
@@ -217,8 +224,9 @@ export function leaveOutWords(
   behind: HeldBack[],
   names: ListNames,
 ): {label: string; spoken?: string} {
-  if (behind.length > 1) return {label: 'Leave them out'};
-  const name = names(behind[0].bankAccountId);
+  const only = onlyItem(behind);
+  if (!only) return {label: 'Leave them out'};
+  const name = names(only.bankAccountId);
   if (name === undefined) return {label: 'Leave it out'};
   return name.length > LONG_NAME
     ? {label: 'Leave it out', spoken: `Leave it out, ${name}`}
@@ -237,9 +245,10 @@ export function missingDataGroups(
     detail: `No data after ${lastDayOf(account, today)}`,
   });
   const groups: ListedGroup[] = [];
-  if (behind.length > 0)
+  const [late] = behind;
+  if (late)
     groups.push({
-      title: `Your totals stop at ${lastDayOf(behind[0], today)}`,
+      title: `Your totals stop at ${lastDayOf(late, today)}`,
       accounts: behind.map(dated),
       action: onLeaveOut && {...leaveOutWords(behind, names), onPress: onLeaveOut},
     });
