@@ -1,3 +1,4 @@
+import type {Page} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {payments} from '../../data/recurring-bank-data.data';
@@ -50,6 +51,16 @@ const SHOP_PAYMENTS = [
     ['2026-09-07', '-12.00'],
   ]),
 ];
+
+const pagesThatEverHeld = (page: Page, text: string) =>
+  page.evaluateHandle((wanted) => {
+    const seenOn: string[] = [];
+    new MutationObserver((changes) => {
+      const added = changes.flatMap(({addedNodes, target}) => [target, ...addedNodes]);
+      if (added.some((node) => node.textContent?.includes(wanted))) seenOn.push(location.pathname);
+    }).observe(document, {subtree: true, childList: true, characterData: true});
+    return seenOn;
+  }, text);
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
@@ -230,18 +241,18 @@ test.describe('Login', () => {
       await settingsDialog(page).logOut();
       await expect(loginForm(page).email).toBeVisible();
 
+      const pagesWithTheOneBefore = await pagesThatEverHeld(page, SHOP);
       const release = await holdRequests(page, `${API_URL}/bank-transactions?**`);
       try {
         await loginForm(page).submitWith(next.email, next.password);
-        await sidebar(page).link('Transactions').click();
+        await sidebar(page).item('Transactions').click();
         await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
         await expect.poll(() => release.held.length).toBeGreaterThan(0);
-        await expect(main.getByText(SHOP)).toHaveCount(0);
       } finally {
         release();
       }
       await expect(main.getByText('Example Bakery').first()).toBeVisible();
-      await expect(main.getByText(SHOP)).toHaveCount(0);
+      expect(await pagesWithTheOneBefore.jsonValue()).toEqual([]);
     });
 
     test('should redirect to home page if a logged in user navigates to /login', async ({

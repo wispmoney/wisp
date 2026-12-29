@@ -489,6 +489,7 @@ test.describe('saved app', () => {
     await page.reload();
     await expect(unreachableHeading(page)).toBeVisible();
     await expect(page.getByText('Coffee shop')).toBeHidden();
+    expect(await readSavedData(page)).toBe(null);
   });
 
   test('does not cache API responses, session identifiers or arbitrary resources in the shell', async ({
