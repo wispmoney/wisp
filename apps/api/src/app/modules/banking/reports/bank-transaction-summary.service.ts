@@ -743,6 +743,7 @@ export class BankTransactionSummaryService {
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_CATEGORIZING})::int`, 'categorizing')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_MISSING_BASE_AMOUNT})::int`, 'missingBaseAmount')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_UNCATEGORIZED})::int`, 'uncategorized')
+			.addSelect(`MAX("transaction"."createdAt") FILTER (WHERE ${SQL_UNCATEGORIZED})`, 'uncategorizedNewestAt')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_WAITING})::int`, 'waiting')
 			.addSelect(
 				`to_char(MIN("transaction"."categoryWaitingUntil") FILTER (WHERE ${SQL_WAITING}), 'YYYY-MM-DD')`,
@@ -752,8 +753,10 @@ export class BankTransactionSummaryService {
 				`to_char(MAX("transaction"."categoryWaitingUntil") FILTER (WHERE ${SQL_WAITING}), 'YYYY-MM-DD')`,
 				'waitingLast',
 			)
-			.getRawOne<BankTransactionReviewCounts>();
-		return counts!;
+			.getRawOne<
+				Omit<BankTransactionReviewCounts, 'uncategorizedNewestAt'> & {uncategorizedNewestAt: Date | null}
+			>();
+		return {...counts!, uncategorizedNewestAt: counts!.uncategorizedNewestAt?.toISOString() ?? null};
 	}
 
 	async getCounts(accountId: Account['id']): Promise<BankTransactionCounts> {

@@ -1,6 +1,4 @@
-import type {FrameLocator, Locator, Page} from '@playwright/test';
-
-export const panelChart = (scope: Locator) => scope.locator('[data-slot="chart"]');
+import type {FrameLocator, Page} from '@playwright/test';
 
 export const themeColour = (scope: Page | FrameLocator, token: string) =>
   scope.locator('body').evaluate((body, name) => {

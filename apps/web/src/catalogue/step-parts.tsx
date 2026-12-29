@@ -154,12 +154,12 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
         place={0}
         leave={{label: 'Catalogue', onLeave: moves.close}}
       >
-        <StepPage ribbon='weave' title='Add data'>
+        <StepPage ribbon='sweep' title='Add data'>
           <Row
             look='way'
             leading={LAND}
             title='Connect a bank'
-            detail='Automatic updates'
+            detail='New transactions arrive by themselves'
             onClick={() => moves.show('step-page-second')}
           />
         </StepPage>
@@ -175,12 +175,12 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
         leave={{label: 'Catalogue', onLeave: moves.close}}
         skip={{label: 'Skip for now', onSkip: moves.close}}
       >
-        <StepPage ribbon='weave' isRibbonTall title='Your accounts in one place'>
+        <StepPage ribbon='sweep' isRibbonTall title='Your accounts in one place'>
           <Row
             look='way'
             leading={LAND}
             title='Connect a bank'
-            detail='Automatic updates'
+            detail='New transactions arrive by themselves'
             onClick={() => moves.show('step-page-second')}
           />
         </StepPage>
@@ -476,8 +476,8 @@ function WholePages({openers}: {openers: Openers}) {
 function Ribbons() {
   return (
     <Specimens>
-      {(['weave', 'edge'] as const).map((look) => (
-        <Specimen key={look} state={look === 'weave' ? 'Opens a page of steps' : 'Along an edge'}>
+      {(['sweep', 'edge'] as const).map((look) => (
+        <Specimen key={look} state={look === 'sweep' ? 'Opens a page of steps' : 'Along an edge'}>
           <div
             data-sample={`ribbon-${look}`}
             className='flex h-56 flex-col justify-end [contain:paint]'
@@ -492,23 +492,22 @@ function Ribbons() {
   );
 }
 
+const CONNECT_A_BANK = {
+  title: 'Connect a bank',
+  detail: 'New transactions arrive by themselves',
+};
+
 function Ways() {
   return (
     <Specimens>
       <Specimen state='Ways to start'>
         <div data-sample='row-way'>
-          <Row
-            look='way'
-            leading={LAND}
-            title='Connect a bank'
-            detail='Automatic updates'
-            onClick={nothing}
-          />
+          <Row look='way' leading={LAND} {...CONNECT_A_BANK} onClick={nothing} />
           <Row
             look='way'
             leading={FILE}
-            title='Import statements'
-            detail='Upload a file from your bank'
+            title='Add a statement'
+            detail='Use a file from your bank'
             onClick={nothing}
           />
         </div>
@@ -526,7 +525,7 @@ function Ways() {
             onClick={nothing}
           />
           <div data-sample='way-bone'>
-            <WayBone />
+            <WayBone {...CONNECT_A_BANK} />
           </div>
         </div>
       </Specimen>

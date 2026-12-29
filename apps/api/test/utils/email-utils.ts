@@ -5,6 +5,7 @@ import ms from 'ms';
 import type {EmailJobData} from '@core/email/email.service';
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
+import {AfterAnswerService} from '@modules/auth/services/after-answer.service';
 
 import {getApp} from '../setup/e2e.setup';
 import {MailpitMessageSummaryResponse, MailpitResponse} from '../types/mailpit';
@@ -79,6 +80,7 @@ export class EmailUtils {
 	}
 
 	private static async waitForEmailQueue() {
+		await getApp().get(AfterAnswerService).settled();
 		const queue = getApp().get<Queue<EmailJobData>>(getQueueToken(EMAIL_QUEUE));
 		const startedAt = Date.now();
 		let reported = false;

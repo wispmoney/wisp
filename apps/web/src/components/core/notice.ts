@@ -5,7 +5,7 @@ import {onAmountsHidden} from '@/utils/hidden-amounts';
 
 type NoticeKind = 'plain' | 'failure' | 'warning' | 'waiting';
 
-export type NoticeAction = {label: string; run: () => unknown};
+type NoticeAction = {label: string; run: () => unknown};
 
 type NoticeOptions = {
   id?: string;

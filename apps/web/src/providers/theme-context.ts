@@ -1,7 +1,6 @@
 import {createContext} from 'react';
 
-export const themes = ['system', 'dark', 'light'] as const;
-export type Theme = (typeof themes)[number];
+export type Theme = 'system' | 'dark' | 'light';
 
 type ThemeContextState = {
   theme: Theme;

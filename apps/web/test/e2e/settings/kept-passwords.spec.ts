@@ -29,7 +29,7 @@ for (const {path, url, title, submit, type = typePassword} of [
     path: 'profile?form=change-email',
     url: '**/auth/change-email/request',
     title: 'Change email',
-    submit: 'Send verification link',
+    submit: 'Send confirmation link',
     type: async (opened: Locator) => {
       await opened.getByLabel('New email', {exact: true}).fill('new@example.com');
       await typePassword(opened);
@@ -66,8 +66,8 @@ for (const {path, url, title, submit, type = typePassword} of [
   {
     path: 'data?form=delete-account',
     url: '**/accounts/me',
-    title: 'Delete account',
-    submit: 'Delete account',
+    title: 'Delete Wisp account',
+    submit: 'Delete Wisp account',
   },
   {
     path: 'integrations?form=new-token',
