@@ -9,9 +9,15 @@ test.use({serviceWorkers: 'block'});
 
 const PANEL_CODE = '**/assets/quick-search-*.js';
 
-for (const {computer, userAgent, held, named} of [
-  {computer: 'a Mac', userAgent: 'Macintosh', held: 'Meta', named: '/ Meta+K'},
-  {computer: 'other computers', userAgent: 'Windows', held: 'Control', named: '/ Control+K'},
+for (const {computer, userAgent, held, named, shown} of [
+  {computer: 'a Mac', userAgent: 'Macintosh', held: 'Meta', named: '/ Meta+K', shown: '⌘K'},
+  {
+    computer: 'other computers',
+    userAgent: 'Windows',
+    held: 'Control',
+    named: '/ Control+K',
+    shown: 'Ctrl+K',
+  },
 ])
   test.describe(`on ${computer}`, () => {
     test.use({userAgent});
@@ -80,7 +86,83 @@ for (const {computer, userAgent, held, named} of [
       await expect(layer).toHaveCount(0);
       expect(await heldBack.jsonValue()).toEqual([true, true, true, true, true, false, false]);
     });
+
+    test(`the search button shows a tooltip with ${shown} under the mouse, gone once quick search opens, and by keyboard, and is spoken as Search`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData(cashFlowBankData());
+      await page.goto('/transactions');
+      await expectLoaded(page);
+      const {button, field} = quickSearch(page);
+      const tooltip = page.locator('[data-layer=tooltip]');
+      await button.hover();
+      await expect(tooltip).toHaveText(`Search, ${shown}`);
+      await expect(button).toHaveAccessibleName('Search');
+      await expect(button).toHaveAccessibleDescription('');
+      await page.keyboard.press(chord);
+      await expect(field).toBeFocused();
+      await expect(tooltip).toHaveCount(0);
+      await page.mouse.move(0, 0);
+      await page.keyboard.press('Escape');
+      await expect(field).toHaveCount(0);
+
+      await button.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(button).toBeFocused();
+      await expect(tooltip).toHaveText(`Search, ${shown}`);
+      await page.keyboard.press('Escape');
+      await expect(tooltip).toHaveCount(0);
+      await expect(button).toBeFocused();
+    });
   });
+
+test.describe('on a tablet', () => {
+  test.use({viewport: {width: 1024, height: 768}, hasTouch: true, isMobile: true});
+
+  test('the search button opens quick search and shows no tooltip after a press beside it, after Back, by keyboard or under a trackpad', async ({
+    page,
+    bankData,
+  }) => {
+    await page.clock.install();
+    await bankData(cashFlowBankData());
+    await page.goto('/transactions');
+    await expectLoaded(page);
+    const {button, field, layer} = quickSearch(page);
+    const expectNoTooltip = async () => {
+      await page.clock.runFor(1000);
+      await nextFrames(page);
+      await expect(page.locator('[data-layer=tooltip]')).toHaveCount(0);
+    };
+    await button.tap();
+    await expect(field).toBeFocused();
+    await page.touchscreen.tap(20, 700);
+    await expect(layer).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expectNoTooltip();
+
+    await transactionList(page).search.fill('book');
+    await expect(page).toHaveURL(/search=book/);
+    await button.tap();
+    await expect(field).toBeFocused();
+    await page.keyboard.type('book');
+    await expect(field).toHaveValue('book');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(layer).toHaveCount(0);
+    await expectNoTooltip();
+
+    await button.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await expectNoTooltip();
+
+    await button.hover();
+    await expectNoTooltip();
+  });
+});
 
 test('Back and Forward close quick search over the list they change', async ({page, bankData}) => {
   await bankData(cashFlowBankData());

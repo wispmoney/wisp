@@ -4,6 +4,7 @@ import {KeyRound} from 'lucide-react';
 import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
@@ -20,7 +21,7 @@ import {RevokeTokenDialog} from './revoke-token-dialog';
 import {useOpenCreateToken} from './use-open-create-token';
 
 const EXPIRES_SOON_DAYS = 14;
-const NO_TOKENS = 'No access tokens yet.';
+const NO_TOKENS = 'No access tokens yet';
 const TOKEN_WORDS = [{title: 'Example integration', detail: 'Last used yesterday'}];
 
 function lastUse(lastUsedAt: string | null) {
@@ -67,9 +68,7 @@ export function TokenList({
         <div role='status'>
           <span className='sr-only'>Loading access tokens</span>
           {size === 0 ? (
-            <p className='text-copy'>
-              <WordBone words={NO_TOKENS} />
-            </p>
+            <EmptyText title={<WordBone words={NO_TOKENS} />} />
           ) : (
             <RowBones look='wrapped' rows={TOKEN_WORDS} count={size} />
           )}
@@ -78,7 +77,7 @@ export function TokenList({
     return (
       <>
         {tokens.length === 0 ? (
-          <p className='text-copy text-pretty text-ink-quiet'>{NO_TOKENS}</p>
+          <EmptyText title={NO_TOKENS} />
         ) : (
           <RowList ref={list}>
             {tokens.map((token, index) => (
@@ -109,7 +108,7 @@ export function TokenList({
     <>
       <PropertyGroup
         title='Access tokens'
-        detail="An AI tool can read everything in your account, but can't change anything."
+        detail="An AI tool can read your accounts, transactions and tags, but can't change anything."
         action={
           <Button ref={create} variant='text' onClick={(event) => openCreate(event)}>
             New token

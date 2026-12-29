@@ -16,7 +16,13 @@ import {
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
+import {
+  errorReply,
+  holdRequests,
+  mockApi,
+  rateLimited,
+  transformBankConnections,
+} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {pauseInstalledClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
@@ -90,7 +96,11 @@ for (const [screen, viewport] of Object.entries({
     await search.fill('');
     await expect(root.getByRole('option')).toHaveText(['Example Bakery', 'Example Bookshop']);
     await search.fill('nothing');
-    await expect(root.getByText('No matching merchant')).toBeVisible();
+    await expect(root.getByText('No merchant called "nothing"')).toBeVisible();
+    await root.getByRole('button', {name: 'Clear search', exact: true}).last().click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(root.getByRole('option')).toHaveText(['Example Bakery', 'Example Bookshop']);
     expect(await heights.evaluate((seen) => [...seen])).toHaveLength(1);
   });
 
@@ -122,7 +132,7 @@ for (const [screen, viewport] of Object.entries({
     await search.fill('trip');
     await expect(layer.root.getByRole('option')).toHaveCount(1);
     await search.fill('nothing');
-    await expect(layer.root.getByText('No matching tag')).toBeVisible();
+    await expect(layer.root.getByText('No tag called "nothing"')).toBeVisible();
     expect(await heights.evaluate((seen) => [...seen])).toEqual([Math.round(height)]);
   });
 
@@ -603,4 +613,44 @@ test('a link with twenty categories takes one more in Filters, and the list show
   await expect(layer.show).toHaveText('Show 1 transaction');
   await layer.close();
   await expect(transactionList(page).rows).toHaveCount(1);
+});
+
+test('while a merchant search waits, no match still names the search it belongs to', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: [paying('Example Bakery', '-5.00')]}]});
+  await openHistory(page);
+  const root = await filterPanel(page).open('Merchant');
+  const search = root.getByRole('combobox', {name: 'Find merchant'});
+  const noMatch = root.getByText(/^No merchant called/);
+  await search.fill('nothing');
+  await expect(noMatch).toHaveText('No merchant called "nothing"');
+  const release = await holdRequests(page, MERCHANTS);
+  try {
+    await search.fill('bakery');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(noMatch).toHaveText('No merchant called "nothing"');
+  } finally {
+    release();
+  }
+  await expect(root.getByRole('option')).toHaveText(['Example Bakery']);
+  await expect(noMatch).toHaveCount(0);
+});
+
+test('Account opened from its chip says so when no account is left to choose', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({accounts: [{transactions: history()}]});
+  await transformBankConnections(page, (connections) =>
+    connections.map((connection) => ({
+      ...connection,
+      bankAccounts: connection.bankAccounts.map((account) => ({...account, isActive: false})),
+    })),
+  );
+  const chosen = new URLSearchParams({bankAccountIds: JSON.stringify([bankAccounts[0].id])});
+  await openHistory(page, undefined, `?${chosen}`);
+  await page.getByRole('button', {name: /, edit Account$/i}).click();
+  await expect(filterPanel(page).root).toContainText('No accounts to choose');
 });

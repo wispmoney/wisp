@@ -4,9 +4,9 @@ import {useEffect, useRef, useState} from 'react';
 import {IconButton} from '@/components/core/icon-button';
 import {notice} from '@/components/core/notice';
 import {UrgentDot} from '@/components/core/urgent-dot';
+import {useLateOpening} from '@/hooks/use-late-opening';
 
 import {useTasks} from '../api/use-tasks';
-import {useLateOpening} from '../hooks/use-late-opening';
 
 const AFTER_FIRST_VIEW_MS = 1000;
 

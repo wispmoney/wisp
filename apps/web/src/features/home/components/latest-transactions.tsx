@@ -61,7 +61,10 @@ export function LatestTransactions({
           }
         >
           {transactions.length === 0 ? (
-            <EmptyText title={pickedDay ? 'No transactions yet by then' : nothing} />
+            <EmptyText
+              title={pickedDay ? 'No transactions yet by then' : nothing}
+              detail={pickedDay && 'Choose a later day to see its transactions.'}
+            />
           ) : (
             <TransactionLines
               search={all}

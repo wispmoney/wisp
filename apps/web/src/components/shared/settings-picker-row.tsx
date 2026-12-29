@@ -18,7 +18,7 @@ type SettingsPickerRowProps = {
   oneLine?: boolean;
   saving: boolean;
   description: string;
-  search: {label: string; noMatch: string | ((query: string) => string)};
+  search: {label: string; what: string; help?: string};
   items: SearchItem[];
   chosen: string | null;
   onQueryChange?: (query: string) => void;
@@ -69,8 +69,7 @@ export function SettingsPickerRow({
                 </span>
               </LayerIntro>
             }
-            label={search.label}
-            empty={search.noMatch}
+            {...search}
             items={items}
             value={chosen}
             onQueryChange={onQueryChange}

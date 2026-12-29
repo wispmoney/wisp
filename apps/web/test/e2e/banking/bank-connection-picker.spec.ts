@@ -3,12 +3,14 @@ import type {
   BankConnectionAspsp,
   BankConnectionAuthorizationResponse,
   BankLogo,
+  ErrorResponse,
   TestBankDataRequest,
   TestBankDataResponse,
 } from '@wisp/contracts';
 
-import {addDataPage, expect, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, test} from '../../fixtures';
 import {
+  FILE_IMPORT_OFF,
   bankProvider,
   failChunkLoad,
   fulfillJson,
@@ -16,6 +18,7 @@ import {
   mockApi,
   rateLimited,
   routeBankConnectionsApi,
+  stackSetting,
 } from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {
@@ -254,7 +257,7 @@ test.describe('Find your bank', () => {
         release();
       }
       await expect(root.getByRole('status')).toContainText([
-        'No banks in Austria can be connected yet.',
+        'No banks in Austria can be connected yet',
       ]);
       await expect(country).toHaveText('Austria');
       await expect(banks).toHaveCount(0);
@@ -269,7 +272,7 @@ test.describe('Find your bank', () => {
       const release = await holdRequests(page, '**/bank-connections');
       try {
         await page.goto('/add-data?step=find');
-        await expect(parts(page).root.getByText('No banks can be connected yet.')).toBeVisible();
+        await expect(parts(page).root.getByText('No banks can be connected yet')).toBeVisible();
       } finally {
         release();
       }
@@ -341,20 +344,40 @@ test.describe('Find your bank', () => {
       await expect(country).toHaveText('Germany');
       await expect(banks).toHaveText([/Beispielbank$/]);
       await search.fill('muster');
-      await expect(
-        root.getByText('No bank called "muster" in Germany. You can add a statement instead.'),
-      ).toBeVisible();
-      await search.fill('');
+      await expect(root.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
+        'No bank called "muster" in GermanyYou can add a statement instead.Clear search',
+      );
+      await root.getByRole('status').getByRole('button', {name: 'Clear search'}).click();
+      await expect(search).toHaveValue('');
+      await expect(search).toBeFocused();
+      await expect(banks).toHaveText([/Beispielbank$/]);
       await search.fill('muster');
       await expect(banks).toHaveText([/MusterbankAustria$/]);
       await expect(country).toHaveText('All countries');
       await search.fill('Example Credit');
       await expect(banks).toHaveCount(0);
-      await expect(
-        root.getByText('No bank called "Example Credit". You can add a statement instead.'),
-      ).toBeVisible();
+      await expect(root.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
+        'No bank called "Example Credit"You can add a statement instead.Clear search',
+      );
       await root.getByRole('button', {name: 'Add a statement instead'}).click();
       await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
+    });
+
+    test('without file import, a search for a bank that is not listed advises on the spelling', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await mockPickerPage(page);
+      await stackSetting(page, `${API_URL}/bank-imports`, (route) =>
+        fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
+      );
+      await page.goto('/add-data?step=find');
+      const {root, search} = parts(page);
+      await search.fill('Example Credit');
+      await expect(root.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
+        'No bank called "Example Credit"Check the spelling, or try a shorter word.Clear search',
+      );
+      await expect(root.getByRole('button', {name: 'Add a statement instead'})).toHaveCount(0);
     });
 
     test('connects a bank in a country picked from the list, and keeps that country through Back, a reload and opening Add data again', async ({
@@ -577,7 +600,7 @@ test.describe('Find your bank', () => {
     await mockPickerPage(page, {banks: []});
     await page.goto('/accounts');
     const picker = await addDataPage(page).openConnect();
-    await expect(picker.getByRole('status')).toContainText('No banks can be connected yet.');
+    await expect(picker.getByRole('status')).toContainText('No banks can be connected yet');
   });
 
   for (const {width, theme} of [

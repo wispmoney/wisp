@@ -289,7 +289,7 @@ test('no tags yet says how to make one, and while the list loads it holds the ro
   await page.goto('/transactions');
   const sheet = organizeSheet(page);
   await sheet.openTags();
-  await expect(sheet.root).toContainText('No tags yet. Create one here or from a transaction.');
+  await expect(sheet.root).toContainText('No tags yetCreate one here or from a transaction.');
   await expect(sheet.firstRow).toHaveText('New tag');
   for (const name of ['Example one', 'Example two', 'Example three'])
     await page.request.post(TAGS, {
