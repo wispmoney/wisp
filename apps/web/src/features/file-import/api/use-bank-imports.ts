@@ -20,9 +20,11 @@ export const bankImportQueryKeys = {
 const isImportSwitchedOff = (error: unknown) =>
   error instanceof HttpError && !(error instanceof NetworkError) && error.status === 404;
 
+export const readBankImports = () => api.get<BankImportList>('/bank-imports');
+
 export const bankImportsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.list,
-  queryFn: () => api.get<BankImportList>('/bank-imports'),
+  queryFn: readBankImports,
   retry: (failureCount, error) =>
     !isImportSwitchedOff(error) &&
     !isAuthError(error) &&
