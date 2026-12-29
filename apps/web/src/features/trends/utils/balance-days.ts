@@ -78,7 +78,7 @@ export function earlierBalanceDays(
   return {previous, lastYear: lastYear === previous ? undefined : lastYear};
 }
 
-const NAMES = {previous: 'End of the period before', lastYear: 'A year before'} as const;
+const NAMES = {previous: 'End of previous period', lastYear: 'Same period last year'} as const;
 
 export const balanceChoices = (period: ShownPeriod, through: string, calendar: Calendar) => {
   const days = earlierBalanceDays(period, through, calendar);

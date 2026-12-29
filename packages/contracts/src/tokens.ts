@@ -4,10 +4,9 @@ import {passwordReauthRequestSchema} from './auth.js';
 import {trimmedText} from './request-fields.js';
 
 /** Days a new personal access token lives; null keeps it until revoked. */
-export const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 90, 365] as const;
+const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 90, 365] as const;
 
-export const PERSONAL_ACCESS_TOKEN_SCOPES = ['read'] as const;
-export type PersonalAccessTokenScope = (typeof PERSONAL_ACCESS_TOKEN_SCOPES)[number];
+export type PersonalAccessTokenScope = 'read';
 
 /** One entry of `GET /personal-access-tokens`. */
 export type PersonalAccessToken = {

@@ -3,7 +3,7 @@ import {SelectField} from '@/components/core/select-field';
 
 import {OTHER_BANK} from '../utils/layout-mapping';
 
-const LISTED_AS = 'Files of this layout are listed under this name.';
+const LISTED_AS = 'Files like this one are listed under this name.';
 const LONGEST_NAME = 60;
 
 export function LayoutBankField({

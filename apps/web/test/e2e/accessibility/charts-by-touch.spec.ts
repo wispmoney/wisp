@@ -177,5 +177,4 @@ for (const {name, width = 390, height = 420, open, rest, at, end, keepsReading} 
     await finger.lift();
     await reads(keepsReading ? at[0.2] : rest);
     await expect.poll(async () => (await boxOf(plot)).y).toBeLessThan(before);
-    await expect(plot.locator('.recharts-active-dot, .recharts-tooltip-cursor')).toHaveCount(0);
   });

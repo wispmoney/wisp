@@ -16,16 +16,13 @@ test('a browser below the supported minimum shows which browsers Wisp works in i
   await page.goto('/login');
 
   await expect(page.getByRole('heading', {level: 1, name: TOO_OLD})).toBeVisible();
-  await expect(
-    page.getByText(
-      'Wisp works in Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
-    ),
-  ).toBeVisible();
   const symbol = page.locator('img').filter({visible: true});
   await expect
     .poll(() => symbol.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
-  const last = page.getByText('Update this browser, or use one of these.');
+  const last = page.getByText(
+    'Update it, or use one of these: Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
+  );
   const [top, bottom] = await Promise.all([symbol, last].map(boxOf));
   expect(Math.abs((top.y + bottom.y + bottom.height) / 2 - 422)).toBeLessThan(2);
   await expect(last).toHaveCSS('font-size', '16px');

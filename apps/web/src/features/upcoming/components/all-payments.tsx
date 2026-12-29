@@ -11,6 +11,7 @@ import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-serie
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurring-format';
 import {pastSeries} from '@/features/banking/utils/recurring-month';
+import {formatCount} from '@/utils/count';
 import {groupBy} from '@/utils/group-by';
 import {formatMoney, toCents} from '@/utils/money';
 
@@ -43,9 +44,9 @@ function endOf(series: RecurringSeries, today: string): FittingTexts {
 }
 
 function paidAgain(series: RecurringSeries, today: string): Hint | null {
-  const since = paidSince(series);
-  if (since.length === 0) return null;
-  return {text: `Paid again ${shortDay(since[since.length - 1].date, today)}`, tone: 'attention'};
+  const latest = paidSince(series).slice(-1)[0];
+  if (!latest) return null;
+  return {text: `Paid again ${shortDay(latest.date, today)}`, tone: 'attention'};
 }
 
 export function PastRow({
@@ -168,7 +169,7 @@ export function AllPayments({
       )}
       {ended.length > 0 && (
         <div>
-          <Fold name='ended' title={`${ended.length} ended`}>
+          <Fold name='ended' title={`${formatCount(ended.length)} ended`}>
             <ul aria-label='Ended' className='pb-4'>
               {ended.map((series) => (
                 <PastRow key={series.key} series={series} today={today} rows={rows} />

@@ -118,7 +118,7 @@ export type OperatorChanges = {
 export type AiCallKind =
 	'CATEGORIZE' | 'CATEGORIZE_AFTER_LOOKUP' | 'MERCHANT_IDENTIFICATION' | 'MERCHANT_SITE_CHECK' | 'COLUMN_MAPPER';
 
-export type OperatorAiSpendByKind = {
+type OperatorAiSpendByKind = {
 	kind: AiCallKind;
 	calls: number;
 	/** USD at list price; calls without a list price add nothing. */

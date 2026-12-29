@@ -5,7 +5,7 @@ import {ReauthForm} from '../reauth-form';
 import {useClosesOnceDone} from '../use-settings-form';
 
 const LINE =
-  "You get a zip with your transactions as a CSV you can import again, and everything else in your account as JSON. We email you when it's ready.";
+  "You get a zip file with your transactions, which you can import again, and everything else in your account. Wisp emails you when it's ready.";
 
 export function DataExportForm() {
   useClosesOnceDone(START_EXPORT_KEY);
