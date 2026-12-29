@@ -1,11 +1,18 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
-import {HOME_NOW, OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
+import {
+  HOME_NOW,
+  OCTOBER_NOW,
+  cashFlowBankData,
+  lateSavingsHome,
+  paid,
+} from '../../data/home-bank-data.data';
+import {TRIP, tagged, withRows} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {runClock} from '../../utils/clock';
+import {pauseInstalledClock, runClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -23,7 +30,14 @@ import {
   nameNewAccounts,
   statementFile,
 } from '../../utils/statement-files';
-import {categorySpent, chosenAddress, openReport, spent, viewed} from '../../utils/trends';
+import {
+  categorySpent,
+  chosenAddress,
+  openReport,
+  openTrends,
+  spent,
+  viewed,
+} from '../../utils/trends';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
@@ -48,6 +62,14 @@ const OLD_CARD = {
   ],
 } satisfies TestBankDataRequest;
 
+const withTripThisMonth = () =>
+  withRows(
+    cashFlowBankData(),
+    tagged(paid('2026-11-03', '-40.00', 'Example Taxi', 'TRAVEL'), TRIP),
+  );
+
+type Places = {heading: number; row: number; start: number};
+
 async function arriveAfter(page: Page, url: RegExp, letGo: () => void) {
   const answered = page.waitForResponse(url);
   letGo();
@@ -66,48 +88,176 @@ for (const {width, text} of [
     {last: 'the dates of the data', order: [REST, TOTAL, DATES]},
     {last: 'the rest', order: [TOTAL, DATES, REST]},
   ])
-    test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends when ${last} comes last`, async ({
-      page,
-      bankData,
-    }) => {
-      test.setTimeout(40_000);
-      await page.setViewportSize({width, height: 1000});
-      await bankData(OLD_CARD);
-      await openReport(page, bankData, 'compare=previous');
-      await setTextSize(page, text);
-      await page.addInitScript(() => localStorage.clear());
-      await recordPlaces(page, {outsideRegions: true});
-      await page.clock.install({time: HOME_NOW});
-      const breakdown = page.getByRole('region', {
-        name: /^(By category|From whom|In and out|By account)$/,
-      });
-      const reports = ['', '&interval=year&period=2026-01-01'].flatMap((span) =>
-        ['', '&view=income', '&view=left-over', '&view=balance'].map((view) => ({
-          address: `/trends?compare=previous${span}${view}`,
-          shown: breakdown,
-        })),
-      );
-      const category = {
-        address: '/trends/categories/GROCERIES',
-        shown: categorySpent(page).amount,
-      };
-      for (const {address, shown} of [...reports, category]) {
-        const answers = await Promise.all(
-          order.map(async (url) => ({url, release: await holdRequests(page, url)})),
-        );
-        try {
-          await page.goto(address);
-          await expect.poll(() => answers.every(({release}) => release.held.length > 0)).toBe(true);
-          await page.clock.runFor(2_500);
-          for (const {url, release} of answers) await arriveAfter(page, url, release);
-        } finally {
-          for (const {release} of answers) release();
+    for (const {kept, others, placed} of [
+      {
+        kept: 'with one account the heading, the first row and the words of a tag stay where the grey ones were',
+        others: [],
+        placed: (places: Places) => places,
+      },
+      {
+        kept: 'with an older account too the first row is as far under its heading as its grey one',
+        others: [OLD_CARD],
+        placed: ({heading, row, start}: Places) => ({underHeading: row - heading, start}),
+      },
+    ])
+      test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends, and ${kept}, when ${last} comes last`, async ({
+        page,
+        bankData,
+      }) => {
+        test.setTimeout(40_000);
+        await page.setViewportSize({width, height: 1000});
+        await openTrends(page, bankData, withTripThisMonth(), '/trends?compare=previous');
+        for (const other of others) await bankData(other);
+        await setTextSize(page, text);
+        await page.addInitScript(() => localStorage.clear());
+        await recordPlaces(page, {outsideRegions: true});
+        await page.clock.install({time: HOME_NOW});
+        const main = page.getByRole('main');
+        const breakdown = page.getByRole('region', {
+          name: /^(By category|By tag|From whom|In and out|By account)$/,
+        });
+        const greyRow = main.locator('[data-bone-row]').first();
+        const firstRow = breakdown.locator('li, p').first();
+        const tagRow = breakdown.getByRole('listitem').first();
+        const reports = [
+          ...['', '&interval=year&period=2026-01-01'].flatMap((span) =>
+            ['', '&view=income', '&view=left-over', '&view=balance'].map((view) => ({
+              address: `/trends?compare=previous${span}${view}`,
+              grey: {row: greyRow, start: greyRow},
+              real: {row: firstRow, start: firstRow},
+            })),
+          ),
+          {
+            address: '/trends?compare=previous&by=tag',
+            grey: {row: greyRow, start: greyRow.locator('.word-bone').first()},
+            real: {row: tagRow, start: tagRow.locator('bdi').first()},
+          },
+        ];
+        const answered = async (
+          {address, shown}: {address: string; shown: Locator},
+          whileWaiting?: () => Promise<unknown>,
+        ) => {
+          const answers = await Promise.all(
+            order.map(async (url) => ({url, release: await holdRequests(page, url)})),
+          );
+          try {
+            await page.goto(address);
+            await expect
+              .poll(() => answers.every(({release}) => release.held.length > 0))
+              .toBe(true);
+            await page.clock.runFor(2_500);
+            await whileWaiting?.();
+            for (const {url, release} of answers) await arriveAfter(page, url, release);
+          } finally {
+            for (const {release} of answers) release();
+          }
+          await expect(shown).toBeVisible();
+          await expectLoaded(main);
+          expect.soft(await movedPlaces(page), address).toEqual([]);
+        };
+        const placesOf = async ({row, start}: {row: Locator; start: Locator}) => ({
+          heading: (await boxOf(main.locator('h2').last())).y,
+          row: (await boxOf(row)).y,
+          start: (await boxOf(start)).x,
+        });
+        for (const {address, grey, real} of reports) {
+          const before = {heading: 0, row: 0, start: 0};
+          await answered({address, shown: breakdown}, async () =>
+            Object.assign(before, await placesOf(grey)),
+          );
+          expect
+            .soft(
+              layoutShifts(placed(before), placed(await placesOf(real))),
+              `${address}: first row`,
+            )
+            .toEqual([]);
         }
-        await expect(shown).toBeVisible();
-        await expectLoaded(page.getByRole('main'));
-        expect.soft(await movedPlaces(page), address).toEqual([]);
-      }
+        await answered({
+          address: '/trends/categories/GROCERIES',
+          shown: categorySpent(page).amount,
+        });
+      });
+
+for (const {width, text} of [
+  {width: 320, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 1440, text: '100%'},
+])
+  test(`at ${width}px and ${text} text, a first visit to Trends by tag keeps its grey rows as they are while the total, the list of tags and their totals come one by one, and the first tag takes the place of the first`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 1000});
+    await openTrends(page, bankData, withTripThisMonth(), '/trends');
+    await setTextSize(page, text);
+    await page.addInitScript(() => localStorage.clear());
+    await page.clock.install({time: HOME_NOW});
+    await pauseInstalledClock(page);
+    const main = page.getByRole('main');
+    const section = (name: string) => main.getByRole('region', {name, exact: true});
+    const greyRows = main.locator('[data-bone-row]');
+    const firstTag = section('By tag').getByRole('listitem').first();
+    const shows = (part: Locator) =>
+      expect
+        .poll(async () => {
+          await page.clock.runFor(20);
+          return part.count();
+        })
+        .toBeGreaterThan(0);
+    const placeOf = async (row: Locator, words: Locator) => ({
+      top: (await boxOf(row)).y,
+      start: (await boxOf(words)).x,
     });
+    const grey = async () => ({
+      ...(await placeOf(greyRows.first(), greyRows.first().locator('.word-bone').first())),
+      rows: await greyRows.count(),
+    });
+    const [total, tags, tagTotals] = await Promise.all(
+      [TOTAL, /\/tags$/, /\/tags\/spending\?/].map((url) => holdRequests(page, url)),
+    );
+    try {
+      await page.goto('/trends?by=tag');
+      await shows(greyRows);
+      await expect.poll(() => total.held.length).toBeGreaterThan(0);
+      const first = await grey();
+      total();
+      await shows(spent(page).amount);
+      await shows(section('Your spending'));
+      expect.soft(layoutShifts(first, await grey()), 'the total is in').toEqual([]);
+      tags();
+      await shows(section('By tag'));
+      expect.soft(layoutShifts(first, await grey()), 'the list of tags is in').toEqual([]);
+      tagTotals();
+      await shows(firstTag);
+      const {top, start} = first;
+      expect
+        .soft(layoutShifts({top, start}, await placeOf(firstTag, firstTag.locator('bdi').first())))
+        .toEqual([]);
+    } finally {
+      for (const release of [total, tags, tagTotals]) release();
+    }
+  });
+
+test('Trends by tag waits with as many grey rows as the device last showed tags', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 1000});
+  await bankData(OLD_CARD);
+  await openTrends(page, bankData, withTripThisMonth(), '/trends?by=tag');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('region', {name: 'By tag'}).getByRole('listitem')).toHaveCount(1);
+  await page.addInitScript((key) => localStorage.removeItem(key), SAVED_DATA_KEY);
+  const release = await holdRequests(page, TOTAL);
+  try {
+    await page.reload();
+    await expect(main.getByText('Loading the rest of Trends')).toBeAttached();
+    await expect(main.locator('[data-bone-row]')).toHaveCount(1);
+  } finally {
+    release();
+  }
+  await expect(main.getByRole('region', {name: 'By tag'}).getByRole('listitem')).toHaveCount(1);
+});
 
 for (const {name, width, address, words} of [
   {
