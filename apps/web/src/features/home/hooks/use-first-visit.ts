@@ -35,7 +35,7 @@ export function useFirstVisit({
   });
   const isAnswered = (part: Part) =>
     part === 'spending' ? hasSizes || isFigureSettled : isPartAnswered(part);
-  const hasHeadingFont = useHeadingFont(isFirst && isFigureSettled);
+  const hasHeadingFont = useHeadingFont(isFirst);
   const [opened, setOpened] = useState<Part[]>([]);
   const isTogether = isInTime && !(parts.every(isAnswered) && hasHeadingFont);
   const waiting = columns.map((column) => column.find((key) => !isAnswered(key)));
