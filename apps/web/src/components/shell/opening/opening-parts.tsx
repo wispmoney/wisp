@@ -109,10 +109,10 @@ export const Total = ({room = []}: {room?: ReactNode[]}) => (
   </div>
 );
 
-export const Delta = ({room}: {room: ReactNode}) => (
+export const Delta = ({room, isBalance}: {room: ReactNode; isBalance?: boolean}) => (
   <HoldRoom room={[room]}>
     <div className={DELTA}>
-      <DeltaBone />
+      <DeltaBone isBalance={isBalance} />
     </div>
   </HoldRoom>
 );

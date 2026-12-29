@@ -345,7 +345,7 @@ const accounts: OpeningPage = {
                 <WordBone words='Total balance' />
               </TotalLabel>
               <Total />
-              <Delta room={<BalanceChangeRoom currency='EUR' />} />
+              <Delta isBalance room={<BalanceChangeRoom currency='EUR' />} />
               <ChartBones />
               <DayLineBones title='Month by month' {...balancesLineRoom(CALENDAR)} />
               <Tabs label='Range' value='1y' onValueChange={nothing} items={RANGE_TABS} />
