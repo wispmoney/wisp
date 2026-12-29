@@ -93,6 +93,13 @@ export const brokenWords = (button: Locator) =>
     return broken;
   });
 
+export const endOfWords = (button: Locator, words: string) =>
+  button.getByText(words, {exact: true}).evaluate((element) => {
+    const letters = document.createRange();
+    letters.selectNodeContents(element);
+    return letters.getBoundingClientRect().right;
+  });
+
 export const wordsUnder = (control: Locator, {within = 0} = {}) =>
   control.evaluate((self, within) => {
     const box = self.getBoundingClientRect();

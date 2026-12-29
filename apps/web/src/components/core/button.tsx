@@ -348,7 +348,8 @@ export function Button({
       )}
     </>
   );
-  const align = height === 'filled' ? 'justify-items-center' : LABEL_ALIGN[variant];
+  const textAlign = bleeds === 'end' ? 'justify-items-end' : LABEL_ALIGN[variant];
+  const align = height === 'filled' ? 'justify-items-center' : textAlign;
   const stacked = (
     <>
       <IconInLine className={busy ? undefined : iconClassName}>
