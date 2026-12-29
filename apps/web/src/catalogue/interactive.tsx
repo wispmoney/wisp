@@ -1901,12 +1901,14 @@ export function Interactive() {
       </Chapter>
 
       <Chapter id='tooltips' title='Tooltips'>
-        <Tooltip label='Copy reference'>
-          <IconButton data-sample='tooltip-open' label='Copy reference' icon={<Copy />} />
-        </Tooltip>
-        <Tooltip label={<TagLabels tags={EVERY_TAG} />}>
-          <IconButton data-sample='tooltip-tags' label='Tags' icon={<Tag />} />
-        </Tooltip>
+        <div className='flex gap-3'>
+          <Tooltip label='Copy reference'>
+            <IconButton data-sample='tooltip-open' label='Copy reference' icon={<Copy />} />
+          </Tooltip>
+          <Tooltip label={<TagLabels tags={EVERY_TAG} />}>
+            <IconButton data-sample='tooltip-tags' label='Tags' icon={<Tag />} />
+          </Tooltip>
+        </div>
         <div className='@container/rows pt-4'>
           <Row
             data-sample='tooltip-row'
