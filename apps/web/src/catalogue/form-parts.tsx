@@ -1509,6 +1509,20 @@ export function FormParts() {
               onCheckedChange={nothing}
             />
           </Specimen>
+          <Specimen state='A switch on its own, with room for every reason'>
+            <Switch
+              data-sample='switch-failure-room'
+              label='Hide from lists'
+              detail='And from every total'
+              failure={refusal(
+                "Couldn't confirm that this was saved. Check it before you try again.",
+                false,
+              )}
+              holdsFailureRoom
+              checked={false}
+              onCheckedChange={nothing}
+            />
+          </Specimen>
           <Specimen state='A button that failed'>
             <Button data-sample='button-failed' failed busyLabel='Starting…'>
               Reconnect

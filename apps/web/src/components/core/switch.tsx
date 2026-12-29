@@ -2,8 +2,9 @@ import {Switch as BaseSwitch} from '@base-ui/react/switch';
 import {type ReactNode, useId, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+import {withoutText} from '@/utils/save-failure';
 
-import {type FailureInPlace, FailureWords} from './gives-way';
+import {type FailureInPlace, FailureWords, GivesWay} from './gives-way';
 import {HoldRoom} from './hold-room';
 import {LineBone} from './line-bone';
 
@@ -12,6 +13,7 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   mark?: ReactNode;
   action?: ReactNode;
   failure?: FailureInPlace;
+  holdsFailureRoom?: boolean;
   lineRoom?: string;
 } & ({detail: string; waitsFor?: string} | {detail?: undefined; waitsFor: string}) &
   (
@@ -67,6 +69,7 @@ export function Switch({
   mark,
   action,
   failure,
+  holdsFailureRoom = false,
   loading = false,
   checked,
   onCheckedChange,
@@ -113,7 +116,13 @@ export function Switch({
         id={detailId}
         className={cn(WORDS, 'row-start-2 row-end-4 pt-0.75 text-detail text-ink-quiet')}
       >
-        {line}
+        {holdsFailureRoom && failure ? (
+          <GivesWay failure={withoutText(failure)} announced={false} className='items-start'>
+            {line}
+          </GivesWay>
+        ) : (
+          line
+        )}
       </span>
     </>
   );
