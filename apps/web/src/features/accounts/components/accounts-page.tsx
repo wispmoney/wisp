@@ -98,6 +98,7 @@ function Accounts({search}: AccountsPageProps) {
   const awaitsCoverage = useIsInTime(isCoverageLoading ? today : null) && isCoverageLoading;
   const wide = useWide();
   const {connectReturned, bankSync} = addData;
+  const [holdsImportRoom] = useState(!addData.isImportOff);
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
   const pairs = useJoinCandidates(bankSync);
   const candidates = useMemo(() => pairs ?? [], [pairs]);
@@ -257,7 +258,7 @@ function Accounts({search}: AccountsPageProps) {
         openId={panelOpen ? shownId : undefined}
         onOpen={openAccount}
         onImport={importOn ? addData.openImport : undefined}
-        mayImport={!addData.isImportOff}
+        holdsImportRoom={holdsImportRoom}
         candidates={bankSync ? candidates : []}
         onReview={(connectionId) => void review(connectionId)}
         line={line}
