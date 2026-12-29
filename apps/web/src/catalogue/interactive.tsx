@@ -658,7 +658,7 @@ function TallPanelDemo() {
       <div ref={setHost} className='min-h-0' />
       {host && (
         <Layer
-          roomy
+          fillsPhone
           open={open}
           title='Every shop'
           opener={opener}

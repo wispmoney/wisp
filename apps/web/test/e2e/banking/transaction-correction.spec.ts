@@ -110,6 +110,7 @@ for (const {name, viewport} of [
       try {
         await details.undo.click();
         await expect(details.category).toHaveAttribute('aria-disabled', 'true');
+        await expect(details.undo.locator('svg')).toBeVisible();
         expect(layoutShifts(before, await places())).toEqual([]);
       } finally {
         release();

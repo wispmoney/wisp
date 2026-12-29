@@ -1,6 +1,7 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {nextFrames} from '../utils/bank-refresh';
 import {CATALOGUE_SECTIONS, openCatalogue as openSections, sectionsBy} from '../utils/catalogue';
 import {tabTo} from '../utils/keyboard';
 import {recordLayer, settledLayerFrames} from '../utils/layer-frames';
@@ -548,6 +549,7 @@ for (const [sample, top, side] of [
         scroller.setAttribute('style', `height: ${height}px`);
         popup.querySelector('h2')!.closest('header')!.nextElementSibling!.append(scroller);
       }, height);
+      await nextFrames(page);
       await animationsSettled(layer(page));
       expect(await offPlace(), `with ${height}px more`).toBeLessThanOrEqual(0.5);
       await expect(layer(page).locator('h2')).toBeInViewport({ratio: 1});

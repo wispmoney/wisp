@@ -3,10 +3,8 @@
 How Wisp looks and behaves: rules, not numbers.
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
-- **Components** live in `src/components/core`, each in every state on the catalogue page, in development only.
+- **Components** live in `src/components/core`, each in every state on the catalogue page.
 - **Expected measurements** (`test/catalogue`) compare both with the browser's drawing, at two widths, both themes.
-
-Old components stay until rebuilt.
 
 ## The idea
 
@@ -26,8 +24,8 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Type
 
-- **Newsreader** gives titles, section headings and the few large totals weight without colour or boxes.
-- **Geist** is for everything else, with Inter for Greek, which both lack. Controls and rows are heavier, to read as pressable.
+- **Newsreader** is for titles, section headings and the few large totals.
+- **Geist** is for the rest, Inter for Greek. Controls and rows are heavier, to read as pressable.
 - Amounts in lists use equal-width figures, lined up right. Screen readers get the full amount.
 - A title's last two words stay together where possible. A short one shrinks up to 15% for one line, else breaks evenly.
 - Named values adapt to the window, never a component. `Figure` fits an amount to its room; amounts never break. Fields on phones are at least 16 px, or iOS zooms in.
@@ -43,7 +41,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none. Back stands 12 px before its title.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
 - A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself. Search lines and day headings scroll up first.
-- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and reads; small flaws are fine.
+- From 320 px up, also at 150% text, everything looks right; from 250 px, at usual text, everything works and reads, small flaws allowed.
 - In a window under 300 px high (400% zoom), only notices float: dock, selection bar, search line and day headings scroll with the page, a sheet's header, search and buttons with its content. Popovers and sheets with buttons scroll whole when header, buttons and two rows lack room above any keyboard. Currency and time zone pickers keep their title.
 - A name about to go wraps whole.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
@@ -58,12 +56,10 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Sheets, panels and menus
 
-A phone sheet and a desktop panel or popover share one content and its unfinished input.
-
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - A form says what it does under its title, read out with it. A choice's effect stands beside it.
 - Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
-- **A step's buttons** stay in view right under the content. Focused controls stay clear. Under 480 px high they scroll along.
+- **A step's buttons** stay in view right under the content; in a full-height phone sheet at its foot, spare room above them. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title or field moves between them, the Terms line included.
 - From 1000 px a button without a field above starts level with the title.
 - Titles, centred text and buttons are balanced, the rest `text-pretty`. A link's words stay together.
@@ -77,15 +73,14 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
 - A dialog is for a decision that comes first.
 - A popover keeps its side of the button; a second press closes it. One from a field has its exact width. Without room a searchable list slides over the button and stays put while typing.
-- Layers are as tall as their content; `fillsPhone` ones fill a phone.
-- A searchable list takes its layer's full height at once, with grey rows while it loads, and keeps it.
+- **Height.** If a phone sheet's step has a searchable list or can fill the screen, every step has the full height (`fillsPhone`). Others follow their content and slide between steps ("change"). From 1000 px every step follows its content, but a searchable list keeps one height.
 - A layer's form with an X has one full-width button and at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
 - Closing is always visible; Escape, a press outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot, equal room below and beside.
-- Light actions (Clear, Reconnect) are coloured text in line with the text around; the press area never covers the next word. Unusable, it keeps place and focus, greyed. Icon buttons have a soft fill and spoken name.
+- Light actions (Clear, Reconnect) are coloured text in line with the text around. An unusable one keeps place and focus, greyed. Icon buttons have a soft fill and spoken name.
 - A control has one place; its choice may show as a chip that opens it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
@@ -119,7 +114,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 ## Charts
 
-- A solid line is what happened, a dashed line is the comparison named beside it, hatching, from the last known day to the next, is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
+- A solid line is what happened, a dashed one the comparison named beside it, hatching, from the last known day to the next, is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
 - Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links, opened on its heading's line, else below.
 - The link under a chart reads "On 27 Dec: €12.40"; an empty day says so, without a link. A bar's link names what it opens ("Open December"), with accounts and comparison.
@@ -141,7 +136,7 @@ Every component and screen handles these and long content.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. What doesn't fit beside a label goes below the field.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. A row that saves at once gives its label. A switch goes back and gives the line under its name; among others, long ones may add one. While saving, that line says "Saving…", the focus stays, and no switch there works. A field gives the line under it, else its label. Beside an action or another field, keep an empty line under both. For a button it is the line above it, and the button becomes "Try again". Else the longer text's room is kept. It has the negative colour and an icon, until the next try, a change to what failed, or reopening. Once the sheet is closed, it is a message.
-- **Unclear** (the connection dropped during a change): the screen checks whether the change arrived; if it can't, the line says to check, and the button may say "Try again".
+- **Unclear** (connection lost during a change): the screen checks whether it arrived; if it can't, the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the Settings button.
 - **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle.
@@ -152,14 +147,14 @@ Motion says where something came from or that a press was felt. The next step, o
 
 ## Words
 
-A sentence stays only if it helps someone choose, understand a consequence or recover. None repeats the chart or heading above it. Tone and wording: `docs/wording.md` at the repository root.
+Tone and wording: `docs/wording.md` at the repository root.
 
 ## Logo and icons
 
 - Never redraw, recolour or decorate the logo files; keep a quarter of the mark's height clear around it. The full name and symbol never stand together.
-- Icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have text. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
+- Icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have text. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside words they stand level with capitals.
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, own scrolling boxes, components restyled in use and the older colours, type styles and corners. Only `src/components/ui/scroll-area.tsx` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out`, `?section=buttons,tabs`, `?headings` alone). Measurements: `npx playwright test --project=catalogue`.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, own scrolling boxes, components restyled in use and the older colours, type styles and corners. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out`, `?section=buttons,tabs`, `?headings` alone).
