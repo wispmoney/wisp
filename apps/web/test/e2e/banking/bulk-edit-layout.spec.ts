@@ -176,10 +176,18 @@ for (const [name, at] of [
       await animationsSettled(bulk.sheet);
       const review = await boxOf(bulk.sheet);
       expect(review.y + review.height).toBeCloseTo(near.y + near.height, 0);
-      const whole = await bulk.sheet
-        .locator('[data-whole]')
-        .evaluate((content) => [content.clientHeight, content.scrollHeight]);
-      expect(whole[1]).toBeGreaterThan(whole[0]);
+      const scrolling = await bulk.sheet.evaluate((sheet) =>
+        [...sheet.querySelectorAll('*')]
+          .filter(
+            (part) =>
+              /auto|scroll/.test(getComputedStyle(part).overflowY) &&
+              part.scrollHeight > part.clientHeight,
+          )
+          .map((part) => [...part.children].map(({tagName}) => tagName)),
+      );
+      expect(scrolling, 'one box scrolls, with the heading, the rows and the buttons').toEqual([
+        ['HEADER', 'DIV', 'FOOTER'],
+      ]);
       const controls = bulk.sheet.locator('button:enabled, [role="switch"]');
       expect(await outOfReach(controls)).toEqual([]);
     });
