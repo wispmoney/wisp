@@ -530,7 +530,7 @@ test.describe('What a page says before it has data', () => {
     {before: 'Upcoming', status: 'RUNNING', says: SENDING, width: 1440},
     {before: 'Upcoming', status: 'FAILED', says: FAILED, width: 390},
   ] as const)
-    test(`when the first transactions arrive on Home, opened after ${before} with a bank that is ${status}, a section waits grey for its own answer, and what follows it comes after`, async ({
+    test(`when the first transactions arrive on Home, opened after ${before} with a bank that is ${status}, a section stays grey until its own answer is there`, async ({
       page,
       bankData,
     }) => {
@@ -561,7 +561,6 @@ test.describe('What a page says before it has data', () => {
         await expect(page.locator('[data-outline]')).toHaveCount(0);
         await page.clock.runFor(2_500);
         await expect(section('Stands out this month').locator('[aria-busy="true"]')).toBeVisible();
-        await expect(section('Coming up')).toHaveCount(0);
       } finally {
         later();
       }

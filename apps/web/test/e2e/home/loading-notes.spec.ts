@@ -111,9 +111,20 @@ for (const width of [390, 1440])
       );
     });
 
-for (const {who, banks, note} of [
-  {who: 'two accounts behind', banks: LATE_BANKS, note: 'Leave out'},
-  {who: 'an account that counts from August', banks: [SINCE_AUGUST], note: 'counts from 14 Aug'},
+for (const {who, banks, note, answers} of [
+  {who: 'two accounts behind', banks: LATE_BANKS, note: 'Leave out', answers: {}},
+  {
+    who: 'an account that counts from August',
+    banks: [SINCE_AUGUST],
+    note: 'counts from 14 Aug',
+    answers: {},
+  },
+  {
+    who: 'an account that counts from August and figures that take 2.6 seconds',
+    banks: [SINCE_AUGUST],
+    note: 'counts from 14 Aug',
+    answers: {[PACE]: 2600},
+  },
 ])
   for (const width of [390, 1440])
     for (const text of ['100%', '150%'])
@@ -126,29 +137,28 @@ for (const {who, banks, note} of [
         await page.setViewportSize({width, height: 900});
         await setTextSize(page, text);
         await page.clock.install({time: HOME_NOW});
-        await openRecorded(page);
+        await openRecorded(page, {answers});
         await expect(home(page).spending).toContainText(note);
         await expect(home(page).latest.getByRole('link').last()).toBeVisible();
         expect(await movedPlaces(page)).toEqual([]);
       });
 
-for (const late of [1300, 2600])
-  test(`on a first visit whose figures come after ${late} ms, the notes come together with the sections below, and nothing readable moves`, async ({
-    page,
-    bankData,
-  }) => {
-    test.setTimeout(20_000);
-    for (const bank of LATE_BANKS) await bankData(bank);
-    await page.setViewportSize({width: 390, height: 900});
-    await page.clock.install({time: HOME_NOW});
-    await openRecorded(page, {answers: {[PACE]: late}});
-    await expect(home(page).heldBack).toBeVisible();
-    const placed = await placedOn(page);
-    const heading = placed.find(({what}) => what === 'Coming up: h2 Coming up')!;
-    const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
-    expect(heading.frame).toBeLessThanOrEqual(figure.frame);
-    expect(await movedPlaces(page)).toEqual([]);
-  });
+test('on a first visit whose figures come last, the notes come into room already kept for them, together with the sections below', async ({
+  page,
+  bankData,
+}) => {
+  test.setTimeout(20_000);
+  for (const bank of LATE_BANKS) await bankData(bank);
+  await page.setViewportSize({width: 390, height: 900});
+  await page.clock.install({time: HOME_NOW});
+  await openRecorded(page, {answers: {[PACE]: 1300}});
+  await expect(home(page).heldBack).toBeVisible();
+  const placed = await placedOn(page);
+  const heading = placed.find(({what}) => what === 'Coming up: h2 Coming up')!;
+  const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
+  expect(heading.frame).toBeLessThanOrEqual(figure.frame);
+  expect(await movedPlaces(page)).toEqual([]);
+});
 
 async function expectOneChange(page: Page) {
   const placed = await placedOn(page);

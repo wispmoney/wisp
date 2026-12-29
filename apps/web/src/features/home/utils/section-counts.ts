@@ -90,6 +90,17 @@ export const hasSectionCounts = (sections: HomeSectionKey[]) =>
     sections.map((section) => COUNT_OF[section]),
   );
 
+const CHOSEN_COUNT_OF: Partial<Record<HomeSectionKey, keyof SectionCounts>> = {
+  categories: 'chosenCategories',
+  latest: 'chosenLatest',
+};
+
+export const hasChosenCounts = (sections: HomeSectionKey[]) =>
+  hasRowCounts(
+    PAGE,
+    sections.map((section) => CHOSEN_COUNT_OF[section] ?? COUNT_OF[section]),
+  );
+
 export const hasAccountCount = () => hasRowCounts(PAGE, ['accounts']);
 
 export const STANDS_OUT_ROWS = 3;

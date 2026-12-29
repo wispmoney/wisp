@@ -1,6 +1,6 @@
 import {useState} from 'react';
 
-import {hasAccountCount, hasSectionCounts} from '../utils/section-counts';
+import {hasAccountCount, hasChosenCounts, hasSectionCounts} from '../utils/section-counts';
 import type {HomeSectionKey} from '../utils/section-names';
 import {useHeadingFont} from './use-heading-font';
 
@@ -10,24 +10,29 @@ const isSection = (part: Part): part is HomeSectionKey => part !== 'spending' &&
 
 export function useFirstVisit({
   columns,
+  isChosen,
   isRoomKnown,
   isInTime,
   isFigureSettled,
   isAnswered: isPartAnswered,
 }: {
   columns: Part[][];
+  isChosen: boolean;
   isRoomKnown: boolean;
   isInTime: boolean;
   isFigureSettled: boolean;
   isAnswered: (part: HomeSectionKey | 'balance') => boolean;
 }) {
   const parts = columns.flat();
-  const [hasSizes] = useState(
-    () =>
-      hasSectionCounts(parts.filter(isSection)) &&
-      (!parts.includes('balance') || hasAccountCount()),
-  );
-  const [isFirst] = useState(!isRoomKnown || !hasSizes);
+  const [{hasSizes, isFirst}] = useState(() => {
+    const sections = parts.filter(isSection);
+    const hasAccounts = !parts.includes('balance') || hasAccountCount();
+    const hasUsual = hasAccounts && hasSectionCounts(sections);
+    return {
+      hasSizes: hasUsual || (isChosen && hasAccounts && hasChosenCounts(sections)),
+      isFirst: !isRoomKnown || !hasUsual,
+    };
+  });
   const isAnswered = (part: Part) =>
     part === 'spending' ? hasSizes || isFigureSettled : isPartAnswered(part);
   const hasHeadingFont = useHeadingFont(isFirst && isFigureSettled);

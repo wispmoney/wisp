@@ -276,6 +276,7 @@ export function HomeSections({
   );
   const firstVisit = useFirstVisit({
     columns: [['spending', ...main], wide ? ['balance', ...side] : side],
+    isChosen,
     isRoomKnown: isRoomKnown || recalculating,
     isInTime: isVisitInTime,
     isFigureSettled: recalculating || Boolean(pace ?? (isFailureSettled && spendingFailure)),
