@@ -16,7 +16,7 @@ export const BalanceChange = ({since, ...figures}: BalanceChangeProps) => (
   />
 );
 
-export const noBalanceOn = (date: string) => `No balance known for ${date}`;
+export const NoBalance = ({date}: {date: string}) => `No balance known for ${date}`;
 
 export const BalanceChangeRoom = ({
   most = USUAL_CENTS,
@@ -29,6 +29,8 @@ export const BalanceChangeRoom = ({
     <p className={DELTA}>
       <BalanceChange through={most} compared={0} since={LONGEST_DATE} currency={currency} />
     </p>
-    <p className={DELTA}>{noBalanceOn(LONGEST_DATE)}</p>
+    <p className={DELTA}>
+      <NoBalance date={LONGEST_DATE} />
+    </p>
   </div>
 );
