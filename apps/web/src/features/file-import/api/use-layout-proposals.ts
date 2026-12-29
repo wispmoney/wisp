@@ -88,6 +88,7 @@ export function useRemoveLayout() {
   const {mutateAsync} = useMutation({
     mutationFn: (layoutId: string) =>
       sendOrFind(
+        queryClient,
         () =>
           api
             .delete<null>(`/bank-imports/layouts/${layoutId}`, undefined, {failsInPlace: true})

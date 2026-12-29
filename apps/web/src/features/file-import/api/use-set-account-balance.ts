@@ -34,6 +34,7 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
       const owner = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
       const enteredOn = dayIn(owner?.timeZone);
       return sendOrFind(
+        queryClient,
         () =>
           api.put<BankAccount>(
             `/bank-connections/${connectionId}/accounts/${accountId}/balance`,

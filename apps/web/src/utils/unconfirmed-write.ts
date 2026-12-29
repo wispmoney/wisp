@@ -1,12 +1,8 @@
-import {type QueryFilters, useQueryClient} from '@tanstack/react-query';
+import {type QueryClient, type QueryFilters, useQueryClient} from '@tanstack/react-query';
+import type {Account} from '@wisp/contracts';
 
-import {
-  HttpError,
-  NetworkError,
-  SessionChangedError,
-  getSessionSignal,
-  isReportedElsewhere,
-} from '@/utils/api';
+import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
+import {HttpError, NetworkError, SessionChangedError, isReportedElsewhere} from '@/utils/api';
 
 export function isUnconfirmed(error: unknown) {
   if (error instanceof NetworkError) return error.sent;
@@ -16,35 +12,34 @@ export function isUnconfirmed(error: unknown) {
 
 const STILL_SAVING_MS = 1500;
 
-const hasStopped = (error: unknown) => error instanceof HttpError && error.status === 500;
-
 export async function sendOrFind<Answer>(
+  queryClient: QueryClient,
   send: () => Promise<Answer>,
   find: () => Promise<Answer | undefined>,
 ): Promise<Answer> {
-  const session = getSessionSignal();
-  const assertSameSession = () => {
-    if (session.aborted) throw new SessionChangedError('Session changed');
+  const accountId = () => queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY)?.id;
+  const sender = accountId();
+  const assertSameAccount = () => {
+    if (accountId() !== sender) throw new SessionChangedError('Account changed');
   };
   try {
     return await send();
   } catch (error) {
-    assertSameSession();
+    assertSameAccount();
     if (!isUnconfirmed(error)) throw error;
     const unconfirmed = error instanceof NetworkError ? error : new NetworkError(true, true);
     const look = async () => {
       const found = await find().catch((readError: unknown) => {
-        assertSameSession();
+        assertSameAccount();
         throw isReportedElsewhere(readError) ? readError : unconfirmed;
       });
-      assertSameSession();
+      assertSameAccount();
       return found;
     };
     const found = await look();
     if (found !== undefined) return found;
-    if (hasStopped(error)) throw error;
     await new Promise((resolve) => setTimeout(resolve, STILL_SAVING_MS));
-    assertSameSession();
+    assertSameAccount();
     const foundLater = await look();
     if (foundLater === undefined) throw unconfirmed;
     return foundLater;
