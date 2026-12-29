@@ -8,8 +8,6 @@ import {
 import type {Account} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
-import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
-import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY, endPreviousSession} from '@/hooks/use-current-account';
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
@@ -22,20 +20,10 @@ import {forgetTabVisit} from '@/utils/tab-account';
 
 // apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
-const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
-  [bankQueryKeys.connections[0], 'kept'],
-  [bankQueryKeys.reportingCurrency[0], 'kept'],
-  [bankQueryKeys.transactionsRoot[0], 'recent'],
-  [bankQueryKeys.transactionRoot[0], 'recent'],
-  [dashboardQueryKeys.root[0], 'recent'],
-]);
-const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
+export type SavedRoots = ReadonlyMap<unknown, 'kept' | 'recent'>;
+const savedAccountRoots: SavedRoots = new Map([
   [CURRENT_ACCOUNT_KEY[0], 'kept'],
-  [bankQueryKeys.connectedBankLogos[0], 'kept'],
-  [bankQueryKeys.bankLogoRoot[0], 'recent'],
   ['pending-email-change', 'kept'],
-  [bankQueryKeys.closedTasks[0], 'kept'],
-  ...savedBankDataRoots,
 ]);
 const SAVE_FAILED_TOAST = 'offline-save-failed';
 let saveFailedFor: string | undefined;
@@ -58,9 +46,6 @@ function savedSize(query: SavedQuery) {
 
 export const isAccountQuery = ({queryKey}: {queryKey: QueryKey}) =>
   queryKey[0] === CURRENT_ACCOUNT_KEY[0];
-
-export const isSavedBankData = ({queryKey}: {queryKey: QueryKey}) =>
-  savedBankDataRoots.has(queryKey[0]);
 
 function clearOfflineCache() {
   if (hasLeftPage()) return;
@@ -85,10 +70,17 @@ export function dropSavedData(queryClient: QueryClient, next: Account | null = n
   clearSavedCopies();
 }
 
+type OfflinePersistenceOptions = {
+  signOut: (options: {expired: boolean}) => void;
+  savedBankRoots: SavedRoots;
+  isSavedBankData: (query: {queryKey: QueryKey}) => boolean;
+};
+
 export function createOfflinePersistence(
   queryClient: QueryClient,
-  signOut: (options: {expired: boolean}) => void,
+  {signOut, savedBankRoots, isSavedBankData}: OfflinePersistenceOptions,
 ): Omit<PersistQueryClientOptions, 'queryClient'> {
+  const savedQueryRoots: SavedRoots = new Map([...savedAccountRoots, ...savedBankRoots]);
   const cache = queryClient.getQueryCache();
   const isShown = ({queryHash}: SavedQuery) => !!cache.get(queryHash)?.getObserversCount();
   const readAt = ({

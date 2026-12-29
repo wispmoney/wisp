@@ -3,10 +3,5 @@
     "layers/imports": {
       "count": 1
     }
-  },
-  "src/utils/offline-storage.ts": {
-    "layers/imports": {
-      "count": 2
-    }
   }
 }

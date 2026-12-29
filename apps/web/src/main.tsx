@@ -11,6 +11,7 @@ import ReactDOM from 'react-dom/client';
 
 import {BrokenApp} from '@/components/shared/layout/broken-page';
 import {SecureConnectionRequired} from '@/components/shared/layout/secure-connection-required';
+import {isSavedBankData, savedBankRoots} from '@/features/banking/api/saved-bank-data';
 import {watchMonthStart} from '@/features/banking/api/watch-month-start';
 import {CURRENT_ACCOUNT_KEY, currentAccountQuery} from '@/hooks/use-current-account';
 import {ThemeProvider} from '@/providers/theme.provider';
@@ -101,7 +102,11 @@ if (!('locks' in navigator)) {
   );
 } else {
   watchMonthStart(queryClient);
-  const persistOptions = createOfflinePersistence(queryClient, signOutHere);
+  const persistOptions = createOfflinePersistence(queryClient, {
+    signOut: signOutHere,
+    savedBankRoots,
+    isSavedBankData,
+  });
   keepInstallPrompt();
   void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring(router));
 
