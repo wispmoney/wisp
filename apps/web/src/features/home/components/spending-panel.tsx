@@ -3,18 +3,19 @@ import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ArrowDownLeft, ArrowUpRight} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import type {EmptyWords} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {TitleLine} from '@/components/core/title-line';
+import {ClosingRoom} from '@/components/shared/closing-room';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
 import type {AccountStarts} from '@/features/banking/components/spending-comparison';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
 import {againstOf} from '@/features/banking/utils/against';
 import {flowDrill} from '@/features/banking/utils/drill-links';
-import type {MissingData} from '@/features/banking/utils/no-data';
 import type {MissingRuns} from '@/features/banking/utils/scope-notes';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {type ShownPeriod, comparisonOf, periodSearch} from '@/features/banking/utils/shown-period';
@@ -40,7 +41,7 @@ type SpendingPanelProps = {
   pace: ScopedSpendingPace | undefined;
   shown: ScopedSpendingPace | undefined;
   firstDate: string | undefined;
-  missing: MissingData | undefined;
+  nothing?: EmptyWords;
   remembersAs: {notes: RoomKey; delta: RoomKey};
   rooms: {notes?: number; delta?: number};
   room: ScopedSpendingPace[];
@@ -65,7 +66,7 @@ export function SpendingPanel({
   pace,
   shown,
   firstDate,
-  missing,
+  nothing,
   remembersAs,
   rooms,
   room,
@@ -82,6 +83,7 @@ export function SpendingPanel({
   names,
 }: SpendingPanelProps) {
   const failed = pace ? undefined : failure;
+  const hasNoneAtAll = nothing !== undefined && !nothing.step;
   const isRemembered = isRoomKnown && pace !== undefined && firstDate !== undefined;
   const navigate = useNavigate({from: '/'});
   const prefetch = usePrefetchSpending(today);
@@ -118,50 +120,52 @@ export function SpendingPanel({
       <RememberedRoom as={remembersAs.notes} isRemembered={isRemembered} height={rooms.notes}>
         <SpendingNotes
           part='spending'
-          counted={failed ? undefined : shown}
-          reachable={failed ? [] : reachable}
+          counted={failed || hasNoneAtAll ? undefined : shown}
+          reachable={failed || hasNoneAtAll ? [] : reachable}
           chosen={search.accounts}
           names={names}
         />
       </RememberedRoom>
-      <SpendingReading
-        key={JSON.stringify([search.accounts, period.query])}
-        part='spending'
-        period={period}
-        today={today}
-        pace={pace}
-        unscoped={unscoped}
-        room={room}
-        missingRooms={missingRooms}
-        startedAccounts={startedAccounts}
-        fallbackCurrency={fallbackCurrency}
-        names={names}
-        chosen={search.accounts}
-        pickedDay={pickedDay}
-        isRoomKnown={isRoomKnown || recalculating}
-        areDatesKnown={recalculating}
-        deltaRoom={(delta) => (
-          <RememberedRoom as={remembersAs.delta} isRemembered={isRemembered} height={rooms.delta}>
-            {delta}
-          </RememberedRoom>
-        )}
-        against={againstOf(period, comparisonOf(undefined, period), {today, startDay})}
-        failed={failed && <FailedLoad title="Couldn't load your spending" failure={failed} />}
-        noData={missing?.title ?? `No data for ${period.name} yet`}
-      >
-        {(day) => (
-          <Stats
-            pace={pace}
-            period={period}
-            periodDays={periodDays}
-            counted={(periodDays && countedDays(periodDays, day?.date)) ?? undefined}
-            chosen={search.accounts}
-            room={room}
-            fallbackCurrency={fallbackCurrency}
-            isRoomKnown={isRoomKnown || recalculating}
-          />
-        )}
-      </SpendingReading>
+      <ClosingRoom isClosed={nothing !== undefined} isLoading={!pace && !nothing && !failed}>
+        <SpendingReading
+          nothing={nothing}
+          key={JSON.stringify([search.accounts, period.query])}
+          part='spending'
+          period={period}
+          today={today}
+          pace={pace}
+          unscoped={unscoped}
+          room={room}
+          missingRooms={missingRooms}
+          startedAccounts={startedAccounts}
+          fallbackCurrency={fallbackCurrency}
+          names={names}
+          chosen={search.accounts}
+          pickedDay={pickedDay}
+          isRoomKnown={isRoomKnown || recalculating}
+          areDatesKnown={recalculating}
+          deltaRoom={(delta) => (
+            <RememberedRoom as={remembersAs.delta} isRemembered={isRemembered} height={rooms.delta}>
+              {delta}
+            </RememberedRoom>
+          )}
+          against={againstOf(period, comparisonOf(undefined, period), {today, startDay})}
+          failed={failed && <FailedLoad title="Couldn't load your spending" failure={failed} />}
+        >
+          {(day) => (
+            <Stats
+              pace={pace}
+              period={period}
+              periodDays={periodDays}
+              counted={(periodDays && countedDays(periodDays, day?.date)) ?? undefined}
+              chosen={search.accounts}
+              room={room}
+              fallbackCurrency={fallbackCurrency}
+              isRoomKnown={isRoomKnown || recalculating}
+            />
+          )}
+        </SpendingReading>
+      </ClosingRoom>
     </section>
   );
 }
@@ -192,6 +196,7 @@ function Stat({
   widest,
   link,
 }: StatProps) {
+  const isNothing = !isLoading && value === null;
   const empty = isLoading ? <WordBone className='w-[4em]' /> : <span className='invisible'>0</span>;
   const content = (label: ReactNode, value: string | null, longest: FigureText) => (
     <>
@@ -202,7 +207,7 @@ function Stat({
     </>
   );
   return (
-    <div>
+    <div className={cn(isNothing && 'invisible')}>
       <HoldRoom
         room={[widest, {text: '0'}].map((figure) => (
           <span key={figure.text} className={STAT}>

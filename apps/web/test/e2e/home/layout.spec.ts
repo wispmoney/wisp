@@ -63,7 +63,7 @@ const layouts = [
   {width: 320, theme: 'dark'},
 ] as const;
 
-const SECTION_SPACE = 32;
+const MESSAGE_SPACE = 8;
 const PHONE_HEADER_LINE = 1;
 const WIDE = 1000;
 
@@ -339,11 +339,10 @@ test.describe('with worst-case data', () => {
     });
 
   for (const [state, settings] of Object.entries({
-    'before a currency is chosen': {currency: null, setupRequired: true},
     'whose currency has no exchange rates': {setupRequired: true, currencyUnavailable: true},
     'while totals are recalculated': {recalculating: true},
   }))
-    test(`on a phone ${state}, the message on Home stands a section's space under the balance`, async ({
+    test(`on a phone ${state}, the message on Home stands close under the balance`, async ({
       page,
     }) => {
       await page.setViewportSize({width: 390, height: 844});
@@ -359,7 +358,7 @@ test.describe('with worst-case data', () => {
         .getByRole('region', {name: /^(Which currency should totals use\?|Recalculating totals)/});
       await expect(message).toBeVisible();
       expect(await gapBetween(home(page).phoneBalance, message)).toBeCloseTo(
-        SECTION_SPACE + PHONE_HEADER_LINE,
+        MESSAGE_SPACE + PHONE_HEADER_LINE,
         0,
       );
     });

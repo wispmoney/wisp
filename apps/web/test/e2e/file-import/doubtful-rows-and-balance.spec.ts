@@ -24,7 +24,14 @@ import {
 import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {TODAY, importSummary, mockFileImport} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectTheme, setTextSize, storeTheme} from '../../utils/layout';
+import {
+  allOf,
+  animationsSettled,
+  boxOf,
+  expectTheme,
+  setTextSize,
+  storeTheme,
+} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -165,7 +172,7 @@ test.describe('possible duplicates and balances', () => {
       'Which transaction is Example Grocer?',
     );
     await expect(review.matches).toHaveCount(2);
-    for (const match of await review.matches.all()) await expect(match).not.toBeChecked();
+    for (const match of await allOf(review.matches)) await expect(match).not.toBeChecked();
     await expect(review.match('Example Grocer Outlet')).toHaveAccessibleDescription(
       /[-−]€23\.40 · 3 Oct · 2 days later/,
     );
