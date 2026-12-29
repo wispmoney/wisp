@@ -120,19 +120,21 @@ test('a merchant opens on months, or on years when its last transaction is older
   ).toEqual(['month', 'month', 'year', 'year', undefined, undefined]);
 });
 
-test('statement names come most used first, without an amount where none counts', () => {
+test('statement names come most used first with a count of payments and refunds together, and without an amount where none counts', () => {
   const name = {spent: '0.00', received: '0.00', counted: 0, lastDate: null};
   const names = statementNames(
     merchant({
       variants: [
         {...name, key: 'a', name: 'Shop A', count: 1, counted: 1, received: '5.00'},
         {...name, key: 'b', name: 'Shop B', count: 4},
+        {...name, key: 'c', name: 'Shop C', count: 2, counted: 2, spent: '15.00'},
       ],
     }),
   );
-  expect(names.map(({name, amount}) => [name, amount])).toEqual([
-    ['Shop B', null],
-    ['Shop A', '+€5.00'],
+  expect(names.map(({name, count, amount}) => [name, count, amount])).toEqual([
+    ['Shop B', '4 transactions', null],
+    ['Shop C', '2 transactions', '€15.00'],
+    ['Shop A', '1 transaction', '+€5.00'],
   ]);
 });
 

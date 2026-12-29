@@ -90,6 +90,7 @@ import {
   LONG_NAME,
   Specimen,
   Specimens,
+  Typed,
   UNBROKEN,
   UnknownSections,
 } from './parts';
@@ -2175,7 +2176,7 @@ export function Catalogue() {
           <Specimen state='Search line: field button, with and without filters'>
             <div className='flex items-center gap-2.25'>
               <div className='min-w-0 flex-1'>
-                <SearchField label='Search transactions' />
+                <Typed>{(typed) => <SearchField label='Search transactions' {...typed} />}</Typed>
               </div>
               <Button data-sample='field-button' variant='field' icon={<SlidersHorizontal />}>
                 <span className='max-wide:sr-only'>Filters</span>
