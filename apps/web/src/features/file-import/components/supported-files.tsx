@@ -30,7 +30,7 @@ export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
       <div
         ref={words}
         tabIndex={-1}
-        className='grid grid-cols-1 gap-2 pt-1 pb-4 font-text text-copy text-balance text-ink-soft outline-none'
+        className='grid grid-cols-1 gap-2 pt-1 pb-4 font-text text-copy text-pretty text-ink-soft outline-none'
       >
         <p>{STANDARD_FORMATS.join(', ')}, and CSV or Excel files from most banks.</p>
         <p>Several files or a zip at once work too. {NO_PDF}.</p>

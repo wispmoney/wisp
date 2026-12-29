@@ -18,7 +18,7 @@ export function trendsMessage(state: PageState): ReactNode {
     case 'recalculating':
       return <RecalculatingTotals currency={state.currency} />;
     case 'firstFetch':
-      return <FirstFetchMessage connections={state.connections} />;
+      return <FirstFetchMessage page='trends' connections={state.connections} />;
     case 'bankFailed':
       return <FirstFetchFailedMessage page='trends' connections={state.connections} />;
     case 'unread':

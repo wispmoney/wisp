@@ -14,13 +14,20 @@ import {useFormFailure} from '@/hooks/use-form-failure';
 import {transactionCount} from '../../utils/lines';
 import {useOrganizeForm} from './organize-form';
 import {StepFoot} from './step-foot';
-import {NOT_FOUND, failureTextOf, useTagWrite, useWhenGone} from './use-tag-write';
+import {
+  NOT_FOUND,
+  TAGS_FAILED,
+  failureTextOf,
+  useFreshTags,
+  useTagWrite,
+  useWhenGone,
+} from './use-tag-write';
 
 const MERGE_FAILED = "Couldn't merge the tags. Try again.";
 const textOf = failureTextOf(MERGE_FAILED);
 const BOTH_FAILED = "Couldn't count the transactions that have both tags. You can still merge";
 
-function Result({
+function Count({
   isCounting,
   count,
   most,
@@ -55,9 +62,14 @@ export function ChooseMergeTarget({tag}: {tag: TagWithCount}) {
   );
 }
 
-function mergedCount(tag: TagWithCount, target: TagWithCount, both: number | undefined) {
-  if (tag.transactionCount === 0) return target.transactionCount;
-  return both === undefined ? undefined : target.transactionCount + tag.transactionCount - both;
+function mergedCount(
+  tag: number | undefined,
+  target: number | undefined,
+  both: number | undefined,
+) {
+  if (tag === undefined || target === undefined) return undefined;
+  if (tag === 0) return target;
+  return both === undefined ? undefined : target + tag - both;
 }
 
 function Shared({
@@ -86,12 +98,15 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
     mayBeDone: () => unconfirmed !== undefined,
   });
   useWhenGone(target.id, () => backToTargets(NOT_FOUND), {waits});
-  const hasTransactions = tag.transactionCount > 0;
-  const both = useTransactionsWithBoth(hasTransactions ? [tag, target] : null);
-  const count = mergedCount(tag, target, both.count);
-  const live = {tag, target, both, count};
+  const {countOf, failure: tagsFailure} = useFreshTags(waits);
+  const [tagCount, targetCount] = [countOf(tag.id), countOf(target.id)];
+  const isCounted = tagCount !== undefined && targetCount !== undefined;
+  const both = useTransactionsWithBoth(isCounted && tagCount > 0 ? [tag, target] : null);
+  const count = mergedCount(tagCount, targetCount, both.count);
+  const live = {tag, target, tagCount, targetCount, both, count};
   const [sent, setSent] = useState(live);
   const shown = waits ? sent : live;
+  const readsTags = !isCounted && !tagsFailure && !waits;
 
   return (
     <>
@@ -99,33 +114,47 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
         <PropertyRow
           labelWraps
           label={<TagLabel tag={shown.tag} size='choice' wraps />}
-          value={transactionCount(shown.tag.transactionCount)}
+          value={
+            <Count
+              isCounting={readsTags}
+              count={shown.tagCount}
+              most={shown.tag.transactionCount}
+            />
+          }
         />
         <PropertyRow
           labelWraps
           label={<TagLabel tag={shown.target} size='choice' wraps />}
-          value={transactionCount(shown.target.transactionCount)}
+          value={
+            <Count
+              isCounting={readsTags}
+              count={shown.targetCount}
+              most={shown.target.transactionCount}
+            />
+          }
         />
         <PropertyGroup title='After merging'>
           <PropertyRow
             labelWraps
             label={<TagLabel tag={shown.target} size='choice' wraps />}
             value={
-              <Result
-                isCounting={shown.both.isLoading}
+              <Count
+                isCounting={readsTags || shown.both.isLoading}
                 count={shown.count}
                 most={shown.tag.transactionCount + shown.target.transactionCount}
               />
             }
           />
         </PropertyGroup>
+        {tagsFailure && <FailedLoad size='line' title={TAGS_FAILED} failure={tagsFailure} />}
         {shown.tag.transactionCount > 0 && <Shared {...shown.both} />}
       </div>
       <StepFoot
         failure={failure.inPlace}
         busy={isWriting}
         busyLabel='Merging…'
-        disabled={busy || both.isFirstCount}
+        disabled={busy}
+        locked={!isCounted || both.isLoading}
         onCommit={() => {
           setSent(live);
           void send(() => mergeTag({id: tag.id, into: target}));

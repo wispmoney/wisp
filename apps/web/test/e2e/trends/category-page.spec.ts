@@ -19,6 +19,7 @@ import {
   boxOf,
   expectLoaded,
   layoutShifts,
+  pageScroller,
   setTextSize,
   wheelIntoView,
   wheelPage,
@@ -70,7 +71,7 @@ for (const width of [390, 1440])
     await expect(average).toHaveText('Average month €500.00');
     await expect(page.getByRole('main')).toContainText('1 Dec 2024 – 5 Nov 2026');
     await expect(chosen).toBeInViewport({ratio: 1});
-    const [last, content] = [await boxOf(chosen), await boxOf(region)];
+    const [last, content] = [await boxOf(chosen.locator('span')), await boxOf(region)];
     expect(last.x + last.width).toBeLessThanOrEqual(content.x + content.width);
     await expect(bars).toHaveAttribute(
       'aria-valuetext',
@@ -277,6 +278,57 @@ test('scrolling loads every transaction once, a failed page keeps the rows, and 
   await expect(rows).toHaveCount(12);
 });
 
+test('Back to Trends returns to the row it was opened from, also after another span or a reload, and opens the period chosen on the page', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 600});
+  await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2026-06-01');
+  const row = categoryRows(page).filter({hasText: 'Groceries'}).getByRole('link');
+  const back = page.getByRole('link', {name: 'Back to Trends'});
+  const periods = categoryPeriods(page);
+  await expect(row).toBeVisible();
+  await expectLoaded(page);
+  await wheelPage(page.getByRole('main'), (await boxOf(row)).y - 250);
+  const {y} = await boxOf(row);
+  expect(await pageScroller(page).evaluate(({scrollTop}) => scrollTop)).toBeGreaterThan(60);
+  const stay = () => expect(periods).toBeVisible();
+  const chooseSpan = () => periods.getByRole('tab', {name: '12 months'}).click();
+  const reload = async () => {
+    await chooseSpan();
+    await page.reload();
+  };
+  for (const look of [stay, chooseSpan]) {
+    await row.press('Enter');
+    await look();
+    await expect(categorySpent(page).amount).toBeVisible();
+    await back.click();
+    await expect(page).toHaveURL('/trends?period=2026-06-01');
+    await expect(row).toBeFocused();
+    expect((await boxOf(row)).y).toBeCloseTo(y, 0);
+  }
+
+  await row.press('Enter');
+  await reload();
+  await back.click();
+  await expect(page).toHaveURL('/trends?period=2026-06-01');
+  await expect(row).toBeVisible();
+  await page.goForward();
+  await expect(categorySpent(page).amount).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL('/trends?period=2026-06-01');
+
+  await row.press('Enter');
+  await periods.getByRole('tab', {name: '2025'}).click();
+  await expect(categorySpent(page).amount).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/trends\?interval=year&period=2025/);
+
+  await page.goto(GROCERIES);
+  await back.click();
+  await expect(page).toHaveURL('/trends');
+});
+
 test('the chosen accounts come along from Trends, and transactions without an exchange rate are named beside the total, and after the list on a phone', async ({
   page,
   bankData,
@@ -298,9 +350,9 @@ test('the chosen accounts come along from Trends, and transactions without an ex
 
   await page.goto(`/trends/categories/SHOPPING?span=month&${chosen}`);
   await expect(
-    page.getByText('No Shopping transactions count in totals in this period.'),
+    page.getByText('No Shopping transactions count in totals in this period'),
   ).toBeVisible();
-  await expect(page.getByText('No merchants count in totals in this period.')).toBeVisible();
+  await expect(page.getByText('No merchants count in totals in this period')).toBeVisible();
   const missing = page.getByRole('link', {name: "1 transaction isn't in EUR totals"});
   await missing.click();
   await expect(page.getByText('Example Travel Shop')).toBeVisible();
@@ -345,7 +397,7 @@ test('a month whose only payment has no exchange rate never says it has none whi
   await expect(none).toHaveCount(0);
   failing = false;
   await transactions.getByRole('button', {name: 'Try again'}).click();
-  await expect(none).toHaveText('No Shopping transactions count in totals in this period.');
+  await expect(none).toHaveText('No Shopping transactions count in totals in this period');
   await expect(transactions.getByRole('alert')).toHaveCount(0);
 });
 
@@ -431,8 +483,8 @@ test('merchants and transactions that cannot load say so on their own, and an un
   );
 
   await page.goto(`${GROCERIES}?span=month`);
-  await expect(merchants).toContainText('No merchants in this period.');
-  await expect(transactions).toContainText('No Groceries transactions in this period.');
+  await expect(merchants).toContainText('No merchants in this period');
+  await expect(transactions).toContainText('No Groceries transactions in this period');
 
   await page.goto('/trends/categories/NO_SUCH');
   await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't find this category");

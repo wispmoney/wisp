@@ -15,6 +15,7 @@ import {
 } from '@/hooks/use-current-account';
 import {checkWispAnswers, markSignedIn} from '@/utils/api';
 
+import {startAfreshForAnother} from './query-client';
 import {router} from './router';
 
 type Shown = {screen: 'splash' | 'inside' | 'outside'} | {screen: 'cant-open'; error: unknown};
@@ -22,6 +23,7 @@ type Shown = {screen: 'splash' | 'inside' | 'outside'} | {screen: 'cant-open'; e
 export function App() {
   const isOnline = useConnection();
   const {
+    currentAccount,
     isAuthenticated,
     isPending,
     isEmailVerified,
@@ -54,6 +56,11 @@ export function App() {
     (shown.screen === 'cant-open' && last.screen === 'cant-open' && shown.error !== last.error)
   )
     setLast(shown);
+
+  const accountInside = shown.screen === 'inside' ? currentAccount : undefined;
+  useEffect(() => {
+    if (accountInside) startAfreshForAnother(accountInside);
+  }, [accountInside]);
 
   const tryAgain = async () => {
     if (!onlineManager.isOnline()) {

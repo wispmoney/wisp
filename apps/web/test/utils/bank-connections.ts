@@ -6,6 +6,7 @@ import type {
   BankConnectionAuthorizationResponse,
   BankSyncRun,
   BankTransactionReviewCounts,
+  ClosedTaskList,
   DataCoverage,
   ErrorResponse,
   ErrorTrackingConfig,
@@ -36,7 +37,7 @@ import {
 } from './api-mocks';
 import {themeColour} from './panel-chart';
 
-export const BANK_CONNECTION_LINE =
+const BANK_CONNECTION_LINE =
   "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
 
 export const CONNECTING_BANK = {name: 'Example Bank', country: 'NL'};
@@ -93,14 +94,10 @@ export async function expectLogoPlate(plates: Locator) {
     .toEqual(Array.from({length: shown}, () => plate));
 }
 
-export const panelRow = (panel: Locator, label: string) =>
-  panel
-    .locator('dl > div')
-    .filter({has: panel.page().locator('dt', {hasText: new RegExp(`^${label}`)})});
-
 export async function chooseDeleteEverything(dialog: Locator) {
   await dialog.getByText('Delete everything', {exact: true}).click();
   await expect(dialog.getByRole('radio', {name: /^Delete everything/})).toBeChecked();
+  await dialog.getByRole('textbox', {name: 'Type DELETE to confirm'}).fill('DELETE');
 }
 
 export async function routeMockedBankApp(page: Page, baseURL: string | undefined) {
@@ -135,6 +132,8 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
       return fulfillJson<ReportingCurrency>(route, SETTLED_REPORTING_CURRENCY);
     if (url.origin === API_URL && url.pathname === '/bank-transactions/review-counts')
       return fulfillJson<BankTransactionReviewCounts>(route, EMPTY_REVIEW_COUNTS);
+    if (url.origin === API_URL && url.pathname === '/closed-tasks')
+      return fulfillJson<ClosedTaskList>(route, {tasks: []});
     if (url.origin === API_URL && url.pathname.endsWith('/refresh'))
       return fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     if (url.origin === API_URL && url.pathname === '/notifications')

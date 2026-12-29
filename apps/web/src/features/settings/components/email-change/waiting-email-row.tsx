@@ -4,6 +4,7 @@ import {Button} from '@/components/core/button';
 import {FailingLine} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {PropertyControl} from '@/components/core/property-row';
+import {EmailAddress} from '@/components/shared/email-address';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {momentLabel} from '@/utils/day-labels';
@@ -37,7 +38,7 @@ export function WaitingEmailRow({
   return (
     <div className='@container/rows'>
       <PropertyControl
-        label={email}
+        label={<EmailAddress>{email}</EmailAddress>}
         detail={
           <FailingLine failure={online ? inPlace : {...inPlace, text: undefined}}>
             <HoldRoom as='text' room={[waits, OFFLINE]}>

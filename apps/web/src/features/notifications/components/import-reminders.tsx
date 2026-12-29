@@ -18,25 +18,24 @@ import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {BankMark} from '@/features/banking/components/bank-mark';
+import {ReminderDay} from '@/features/banking/components/reminder-day';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {longDayLabel} from '@/utils/day-labels';
 import {offlineReason} from '@/utils/offline-reason';
-import {saveFailureTexts, withoutText} from '@/utils/save-failure';
+import {withoutText} from '@/utils/save-failure';
 
 import {
   type ImportReminderAccount,
   importReminderAccounts,
 } from '../utils/import-reminder-accounts';
-import {ReminderDay} from './reminder-day';
 
 const TITLE = 'Emails';
 const DETAIL = 'A monthly reminder to add your latest statement.';
 const NO_ACCOUNTS = 'After you add a statement, you can turn on a reminder for its account here.';
 const SAVE_FAILED = "Couldn't save. Try again.";
-const FAILURES = saveFailureTexts(SAVE_FAILED);
 const OFFLINE = offlineReason('save');
 const LONGEST_DATE = '2026-09-28';
 const USUAL_STATUS = 'Last imported 30 days ago';
@@ -68,13 +67,13 @@ export function ImportReminders() {
     );
   const content = () => {
     if (accounts && !(failure && lacksAccount))
-      return <p className='text-copy text-balance text-ink-quiet'>{NO_ACCOUNTS}</p>;
+      return <p className='text-copy text-pretty text-ink-quiet'>{NO_ACCOUNTS}</p>;
     if (failure) return <FailedLoad title="Couldn't load import reminders" failure={failure} />;
     return (
       <div role='status'>
         <span className='sr-only'>Loading import reminders</span>
         {size === 0 ? (
-          <p className='text-copy text-balance'>
+          <p className='text-copy text-pretty'>
             <WordBone words={NO_ACCOUNTS} />
           </p>
         ) : (
@@ -86,7 +85,6 @@ export function ImportReminders() {
               label={<WordBone words='Example account' />}
               waitsFor='Loading the reminder'
               lineRoom={nextEmail(LONGEST_DATE, USUAL_STATUS)}
-              failure={{text: undefined, room: FAILURES}}
             />
           ))
         )}

@@ -23,7 +23,12 @@ export function CodeBlockLook({label, code, refused, ...copy}: CodeBlockProps & 
         </figcaption>
         <CopyButton {...copy} of={label} />
       </div>
-      <ScrollArea sideways label={label} className='-mx-3' viewportClassName='px-3 pb-3'>
+      <ScrollArea
+        sideways
+        label={label}
+        className='-mx-3 overflow-clip rounded-b-field'
+        viewportClassName='px-3 pb-3'
+      >
         <pre className='w-fit text-detail leading-relaxed text-ink'>
           <code className='font-mono'>{code}</code>
         </pre>

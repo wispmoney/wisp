@@ -12,6 +12,7 @@ import {
   type PersonalAccessToken,
   type PersonalAccessTokenCreateRequest,
 } from '@wisp/contracts';
+import {isFuture} from 'date-fns';
 
 import {notice} from '@/components/core/notice';
 import {api, errorCode} from '@/utils/api';
@@ -28,6 +29,12 @@ const tokensQueryOptions = queryOptions({
 });
 
 export const usePersonalAccessTokens = () => useQuery(tokensQueryOptions);
+
+export function useMayHaveWorkingToken() {
+  const {data, isError, fetchStatus} = usePersonalAccessTokens();
+  if (!data || isError || fetchStatus !== 'idle') return true;
+  return data.some(({expiresAt}) => expiresAt === null || isFuture(new Date(expiresAt)));
+}
 
 export function useCreatePersonalAccessToken(onCreated: (token: string) => void) {
   const writes = useWritesTo<void, PersonalAccessTokenCreateRequest>([

@@ -322,6 +322,59 @@ test('Merge tags says how many transactions have both tags only when they were c
   await expect(sheet.root).toContainText('1 transaction has both tags.');
 });
 
+for (const {step, open, says} of [
+  {
+    step: 'Merge tags',
+    open: async (page: Page) => {
+      const sheet = await openEdit(page, 'Rome trip');
+      await sheet.merge.click();
+      await expect(sheet.target('Italy')).toBeVisible();
+      return {sheet, last: sheet.target('Italy')};
+    },
+    says: '4 transactions',
+  },
+  {
+    step: 'Delete tag',
+    open: async (page: Page) => {
+      const sheet = await openEdit(page, 'Rome trip');
+      return {sheet, last: sheet.remove};
+    },
+    says: 'will be removed from 3 transactions',
+  },
+])
+  test(`${step} waits until the tags are counted again, and a failed count is tried again there`, async ({
+    page,
+    bankData,
+  }) => {
+    const {bankAccounts} = await bankData(travels());
+    await page.goto('/transactions');
+    const rome = await tagNamed(page, 'Rome trip');
+    const {sheet, last} = await open(page);
+    const museum = `${API_URL}/bank-transactions/${bankAccounts[0].transactionIds[3]}/tags`;
+    const tagged = await page.request.put(museum, {
+      data: {tagIds: [rome.id]} satisfies BankTransactionTagsUpdate,
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(tagged.ok()).toBe(true);
+    const release = await holdRequests(page, TAGS, {
+      method: 'GET',
+      then: (route) => fulfillError(route, 429),
+    });
+    try {
+      await last.click();
+      await expect(sheet.step(step)).toBeVisible();
+      await expect(sheet.commit).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(sheet.failure).toContainText("Couldn't load your tags");
+    await expect(sheet.commit).toBeDisabled();
+    await page.unroute(TAGS);
+    await sheet.root.getByRole('button', {name: 'Try again'}).click();
+    await expect(sheet.root).toContainText(says);
+    await expect(sheet.commit).toBeEnabled();
+  });
+
 test('Merge tags keeps its numbers while it saves', async ({page, bankData}) => {
   await bankData(travels());
   await page.goto('/transactions');

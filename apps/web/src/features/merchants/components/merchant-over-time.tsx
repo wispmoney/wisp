@@ -1,14 +1,17 @@
 import type {MerchantGroup} from '@wisp/contracts';
-import {useRef} from 'react';
+import {type FocusEvent, useRef} from 'react';
 
-import {LoadingBars} from '@/components/charts/bars-frame';
+import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
+import {EmptyChart} from '@/components/charts/empty-chart';
 import {BarsTable, PeriodBars} from '@/components/charts/period-bars';
+import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Tabs, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 
 import type {MerchantPeriodsRead} from '../hooks/use-merchant-periods';
@@ -20,6 +23,7 @@ const INTERVALS = [
   {value: 'year', label: 'Year'},
 ];
 
+const TITLE = 'Over time';
 const LINK_LABEL = 'Show transactions';
 
 const drawingOf = (merchant: MerchantGroup, {interval}: MerchantPeriodsRead) => ({
@@ -29,10 +33,10 @@ const drawingOf = (merchant: MerchantGroup, {interval}: MerchantPeriodsRead) => 
   linkLabel: LINK_LABEL,
 });
 
-const captionOf = ({interval, bars = []}: MerchantPeriodsRead) =>
-  bars.length === 0
-    ? `By ${interval}`
-    : `By ${interval}, ${bars[0].name} to ${bars[bars.length - 1].name}`;
+function captionOf({interval, bars = []}: MerchantPeriodsRead) {
+  const [first, last] = [bars[0], bars[bars.length - 1]];
+  return first && last ? `By ${interval}, ${first.name} to ${last.name}` : `By ${interval}`;
+}
 
 export function MerchantOverTime({
   merchant,
@@ -46,21 +50,50 @@ export function MerchantOverTime({
   const {interval, count, bars, failure, isEmpty, at, isPicked, pick, point, change} = periods;
   const drawing = drawingOf(merchant, periods);
   const chart = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLSpanElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+  const isPart = (target: Node) =>
+    [chart, table].some(({current}) => current?.contains(target) ?? false);
   const release = () => pick(null);
-  usePinRelease(isPicked, chart, release);
+  usePinRelease(isPicked, isPart, release);
+  const releaseOnLeave = ({relatedTarget}: FocusEvent) => {
+    if (relatedTarget && !isPart(relatedTarget) && !tabs.current?.contains(relatedTarget))
+      release();
+  };
+  const {lastCountedDate} = merchant;
   const instead = () => {
     if (failure)
       return <FailedLoad titleAs='h3' title="Couldn't load spending over time" failure={failure} />;
     if (!isEmpty) return undefined;
     return (
-      <p className='py-3 text-detail text-ink-quiet'>
-        Nothing in the last {count} {interval}s.
-      </p>
+      <EmptyChart
+        size='section'
+        title={`No payments in the last ${count} ${interval}s`}
+        detail={
+          lastCountedDate &&
+          `The last one was on ${formatBankTransactionCompactDate(lastCountedDate)}.`
+        }
+        step={
+          interval !== 'year' && (
+            <Button variant='text' onClick={() => change('year')}>
+              Show by year
+            </Button>
+          )
+        }
+      />
     );
   };
   return (
-    <PropertyGroup title='Over time'>
-      <div className='pb-2.5'>
+    <PropertyGroup
+      title={TITLE}
+      action={
+        <span ref={table} onBlur={releaseOnLeave}>
+          <TableButton by={interval} onTable={bars?.length ? onTable : undefined} />
+        </span>
+      }
+      showsAction={!failure && !isEmpty}
+    >
+      <div ref={tabs} onBlur={releaseOnLeave} className='pb-2.5'>
         <Tabs
           label='Group by'
           value={interval}
@@ -68,19 +101,15 @@ export function MerchantOverTime({
           items={INTERVALS}
         />
       </div>
-      <div
-        ref={chart}
-        onBlur={({relatedTarget, currentTarget}) => {
-          if (relatedTarget && !currentTarget.contains(relatedTarget)) release();
-        }}
-      >
+      <div ref={chart} onBlur={releaseOnLeave}>
         <ChartStage
-          loading={<LoadingBars {...drawing} count={count} />}
+          loading={<LoadingBars tableInHeading {...drawing} count={count} />}
           loadingLabel='Loading spending over time'
           instead={instead()}
         >
           {bars && (
             <PeriodBars
+              tableInHeading
               {...drawing}
               bars={bars}
               at={at}
@@ -88,7 +117,6 @@ export function MerchantOverTime({
               onPick={pick}
               onPoint={point}
               label={captionOf(periods)}
-              onTable={onTable}
             />
           )}
         </ChartStage>
@@ -106,12 +134,13 @@ export function OverTimeBones({
 }) {
   const wide = useWide();
   return (
-    <PropertyGroup title={<WordBone className='w-20' />}>
+    <PropertyGroup title={<WordBone words={TITLE} />} action={<TableButton isGrey by={interval} />}>
       <div className='pb-2.5'>
         <TabsBone />
       </div>
       <LoadingBars
         isGrey
+        tableInHeading
         by={interval}
         count={periodsShown(interval, wide)}
         series={[SPENT]}

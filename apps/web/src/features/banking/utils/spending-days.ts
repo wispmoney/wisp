@@ -98,18 +98,20 @@ export function spendingDays(
     isComplete && day === counted ? other?.whole : other?.daily[day - 1];
   const last = Math.min(pace.daysInMonth, Math.max(counted, ...pace.uncovered.map(({to}) => to)));
   const isEmpty = daysWithout(pace, ['SPENDING']);
+  const carriesPartOfTotal = (day: number) => day === counted && unknown(day);
   const days = Array.from({length: last}, (_, index): SpendingDay => {
     const day = index + 1;
     const entry = day <= counted ? pace.daily[index] : undefined;
-    const known = entry !== undefined && !unknown(day);
+    const isPart = carriesPartOfTotal(day);
+    const known = entry !== undefined && (isPart || !unknown(day));
     return {
       day,
       date: daysAfter(pace.start, day - 1),
       known,
       through: known ? toCents(entry.cumulative) : null,
-      only: known ? toCents(entry.spending) : null,
-      hasNothing: known && isEmpty(day),
-      compared: known && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
+      only: known && !isPart ? toCents(entry.spending) : null,
+      hasNothing: known && !isPart && isEmpty(day),
+      compared: known && !isPart && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
     };
   });
   return {days, counted: days[counted - 1] ?? null, comparison};

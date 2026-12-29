@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useLayoutEffect, useRef} from 'react';
-import type {DragEvent, MouseEvent, PointerEvent, RefObject, TouchEvent} from 'react';
+import type {DragEvent, MouseEvent, PointerEvent, TouchEvent} from 'react';
 
 const HOLD_MS = 250;
 const MOVE_PX = 8;
@@ -139,19 +139,19 @@ export function useChartTouch(show: (area: HTMLDivElement | null, x: number) => 
 
 export function usePinRelease(
   pinned: boolean,
-  area: RefObject<HTMLElement | null>,
+  isPart: (target: Node) => boolean,
   release: () => void,
 ) {
-  const latest = useRef(release);
+  const latest = useRef({isPart, release});
   useLayoutEffect(() => {
-    latest.current = release;
+    latest.current = {isPart, release};
   });
   useEffect(() => {
     if (!pinned) return;
     const close = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
-      if (event.target instanceof Node && area.current?.contains(event.target)) return;
-      latest.current();
+      if (event.target instanceof Node && latest.current.isPart(event.target)) return;
+      latest.current.release();
     };
     document.addEventListener('click', close);
     document.addEventListener('keydown', close);
@@ -159,5 +159,5 @@ export function usePinRelease(
       document.removeEventListener('click', close);
       document.removeEventListener('keydown', close);
     };
-  }, [pinned, area]);
+  }, [pinned]);
 }

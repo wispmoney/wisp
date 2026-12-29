@@ -24,7 +24,7 @@ import {signedAmount} from '@/utils/format-currency';
 import {groupBy} from '@/utils/group-by';
 
 import {correctionFailure} from '../../utils/details';
-import {shortDate} from '../../utils/lines';
+import {shortDate, transactionCount} from '../../utils/lines';
 import {ChosenCategory} from './category-step';
 import {EffectPreview, EffectUnderTick} from './effect-preview';
 import {UNCATEGORIZED, presentCategory, useCategoryEffect} from './use-category-effect';
@@ -153,7 +153,7 @@ export function UpdateButton({
 }) {
   const unreachable = phase === 'unreachable';
   const retry = unreachable || phase === 'failed';
-  const label = `Update ${countLabel(count, 'transaction')}`;
+  const label = `Update ${transactionCount(count)}`;
   return (
     <CommitButton
       action={unreachable ? 'check' : 'save'}

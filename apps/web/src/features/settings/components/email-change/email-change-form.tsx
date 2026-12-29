@@ -7,7 +7,9 @@ import {Button} from '@/components/core/button';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
 import {HoldRoom} from '@/components/core/hold-room';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {StepMovement} from '@/components/core/step-movement';
+import {EmailAddress} from '@/components/shared/email-address';
 import type {Failure} from '@/hooks/use-held-failure';
 import {normalizeEmail} from '@/utils/normalize-email';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
@@ -16,6 +18,7 @@ import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-e
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
 import {FormButtons} from '../form-buttons';
 import {CurrentPasswordField, LoginCodeField} from '../reauth-fields';
+import {SettingsForm} from '../settings-form';
 import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
 import {useReauth} from '../use-reauth';
@@ -85,33 +88,32 @@ export function EmailChangeForm({
   if (sentTo)
     return (
       <StepMovement step='sent' place={1} className='grid grid-cols-1 gap-4'>
-        <div className='grid gap-1 font-text text-copy text-ink-soft'>
+        <div className='grid grid-cols-1 gap-1 font-text text-copy text-ink-soft'>
           <p>Confirmation link sent to</p>
-          <p className='text-target wrap-anywhere text-ink'>{sentTo}</p>
+          <p className='text-target text-ink'>
+            <EmailAddress>{sentTo}</EmailAddress>
+          </p>
           <p>Your email changes when you open the link.</p>
         </div>
         <SettingsFormActions>
           <Button autoFocus className='wide:flex-1' onClick={close}>
             Done
           </Button>
-          <Button variant='text' className='self-center' onClick={askAnotherEmail}>
-            Use a different email
-          </Button>
         </SettingsFormActions>
       </StepMovement>
     );
 
   const {errors} = form.formState;
-  const whatHappens = (
-    <>
-      You get a link at your new address.{' '}
-      <span className='wrap-anywhere text-ink'>{currentEmail}</span> keeps working until you open
-      it.
-    </>
-  );
   return (
     <StepMovement step='form' place={0}>
-      <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
+        <LayerIntro>
+          You get a link at your new address.{' '}
+          <span className='text-ink'>
+            <EmailAddress>{currentEmail}</EmailAddress>
+          </span>{' '}
+          keeps working until you open it.
+        </LayerIntro>
         <TextField
           {...form.register('newEmail')}
           onInput={() => (hasTyped.current = true)}
@@ -137,13 +139,9 @@ export function EmailChangeForm({
         <FormButtons
           failure={failure.inPlace}
           line={
-            <HoldRoom
-              room={[whatHappens, <FailedLineRoom key='failed' title={LONGEST_CHECK_FAILED} />]}
-            >
-              {checkFailure && failure.inPlace.text === undefined ? (
+            <HoldRoom room={[<FailedLineRoom key='failed' title={LONGEST_CHECK_FAILED} />]}>
+              {checkFailure && failure.inPlace.text === undefined && (
                 <FailedLoad size='line' isInForm title={CHECK_FAILED} failure={checkFailure} />
-              ) : (
-                whatHappens
               )}
             </HoldRoom>
           }
@@ -152,7 +150,7 @@ export function EmailChangeForm({
           submit='Send confirmation link'
           action='send'
         />
-      </form>
+      </SettingsForm>
     </StepMovement>
   );
 }

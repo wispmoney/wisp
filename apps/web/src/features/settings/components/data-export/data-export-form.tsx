@@ -12,7 +12,7 @@ export function DataExportForm() {
   const {startExport, isPending} = useStartDataExport();
   return (
     <ReauthForm
-      line={LINE + unlessHidden('', ' The file contains your real amounts.')}
+      intro={LINE + unlessHidden('', ' The file contains your real amounts.')}
       failure="Couldn't start the export. Try again."
       submit='Export'
       busyLabel='Starting export…'

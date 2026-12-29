@@ -118,7 +118,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
               </Checkbox>
             ))}
           </div>
-          <p className='pt-3 font-text text-detail text-balance text-ink-quiet'>
+          <p className='pt-3 font-text text-detail text-pretty text-ink-quiet'>
             Your file isn&apos;t sent. Only the bank&apos;s name, country and file type are.
           </p>
         </form>

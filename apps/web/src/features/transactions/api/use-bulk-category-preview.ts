@@ -1,4 +1,4 @@
-import {queryOptions, useQuery} from '@tanstack/react-query';
+import {queryOptions, skipToken, useQuery} from '@tanstack/react-query';
 import type {
   BankTransactionBulkCategoryPreview,
   BankTransactionBulkCategoryPreviewRequest,
@@ -7,19 +7,20 @@ import type {
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {api} from '@/utils/api';
 
-const bulkCategoryPreviewQueryOptions = (
+const bulkCategoryPreview = (
   request: BankTransactionBulkCategoryPreviewRequest | null,
   listed: number,
 ) =>
   queryOptions({
     queryKey: [...bankQueryKeys.bulkCategoryPreview, request, listed],
-    queryFn: () =>
-      api.post<BankTransactionBulkCategoryPreview>(
-        '/bank-transactions/bulk-category/preview',
-        request!,
-        {quiet: true},
-      ),
-    enabled: request !== null,
+    queryFn: request
+      ? () =>
+          api.post<BankTransactionBulkCategoryPreview>(
+            '/bank-transactions/bulk-category/preview',
+            request,
+            {quiet: true},
+          )
+      : skipToken,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -28,5 +29,6 @@ const bulkCategoryPreviewQueryOptions = (
   });
 
 export const useBulkCategoryPreview = (
-  ...asked: Parameters<typeof bulkCategoryPreviewQueryOptions>
-) => useQuery(bulkCategoryPreviewQueryOptions(...asked));
+  request: BankTransactionBulkCategoryPreviewRequest | null,
+  listed: number,
+) => useQuery(bulkCategoryPreview(request, listed));
