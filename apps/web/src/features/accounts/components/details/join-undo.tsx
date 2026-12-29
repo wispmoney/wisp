@@ -99,7 +99,7 @@ function Offered({
     onSend();
     const report = failure.attempt();
     try {
-      await undoJoin(offer.undoId);
+      await undoJoin(offer);
       tellUndone(offer);
     } catch (error) {
       const why = whyRefused(error);

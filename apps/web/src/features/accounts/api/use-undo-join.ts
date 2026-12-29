@@ -4,18 +4,24 @@ import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-aft
 import {dropJoinUndo} from '@/features/banking/api/use-get-all-bank-connections';
 import {type HttpError, NetworkError, api} from '@/utils/api';
 
+export type JoinToUndo = {undoId: string; importedAccountId: string};
+
+export const UNDO_JOIN_KEY = ['undo-join'];
+
 const send = (undoId: string) => api.post<void>(`/bank-connections/join/undo/${undoId}`);
 
 export function useUndoJoin() {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<void, HttpError, string>({
+  const {mutateAsync, isPending} = useMutation<void, HttpError, JoinToUndo>({
+    mutationKey: UNDO_JOIN_KEY,
+    gcTime: Infinity,
     meta: {savesChange: true},
-    mutationFn: (undoId) =>
+    mutationFn: ({undoId}) =>
       send(undoId).catch((error: unknown) => {
         if (error instanceof NetworkError) return send(undoId);
         throw error;
       }),
-    onSuccess: (_, undoId) => dropJoinUndo(queryClient, undoId),
+    onSuccess: (_, {undoId}) => dropJoinUndo(queryClient, undoId),
     onSettled: () => invalidateAfterImportChange(queryClient),
   });
   return {undoJoin: mutateAsync, isPending};
