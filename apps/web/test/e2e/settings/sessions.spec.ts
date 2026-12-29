@@ -1,8 +1,9 @@
 import {BrowserContext, Page} from '@playwright/test';
-import type {PersonalAccessToken, Session} from '@wisp/contracts';
+import type {PersonalAccessToken, PersonalAccessTokenCreateRequest, Session} from '@wisp/contracts';
 
 import {
   API_URL,
+  APP_ORIGIN_HEADERS,
   expect,
   home,
   loginForm,
@@ -147,25 +148,40 @@ test.describe('Account Settings: Sessions', () => {
       );
     });
 
-  test('the question before logging out other devices keeps its words while it is open, also when the tokens are read meanwhile', async ({
+  test('the question before logging out other devices warns about tokens until the newest answer is in, then says what it says', async ({
     page,
+    freshAccount,
   }) => {
-    const release = await holdRequests(page, tokensUrl, {
-      then: (route) =>
-        fulfillJson<PersonalAccessToken[]>(route, withToken('2020-01-01T00:00:00.000Z')),
-    });
-    await page.reload();
+    const {section} = settingsDialog(page);
     const {logOutOthers} = loginSettings(page);
     const question = confirmation(page);
-    await logOutOthers.click();
-    const kept = 'Log out every device except this one? Access tokens keep working.';
-    await expect(question).toHaveAccessibleDescription(kept);
-    await untilTokensRead(page, release);
-    await expect(question).toHaveAccessibleDescription(kept);
+    const asks = 'Log out every device except this one?';
+    const warns = `${asks} Access tokens keep working.`;
+    const askWhileReading = async () => {
+      await section('Preferences').click();
+      await expect(logOutOthers).toBeHidden();
+      const release = await holdRequests(page, tokensUrl, {method: 'GET', times: 1});
+      await section('Login and security').click();
+      await logOutOthers.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await expect(question).toHaveAccessibleDescription(warns);
+      return release;
+    };
+    await untilTokensRead(page, await askWhileReading());
+    await expect(question).toHaveAccessibleDescription(asks);
     await page.keyboard.press('Escape');
     await expect(question).toBeHidden();
-    await logOutOthers.click();
-    await expect(question).toHaveAccessibleDescription('Log out every device except this one?');
+
+    const created = await page.request.post(tokensUrl, {
+      data: {
+        name: 'Example tool',
+        password: freshAccount.password,
+      } satisfies PersonalAccessTokenCreateRequest,
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(created.status()).toBe(201);
+    await untilTokensRead(page, await askWhileReading());
+    await expect(question).toHaveAccessibleDescription(warns);
   });
 
   test('logs this device out after its confirmation', async ({page}) => {

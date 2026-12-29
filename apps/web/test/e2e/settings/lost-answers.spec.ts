@@ -133,7 +133,7 @@ test('a new password whose answer got lost takes the other devices off the list'
   await expect(otherDevice).toHaveCount(0);
 });
 
-test('a new password whose answer got lost leaves no ended token in a list first opened while it was sent', async ({
+test('a new password whose answer got lost leaves no ended token in a list read again while it was sent', async ({
   page,
   freshAccount,
 }) => {
@@ -146,6 +146,9 @@ test('a new password whose answer got lost leaves no ended token in a list first
     headers: APP_ORIGIN_HEADERS,
   });
   expect(created.status()).toBe(201);
+  const firstRead = page.waitForResponse(tokens);
+  await page.goto('/settings/login');
+  await firstRead;
   const releaseRead = await holdRequests(page, tokens, {
     method: 'GET',
     serverFirst: true,
@@ -159,7 +162,6 @@ test('a new password whose answer got lost leaves no ended token in a list first
     },
   });
   try {
-    await page.goto('/settings/login');
     await loginSettings(page).changePassword.click();
     const settings = settingsDialog(page);
     const form = settings.form('Change password');
@@ -167,8 +169,8 @@ test('a new password whose answer got lost leaves no ended token in a list first
     await form.getByLabel('New password', {exact: true}).fill('another-example-password');
     await button(form, 'Change password').click();
     await expect.poll(() => releaseSave.held.length).toBe(1);
-    expect(releaseRead.held).toHaveLength(0);
     await page.keyboard.press('Escape');
+    expect(releaseRead.held).toHaveLength(0);
     await settings.section('Connected apps').click();
     await expect.poll(() => releaseRead.held.length).toBe(1);
     releaseSave();

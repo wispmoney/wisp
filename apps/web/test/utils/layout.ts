@@ -877,3 +877,14 @@ export async function expectTextInside(part: Locator) {
   });
   expect(past).toBeLessThanOrEqual(0.5);
 }
+
+/** Playwright: has no on-screen keyboard, so this gives the page the lower view one leaves. */
+export async function openPhoneKeyboard(page: Page, heightAbove: number) {
+  await page.evaluate((height) => {
+    Object.defineProperty(VisualViewport.prototype, 'height', {
+      configurable: true,
+      get: () => height,
+    });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  }, heightAbove);
+}
