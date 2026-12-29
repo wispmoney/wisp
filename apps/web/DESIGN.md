@@ -86,7 +86,7 @@ A phone sheet and a desktop panel or popover share content and unfinished input.
 - A control has one place; a chip may show its choice and open it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves nothing; the dock changes only inside its place.
-- Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink, one per row (`PropertyRow`), on one line if it fits. A section title's action is coloured text.
+- Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink, one per row (`PropertyRow`), on one line if it fits; a history row has its change under the amount. A section title's action is coloured text.
 
 ## Marks
 
