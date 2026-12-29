@@ -68,7 +68,7 @@ const withTripThisMonth = () =>
     tagged(paid('2026-11-03', '-40.00', 'Example Taxi', 'TRAVEL'), TRIP),
   );
 
-type Places = {heading: number; row: number};
+type Places = {heading: number; row: number; start: number};
 
 async function arriveAfter(page: Page, url: RegExp, letGo: () => void) {
   const answered = page.waitForResponse(url);
@@ -90,14 +90,14 @@ for (const {width, text} of [
   ])
     for (const {kept, others, placed} of [
       {
-        kept: 'with one account the heading and the first row stay where the grey ones were',
+        kept: 'with one account the heading, the first row and the words of a tag stay where the grey ones were',
         others: [],
         placed: (places: Places) => places,
       },
       {
         kept: 'with an older account too the first row is as far under its heading as its grey one',
         others: [OLD_CARD],
-        placed: ({heading, row}: Places) => ({underHeading: row - heading}),
+        placed: ({heading, row, start}: Places) => ({underHeading: row - heading, start}),
       },
     ])
       test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends, and ${kept}, when ${last} comes last`, async ({
@@ -116,17 +116,21 @@ for (const {width, text} of [
         const breakdown = page.getByRole('region', {
           name: /^(By category|By tag|From whom|In and out|By account)$/,
         });
+        const greyRow = main.locator('[data-bone-row]').first();
         const firstRow = breakdown.locator('li, p').first();
+        const tagRow = breakdown.getByRole('listitem').first();
         const reports = [
           ...['', '&interval=year&period=2026-01-01'].flatMap((span) =>
             ['', '&view=income', '&view=left-over', '&view=balance'].map((view) => ({
               address: `/trends?compare=previous${span}${view}`,
-              row: firstRow,
+              grey: {row: greyRow, start: greyRow},
+              real: {row: firstRow, start: firstRow},
             })),
           ),
           {
             address: '/trends?compare=previous&by=tag',
-            row: breakdown.getByRole('listitem').first(),
+            grey: {row: greyRow, start: greyRow.locator('.word-bone').first()},
+            real: {row: tagRow, start: tagRow.locator('bdi').first()},
           },
         ];
         const answered = async (
@@ -151,17 +155,21 @@ for (const {width, text} of [
           await expectLoaded(main);
           expect.soft(await movedPlaces(page), address).toEqual([]);
         };
-        const placesOf = async (row: Locator) => ({
+        const placesOf = async ({row, start}: {row: Locator; start: Locator}) => ({
           heading: (await boxOf(main.locator('h2').last())).y,
           row: (await boxOf(row)).y,
+          start: (await boxOf(start)).x,
         });
-        for (const {address, row} of reports) {
-          const grey = {heading: 0, row: 0};
+        for (const {address, grey, real} of reports) {
+          const before = {heading: 0, row: 0, start: 0};
           await answered({address, shown: breakdown}, async () =>
-            Object.assign(grey, await placesOf(main.locator('[data-bone-row]').first())),
+            Object.assign(before, await placesOf(grey)),
           );
           expect
-            .soft(layoutShifts(placed(grey), placed(await placesOf(row))), `${address}: first row`)
+            .soft(
+              layoutShifts(placed(before), placed(await placesOf(real))),
+              `${address}: first row`,
+            )
             .toEqual([]);
         }
         await answered({
@@ -169,6 +177,27 @@ for (const {width, text} of [
           shown: categorySpent(page).amount,
         });
       });
+
+test('Trends by tag waits with as many grey rows as the device last showed tags', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 1000});
+  await bankData(OLD_CARD);
+  await openTrends(page, bankData, withTripThisMonth(), '/trends?by=tag');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('region', {name: 'By tag'}).getByRole('listitem')).toHaveCount(1);
+  await page.addInitScript((key) => localStorage.removeItem(key), SAVED_DATA_KEY);
+  const release = await holdRequests(page, TOTAL);
+  try {
+    await page.reload();
+    await expect(main.getByText('Loading the rest of Trends')).toBeAttached();
+    await expect(main.locator('[data-bone-row]')).toHaveCount(1);
+  } finally {
+    release();
+  }
+  await expect(main.getByRole('region', {name: 'By tag'}).getByRole('listitem')).toHaveCount(1);
+});
 
 for (const {name, width, address, words} of [
   {

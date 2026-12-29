@@ -204,6 +204,7 @@ type BreakdownPlaceProps = {
   isTogether: boolean;
   count: number;
   aboveRows?: ReactNode;
+  marked?: boolean;
   children: ReactNode;
 };
 
@@ -213,13 +214,19 @@ export function BreakdownPlace({
   isTogether,
   count,
   aboveRows,
+  marked,
   children,
 }: BreakdownPlaceProps) {
   const wide = useWide();
   const [counts] = useState([count]);
   if (!wide)
     return isTogether ? (
-      <LoadingTogether label='Loading the rest of Trends' counts={counts} aboveRows={aboveRows} />
+      <LoadingTogether
+        label='Loading the rest of Trends'
+        counts={counts}
+        aboveRows={aboveRows}
+        marked={marked}
+      />
     ) : (
       children
     );

@@ -18,7 +18,7 @@ import {useMerchants, useTagTotals} from '../api/report-reads';
 import {usePrefetchReport} from '../api/use-prefetch-report';
 import {type Grouping, useGrouping} from '../hooks/use-grouping';
 import type {TrendsSearch} from '../types/trends-search';
-import {trendsRows} from '../utils/remembered-rows';
+import {hasTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {flowAgainst} from './report-against';
 import {BreakdownPlace, BreakdownSection, type ReportFigures} from './report-frame';
 import {BreakdownText, PART} from './report-rows';
@@ -89,6 +89,7 @@ export function SpendingBreakdown({
   const wide = useWide();
   const prefetch = usePrefetchReport(today);
   const [remembered] = useState(trendsRows);
+  const [isCountKnown] = useState(() => hasTrendsRows([COUNTS[shownBy]]));
   const readAhead = ({target}: SyntheticEvent) => {
     const tab = (target as HTMLElement).closest<HTMLElement>('[data-grouping]');
     const next = tab?.dataset.grouping;
@@ -105,7 +106,8 @@ export function SpendingBreakdown({
     ),
     tag: tags && <TagRows answer={tags} accounts={accounts} {...{spending, grown}} {...shared} />,
   };
-  const count = remembered[COUNTS[shownBy]];
+  const count = Math.min(remembered[COUNTS[shownBy]], ROWS_AT_ONCE);
+  const isMarked = shownBy !== 'tag';
   const taggedLine = shownBy === 'tag' && (
     <BreakdownText>
       <WordBone words='€100.00 tagged · 10% of your spending' />
@@ -123,11 +125,7 @@ export function SpendingBreakdown({
     return (
       <>
         {taggedLine}
-        <LoadingRows
-          label={`Loading spending by ${shownBy}`}
-          count={Math.min(count, ROWS_AT_ONCE)}
-          marked={shownBy !== 'tag'}
-        />
+        <LoadingRows label={`Loading spending by ${shownBy}`} count={count} marked={isMarked} />
       </>
     );
   };
@@ -174,7 +172,8 @@ export function SpendingBreakdown({
       columns={columns}
       label={sectionName}
       isTogether={isTogether}
-      count={remembered.categories}
+      count={isCountKnown ? count : remembered.categories}
+      marked={isMarked}
       aboveRows={
         <>
           <div className={UNDER_TABS}>

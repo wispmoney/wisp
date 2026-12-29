@@ -57,12 +57,14 @@ export function LoadingTogether({
   counts,
   headings = [],
   aboveRows,
+  marked,
   ends = [],
 }: {
   label: string;
   counts: number[];
   headings?: ReactNode[];
   aboveRows?: ReactNode;
+  marked?: boolean;
   ends?: ReactNode[];
 }) {
   return (
@@ -73,7 +75,7 @@ export function LoadingTogether({
           <div key={index}>
             {headings[index] ?? <SectionHeading title={<WordBone className='w-40' />} />}
             {index === 0 && aboveRows}
-            <RowBones count={count} columns={2} />
+            <RowBones count={count} columns={2} marked={marked} />
             {ends[index]}
           </div>
         ))}
