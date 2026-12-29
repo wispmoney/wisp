@@ -286,14 +286,16 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
       const input = field(form);
       await expect(form).toHaveAccessibleDescription(intro);
       await animationsSettled(form);
-      const [heading, explained, first] = await Promise.all(
+      const [heading, explained, label, first] = await Promise.all(
         [
           form.getByRole('heading', {name: title}),
           form.getByRole('paragraph').filter({hasText: intro}),
+          form.locator('label').first(),
           form.locator('input').first(),
         ].map(boxOf),
       );
-      expect(explained.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+      expect(explained.y - heading.y - heading.height).toBeCloseTo(8, 0);
+      expect(label.y - explained.y - explained.height).toBeGreaterThanOrEqual(20);
       expect(explained.y + explained.height).toBeLessThanOrEqual(first.y);
       await input.fill(typed);
       await more(form, freshAccount.password);

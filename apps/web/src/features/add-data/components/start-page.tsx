@@ -58,7 +58,7 @@ export function StartPage({
     !left && importState !== 'off' && statementBankId ? continueWithFile(statementBankId) : null;
   return (
     <StepPage ribbon='weave' isRibbonTall={isInSetup} title={isInSetup ? SETUP_TITLE : 'Add data'}>
-      <div>
+      <div className='grid auto-rows-fr grid-cols-1'>
         {left && (
           <Row
             look='way'
@@ -98,10 +98,10 @@ export function StartPage({
           <Row look='way' leading={wayMark(<FileUp />)} {...ADD_STATEMENT} onClick={onImport} />
         )}
         {importState === 'waiting' && <WayBone {...ADD_STATEMENT} />}
-        {importState === 'unknown' && importFailure && (
-          <FailedLoad size='line' title="Couldn't load your imports" failure={importFailure} />
-        )}
       </div>
+      {importState === 'unknown' && importFailure && (
+        <FailedLoad size='line' title="Couldn't load your imports" failure={importFailure} />
+      )}
       {hasImports && (
         <div className='mt-2 flex'>
           <Button variant='text' icon={<History aria-hidden />} onClick={onHistory}>
