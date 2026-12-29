@@ -59,7 +59,7 @@ function keepRooms(frame: HTMLElement) {
   if (sizes['home.windowWidth'] !== innerWidth || sizes['home.textSize'] !== textSizeNow()) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
     const height = sizes[`home.${room.dataset.room}`];
-    if (height > 0) room.style.minHeight = `${height}px`;
+    if (height > 0) room.style.height = `${height}px`;
   }
 }
 
@@ -87,7 +87,7 @@ function draw(kind: OpeningKind, {shell, pages, tags}: Markup) {
   frame.id = 'opening';
   frame.inert = true;
   frame.ariaHidden = 'true';
-  frame.className = '**:animate-none';
+  frame.className = 'fixed inset-0 contain-strict';
   if (isOutside(kind)) frame.innerHTML = whole(pages[kind]);
   else {
     frame.innerHTML = whole(shell);

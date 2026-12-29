@@ -27,12 +27,17 @@ const PAGES: {
   {
     name: 'Home',
     path: '/',
-    parts: (page) => ({previous: home(page).previousPeriod, days: home(page).dayByDay}),
+    parts: (page) => ({
+      nav: sidebar(page).navigation,
+      previous: home(page).previousPeriod,
+      days: home(page).dayByDay,
+    }),
   },
   {
     name: 'Transactions',
     path: '/transactions',
     parts: (page) => ({
+      nav: sidebar(page).navigation,
       title: title(page, 'Transactions'),
       filters: page.getByRole('button', {name: /^Filters/}),
     }),
@@ -40,17 +45,29 @@ const PAGES: {
   {
     name: 'Trends',
     path: '/trends',
-    parts: (page) => ({title: title(page, 'Trends'), tablist: tabs(page, 'Show')}),
+    parts: (page) => ({
+      nav: sidebar(page).navigation,
+      title: title(page, 'Trends'),
+      tablist: tabs(page, 'Show'),
+    }),
   },
   {
     name: 'Upcoming',
     path: '/upcoming',
-    parts: (page) => ({title: title(page, 'Upcoming'), tablist: tabs(page, 'Kind')}),
+    parts: (page) => ({
+      nav: sidebar(page).navigation,
+      title: title(page, 'Upcoming'),
+      tablist: tabs(page, 'Kind'),
+    }),
   },
   {
     name: 'Accounts',
     path: '/accounts',
-    parts: (page) => ({title: title(page, 'Accounts'), tablist: tabs(page, 'Balance range')}),
+    parts: (page) => ({
+      nav: sidebar(page).navigation,
+      title: title(page, 'Accounts'),
+      tablist: tabs(page, 'Balance range'),
+    }),
   },
   ...['/settings', '/settings/security'].map((path) => ({
     name: path,
@@ -82,6 +99,7 @@ test.describe('before the app code runs', () => {
       await setTextSize(page, textSize);
       await addHistory(page, bankData);
       await saveAccountOnDevice(page);
+      await expect(home(page).dayByDay).toBeVisible();
       for (const {name: opened, path, parts} of PAGES)
         await test.step(opened, async () => {
           const checks = countRequests(page, SESSION);
@@ -93,7 +111,7 @@ test.describe('before the app code runs', () => {
             expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 
             const {frame, part} = openingFrame(page);
-            const real = {nav: sidebar(page).navigation, ...parts(page)};
+            const real = parts(page);
             const drawn = Object.fromEntries(Object.keys(real).map((one) => [one, part(one)]));
             const expectSamePlaces = await takesPlaceOf(drawn, real);
             release();
@@ -150,7 +168,7 @@ test.describe('before the app code runs', () => {
       await page.setViewportSize(viewport);
       await setTextSize(page, textSize);
       const heading = page.getByRole('heading', {level: 1});
-      const field = page.getByRole('textbox').first();
+      const field = page.locator('[data-field]').first();
       for (const [path, parts] of Object.entries<Record<string, Locator>>({
         '/transactions': {title: heading, field},
         '/signup': {title: heading, field},

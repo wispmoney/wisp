@@ -5,6 +5,8 @@ import {Button} from '@/components/core/button';
 import {TitleLine} from '@/components/core/title-line';
 import {useTitleFont} from '@/components/core/use-title-font';
 
+import {UPCOMING_TITLE} from '../schedule-look';
+
 export type TitleProps = {
   onAll?: () => void;
   isAllOpen?: boolean;
@@ -31,11 +33,7 @@ export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitlePr
         )
       }
     >
-      <h1
-        ref={title}
-        tabIndex={-1}
-        className={`${font} min-w-0 pt-display-top text-title text-[length:var(--text-title-fit)] text-ink outline-none`}
-      >
+      <h1 ref={title} tabIndex={-1} className={`${font} ${UPCOMING_TITLE}`}>
         Upcoming
       </h1>
     </TitleLine>

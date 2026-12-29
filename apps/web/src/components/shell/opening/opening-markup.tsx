@@ -1,4 +1,5 @@
 import {Search} from 'lucide-react';
+import type {ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 
 import {IconButton} from '@/components/core/icon-button';
@@ -40,22 +41,22 @@ const shell = (
   </div>
 );
 
+const drawStill = (page: ReactNode) =>
+  renderToStaticMarkup(page).replace(/motion-safe:animate-breathe/g, '');
+
 export function openingMarkup() {
   const pages = Object.entries(OPENING_PAGES).map(([kind, {phoneHeader, content}]) => [
     kind,
-    renderToStaticMarkup(
+    drawStill(
       <>
         {phoneHeader && <PhoneHeader>{phoneHeader}</PhoneHeader>}
         <div className='min-h-0 flex-1 overflow-hidden'>{content}</div>
       </>,
     ),
   ]);
-  const outside = Object.entries(PAGES_OUTSIDE).map(([kind, page]) => [
-    kind,
-    renderToStaticMarkup(page),
-  ]);
+  const outside = Object.entries(PAGES_OUTSIDE).map(([kind, page]) => [kind, drawStill(page)]);
   return {
-    shell: renderToStaticMarkup(shell),
+    shell: drawStill(shell),
     pages: Object.fromEntries([...pages, ...outside]) as Record<string, string>,
   };
 }

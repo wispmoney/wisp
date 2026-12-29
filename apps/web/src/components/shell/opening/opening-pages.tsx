@@ -9,7 +9,7 @@ import {FormMessage} from '@/components/core/form-message';
 import {IconButton} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
-import {TITLE_BESIDE_SIGN} from '@/components/core/page-look';
+import {PAGE_TITLE, TITLE_BESIDE_SIGN} from '@/components/core/page-look';
 import {PageSwitch} from '@/components/core/page-switch';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
@@ -41,6 +41,7 @@ import {
   SUMMARY_ROW,
   TOTAL_PLACE,
   TOTAL_ROOM,
+  UPCOMING_TITLE,
 } from '@/features/upcoming/schedule-look';
 import {cn} from '@/utils/cn';
 
@@ -237,7 +238,7 @@ const upcomingTitle = (
       </Button>
     }
   >
-    <TitleBone words='Upcoming' />
+    <TitleBone words='Upcoming' look={UPCOMING_TITLE} />
   </TitleLine>
 );
 
@@ -303,7 +304,7 @@ const accountsTitle = (
       <IconButton variant='soft' label='Back' icon={<ArrowLeft />} />
     </span>
     <div className='min-w-0 max-wide:@container max-wide:flex-1'>
-      <TitleBone words='Accounts' className={TITLE_BESIDE_SIGN} />
+      <TitleBone words='Accounts' look={`${PAGE_TITLE} ${TITLE_BESIDE_SIGN}`} />
     </div>
     <div className='-mr-1.5 ml-auto flex shrink-0 items-center gap-3'>
       <AddButton />
@@ -421,7 +422,13 @@ function stepPage({
           <div className='step-ribbon step-ribbon-gives-way'>
             {hasRibbon && <Ribbon look='edge' />}
           </div>
-          <div data-part='title' className={STEP_TITLE}>
+          <div
+            data-part='title'
+            className={cn(
+              STEP_TITLE,
+              title.split(' ').length < 4 && 'overflow-hidden whitespace-nowrap',
+            )}
+          >
             <WordBone words={title} />
           </div>
         </div>
@@ -460,7 +467,7 @@ const documentPage = (
     <PageFrame className='mb-6'>
       <div className={cn(DOCUMENT_HEADER, DOCUMENT_HEADER_ALONE)}>
         <WordmarkPicture />
-        <span data-part='links' className='flex min-h-control items-center'>
+        <span className='flex min-h-control items-center wide:min-h-0'>
           <WordBone className='w-48' />
         </span>
       </div>

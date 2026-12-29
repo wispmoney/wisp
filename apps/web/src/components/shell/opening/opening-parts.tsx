@@ -19,8 +19,8 @@ import {DELTA, DeltaBone} from '@/features/banking/components/spending-compariso
 import {shortName, shownPeriod} from '@/features/banking/utils/shown-period';
 import {cn} from '@/utils/cn';
 
-export const TitleBone = ({words, className = ''}: {words: string; className?: string}) => (
-  <h1 data-part='title' className={`font-display-late ${PAGE_TITLE} ${className}`}>
+export const TitleBone = ({words, look = PAGE_TITLE}: {words: string; look?: string}) => (
+  <h1 data-part='title' className={`font-display-late ${look}`}>
     <WordBone words={words} />
   </h1>
 );
