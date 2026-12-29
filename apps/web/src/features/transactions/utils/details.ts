@@ -13,6 +13,7 @@ import {
   formatOwnTransferEvidence,
   isUncategorized,
 } from '@/features/banking/utils/formatters';
+import {formatMoney} from '@/utils/money';
 
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
@@ -45,7 +46,8 @@ export function inTotalsLabel(transaction: BankTransaction) {
   return countedLabel(transaction);
 }
 
-function countedLabel({amount, category}: BankTransaction): 'Spending' | 'Refund' | 'Income' {
+function countedLabel({amount, category}: BankTransaction) {
+  if (Number(amount) === 0) return 'No effect';
   if (Number(amount) < 0) return 'Spending';
   return category === 'REFUND' ? 'Refund' : 'Income';
 }
@@ -62,23 +64,24 @@ const COUNTED_DETAIL = {
   Spending: 'Added to your spending',
   Refund: 'Taken off your spending',
 } as const;
-const NOT_CONVERTED_YET_DETAIL = 'Not counted yet';
+
+function countedDetail(transaction: BankTransaction) {
+  const label = countedLabel(transaction);
+  if (label === 'No effect')
+    return `An amount of ${formatMoney(0, transaction.currency)} doesn't change your totals.`;
+  return transaction.amountInBaseCurrency === null ? 'Not counted yet' : COUNTED_DETAIL[label];
+}
 
 export function totalsChoices(
   transaction: BankTransaction,
 ): {choice: TotalsChoice; label: string; detail: [string, ...string[]]}[] {
   const evidence = transaction.ownTransfer?.evidence;
   const reason = evidence && evidence !== 'MANUAL' && formatOwnTransferEvidence(evidence);
-  const counted = countedLabel(transaction);
   return [
     {
       choice: 'counted',
-      label: counted,
-      detail: [
-        transaction.amountInBaseCurrency === null
-          ? NOT_CONVERTED_YET_DETAIL
-          : COUNTED_DETAIL[counted],
-      ],
+      label: countedLabel(transaction),
+      detail: [countedDetail(transaction)],
     },
     {
       choice: 'own-transfer',

@@ -8,10 +8,10 @@ import {RowLine} from '@/components/core/row';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {formatCount} from '@/utils/count';
 
 import type {useBankImportDecidedRows} from '../api/use-bank-import-doubtful-rows';
 import {amountOf, decidedWords, fileRowDate, fileRowName} from '../utils/duplicate-answers';
-import {formatCount} from '../utils/import-format';
 
 const LOAD_FAILED = "Couldn't load your matches";
 
