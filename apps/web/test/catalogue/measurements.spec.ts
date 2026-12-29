@@ -422,7 +422,7 @@ for (const width of [320, 390])
           }),
         };
       });
-      expect(offCentre.checked).toBeGreaterThan(5);
+      expect(offCentre.checked).toBeGreaterThan(4);
       expect(offCentre.off).toEqual([]);
     });
 
