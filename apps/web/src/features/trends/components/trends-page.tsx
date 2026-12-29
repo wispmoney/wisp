@@ -3,10 +3,10 @@ import {type Ref, useState} from 'react';
 
 import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
-import {MessagePlace} from '@/components/shared/message-place';
+import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
-import {outlineLookOf} from '@/features/banking/utils/page-state';
+import {isMessageAlone} from '@/features/banking/utils/page-state';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -26,7 +26,7 @@ import {useTrendsState} from '../hooks/use-trends-state';
 import type {TrendsSearch} from '../types/trends-search';
 import {merchantRow} from '../utils/merchant-row';
 import {PeriodReport} from './period-report';
-import {TrendsHeader} from './trends-header';
+import {TrendsHeader, TrendsTitle} from './trends-header';
 import {trendsMessage} from './trends-message';
 import {TrendsOutline} from './trends-outline';
 
@@ -104,7 +104,7 @@ function TrendsReport({
   const currency = useCurrencyAnswer();
   const state = useTrendsState(currency);
   const message = trendsMessage(state);
-  const isOutline = Boolean(message) && state.is !== 'bankFailed';
+  const isOutline = Boolean(message);
   const report = {columns, room, calendar, period, choice, search, onChange, merchantRef};
 
   const header = (
@@ -126,6 +126,13 @@ function TrendsReport({
       onAboutToOpen={(next) => prefetch.report({accounts, period: next.query}, search.by)}
     />
   );
+  if (isMessageAlone(state))
+    return (
+      <>
+        <TrendsTitle />
+        <LoneMessage>{message}</LoneMessage>
+      </>
+    );
   return (
     <PageColumns
       ref={setColumns}
@@ -135,9 +142,9 @@ function TrendsReport({
           {header}
           <GroupTop below={pinned}>
             <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
-              <MessagePlace className='pt-2 pb-8'>{message}</MessagePlace>
+              <MessageAbove>{message}</MessageAbove>
               {isOutline ? (
-                <TrendsOutline look={outlineLookOf(state)} {...report} />
+                <TrendsOutline {...report} />
               ) : (
                 <div className={cn(!currency.isCurrencyKnown && 'only-bones')}>
                   <PeriodReport {...report} categories={categories} />

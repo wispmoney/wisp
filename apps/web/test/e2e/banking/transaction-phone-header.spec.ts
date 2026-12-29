@@ -12,6 +12,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   boxOf,
@@ -240,7 +241,7 @@ test('More lists Sort by with the order in force, Select transactions, Export th
     'Tags',
   ]);
   await animationsSettled(menu);
-  for (const item of await items.all())
+  for (const item of await allOf(items))
     expect((await boxOf(item)).height).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);
   await select.tap();

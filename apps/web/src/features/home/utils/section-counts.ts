@@ -25,8 +25,6 @@ const FIRST = {
   chosenCategoriesRoom: 0,
   chosenLatest: -1,
   chosenLatestRoom: 0,
-  needs: 0,
-  needsRoom: 0,
   standsOut: 3,
   standsOutRoom: 0,
   standsOutSectionRoom: 0,
@@ -78,7 +76,6 @@ export const roomOf = (element: HTMLElement) =>
 
 const COUNT_OF = {
   categories: 'categories',
-  needs: 'needs',
   standsOut: 'standsOut',
   coming: 'due',
   latest: 'latest',

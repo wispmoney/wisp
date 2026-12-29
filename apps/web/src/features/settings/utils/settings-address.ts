@@ -3,6 +3,9 @@ import {useCallback} from 'react';
 
 import {isInSettings} from '@/utils/is-in-settings';
 
+import {FIRST_SECTION} from '../sections';
+import {type SettingsSearch, homeOfForm, settingsSearchSchema} from './settings-search';
+
 type Origin = {index: number; href: string};
 
 declare module '@tanstack/react-router' {
@@ -19,6 +22,29 @@ export const SIGNING_IN = new Set([
   '/verify-email-change',
   '/reminder-off',
 ]);
+
+const MOVED = {
+  '/settings/profile': ({form}: SettingsSearch) => homeOfForm(form) ?? FIRST_SECTION,
+  '/settings/security': () => '/settings/login',
+  '/settings/appearance': () => '/settings/preferences',
+} as const;
+
+const isMoved = (path: string): path is keyof typeof MOVED => path in MOVED;
+
+function movedTo({pathname, search}: ParsedLocation) {
+  const path = pathname.replace(/\/$/, '');
+  return isMoved(path) ? MOVED[path](settingsSearchSchema.parse(search)) : undefined;
+}
+
+export function currentAddressOf(location: ParsedLocation) {
+  const {href, pathname} = location;
+  return href.replace(pathname, movedTo(location) ?? pathname);
+}
+
+export function followMoved(location: ParsedLocation) {
+  const to = movedTo(location);
+  if (to) throw redirect({to, search: true, state: true, replace: true});
+}
 
 function originOf(shown: ParsedLocation | undefined): Origin | null {
   if (!shown || SIGNING_IN.has(shown.pathname.replace(/(.)\/$/, '$1'))) return null;

@@ -1,4 +1,4 @@
-import type {Locator} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {TAG_COLORS, type TestBankDataRequest} from '@wisp/contracts';
 
 import {paid} from '../../data/home-bank-data.data';
@@ -50,7 +50,7 @@ const someOfEach = (): TestBankDataRequest => ({
   ],
 });
 
-const manyTags = Array.from({length: 24}, (_, index) => ({
+const manyTags = Array.from({length: 16}, (_, index) => ({
   name: `Trip (${String(index + 1).padStart(2, '0')})`,
   color: TAG_COLORS[index % TAG_COLORS.length],
 }));
@@ -95,42 +95,78 @@ test('Tags starts with New tag, and a tag opens Edit tag, whose link lists its t
   await expect(sheet.transactions).toBeFocused();
 });
 
+async function scrolledToLowTag(page: Page) {
+  const sheet = organizeSheet(page);
+  await sheet.openTags();
+  const tag = sheet.edit('Trip (15)');
+  await expect(tag).toHaveAccessibleName('Edit Trip (15) with 1 transaction');
+  await animationsSettled(sheet.root);
+  await sheet.rows.first().hover();
+  await page.mouse.wheel(0, 9000);
+  await expect(sheet.rows.last()).toBeInViewport({ratio: 1});
+  await placeSettled(tag);
+  const {scrolled} = await scrollPlace(tag);
+  expect(scrolled).toBeGreaterThan(0);
+  const expectSamePlace = async () => {
+    await expect(tag).toBeFocused();
+    await expect.poll(async () => (await scrollPlace(tag)).scrolled).toBe(scrolled);
+  };
+  return {tag, expectSamePlace};
+}
+
 for (const viewport of [
   {width: 390, height: 844},
   {width: 1280, height: 720},
-])
-  test(`at ${viewport.width}px, Back from a tag returns to its row at the same place, and closing returns to the filters from before`, async ({
+]) {
+  test(`at ${viewport.width}px, Back in Edit tag returns to the tag's row at the same place`, async ({
     page,
     bankData,
   }) => {
     await bankData(oneOfEachTag());
     await page.setViewportSize(viewport);
-    await page.goto('/transactions?search=Example');
+    await page.goto('/transactions');
     const sheet = organizeSheet(page);
-    await sheet.openTags();
-    const tag = sheet.edit('Trip (23)');
-    await expect(tag).toHaveAccessibleName('Edit Trip (23) with 1 transaction');
-    await animationsSettled(sheet.root);
-    await sheet.rows.first().hover();
-    await page.mouse.wheel(0, 9000);
-    await expect(sheet.rows.last()).toBeInViewport({ratio: 1});
-    await placeSettled(tag);
-    const {scrolled} = await scrollPlace(tag);
-    expect(scrolled).toBeGreaterThan(0);
+    const {tag, expectSamePlace} = await scrolledToLowTag(page);
     await tag.click();
     await expect(sheet.transactions).toHaveText('See 1 transaction');
     await sheet.back.click();
-    await expect(tag).toBeFocused();
-    await expect.poll(async () => (await scrollPlace(tag)).scrolled).toBe(scrolled);
-    await animationsSettled(sheet.root);
+    await expectSamePlace();
+  });
+
+  test(`at ${viewport.width}px, Back from a tag's transactions returns to its row at the same place`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(oneOfEachTag());
+    await page.setViewportSize(viewport);
+    await page.goto('/transactions');
+    const sheet = organizeSheet(page);
+    const {tag, expectSamePlace} = await scrolledToLowTag(page);
     await tag.click();
     await sheet.transactions.click();
     await expect(sheet.root).toHaveCount(0);
     await page.goBack();
     await expect(sheet.transactions).toBeFocused();
     await page.goBack();
-    await expect(tag).toBeFocused();
-    await expect.poll(async () => (await scrollPlace(tag)).scrolled).toBe(scrolled);
+    await expectSamePlace();
+  });
+
+  test(`at ${viewport.width}px, closing Tags after Back from a tag's transactions returns to the filters from before, and Forward opens it again`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(someOfEach());
+    await page.setViewportSize(viewport);
+    await page.goto('/transactions?search=Example');
+    const sheet = organizeSheet(page);
+    await sheet.openTags();
+    await sheet.edit('Example trip').click();
+    await sheet.transactions.click();
+    await expect(sheet.root).toHaveCount(0);
+    await page.goBack();
+    await expect(sheet.transactions).toBeFocused();
+    await page.goBack();
+    await expect(sheet.edit('Example trip')).toBeFocused();
     await sheet.close.click();
     await expect(sheet.root).toHaveCount(0);
     await expect(page).toHaveURL(/\/transactions\?search=Example$/);
@@ -140,6 +176,7 @@ for (const viewport of [
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/transactions\?search=Example$/);
   });
+}
 
 test('Back to a tag low in a window that got lower meanwhile brings its row into view', async ({
   page,

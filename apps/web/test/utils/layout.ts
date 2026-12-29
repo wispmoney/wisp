@@ -2,7 +2,17 @@ import {Locator, Page, expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
+const pageStandsStill = (page: Page) =>
+  expect
+    .poll(() =>
+      page
+        .locator('[data-page-movement]')
+        .evaluateAll((pages) => pages.flatMap((shown) => shown.getAnimations()).length),
+    )
+    .toBe(0);
+
 export async function boxOf(locator: Locator) {
+  await pageStandsStill(locator.page());
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();
   return box!;
@@ -115,7 +125,18 @@ export const textFits = (element: Locator) =>
  * fails where nothing moved.
  */
 export function layoutShifts(before: unknown, after: unknown): string[] {
-  return shifts(before, after, 'value');
+  return isMeasured(before) ? shifts(before, after, 'value') : ['nothing was measured'];
+}
+
+const isMeasured = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null
+    ? Object.values(value).some(isMeasured)
+    : value !== null && value !== undefined;
+
+// Playwright: Locator.all() answers an empty list at once instead of waiting for an element.
+export async function allOf(parts: Locator) {
+  await expect(parts).not.toHaveCount(0);
+  return parts.all();
 }
 
 function shifts(before: unknown, after: unknown, path: string): string[] {
@@ -132,6 +153,12 @@ function shifts(before: unknown, after: unknown, path: string): string[] {
     );
   }
   return Object.is(before, after) ? [] : [`${path}: ${String(before)} → ${String(after)}`];
+}
+
+export async function expectOnLineOf(heading: Locator, control: Locator) {
+  const [title, action] = [await boxOf(heading), await boxOf(control)];
+  expect(action.y + action.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+  expect(action.x).toBeGreaterThanOrEqual(title.x + title.width);
 }
 
 export async function expectLoaded(scope: Page | Locator) {
@@ -180,6 +207,12 @@ export async function pastTheCover(inside: Locator, rows: Locator) {
     cover,
   );
 }
+
+export const isUncovered = (part: Locator) =>
+  part.evaluate((element) => {
+    const {x, y, width, height} = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
 
 /** WebKit: scrolls to what took focus some frames later. */
 export const outOfReach = (controls: Locator) =>
@@ -296,6 +329,12 @@ export async function fingerOn(page: Page) {
     async lift() {
       await send('touchEnd', []);
     },
+    /** Playwright: tap() first scrolls a part that a pinned bar half covers, which a finger does not. */
+    async pressLowerEdge(part: Locator) {
+      const {x, y, width, height} = await boxOf(part);
+      await send('touchStart', [{x: x + width / 2, y: y + height - 8}]);
+      await send('touchEnd', []);
+    },
   };
 }
 
@@ -399,37 +438,6 @@ export async function expectPanelBesidePage(page: Page, panel: Locator, what: st
     .toEqual({gap: 8, edgeInColumn: true});
 }
 
-const panelSurface = (panel: Locator) =>
-  panel.evaluate((element) => {
-    const colourOf = (value: string) => {
-      const probe = document.createElement('div');
-      probe.style.backgroundColor = value;
-      element.append(probe);
-      const colour = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return colour;
-    };
-    const card = colourOf('var(--color-card)');
-    const pageFills = [colourOf('var(--color-background)'), colourOf('var(--color-content)')];
-    const fill = getComputedStyle(element).backgroundColor;
-    const bands = [...element.querySelectorAll<HTMLElement>('*')]
-      .filter((part) => {
-        const style = getComputedStyle(part);
-        return (
-          part.checkVisibility() &&
-          !part.closest('[role="tablist"]') &&
-          pageFills.includes(style.backgroundColor) &&
-          style.borderLeftWidth === '0px'
-        );
-      })
-      .map(
-        (part) =>
-          part.getAttribute('aria-label') ??
-          (part.textContent?.trim().slice(0, 40) || part.tagName.toLowerCase()),
-      );
-    return {fill: fill === card ? 'card' : fill, bands};
-  });
-
 export async function expectOnPaper(panel: Locator) {
   await expect
     .poll(() =>
@@ -443,10 +451,6 @@ export async function expectOnPaper(panel: Locator) {
       }),
     )
     .toBe(true);
-}
-
-export async function expectOnCard(panel: Locator) {
-  await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
 
 /** Playwright: runs a page's init scripts in no set order. */
@@ -682,6 +686,8 @@ export const isRound = (locator: Locator) =>
 
 const SCROLLER = [
   '[data-fills-page] [role="group"]',
+  '[data-popup-body] [role="group"]',
+  '[data-popup-body]',
   '[data-radix-scroll-area-viewport]',
   '[data-page-scroller]',
 ].join(', ');
@@ -725,15 +731,6 @@ export async function wheelIntoView(page: Page, locator: Locator) {
   }).toPass();
 }
 
-export function fieldTextStart(field: Locator) {
-  return field.evaluate((element) => {
-    const {borderLeftWidth, paddingLeft} = getComputedStyle(element);
-    return (
-      element.getBoundingClientRect().x + parseFloat(borderLeftWidth) + parseFloat(paddingLeft)
-    );
-  });
-}
-
 export const searchLine = (input: Locator) =>
   input.evaluate((element) => {
     const field = getComputedStyle(element);
@@ -761,9 +758,12 @@ export const SEARCH_LINE = {
 };
 
 export const smallTargets = (scope: Locator) =>
-  scope.evaluate((root) =>
-    Array.from(root.querySelectorAll<HTMLElement>('a, button'))
-      .filter((element) => element.checkVisibility({visibilityProperty: true}))
+  scope.evaluate((root) => {
+    const targets = Array.from(root.querySelectorAll<HTMLElement>('a, button')).filter((element) =>
+      element.checkVisibility({visibilityProperty: true}),
+    );
+    if (targets.length === 0) return ['no link or button was measured'];
+    return targets
       .filter((element) => {
         const box = element.getBoundingClientRect();
         const after = getComputedStyle(element, '::after');
@@ -772,8 +772,8 @@ export const smallTargets = (scope: Locator) =>
           Math.max(own, around ? parseFloat(added) || 0 : 0);
         return size(box.height, after.height) < 43.5 || size(box.width, after.width) < 43.5;
       })
-      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
-  );
+      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim());
+  });
 
 export const marksInTheWay = (navigation: Locator) =>
   navigation.getByRole('link').evaluateAll((links) =>
@@ -790,8 +790,11 @@ export const marksInTheWay = (navigation: Locator) =>
 export const outside = (root: Locator, selector: string) =>
   root.evaluate((element, inner) => {
     const box = element.getBoundingClientRect();
-    return Array.from(element.querySelectorAll<HTMLElement>(inner))
-      .filter((child) => child.getClientRects().length > 0)
+    const parts = Array.from(element.querySelectorAll<HTMLElement>(inner)).filter(
+      (child) => child.getClientRects().length > 0,
+    );
+    if (parts.length === 0) return [`nothing was measured for ${inner}`];
+    return parts
       .filter((child) => {
         const rect = child.getBoundingClientRect();
         return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
@@ -938,4 +941,15 @@ export async function expectTextInside(part: Locator) {
     return Math.max(...past);
   });
   expect(past).toBeLessThanOrEqual(0.5);
+}
+
+/** Playwright: has no on-screen keyboard, so this gives the page the lower view one leaves. */
+export async function openPhoneKeyboard(page: Page, heightAbove: number) {
+  await page.evaluate((height) => {
+    Object.defineProperty(VisualViewport.prototype, 'height', {
+      configurable: true,
+      get: () => height,
+    });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  }, heightAbove);
 }

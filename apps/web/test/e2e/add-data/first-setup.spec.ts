@@ -12,6 +12,7 @@ import {
   signupForm,
   statementImport,
   test,
+  toDo,
   verifyEmailForm,
 } from '../../fixtures';
 import {
@@ -32,8 +33,6 @@ import {camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 
-const READ_ONLY = "Wisp can only read your accounts. It can't move money.";
-
 test('a new owner signs up, confirms, imports a first statement and ends on a filled Home', async ({
   page,
 }) => {
@@ -43,12 +42,13 @@ test('a new owner signs up, confirms, imports a first statement and ends on a fi
   await verifyEmailForm(page).heading.waitFor();
   await verifyEmailForm(page).enterCode(await EmailUtils.getVerificationCode(email));
 
-  const {root, skip, importStatements, setup} = addDataPage(page);
+  const {root, skip, connect, importStatements, setup} = addDataPage(page);
   await addDataPage(page).setupArrived();
   await expect(setup).toBeFocused();
   await expect(skip).toBeVisible();
   await expect(root.getByRole('link', {name: 'Wisp home'})).toBeVisible();
-  await expect(root.getByText(READ_ONLY)).toBeVisible();
+  await expect(connect).toContainText('New transactions arrive by themselves');
+  expect((await boxOf(connect)).height).toBeCloseTo((await boxOf(importStatements)).height, 0);
 
   await importStatements.click();
   await expect(root.getByText('Step 1 of 3', {exact: true})).toBeVisible();
@@ -217,7 +217,6 @@ test.describe('an open setup', () => {
 
     const {x, width} = await boxOf(reminder);
     expect(x + width / 2).toBeCloseTo(195, 0);
-    const {y: listAt} = await boxOf(home(page).outline);
 
     await errorReply(page, `${API_URL}/accounts/me/add-data-reminder`, {times: 1});
     await reminder.click();
@@ -228,7 +227,6 @@ test.describe('an open setup', () => {
     const asked = page.getByRole('status').filter({hasText: `You get one email on ${day}.`});
     await expect(asked).toBeVisible();
     await expect(reminder).toHaveCount(0);
-    expect((await boxOf(home(page).outline)).y).toBeCloseTo(listAt, 0);
     await page.reload();
     await expect(asked).toBeVisible();
 
@@ -272,6 +270,44 @@ test.describe('an open setup', () => {
     await expect(start).toBeVisible();
   });
 
+  test('before any data, "What happens with your data" opens the AI switch and the export in Settings in a new tab, and AI stays off once turned off', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {root, setup} = addDataPage(page);
+    await page.goto('/add-data');
+    await root.getByRole('button', {name: 'What happens with your data'}).click();
+    const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
+    const openSettings = async (sentence: string) => {
+      const opened = page.waitForEvent('popup');
+      await sheet
+        .getByRole('definition')
+        .filter({hasText: sentence})
+        .getByRole('link', {name: 'Settings'})
+        .click();
+      return opened;
+    };
+
+    const data = await openSettings('export your data');
+    await expect(data).toHaveURL(/\/settings\/data$/);
+    await expect(data.getByRole('button', {name: 'Export all data'})).toBeVisible();
+    await data.close();
+
+    const categorization = await openSettings('turn categorizing off');
+    await expect(categorization).toHaveURL(/\/settings\/categorization$/);
+    const aiSwitch = categorization.getByRole('switch', {name: /Categorize with AI/});
+    await expect(aiSwitch).toBeChecked();
+    await aiSwitch.click();
+    await expect(aiSwitch).toHaveAccessibleDescription(/^Off\./);
+    await categorization.reload();
+    await expect(aiSwitch).not.toBeChecked();
+    await categorization.close();
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(setup).toBeVisible();
+  });
+
   test('a cancelled bank goes back into the setup, and a connected one ends it on Home', async ({
     page,
     baseURL,
@@ -283,6 +319,7 @@ test.describe('an open setup', () => {
       fulfillJson<BankTransactionReviewCounts>(route, {
         ...EMPTY_REVIEW_COUNTS,
         uncategorized: 1,
+        uncategorizedNewestAt: new Date().toISOString(),
         waiting: 1,
         waitingUntil: day,
         waitingLast: day,
@@ -304,10 +341,7 @@ test.describe('an open setup', () => {
     await expect(heading(`${CONNECTING_BANK.name} connected`)).toBeVisible();
     await root.getByRole('button', {name: 'Go to Home'}).or(close).first().click();
     await home(page).arrived();
-    const needs = page.getByRole('region', {name: 'Needs you', exact: true}).getByRole('listitem');
-    await expect(needs).toHaveText([/^1 uncategorized transaction/]);
-    await page.reload();
-    await expect(needs).toHaveCount(2);
+    await expect(toDo(page).button).toHaveAccessibleName('To do, 2 open');
 
     const account = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
     expect(account.setupDoneAt).not.toBeNull();

@@ -22,7 +22,7 @@ const SIGNED_IN_PAGES = {
   '/trends': {account: HOME, figure: 'main section li .figure'},
   '/upcoming': {account: RECURRING, figure: 'main section .figure'},
   '/accounts': {account: HOME, figure: '[data-testid="accounts-total"] [role="slider"]'},
-  '/settings': {account: HOME, figure: 'a[href="/settings/profile"]'},
+  '/settings': {account: HOME, figure: 'a[href="/settings/preferences"]'},
 };
 
 module.exports = async (browser, {url}) => {

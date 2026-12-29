@@ -44,3 +44,21 @@ test('a period that still runs or whose data stops early is compared with the sa
   expect(comparedAtEnd(30, '2026-04-30')).toBe(3_000);
   expect(comparedAtEnd(29, '2026-05-01')).toBe(2_900);
 });
+
+test('a period whose last day lacks an account still has its known total, without a comparison or an amount for that day', () => {
+  const pace = april(30);
+  const missingDays = [{bankAccountId: 'example', from: pace.start, to: pace.end}];
+  const {days, counted, comparison} = spendingDays(
+    {...pace, uncovered: [{from: 1, to: 30}], scope: {...pace.scope, missingDays}},
+    {against: 'previous', today: '2026-05-01'},
+  );
+  expect(comparison).toBe('missing-days');
+  expect(counted).toMatchObject({
+    known: true,
+    through: 3_000,
+    only: null,
+    hasNothing: false,
+    compared: null,
+  });
+  expect(days.slice(0, -1).every(({known, through}) => !known && through === null)).toBe(true);
+});

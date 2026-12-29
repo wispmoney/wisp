@@ -1,9 +1,8 @@
 import {Repeat} from 'lucide-react';
-import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
+import {PageTitle} from '@/components/core/page-title';
 import {TitleLine} from '@/components/core/title-line';
-import {useTitleFont} from '@/components/core/use-title-font';
 
 export type TitleProps = {
   onAll?: () => void;
@@ -12,8 +11,6 @@ export type TitleProps = {
 };
 
 export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitleProps) {
-  const title = useRef<HTMLHeadingElement>(null);
-  const font = useTitleFont(title);
   return (
     <TitleLine
       tools={
@@ -31,13 +28,7 @@ export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitlePr
         )
       }
     >
-      <h1
-        ref={title}
-        tabIndex={-1}
-        className={`${font} min-w-0 pt-display-top text-title text-[length:var(--text-title-fit)] text-ink outline-none`}
-      >
-        Upcoming
-      </h1>
+      <PageTitle tabIndex={-1}>Upcoming</PageTitle>
     </TitleLine>
   );
 }

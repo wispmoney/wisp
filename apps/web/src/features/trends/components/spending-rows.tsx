@@ -6,6 +6,8 @@ import {
 } from '@wisp/contracts';
 import {type ReactNode, useEffect} from 'react';
 
+import {TextLink} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FittingText} from '@/components/core/fitting-text';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {SpendingCategoryMark} from '@/features/banking/components/spending-row';
@@ -36,7 +38,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-const NothingSpent = () => <BreakdownText>No spending in this period.</BreakdownText>;
+const NothingSpent = () => <EmptyText title='No spending in this period' />;
 
 const money = (cents: number, currency: string | null) => formatMoney(cents / 100, currency);
 
@@ -112,7 +114,6 @@ type WithTotal = {spending: ScopedPeriodSpending | undefined; grown: GrownRows};
 export function MerchantRows({
   answer: {merchants, spending: total, baseCurrency, total: count},
   spending,
-  period,
   against,
   search,
   grown,
@@ -122,7 +123,7 @@ export function MerchantRows({
   useEffect(() => {
     if (count > 0) rememberTrendsRows({merchants: count});
   }, [count]);
-  if (total === null) return <BreakdownText>No data for {period.name} yet.</BreakdownText>;
+  if (total === null) return null;
   if (count === 0) return <NothingSpent />;
   return (
     <ReportRows
@@ -159,7 +160,6 @@ export function MerchantRows({
 export function TagRows({
   answer: byTag,
   spending,
-  period,
   accounts,
   against,
   grown,
@@ -169,9 +169,25 @@ export function TagRows({
   useEffect(() => {
     if (count > 0) rememberTrendsRows({tagRows: count});
   }, [count]);
-  if (tagged === null) return <BreakdownText>No data for {period.name} yet.</BreakdownText>;
+  if (tagged === null) return null;
   if (count === 0 && toCents(tagged) === 0)
-    return <BreakdownText>No tagged spending in this period.</BreakdownText>;
+    return (
+      <EmptyText
+        title='No tagged spending in this period'
+        detail='Open a transaction to tag it, or select several at once.'
+        step={
+          <TextLink
+            to='/transactions'
+            search={{
+              ...flowDrill('SPENDING', start, through ?? end),
+              ...chosenAccounts(byTag, accounts),
+            }}
+          >
+            Show transactions
+          </TextLink>
+        }
+      />
+    );
   const total = sharedTotal((spending?.categories ?? []).map((row) => toCents(row.spending)));
   const share = shareText(toCents(tagged) / total);
   const line = unlessHidden(

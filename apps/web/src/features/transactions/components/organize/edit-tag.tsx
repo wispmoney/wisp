@@ -72,9 +72,9 @@ export function EditTag({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean
             to='/transactions'
             search={{tagIds: [tag.id]}}
             data-opens='transactions'
+            icon={<ReceiptText aria-hidden />}
             onClick={({currentTarget}) => leaveBy(currentTarget)}
           >
-            <ReceiptText aria-hidden />
             See {transactionCount(tag.transactionCount)}
           </TextLink>
         )}

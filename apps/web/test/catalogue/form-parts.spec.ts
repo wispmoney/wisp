@@ -615,11 +615,14 @@ for (const width of [320, 330])
       await page.locator('[data-option]', {hasText: '3 days before'}).click();
       await expect(reminder).toHaveAccessibleName('Reminder Saving…');
       await still();
-      await layer(page).getByRole('switch', {name: 'Hide from lists'}).click();
       await sample(page, 'fails-name-save').click();
       await layer(page).getByLabel('Place').press('Enter');
       await sample(page, 'fails-button').click();
-      await expect(layer(page).getByText('Too many requests. Wait 59 minutes.')).toHaveCount(6);
+      const wait = 'Too many requests. Wait 59 minutes.';
+      await expect(reminder).toHaveAccessibleDescription(wait);
+      await expect(layer(page).getByLabel('Name')).toHaveAccessibleDescription(wait);
+      await expect(layer(page).getByLabel('Place')).toHaveAccessibleDescription(wait);
+      await expect(sample(page, 'fails-line').getByRole('alert')).toHaveText(wait);
       await still();
     });
   });
@@ -764,4 +767,28 @@ for (const opener of ['fails-open', 'confirm-open', 'failed-confirm-open'])
     await sample(page, opener).click();
     await animationsSettled(layer(page));
     await expectAccessible(page);
+  });
+
+for (const width of [1000, 1440])
+  test(`a list opened from a field is as wide as the field, below and above it, at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    for (const [name, block] of [
+      ['', 'start'],
+      ['-long', 'end'],
+    ] as const) {
+      const field = sample(page, `select-field${name}`).getByRole('button').first();
+      await field.evaluate((element, place) => element.scrollIntoView({block: place}), block);
+      const {x, y, width: wide} = await boxOf(field);
+      await field.click();
+      await animationsSettled(layer(page));
+      const list = await boxOf(layer(page));
+      expect(list.y > y, block).toBe(block === 'start');
+      expect(list.x, block).toBeCloseTo(x, 0);
+      expect(list.width, block).toBeCloseTo(wide, 0);
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+    }
   });

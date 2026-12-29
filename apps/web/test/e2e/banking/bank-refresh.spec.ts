@@ -20,7 +20,7 @@ import {
   home,
   logIn,
   loginForm,
-  profileSettings,
+  loginSettings,
   settingsDialog,
   sidebar,
   test,
@@ -42,6 +42,7 @@ import {
 import {runClock} from '../../utils/clock';
 import {createHookHarness} from '../../utils/hook-harness';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const BANK = 'Example Bank';
 const ACCOUNT = 'Example Checking';
@@ -101,7 +102,7 @@ test.describe('refreshing banks while the app is used', () => {
     await expect.poll(() => requests).toEqual([removing.connectionId]);
 
     const accounts = accountsPage(page);
-    const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
+    const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
     const removal = dialog.getByRole('button', {name: 'Deleting…'});
     await accounts.account(ACCOUNT).click();
     await accounts.removeBank(BANK).click();
@@ -157,7 +158,7 @@ test.describe('refreshing banks while the app is used', () => {
     });
 
     const accounts = accountsPage(page);
-    const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
+    const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
     const removal = dialog.getByRole('button', {name: 'Deleting…'});
     await page.goto('/accounts');
     let added: TestBankDataResponse;
@@ -252,7 +253,7 @@ test.describe('refreshing banks while the app is used', () => {
       releaseLogout();
       await page.evaluate(() => window.dispatchEvent(new Event('release-refresh-body')));
     }
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
     await expect(page.locator('html')).toHaveAttribute('data-refresh-body', 'read');
     await nextFrames(page);
     expect(await countAfterToasts(page, page.getByText('Too many requests', {exact: true}))).toBe(
@@ -341,14 +342,13 @@ test.describe('refreshing banks while the app is used', () => {
     await expect.poll(() => requests).toEqual([first.connectionId]);
     try {
       await settingsDialog(page).logOut();
-      await expect(page).toHaveURL(/\/login$/);
+      await expect(page).toHaveURL(LOGIN_PAGE);
       const login = loginForm(page);
       await login.email.fill(nextAccount.email);
       await login.password.fill(nextAccount.password);
       await login.submit.click();
-      await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toContainText(nextAccount.email);
+      await loginSettings(page).open();
+      await expect(loginSettings(page).email).toContainText(nextAccount.email);
       await expect.poll(() => requests).toEqual([first.connectionId, next.connectionId]);
       await settingsDialog(page).close.click();
       await sidebar(page).link('Accounts').click();

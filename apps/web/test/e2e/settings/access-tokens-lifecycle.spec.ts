@@ -158,7 +158,7 @@ test('while the tokens load again, Connect an AI tool is grey until its place is
   freshAccount: _account,
 }) => {
   await page.goto('/settings/integrations');
-  const connect = page.getByRole('heading', {name: 'Connect an AI tool', exact: true});
+  const connect = page.getByRole('button', {name: 'Connect an AI tool', exact: true});
   await expect(connect).toBeVisible();
   const release = await holdRequests(page, `${API_URL}/personal-access-tokens`);
   try {

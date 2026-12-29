@@ -9,7 +9,8 @@ import {
   home,
   logIn,
   loginForm,
-  profileSettings,
+  loginSettings,
+  preferencesSettings,
   settingsDialog,
   sidebar,
   test,
@@ -26,6 +27,7 @@ import {TOO_MANY_REQUESTS, holdRequests, loseReplies, rateLimited} from '../../u
 import {animationsSettled, recordAuthPageEntrances} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {chooseCategory} from '../../utils/transaction-details';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
   (categoryWaitingUntil, index) => ({
@@ -137,8 +139,8 @@ test.describe('Login', () => {
       await loginForm(page).logIn(account.email, account.password);
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
 
     test('switching accounts keeps transactions, the waiting note and an unfinished correction with their person', async ({
@@ -158,8 +160,8 @@ test.describe('Login', () => {
       const note = transactionList(page).waitingNote;
       const correction = details.heading('Review changes');
       const showsProfileOf = async (email: string) => {
-        await sidebar(page).settings.click();
-        await expect(profileSettings(page).email).toContainText(email);
+        await loginSettings(page).open();
+        await expect(loginSettings(page).email).toContainText(email);
       };
 
       await page.goto(transactionUrl);
@@ -217,9 +219,9 @@ test.describe('Login', () => {
 
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
-      expect(page.url()).not.toContain('/login');
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
+      await expect(page).not.toHaveURL(LOGIN_PAGE);
     });
 
     test('should redirect to verify email page for unverified account', async ({page, request}) => {

@@ -11,8 +11,10 @@ import {
 } from '../../fixtures';
 import {resetLinkFor} from '../../utils/access-pages';
 import {holdRequests, loseConnection, rateLimited, worstCaseReply} from '../../utils/api-mocks';
+import {LONG_EMAIL, expectLongEmailFits} from '../../utils/broken-words';
 import {EmailUtils} from '../../utils/email-utils';
 import {
+  allOf,
   animationsSettled,
   boxOf,
   expectLoaded,
@@ -85,6 +87,21 @@ const PAGES: [name: string, open: Open, controlsBesideAt?: number[]][] = [
   ],
   ["This link doesn't work", (page) => page.goto('/reminder-off')],
 ];
+const PAGES_WITH_ADDRESS: [where: string, name: string, open: (page: Page) => Promise<unknown>][] =
+  [
+    [
+      'where a code is asked for',
+      'Check your email',
+      (page) => page.goto(withSearchParams('/verify-email', {email: LONG_EMAIL, code: '123456'})),
+    ],
+    ['after asking for a reset link', 'Check your email', (page) => requestReset(page, LONG_EMAIL)],
+    [
+      'above a new password',
+      'Choose a new password',
+      (page) =>
+        page.goto(withSearchParams('/reset-password', {token: UNKNOWN_TOKEN, email: LONG_EMAIL})),
+    ],
+  ];
 const FIRST_CONTROL = '.step-body :is([data-field], button, a)';
 
 const wordsAlone = (page: Page) =>
@@ -118,7 +135,7 @@ async function formPlaces(page: Page) {
   await animationsSettled(page.locator('main'));
   const parts = [
     page.locator('h1'),
-    ...(await form.locator('[data-field]').all()),
+    ...(await allOf(form.locator('[data-field]'))),
     form.locator('button[type=submit]'),
     page.locator('.page-lines').last(),
   ];
@@ -133,6 +150,16 @@ async function formPlaces(page: Page) {
 test.describe('Pages for people who are not logged in', () => {
   // Playwright: page.route never sees what a service worker serves.
   test.use({serviceWorkers: 'block'});
+
+  for (const [where, name, open] of PAGES_WITH_ADDRESS)
+    test(`at 320px a long email address ${where} stays inside the page and breaks before its domain`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 320, height: HEIGHT});
+      await open(page);
+      await settled(page, name);
+      await expectLongEmailFits(page, page.locator('main'));
+    });
 
   test('every title and first control starts at one height, with no word alone and Help in the top row', async ({
     page,
@@ -355,12 +382,12 @@ test.describe('Pages for people who are not logged in', () => {
     expect(layoutShifts(refused, await formPlaces(page))).toEqual([]);
   });
 
-  for (const [width, text] of [
-    [390, '100%'],
-    [1440, '100%'],
-    [320, '150%'],
-  ] satisfies [number, string][])
-    test(`a refused code keeps its room at a backup code, a new press and a second refusal, at ${width}px and ${text} text`, async ({
+  for (const {width, text, lines, takesRoom} of [
+    {width: 390, text: '100%', lines: 'one line', takesRoom: false},
+    {width: 1440, text: '100%', lines: 'one line', takesRoom: false},
+    {width: 320, text: '150%', lines: 'two lines', takesRoom: true},
+  ])
+    test(`a refused code of ${lines} keeps its room at a backup code, a new press and a second refusal, at ${width}px and ${text} text`, async ({
       page,
       request,
     }) => {
@@ -378,7 +405,9 @@ test.describe('Pages for people who are not logged in', () => {
       await expect(refused).toBeVisible();
       await expectLoaded(page);
       const refusedAt = await places();
-      expect(refusedAt[0].y).toBeGreaterThan(atRest[0].y);
+      const moved = refusedAt.map(({y}, at) => y - atRest[at].y);
+      expect(moved.map((by) => by > 0.05)).toEqual([takesRoom, takesRoom]);
+      expect(moved.filter((by) => by < -0.05)).toEqual([]);
 
       for (const kind of ['Use a backup code', 'Use your authenticator app']) {
         await page.getByRole('button', {name: kind}).click();

@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import {type Page, expect} from '@playwright/test';
 
 import {nextFrames} from './bank-refresh';
 
@@ -81,7 +81,9 @@ export async function pinOnArrival(page: Page, heading: string) {
 
 export async function placedOn(page: Page) {
   await nextFrames(page);
-  return page.evaluate(() => [...window.__placed.values()]);
+  const placed = await page.evaluate(() => [...window.__placed.values()]);
+  expect(placed, 'the parts recorded on the page').not.toEqual([]);
+  return placed;
 }
 
 export const movedPlaces = async (page: Page) =>

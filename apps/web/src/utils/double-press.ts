@@ -24,7 +24,7 @@ export const guardsOpenedWith =
     if (ref) ref.current = part;
   };
 
-export function guardsOpenedStep() {
+export function guardsNextPress() {
   hasOpenedSincePress = true;
 }
 

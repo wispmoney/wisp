@@ -1,10 +1,14 @@
-import {useLocation} from '@tanstack/react-router';
+import {useLocation, useRouter} from '@tanstack/react-router';
 import {type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {useWide} from '@/components/core/use-wide';
 import {QuickSearchContext} from '@/features/quick-search/use-quick-search';
-import {isInClosingLayer, opensWithSlash} from '@/features/quick-search/utils/opens-with-slash';
+import {
+  isInClosingLayer,
+  isSearchChord,
+  opensSearch,
+} from '@/features/quick-search/utils/search-keys';
 
 const loadPanel = () => import('./quick-search');
 
@@ -14,14 +18,16 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
   const wide = useWide();
   const [asked, setAsked] = useState<Asked>();
   const [Panel, setPanel] = useState<Awaited<ReturnType<typeof loadPanel>>['QuickSearch']>();
-  const entry = useLocation({select: ({state}) => state.__TSR_index});
-  const [shownEntry, setShownEntry] = useState(entry);
-  if (entry !== shownEntry) {
-    setShownEntry(entry);
+  const {history} = useRouter();
+  const page = useLocation({select: ({pathname}) => pathname});
+  const [shownPage, setShownPage] = useState(page);
+  if (page !== shownPage) {
+    setShownPage(page);
     if (asked?.open) setAsked({...asked, open: false});
   }
   if (!wide && asked?.open) setAsked({...asked, open: false});
   const waiting = useRef<{typed: string} | null>(null);
+  const isChordOurs = useRef(false);
 
   const actions = useMemo(() => {
     const open = async (opener: HTMLElement | null) => {
@@ -57,6 +63,20 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
 
   const pressKey = useEffectEvent((event: KeyboardEvent) => {
     const opening = waiting.current;
+    const isChord = isSearchChord(event);
+    if (isChord && event.repeat) {
+      if (isChordOurs.current) event.preventDefault();
+      return;
+    }
+    const closes = isChord && Boolean(opening || asked?.open);
+    const opens = wide && !opening && !asked?.open && opensSearch(event);
+    if (isChord) isChordOurs.current = closes || opens;
+    if (closes) {
+      event.preventDefault();
+      if (opening) waiting.current = null;
+      else if (asked) setAsked({...asked, open: false});
+      return;
+    }
     if (opening) {
       if (event.key === 'Escape') waiting.current = null;
       if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -64,7 +84,7 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
       opening.typed += event.key;
       return;
     }
-    if (!wide || asked?.open || !opensWithSlash(event)) return;
+    if (!opens) return;
     event.preventDefault();
     const {target} = event;
     const isOpener =
@@ -81,9 +101,18 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
       document.removeEventListener('focusin', goElsewhere);
     };
   }, []);
+  useEffect(
+    () =>
+      history.subscribe(({action}) => {
+        if (action.type === 'PUSH' || action.type === 'REPLACE') return;
+        waiting.current = null;
+        setAsked((now) => now && {...now, open: false});
+      }),
+    [history],
+  );
   useEffect(() => {
     waiting.current = null;
-  }, [entry, wide]);
+  }, [page, wide]);
 
   return (
     <QuickSearchContext value={actions}>

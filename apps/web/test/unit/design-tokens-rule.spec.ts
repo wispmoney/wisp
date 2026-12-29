@@ -1,8 +1,12 @@
 import tsParser from '@typescript-eslint/parser';
-import {RuleTester} from 'eslint';
+import {Linter, RuleTester} from 'eslint';
+import {globSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {describe, expect, test} from 'vitest';
 
 import design from '../../eslint-rules/design.js';
+import {MAY_SCROLL_BY_THEMSELVES} from '../../eslint.config.js';
 import {reportsOf} from './app-lint-config';
 
 RuleTester.describe = (name: string, body: () => void) => describe(name, body);
@@ -122,6 +126,59 @@ ruleTester.run('design/tokens', design.rules.tokens, {
   ],
 });
 
+ruleTester.run('design/scrollers', design.rules.scrollers, {
+  valid: [
+    {
+      name: 'a shared scroll area',
+      code: `const a = <ScrollArea label='Banks' className='h-60' />;`,
+    },
+    {
+      name: 'a box that clips',
+      code: `const a = 'overflow-hidden overflow-x-clip overflow-visible';`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'a box that scrolls by itself',
+      code: `const a = <div className='max-h-60 overflow-y-auto' />;`,
+      errors: [{messageId: 'own', data: {value: 'overflow-y-auto'}}],
+    },
+    {
+      name: 'a box that scrolls sideways on wide screens',
+      code: `const a = cn('p-2', wide && 'wide:overflow-x-scroll');`,
+      errors: [{messageId: 'own', data: {value: 'wide:overflow-x-scroll'}}],
+    },
+  ],
+});
+
+const WEB = fileURLToPath(new URL('../..', import.meta.url));
+
+test.each(Object.values(MAY_SCROLL_BY_THEMSELVES).flat())(
+  '%s may scroll by itself, and does',
+  (pattern) => {
+    const linter = new Linter({cwd: WEB});
+    const found = globSync(pattern, {cwd: WEB})
+      .filter((file) => file.endsWith('.tsx'))
+      .flatMap((file) =>
+        linter.verify(
+          readFileSync(join(WEB, file), 'utf8'),
+          {
+            files: ['**/*.tsx'],
+            languageOptions: {
+              parser: tsParser,
+              parserOptions: {ecmaFeatures: {jsx: true}},
+            },
+            plugins: {design},
+            rules: {'design/scrollers': 'error'},
+          },
+          file,
+        ),
+      )
+      .filter(({ruleId}) => ruleId === 'design/scrollers');
+    expect(found).not.toEqual([]);
+  },
+);
+
 ruleTester.run('design/bans', design.rules.bans, {
   valid: [
     {
@@ -133,7 +190,7 @@ ruleTester.run('design/bans', design.rules.bans, {
       name: 'a ring marking a selected state',
       code: `const a = 'data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset';`,
     },
-    {name: 'a decorative edge', code: `const a = 'ring-1 ring-inset ring-chart-secondary-edge';`},
+    {name: 'a decorative edge', code: `const a = 'ring-1 ring-inset ring-logo-ring';`},
     {name: 'a flat background', code: `const a = <div className="bg-card backdrop-opacity-50" />;`},
     {
       name: 'a destructive button with layout and type classes',

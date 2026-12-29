@@ -8,14 +8,18 @@ import {
   useState,
 } from 'react';
 
+import {hasBrowserMovedPage} from '@/utils/browser-moved-page';
 import {cn} from '@/utils/cn';
-import {guardsOpenedStep} from '@/utils/double-press';
+import {guardsNextPress} from '@/utils/double-press';
 import {scrollerOf} from '@/utils/scroller-of';
+
+import {type Way, movesIn} from './move-in';
 
 type StepMovementProps = {
   step: string;
   place: number;
   placesItself?: boolean;
+  isInAddress?: boolean;
   topBefore?: () => number | undefined;
   className?: string;
   children: ReactNode;
@@ -31,11 +35,6 @@ function takeLostFocus(step: HTMLElement) {
   place?.focus({preventScroll: true});
 }
 
-const MOVES_IN = {
-  on: 'motion-safe:slide-in-from-right-3',
-  back: 'motion-safe:slide-in-from-left-3',
-};
-
 // Chromium: carries a running scroll on into new content, unless its box was gone for a moment.
 function endRunningScroll(scroller: HTMLElement) {
   const {display} = scroller.style;
@@ -48,6 +47,7 @@ export function StepMovement({
   step,
   place,
   placesItself = false,
+  isInAddress = false,
   topBefore,
   className,
   children,
@@ -55,10 +55,17 @@ export function StepMovement({
   const [shown, setShown] = useState<{
     step: string;
     place: number;
-    way: keyof typeof MOVES_IN | null;
-  }>({step, place, way: null});
-  if (shown.step !== step) setShown({step, place, way: place < shown.place ? 'back' : 'on'});
-  const {way} = shown;
+    way: Way | null;
+    isMovedByBrowser: boolean;
+  }>({step, place, way: null, isMovedByBrowser: false});
+  if (shown.step !== step)
+    setShown({
+      step,
+      place,
+      way: place < shown.place ? 'back' : 'on',
+      isMovedByBrowser: isInAddress && hasBrowserMovedPage(),
+    });
+  const {way, isMovedByBrowser} = shown;
   const box = useRef<HTMLElement>(null);
   const view = useRef<HTMLElement>(null);
   const tops = useRef(new Map<string, number>());
@@ -81,7 +88,7 @@ export function StepMovement({
     scroller.scrollTop = top ?? 0;
   }, [step, way, placesItself]);
   useLayoutEffect(() => {
-    if (way) guardsOpenedStep();
+    if (way) guardsNextPress();
   }, [step, way]);
   useEffect(() => {
     if (!way) return;
@@ -95,10 +102,7 @@ export function StepMovement({
       data-step
       className={cn(
         'min-w-0 grid-cols-1 [&_:is(h2,h3,h4)]:outline-none',
-        way && [
-          'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in',
-          MOVES_IN[way],
-        ],
+        movesIn(isMovedByBrowser ? null : way),
         className,
       )}
     >

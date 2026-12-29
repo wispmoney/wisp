@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {expect, profileSettings, settingsDialog, statementImport, test} from '../../fixtures';
+import {expect, preferencesSettings, settingsDialog, statementImport, test} from '../../fixtures';
 import {errorReply} from '../../utils/api-mocks';
 import {camt053, statementFile} from '../../utils/statement-files';
 import {openFirstDetails, setInTotals} from '../../utils/transaction-details';
@@ -31,14 +31,13 @@ test.describe('on a phone that can vibrate', () => {
     freshAccount: _account,
   }) => {
     const pulses = await recordPulses(page);
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     await expect(vibration(page)).not.toBeChecked();
-    await page.goto('/settings/profile');
-    await profileSettings(page).chooseTimeZone('Lisbon', 'Europe/Lisbon');
-    await expect(profileSettings(page).timeZone).toContainText('Europe/Lisbon');
+    await preferencesSettings(page).chooseTimeZone('Lisbon', 'Europe/Lisbon');
+    await expect(preferencesSettings(page).timeZone).toContainText('Europe/Lisbon');
     expect(await pulses()).toBe(0);
 
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     await vibration(page).tap();
     await expect(vibration(page)).toBeChecked();
     expect(await pulses()).toBe(1);
@@ -48,17 +47,17 @@ test.describe('on a phone that can vibrate', () => {
     await expect(page.locator('html')).toHaveClass(/dark/);
     expect(await pulses()).toBe(0);
 
-    await page.goto('/settings/profile');
-    await profileSettings(page).chooseTimeZone('Madrid', 'Europe/Madrid');
-    await expect(profileSettings(page).timeZone).toContainText('Europe/Madrid');
+    await page.goto('/settings/preferences');
+    await preferencesSettings(page).chooseTimeZone('Madrid', 'Europe/Madrid');
+    await expect(preferencesSettings(page).timeZone).toContainText('Europe/Madrid');
     expect(await pulses()).toBe(1);
 
     await errorReply(page, '**/accounts/me', {method: 'PATCH'});
-    await profileSettings(page).chooseTimeZone('Oslo', 'Europe/Oslo');
+    await preferencesSettings(page).chooseTimeZone('Oslo', 'Europe/Oslo');
     await expect(page.getByText("Couldn't save your time zone. Try again.")).toBeVisible();
     expect(await pulses()).toBe(0);
 
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     await vibration(page).tap();
     await expect(vibration(page)).not.toBeChecked();
     expect(await pulses()).toBe(0);
@@ -84,7 +83,7 @@ test.describe('on a phone that can vibrate', () => {
         },
       ],
     });
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     await vibration(page).tap();
     await openFirstDetails(page);
     await pulses();
@@ -113,12 +112,12 @@ test.describe('on a phone that can vibrate', () => {
 
   test('a device that refuses to vibrate still saves', async ({page, freshAccount: _account}) => {
     const pulses = await recordPulses(page, 'refuses');
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     await vibration(page).tap();
     await expect(vibration(page)).toBeChecked();
-    await page.goto('/settings/profile');
-    await profileSettings(page).chooseTimeZone('Lisbon', 'Europe/Lisbon');
-    await expect(profileSettings(page).timeZone).toContainText('Europe/Lisbon');
+    await page.goto('/settings/preferences');
+    await preferencesSettings(page).chooseTimeZone('Lisbon', 'Europe/Lisbon');
+    await expect(preferencesSettings(page).timeZone).toContainText('Europe/Lisbon');
     expect(await pulses()).toBe(1);
   });
 
@@ -128,7 +127,7 @@ test.describe('on a phone that can vibrate', () => {
   }) => {
     await recordPulses(page);
     await page.emulateMedia({reducedMotion: 'reduce'});
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     await expect(vibration(page)).toBeDisabled();
     await expect(vibration(page)).toHaveAccessibleDescription(
       'Off because your device reduces motion.',
@@ -142,7 +141,7 @@ test.describe('on a phone that can vibrate', () => {
     await page.addInitScript(() =>
       Object.defineProperty(navigator, 'vibrate', {configurable: true, value: undefined}),
     );
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     await expect(settingsDialog(page).root.getByRole('radio', {name: 'System'})).toBeVisible();
     await expect(vibration(page)).toHaveCount(0);
   });
@@ -150,7 +149,7 @@ test.describe('on a phone that can vibrate', () => {
 
 test('a desktop has no vibration setting', async ({page, freshAccount: _account}) => {
   await recordPulses(page);
-  await page.goto('/settings/appearance');
+  await page.goto('/settings/preferences');
   await expect(settingsDialog(page).root.getByRole('radio', {name: 'System'})).toBeVisible();
   await expect(vibration(page)).toHaveCount(0);
 });
