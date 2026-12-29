@@ -38,7 +38,7 @@ const SUMMARY = {
 } as const;
 const BONES = [1, 2, 1, 1, 2, 1];
 
-export type SchedulePageProps = {
+type SchedulePageProps = {
   outline?: OutlineLook;
   message?: ReactNode;
   recalculating?: boolean;
