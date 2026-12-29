@@ -308,7 +308,7 @@ test.describe('Home on a phone', () => {
     });
 
   for (const [text, at] of Object.entries({usual: atUsualText, '150%': atLargeText}))
-    test(`at 320px with ${text} text, a new account with a long name leaves the chart and what follows it in place as Home loads`, async ({
+    test(`at 320px with ${text} text, on a first visit, a new account with a long name leaves the chart and the end of Spending in place as Home loads`, async ({
       page,
       bankData,
     }) => {
@@ -323,20 +323,31 @@ test.describe('Home on a phone', () => {
       });
       await bankData(current);
       const release = await holdRequests(page, SPENDING_PACE);
-      const {dayByDay, delta, section} = home(page);
+      const {dayByDay, delta, spending, section} = home(page);
+      const places = async () => {
+        const [title, chart, whole] = await Promise.all(
+          [
+            spending.getByRole('heading', {name: 'Spending'}),
+            spending.getByTestId('chart-room'),
+            spending,
+          ].map(boxOf),
+        );
+        return [chart.y, whole.y + whole.height].map((y) => y - title.y);
+      };
       try {
         const coverage = page.waitForResponse(/\/bank-connections\/coverage/);
         await page.goto('/');
         await coverage;
-        await expect(section('By category')).toBeVisible();
+        await expect(spending).toContainText('Rent and Utilities counts from');
         await at(page, async () => {
-          const loading = await underTheMonth(page);
+          const loading = await places();
           await expect(dayByDay).toBeHidden();
           release();
           await expect(dayByDay).toBeVisible();
           await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
+          await expect(section('By category')).toBeVisible();
           await expectLoaded(page);
-          expect(layoutShifts(loading, await underTheMonth(page))).toEqual([]);
+          expect(layoutShifts(loading, await places())).toEqual([]);
         });
       } finally {
         release();

@@ -517,13 +517,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', colour), paint('color', PAPER)),
     })),
     {
-      sample: 'mark-tag-blue',
-      part: ':scope > *',
-      both: {width: 39, height: 39},
-      wide: {width: 32, height: 32},
-      ...paint('color', TAG_BLUE),
-    },
-    {
       sample: 'mark-logo',
       both: {width: 39, height: 39},
       wide: {width: 32, height: 32},
@@ -676,6 +669,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
     {sample: 'link-text', part: 'svg', both: {width: 16, height: 16}},
+    {sample: 'link-text-icon', part: 'svg', both: {width: 16, height: 16}},
     {sample: 'link-words', part: 'svg', both: {width: 16, height: 16}},
     {
       sample: 'link-text-wrapped',
@@ -1004,7 +998,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Symbol: [
     {sample: 'symbol-link', both: {width: 32, height: 32}},
     {sample: 'symbol-message', both: {width: 64, height: 64}},
-    {sample: 'symbol-splash', both: {width: 80, height: 80}},
   ],
   'Line for old figures': [
     ...['bar', 'bar-stale', 'strip', 'strip-stale'].map((sample) => ({
@@ -1038,6 +1031,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 18, height: 18},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'page-message-action', part: 'div:has(> button)', both: {columnGap: 24}},
     {sample: 'page-message-action', part: 'button', ...paint('color', ACTION)},
     {
       sample: 'page-message-action',
@@ -1617,6 +1611,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'bones-lines', part: '[data-words]::after', ...paint('color', TRANSPARENT)},
     {sample: 'bones-lines', both: {height: 39.31}, wide: {height: 35.22}},
     {sample: 'bones-grid', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
+    {sample: 'bones-leads-on', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones-wrapped',
       part: '[data-bone-row]',
@@ -3007,8 +3002,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'color-choice',
       part: '[role="radio"]',
-      both: {height: 44, width: 87.5},
-      wide: {width: 44},
+      both: {height: 44, width: 44},
     },
     {
       sample: 'color-choice',
@@ -3081,6 +3075,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'property-icon', part: ':scope > span:last-child > span', both: {paddingLeft: 22}},
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-label-wraps', both: {height: 46}, wide: {height: 42}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
     {
       sample: 'property-detail',
@@ -3216,6 +3211,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'identity-loading', both: {height: 202.13}, wide: {height: 182.53}},
   ],
   'Rows that open a page': [
+    {sample: 'row-action', both: {height: 64}, wide: {height: 51}, ...paint('color', ACTION)},
+    {sample: 'row-tag', both: {height: 64}, wide: {height: 51}},
     {sample: 'spending-row', part: 'li', both: {height: 64}, wide: {height: 51}},
     {sample: 'spending-row-quiet', part: 'li', both: {height: 64}, wide: {height: 51}},
     {

@@ -215,7 +215,6 @@
   --animate-accordion-up: accordion-up 0.2s ease-out;
   --animate-slow-spin: spin 1.6s linear infinite;
   --animate-caret-blink: caret-blink 1.25s ease-out infinite;
-  --animate-loading-logo: loading-logo 3s ease-out 0.5s both;
 
   @keyframes accordion-down {
     from {
@@ -231,16 +230,6 @@
     }
     to {
       height: 0;
-    }
-  }
-  @keyframes loading-logo {
-    from {
-      opacity: 0;
-      scale: 0.9;
-    }
-    to {
-      opacity: 1;
-      scale: 1.3;
     }
   }
 
@@ -259,6 +248,7 @@
 
 @theme static {
   --container-phone: 17.5rem;
+  --container-swatch-line: 336px;
   --container-list-meta: 16rem;
   --container-summary: 20rem;
   --container-answer: 7rem;
@@ -728,6 +718,7 @@
   --spacing-dialog: 400px;
   --spacing-tall-dialog: 460px;
   --spacing-tall-dialog-height: min(730px, 100dvh - 32px);
+  --spacing-roomy-dialog: min(31.5rem, var(--spacing-tall-dialog-height));
   --spacing-search-top: 64px;
   --spacing-search-height: min(730px, 100dvh - var(--spacing-search-top) - 16px);
   --spacing-figure-line: var(--text-figure);
@@ -769,6 +760,7 @@
   --spacing-check: 19px;
   --spacing-check-glyph: 14px;
   --spacing-swatch: 28px;
+  --spacing-swatch-room: calc((var(--spacing-touch) - var(--spacing-swatch)) / 2);
   --spacing-field: 46px;
   --spacing-beside-action: 9rem;
   --spacing-label-row: calc(
@@ -895,6 +887,7 @@
   --spacing-segment-gap: calc(var(--spacing-touch) - var(--spacing-segment));
   --spacing-control-line: clamp(1.05em, var(--spacing-control) / 2, 1.25em);
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
+  --spacing-portfolio-line: calc(var(--text-portfolio) * var(--text-portfolio--line-height));
   --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
   --spacing-switch-line: calc(
     --spacing(0.75) + var(--text-detail) * var(--text-detail--line-height)
@@ -916,7 +909,6 @@
   --spacing-mast-gap: 14px;
   --spacing-wordmark: 35px;
   --spacing-symbol: 64px;
-  --spacing-symbol-splash: 80px;
   --spacing-symbol-link: 32px;
   --spacing-message: 24rem;
   --spacing-step-side: 36px;
@@ -1748,7 +1740,7 @@
 
 @utility only-bones {
   visibility: hidden;
-  & :is(.outline-shape, .outline-word, .word-bone, [data-bone-row], [data-day]) {
+  & :is(.outline-shape, .outline-word, .word-bone, [data-bone-row], [data-day], [data-stands]) {
     visibility: visible;
   }
 }
@@ -2184,6 +2176,19 @@
   }
 }
 
+@utility pinned-first {
+  top: calc(var(--spacing-hairline) * -1);
+  margin-top: calc(var(--spacing-hairline) * -1);
+  padding-top: var(--spacing-hairline);
+}
+
+@utility rises-once-scrolled {
+  --pinned-rise: 0px;
+  [data-app-shell][data-scrolled] & {
+    --pinned-rise: calc(var(--spacing-hairline) * -1);
+  }
+}
+
 @utility under-lid {
   --under-lid: var(--spacing-hairline);
   margin-top: calc(var(--under-lid) * -1);
@@ -2239,6 +2244,10 @@
   inset: 0;
   background-color: var(--color-shade);
   backdrop-filter: blur(var(--blur-shade));
+}
+
+@utility keeps-top-while-roomy {
+  --tw-translate-y: min(-50%, calc(var(--spacing-roomy-dialog) / -2));
 }
 
 @utility sheet-height {
@@ -2853,10 +2862,6 @@
   [data-field]:not(:has(:disabled)) {
     cursor: text;
   }
-}
-
-body:has([data-side-sheet][data-state='open']) [data-notices] {
-  margin-inline: 0 auto;
 }
 
 @layer base {

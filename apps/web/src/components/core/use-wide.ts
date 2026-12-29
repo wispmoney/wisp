@@ -13,7 +13,11 @@ const watchWide = watch(WIDE);
 const watchLowAndWide = watch(LOW_AND_WIDE);
 
 export function useWide() {
-  return useSyncExternalStore(watchWide, () => matchMedia(WIDE).matches);
+  return useSyncExternalStore(
+    watchWide,
+    () => matchMedia(WIDE).matches,
+    () => false,
+  );
 }
 
 export function useLowAndWide() {

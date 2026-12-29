@@ -5,6 +5,7 @@ import {
   rememberPaymentDays,
   rememberedPaymentDays,
 } from '../../src/features/upcoming/utils/payment-days';
+import {windowOf} from '../../src/features/upcoming/utils/window';
 
 beforeEach(() => {
   const saved = new Map<string, string>();
@@ -46,8 +47,8 @@ test('a visit without any payment day is known too', () => {
 test('days after the last one a visit could know may have payments', () => {
   rememberPaymentDays(DAYS, '2026-10-28');
   const {due, ...known} = rememberedPaymentDays('2026-11-02')!;
-  expect(mayHavePayments({due, ...known}, '2026-11-01')).toEqual(due);
-  expect(mayHavePayments({due, ...known}, '2026-11-03')).toEqual([
+  expect(mayHavePayments({due, ...known}, windowOf('2026-11-01').to)).toEqual(due);
+  expect(mayHavePayments({due, ...known}, windowOf('2026-11-03').to)).toEqual([
     ...due,
     '2026-12-01',
     '2026-12-02',

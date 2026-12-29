@@ -1,10 +1,10 @@
 import type {TagWithCount} from '@wisp/contracts';
 import {useState} from 'react';
 
-import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
+import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
-import {PropertyRow} from '@/components/core/property-row';
+import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {SearchList} from '@/components/core/search-list';
 import {useMergeTag, useTransactionsWithBoth} from '@/features/banking/api/use-notes-and-tags';
 import {useTagOptions} from '@/features/banking/api/use-tag-options';
@@ -37,12 +37,10 @@ function Count({
   most: number;
 }) {
   return (
-    <span className='whitespace-nowrap'>
-      <HoldRoom as='text' room={[transactionCount(most)]}>
-        {isCounting && <WordBone words={transactionCount(most)} />}
-        {!isCounting && (count === undefined ? 'Not counted' : transactionCount(count))}
-      </HoldRoom>
-    </span>
+    <HoldRoom as='text' room={[transactionCount(most)]}>
+      {isCounting && <WordBone words={transactionCount(most)} />}
+      {!isCounting && (count === undefined ? 'Not counted' : transactionCount(count))}
+    </HoldRoom>
   );
 }
 
@@ -114,7 +112,8 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
     <>
       <div className='pt-1 pb-3'>
         <PropertyRow
-          label={<TagLabel tag={shown.tag} size='choice' />}
+          labelWraps
+          label={<TagLabel tag={shown.tag} size='choice' wraps />}
           value={
             <Count
               isCounting={readsTags}
@@ -124,7 +123,8 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
           }
         />
         <PropertyRow
-          label={<TagLabel tag={shown.target} size='choice' />}
+          labelWraps
+          label={<TagLabel tag={shown.target} size='choice' wraps />}
           value={
             <Count
               isCounting={readsTags}
@@ -133,22 +133,21 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
             />
           }
         />
-        <PropertyRow
-          label='After merging'
-          value={
-            <Count
-              isCounting={readsTags || shown.both.isLoading}
-              count={shown.count}
-              most={shown.tag.transactionCount + shown.target.transactionCount}
-            />
-          }
-        />
+        <PropertyGroup title='After merging'>
+          <PropertyRow
+            labelWraps
+            label={<TagLabel tag={shown.target} size='choice' wraps />}
+            value={
+              <Count
+                isCounting={readsTags || shown.both.isLoading}
+                count={shown.count}
+                most={shown.tag.transactionCount + shown.target.transactionCount}
+              />
+            }
+          />
+        </PropertyGroup>
         {tagsFailure && <FailedLoad size='line' title={TAGS_FAILED} failure={tagsFailure} />}
-        {shown.tag.transactionCount > 0 && (
-          <HoldRoom room={[<FailedLineRoom key='failed' title={BOTH_FAILED} />]}>
-            <Shared {...shown.both} />
-          </HoldRoom>
-        )}
+        {shown.tag.transactionCount > 0 && <Shared {...shown.both} />}
       </div>
       <StepFoot
         failure={failure.inPlace}
@@ -156,18 +155,12 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
         busyLabel='Merging…'
         disabled={busy}
         locked={!isCounted || both.isLoading}
-        line={
-          <>
-            <bdi className='text-ink'>{tag.name}</bdi> will be deleted. This also changes
-            transactions in hidden accounts.
-          </>
-        }
         onCommit={() => {
           setSent(live);
           void send(() => mergeTag({id: tag.id, into: target}));
         }}
       >
-        Merge tag
+        Merge tags
       </StepFoot>
     </>
   );

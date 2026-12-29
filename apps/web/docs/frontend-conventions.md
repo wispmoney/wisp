@@ -72,6 +72,7 @@ Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide amounts. Names
 - `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins once it draws nothing in Inter, or its text would change font.
 - Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is its own family: letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
 - Start-up with a session waits at most 300 ms for Geist, then 100 for a saved Newsreader (if later: `src/components/core/use-title-font.ts`): Safari draws preloaded fonts late. The login page never waits; Help, the Privacy notice and Terms wait for both, Help for its banner too.
+- A main page's title keeps room for either typeface (`roomInAnyFont`): its row never rebreaks.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
 - After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence (SIL Open Font License, no reserved name) allows it and ships with the build (`config/font-licences.ts`).
 
@@ -86,7 +87,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Phone layouts
 
-- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so `env(safe-area-inset-bottom)` is the strip under its gesture bar, not painted light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to its bottom pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
+- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`): `env(safe-area-inset-bottom)` is the strip under its gesture bar. Held sideways it doesn't: an app would run under the camera cutout. Anything fixed there pads with it. iPhones keep the default and fill the home-indicator strip with the page background.
 - Touch targets inside composite controls still need 44px on phones; `DESIGN.md` names the one exception.
 - Phones cannot hover: no information only in a `title`.
 - Ordinary dialogs and drawers scroll whole once the window is too short; one that scrolls only its body, under a fixed header, passes `ownScroll`.
@@ -123,7 +124,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - **Day:** at rest the figure is today's; a read point gives its own day and balance. No amount stands beside a day without data: a carried point (`carriedFrom`) names the last covered day, links to its transactions and starts no comparison.
 - **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it.
 - **Months** are the owner's, for the range and the points.
-- **An import that ends the total's line early** is named under the range buttons (`HeldBackLine`).
+- **An import that ends the total's line early** is named under the range buttons (`TotalNotes`).
 - **The link's room** is the longest link's, in every range and view (`src/features/banking/utils/line-room.ts`).
 
 ## Settings
@@ -132,7 +133,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
-- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room and stands in the layer's foot, so it stays in view.
+- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room and stands in the layer's foot.
 - A yes/no confirmation is a core `Dialog`; closed while running, it reports a failure as a message (`src/features/settings/components/session/log-out-dialog.tsx`).
 - A form that shows something once (backup codes, a new token) calls `hold` while its request runs, blocking every way out. The secret lives only in the form's state (requests: "Query caches"). Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
 - A managed list comes before its setup steps. Create sits in the list's heading line. Row buttons name their item (`Delete <name>`).
@@ -152,7 +153,7 @@ Every text follows the repository's `docs/wording.md`.
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
 - Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once. `App` keeps that answer; it checks again only when the check itself failed.
-- After a session ends by itself, that account's next login returns to the open page; the first kept wins. A Settings page asked for while logged out, or where a session ended, opens for any account, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id as saved data lasts a day; never the login page's address, which could hold search text. Logging out forgets both, and the pages Back links lead to (`src/utils/page-before.ts`), which otherwise only the same account keeps.
+- After a session ends by itself, that account's next login returns to the open page; the first kept wins. A Settings page asked for while logged out, or where a session ended, opens for any account, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id as saved data lasts a day; never the login page's address, which could hold search text. Logging out forgets both, and the pages Back links lead to; finding another account also opens Home (`src/utils/tab-account.ts`).
 
 ## Query caches
 

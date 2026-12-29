@@ -1,6 +1,6 @@
 import {RECURRING_UPCOMING_DAYS} from '@wisp/contracts';
 
-import {daysAfter} from '@/utils/day-labels';
+import {daysAfter} from '@/utils/calendar-days';
 
 export const windowOf = (today: string) => ({
   from: today,

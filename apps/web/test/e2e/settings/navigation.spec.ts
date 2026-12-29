@@ -249,13 +249,15 @@ test.describe('Settings over a page', () => {
     await expect(settings.title('Settings')).toBeVisible();
     expect(await moves()).toEqual([IN]);
     const moved = page.locator('[data-page-movement]');
-    const running = () => moved.evaluate((part) => part.getAnimations().length);
-    expect(await running()).toBe(1);
+    // WebKit: also lists a transition of the animation's own variable, which moves nothing.
+    const isSliding = () =>
+      moved.evaluate((part) => part.getAnimations().some((one) => one instanceof CSSAnimation));
+    expect(await isSliding()).toBe(true);
     await page.emulateMedia({reducedMotion: 'reduce'});
     await expect(moved).not.toHaveClass(/slide-in/);
     await page.emulateMedia({reducedMotion: 'no-preference'});
     await nextFrames(page);
-    expect(await running()).toBe(0);
+    expect(await isSliding()).toBe(false);
   });
 
   for (const {stays, isBusy} of [

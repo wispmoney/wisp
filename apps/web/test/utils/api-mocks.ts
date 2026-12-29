@@ -15,7 +15,6 @@ import {
   type BankConnectionAspsp,
   type BankImportError,
   type BankSyncRun,
-  type BankTransactionBreakdown,
   type BankTransactionDayTotals,
   type BankTransactionReviewCounts,
   type BankTransactionTotals,
@@ -420,12 +419,8 @@ export async function mockEmptyHome(page: Page) {
   );
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const by = params.get('by') as BankTransactionBreakdown['by'];
-    const {scope, ...breakdown} = {...chart(route), by};
-    return fulfillJson<BankTransactionBreakdown | ScopedBankTransactionBreakdown>(
-      route,
-      by === 'allCategories' ? breakdown : {...breakdown, scope},
-    );
+    const by = params.get('by') as ScopedBankTransactionBreakdown['by'];
+    return fulfillJson<ScopedBankTransactionBreakdown>(route, {...chart(route), by});
   });
   await mockApi<BankTransactionReviewCounts>(
     page,

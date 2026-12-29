@@ -151,8 +151,9 @@ test('on a short phone an arrow key brings a day clear of the fade, and a key th
       let scroller = element.parentElement!;
       while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
         scroller = scroller.parentElement!;
+      const strip = scroller.parentElement!.querySelector('[data-edge-fade="top"]')!;
       const placeInView = () =>
-        element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        element.getBoundingClientRect().top - strip.getBoundingClientRect().top;
       // Safari: scrolls to whole pixels only and cuts off the rest, so the day has to stand on one.
       const place = scroller.scrollTop + placeInView();
       const {paddingTop} = getComputedStyle(scroller);
