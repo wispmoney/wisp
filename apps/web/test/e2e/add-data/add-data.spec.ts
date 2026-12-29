@@ -281,6 +281,7 @@ test.describe('Add data', () => {
     await expect(heading('Statement imported')).toBeVisible();
     for (const size of PHONES) {
       await page.setViewportSize(size);
+      await nextFrames(page);
       await animationsSettled(root);
       const [box, button] = await Promise.all([boxOf(said), boxOf(files.done)]);
       const gap = button.y - (box.y + box.height);
