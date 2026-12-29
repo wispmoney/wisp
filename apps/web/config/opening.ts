@@ -129,7 +129,6 @@ export function openingPlugin(): Plugin {
       const opening = {
         ...sayingTagsOnce(markup),
         base,
-        sessionUrl: `${config.env.VITE_API_URL}/accounts/me`,
         files,
         code: Object.fromEntries(
           code.map(([kind, names]) => [kind, names.map((name) => files.indexOf(name))]),

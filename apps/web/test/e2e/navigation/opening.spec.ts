@@ -8,7 +8,6 @@ import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {
   MAIN_CODE,
-  countRequests,
   openBeforeCode,
   openingFrame,
   saveAccountOnDevice,
@@ -150,11 +149,9 @@ test.describe('before the app code runs', () => {
       await expect(calendarDay(page, DUE)).toBeEnabled();
       for (const {name: opened, path, controls, figures} of PAGES)
         await test.step(opened, async () => {
-          const checks = countRequests(page, SESSION);
           const answer = await holdRequests(page, REPORTING_CURRENCY);
           const release = await openBeforeCode(page, path);
           try {
-            await expect.poll(checks).toBe(1);
             await expect(page.getByRole('navigation')).toHaveCount(0);
             await page.keyboard.press('Tab');
             expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
@@ -172,7 +169,6 @@ test.describe('before the app code runs', () => {
             await expectSamePlaces(Object.keys(controls(page)));
             answer();
             await expectSamePlaces();
-            expect(checks()).toBe(1);
           } finally {
             release();
             answer();
@@ -200,24 +196,6 @@ test.describe('before the app code runs', () => {
     await expect(loginForm(page).submit).toBeVisible();
     await expect(frame).toHaveCount(0);
     await expect(page.getByRole('navigation')).toHaveCount(0);
-  });
-
-  test('a session check sent before another tab changed the account is not used', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await saveAccountOnDevice(page);
-    const checked = page.waitForResponse(SESSION);
-    const release = await openBeforeCode(page, '/');
-    const checks = countRequests(page, SESSION);
-    try {
-      await checked;
-      await page.evaluate(() => localStorage.setItem('wisp-logout-signal', 'changed-elsewhere'));
-    } finally {
-      release();
-    }
-    await expect.poll(checks).toBe(1);
-    await expect(sidebar(page).navigation).toBeVisible();
   });
 
   for (const {name, textSize, ...viewport} of VIEWS)

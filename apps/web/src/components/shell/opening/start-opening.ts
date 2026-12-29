@@ -2,7 +2,6 @@ import {amountsHaveRoom, calendarWeeks, weekHeight} from '@/components/core/cale
 import {lineFit} from '@/components/core/line-fit';
 import {mayHavePayments, rememberedPaymentDays} from '@/features/upcoming/utils/payment-days';
 import {daysAfter} from '@/utils/calendar-days';
-import {startEarlySessionCheck} from '@/utils/early-session-check';
 import {readKnownSizes} from '@/utils/known-sizes';
 import {readStorage} from '@/utils/storage';
 import {SAVED_DATA_KEY} from '@/utils/storage-keys';
@@ -13,7 +12,6 @@ import {type OpeningKind, isOutside, openingKind} from './opening-kind';
 type Markup = {shell: string; pages: Record<OpeningKind, string>; tags: string[]};
 type Opening = Markup & {
   base: string;
-  sessionUrl: string;
   files: string[];
   code: Partial<Record<OpeningKind, number[]>>;
 };
@@ -145,8 +143,7 @@ function draw(kind: OpeningKind, tab: OpeningKind, {shell, pages, tags}: Markup)
   addEventListener('error', endWithoutCode, true);
 }
 
-export function startOpening({base, sessionUrl, files, code, ...markup}: Opening) {
-  startEarlySessionCheck(sessionUrl);
+export function startOpening({base, files, code, ...markup}: Opening) {
   const address = {
     path: `/${location.pathname.slice(base.length)}`,
     hasSavedAccount: readStorage('local', SAVED_DATA_KEY) !== null,

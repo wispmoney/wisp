@@ -17,14 +17,6 @@ export const openingFrame = (page: Page) => {
   };
 };
 
-export function countRequests(page: Page, url: string) {
-  let count = 0;
-  page.on('request', (request) => {
-    if (request.url() === url) count++;
-  });
-  return () => count;
-}
-
 export async function saveAccountOnDevice(page: Page) {
   await page.goto('/');
   await expect
