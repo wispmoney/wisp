@@ -25,6 +25,7 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const PANEL_CODE = '**/assets/to-do-panel-*.js';
@@ -163,6 +164,14 @@ test('closed tasks move focus to the next row, stay closed on another device, an
   await open();
   const closeOf = (title: string) =>
     panel.getByRole('button', {name: `Close task: ${title}`, exact: true});
+  for (const [row, colour] of [
+    [/^Reconnect Example Bank/, 'negative'],
+    [/^Example Quiet Bank/, 'attention'],
+  ] as const)
+    await expect(rows.filter({hasText: row}).locator('svg').first()).toHaveCSS(
+      'color',
+      await themeColour(page, colour),
+    );
   await closeOf('Reconnect Example Bank').press('Enter');
   await expect(rows).toHaveCount(2);
   await expect(closeOf("Example Quiet Bank doesn't sync")).toBeFocused();

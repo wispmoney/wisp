@@ -19,7 +19,7 @@ import {guardsNextPress} from '@/utils/double-press';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {useClosing} from '../hooks/use-closing';
-import {type Task, isUrgent, taskKey} from '../utils/tasks';
+import {type Task, taskKey, taskTone} from '../utils/tasks';
 
 export type TaskActions = {
   onLeave: () => void;
@@ -70,7 +70,7 @@ function TaskItem({task, isBack, onClose, onLanded, ...actions}: TaskItemProps) 
     if (isBack) closeButton.current?.focus({preventScroll: true});
   }, [isBack]);
   const row = {
-    urgent: isUrgent(task),
+    tone: taskTone(task),
     closeRef: closeButton,
     onClose: (event: MouseEvent<HTMLButtonElement>) => {
       followFocus(event.currentTarget.closest('li')!, onLanded);
@@ -81,7 +81,7 @@ function TaskItem({task, isBack, onClose, onLanded, ...actions}: TaskItemProps) 
   return <TaskWords task={task} row={row} {...actions} />;
 }
 
-type Row = Pick<ComponentProps<typeof TaskRow>, 'urgent' | 'closeRef' | 'onClose'>;
+type Row = Pick<ComponentProps<typeof TaskRow>, 'tone' | 'closeRef' | 'onClose'>;
 
 function TaskWords({
   task,

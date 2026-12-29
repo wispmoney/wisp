@@ -852,7 +852,7 @@ function ReconnectDemo() {
   const [busy, setBusy] = useState(false);
   return (
     <TaskRow
-      urgent
+      tone='negative'
       icon={<Link2Off />}
       title='Example Bank is disconnected'
       detail='Last updated on 12 Jun.'
@@ -874,7 +874,7 @@ function ReconnectDemo() {
 function TaskRows() {
   return (
     <Specimens>
-      <Specimen state='Urgent, and not'>
+      <Specimen state='Something went wrong, and not'>
         <div data-sample='task-urgent'>
           <div data-sample='task-reconnect'>
             <ReconnectDemo />
@@ -907,7 +907,7 @@ function TaskRows() {
       <Specimen state='Long text'>
         <div data-sample='task-long'>
           <TaskRow
-            urgent
+            tone='attention'
             icon={<Landmark />}
             title={LONG_NAME}
             detail={UNBROKEN}
