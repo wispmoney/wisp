@@ -154,7 +154,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
         place={0}
         leave={{label: 'Catalogue', onLeave: moves.close}}
       >
-        <StepPage ribbon='weave' title='Add data'>
+        <StepPage ribbon='sweep' title='Add data'>
           <Row
             look='way'
             leading={LAND}
@@ -175,7 +175,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
         leave={{label: 'Catalogue', onLeave: moves.close}}
         skip={{label: 'Skip for now', onSkip: moves.close}}
       >
-        <StepPage ribbon='weave' isRibbonTall title='Your accounts in one place'>
+        <StepPage ribbon='sweep' isRibbonTall title='Your accounts in one place'>
           <Row
             look='way'
             leading={LAND}
@@ -476,8 +476,8 @@ function WholePages({openers}: {openers: Openers}) {
 function Ribbons() {
   return (
     <Specimens>
-      {(['weave', 'edge'] as const).map((look) => (
-        <Specimen key={look} state={look === 'weave' ? 'Opens a page of steps' : 'Along an edge'}>
+      {(['sweep', 'edge'] as const).map((look) => (
+        <Specimen key={look} state={look === 'sweep' ? 'Opens a page of steps' : 'Along an edge'}>
           <div
             data-sample={`ribbon-${look}`}
             className='flex h-56 flex-col justify-end [contain:paint]'

@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components -- shadcn/ui exports the variants next to the component */
 import {Slot} from '@radix-ui/react-slot';
 import {type VariantProps, cva} from 'class-variance-authority';
 import * as React from 'react';
@@ -60,4 +59,4 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = 'Button';
 
-export {Button, buttonVariants};
+export {Button};

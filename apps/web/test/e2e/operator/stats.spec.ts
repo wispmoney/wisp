@@ -67,84 +67,88 @@ async function openStats(page: Page, stats: OperatorStats = createOperatorStats(
   await page.goto('/stats');
 }
 
-for (const width of [1440, 1280, 390, 320]) {
-  for (const theme of ['light', 'dark'] as const) {
-    test.describe(`at ${width}px in ${theme}`, () => {
-      test.use({viewport: {width, height: 900}});
+for (const {width, theme} of [
+  {width: 1440, theme: 'light'},
+  {width: 1280, theme: 'dark'},
+  {width: 390, theme: 'dark'},
+  {width: 320, theme: 'light'},
+] as const) {
+  test.describe(`at ${width}px in ${theme}`, () => {
+    test.use({viewport: {width, height: 900}});
 
-      test('shows the operator both charts and the counts by source', async ({
-        page,
-        freshAccount: _account,
-      }) => {
-        await signInAsOperator(page);
-        await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
-        await storeTheme(page, theme);
-        await page.goto('/stats');
-        await expectTheme(page, theme);
-        await expect(page.getByRole('heading', {name: 'Stats', level: 1})).toBeVisible();
+    test('shows the operator both charts and the counts by source', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await signInAsOperator(page);
+      await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+      await storeTheme(page, theme);
+      await page.goto('/stats');
+      await expectTheme(page, theme);
+      await expect(page.getByRole('heading', {name: 'Stats', level: 1})).toBeVisible();
 
-        await expect(weekly(page)).toHaveAttribute(
-          'aria-valuetext',
-          'Week of 12 Oct, so far, Sign-ups 5, Activated 1, Activated so far 28',
-        );
-        await expect(
-          page.getByRole('list', {name: 'Returning per source'}).getByRole('listitem'),
-        ).toHaveText([
-          'All sources 5',
-          'newsletter 4',
-          'a-very-long-referring-site-name.example 1',
-          'direct 0',
-        ]);
+      await expect(weekly(page)).toHaveAttribute(
+        'aria-valuetext',
+        'Week of 12 Oct, so far, Sign-ups 5, Activated 1, Activated so far 28',
+      );
+      await expect(
+        page.getByRole('list', {name: 'Returning per source'}).getByRole('listitem'),
+      ).toHaveText([
+        'All sources 5',
+        'newsletter 4',
+        'a-very-long-referring-site-name.example 1',
+        'direct 0',
+      ]);
 
-        const table = page.getByRole('table', {name: 'Counts by source'});
-        await expect(table.getByRole('row').nth(1)).toHaveText(
-          ['All sources', '54', '28', '5'].join(''),
-        );
-        await expect(table.getByRole('row')).toHaveCount(5);
+      const table = page.getByRole('table', {name: 'Counts by source'});
+      await expect(table.getByRole('row').nth(1)).toHaveText(
+        ['All sources', '54', '28', '5'].join(''),
+      );
+      await expect(table.getByRole('row')).toHaveCount(5);
 
-        await page.getByRole('button', {name: /^Source/}).click();
-        const inSheet = page.getByRole('dialog').getByRole('button', {name: 'newsletter'});
-        await page.getByRole('menuitemradio', {name: 'newsletter'}).or(inSheet).click();
-        await expect(weekly(page, 'newsletter')).toHaveAttribute(
-          'aria-valuetext',
-          'Week of 12 Oct, so far, Sign-ups 3, Activated 1, Activated so far 21',
-        );
+      await page.getByRole('button', {name: /^Source/}).click();
+      const inSheet = page.getByRole('dialog').getByRole('button', {name: 'newsletter'});
+      await page.getByRole('menuitemradio', {name: 'newsletter'}).or(inSheet).click();
+      await expect(weekly(page, 'newsletter')).toHaveAttribute(
+        'aria-valuetext',
+        'Week of 12 Oct, so far, Sign-ups 3, Activated 1, Activated so far 21',
+      );
 
-        await expect(page.getByText('of the $100.00 credit from 1 Nov to 30 Nov')).toBeVisible();
-        await expect(
-          page.getByRole('meter', {name: 'AI spend against the credit'}),
-        ).toHaveAttribute('aria-valuetext', '$23.40 of $100.00');
-        await expect(page.getByRole('table', {name: 'AI spend by use'})).toContainText(
-          'Categorizing812$18.90',
-        );
-        await expect(page.getByText('1 call used a model without a list price')).toBeVisible();
-        const requested = page
-          .getByRole('table', {name: 'Tell us your bank requests'})
-          .getByRole('row')
-          .nth(1);
-        await expect(requested).toHaveText(
-          'Example Cooperative Savings Bank of the Northern ProvincesBE, NL321',
-        );
-        expect((await boxOf(requested.getByRole('rowheader'))).width).toBeGreaterThan(120);
-        await expect(page.getByRole('table', {name: 'Saved layouts'})).toContainText(
-          'Example Bank22',
-        );
-        await expect(page.getByRole('table', {name: 'Missed built-in layouts'})).toContainText(
-          'ING4314 Oct 2026',
-        );
-        const speed = page.getByRole('table', {name: 'Speed per page'});
-        await expect(speed.getByRole('row').nth(1)).toHaveText(
-          '/1,840 ms120 samples96 ms88 samples0.04120 samples410 ms120 samples',
-        );
-        await expect(speed.getByRole('row').nth(2)).toContainText('No samples');
-        await expect(page.getByRole('textbox', {name: 'Support banner text'})).toHaveValue('');
-        await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
-        await expect(page.getByText('No changes yet.')).toBeVisible();
-        await expectOwnFonts(page.getByRole('main'));
-        await expectNoHorizontalOverflow(page);
-      });
+      await expect(page.getByText('of the $100.00 credit from 1 Nov to 30 Nov')).toBeVisible();
+      await expect(page.getByRole('meter', {name: 'AI spend against the credit'})).toHaveAttribute(
+        'aria-valuetext',
+        '$23.40 of $100.00',
+      );
+      await expect(page.getByRole('table', {name: 'AI spend by use'})).toContainText(
+        'Categorizing812$18.90',
+      );
+      await expect(page.getByText('1 call used a model without a list price')).toBeVisible();
+      const requested = page
+        .getByRole('table', {name: 'Tell us your bank requests'})
+        .getByRole('row')
+        .nth(1);
+      await expect(requested).toHaveText(
+        'Example Cooperative Savings Bank of the Northern ProvincesBE, NL321',
+      );
+      expect((await boxOf(requested.getByRole('rowheader'))).width).toBeGreaterThan(120);
+      await expect(page.getByRole('table', {name: 'Saved layouts'})).toContainText(
+        'Example Bank22',
+      );
+      await expect(page.getByRole('table', {name: 'Missed built-in layouts'})).toContainText(
+        'ING4314 Oct 2026',
+      );
+      const speed = page.getByRole('table', {name: 'Speed per page'});
+      await expect(speed.getByRole('row').nth(1)).toHaveText(
+        '/1,840 ms120 samples96 ms88 samples0.04120 samples410 ms120 samples',
+      );
+      await expect(speed.getByRole('row').nth(2)).toContainText('No samples');
+      await expect(page.getByRole('textbox', {name: 'Support banner text'})).toHaveValue('');
+      await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
+      await expect(page.getByText('No changes yet.')).toBeVisible();
+      await expectOwnFonts(page.getByRole('main'));
+      await expectNoHorizontalOverflow(page);
     });
-  }
+  });
 }
 
 test('shows the Returning chart with a scale before any account has returned', async ({

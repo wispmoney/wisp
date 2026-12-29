@@ -9,6 +9,7 @@ import {NoteSign, RowSigns, SignedTitle} from '@/features/banking/components/row
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {type Signed, hasSigns} from '@/features/banking/utils/spoken-signs';
 
+import {inTurn} from './in-turn';
 import {Chapter, LONG_NAME, Specimen, Specimens} from './parts';
 
 const BASKET = <Mark icon={<ShoppingBasket />} />;
@@ -17,7 +18,7 @@ const NAMES = ['Holiday', 'Work', 'Shared', 'Home', 'Gifts', 'Car', 'Garden', 'S
 const NINE = NAMES.map((name, index) => ({
   id: name,
   name,
-  color: TAG_COLORS[index % TAG_COLORS.length],
+  color: inTurn(TAG_COLORS, index),
 }));
 const PLAIN: Signed = {note: null, tags: [], recurring: false, transactionStatus: 'BOOK'};
 const EVERYTHING: Signed = {
