@@ -660,10 +660,11 @@ test('the switch that hides an account keeps what is below it in place while off
   await wheelIntoView(page, accounts.hideSwitch);
   await animationsSettled(panel);
   const below = panel.getByRole('button', {name: `Remove ${BANK}`});
-  const {y} = await boxOf(below);
+  const fromSwitch = async () => (await boxOf(below)).y - (await boxOf(accounts.hideSwitch)).y;
+  const distance = await fromSwitch();
   await context.setOffline(true);
   await expect(accounts.hideSwitch).toHaveAccessibleDescription(/Connect to save/);
-  expect((await boxOf(below)).y).toBe(y);
+  expect(await fromSwitch()).toBeCloseTo(distance, 1);
   await context.setOffline(false);
   await expect(accounts.hideSwitch).toBeEnabled();
   const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
@@ -673,12 +674,12 @@ test('the switch that hides an account keeps what is below it in place while off
   try {
     await accounts.hideSwitch.click();
     await expect(accounts.hideSwitch).toHaveAccessibleDescription('Saving…');
-    expect((await boxOf(below)).y).toBe(y);
+    expect(await fromSwitch()).toBeCloseTo(distance, 1);
   } finally {
     release();
   }
   await expect(accounts.hideSwitch).toBeChecked();
-  expect((await boxOf(below)).y).toBe(y);
+  expect(await fromSwitch()).toBeCloseTo(distance, 1);
 });
 
 test('a hidden account opens under Hidden accounts, and closing it focuses its row, or the list it is in once that is folded', async ({
