@@ -73,9 +73,15 @@ export async function wheelTo(over: Locator, target: Locator, by = 400) {
     await expect(target).toBeInViewport({ratio: 0.9, timeout: 200});
   }).toPass({intervals: [100]});
   // Browsers: a press focuses its target, which scrolls it clear of the scroller's edge first.
-  await target.evaluate((element) =>
-    element.scrollIntoView({block: 'nearest', behavior: 'instant'}),
-  );
+  // WebKit: stops up to a pixel short of that edge, so the press would still scroll without the extra pixel.
+  await target.evaluate((element: HTMLElement) => {
+    const {scrollMarginTop, scrollMarginBottom} = getComputedStyle(element);
+    element.style.scrollMarginTop = `calc(${scrollMarginTop} + 1px)`;
+    element.style.scrollMarginBottom = `calc(${scrollMarginBottom} + 1px)`;
+    element.scrollIntoView({block: 'nearest', behavior: 'instant'});
+    element.style.removeProperty('scroll-margin-top');
+    element.style.removeProperty('scroll-margin-bottom');
+  });
   await placeSettled(target);
 }
 

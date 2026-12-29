@@ -9,6 +9,9 @@ import {
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect} from '../fixtures';
+import {errorReply} from './api-mocks';
+import {reopenTab} from './bank-refresh';
+import {requestsAnswered} from './clock';
 import {EXAMPLE_IBAN} from './statement-files';
 
 export const BANK = 'Example Bank';
@@ -83,7 +86,7 @@ export async function reviewAndJoin(page: Page) {
 export function undoPart(page: Page) {
   const accounts = accountsPage(page);
   const offer = accounts.panel.getByText(
-    /^Joined with an account you imported\. You can undo this until \d{2}:\d{2}\.$/,
+    /^Joined with an account you imported\. You can undo this until (\d{1,2} [A-Z][a-z]{2}, )?\d{2}:\d{2}\.$/,
   );
   return {accounts, offer, undo: accounts.panel.getByRole('button', {name: 'Undo join'})};
 }
@@ -114,4 +117,23 @@ export async function undoElsewhere(page: Page, syncedAccountId: string) {
     headers: APP_ORIGIN_HEADERS,
   });
   expect(undone.ok()).toBe(true);
+}
+
+export async function undoWithFailedRefresh(
+  page: Page,
+  {importedAccountId}: {importedAccountId: string},
+) {
+  const {accounts, offer, undo} = undoPart(page);
+  const list = `${API_URL}/bank-connections`;
+  await errorReply(page, list);
+  await undo.click();
+  await expect(offer).toHaveCount(0);
+  const address = `/accounts?accountId=${importedAccountId}`;
+  await page.evaluate((url) => window.history.pushState({}, '', url), address);
+  await expect(accounts.panel).toContainText("Couldn't find this account");
+  await expect(page).toHaveURL(address);
+  await page.goBack();
+  await requestsAnswered(page);
+  await page.unroute(list);
+  await reopenTab(page);
 }

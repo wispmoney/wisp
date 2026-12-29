@@ -96,7 +96,7 @@ test('a payment on a hidden account opens a merchant with a count and no total, 
   await expect(merchant.overTime).toBeVisible();
   await merchant.foldNames.click();
   await expect(merchant.names).toHaveText([
-    `${BURGER_ONLINE}3 payments · last 9 Oct`,
-    `${BURGER_NL}1 payment · last 5 Oct€8.00`,
+    `${BURGER_ONLINE}3 transactions · last 9 Oct`,
+    `${BURGER_NL}1 transaction · last 5 Oct€8.00`,
   ]);
 });

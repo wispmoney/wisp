@@ -26,7 +26,6 @@ import type {PageLink} from '@/hooks/use-opener';
 import {withoutIbans} from '@/utils/account-numbers';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
-import {countLabel} from '@/utils/count-label';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 import {roomToStay} from '@/utils/page-scroller';
@@ -199,7 +198,7 @@ function StatementNames({names}: {names: ReturnType<typeof statementNames>}) {
                 <>
                   <span className='text-ink'>{name}</span>
                   <span className='block text-detail'>
-                    {countLabel(count, 'payment')}
+                    {count}
                     {lastDate && ` · last ${formatBankTransactionCompactDate(lastDate)}`}
                   </span>
                 </>

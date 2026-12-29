@@ -79,12 +79,24 @@ for (const {computer, userAgent, held, named, shown} of [
       await page.keyboard.press('Escape');
       await expect(filters).toHaveCount(0);
 
+      await page.keyboard.press(chord);
+      await expect(field).toBeFocused();
       await page.setViewportSize({width: 999, height: 800});
+      await expect(layer).toHaveCount(0);
       await expect(button).toHaveCount(0);
       await page.keyboard.press(chord);
       await nextFrames(page);
       await expect(layer).toHaveCount(0);
-      expect(await heldBack.jsonValue()).toEqual([true, true, true, true, true, false, false]);
+      expect(await heldBack.jsonValue()).toEqual([
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+      ]);
     });
 
     test(`the search button shows a tooltip with ${shown} under the mouse, gone once quick search opens, and by keyboard, and is spoken as Search`, async ({

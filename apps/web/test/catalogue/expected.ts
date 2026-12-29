@@ -3706,6 +3706,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Standalone search field': [
     {
+      sample: 'search-none',
+      part: 'label button',
+      both: {width: 44, height: 44},
+      wide: {width: 36, height: 36},
+      ...paint('color', INK_QUIET),
+    },
+    {
       sample: 'search-clear',
       part: 'button',
       both: {width: 44, height: 44},
