@@ -99,7 +99,7 @@ test.describe('quick search', () => {
     const placed = await scroller.evaluate(({scrollTop}) => scrollTop);
     const {layer, field, recent} = await openQuickSearch(page);
     await expect(recent.getByRole('link')).toHaveCount(5);
-    await expect(layer.getByRole('link', {name: 'View all transactions'})).toBeVisible();
+    await expect(layer.getByRole('link', {name: 'See all transactions'})).toBeVisible();
 
     await page.keyboard.type('bookshop');
     const {results, transactions} = quickSearch(page);
@@ -375,11 +375,11 @@ test.describe('quick search', () => {
     const {y, height} = await boxOf(layer);
     expect(y).toBe(64);
     await field.fill('nothing like this');
-    await expect(layer).toContainText('No matches for "nothing like this".');
+    await expect(layer).toContainText('No matches for "nothing like this"');
     expect(await boxOf(layer)).toMatchObject({y, height});
     await expect(layer.getByRole('link')).toHaveCount(0);
 
-    await layer.getByRole('button', {name: 'Clear search'}).click();
+    await layer.getByRole('button', {name: 'Clear search'}).last().click();
     await expect(field).toBeFocused();
     await expect(field).toHaveValue('');
     await expect(recent.getByRole('link')).toHaveCount(5);
@@ -395,7 +395,7 @@ test.describe('quick search', () => {
     await field.fill('export');
     await expect(pages.getByRole('link')).toHaveText(/Your data/);
     await field.fill('imports');
-    await expect(layer).toContainText('No matches for "imports".');
+    await expect(layer).toContainText('No matches for "imports"');
   });
 
   test('offline, pages and the latest transactions can be opened, and a search says why it waits', async ({
@@ -764,7 +764,7 @@ test('without any transaction, quick search leads to Add data', async ({
   await expect(page.getByRole('heading', {level: 1})).toBeVisible();
   const {layer} = await openQuickSearch(page);
   expect(((await (await answered).json()) as BankTransactionsResponse).total).toBe(0);
-  await expect(layer).toContainText('No transactions yet.');
+  await expect(layer).toContainText('No transactions yet');
   await layer.getByRole('link', {name: 'Add data'}).click();
   await expect(page).toHaveURL(/\/add-data/);
   await expect(layer).toHaveCount(0);

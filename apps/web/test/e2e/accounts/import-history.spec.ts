@@ -207,7 +207,9 @@ test('a statement-file account without imports offers its first file and lists n
   await expect(imports).toContainText('No imports yet');
   await expect(imports.getByRole('button', {name: 'Import a file'})).toBeVisible();
   const transactions = panel.getByRole('region', {name: 'Transactions'});
-  await expect(transactions).toContainText('No transactions yet');
+  await expect(transactions).toContainText(
+    'No transactions yetThey appear here once the account has some.',
+  );
   await expect(transactions.getByRole('link', {name: 'All'})).toHaveCount(0);
 });
 

@@ -396,7 +396,7 @@ test('Categorize works on every uncategorized payment also when their count canâ
   await expect(rows).toHaveCount(3);
   await expect(categorize).toBeVisible();
   await page.goto('/transactions?uncategorized=true&search=Example+Unknown');
-  await expect(page.getByText('No matches').first()).toBeVisible();
+  await expect(transactionList(page).noMatches).toContainText('No matches for "Example Unknown"');
   await categorize.click();
   await expect(categorizeWalk(page).merchant('Example Market')).toBeVisible();
 });

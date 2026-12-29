@@ -616,7 +616,7 @@ test('a merchant found by name in Merchant lists its transactions, and one that 
   await filters.open('Merchant');
   const search = filters.root.getByRole('combobox', {name: 'Find merchant'});
   await search.fill('zzqx');
-  await expect(filters.root.getByText('No matching merchant')).toBeVisible();
+  await expect(filters.root.getByText('No merchant called "zzqx"')).toBeVisible();
   await search.fill('Example Store');
   await filters.root.getByRole('option', {name: /^Example Store/}).click();
   await filters.close();

@@ -6,7 +6,6 @@ import {
   Download,
   Ellipsis,
   ListChecks,
-  Search,
   Shapes,
   SlidersHorizontal,
   Tag,
@@ -23,6 +22,7 @@ import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
 import {ListEnd} from '@/components/core/list-end';
 import {MenuItem, StepMenu} from '@/components/core/menu';
+import {NoMatches} from '@/components/core/no-matches';
 import {notice} from '@/components/core/notice';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
@@ -68,6 +68,7 @@ import {useIsNextLoading} from '@/hooks/use-shown-entry';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {canTakeFocusBack} from '@/utils/is-shown';
+import {noMatchesTitle} from '@/utils/no-matches-title';
 import {offlineReason} from '@/utils/offline-reason';
 import {savedDataStatus} from '@/utils/query-status';
 
@@ -106,7 +107,6 @@ declare module '@tanstack/react-router' {
 
 const ROWS_IN_A_DAY = [2, 1, 3, 2];
 const NOUN = 'transactions';
-const NO_MATCHES = 'No matches';
 const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
 const LOAD_FAILED = "Couldn't load transactions";
@@ -281,8 +281,9 @@ function Ledger({searchParams: asked}: PageProps) {
     void clearKeys(keys).then(() => requestAnimationFrame(focusFilters));
   const clearChips = () => clearAndFocusFilters([...chipKeys, 'sort']);
   const clearEverything = () => clearAndFocusFilters([...BANK_TRANSACTION_FILTER_KEYS, 'sort']);
-  const clearLabel = filters.search?.trim() ? 'Clear search and filters' : 'Clear filters';
   const chips = chipsOf(labels, isDefaultSort(sort) ? null : sortLabel(sort));
+  const clearsSearch = chips.length > 0 ? 'Clear search and filters' : 'Clear search';
+  const clearLabel = filters.search?.trim() ? clearsSearch : 'Clear filters';
   const settings = Object.fromEntries(
     chips.map(({key}) => [key, JSON.stringify(key === 'sort' ? sort : filters[key])]),
   );
@@ -368,9 +369,11 @@ function Ledger({searchParams: asked}: PageProps) {
     accounts: filters.bankAccountIds,
     isAsked: noMatches && isOnlyDated,
   });
+  const query = filters.search?.trim();
+  const searched = query ? {query} : {what: 'transactions'};
   const noMatchesSaid = () => {
     const {empty} = datesWithoutData;
-    return empty ? `${empty.title}. ${empty.detail}` : NO_MATCHES;
+    return empty ? `${empty.title}. ${empty.detail}` : noMatchesTitle(searched);
   };
   const wasWaiting = Boolean(currency.settings?.recalculating);
   const emptySaid = state.is === 'bankFailed' && wasWaiting ? '' : emptyResult(state);
@@ -463,15 +466,15 @@ function Ledger({searchParams: asked}: PageProps) {
         />
       );
     const noMatchesText = (
-      <StateBlock
-        icon={<Search />}
-        title={NO_MATCHES}
-        detail={
-          filters.search?.trim()
+      <NoMatches
+        size='page'
+        searched={searched}
+        help={
+          query
             ? 'Try a merchant, note, date or exact amount.'
             : 'Try a different period or remove a filter.'
         }
-        action={
+        step={
           <>
             <Button variant='text' onClick={clearEverything}>
               {clearLabel}

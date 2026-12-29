@@ -183,10 +183,11 @@ for (const {device, width, minTouchHeight, drawer} of [
     await page.goto('/settings/integrations');
     const section = tokensSection(page);
     const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
-    await expect(section.getByText('No access tokens yet.')).toBeVisible();
+    await expect(section.getByText('No access tokens yet')).toBeVisible();
     await expect(section).toContainText(
-      "An AI tool can read everything in your account, but can't change anything.",
+      "An AI tool can read your accounts, transactions and tags, but can't change anything.",
     );
+    await expect(section.getByText(/AI tool/)).toHaveCount(1);
     const createInSection = section.getByRole('button', {name: 'New token', exact: true});
     await createInSection.click();
     expect(await minimumButtonHeight(dialog)).toBeGreaterThanOrEqual(minTouchHeight);

@@ -134,7 +134,7 @@ test.describe('the transaction list and its details', () => {
     await expect(coffee.account).toHaveCount(0);
   });
 
-  test('a search that matches nothing says so, and Clear search and filters lists every transaction again', async ({
+  test('a search that matches nothing says so, and Clear search lists every transaction again', async ({
     page,
   }) => {
     await page.goto('/transactions');
@@ -144,11 +144,11 @@ test.describe('the transaction list and its details', () => {
     const searches = recordQueries(page, /\/bank-transactions$/);
     await list.search.fill('does not exist');
     await expect.poll(() => searches.last()?.get('filter[search]')).toBe('does not exist');
-    await expect(page.getByRole('heading', {name: 'No matches', exact: true})).toBeVisible();
+    await expect(list.noMatches).toContainText('No matches for "does not exist"');
     await expect(page.getByText('Try a merchant, note, date or exact amount.')).toBeVisible();
     await expect(list.totals).toHaveCount(0);
 
-    await page.getByRole('button', {name: 'Clear search and filters'}).click();
+    await page.getByRole('button', {name: 'Clear search', exact: true}).click();
     await expect(coffee.root).toBeVisible();
   });
 

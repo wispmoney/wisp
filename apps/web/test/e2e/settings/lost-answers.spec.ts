@@ -180,7 +180,7 @@ test('a new password whose answer got lost leaves no ended token in a list read 
     releaseSave();
     releaseRead();
   }
-  await expect(page.getByText('No access tokens yet.', {exact: true})).toBeVisible();
+  await expect(page.getByText('No access tokens yet', {exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: /^Delete Example tool/})).toHaveCount(0);
 });
 

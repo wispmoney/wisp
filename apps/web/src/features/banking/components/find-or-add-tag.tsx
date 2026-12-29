@@ -52,7 +52,10 @@ export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: F
         label='Find or add a tag'
         items={items}
         maxLength={TAG_NAME_MAX_LENGTH}
-        empty={name ? 'No tag with this name yet' : 'No tags yet'}
+        empty='No tags yet'
+        what='tag'
+        help='Add it as a new tag, or try another word.'
+        hasOwnStep
         answer={answer}
         onQueryChange={(next) => {
           typed.current = next.trim();

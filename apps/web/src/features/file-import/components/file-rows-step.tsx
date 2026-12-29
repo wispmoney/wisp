@@ -69,7 +69,7 @@ export function FileRowsStep({
       title={fileRowsTitle(files)}
       description={<FileWords files={files} />}
       total={rows.length}
-      found={isSearching ? found.length : null}
+      found={isSearching ? {count: found.length, text: search} : null}
       view={view}
       typed={typed}
       onType={type}

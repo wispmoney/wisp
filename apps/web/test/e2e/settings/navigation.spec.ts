@@ -291,7 +291,7 @@ test.describe('Settings over a page', () => {
       );
       const emptyPaper = await recordEmptyPaper(page);
       await page.goBack();
-      await expect(page.getByText('No matches', {exact: true})).toBeInViewport();
+      await expect(transactionList(page).noMatches).toBeInViewport();
       await expect.poll(() => scrollTop(page)).toBe(0);
       expect(await emptyPaper()).toBeLessThanOrEqual(1);
     });

@@ -611,6 +611,9 @@ test('changes an imported account’s bank from its panel, which moves it under 
   );
   await expect(note).toBeVisible();
   await accounts.findBank.fill('Example Savings Bank');
+  await expect(accounts.panel).toContainText(
+    'No bank called "Example Savings Bank"Use the name you typed, or try another word.',
+  );
   await accounts.panel.getByRole('button', {name: 'Use "Example Savings Bank"'}).click();
   await expect(bank).toHaveText('BankExample Savings Bank');
   await expect(bank).toBeFocused();
