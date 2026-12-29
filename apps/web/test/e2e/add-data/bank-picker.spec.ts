@@ -15,13 +15,7 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {
-  errorReply,
-  holdRequests,
-  loseConnection,
-  mockApi,
-  rateLimited,
-} from '../../utils/api-mocks';
+import {errorReply, holdRequests, loseReplies, mockApi, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
   CHECKING,
@@ -609,13 +603,14 @@ test.describe('the bank picker in Add data', () => {
     await expect(sheet).toBeHidden();
   });
 
-  test('Tell us your bank says when Wisp cannot be reached or gets too many requests', async ({
+  test('Tell us your bank says when a request may have arrived, when there were too many and when Wisp cannot be reached', async ({
     page,
+    context,
     freshAccount: _account,
   }) => {
     await mockFileImport(page, {uploads: [refused({code: 'pdf_not_supported', file: 1})]});
     await rateLimited(page, `${API_URL}/bank-imports/bank-requests`);
-    await loseConnection(page, `${API_URL}/bank-imports/bank-requests`, {times: 1});
+    const lost = await loseReplies(page, `${API_URL}/bank-imports/bank-requests`, {times: 1});
     await page.goto('/add-data?step=file');
     const {root, alert} = addDataPage(page);
     await statementImport(page).fileInput.setInputFiles([statementFile('statement.pdf', 'PDF')]);
@@ -623,9 +618,13 @@ test.describe('the bank picker in Add data', () => {
     const name = root.getByLabel('Bank name');
     await name.fill('Example Regional Bank');
     await name.press('Enter');
-    await expect(alert).toHaveText("Can't reach Wisp. Try again in a moment.");
+    await expect(alert).toHaveText("Couldn't confirm it. Check it before you try again.");
+    expect(lost).toHaveLength(1);
     await name.press('Enter');
     await expect(alert).toHaveText('Too many requests. Wait 30 seconds.');
+    await context.setOffline(true);
+    await name.press('Enter');
+    await expect(alert).toHaveText("Can't reach Wisp. Try again in a moment.");
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
 
