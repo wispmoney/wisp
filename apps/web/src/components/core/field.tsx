@@ -457,10 +457,11 @@ export function RowField(props: InputProps) {
   );
 }
 
-type SearchFieldProps = InputProps & {
+type SearchFieldProps = Omit<InputProps, 'value' | 'defaultValue'> & {
   label: string;
+  text: string;
   input?: ReactElement<ComponentProps<'input'>>;
-  onClear?: () => void;
+  onClear: () => void;
   fromRow?: boolean;
   shortHint?: string;
 };
@@ -468,16 +469,18 @@ type SearchFieldProps = InputProps & {
 export function SearchField({
   label,
   shortHint,
-  input = <input />,
+  text,
+  input = <input value={text} />,
   onClear,
   fromRow = false,
   ...props
 }: SearchFieldProps) {
+  const hasText = text !== '';
   const wholeHint = useRef<HTMLSpanElement>(null);
   const [fits, setFits] = useState(true);
   useMeasured(
     wholeHint,
-    shortHint === undefined ? null : `${label}${Boolean(onClear)}`,
+    shortHint === undefined ? null : `${label}${hasText}`,
     (hint) => [hint.closest('label')!.querySelector('input')!],
     (hint, [room]) => setFits(widthOf(hint) <= widthOf(room)),
   );
@@ -488,6 +491,10 @@ export function SearchField({
     className: FIELD_INPUT,
     ...props,
   });
+  const clear = ({currentTarget}: MouseEvent<HTMLButtonElement>) => {
+    onClear();
+    currentTarget.closest('label')!.querySelector('input')!.focus();
+  };
   return (
     <label data-field className={cn(FIELD_BOX, fromRow && 'from-row')}>
       <Search aria-hidden />
@@ -501,9 +508,9 @@ export function SearchField({
           />
         </span>
       )}
-      {onClear && (
+      {hasText && (
         <span className='-mr-2 flex shrink-0'>
-          <IconButton variant='field' label='Clear search' icon={<X />} onClick={onClear} />
+          <IconButton variant='field' label='Clear search' icon={<X />} onClick={clear} />
         </span>
       )}
     </label>

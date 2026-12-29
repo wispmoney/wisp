@@ -10,7 +10,7 @@ import {StickyHeading} from '@/components/shared/scrolling-group';
 import {SlimBar} from '@/features/transactions/components/categorize/step-header';
 import {cn} from '@/utils/cn';
 
-import {Chapter, Specimen, Specimens} from './parts';
+import {Chapter, Specimen, Specimens, Typed} from './parts';
 
 const PassesUnder = () => <div data-loud className='-mx-1.5 h-160 bg-negative' />;
 
@@ -39,7 +39,7 @@ function Scroller({
 
 const PinnedSearch = () => (
   <div className={PINNED_SEARCH}>
-    <SearchField label='Find category' />
+    <Typed>{(typed) => <SearchField label='Find category' {...typed} />}</Typed>
   </div>
 );
 
@@ -48,7 +48,7 @@ function BelowToolbar() {
   return (
     <>
       <div ref={setToolbar} className='pinned-paper top-0 z-20 pt-2 pb-1'>
-        <SearchField label='Search transactions' />
+        <Typed>{(typed) => <SearchField label='Search transactions' {...typed} />}</Typed>
       </div>
       <GroupTop below={toolbar}>
         <GroupHeading title='Yesterday' value='−€42.10' />

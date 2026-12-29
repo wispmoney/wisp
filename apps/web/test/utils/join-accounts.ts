@@ -11,6 +11,7 @@ import {
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect} from '../fixtures';
 import {errorReply} from './api-mocks';
 import {reopenTab} from './bank-refresh';
+import {requestsAnswered} from './clock';
 import {EXAMPLE_IBAN} from './statement-files';
 
 export const BANK = 'Example Bank';
@@ -132,6 +133,7 @@ export async function undoWithFailedRefresh(
   await expect(accounts.panel).toContainText("Couldn't find this account");
   await expect(page).toHaveURL(address);
   await page.goBack();
+  await requestsAnswered(page);
   await page.unroute(list);
   await reopenTab(page);
 }

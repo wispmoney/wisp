@@ -88,7 +88,7 @@ type Shared = {
   instead?: ReactNode;
   answer?: Answer;
   onQueryChange?: (query: string) => void;
-  clearable?: boolean;
+  escapeClears?: boolean;
   folded?: Folded;
   leadsOn?: boolean;
   off?: boolean;
@@ -116,7 +116,15 @@ const OwnNote = ({note, clear}: {note: NoteOf; clear: () => void}) => note(clear
 export function SearchList(props: SearchListProps) {
   const {what, help, hasOwnStep = false} = props;
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
+  const {
+    escapeClears = false,
+    folded,
+    leadsOn = false,
+    off = false,
+    line,
+    answer,
+    ownScroll,
+  } = props;
   const lineId = useId();
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -147,7 +155,7 @@ export function SearchList(props: SearchListProps) {
     list.current!.querySelector('input')!.focus();
   };
   const clearFirst = (event: KeyboardEvent) => {
-    if (!clearable || event.key !== 'Escape' || !query) return;
+    if (!escapeClears || event.key !== 'Escape' || !query) return;
     event.preventDefault();
     event.stopPropagation();
     clear();
@@ -287,6 +295,7 @@ export function SearchList(props: SearchListProps) {
           )}
           <SearchField
             label={label}
+            text={query}
             maxLength={maxLength}
             input={
               <Combobox.Input
@@ -294,7 +303,7 @@ export function SearchList(props: SearchListProps) {
                 onKeyDownCapture={clearFirst}
               />
             }
-            onClear={clearable && query ? clear : undefined}
+            onClear={clear}
             fromRow={wasFolded}
           />
         </div>

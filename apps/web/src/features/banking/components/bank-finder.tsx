@@ -44,7 +44,7 @@ export function BankFinder({
   return (
     <SearchList
       leadsOn
-      clearable
+      escapeClears
       label='Search all banks'
       defaultQuery={search.query}
       onQueryChange={(query) =>

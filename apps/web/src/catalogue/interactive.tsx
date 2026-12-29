@@ -58,7 +58,7 @@ import {HttpError} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
-import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, Typed, UNBROKEN} from './parts';
 
 const TONES = [
   'var(--color-spending)',
@@ -384,7 +384,7 @@ function SearchLayerDemo() {
         title='Search everything'
         opener={opener}
         onClose={() => setOpen(false)}
-        search={<SearchField label='Search everything' />}
+        search={<Typed>{(typed) => <SearchField label='Search everything' {...typed} />}</Typed>}
       >
         <p className='text-copy text-ink-soft'>What was found</p>
       </Layer>
@@ -465,7 +465,7 @@ function FoldedListDemo() {
   return (
     <div data-sample='search-folded'>
       <SearchList
-        clearable
+        escapeClears
         label='Find category'
         what='category'
         folded={{
@@ -925,10 +925,10 @@ function ListDemos() {
           />
         </div>
       </Specimen>
-      <Specimen state='In groups, with a button that clears the search'>
+      <Specimen state='In groups, where Escape clears the search first'>
         <div data-sample='search-groups'>
           <SearchList
-            clearable
+            escapeClears
             label='Find category'
             what='category'
             defaultQuery='e'
@@ -1764,31 +1764,49 @@ function FieldStates() {
       </Specimen>
       <Specimen state='Search'>
         <div data-sample='search'>
-          <SearchField label='Search transactions' placeholder='Search transactions' />
+          <Typed>
+            {(typed) => (
+              <SearchField
+                label='Search transactions'
+                placeholder='Search transactions'
+                {...typed}
+              />
+            )}
+          </Typed>
         </div>
       </Specimen>
       <Specimen state='Search, its words too long for the field'>
         <div data-sample='search-short-hint' className='w-48'>
-          <SearchField label='Search pages, merchants and transactions' shortHint='Search' />
+          <Typed>
+            {(typed) => (
+              <SearchField
+                label='Search pages, merchants and transactions'
+                shortHint='Search'
+                {...typed}
+              />
+            )}
+          </Typed>
         </div>
       </Specimen>
       <Specimen state='Search, focus'>
         <div data-sample='search-focus'>
-          <SearchField label='Search transactions' data-force='focus' />
+          <Typed>
+            {(typed) => <SearchField label='Search transactions' data-force='focus' {...typed} />}
+          </Typed>
         </div>
       </Specimen>
       <Specimen state='Search with text to clear'>
         <div data-sample='search-clear'>
-          <SearchField
-            label='Search transactions'
-            defaultValue='Example Shop'
-            onClear={() => undefined}
-          />
+          <Typed first='Example Shop'>
+            {(typed) => <SearchField label='Search transactions' {...typed} />}
+          </Typed>
         </div>
       </Specimen>
       <Specimen state='Search, disabled'>
         <div data-sample='search-disabled'>
-          <SearchField label='Search transactions' disabled />
+          <Typed>
+            {(typed) => <SearchField label='Search transactions' disabled {...typed} />}
+          </Typed>
         </div>
       </Specimen>
       <Specimen state='Date'>
