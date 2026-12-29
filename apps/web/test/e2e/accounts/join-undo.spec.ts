@@ -38,12 +38,12 @@ test.beforeEach(async ({page}) => {
   await mockBankRefresh(page);
 });
 
-test('the details of an imported account move on to the account it was joined into, stay there after Undo, and Back closes them', async ({
+test('the details of an imported account move on to the account it was joined into, stay there after Undo, Back closes them, and the separate account that is deleted later has none', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
-  const {syncedAccountId} = await sameAccountTwice(page, bankData);
+  const {importedAccountId, syncedAccountId} = await sameAccountTwice(page, bankData);
   await page.goto('/accounts');
   const {accounts, offer, undo} = undoPart(page);
   await accounts.account('Example Current').click();
@@ -58,6 +58,19 @@ test('the details of an imported account move on to the account it was joined in
   await page.goBack();
   await expect(accounts.panel).toHaveCount(0);
   await expect(page).toHaveURL(/\/accounts$/);
+
+  await accounts.account('Example Current').click();
+  await expect(accounts.hideSwitch).toBeVisible();
+  await transformBankConnections(page, (connections) =>
+    connections.map((connection) => ({
+      ...connection,
+      bankAccounts: connection.bankAccounts.filter(({id}) => id !== importedAccountId),
+    })),
+  );
+  await reopenTab(page);
+  await expect(accounts.account('Example Current')).toHaveCount(0);
+  await expect(accounts.panel).toContainText("Couldn't find this account");
+  await expect(page).toHaveURL(new RegExp(`accountId=${importedAccountId}`));
 });
 
 test('the details of an imported account close when the account it was joined into is gone too', async ({

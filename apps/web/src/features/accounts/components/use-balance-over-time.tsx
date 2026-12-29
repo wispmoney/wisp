@@ -22,7 +22,13 @@ import type {PickedDay} from '@/hooks/use-picked-day';
 import {datedRangeLabel} from '@/utils/day-labels';
 
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
-import {BalanceChange, BalanceChangeRoom, LONGEST_DATE, NoBalance} from './balance-change';
+import {
+  BalanceChange,
+  BalanceChangeRoom,
+  LONGEST_DATE,
+  NoBalance,
+  USUAL_CENTS,
+} from './balance-change';
 import {TotalNotes} from './total-notes';
 
 const WHY_IT_STOPS =
@@ -98,7 +104,11 @@ export function useBalanceOverTime({
   const delta = (
     <HoldRoom
       room={[
-        <BalanceChangeRoom key='comparison' most={readings.mostToSay} currency={roomCurrency} />,
+        <BalanceChangeRoom
+          key='comparison'
+          most={Math.max(USUAL_CENTS, readings.mostToSay)}
+          currency={roomCurrency}
+        />,
       ]}
     >
       <p className={DELTA}>{deltaWords()}</p>

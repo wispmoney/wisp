@@ -904,6 +904,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 8, height: 8},
       ...paint('backgroundColor', COLOURS.negative),
     },
+    {sample: 'icon-mark-attention', ...paint('backgroundColor', ATTENTION)},
   ],
   Badge: [
     {

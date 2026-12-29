@@ -7,6 +7,7 @@ import {UrgentDot} from '@/components/core/urgent-dot';
 import {useLateOpening} from '@/hooks/use-late-opening';
 
 import {useTasks} from '../api/use-tasks';
+import {strongestTone} from '../utils/tasks';
 
 const AFTER_FIRST_VIEW_MS = 1000;
 
@@ -54,7 +55,7 @@ export function ToDoButton() {
           .filter(Boolean)
           .join(', ')}
         icon={<SquareCheck aria-hidden />}
-        mark={urgent > 0 && <UrgentDot />}
+        mark={urgent > 0 && <UrgentDot tone={strongestTone(todo.urgent)} />}
         aria-haspopup='dialog'
         aria-expanded={isOpen}
         data-opener-part='to-do'

@@ -1316,7 +1316,12 @@ export function Catalogue() {
               data-sample='icon-marked'
               label='To do, 3 open, 1 urgent'
               icon={<SquareCheck aria-hidden />}
-              mark={<UrgentDot data-sample='icon-mark' />}
+              mark={<UrgentDot tone='negative' data-sample='icon-mark' />}
+            />
+            <IconButton
+              label='To do, 1 open, 1 urgent'
+              icon={<SquareCheck aria-hidden />}
+              mark={<UrgentDot tone='attention' data-sample='icon-mark-attention' />}
             />
           </Specimen>
         </Specimens>

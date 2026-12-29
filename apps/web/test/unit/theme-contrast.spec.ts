@@ -330,7 +330,7 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
     fg: 'attention',
     on: GROUNDS.filter((ground) => ground !== 'row-selected-press'),
     min: TEXT,
-    job: 'accounts without recent data and a failed sync',
+    job: 'accounts without recent data, a failed sync and the dot on To do',
   },
   {
     fg: 'negative',

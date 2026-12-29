@@ -123,7 +123,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - **Unknown:** a sum is unknown where one of its accounts is. One whose history starts later (`scope.newAccounts`) counts as nothing until then, with or without an exchange rate. A gap stays, also where the range starts in it.
 - **Day:** at rest the figure is today's; a read point gives its own day and balance. No amount stands beside a day without data: a carried point (`carriedFrom`) names the last covered day, links to its transactions and starts no comparison.
 - **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it.
-- **The sentence's room** is for the larger of the balance now, known before the days are, and the largest change among them (`mostToSay`), so nothing moves when they arrive or are read.
+- **The sentence's room** is for €99,999.99 while loading, loaded and in every range, so nothing moves. Only a larger balance or change (`mostToSay`) makes it longer.
 - **Months** are the owner's, for the range and the points.
 - **An import that ends the total's line early** is named under the range buttons (`TotalNotes`).
 - **The link's room** is the longest link's, in every range and view (`src/features/banking/utils/line-room.ts`).
