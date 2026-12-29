@@ -130,8 +130,11 @@ for (const [filename, exportName, method, input] of [
   test(`${method} invalidates every cached Home history and review counts`, async () => {
     const {client, hook} = mutationHarness({id: 'example-transaction', category: 'SHOPPING'});
     const keys = [
-      dashboardQueryKeys.breakdown('year', 'category', '2007-01-01', '2026-10-04', '2026-10-04'),
-      dashboardQueryKeys.breakdown('month', 'source', '2007-01-01', '2026-10-04', '2026-10-04'),
+      dashboardQueryKeys.scopedCategories('2026-10-04', {accounts: undefined, period: undefined}),
+      dashboardQueryKeys.scopedSources('month', '2026-10-04', {
+        accounts: undefined,
+        period: undefined,
+      }),
       dashboardQueryKeys.reviewCounts,
     ];
     keys.forEach((key) => client.setQueryData(key, {cached: true}));

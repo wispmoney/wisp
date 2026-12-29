@@ -140,7 +140,6 @@ export function MerchantPane({filters, onChange}: PaneProps) {
         loading: 'Loading merchants…',
         failed: "Couldn't load merchants",
         failure,
-        searches: true,
       }}
       value={filters.merchantGroup ?? null}
       onValueChange={(merchantGroup) => onChange({merchantGroup})}
@@ -261,21 +260,19 @@ export function AccountPane({filters, onChange}: PaneProps) {
     );
   if (accounts.length > SEARCHED_ACCOUNTS)
     return (
-      <div data-fills={fills || undefined}>
-        <SearchList
-          multiple
-          label='Find account'
-          items={accounts.map((account) => ({
-            value: account.id,
-            label: account.name,
-            keywords: [account.realName, account.bankName].filter(Boolean).join(' '),
-            mark: markOf(account),
-          }))}
-          empty='No matching account'
-          value={filters.bankAccountIds ?? []}
-          onValueChange={(bankAccountIds) => onChange({bankAccountIds: orNone(bankAccountIds)})}
-        />
-      </div>
+      <SearchList
+        multiple
+        label='Find account'
+        items={accounts.map((account) => ({
+          value: account.id,
+          label: account.name,
+          keywords: [account.realName, account.bankName].filter(Boolean).join(' '),
+          mark: markOf(account),
+        }))}
+        empty='No matching account'
+        value={filters.bankAccountIds ?? []}
+        onValueChange={(bankAccountIds) => onChange({bankAccountIds: orNone(bankAccountIds)})}
+      />
     );
   return (
     <div data-fills={fills || undefined} className='flex flex-col'>

@@ -5,6 +5,7 @@ import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {accountsPage, addDataPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
 import {
+  UNDER_THE_LID,
   atLargeText,
   atUsualText,
   boxOf,
@@ -13,6 +14,7 @@ import {
   pageColumn,
   pageScroller,
   pastTheCover,
+  wheelPage,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
@@ -314,6 +316,20 @@ test('starts the title at the same place on Transactions, Upcoming and Trends, l
     });
 });
 
+test('on a phone, the title and the switch of Trends cover the top edge of a scrolled page', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 500});
+  await page.clock.setFixedTime(HOME_NOW);
+  await bankData(billsBankData());
+  await page.goto('/trends');
+  await expectLoaded(page);
+  await wheelPage(page.getByRole('main'), 300);
+  const header = await boxOf(page.locator('[data-opener-part=header]'));
+  expect(header.y).toBeCloseTo((await boxOf(pageScroller(page))).y - UNDER_THE_LID, 1);
+});
+
 test('keeps the title row of Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and the total once its figure scrolls under', async ({
   page,
   bankData,
@@ -347,7 +363,8 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
   await expect(header, path).toHaveAttribute('data-stuck', 'true');
   expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);
   const [row, shown] = await Promise.all([boxOf(header), boxOf(scroller)]);
-  expect(row.y, path).toBeCloseTo(shown.y, 1);
+  expect(row.y, path).toBeCloseTo(shown.y - UNDER_THE_LID, 1);
+  const covered = row.height - UNDER_THE_LID;
   await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, 'rule'));
 
   const pinned = await scroller.evaluate(
@@ -361,10 +378,10 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
         section: section.getBoundingClientRect().top - top(),
       };
     },
-    {under: row.height, sections, which},
+    {under: covered, sections, which},
   );
-  expect(pinned.section, path).toBeLessThan(row.height);
-  expect(pinned.label, path).toBeCloseTo(row.height, 0);
+  expect(pinned.section, path).toBeLessThan(covered);
+  expect(pinned.label, path).toBeCloseTo(covered, 0);
   const section = page.locator(`main ${sections}`).nth(which);
   expect(
     await pastTheCover(section.locator('> :first-child'), section.locator('li, li button')),

@@ -220,21 +220,3 @@ export function categoryLabel(key: string) {
 export const PICKABLE_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
   (category) => category !== 'NEEDS_REVIEW',
 );
-
-const CATEGORY_GROUP_OF: Partial<Record<BankTransactionCategory, string>> = {
-  INCOME: 'Money in',
-  REFUND: 'Money in',
-  TRANSFER_IN: 'Transfers',
-  TRANSFER_OUT: 'Transfers',
-};
-
-export function groupCategories(categories: readonly BankTransactionCategory[]) {
-  const groups: {label: string | null; categories: BankTransactionCategory[]}[] = [];
-  for (const category of categories) {
-    const label = CATEGORY_GROUP_OF[category] ?? null;
-    const group = groups.find((item) => item.label === label);
-    if (group) group.categories.push(category);
-    else groups.push({label, categories: [category]});
-  }
-  return groups;
-}
