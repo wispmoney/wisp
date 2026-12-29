@@ -94,6 +94,12 @@ export function holdPageScroll() {
   };
 }
 
+export function bringIntoView(row: HTMLElement) {
+  stopKeeping?.();
+  row.scrollIntoView({block: 'nearest'});
+  if (heldTops) heldTops.page = pageScroller()?.scrollTop;
+}
+
 function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
   if (scroller && top !== undefined) scroller.scrollTop = top;
 }
