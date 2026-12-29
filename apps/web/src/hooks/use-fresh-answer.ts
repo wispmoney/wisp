@@ -1,5 +1,5 @@
 import {type QueryKey, hashKey, notifyManager, useQueryClient} from '@tanstack/react-query';
-import {useEffectEvent, useLayoutEffect, useState} from 'react';
+import {useEffectEvent, useLayoutEffect, useState, useSyncExternalStore} from 'react';
 
 import {type ReadOfData, useHeldFailure} from './use-held-failure';
 
@@ -8,6 +8,22 @@ type AskedRead<Answer> = Omit<ReadOfData, 'data'> & {data: Answer | undefined};
 type Heard = {visit: number; is: 'answered' | 'failed' | 'waiting'};
 
 const HEARD_BY = {success: 'answered', error: 'failed', invalidate: 'waiting'} as const;
+
+function createHeardStore() {
+  let heard: Heard = {visit: 0, is: 'waiting'};
+  let onChange: (() => void) | null = null;
+  return {
+    read: () => heard,
+    hear: (next: Heard) => {
+      heard = next;
+      notifyManager.schedule(() => onChange?.());
+    },
+    subscribe: (listener: () => void) => {
+      onChange = listener;
+      return () => (onChange = null);
+    },
+  };
+}
 
 // apps/web/docs/frontend-conventions.md, "Query caches": a question states and allows only what a read begun after opening says.
 export function useFreshAnswer<Answer>(
@@ -31,7 +47,9 @@ export function useFreshAnswer<Answer>(
     setVisit(
       asked === null ? {...visit, asked} : {asked, number: visit.number + 1, answer: undefined},
     );
-  const [heard, setHeard] = useState<Heard>({visit: 0, is: 'waiting'});
+  const [store] = useState(createHeardStore);
+  // React: a render reads TanStack Query's stores as they are now, but a state update only later.
+  const heard = useSyncExternalStore(store.subscribe, store.read);
   const now = heard.visit === visit.number ? heard.is : 'waiting';
   const fresh = now === 'answered' && !read.isPlaceholderData ? read.data : undefined;
   const isAsking = open && !sending;
@@ -47,8 +65,7 @@ export function useFreshAnswer<Answer>(
       if (action.type !== 'success' && action.type !== 'error' && action.type !== 'invalidate')
         return;
       if (action.type === 'success' && action.manual) return;
-      const is = HEARD_BY[action.type];
-      notifyManager.schedule(() => setHeard({visit: visit.number, is}));
+      store.hear({visit: visit.number, is: HEARD_BY[action.type]});
     });
     void read.refetch();
     return stop;

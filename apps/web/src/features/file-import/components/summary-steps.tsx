@@ -158,7 +158,7 @@ export function RemoveStep({
               variant='negative'
               busy={isPending}
               busyLabel='Deleting…'
-              disabled={listed === undefined && !isPending}
+              locked={listed === undefined && !isPending}
               failed={failure.failed}
               onClick={() => void confirm()}
             >
