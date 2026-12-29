@@ -51,7 +51,7 @@ export function OpenMessage({
             {title}
           </h3>
           {detail && (
-            <p className='mt-1 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>
+            <p className='mt-1 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
           )}
         </div>
         {action && (

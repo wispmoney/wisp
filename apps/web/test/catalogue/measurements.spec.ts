@@ -31,7 +31,7 @@ const WIDTHS = {phone: 390, wide: 1280} as const;
 const THEMES = ['light', 'dark'] as const;
 const RING_SECTIONS = ['rows', 'icon-buttons', 'buttons', 'property-rows', 'link-rows'];
 const SECTIONS_PER_SCAN = 8;
-const HALF = Math.ceil(CATALOGUE_SECTIONS.length / 2);
+const [HALF, QUARTER] = [2, 4].map((parts) => Math.ceil(CATALOGUE_SECTIONS.length / parts));
 
 type Width = keyof typeof WIDTHS;
 type Theme = (typeof THEMES)[number];
@@ -644,8 +644,8 @@ for (const width of [320, 390, 1280]) {
         ).toEqual([]);
       });
 
-    for (const [at, sections] of sectionsBy(HALF).entries())
-      test(`half ${at + 1} of the sections: option rows, places to go, property rows that can be changed, fields and days of the month grow to 44 px tall; every other control is drawn the same size and place as with a mouse`, async ({
+    for (const [at, sections] of sectionsBy(QUARTER).entries())
+      test(`quarter ${at + 1} of the sections: option rows, places to go, property rows that can be changed, fields and days of the month grow to 44 px tall; every other control is drawn the same size and place as with a mouse`, async ({
         page,
         browser,
       }) => {

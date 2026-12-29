@@ -37,3 +37,8 @@ export function datedRangeLabel(from: string, to: string, today: string) {
   if (from.slice(0, 4) !== ends) return `${datedDayLabel(from)} – ${datedDayLabel(to)}`;
   return ends === year ? rangeLabel(from, to) : `${rangeLabel(from, to)} ${ends}`;
 }
+
+export const wrappedRangeLabel = (from: string, to: string, today: string) =>
+  datedRangeLabel(from, to, today)
+    .replace(/ /g, '\u00a0')
+    .replace(/(?<=\w{3}\u00a0–)\u00a0/, ' ');

@@ -33,5 +33,5 @@ export function FigureBesideReset({
 }
 
 export const Reason = ({children}: {children: ReactNode}) => (
-  <span className='font-text text-detail text-balance text-ink-quiet'>{children}</span>
+  <span className='font-text text-detail text-pretty text-ink-quiet'>{children}</span>
 );

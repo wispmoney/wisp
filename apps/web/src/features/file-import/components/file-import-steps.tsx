@@ -20,6 +20,7 @@ import {FoundStep} from './found-step';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
 import {ImportedRowsStep} from './imported-rows-step';
+import {NeverSentStep} from './never-sent-step';
 import {OpeningImport} from './opening-import';
 import {PreviewStep} from './preview-step';
 import {QuestionStep} from './question-step';
@@ -206,6 +207,15 @@ export function FileImportSteps({
         }
         doneWords={doneWords(originName)}
         onClose={() => close()}
+      />
+    );
+  if (step.kind === 'neverSent')
+    return (
+      <NeverSentStep
+        key={step.list}
+        summary={shown!}
+        kind={step.list}
+        onDone={() => setStep({kind: 'summary', summary: shown!})}
       />
     );
   if (step.kind === 'review')

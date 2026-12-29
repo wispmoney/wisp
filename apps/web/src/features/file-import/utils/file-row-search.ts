@@ -20,9 +20,10 @@ export function rowSearch(search: string) {
   const amount = searchedAmount(search);
   const day = searchedDay(query);
   const isOnDay = (date: string) => {
+    if (!day) return false;
     const [year, month, dayOfMonth] = date.split('-').map(Number);
     return (
-      day?.day === dayOfMonth && day.month === month && (day.year === null || day.year === year)
+      day.day === dayOfMonth && day.month === month && (day.year === null || day.year === year)
     );
   };
   return (row: ReturnType<typeof searchableRows>[number]) =>

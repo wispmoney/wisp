@@ -18,16 +18,14 @@ export function ImportAccounts({
   accounts: BankImportSummary['accounts'];
   known: Map<string, KnownAccount>;
 }) {
-  const banks = accounts.map(({id}) => {
-    const match = known.get(id);
-    return match ? bankOf(match) : null;
+  const rows = accounts.map((account) => {
+    const match = known.get(account.id);
+    return {account, match, bank: match ? bankOf(match) : null};
   });
-  const artwork = useBankArtwork(banks);
+  const artwork = useBankArtwork(rows.map(({bank}) => bank));
   return (
     <ul aria-label='Went to' className='divide-y divide-rule' data-testid='bank-import-accounts'>
-      {accounts.map((account, index) => {
-        const match = known.get(account.id);
-        const bank = banks[index];
+      {rows.map(({account, match, bank}) => {
         const name = importAccountName(account, known);
         const detail = besideName(name, [
           account.created && 'New account',

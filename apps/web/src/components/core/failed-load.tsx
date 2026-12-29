@@ -121,7 +121,7 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
       <div role='alert' className='flex flex-col gap-1'>
         <Title className='font-text text-copy text-balance wrap-anywhere text-ink'>{words}</Title>
         {description && (
-          <p className='text-detail text-balance wrap-anywhere text-ink-quiet'>{description}</p>
+          <p className='text-detail text-pretty wrap-anywhere text-ink-quiet'>{description}</p>
         )}
       </div>
       <div className='flex flex-wrap items-center gap-x-6'>

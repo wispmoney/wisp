@@ -36,6 +36,8 @@ const GIVES_WAY: readonly AddDataSearch['step'][] = [
   'importing',
   'duplicates',
   'remove',
+  'not-added',
+  'sync-removed',
   'returned',
 ];
 
