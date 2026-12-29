@@ -4,7 +4,9 @@ export const LONG_NAME =
   'Example Supermarket Amsterdam Centraal Station Kiosk 4471 Northern Entrance';
 export const UNBROKEN = 'EXAMPLESHOPPAYMENTREFERENCE20261218000447120091';
 
-const askedSections = new URLSearchParams(location.search).get('section')?.split(',');
+const params = new URLSearchParams(location.search);
+const askedSections = params.get('section')?.split(',');
+const hasOnlyHeadings = params.has('headings');
 
 export function UnknownSections() {
   useLayoutEffect(() => {
@@ -22,7 +24,7 @@ export function Chapter({id, title, children}: {id: string; title: string; child
       <h2 id={id} className='pb-4 font-display text-heading text-ink'>
         {title}
       </h2>
-      {children}
+      {!hasOnlyHeadings && children}
     </section>
   );
 }
