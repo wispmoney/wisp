@@ -742,6 +742,16 @@ jobs:
                   fi
                   exit "$status"
 
+            # docs/ci-and-images.md, "What each job covers": this log is public, so no message or value from the API reaches it.
+            - name: Print the API's errors
+              if: ${{ !cancelled() }}
+              run: |
+                  docker compose -f docker-compose.e2e.yml logs --no-color --no-log-prefix api | sed -nE \
+                      -e 's/\x1b\[[0-9;]*m//g' \
+                      -e 's/^\[Nest\] [0-9]+ +- ([0-9/]+, [0-9:]+ [AP]M) +(ERROR|FATAL) \[(\w+)\] (\w+(Error|Exception)\b)?.*$/\1 \2 [\3] \4/p' \
+                      -e "s/^  (code|constraint): '(\w+)',?$/    \1 \2/p" \
+                      -e 's/^    (at [][A-Za-z0-9_$.<> ]+ \(\/usr\/src\/app\/dist\/[A-Za-z0-9_.\/-]+:[0-9]+:[0-9]+\)).*$/    \1/p'
+
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               if: ${{ !cancelled() }}
               with:
