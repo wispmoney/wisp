@@ -422,15 +422,19 @@ test('without an exchange rate for an account the balance says why it has no tot
   );
 });
 
-test('a month without a balance says so and keeps the chart’s place when another month has one', async ({
+test('a month without a balance says so and keeps the chart’s place when another month has one for the chosen account', async ({
   page,
   bankData,
 }) => {
   await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
     const response = await route.fetch();
     const trend = (await response.json()) as ScopedBankBalanceTrend;
+    const isForChosen = route
+      .request()
+      .url()
+      .includes(encodeURIComponent('scope[bankAccountIds][]'));
     const periods = trend.periods.map((period) =>
-      period.end.startsWith('2026-03')
+      !isForChosen || period.end.startsWith('2026-03')
         ? {
             ...period,
             total: null,
@@ -440,7 +444,9 @@ test('a month without a balance says so and keeps the chart’s place when anoth
     );
     await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
   });
-  await openReport(page, bankData, `view=balance&${MARCH}`);
+  const {bankAccounts} = await bankData(cashFlowBankData());
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto(`/trends?view=balance&${MARCH}&${chosenAddress([bankAccounts[0].id])}`);
   const {region, chart} = viewed(page, 'balance');
   await expect(region).toContainText('No balance for these days');
   await expect(region.getByTestId('chart-room')).toHaveCount(1);

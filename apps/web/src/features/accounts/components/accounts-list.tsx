@@ -11,7 +11,11 @@ import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
 import {connectionProblem} from '@/features/banking/utils/account-freshness';
-import {type AccountEntry, groupAccounts} from '@/features/banking/utils/account-groups';
+import {
+  type AccountEntry,
+  accountBalance,
+  groupAccounts,
+} from '@/features/banking/utils/account-groups';
 import {
   isConnectedBank,
   isFileConnection,
@@ -77,14 +81,18 @@ export function AccountsList({
   const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
   const shown = shownAccounts(connections);
   const isAllHidden = shown.length === 0 && hidden.length > 0;
-  const mayHaveLine = !isAsking && !hasNothingYet && shown.length > 0;
-  const hasNoDays = shown.every(({account}) => list.coveredThrough(account.id) === null);
-  const mayHaveHadLine = useHasLine({
-    isAsked: !isPending && mayHaveLine && (total === null || hasNoDays),
+  const hasTotal = !hasNothingYet && !isAllHidden && (!isAsking || total !== null);
+  const mayHaveLine = hasTotal && shown.length > 0;
+  const isLineLikely =
+    total !== null &&
+    shown.some(({account}) => accountBalance(account) && list.coveredThrough(account.id) !== null);
+  const lineFound = useHasLine({
+    isAsked: !isPending && mayHaveLine && (isAsking || !isLineLikely),
     hasLineIn: (all) => hasLineOf(all, countedAccounts(shown)),
   });
+  const hasLine = lineFound ?? (isLineLikely || undefined);
 
-  const isLineKnown = !isPending && mayHaveHadLine !== undefined;
+  const isLineKnown = !isPending && hasLine !== undefined;
   const [isDrawn, setDrawn] = useState(isLineKnown);
   if (isLineKnown && !isDrawn) setDrawn(true);
 
@@ -110,9 +118,9 @@ export function AccountsList({
 
   const frame = {
     sweeps: recalculating,
-    hasTotal: !hasNothingYet && !isAllHidden && (!isAsking || total !== null),
+    hasTotal,
     message: isAllHidden && !hasNothingYet && !isAsking && <AllHiddenMessage page='accounts' />,
-    hasLine: mayHaveLine ? mayHaveHadLine === true : total !== null,
+    hasLine: mayHaveLine && hasLine === true,
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,
