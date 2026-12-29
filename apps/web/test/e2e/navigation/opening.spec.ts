@@ -218,6 +218,8 @@ test.describe('before the app code runs', () => {
       );
       await page.goto('/upcoming');
       await expect(calendarDay(page, DUE)).toBeEnabled();
+      await page.goto('/trends');
+      await expectLoaded(page.getByRole('main'));
       for (const opened of PAGES)
         await test.step(opened.name, async () => {
           const {path, loaded, controls, figures} = opened;

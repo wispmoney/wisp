@@ -63,16 +63,16 @@ function keepRows(section: Element | null, count: number | undefined) {
   for (let at = count ?? rows.length; at < rows.length; at++) rows[at].remove();
 }
 
-function keepRooms(frame: HTMLElement) {
+function keepRooms(frame: HTMLElement, page: OpeningKind) {
   const sizes = readKnownSizes();
   const hasSameLayout =
-    sizes['home.windowWidth'] === innerWidth && sizes['home.textSize'] === textSizeNow();
+    sizes[`${page}.windowWidth`] === innerWidth && sizes[`${page}.textSize`] === textSizeNow();
   keepRows(frame.querySelector('[data-needs]'), sizes['home.needs']);
   keepRows(frame.querySelector('[data-mix]'), sizes.accountMix);
   if (sizes.accountShares === 0) frame.querySelector('[data-share-bar]')?.remove();
   if (!hasSameLayout) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
-    const height = sizes[`home.${room.dataset.room}`];
+    const height = sizes[`${page}.${room.dataset.room}`];
     if (height > 0) room.style.height = `${height}px`;
   }
 }
@@ -172,7 +172,7 @@ function draw(
   addEventListener('error', endWithoutCode, true);
 
   try {
-    keepRooms(frame);
+    keepRooms(frame, kind);
     root.after(frame);
     placeDays(frame);
     placePills(frame);

@@ -238,7 +238,9 @@ const trends: OpeningPage = {
                 <WordBone className='w-24' />
               </ReadingLabel>
               <ReportTotal />
-              <ReportDeltaBones />
+              <div data-room='deltaRoom'>
+                <ReportDeltaBones />
+              </div>
               <ChartBones />
               <DayLineBones title='Day by day' {...reportLineRoom(CALENDAR)} />
             </div>
