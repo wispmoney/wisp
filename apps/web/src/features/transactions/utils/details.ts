@@ -8,11 +8,11 @@ import type {
 import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
 import {
   formatBankTransactionCategorySource,
-  formatBankTransactionCompactDate,
   formatBankTransactionDate,
   formatOwnTransferEvidence,
   formatWaitingNote,
   isUncategorized,
+  unbrokenDate,
 } from '@/features/banking/utils/formatters';
 import {categoryOf} from '@/features/banking/utils/transaction-lines';
 
@@ -32,7 +32,7 @@ export function categoryReason(transaction: BankTransaction) {
 
 export function categoryValue(transaction: BankTransaction) {
   if (transaction.categoryWaitingUntil)
-    return `Waiting until ${formatBankTransactionCompactDate(transaction.categoryWaitingUntil)}`;
+    return `Waiting until ${unbrokenDate(transaction.categoryWaitingUntil)}`;
   const {label, kind} = categoryOf(transaction);
   return kind === 'uncategorized' ? 'Choose a category' : label;
 }
