@@ -89,7 +89,7 @@ test('the total says what it is, and a merchant outside every total says how man
     text: '€90.40',
     isIncome: false,
     caption: 'Spent across 1,234 payments since Oct 2025',
-    scope: 'All accounts, all time',
+    scope: 'All accounts and categories, all time',
   });
   const uncounted = merchant({
     count: 3,

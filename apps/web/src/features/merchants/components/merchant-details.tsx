@@ -173,7 +173,7 @@ function MerchantTotal({
         {read ? `${read.verb} · ${read.name}` : total.caption}
       </HoldRoom>
       <HoldRoom as='text' room={[total.scope]}>
-        {read ? 'All accounts' : total.scope}
+        {read ? 'All accounts and categories' : total.scope}
       </HoldRoom>
     </SteadyIdentity>
   );
