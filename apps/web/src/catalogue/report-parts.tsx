@@ -443,6 +443,7 @@ const ACCOUNTS: ReportAccount[] = [
     currency: 'EUR',
     freshness: 'Imported · up to 2 Oct',
   },
+  {id: 'card', name: 'Shared card', bankName: null, currency: 'EUR', freshness: 'Imported'},
   {id: 'long', name: LONG_NAME, bankName: null, currency: 'EUR', freshness: 'Imported'},
 ];
 const nameOf = (id: string) => ACCOUNTS.find((account) => account.id === id)!.name;
@@ -450,7 +451,6 @@ const nothing = () => undefined;
 const TODAY = '2026-10-12';
 const NO_NOTES: ScopeNotes = {
   chosen: undefined,
-  through: '2026-10-02',
   behind: [],
   others: [],
   outOfDate: [],
@@ -461,7 +461,7 @@ const NOTES: {state: string; notes: ScopeNotes}[] = [
     state: 'One account behind, one out of date',
     notes: {
       ...NO_NOTES,
-      behind: ['savings'],
+      behind: [{bankAccountId: 'savings', coveredThrough: '2026-10-02'}],
       others: ['daily'],
       outOfDate: [{bankAccountId: 'long', coveredThrough: '2026-08-28'}],
     },
@@ -470,17 +470,25 @@ const NOTES: {state: string; notes: ScopeNotes}[] = [
     state: 'Several accounts of each kind',
     notes: {
       ...NO_NOTES,
-      behind: ['savings', 'daily'],
-      others: ['long'],
+      behind: [
+        {bankAccountId: 'savings', coveredThrough: '2026-10-02'},
+        {bankAccountId: 'daily', coveredThrough: '2026-10-02'},
+      ],
+      others: ['current'],
       outOfDate: [
         {bankAccountId: 'long', coveredThrough: '2025-08-28'},
-        {bankAccountId: 'daily', coveredThrough: null},
+        {bankAccountId: 'card', coveredThrough: null},
       ],
     },
   },
   {
     state: 'Accounts chosen, one of them behind',
-    notes: {...NO_NOTES, chosen: ['daily', 'savings'], behind: ['daily'], others: ['savings']},
+    notes: {
+      ...NO_NOTES,
+      chosen: ['daily', 'savings'],
+      behind: [{bankAccountId: 'daily', coveredThrough: '2026-10-02'}],
+      others: ['savings'],
+    },
   },
 ];
 
@@ -715,9 +723,7 @@ export function ReportParts() {
                   names={nameOf}
                   shown={notes}
                   reachable={[]}
-                  showAll={link}
-                  onShowAll={nothing}
-                  onLeaveOut={nothing}
+                  choice={{showAll: link, onShowAll: nothing, onLeaveOut: nothing}}
                 />
               </div>
             </Specimen>

@@ -1,10 +1,11 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {LoadingRows} from '@/components/shared/list-section';
 import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
 import {AccountMark} from '@/features/banking/components/account-mark';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
 import {formatMoney} from '@/utils/money';
 
 import {useBalance} from '../api/report-reads';
@@ -18,9 +19,11 @@ const NAME = 'By account';
 export function AccountBalances({
   figures: {today, period, choice, round, isTogether, isPeriodKnown, notes},
   columns,
+  room,
 }: {
   figures: ReportFigures;
   columns: HTMLElement | null;
+  room: KeptRoom;
 }) {
   const {data: answer, read} = useBalance(today, choice, balanceInterval(period));
   const known = isPeriodKnown ? answer : undefined;
@@ -33,11 +36,19 @@ export function AccountBalances({
     if (count > 0) rememberTrendsRows({accounts: count});
   }, [count]);
 
+  const hasNames = Boolean(names.accounts ?? names.failure);
+  const section = useRef<HTMLElement>(null);
+  useSettledRoom(room, columns, {
+    isSettled: !isTogether && (known ? hasNames || !known.hasBalance : Boolean(failure)),
+    answer: round,
+    start: section,
+  });
+
   if (known && !known.hasBalance) return null;
   const rows = () => {
     if (!known && failure)
       return <BreakdownText>Your accounts appear once your balance loads.</BreakdownText>;
-    if (!known || !latest || !(names.accounts ?? names.failure))
+    if (!known || !latest || !hasNames)
       return <LoadingRows label='Loading your accounts' count={remembered} />;
     const counted = [...latest.accounts].sort(
       (one, other) => Number(other.balance ?? 0) - Number(one.balance ?? 0),
@@ -78,7 +89,7 @@ export function AccountBalances({
   };
   return (
     <BreakdownPlace columns={columns} label={NAME} isTogether={isTogether} count={remembered}>
-      <BreakdownSection name={NAME} scrollsAs={`${NAME} ${round}`}>
+      <BreakdownSection ref={section} name={NAME} scrollsAs={`${NAME} ${round}`}>
         {rows()}
       </BreakdownSection>
     </BreakdownPlace>

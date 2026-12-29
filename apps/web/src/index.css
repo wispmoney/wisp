@@ -371,6 +371,12 @@
   --color-logo-plate: #ffffff;
   --color-logo-ring: color-mix(in srgb, var(--color-ink) 13%, transparent);
   --color-forced-edge: CanvasText;
+  --color-share-1: var(--color-ink);
+  --color-share-2: color-mix(in srgb, var(--color-ink) 89%, var(--color-paper));
+  --color-share-3: color-mix(in srgb, var(--color-ink) 80%, var(--color-paper));
+  --color-share-4: color-mix(in srgb, var(--color-ink) 72%, var(--color-paper));
+  --color-share-5: color-mix(in srgb, var(--color-ink) 63%, var(--color-paper));
+  --color-share-6: color-mix(in srgb, var(--color-ink) 53%, var(--color-paper));
   --color-glass: #fffdfdeb;
   --color-fade-near: color-mix(in srgb, var(--color-paper) 74%, transparent);
   --color-fade-far: color-mix(in srgb, var(--color-paper) 30%, transparent);
@@ -917,6 +923,8 @@
   --spacing-context: 48px;
   --spacing-reading: 67px;
   --spacing-press-gap: max(0px, var(--spacing-touch) - 1lh);
+  --spacing-line-in-control: calc((var(--spacing-control) - 1lh) / 2);
+  --spacing-below-press: calc(var(--spacing-touch) - (1lh + var(--spacing-link)) / 2);
   --spacing-control-gap: calc(var(--spacing-touch) - var(--spacing-control));
   --spacing-control-line: clamp(1.05em, var(--spacing-control) / 2, 1.25em);
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
@@ -1149,6 +1157,19 @@
   color: var(--color-paper);
 }
 
+@utility on-ink {
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+  --color-tag-blue: var(--tagColor-on-ink-blue);
+  --color-tag-orange: var(--tagColor-on-ink-orange);
+  --color-tag-teal: var(--tagColor-on-ink-teal);
+  --color-tag-pink: var(--tagColor-on-ink-pink);
+  --color-tag-green: var(--tagColor-on-ink-green);
+  --color-tag-violet: var(--tagColor-on-ink-violet);
+  --color-tag-amber: var(--tagColor-on-ink-amber);
+  --color-tag-sky: var(--tagColor-on-ink-sky);
+}
+
 @utility mark-letter {
   container-type: inline-size;
   &::before {
@@ -1168,6 +1189,15 @@
   }
 }
 
+@utility hit-touch {
+  &::after {
+    --hit-reach: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2);
+    inset: calc(var(--hit-reach) + var(--hit-shift, 0px))
+      min((var(--hit-border, 0px) + var(--hit-side, 0px)) * -1, (100% - var(--spacing-touch)) / 2)
+      calc(var(--hit-reach) - var(--hit-shift, 0px));
+  }
+}
+
 @utility hit-area {
   position: relative;
   isolation: isolate;
@@ -1182,10 +1212,7 @@
     transition: background-color var(--transition-duration-press);
   }
   @media (pointer: coarse) {
-    &::after {
-      inset: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2)
-        min((var(--hit-border, 0px) + var(--hit-side, 0px)) * -1, (100% - var(--spacing-touch)) / 2);
-    }
+    @apply hit-touch;
   }
   &:focus-visible:not([data-variant='inline']) {
     outline: none;
@@ -2590,6 +2617,14 @@
     --tagColor-violet: var(--hue-tag-violet);
     --tagColor-amber: var(--hue-tag-amber);
     --tagColor-sky: var(--hue-tag-sky);
+    --tagColor-on-ink-blue: var(--hue-dark-tag-blue);
+    --tagColor-on-ink-orange: var(--hue-dark-tag-orange);
+    --tagColor-on-ink-teal: var(--hue-dark-tag-teal);
+    --tagColor-on-ink-pink: var(--hue-dark-tag-pink);
+    --tagColor-on-ink-green: var(--hue-dark-tag-green);
+    --tagColor-on-ink-violet: var(--hue-dark-tag-violet);
+    --tagColor-on-ink-amber: var(--hue-dark-tag-amber);
+    --tagColor-on-ink-sky: var(--hue-dark-tag-sky);
     --wash-hover-strength: 3%;
     --wash-selection-strength: 5%;
     --wash-selection-hover-strength: 7%;
@@ -2671,6 +2706,14 @@
     --tagColor-violet: var(--hue-dark-tag-violet);
     --tagColor-amber: var(--hue-dark-tag-amber);
     --tagColor-sky: var(--hue-dark-tag-sky);
+    --tagColor-on-ink-blue: var(--hue-tag-blue);
+    --tagColor-on-ink-orange: var(--hue-tag-orange);
+    --tagColor-on-ink-teal: var(--hue-tag-teal);
+    --tagColor-on-ink-pink: var(--hue-tag-pink);
+    --tagColor-on-ink-green: var(--hue-tag-green);
+    --tagColor-on-ink-violet: var(--hue-tag-violet);
+    --tagColor-on-ink-amber: var(--hue-tag-amber);
+    --tagColor-on-ink-sky: var(--hue-tag-sky);
     --wash-hover-strength: 4%;
     --wash-selection-strength: 7%;
     --wash-selection-hover-strength: 10%;
@@ -3262,6 +3305,11 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-action-inverse: #98335a;
     --color-negative-inverse: #98411d;
     --color-shade: #07070955;
+    --color-share-2: color-mix(in srgb, var(--color-ink) 85%, var(--color-paper));
+    --color-share-3: color-mix(in srgb, var(--color-ink) 72%, var(--color-paper));
+    --color-share-4: color-mix(in srgb, var(--color-ink) 61%, var(--color-paper));
+    --color-share-5: color-mix(in srgb, var(--color-ink) 51%, var(--color-paper));
+    --color-share-6: color-mix(in srgb, var(--color-ink) 42%, var(--color-paper));
     --color-thumb: #ffffff;
     --color-bank-mark-plate: #efeff1;
     --color-logo-plate: #efeff1;

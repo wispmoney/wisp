@@ -11,7 +11,11 @@ type Move = {fromLocation?: ParsedLocation; toLocation: ParsedLocation};
 const WAIT_MS = 3000;
 const PRESSED = 'button, a[href]';
 const nameOf = (element: Element) =>
-  (element.getAttribute('aria-label') ?? element.textContent).trim();
+  (
+    element.getAttribute('data-returns-as') ??
+    element.getAttribute('aria-label') ??
+    element.textContent
+  ).trim();
 const namedAlike = (name: string) =>
   [...document.querySelectorAll<HTMLElement>(PRESSED)].filter(
     (element) => isShown(element) && nameOf(element) === name,

@@ -13,6 +13,7 @@ import {
   mixOklab,
   mixed,
   paint,
+  resolve,
   translucent,
   utility,
   utilityRule,
@@ -458,6 +459,17 @@ for (const context of CONTEXTS) {
     expect(failures).toEqual([]);
   });
 
+  test(`every tag's colour stands out in a tooltip, whose ground is the text colour: ${contextName(context)}`, () => {
+    const inTooltip = utilityRule('on-ink');
+    const failures = TAGS.flatMap((tag) => {
+      const colour = inTooltip.get(`--color-tag-${tag}`)?.match(/^var\((--[\w-]+)\)$/)?.[1];
+      if (!colour) return [`${tag} has no colour of its own on ink`];
+      const ratio = contrast(resolve(colour, context.theme), designColour('ink', context));
+      return ratio < GRAPHIC ? [`${tag}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
+    });
+    expect(failures).toEqual([]);
+  });
+
   test(`a letter reads on the solid circle of every category: ${contextName(context)}`, () => {
     const mark = utilityRule('mark-solid');
     expect(mark.get('background-color')).toBe('var(--tone, var(--color-ink-quiet))');
@@ -531,4 +543,17 @@ test('every design colour has a value in the dark theme of its own', () => {
     (property) => property.startsWith('--color-') && /^#/.test(designBlocks.values.get(property)!),
   );
   expect(colours.filter((property) => !designBlocks.dark.has(property))).toEqual([]);
+});
+
+test('neighbouring parts of the bar of accounts differ, and the lightest stands out from its track', () => {
+  for (const context of CONTEXTS) {
+    const tones = [1, 2, 3, 4, 5, 6].map((step) => designColour(`share-${step}`, context));
+    const track = designColour('surface', context);
+    const where = contextName(context);
+    for (const [i, tone] of tones.entries()) {
+      expect(contrast(tone, track), `${where} part ${i + 1}`).toBeGreaterThanOrEqual(GRAPHIC);
+      if (i > 0)
+        expect(contrast(tones[i - 1], tone), `${where} beside ${i}`).toBeGreaterThanOrEqual(1.25);
+    }
+  }
 });

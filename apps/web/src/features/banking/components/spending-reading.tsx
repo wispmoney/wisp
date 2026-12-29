@@ -6,6 +6,7 @@ import type {PickedDay} from '@/hooks/use-picked-day';
 
 import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
+import type {MissingRuns} from '../utils/scope-notes';
 import type {ShownPeriod} from '../utils/shown-period';
 import {flowLinks, spendingDays} from '../utils/spending-days';
 import {PeriodReading} from './period-reading';
@@ -19,6 +20,7 @@ type SpendingReadingProps = {
   pace: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
   room: ScopedSpendingPace[];
+  missingRooms: MissingRuns[];
   startedAccounts: AccountStarts;
   fallbackCurrency: string;
   names: (id: string) => string;
@@ -42,6 +44,7 @@ export function SpendingReading({
   pace,
   unscoped,
   room,
+  missingRooms,
   startedAccounts,
   names,
   chosen,
@@ -79,7 +82,17 @@ export function SpendingReading({
       delta={(day) =>
         deltaRoom(
           <SpendingDelta
-            {...{today, pace, room: rooms, startedAccounts, reading, day, names, against}}
+            {...{
+              today,
+              pace,
+              room: rooms,
+              missingRooms,
+              startedAccounts,
+              reading,
+              day,
+              names,
+              against,
+            }}
             currency={currency ?? frame.fallbackCurrency}
           />,
         )

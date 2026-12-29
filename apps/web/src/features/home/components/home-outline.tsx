@@ -89,6 +89,7 @@ function OutlinedSpending({chosen: {asked, calendar}}: {chosen: HomePeriod}) {
       remembersAs={{notes: 'notesRoom', delta: 'deltaRoom'}}
       rooms={{}}
       room={[]}
+      missingRooms={[]}
       periodDays={undefined}
       pickedDay={usePickedDay(undefined)}
       isRoomKnown

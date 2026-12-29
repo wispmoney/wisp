@@ -19,11 +19,13 @@ import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
 import {longestOf} from '@/utils/figure-text';
 
 import {useHasBalance} from '../hooks/use-has-balance';
+import {useImportHistory} from '../hooks/use-import-history';
 import {balanceText} from '../utils/row-balance';
 import {TotalSection} from './account-charts';
 import {AccountRow} from './account-row';
 import {ATTENTION_ID} from './accounts-title';
 import {BankHeading, BankSection, type ListProps} from './bank-section';
+import {ImportHistoryRow} from './import-history-row';
 
 type LineOfTotal = Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange' | 'pickedDay'>;
 
@@ -39,6 +41,7 @@ export function AccountsList({
   awaitsCoverage,
   line,
   totalRef,
+  mix,
   ...list
 }: Omit<ListProps, 'artwork'> & {
   connections: BankConnection[];
@@ -52,8 +55,13 @@ export function AccountsList({
   awaitsCoverage: boolean;
   line: LineOfTotal;
   totalRef?: Ref<HTMLDivElement>;
+  mix: ReactNode;
 }) {
   const {bankSync, now} = list;
+  const history = useImportHistory();
+  const [isHistoryLate, setHistoryLate] = useState(false);
+  if (mix && history.mayAppear && !isHistoryLate) setHistoryLate(true);
+  const historyRow = history.isShown && <ImportHistoryRow toReview={history.toReview} />;
   const artwork = useBankArtwork(
     connections.flatMap((connection) =>
       isFileConnection(connection)
@@ -135,7 +143,10 @@ export function AccountsList({
           />
         ))}
         {hidden.length > 0 && <HiddenAccounts {...list} hidden={hidden} artwork={artwork} />}
+        {!isHistoryLate && historyRow}
       </FigureRoom>
+      {mix && <div className='mt-6'>{mix}</div>}
+      {isHistoryLate && historyRow && <div className='mt-6'>{historyRow}</div>}
     </AccountsFrame>
   );
 }

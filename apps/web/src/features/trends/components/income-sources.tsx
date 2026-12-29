@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
@@ -8,6 +8,7 @@ import {sourceDrill} from '@/features/banking/utils/drill-links';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {ROWS_AT_ONCE, useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
 import {realText, withoutIbans} from '@/utils/account-numbers';
 import {formatMoney} from '@/utils/money';
 
@@ -24,9 +25,11 @@ const NAME = 'From whom';
 export function IncomeSources({
   figures,
   columns,
+  room,
 }: {
   figures: ReportFigures;
   columns: HTMLElement | null;
+  room: KeptRoom;
 }) {
   const {today, period, choice, round, isTogether, isPeriodKnown} = figures;
   const {data: answer, read} = useSources(today, choice, sourcesInterval(period));
@@ -39,6 +42,13 @@ export function IncomeSources({
   useEffect(() => {
     if (count > 0) rememberTrendsRows({sources: count});
   }, [count]);
+
+  const section = useRef<HTMLElement>(null);
+  useSettledRoom(room, columns, {
+    isSettled: !isTogether && Boolean(data ?? failure),
+    answer: round,
+    start: section,
+  });
 
   const rows = () => {
     if (!data || !sources)
@@ -82,6 +92,7 @@ export function IncomeSources({
   return (
     <BreakdownPlace columns={columns} label={NAME} isTogether={isTogether} count={remembered}>
       <BreakdownSection
+        ref={section}
         name={NAME}
         scrollsAs={`${NAME} ${round}`}
         note={(data ?? failure) && <UncountedNote endsList figures={figures} part={PART} />}
