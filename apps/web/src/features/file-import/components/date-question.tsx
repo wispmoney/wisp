@@ -1,9 +1,10 @@
-import type {BankImportDateFormat, BankImportLayoutProposal} from '@wisp/contracts';
+import type {BankImportDateFormat} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {ChoiceRows} from '@/components/core/choice-rows';
 import type {FailureInPlace} from '@/components/core/gives-way';
 
+import type {ShownProposal} from '../utils/layout-mapping';
 import {bothReadings} from '../utils/written-dates';
 
 export function DateQuestion({
@@ -13,7 +14,7 @@ export function DateQuestion({
   failure,
   onAnswer,
 }: {
-  proposal: BankImportLayoutProposal;
+  proposal: ShownProposal;
   busy: boolean;
   isReading: boolean;
   failure: FailureInPlace;

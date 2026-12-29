@@ -157,6 +157,8 @@ export function AddDataSteps({
       switch (ask.kind) {
         case 'menu':
           return go(START);
+        case 'history':
+          return go({step: 'history'});
         case 'import':
           return openNew({bankId: ask.bankId});
         case 'connect':

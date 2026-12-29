@@ -175,7 +175,7 @@ type StepPageProps = {
   title: string;
   kicker?: string;
   art?: ReactNode;
-  ribbon?: 'weave' | 'edge' | 'room';
+  ribbon?: 'sweep' | 'edge' | 'room';
   isRibbonTall?: boolean;
   hidesRibbon?: boolean;
   intro?: ReactNode;
@@ -224,7 +224,7 @@ export function StepPage({
       ref={page}
       className={cn(
         'step-columns',
-        ribbon && ribbon !== 'weave' && 'step-ends',
+        ribbon && ribbon !== 'sweep' && 'step-ends',
         holdsFoot && 'step-holds-foot',
       )}
       {...props}
@@ -235,7 +235,7 @@ export function StepPage({
             className={cn(
               'step-ribbon',
               isRibbonTall && 'step-ribbon-tall',
-              ribbon !== 'weave' && 'step-ribbon-gives-way',
+              ribbon !== 'sweep' && 'step-ribbon-gives-way',
             )}
             data-hidden={hidesRibbon || undefined}
           >

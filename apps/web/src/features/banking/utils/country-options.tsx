@@ -1,8 +1,8 @@
 import type {SearchItem} from '@/components/core/search-list';
+import {countLabel} from '@/utils/count-label';
 import {countryName} from '@/utils/countries';
 
 import {CountryFlag} from '../components/country-flag';
-import {countOf} from './count-of';
 
 export const countryOptions = (countries: Iterable<readonly [code: string, banks?: number]>) =>
   [...countries]
@@ -11,6 +11,6 @@ export const countryOptions = (countries: Iterable<readonly [code: string, banks
       label: countryName(code),
       keywords: code,
       mark: <CountryFlag code={code} />,
-      note: count === undefined ? undefined : countOf(count, 'bank', 'banks'),
+      note: count === undefined ? undefined : countLabel(count, 'bank'),
     }))
     .sort((left, right) => left.label.localeCompare(right.label)) satisfies SearchItem[];
