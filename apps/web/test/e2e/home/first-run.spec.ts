@@ -261,7 +261,7 @@ test.describe('First run', () => {
     });
 
   for (const {name, path, shown, last = shown} of [
-    {name: 'Home', path: '/', shown: 'Latest transactions'},
+    {name: 'Home', path: '/', shown: 'Spending'},
     {name: 'Spending', path: '/trends', shown: 'Trends', last: 'Merchant'},
     {name: 'Left over', path: '/trends?view=left-over', shown: 'Trends'},
     {name: 'a category', path: '/trends/categories/GROCERIES', shown: 'Groceries'},

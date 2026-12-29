@@ -1,40 +1,39 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
 
 import {transactionsMenu} from './bulk-editing';
 
-const TITLES = /^(Categories|Tags|New tag|Edit tag|Merge into|Merge tag|Delete tag)$/;
+const TITLES = /^(Tags|New tag|Edit tag|Merge into|Merge tags|Delete tag)$/;
 
 export function organizeSheet(page: Page) {
   const root = page.getByRole('dialog', {name: TITLES});
   const step = (title: string) => page.getByRole('dialog', {name: title, exact: true});
   const button = (name: string | RegExp) => root.getByRole('button', {name, exact: true});
   const commit = root.locator('footer').getByRole('button');
-  const openFrom = async (item: Locator, title: string) => {
-    await transactionsMenu(page).open();
-    await item.click();
-    await step(title).waitFor();
-  };
+  const rows = root.getByRole('listitem').filter({has: page.locator('[data-tag-label]')});
   return {
     root,
     step,
     close: button('Close'),
     back: button('Back'),
-    openCategories: () => openFrom(transactionsMenu(page).categories, 'Categories'),
-    openTags: () => openFrom(transactionsMenu(page).tags, 'Tags'),
-    rows: root.getByRole('listitem'),
-    group: (name: string) => root.getByRole('region', {name, exact: true}).getByRole('listitem'),
-    row: (name: string) => root.getByRole('link', {name: new RegExp(`^${name} [\\d,]+ trans`)}),
+    openTags: async () => {
+      await transactionsMenu(page).open();
+      await transactionsMenu(page).tags.click();
+      await step('Tags').waitFor();
+    },
+    rows,
+    firstRow: root.getByRole('listitem').first(),
     newTag: button('New tag'),
-    edit: (name: string) => button(`Edit ${name}`),
+    edit: (name: string) =>
+      rows
+        .filter({has: page.locator('[data-tag-label]').getByText(name, {exact: true})})
+        .getByRole('button'),
+    transactions: root.getByRole('link', {name: /^See [\d,]+ transactions?$/}),
     name: root.getByRole('textbox', {name: 'Name', exact: true}),
     color: (label: string) => root.getByRole('radio', {name: label, exact: true}),
     merge: button('Merge into another tag'),
     remove: root.locator('form ~ div').getByRole('button', {name: 'Delete tag', exact: true}),
     target: (name: string) => root.getByRole('option', {name, exact: true}),
-    merged: root
-      .getByRole('term')
-      .getByText('After merging', {exact: true})
-      .locator('xpath=following-sibling::dd'),
+    merged: root.getByRole('region', {name: 'After merging'}),
     commit,
     failure: root.getByRole('alert').filter({hasText: /./}),
   };

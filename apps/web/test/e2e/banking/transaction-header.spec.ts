@@ -199,6 +199,7 @@ test('in a short window, the pinned search line leaves room for rows under it', 
   await wheelPage(page.getByRole('main'), 600);
   const [card, bar] = [await contentBox(page), await boxOf(toolbar)];
   expect(Math.round(bar.y)).toBe(Math.round(card.top));
+  await expect(toolbar).toHaveCSS('box-shadow', /px -1px /);
   await expect(chips.first(), 'the filters scroll with the page').not.toBeInViewport();
   expect(bar.y + bar.height).toBeLessThan((card.top + card.bottom) / 2);
   const row = await boxOf(rows.first());

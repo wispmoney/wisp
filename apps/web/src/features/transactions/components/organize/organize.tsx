@@ -10,7 +10,6 @@ import type {
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {type Organizing, organizingIn, stepBefore, useOrganize} from '../../hooks/use-organize';
-import {CategoryList} from './category-list';
 import {DeleteTag} from './delete-tag';
 import {EditTag} from './edit-tag';
 import {ChooseMergeTarget, MergeTag} from './merge-tag';
@@ -19,12 +18,16 @@ import {type Left, OrganizeContext} from './organize-form';
 import {TagList} from './tag-list';
 import {TagOf} from './tag-of';
 
-type Screen = {title: string; place: number; isForm?: boolean; content: ReactNode};
+type Screen = {
+  title: string;
+  place: number;
+  isForm?: boolean;
+
+  content: ReactNode;
+};
 
 function screenOf({step, tag, into}: Organizing): Screen {
   switch (step) {
-    case 'categories':
-      return {title: 'Categories', place: 0, content: <CategoryList />};
     case 'tags':
       return {title: 'Tags', place: 0, content: <TagList />};
     case 'new-tag':
@@ -48,7 +51,7 @@ function screenOf({step, tag, into}: Organizing): Screen {
           content: <TagOf id={tag}>{(found) => <ChooseMergeTarget tag={found} />}</TagOf>,
         };
       return {
-        title: 'Merge tag',
+        title: 'Merge tags',
         place: 3,
         isForm: true,
         content: (
@@ -89,7 +92,7 @@ export function Organize({
   const organize = useOrganize(asked);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const [said, setSaid] = useState<{words: string; on: OrganizeStep} | null>(null);
-  const left = useRef<Left | null>(null);
+  const left = useRef(new Map<string | undefined, Left>());
   const latest = useRef({run, open});
   useEffect(() => {
     latest.current = {run, open};
@@ -98,6 +101,12 @@ export function Organize({
     };
   }, [run, open]);
   const entry = () => router.history.location.state.__TSR_key;
+  const returnedTo = () => left.current.get(entry());
+  const leaveBy = (link: HTMLElement) =>
+    left.current.set(entry(), {
+      top: scrollerOf(link)!.scrollTop,
+      link: link.dataset.opens!,
+    });
 
   const shown = asked ?? visit.asked;
   const screen = shown && screenOf(shown);
@@ -106,7 +115,7 @@ export function Organize({
       centred
       open={open}
       alreadyOpen={alreadyOpen}
-      tall={screen !== null && !screen.isForm}
+      roomy
       title={screen?.title ?? ''}
       opener={opener}
       onClose={organize.close}
@@ -124,7 +133,8 @@ export function Organize({
               setSaid({words, on: 'merge-tag'});
               organize.back();
             },
-            goTo: (to) => {
+            goTo: (to, by) => {
+              if (by) leaveBy(by);
               setSaid(null);
               organize.goTo(to);
             },
@@ -132,17 +142,15 @@ export function Organize({
               setSaid(words === undefined ? null : {words, on: 'tags'});
               organize.toTags();
             },
-            leaveBy: (row) => {
-              left.current = {
-                entry: entry(),
-                top: scrollerOf(row)!.scrollTop,
-                row: row.dataset.opens!,
-              };
-            },
-            returnedTo: () => (left.current?.entry === entry() ? left.current : null),
+            leaveBy,
+            returnedTo,
           }}
         >
-          <StepMovement step={keyOf(shown)!} place={screen.place}>
+          <StepMovement
+            step={keyOf(shown)!}
+            place={screen.place}
+            topBefore={() => returnedTo()?.top}
+          >
             <div key={run}>{screen.content}</div>
           </StepMovement>
         </OrganizeContext>

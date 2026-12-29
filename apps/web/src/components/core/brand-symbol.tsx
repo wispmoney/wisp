@@ -5,7 +5,6 @@ import {cn} from '@/utils/cn';
 const SIZES = {
   link: 'size-symbol-link',
   message: 'size-symbol',
-  splash: 'size-symbol-splash',
 } as const;
 
 export function BrandSymbol({size}: {size: keyof typeof SIZES}) {

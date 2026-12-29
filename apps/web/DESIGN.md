@@ -45,6 +45,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself. Search lines and day headings scroll up first.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and reads; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float: dock, selection bar, search line and day headings scroll with the page, a sheet's header, search and buttons with its content. Popovers and sheets with buttons scroll whole when header, buttons and two rows lack room above any keyboard. Currency and time zone pickers keep their title.
+- A name about to go wraps whole.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
 
 ## Finding your way
@@ -63,12 +64,12 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A form says what it does under its title, read out with it. A choice's effect stands beside it.
 - Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
 - **A step's buttons** stay in view right under the content. Focused controls stay clear. Under 480 px high they scroll along.
-- Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title or field moves between them, room for the Terms line included.
+- Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title or field moves between them, the Terms line included.
 - From 1000 px a button without a field above starts level with the title.
 - Titles, centred text and buttons are balanced, the rest `text-pretty`. A link's words stay together.
 - Other tasks' steps change their sheet's content. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first opened. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
-- **A menu item that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
+- **A menu item or tag that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **To do**'s red dot means only bank access or a failing sync.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
@@ -76,26 +77,27 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
 - A dialog is for a decision that comes first.
 - A popover keeps its side of the button; a second press closes it. One from a field has its exact width. Without room a searchable list slides over the button and stays put while typing.
-- A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
-- A layer's form with an X has one full-width button, beside it at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
+- Layers are as tall as their content; `fillsPhone` ones fill a phone.
+- A searchable list takes its layer's full height at once, with grey rows while it loads, and keeps it.
+- A layer's form with an X has one full-width button and at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
 - Closing is always visible; Escape, a press outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls
 
-- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot it has the same room below as beside it.
-- Light actions (Clear, Reconnect) are coloured text, its letters in line with the text around: the press area reaches past them, never over the next word. An unusable one keeps place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
-- A control has one place on a screen; its choice may show as a chip that opens it.
+- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot, equal room below and beside.
+- Light actions (Clear, Reconnect) are coloured text in line with the text around; the press area never covers the next word. Unusable, it keeps place and focus, greyed. Icon buttons have a soft fill and spoken name.
+- A control has one place; its choice may show as a chip that opens it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink.
 
 ## Marks
 
-A round mark starts a row and only decorates. One part draws each kind.
+A round mark only decorates. One part draws each kind.
 
 - **A payment or a merchant** (`PaymentMark`, `MerchantMark`), in any row: a logo wins, in its colours, with a thin ring. Without one, the circle is solid in the category's colour, light in the dark theme. A payment has its category's icon and colour, a merchant its name's first letter or digit in its main category's colour. Without a category it is grey: a payment has a question mark, a merchant keeps its letter. Payments outside Wisp have none.
 - **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
-- **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). In tooltips, only dot and name; one shown whole opens none. Without room, an icon in the first tag's colour stands for tags, with their number from two on. The tag list has it on a pale circle (`TagMark`).
+- **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). In tooltips, dot and name; a whole one opens none. Without room, an icon in the first tag's colour stands for them, with their number from two on.
 - **An account** has its bank's logo, or its initials; under its bank's heading, its type's icon.
 
 ## Transactions
@@ -131,7 +133,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 Every component and screen handles these and long content.
 
-- **Loading** has the shape, places and sizes of what comes, in one grey. A later count or total has its room from the start, and the action beside it one place in every state. That room depends on width and text size, never on loaded figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; Home's lower sections, words beside its total, Trends' tabs and Transactions' rows, 2 seconds. A first visit's page waits for the main currency's answer. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
+- **Loading** has the shape, places and sizes of what comes, in one grey. A later count or total has its room from the start, and the action beside it one place. It depends on width and text size, never figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; words beside Home's total, Trends' tabs and Transactions' rows, 2 seconds. A first Home fills from the top, after Spending and Total balance. First visits wait for the main currency. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data.** _Nothing yet_, no main currency, a failed or day-late first fetch: the title and one message close under it, nothing else but Accounts' list. _On its way_: under the message real headings and dates, dimmed choosers and grey shapes with one slow sweep, unread, outside the Tab order, without made-up amounts. _Recalculating_: only waiting amounts are grey. When data comes the message folds away.
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them. A period without data says why, once per page, and its step names one with data; known amounts show, missing days noted. Without the page's main figure: display type, the chart's place kept, sections below give way. Only a section or side column empty: text size, no room kept, a step only where useful. A real zero is not empty.
 - **A message in a page** has an icon, title, what to do. One that can be pressed or closed has a thin frame, one distance inside on every side and its X in the top right corner; a failure or warning there a faint ground. Words in place of content and a form's failures have none (a drop area keeps its own). A failure or warning about someone's money, bank or action colours icon and title; a section that couldn't load stays quiet.

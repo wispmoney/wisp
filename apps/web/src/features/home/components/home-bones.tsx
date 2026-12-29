@@ -77,7 +77,7 @@ export function GreyRows({height, ...rows}: Rows) {
 
 export function HomeBones({label, sections}: {label?: string; sections: SectionBones[]}) {
   return (
-    <div aria-busy>
+    <div aria-busy className={sections.length === 0 ? 'sr-only' : undefined}>
       {label && <LoadingLabel>{label}</LoadingLabel>}
       <div aria-hidden className='flex flex-col gap-8'>
         {sections.map(({part, count, height, withYear, action, ...heading}) => (

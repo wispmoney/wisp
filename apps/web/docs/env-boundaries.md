@@ -24,7 +24,17 @@ The `browserslist` list in `package.json` names a fixed minimum version per brow
 
 ## The first frame
 
-`public/first-theme.js` gives the page its theme (the one chosen in Wisp, else the device's) before the first paint, so a slow start isn't white in dark theme. It blocks the paint, so keep it tiny. It needs to run in supported browsers only: an older one gets its message, in the device's theme, from `public/browser-check.js`. It is a file because the content security policy allows no inline script, and it reads the storage key that `src/providers/theme.provider.tsx` writes.
+`public/first-theme.js` gives the page its theme (chosen in Wisp, else the device's) before the first paint, so a slow start isn't white in dark theme. It blocks the paint, so keep it tiny. It needs to run in supported browsers only: an older one gets its message, in the device's theme, from `public/browser-check.js`. It is a file because the content security policy allows no inline script, and it reads the storage key that `src/providers/theme.provider.tsx` writes.
+
+`config/opening.ts` then draws the page's frame before the app's code has run: the bar or dock, the title's place and still grey shapes. The build renders it from the components and class lists the real pages use (`src/components/shell/opening`). When the top of a page changes, change its frame too; `test/e2e/navigation/opening.spec.ts` compares the two.
+
+- It holds no figure, name, date or other account data, only remembered sizes and counts: it shows before the session is checked. The address and whether a saved account is on the device choose it; without one, an address in the app gets the login page's frame. The person may still be logged in, so that frame loads neither the login page's code nor its title font. An address with a search, or below a main page, gets only the bar or dock. Add data has its own, plus one for first setup, remembered until log-out. Later steps, links from emails and public pages share plain frames.
+- It is hidden from assistive technology, can't be focused, and goes once `#root` has a `main`, or when a script or its own layout breaks.
+- A page's first loading state shows the controls its frame shows: `only-bones` (`src/index.css`) hides all but grey shapes and parts marked `data-stands`.
+- Its script, kept small, asks for the page's code but sends nothing to the API.
+- The frame stands still in a box of its own (`contain-strict`). Moving shapes, or a frame in the page's flow, hold up the figures on a slow phone.
+- No rule in `src/index.css` starts at `body:has(…)` or `:root:has(…)`. Chrome then works out the whole page's styles again when the frame goes. Mark the root instead (`src/components/core/page-marks.ts`).
+- Without counts from an earlier visit, Home's frame drops `data-sized` parts, as Home does.
 
 ## `NODE_ENV` changes the build
 

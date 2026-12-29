@@ -6,7 +6,7 @@ export function GroupBones({counts, cells}: {counts: readonly number[]; cells?: 
   return (
     <div aria-hidden className='flex flex-col gap-2.75'>
       {counts.map((count, index) => (
-        <div key={index}>
+        <div key={index} data-stands>
           <GroupHeading title={<WordBone className='w-32' />} />
           <RowBones count={count} cells={cells} />
         </div>

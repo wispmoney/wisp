@@ -25,9 +25,20 @@ for (const width of [320, 390, 1000, 1440])
           .evaluate((frame) => {
             const edge = frame.getBoundingClientRect();
             const button = frame.querySelector('[aria-label="Close"]')?.getBoundingClientRect();
-            const texts = [...frame.querySelectorAll('h3, p, [data-variant="text"] span')].map(
-              (line) => line.getBoundingClientRect(),
+            const titleLine = parseFloat(
+              getComputedStyle(frame.querySelector('h3, p')!).lineHeight,
             );
+            const words = [...frame.querySelectorAll('h3, p')].map((line) =>
+              line.getBoundingClientRect(),
+            );
+            const onTitleLine = [...frame.querySelectorAll('[data-variant="text"]')].map(
+              (action) => {
+                const {top, height} = action.getBoundingClientRect();
+                const {left} = action.querySelector('span')!.getBoundingClientRect();
+                return new DOMRect(left, top + (height - titleLine) / 2, 0, titleLine);
+              },
+            );
+            const texts = [...words, ...onTitleLine];
             const soft = frame.querySelector('[data-variant="soft"]')?.getBoundingClientRect();
             const icon = [...frame.querySelectorAll('svg')]
               .find((one) => !one.closest('button'))

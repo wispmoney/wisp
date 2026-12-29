@@ -55,11 +55,11 @@ const STAGES: Record<SyncState, readonly (readonly [Stage, string])[]> = {
   ],
   partly: [
     ['done', 'Access approved'],
-    ['failed', "Couldn't get everything yet. Wisp tries again by itself."],
+    ['failed', "Couldn't get everything yet. Wisp tries again on its own."],
   ],
   failed: [
     ['done', 'Access approved'],
-    ['failed', "Couldn't get your transactions yet. Wisp tries again by itself."],
+    ['failed', "Couldn't get your transactions yet. Wisp tries again on its own."],
   ],
   expired: [['failed', 'Its access ended, so it no longer syncs']],
 };

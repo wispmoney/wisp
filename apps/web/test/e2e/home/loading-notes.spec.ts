@@ -113,9 +113,20 @@ for (const width of [390, 1440])
       );
     });
 
-for (const {who, banks, note} of [
-  {who: 'two accounts behind', banks: LATE_BANKS, note: 'Leave it out'},
-  {who: 'an account that counts from August', banks: [SINCE_AUGUST], note: 'counts from 14 Aug'},
+for (const {who, banks, note, answers} of [
+  {who: 'two accounts behind', banks: LATE_BANKS, note: 'Leave it out', answers: {}},
+  {
+    who: 'an account that counts from August',
+    banks: [SINCE_AUGUST],
+    note: 'counts from 14 Aug',
+    answers: {},
+  },
+  {
+    who: 'an account that counts from August and figures that take 2.6 seconds',
+    banks: [SINCE_AUGUST],
+    note: 'counts from 14 Aug',
+    answers: {[PACE]: 2600},
+  },
 ])
   for (const width of [390, 1440])
     for (const text of ['100%', '150%'])
@@ -128,7 +139,7 @@ for (const {who, banks, note} of [
         await page.setViewportSize({width, height: 900});
         await setTextSize(page, text);
         await page.clock.install({time: HOME_NOW});
-        await openRecorded(page);
+        await openRecorded(page, {answers});
         await expect(home(page).spending).toContainText(note);
         await expect(home(page).latest.getByRole('link').last()).toBeVisible();
         expect(await movedPlaces(page)).toEqual([]);

@@ -323,8 +323,11 @@ test('on a phone, tabs just behind the pinned header come out from under it in a
   await expectLoaded(page);
   const tabs = page.getByRole('tablist', {name: 'Group by'});
   const hidden = async () => (await headerBottom(page)) - (await boxOf(tabs)).y;
-  await wheelPage(views(page), 6 - (await hidden()));
-  expect(await hidden()).toBeCloseTo(6, 0);
+  const start = await hidden();
+  // WebKit: scrolls by whole pixels.
+  const justBehind = Math.ceil(6 - start);
+  await wheelPage(views(page), justBehind);
+  expect(await hidden()).toBeCloseTo(start + justBehind, 1);
   await pressInHeader(page, 'Next month');
   await expect(listed).toHaveCount(0);
   await expectLoaded(page);

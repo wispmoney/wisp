@@ -92,7 +92,7 @@ import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
 import {FiltersLayer} from './filters-layer';
-import {ListMeta} from './list-meta';
+import {COUNTS_FAILED, ListMeta} from './list-meta';
 import {Organize} from './organize/organize';
 import {TransactionList} from './transaction-list';
 import {MetaSummary, ViewTotals} from './view-summary';
@@ -111,7 +111,6 @@ const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
 const LOAD_FAILED = "Couldn't load transactions";
 const TOTALS_FAILED = "Couldn't load the totals";
-const COUNTS_FAILED = "Couldn't load what's uncategorized";
 
 type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
@@ -514,10 +513,11 @@ function Ledger({searchParams: asked}: PageProps) {
     <>
       <div
         ref={setToolbar}
+        data-stands
         data-testid='transactions-toolbar'
         inert={picking || undefined}
         className={cn(
-          'pinned-paper top-0 z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
+          'pinned-paper top-0 z-20 pt-2 pb-1 rises-once-scrolled short:top-auto',
           picking && '*:opacity-80',
         )}
       >
@@ -559,7 +559,7 @@ function Ledger({searchParams: asked}: PageProps) {
               onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
               sort={sort}
               onSort={applySort}
-              onOrganize={organize.open}
+              onOpenTags={organize.openTags}
               triggerRef={moreButton}
             />
           )
@@ -864,7 +864,7 @@ function MoreMenu({
   onSelect,
   sort,
   onSort,
-  onOrganize,
+  onOpenTags,
   triggerRef,
 }: {
   filters: BankTransactionSearchParams;
@@ -874,7 +874,7 @@ function MoreMenu({
   onSelect: (opener: HTMLElement | null) => void;
   sort: Sort;
   onSort: (sort: Sort) => void;
-  onOrganize: (step: 'categories' | 'tags') => void;
+  onOpenTags: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const [sorts, setSorts] = useState(false);
@@ -938,10 +938,7 @@ function MoreMenu({
       >
         Export this view
       </MenuItem>
-      <MenuItem icon={<Shapes />} onSelect={() => onOrganize('categories')}>
-        Categories
-      </MenuItem>
-      <MenuItem icon={<Tag />} onSelect={() => onOrganize('tags')}>
+      <MenuItem icon={<Tag />} onSelect={onOpenTags}>
         Tags
       </MenuItem>
     </StepMenu>

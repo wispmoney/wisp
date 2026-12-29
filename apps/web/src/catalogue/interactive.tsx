@@ -660,7 +660,7 @@ function TallPanelDemo() {
       <div ref={setHost} className='min-h-0' />
       {host && (
         <Layer
-          tall
+          roomy
           open={open}
           title='Every shop'
           opener={opener}
@@ -1958,7 +1958,7 @@ export function Interactive() {
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />
           </Specimen>
-          <Specimen state='Side panel on a wide screen, tall sheet on a phone'>
+          <Specimen state='Side panel on a wide screen, sheet of a least height on a phone'>
             <TallPanelDemo />
           </Specimen>
         </Specimens>
