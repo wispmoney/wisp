@@ -5,17 +5,19 @@ import {InlineLink} from '@/components/core/button';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
-import {Switch} from '@/components/core/switch';
+import {Switch, SwitchRoom} from '@/components/core/switch';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {cn} from '@/utils/cn';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {useAiAllowance} from '../api/use-ai-allowance';
 import {SETTING_SAVE_FAILED, useUpdateAiCategorization} from '../api/use-patch-account';
 
+const LABEL = 'Categorize with AI';
 const ON = 'The AI chooses a category for new transactions.';
 const OFF = 'Off. New transactions stay uncategorized until you choose their category.';
 
@@ -24,7 +26,7 @@ const allowanceText = ({
   max,
   dailyRefill,
 }: Pick<Allowance, 'left' | 'max' | 'dailyRefill'>) => {
-  const more = `The AI can categorize ${left.toLocaleString()} more ${left === 1 ? 'transaction' : 'transactions'}.`;
+  const more = `The AI can categorize ${left.toLocaleString()} more.`;
   if (left >= max) return more;
   return `${more} Every day ${dailyRefill.toLocaleString()} are added, up to ${max.toLocaleString()}.`;
 };
@@ -52,11 +54,18 @@ export function AiCategorizationSetting() {
   };
 
   return (
-    <>
+    <HoldRoom
+      room={[
+        <div key='on'>
+          <SwitchRoom label={LABEL} detail={ON} />
+          <AllowanceRoom />
+        </div>,
+        <SwitchRoom key='off' label={LABEL} detail={OFF} />,
+      ]}
+    >
       <Switch
-        label='Categorize with AI'
-        detail={on ? ON : OFF}
-        lineRoom={OFF}
+        label={LABEL}
+        detail={saved ? ON : OFF}
         checked={on}
         saving={isPending}
         whyOff={online || isPending ? undefined : offlineReason('save')}
@@ -64,19 +73,31 @@ export function AiCategorizationSetting() {
         onCheckedChange={(next) => void save(next)}
       />
       {saved && <AiAllowance />}
-    </>
+    </HoldRoom>
   );
 }
 
 const LOAD_FAILED = "Couldn't load your AI allowance";
 
-const waitingText = (count: number) => `${count.toLocaleString()} waiting`;
-const WAITING_ROOM = waitingText(19_999).replace(' ', '\u00a0');
+const waitingText = (count: number) => `${count.toLocaleString()}\u00a0waiting`;
+const WAITING_ROOM = waitingText(19_999);
 
 const FAILED_LINE = 'flex flex-wrap gap-x-3';
 
 const Room = ({words}: {words: string}) => (
   <span data-words={words} className='after:content-[attr(data-words)]' />
+);
+
+const ALLOWANCE = 'pb-3.5 font-text text-detail text-pretty text-ink-quiet';
+
+const AllowanceRoom = () => (
+  <div className={cn('grid *:col-start-1 *:row-start-1', ALLOWANCE)}>
+    <Room words={`${ALLOWANCE_ROOM} ${WAITING_ROOM}`} />
+    <div className={FAILED_LINE}>
+      <FailedLineRoom title={LOAD_FAILED} />
+      <Room words={WAITING_ROOM} />
+    </div>
+  </div>
 );
 
 function AiAllowance() {
@@ -91,30 +112,20 @@ function AiAllowance() {
     </InlineLink>
   );
   return (
-    <div className='pb-3.5 font-text text-detail text-pretty text-ink-quiet'>
-      <HoldRoom
-        room={[
-          <Room key='words' words={`${ALLOWANCE_ROOM} ${WAITING_ROOM}`} />,
-          <div key='failure' className={FAILED_LINE}>
-            <FailedLineRoom title={LOAD_FAILED} />
-            <Room words={WAITING_ROOM} />
-          </div>,
-        ]}
-      >
-        {failure ? (
-          <div className={FAILED_LINE}>
-            <FailedLoad size='line' isInRow title={LOAD_FAILED} failure={failure} />
-            {waitingLink}
-          </div>
-        ) : (
-          <>
-            {!data && <span className='sr-only'>Loading your AI allowance</span>}
-            <p>
-              {words} {data && waitingLink}
-            </p>
-          </>
-        )}
-      </HoldRoom>
+    <div className={ALLOWANCE}>
+      {failure ? (
+        <div className={FAILED_LINE}>
+          <FailedLoad size='line' isInRow title={LOAD_FAILED} failure={failure} />
+          {waitingLink}
+        </div>
+      ) : (
+        <>
+          {!data && <span className='sr-only'>Loading your AI allowance</span>}
+          <p>
+            {words} {data && waitingLink}
+          </p>
+        </>
+      )}
     </div>
   );
 }
