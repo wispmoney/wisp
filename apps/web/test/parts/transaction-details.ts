@@ -13,7 +13,7 @@ export function transactionDetails(page: Page) {
     )
     .or(
       page
-        .getByRole('complementary', {name: /^(Coming up|Details)$/})
+        .getByRole('complementary', {name: /^(Upcoming|Details)$/})
         .getByRole('complementary', {name: STEP}),
     );
   const title = root.getByRole('heading', {level: 3}).first();
@@ -52,6 +52,9 @@ export function transactionDetails(page: Page) {
     bankDetails: button('Bank details'),
     bankFact: (label: string) =>
       root.getByRole('term').getByText(label, {exact: true}).locator('xpath=following-sibling::dd'),
+    categoryReason: root.getByText(
+      /^(Suggested by AI|From your history|Categorization failed|1 transaction is over)/,
+    ),
     findCategory: root.getByRole('combobox', {name: 'Find category'}),
     option: (name: string) => root.getByRole('option', {name, exact: true}),
     similar: root.getByRole('group', {name: /similar transactions?$/}),

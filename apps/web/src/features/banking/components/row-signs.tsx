@@ -7,26 +7,40 @@ import {cn} from '@/utils/cn';
 import {isPendingBankTransaction} from '../utils/formatters';
 import {PENDING_SIGN, RECURRING_SIGN, type Signed} from '../utils/spoken-signs';
 import {TAG_COLOR_META} from '../utils/tag-color-meta';
+import {isTagNameWhole} from '../utils/tag-name-whole';
 import {TagLabel} from './tag-label';
 
 const NoteText = ({children}: {children: string}) => (
   <span className='line-clamp-16 wrap-anywhere whitespace-pre-line'>{children}</span>
 );
 
-const TagLabels = ({tags}: Pick<Signed, 'tags'>) => (
-  <span className='flex flex-wrap gap-1 py-0.5'>
+export const TagLabels = ({tags}: Pick<Signed, 'tags'>) => (
+  <span className='flex flex-wrap gap-x-3 gap-y-0.5'>
     {tags.map((tag) => (
-      <TagLabel key={tag.id} tag={tag} size='row' />
+      <TagLabel key={tag.id} tag={tag} />
     ))}
   </span>
 );
 
+const addsToTags = (tags: Signed['tags']) => (shown: Element) =>
+  tags.length > 1 || !isTagNameWhole(shown);
+
 const SIGN =
   'flex h-lh shrink-0 items-center gap-1 text-ink-quiet [&_svg]:size-sign [&_svg]:shrink-0 [&_svg]:icon-stroke';
 
-function Sign({kind, says, children}: {kind: string; says: ReactNode; children: ReactNode}) {
+function Sign({
+  kind,
+  says,
+  addsTo,
+  children,
+}: {
+  kind: string;
+  says: ReactNode;
+  addsTo?: (shown: Element) => boolean;
+  children: ReactNode;
+}) {
   return (
-    <Tooltip label={says} side='bottom'>
+    <Tooltip label={says} addsTo={addsTo} side='bottom'>
       <span aria-hidden data-sign={kind} className={SIGN}>
         {children}
       </span>
@@ -63,6 +77,7 @@ export function SignedTitle({name, transaction}: {name: string; transaction: Sig
       )}
       {signs.length > 0 && (
         <RowTooltip
+          addsTo={signs.length === 1 && tags.length > 0 ? addsToTags(tags) : undefined}
           label={
             <span className='grid gap-1.5'>
               {signs.map((sign, index) => (
@@ -82,7 +97,9 @@ export const FitsOrGone = ({children}: {children: ReactNode}) => (
   </span>
 );
 
-function FirstTagName({tags: [first, ...rest]}: Pick<Signed, 'tags'>) {
+function FirstTagName({tags}: Pick<Signed, 'tags'>) {
+  const [first, ...rest] = tags;
+  if (!first) return null;
   return (
     <span className='flex h-lh min-w-0 flex-wrap content-end overflow-hidden'>
       <span
@@ -100,7 +117,7 @@ function FirstTagName({tags: [first, ...rest]}: Pick<Signed, 'tags'>) {
       </span>
       <span className='flex w-0 grow'>
         <FitsOrGone>
-          <TagCount tags={[first, ...rest]} />
+          <TagCount tags={tags} />
         </FitsOrGone>
       </span>
     </span>
@@ -108,9 +125,11 @@ function FirstTagName({tags: [first, ...rest]}: Pick<Signed, 'tags'>) {
 }
 
 function TagCount({tags}: Pick<Signed, 'tags'>) {
+  const [first] = tags;
+  if (!first) return null;
   return (
     <span className='flex h-lh shrink-0 items-center gap-1'>
-      <Tag className={cn('text-(--tag)', TAG_COLOR_META[tags[0].color].className)} />
+      <Tag className={cn('text-(--tag)', TAG_COLOR_META[first.color].className)} />
       {tags.length > 1 && <span className='text-tag-row tabular-nums'>{tags.length}</span>}
     </span>
   );
@@ -145,7 +164,7 @@ export function RowSigns({
                 note ? 'pl-1.5' : children && 'pl-1.75',
               )}
             >
-              <Sign kind='tags' says={<TagLabels tags={tags} />}>
+              <Sign kind='tags' says={<TagLabels tags={tags} />} addsTo={addsToTags(tags)}>
                 {tagsAs === 'label' ? <FirstTagName tags={tags} /> : <TagCount tags={tags} />}
               </Sign>
             </span>

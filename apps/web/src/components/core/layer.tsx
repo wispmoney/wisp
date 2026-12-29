@@ -48,6 +48,7 @@ export type LayerProps = {
   returnTo?: () => Opener | false;
   panel?: HTMLElement | null;
   above?: boolean;
+  startsAtOpener?: boolean;
   tall?: boolean;
   centred?: boolean;
   locked?: boolean;
@@ -64,6 +65,12 @@ const FOCUS_TRAP = '[role="dialog"]:not([data-layer])';
 
 const openerOf = (opener: LayerProps['opener']) =>
   typeof opener === 'function' ? opener() : opener;
+
+function seenBox(opener: HTMLElement, isFromStart: boolean) {
+  const {x, y, width, height} = opener.getBoundingClientRect();
+  const bleed = isFromStart ? Math.max(0, -parseFloat(getComputedStyle(opener).marginLeft)) : 0;
+  return new DOMRect(x + bleed, y, width - bleed, height);
+}
 
 const MEANT_TO_CLOSE = new Set(['close-press', 'escape-key']);
 
@@ -313,6 +320,7 @@ export function Layer({
   returnTo,
   panel,
   above = false,
+  startsAtOpener = false,
   tall = false,
   centred = false,
   locked = false,
@@ -362,7 +370,7 @@ export function Layer({
     contextElement: openerOf(opener) ?? undefined,
     getBoundingClientRect: () => {
       const target = openerOf(opener);
-      if (open && target?.isConnected) openerBox.current = target.getBoundingClientRect();
+      if (open && target?.isConnected) openerBox.current = seenBox(target, startsAtOpener);
       return openerBox.current ?? new DOMRect();
     },
   };
@@ -380,6 +388,8 @@ export function Layer({
   });
   usePressBeside(popupOpen && presentation === 'sheet' ? container : undefined, onBack ?? onClose);
   usePressOnOpener(popupOpen && presentation === 'popover', opener, onClose);
+  const besideOpener = startsAtOpener ? 'start' : 'end';
+  const popoverAlign = above ? 'center' : besideOpener;
   const popover = usePopupPlace(popupOpen, openerOf(opener), above ? 'top' : 'bottom');
   const sheet = useSheetFit();
   const fits = {popover, sheet: footer ? sheet : undefined, panel: undefined, dialog: undefined};
@@ -493,7 +503,7 @@ export function Layer({
               anchor={anchor}
               side={popover.side}
               collisionAvoidance={KEEPS_SIDE}
-              align={above ? 'center' : 'end'}
+              align={popoverAlign}
               sideOffset={popover.gap}
               collisionPadding={SCREEN_EDGE_GAP}
               positionMethod='fixed'

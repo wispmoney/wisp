@@ -15,13 +15,12 @@ export function PointLabels({points}: {points: LabelledPoint[]}) {
   const row = useRef<HTMLDivElement>(null);
   const count = points.length;
   const most = wide ? 5 : 3;
-  const tried = datesToTry(count, most);
+  const tried = datesToTry(count, most).flatMap((index) => {
+    const point = points[index];
+    return point ? [{...point, index}] : [];
+  });
   const place = useCallback((room: RowRoom) => chartDates(room, count, most), [count, most]);
-  const {places: shown} = useRowPlaces(
-    row,
-    tried.map((index) => points[index].label).join(),
-    place,
-  );
+  const {places: shown} = useRowPlaces(row, tried.map(({label}) => label).join(), place);
   const x = indexScale(count);
   return (
     <div
@@ -30,16 +29,16 @@ export function PointLabels({points}: {points: LabelledPoint[]}) {
       data-chart-labels=''
       className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] h-[1lh] text-tick text-ink-quiet'
     >
-      {tried.map((index) => (
+      {tried.map(({index, key, label}) => (
         <span
-          key={points[index].key}
+          key={key}
           className={cn('absolute whitespace-nowrap', !shown.includes(index) && 'invisible')}
           style={{
             left: shareFromLeft(x(index)),
             translate: `${-100 * dateShift(index, count)}%`,
           }}
         >
-          {points[index].label}
+          {label}
         </span>
       ))}
     </div>

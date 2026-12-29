@@ -53,11 +53,7 @@ function PartRows({part, count, still, withYear}: Rows) {
             icon={<LineBone className='size-mark' />}
             title={<WordBone words='30 uncategorized transactions' />}
             detail={<WordBone words='Choose their categories' />}
-            action={
-              <span className='flex min-h-link items-center text-link'>
-                <WordBone words='Categorize' />
-              </span>
-            }
+            action={{label: 'Categorize', isBone: true}}
           />
         )}
       </BoneGrid>
