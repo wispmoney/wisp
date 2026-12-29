@@ -175,6 +175,7 @@ for (const width of [1440, 390]) {
     await expect(dialog).toContainText(
       "You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked again.",
     );
+    await animationsSettled(dialog);
     const effect = await boxOf(dialog.getByText('You can undo joining for an hour.'));
     expect(effect.y + effect.height).toBeLessThanOrEqual((await boxOf(entries.first())).y);
     await expectNoHorizontalOverflow(page);
@@ -390,6 +391,7 @@ test('with large text on a small phone, both answers have one text size and each
   const {dialog, entries} = joinDialog(page);
   await expect(entries).toHaveCount(3);
   await page.evaluate(() => (document.documentElement.style.fontSize = '150%'));
+  await animationsSettled(dialog);
   const sizeOf = (name: string) =>
     dialog.getByRole('button', {name}).evaluate((button) => getComputedStyle(button).fontSize);
   expect(await sizeOf('Not now')).toBe(await sizeOf('Join 1 account'));
