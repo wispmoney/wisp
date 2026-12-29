@@ -97,8 +97,8 @@ export function TwoFactorSetupForm() {
 
 const STEPS = ['password', 'code', 'backup codes'] as const;
 
-const START_FAILED = "Couldn't start setting up two-factor authentication. Try again.";
-const ENABLE_FAILED = "Couldn't turn on two-factor authentication. Try again.";
+const START_FAILED = "Couldn't start the setup. Try again.";
+const ENABLE_FAILED = "Couldn't turn it on. Try again.";
 const SETUP_EXPIRED = AUTH_ERROR_MESSAGES.two_factor_setup_expired;
 const IS_ON = 'Already on. For backup codes, turn it off, then on.';
 

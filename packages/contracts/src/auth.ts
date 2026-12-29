@@ -212,7 +212,7 @@ export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	verification_code_invalid: verificationCodeInvalidMessage({asksPassword: true}),
 	email_already_verified: 'Your email is already confirmed.',
 	two_factor_already_on: 'Two-factor authentication is already on.',
-	two_factor_setup_expired: 'This setup expired. Start again to get a new QR code.',
+	two_factor_setup_expired: 'This setup expired. Start again for a new QR code.',
 	two_factor_setup_code_invalid: "That code didn't work. Enter a new one.",
 	current_session: "This is the device you're using. Use Log out instead.",
 	account_not_found: "Couldn't find your account.",

@@ -270,7 +270,7 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
     busy: 'Checking…',
     url: `${API_URL}/auth/two-factor/setup`,
     method: 'POST',
-    said: "Couldn't start setting up two-factor authentication. Try again.",
+    said: "Couldn't start the setup. Try again.",
     whyOff: OFFLINE,
   },
 ])
@@ -339,6 +339,11 @@ for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
     await withPassword(form, freshAccount.password);
     await press('Continue')(page);
     const code = labelled('6-digit code')(form);
+    await animationsSettled(form);
+    const [field, turnOn] = await Promise.all(
+      [code, form.getByRole('button', {name: 'Turn on', exact: true})].map(boxOf),
+    );
+    expect(turnOn.y - field.y - field.height).toBeLessThan(76);
     await code.fill('123456');
     await expectInPlace(page, {
       form,
@@ -348,7 +353,7 @@ for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
       busy: 'Turning on…',
       url: `${API_URL}/auth/two-factor/enable`,
       method: 'POST',
-      said: "Couldn't turn on two-factor authentication. Try again.",
+      said: "Couldn't turn it on. Try again.",
       whyOff: OFFLINE,
     });
   });
