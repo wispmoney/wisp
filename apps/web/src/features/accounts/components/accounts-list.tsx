@@ -8,6 +8,8 @@ import {LineBone, WordBone} from '@/components/core/line-bone';
 import {OpenMessage} from '@/components/core/open-message';
 import {RowBones} from '@/components/core/row-bones';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
+import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
+import {useHasLine} from '@/features/banking/hooks/use-has-line';
 import {accountFreshness, connectionProblem} from '@/features/banking/utils/account-freshness';
 import {type AccountEntry, groupAccounts} from '@/features/banking/utils/account-groups';
 import {
@@ -18,8 +20,9 @@ import {
 import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
 import {longestOf} from '@/utils/figure-text';
 
-import {useHasBalance} from '../hooks/use-has-balance';
 import {useImportHistory} from '../hooks/use-import-history';
+import {countedAccounts, hasLineOf} from '../utils/balance-readings';
+import {shownAccounts} from '../utils/missing-total';
 import {balanceText} from '../utils/row-balance';
 import {TotalSection} from './account-charts';
 import {AccountRow} from './account-row';
@@ -70,18 +73,27 @@ export function AccountsList({
     ),
   );
 
-  const hasBalance = useHasBalance(connections, {
-    isAsked: !isPending && !isAsking && !hasNothingYet,
+  const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
+  const shown = shownAccounts(connections);
+  const isAllHidden = shown.length === 0 && hidden.length > 0;
+  const mayHaveLine = !isAsking && !hasNothingYet && shown.length > 0;
+  const hasNoDays = shown.every(({account}) => list.coveredThrough(account.id) === null);
+  const mayHaveHadLine = useHasLine({
+    isAsked: !isPending && mayHaveLine && (total === null || hasNoDays),
+    hasLineIn: (all) => hasLineOf(all, countedAccounts(shown)),
   });
 
-  if (isPending || hasBalance === undefined)
+  const isLineKnown = !isPending && mayHaveHadLine !== undefined;
+  const [isDrawn, setDrawn] = useState(isLineKnown);
+  if (isLineKnown && !isDrawn) setDrawn(true);
+
+  if (isPending || (!isLineKnown && !isDrawn))
     return (
       <div className='only-bones'>
         <AccountsBones {...line} />
       </div>
     );
 
-  const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
   const synced = connections.filter((connection) => !isFileConnection(connection));
   const asksToReconnect =
     bankSync &&
@@ -97,8 +109,9 @@ export function AccountsList({
 
   const frame = {
     sweeps: recalculating,
-    hasTotal: !hasNothingYet && (!isAsking || total !== null),
-    hasBalance,
+    hasTotal: !hasNothingYet && !isAllHidden && (!isAsking || total !== null),
+    message: isAllHidden && !hasNothingYet && !isAsking && <AllHiddenMessage page='accounts' />,
+    hasLine: mayHaveLine ? mayHaveHadLine === true : total !== null,
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,
@@ -142,7 +155,9 @@ export function AccountsList({
             )}
           />
         ))}
-        {hidden.length > 0 && <HiddenAccounts {...list} hidden={hidden} artwork={artwork} />}
+        {hidden.length > 0 && (
+          <HiddenAccounts {...list} hidden={hidden} isAllHidden={isAllHidden} artwork={artwork} />
+        )}
         {!isHistoryLate && historyRow}
       </FigureRoom>
       {mix && <div className='mt-6'>{mix}</div>}
@@ -153,14 +168,20 @@ export function AccountsList({
 
 function HiddenAccounts({
   hidden,
+  isAllHidden,
   artwork,
   openId,
   onOpen,
   coveredThrough,
   bankSync,
   now,
-}: ListProps & {hidden: AccountEntry[]}) {
-  const [isShown, setShown] = useState(false);
+}: ListProps & {hidden: AccountEntry[]; isAllHidden: boolean}) {
+  const [isShown, setShown] = useState(isAllHidden);
+  const [wasAllHidden, setWasAllHidden] = useState(isAllHidden);
+  if (isAllHidden !== wasAllHidden) {
+    setWasAllHidden(isAllHidden);
+    if (isAllHidden) setShown(true);
+  }
   const [openHere, setOpenHere] = useState<string>();
   const openNow = hidden.find(({account}) => account.id === openId)?.account.id;
   if (openNow !== openHere) {
@@ -209,16 +230,18 @@ function HiddenAccounts({
 function AccountsFrame({
   sweeps = false,
   hasTotal = true,
+  message,
   children,
   ...total
 }: ComponentProps<typeof TotalSection> & {
   sweeps?: boolean;
   hasTotal?: boolean;
+  message?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div data-sweeps={sweeps || undefined}>
-      {hasTotal && <TotalSection {...total} />}
+      {hasTotal ? <TotalSection {...total} /> : message}
       {children}
     </div>
   );

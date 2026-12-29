@@ -52,6 +52,7 @@ type PeriodReadingProps = {
   figureRoom?: ReactNode;
   reasonRoom?: string[];
   hasNoChart?: boolean;
+  hasNoLine?: boolean;
   inFigurePlace?: (day: ReadingDay) => ReactNode;
   delta: (day: ReadingDay | undefined) => ReactNode;
   nothing?: EmptyWords;
@@ -89,6 +90,7 @@ export function PeriodReading({
   figureRoom,
   reasonRoom = [],
   hasNoChart = false,
+  hasNoLine = false,
   inFigurePlace,
   delta,
   nothing,
@@ -156,25 +158,27 @@ export function PeriodReading({
   const read = (
     <>
       {head}
-      <ReadingLine
-        name={`${view}-chart`}
-        part={part}
-        read={readDay}
-        pickedDay={pickedDay}
-        isLoading={isLoading}
-        loadingDates={isOutline || areDatesKnown ? datesOf(period, today) : undefined}
-        roomFor={roomFor}
-        currency={currency}
-        fallbackCurrency={fallbackCurrency}
-        words={words}
-        linksOf={linksOf}
-        isDated={isDated}
-        drawsCompared={drawsCompared}
-        nameOf={nameOf}
-        zero={zero}
-        pageStep={pageStep}
-        hasNoChart={hasNoChart}
-      />
+      {!hasNoLine && (
+        <ReadingLine
+          name={`${view}-chart`}
+          part={part}
+          read={readDay}
+          pickedDay={pickedDay}
+          isLoading={isLoading}
+          loadingDates={isOutline || areDatesKnown ? datesOf(period, today) : undefined}
+          roomFor={roomFor}
+          currency={currency}
+          fallbackCurrency={fallbackCurrency}
+          words={words}
+          linksOf={linksOf}
+          isDated={isDated}
+          drawsCompared={drawsCompared}
+          nameOf={nameOf}
+          zero={zero}
+          pageStep={pageStep}
+          hasNoChart={hasNoChart}
+        />
+      )}
       {children?.(day)}
     </>
   );

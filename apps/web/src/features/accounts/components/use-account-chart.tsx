@@ -1,14 +1,17 @@
 import type {BankAccount} from '@wisp/contracts';
 
+import {EmptyText} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {ResetButton} from '@/features/banking/components/figure-beside-reset';
+import {useHasLine} from '@/features/banking/hooks/use-has-line';
 import {accountBalance} from '@/features/banking/utils/account-groups';
+import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
 import {longestOf} from '@/utils/figure-text';
 import {centsMoney, toCents} from '@/utils/money';
 
-import type {BalanceRange} from '../utils/balance-range';
+import {hasLineOf} from '../utils/balance-readings';
 import {useBalanceOverTime} from './use-balance-over-time';
 
 declare module '@tanstack/react-router' {
@@ -29,6 +32,14 @@ export function useAccountChart(account: BankAccount) {
   });
   const pickedDay = usePickedDay(saved?.day, (day) => keptWith(range, day));
   const balance = accountBalance(account);
+  const counted = [
+    {id: account.id, currency: account.currency, amountNow: balance?.amount ?? null},
+  ];
+  const hasLine = useHasLine({
+    isAsked: !balance,
+    onlyAccount: account.id,
+    hasLineIn: (all) => hasLineOf(all, counted),
+  });
   const {day, days, reading, label, isPicked, delta, line} = useBalanceOverTime({
     part: PART,
     subject: 'Balance',
@@ -36,8 +47,9 @@ export function useAccountChart(account: BankAccount) {
     onRange: (next) => void keep(keptWith(next)),
     pickedDay,
     now: balance ? {cents: toCents(balance.amount), currency: balance.currency} : undefined,
-    counted: [{id: account.id, currency: account.currency, amountNow: balance?.amount ?? null}],
+    counted,
     onlyAccount: account.id,
+    isWaiting: !hasLine,
   });
   const figureOf = (cents: number | null) =>
     cents === null ? '—' : centsMoney(cents, account.currency);
@@ -51,8 +63,17 @@ export function useAccountChart(account: BankAccount) {
         </p>
         <ResetButton isPicked={isPicked} onReset={pickedDay.reset} />
       </div>
-      {delta}
-      {line}
+      {hasLine === false ? (
+        <EmptyText
+          title='No balance known yet'
+          detail='It appears once your bank or a file gives one.'
+        />
+      ) : (
+        <>
+          {delta}
+          {line}
+        </>
+      )}
     </section>
   );
   return {

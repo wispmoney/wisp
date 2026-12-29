@@ -99,7 +99,7 @@ export function ReportDelta({
     <HoldRoom
       room={[
         <DeltaRoom key='flow' {...shared} {...{startedAccounts}} against={flowAgainst(figures)} />,
-        <DeltaRoom key='balance' {...shared} startedAccounts={[]} against={balance} />,
+        <DeltaRoom key='balance' {...shared} startedAccounts={[]} against={balance} isBalance />,
         <div
           key='failed'
           className='flex flex-wrap items-center justify-between gap-x-4 wide:justify-start'
@@ -110,6 +110,7 @@ export function ReportDelta({
         ...uncomparedRooms.map((uncompared, i) => (
           <div key={`balance-${i}`} className={DELTA}>
             <Comparison
+              isBalance
               {...{uncompared, currency, names}}
               compared={null}
               through={null}

@@ -14,15 +14,9 @@ export type EmptyPeriod = {
   title: string;
   detail: string;
   goTo?: ShownPeriod;
-  isAllHidden?: boolean;
 };
 type Known = {firstDate: string | null; lastCoveredDay: string | null; isKnown: boolean};
 type Options = {arrival: Arrival; appears?: string};
-
-export const ALL_HIDDEN = {
-  title: 'All your accounts are hidden',
-  detail: 'Show one to see its figures here.',
-};
 
 const TOO_EARLY = 'No data this far back';
 const startsOn = (day: string) => `Your data starts on ${day}.`;
@@ -51,7 +45,6 @@ export function emptyPeriod(
   const around = (day: string) =>
     shownPeriod({interval: interval === 'custom' ? 'month' : interval, period: day}, calendar);
   if (isKnown) return null;
-  if (arrival === 'all-hidden') return {...ALL_HIDDEN, isAllHidden: true};
   if (firstDate !== null && end < firstDate)
     return {
       title: TOO_EARLY,

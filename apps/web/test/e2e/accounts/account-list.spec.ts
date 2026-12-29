@@ -274,21 +274,19 @@ test.describe('the Accounts total on a 320px phone', () => {
       await expect(accounts.totalFigure).toHaveText(total);
     });
 
-  for (const {name, accountsShown, reason, hasRange} of [
+  for (const {name, accountsShown, reason} of [
     {
-      name: 'names both currencies when neither can be converted into a main one',
+      name: 'names both currencies, without a chart or its ranges, when neither can ever be converted into a main one',
       accountsShown: [checking, {...savings, currency: 'USD'}],
       reason: /^No total, because an exchange rate for EUR and USD is missing$/,
-      hasRange: true,
     },
     {
-      name: 'says that no balance is known instead of a total',
+      name: 'says that no balance is known instead of a total, without a chart or its ranges',
       accountsShown: [
         {...checking, balance: undefined},
         {...savings, balance: undefined},
       ],
       reason: /^No balance known for \d/,
-      hasRange: false,
     },
   ])
     test(name, async ({page, bankData}) => {
@@ -296,8 +294,32 @@ test.describe('the Accounts total on a 320px phone', () => {
       const accounts = await show(page, bankData, accountsShown);
       await expect(accounts.total.getByRole('paragraph').filter({hasText: reason})).toBeVisible();
       await expect(accounts.totalFigure).toHaveCount(0);
-      await expect(accounts.balanceRange(accounts.total)).toHaveCount(hasRange ? 1 : 0);
+      await expect(accounts.total.getByTestId('chart-room')).toHaveCount(0);
+      await expect(accounts.balanceRange(accounts.total)).toHaveCount(0);
     });
+
+  test('without a total in any range there is no chart or range, and with one in All alone both stay, so All leads to it', async ({
+    page,
+    bankData,
+  }) => {
+    await loseDollarRate(page, 'always');
+    const {accounts} = await showDollars(page, bankData, '50.00', null);
+    const range = accounts.balanceRange(accounts.total);
+    await expect(accounts.total).toContainText(
+      'No total, because an exchange rate for USD is missing',
+    );
+    await expect(accounts.total.getByTestId('chart-room')).toHaveCount(0);
+    await expect(range).toHaveCount(0);
+    const [said, first] = await Promise.all([boxOf(accounts.total), boxOf(accounts.banks.first())]);
+    expect(first.y - (said.y + said.height)).toBeLessThan(40);
+
+    await loseDollarRate(page, 'aYearAgo');
+    await page.reload();
+    await expect(accounts.total.getByTestId('chart-room')).toBeEmpty();
+    await expect(accounts.balanceLine(accounts.total)).toHaveCount(0);
+    await range.getByRole('tab', {name: 'All time'}).click();
+    await expect(accounts.balanceLine(accounts.total)).toHaveAttribute('aria-valuetext', /€30\.00/);
+  });
 
   test('shows zero balances and their total as €0.00', async ({page, bankData}) => {
     const accounts = await show(page, bankData, [
@@ -389,10 +411,10 @@ test.describe('the Accounts total on a 320px phone', () => {
     await loseDollarRate(page);
     const {accounts} = await showDollars(page, bankData, '50.00', null);
     const reason = 'No total, because an exchange rate for USD is missing';
-    const said = accounts.total.getByText(/^No /).filter({visible: true});
+    const said = accounts.total.getByText(/^(No |The line )/).filter({visible: true});
     await expect(said).toHaveText([
       reason,
-      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+      /^The line stops after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
     ]);
     await expect(accounts.totalFigure).toHaveCount(0);
     await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
@@ -416,8 +438,8 @@ test.describe('the Accounts total on a 320px phone', () => {
     const emptied = [checking, savings].map((account) => ({...account, balance: '0.00'}));
     const {accounts} = await showDollars(page, bankData, '50.00', null, emptied);
     await expect(accounts.totalFigure).toHaveText('$50.00');
-    await expect(accounts.total.getByText(/^No /).filter({visible: true})).toHaveText([
-      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+    await expect(accounts.total.getByText(/^(No |The line )/).filter({visible: true})).toHaveText([
+      /^The line stops after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
     ]);
     await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
   });

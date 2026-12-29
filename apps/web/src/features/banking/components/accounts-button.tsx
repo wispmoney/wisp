@@ -78,7 +78,10 @@ function AccountGroup({
   const headingId = useId();
   const listed = [...accounts].sort(byName);
   return (
-    <section aria-labelledby={title && headingId} className='not-first:pt-6'>
+    <section
+      aria-labelledby={title && headingId}
+      className='not-first:mt-4 not-first:border-t not-first:border-rule not-first:pt-4'
+    >
       {title && (
         <h3 id={headingId} className='pb-1 font-text text-group text-ink-quiet'>
           {title}

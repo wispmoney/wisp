@@ -851,6 +851,7 @@ function emptyResult(state: PageState) {
     case 'asking':
     case 'recalculating':
     case 'nothing':
+    case 'allHidden':
     case 'data':
       return NOTHING_YET;
   }

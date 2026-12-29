@@ -214,7 +214,7 @@ test('Accounts hides its totals, balances, lines and tables, and a balance below
   await expect(accounts.totalFigure).toHaveText('€750.00');
   await expect(headerTotal).toHaveAttribute('data-total', '€750.00');
   await expect(card).toContainText('-€250.00');
-  await expect(accounts.balanceNote(total)).toHaveText(/^€\d.* less than on /);
+  await expect(accounts.balanceNote(total)).toHaveText(/^€\d.* less than on [^€]+$/);
 
   await hideAmountsElsewhere(page);
   await expect(headerTotal).toHaveAttribute('data-total', '€••••');

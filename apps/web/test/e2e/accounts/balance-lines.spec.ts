@@ -101,9 +101,7 @@ for (const width of [390, 1280])
     await expect.poll(() => replies.map(({interval}) => interval)).toContain('month');
     const {periods} = latest().trend;
     const ends = periods.map(({end}) => shortLabel(end, now));
-    await expect(note).toHaveText(
-      `€110.00 more than on ${ends[0]} ${ends[0]} ${euros(Number(periods[0].total))} `,
-    );
+    await expect(note).toHaveText(`€110.00 more than on ${ends[0]}`);
     await expect(total.getByText('€12,000', {exact: true})).toBeVisible();
     await expect(total.getByText('€0', {exact: true})).toHaveCount(0);
     await expect.poll(shown).toEqual(['Total balance', '€12,110.00']);

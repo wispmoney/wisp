@@ -83,17 +83,28 @@ test('a balance below zero, or nothing but zeros, leaves amounts without shares'
   ).toMatchObject({hasShares: false});
 });
 
-test('an account without a balance or an exchange rate is left out of the shares with its reason', () => {
+test('accounts without a balance or an exchange rate are left out with their reason, and one counted account alone has no share', () => {
+  const left = [
+    {id: 'unknown', currentBalanceAmount: null},
+    {id: 'dollars', currency: 'USD', currentBalanceAmount: '120.00'},
+  ];
   expect(
     mixOf([
-      {id: 'unknown', currentBalanceAmount: null},
-      {id: 'dollars', currency: 'USD', currentBalanceAmount: '120.00'},
+      ...left,
       {id: 'current', currentBalanceAmount: '80.00'},
+      {id: 'savings', currentBalanceAmount: '20.00'},
     ]),
-  ).toEqual({
-    currency: 'EUR',
+  ).toMatchObject({
     hasShares: true,
-    counted: [['current', 8000, 1000]],
+    counted: [
+      ['current', 8000, 800],
+      ['savings', 2000, 200],
+    ],
+  });
+  expect(mixOf([...left, {id: 'current', currentBalanceAmount: '80.00'}])).toEqual({
+    currency: 'EUR',
+    hasShares: false,
+    counted: [['current', 8000, 0]],
     left: [
       ['unknown', 'No balance known'],
       ['dollars', 'Not counted, because an exchange rate for USD is missing'],
