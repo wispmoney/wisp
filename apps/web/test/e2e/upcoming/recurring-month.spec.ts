@@ -180,7 +180,7 @@ for (const viewport of [
       await page.getByRole('tab', {name: 'Income'}).click();
       await expect(page).toHaveURL(/[?&]kind=income/);
       await expect(figureOf(page)).toContainText('€2,500.00');
-      await expect(figureOf(page)).toContainText('1 payment in the next 30 days');
+      await expect(figureOf(page)).toContainText('1 expected in the next 30 days');
       await expect(doneThisMonth(page)).toHaveCount(0);
       await expect(section(page, 'Sunday 25 October')).toContainText('Example Employer');
       expect((await boxOf(calendar(page))).y).toBe(calendarTop);
