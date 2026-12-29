@@ -1,12 +1,8 @@
 import {Repeat} from 'lucide-react';
-import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
-import {roomInAnyFont} from '@/components/core/page-look';
+import {PageTitle} from '@/components/core/page-title';
 import {TitleLine} from '@/components/core/title-line';
-import {useTitleFont} from '@/components/core/use-title-font';
-
-import {UPCOMING_TITLE} from '../schedule-look';
 
 export type TitleProps = {
   onAll?: () => void;
@@ -15,8 +11,6 @@ export type TitleProps = {
 };
 
 export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitleProps) {
-  const title = useRef<HTMLHeadingElement>(null);
-  const font = useTitleFont(title);
   return (
     <TitleLine
       tools={
@@ -34,14 +28,7 @@ export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitlePr
         )
       }
     >
-      <h1
-        ref={title}
-        tabIndex={-1}
-        style={roomInAnyFont('Upcoming')}
-        className={`${font} ${UPCOMING_TITLE}`}
-      >
-        Upcoming
-      </h1>
+      <PageTitle tabIndex={-1}>Upcoming</PageTitle>
     </TitleLine>
   );
 }

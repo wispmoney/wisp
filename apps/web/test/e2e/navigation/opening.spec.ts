@@ -17,7 +17,7 @@ import {
 } from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, expectLoaded, setTextSize, storeTheme, useAndroidSerif} from '../../utils/layout';
+import {expectLoaded, setTextSize, storeTheme, useAndroidSerif} from '../../utils/layout';
 import {
   MAIN_CODE,
   openBeforeCode,
@@ -152,12 +152,12 @@ const PAGES: {
     controls: (page) => ({title: title(page, 'Add data')}),
     figures: () => ({}),
   },
-  ...['/settings', '/settings/security'].map((path) => ({
+  ...['/settings', '/settings/login'].map((path) => ({
     name: path,
     path,
-    loaded: (page: Page) => title(page, /^(Settings|Security)$/),
+    loaded: (page: Page) => title(page, /^(Settings|Login and security)$/),
     controls: (page: Page) => ({
-      title: title(page, /^(Settings|Security)$/),
+      title: title(page, /^(Settings|Login and security)$/),
       back: page.getByRole('button', {name: /^(Home|Settings)$/}),
       ...(path === '/settings' && {'first-row': settingsRow(page)}),
     }),
@@ -256,33 +256,6 @@ test.describe('before the app code runs', () => {
           await page.unroute(REPORTING_CURRENCY);
         });
     });
-
-  test('Home opened in another window size draws a row for each task it had', async ({
-    page,
-    bankData,
-  }) => {
-    const bank = {syncStatus: 'EXPIRED' as const, accounts: [{balance: '100.00'}]};
-    for (const bankName of ['Example Bank', 'Sample Bank']) await bankData({...bank, bankName});
-    await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/');
-    const tasks = home(page).section('Needs you').getByRole('listitem');
-    await expect(tasks).toHaveCount(2);
-    await expectLoaded(page.getByRole('main'));
-    await page.goto('about:blank');
-    await page.setViewportSize({width: 1240, height: 900});
-    const release = await openBeforeCode(page, '/');
-    try {
-      const {part} = openingFrame(page);
-      await expect(part('needs').locator('[data-bone-row]')).toHaveCount(2);
-      const drawn = await boxOf(part('needs'));
-      release();
-      await expect(tasks).toHaveCount(2);
-      const {height} = await boxOf(home(page).section('Needs you'));
-      expect(Math.abs(height - drawn.height)).toBeLessThanOrEqual(1);
-    } finally {
-      release();
-    }
-  });
 
   test.describe('during first setup', () => {
     test.use({inSetup: true});

@@ -1,4 +1,4 @@
-import {ChevronDown, ChevronLeft, ChevronRight, Plus} from 'lucide-react';
+import {ChevronDown, ChevronLeft, ChevronRight, ListTodo, Plus, Settings} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {ChartRoom} from '@/components/charts/plot-frame';
@@ -6,14 +6,13 @@ import {Button} from '@/components/core/button';
 import {FIELD_LOOK} from '@/components/core/field';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
-import {IconButton} from '@/components/core/icon-button';
+import {IconButton, PlaceMark} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {PAGE_TITLE, PHONE_ROW, TITLE_ROW, roomInAnyFont} from '@/components/core/page-look';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {TotalBone} from '@/components/core/total';
 import {PHONE_HEADER} from '@/components/shared/layout/phone-frame-look';
-import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
 import {DayLine, type LineRoom} from '@/features/banking/components/day-line';
 import {FigureBesideReset} from '@/features/banking/components/figure-beside-reset';
 import {ReasonRoom} from '@/features/banking/components/period-reading';
@@ -36,10 +35,16 @@ export const TitleBone = ({words, look = PAGE_TITLE}: {words: string; look?: str
   </h1>
 );
 
-export const Circle = ({className}: {className?: string}) => (
-  <span data-part='profile' className={cn(PROFILE, className)}>
-    <span className={PROFILE_MARK} />
-  </span>
+export const ToDoMark = () => <IconButton label='To do' icon={<ListTodo />} />;
+
+export const SettingsMark = () => (
+  <IconButton
+    data-part='settings'
+    variant='place'
+    label='Settings'
+    icon={<Settings />}
+    mark={<PlaceMark />}
+  />
 );
 
 export const AddButton = ({className}: {className?: string}) => (

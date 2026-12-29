@@ -4,13 +4,18 @@ import {useCallback, useEffect, useRef} from 'react';
 import {useHistoryStepBack} from '@/hooks/use-history-step-back';
 import {useListedRow} from '@/hooks/use-listed-row';
 import {useShownEntry, withoutOpener} from '@/hooks/use-shown-entry';
-import {holdPageScroll, isPartlyInView, keepInPlace, keepRowInView} from '@/utils/page-scroller';
+import {
+  bringIntoView,
+  holdPageScroll,
+  isPartlyInView,
+  keepInPlace,
+  keepRowInView,
+} from '@/utils/page-scroller';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
     accountOpenedAt?: number;
     isAccountFromMix?: boolean;
-    isFromHome?: boolean;
   }
 }
 
@@ -20,7 +25,7 @@ export const mixRow = (accountId: string) => `account-mix-${accountId}`;
 
 const ROWS = 'main [data-testid^="account-row-"]';
 
-type View = {accountId?: string; range?: '3m' | 'all'; day?: string};
+type View = {accountId?: string; join?: string; range?: '3m' | 'all'; day?: string};
 
 const accountIn = (location: {search: View} | undefined) => location?.search.accountId;
 
@@ -34,13 +39,14 @@ export function useOpenedAccount({accountId, range, day}: View) {
   const lastOpened = useRef<{id: string; isFromMix?: boolean}>(undefined);
 
   const returnFocus = useCallback(() => {
-    const isOpenAgain = accountIn(router.state.location) !== undefined;
-    if (!lastOpened.current || isOpenAgain) return;
+    const {location} = router.state;
+    const isPanelTaken = accountIn(location) !== undefined || location.search.join;
+    if (!lastOpened.current || isPanelTaken) return;
     const {id, isFromMix} = lastOpened.current;
     const inMix = isFromMix ? buttonOf(mixRow(id)) : null;
     const row = inMix ?? rowOrNearest(accountRow(id));
     row?.focus({preventScroll: true});
-    if (row && (inMix || !isPartlyInView(row))) row.scrollIntoView({block: 'nearest'});
+    if (isFromMix && row && (inMix || !isPartlyInView(row))) bringIntoView(row);
   }, [router, rowOrNearest, buttonOf]);
 
   useEffect(() => {
@@ -79,7 +85,7 @@ export function useOpenedAccount({accountId, range, day}: View) {
     if (button) keepInPlace(button);
     const {__TSR_index: index} = router.history.location.state;
     void navigate({
-      search: (prev) => ({...prev, accountId: id}),
+      search: (prev) => ({...prev, accountId: id, join: undefined}),
       state: (prev) => ({
         ...(accountId ? withoutOpener(prev) : {accountOpenedAt: index + 1}),
         isAccountFromMix: from === 'mix',

@@ -227,6 +227,37 @@ test.describe('Your data', () => {
     await expect(download).toBeEnabled();
   });
 
+  for (const width of [320, 390, 1440])
+    test(`at ${width}px, Delete Wisp account keeps its place while the export and the imports load, when they cannot be loaded, and once the imports are in`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 844});
+      await importPayments(page);
+      const {root} = settingsDialog(page);
+      const remove = root.getByRole('button', {name: 'Delete Wisp account'});
+      const imports = root.getByRole('region', {name: 'Imports', exact: true});
+      const reads = [`${API_URL}/data-exports/latest`, `${API_URL}/bank-imports`];
+      const releases = await Promise.all(
+        reads.map((url) => holdRequests(page, url, {then: (route) => fulfillError(route, 500)})),
+      );
+      await page.goto('/settings/data');
+      await expect(imports.getByText('Loading imports')).toBeAttached();
+      const place = await boxOf(remove);
+      releases.forEach((release) => release());
+      await expect(imports.getByRole('alert')).toContainText("Couldn't load your imports", {
+        timeout: 15_000,
+      });
+      await expect(root.getByRole('alert')).toHaveCount(2);
+      expect(await boxOf(remove), 'failed').toEqual(place);
+
+      for (const url of reads) await page.unroute(url);
+      await imports.getByRole('button', {name: 'Try again'}).click();
+      await expect(imports.getByRole('listitem')).toHaveCount(1);
+      expect(await boxOf(remove), 'loaded').toEqual(place);
+    });
+
   test('an export that could not be prepared says so and can be started again', async ({
     page,
     freshAccount: _account,
@@ -266,9 +297,9 @@ test.describe('Your data', () => {
     await expect(aiSwitch).toHaveAccessibleDescription(
       'The AI chooses a category for new transactions.',
     );
-    await expect(settings).toContainText(
-      '20,000 of 20,000 transactions left. It refills by 100 a day.',
-    );
+    await expect(
+      settings.getByText('The AI can categorize 20,000 more transactions.', {exact: true}),
+    ).toBeVisible();
     await settings.getByRole('link', {name: '2,000 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await expect(filterChip(page, 'Waiting')).toBeVisible();
@@ -303,7 +334,7 @@ test.describe('Your data', () => {
     const settings = settingsDialog(page).root;
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     const waiting = settings.getByRole('link', {name: '2,000 waiting'});
-    await expect(settings).toContainText('It refills by 100 a day.');
+    await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
     const refuse = await holdRequests(page, `${API_URL}/accounts/me`, {
       method: 'PATCH',
       then: (route) => fulfillError(route, 500),
@@ -311,7 +342,7 @@ test.describe('Your data', () => {
     try {
       await aiSwitch.click();
       await expect(aiSwitch).toHaveAccessibleDescription('Saving…');
-      await expect(settings).toContainText('It refills by 100 a day.');
+      await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
     } finally {
       refuse();
     }
@@ -342,6 +373,6 @@ test.describe('Your data', () => {
     await pastTheRetries(page, settings.getByText("Couldn't load your AI allowance"));
     await page.unroute(ALLOWANCE);
     await settings.getByRole('button', {name: 'Try again'}).click();
-    await expect(settings).toContainText('It refills by 100 a day.');
+    await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
   });
 });

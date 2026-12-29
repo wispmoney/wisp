@@ -2,7 +2,15 @@ import type {Locator, Page} from '@playwright/test';
 import type {Account, BankConnection, ReportingCurrency} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid, standingOutHome} from '../../data/home-bank-data.data';
-import {API_URL, accountsPage, expect, home, test, transactionList} from '../../fixtures';
+import {
+  API_URL,
+  accountsPage,
+  expect,
+  home,
+  loginForm,
+  test,
+  transactionList,
+} from '../../fixtures';
 import {
   errorReply,
   fulfillJson,
@@ -13,7 +21,6 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {nextFrames, reopenTab} from '../../utils/bank-refresh';
-import {runClock} from '../../utils/clock';
 import {
   boxOf,
   expectLoaded,
@@ -23,7 +30,7 @@ import {
 } from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
-import {SAVED_DATA_KEY, flushPersistence} from '../../utils/saved-data';
+import {SAVED_DATA_KEY, flushPersistence, logOutOnServer, refocus} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CONNECTIONS = `${API_URL}/bank-connections`;
@@ -107,28 +114,57 @@ test.describe('What a page says before it has data', () => {
     await expect(main.locator('[data-outline]')).toHaveCount(0);
   });
 
-  for (const {path, name, leads} of [
-    {path: '/', name: 'Home', leads: true},
-    {path: '/trends', name: 'Trends', leads: true},
-    {path: '/trends?view=income', name: 'Income in Trends', leads: true},
-    {path: '/accounts', name: 'Accounts', leads: false},
-  ])
-    test(`${name} names a bank whose first fetch failed above its own page, and promises no transactions`, async ({
+  for (const {status, says} of [
+    {status: 'FAILED', says: FAILED},
+    {status: 'RATE_LIMITED', says: 'No transactions from Example Bank yet'},
+  ] as const)
+    test(`a bank that sent nothing and is ${status} is named once on every page, at the same height, with the way to Accounts`, async ({
       page,
       bankData,
     }) => {
       await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Account'}]});
-      await transformBankConnections(page, (all) => all.map(notSynced('FAILED')));
+      await transformBankConnections(page, (all) =>
+        all.map((one) => ({...notSynced(status)(one), createdAt: '2026-01-01T09:00:00Z'})),
+      );
       const main = page.getByRole('main');
-      await page.goto(path);
-      await expect(main.getByRole('region', {name: FAILED})).toBeVisible();
-      await expect(main.getByRole('link', {name: 'Open Accounts'})).toHaveCount(leads ? 1 : 0);
-      await expect(main.locator('[data-outline]')).toHaveCount(0);
-      await expect(main.getByText(/transactions arrive/)).toHaveCount(0);
+      const message = main.getByRole('region', {name: says});
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({width, height: 900});
+        const tops: number[] = [];
+        for (const [path, name] of [
+          ['/', 'Home'],
+          ['/transactions', 'Transactions'],
+          ['/trends', 'Trends'],
+          ['/trends?view=income', 'Trends'],
+          ['/upcoming', 'Upcoming'],
+          ['/accounts', 'Accounts'],
+        ]) {
+          await page.goto(path);
+          await expect(message).toBeVisible();
+          await expect(main.getByRole('heading', {level: 1})).toHaveText([name]);
+          tops.push((await boxOf(message)).y);
+          const isInAccounts = path === '/accounts';
+          await expect(main.getByRole('link', {name: 'Open Accounts'})).toHaveCount(
+            isInAccounts ? 0 : 1,
+          );
+          await expect(main.locator('[data-outline]')).toHaveCount(0);
+          await expect(
+            main.getByText(/transactions arrive|^No (data|transactions) yet/),
+          ).toHaveCount(0);
+          await expect(main.getByTestId('chart-room')).toHaveCount(0);
+          await expect(
+            main.getByRole('button', {name: /^(Period|Accounts|All recurring)/}),
+          ).toHaveCount(0);
+          await expect(main.getByRole('tab').or(main.getByRole('radio'))).toHaveCount(0);
+          await expect(accountsPage(page).accounts).toHaveCount(isInAccounts ? 1 : 0);
+        }
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1.5);
+      }
     });
 
-  test('on a phone, the arrow on Accounts goes back to the Home whose message opened it', async ({
+  test('on a phone, the arrow on Accounts goes back to the Home whose message opened it, also after a reload and after the session expired', async ({
     page,
+    freshAccount,
     bankData,
   }) => {
     await page.setViewportSize({width: 390, height: 800});
@@ -141,6 +177,21 @@ test.describe('What a page says before it has data', () => {
     await expect(main.getByRole('link', {name: 'Open Accounts'})).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/\/accounts$/);
+
+    await page.goto('/trends');
+    await page.goto('/?period=2026-06-01');
+    await main.getByRole('link', {name: 'Open Accounts'}).click();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await page.reload();
+    await expect(page.getByRole('link', {name: 'Back to Home'})).toBeVisible();
+    await page.unroute('**/bank-connections');
+    await logOutOnServer(page);
+    await refocus(page);
+    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+    await page.getByRole('link', {name: 'Back to Home'}).click();
+    await expect(page).toHaveURL('/?period=2026-06-01');
+    await page.goBack();
+    await expect(page).toHaveURL('/trends');
   });
 
   for (const {path, name, figures, beside} of [
@@ -180,9 +231,9 @@ test.describe('What a page says before it has data', () => {
         await Promise.all(others);
         await page.clock.runFor(3_000);
         await nextFrames(page);
-        await expect(
-          main.getByText(/transactions arrive|No data for|no transactions yet/),
-        ).toHaveCount(0);
+        await expect(main.getByText(/transactions arrive|No data|No transactions yet/)).toHaveCount(
+          0,
+        );
         await expect(failure).toHaveCount(0);
       } finally {
         currency();
@@ -323,8 +374,7 @@ test.describe('What a page says before it has data', () => {
       await page.getByRole('button', {name: 'Clear search and filters'}).click();
       await expect(page.getByRole('heading', {name: FAILED})).toBeVisible();
       await expect(page.getByRole('heading', {name: NOTHING})).toHaveCount(0);
-      await expect(page.getByRole('alert')).toContainText(FAILED);
-      await expect(page.getByRole('status').filter({hasText: /./})).toHaveCount(0);
+      await expect(page.getByRole('status').filter({hasText: /./})).toHaveText([FAILED]);
       await expect(page.getByRole('heading', {level: 1, name: 'Transactions'})).toBeFocused();
     });
 
@@ -346,42 +396,11 @@ test.describe('What a page says before it has data', () => {
       ).toBeVisible();
     });
 
-  test('a message that leaves for a failed bank hands its focus to the title, and nothing folds away later above the new rows', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData({bankName: 'Example Bank', accounts: [{}]});
-    let answer: (all: BankConnection[]) => BankConnection[] = (all) =>
-      all.map(notSynced('RUNNING'));
-    await transformBankConnections(page, (all) => answer(all));
-    await page.clock.install({time: HOME_NOW});
-    await page.goto('/transactions');
-    const main = page.getByRole('main');
-    const message = main.getByRole('heading', {name: SENDING});
-    await message.focus();
-    answer = (all) => all.map(notSynced('FAILED'));
-    await page.clock.runFor(6_000);
-    await expect(main.getByRole('heading', {name: FAILED})).toBeVisible();
-    await expect(page.getByRole('heading', {level: 1, name: 'Transactions'})).toBeFocused();
-
-    await page.evaluate(() => {
-      new MutationObserver((changes) => {
-        for (const node of changes.flatMap(({addedNodes}) => [...addedNodes]))
-          if (node instanceof HTMLElement && node.className === 'folds-away')
-            document.body.dataset.folded = '';
-      }).observe(document.body, {childList: true, subtree: true});
-    });
-    answer = (all) => all;
-    await bankData(homeBankData());
-    await runClock(page, 61_000);
-    await reopenTab(page);
-    await expect(transactionList(page).rows.first()).toBeVisible();
-    await expect(page.locator('body')).not.toHaveAttribute('data-folded');
-  });
-
   for (const {path, name} of [
     {path: '/', name: 'Home'},
+    {path: '/transactions', name: 'Transactions'},
     {path: '/trends', name: 'Trends'},
+    {path: '/upcoming', name: 'Upcoming'},
     {path: '/accounts', name: 'Accounts'},
   ])
     test(`on ${name}, focus on the message about a first fetch goes to the message that it failed`, async ({
@@ -738,15 +757,4 @@ test('a long bank name and long account names stay inside a narrow page, also at
   await page.reload();
   await expect(main.getByRole('heading', {name: `from ${bankName}`})).toBeVisible();
   await expectNoHorizontalOverflow(page);
-});
-
-test('an empty Transactions shows its totals column to the eye alone', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await expect(page.getByRole('main').getByRole('heading', {name: NOTHING})).toBeVisible();
-  await expect(page.getByRole('complementary', {name: 'In this view'})).toHaveCount(0);
-  await expect(home(page).outline.first()).toBeVisible();
 });

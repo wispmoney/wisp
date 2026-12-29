@@ -40,7 +40,7 @@ export function LoadingSection({part, count, height, withYear, ...heading}: Sect
 }
 
 export function SectionNote({children}: {children: ReactNode}) {
-  return <p className='py-3 font-text text-detail text-balance text-ink-quiet'>{children}</p>;
+  return <p className='py-3 font-text text-detail text-pretty text-ink-quiet'>{children}</p>;
 }
 
 type FailedProps = {

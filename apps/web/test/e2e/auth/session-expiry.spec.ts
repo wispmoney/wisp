@@ -15,8 +15,7 @@ import {
   expect,
   home,
   loginForm,
-  profileSettings,
-  securitySettings,
+  loginSettings,
   settingsDialog,
   signupForm,
   test,
@@ -200,6 +199,8 @@ test.describe('logging in again after the session expired', () => {
   }) => {
     const other = await createVerifiedAccount(request);
     const {bankAccounts} = await bankData(COFFEE);
+    await page.goto('/transactions?search=coffee');
+    await settingsDialog(page).open();
     await openTransaction(page, bankAccounts[0].transactionIds[0]);
     await expire(page);
     await loginForm(page).submitWith(other.email, other.password);
@@ -216,12 +217,12 @@ test.describe('logging in again after the session expired', () => {
     freshAccount: _account,
   }) => {
     const other = await createVerifiedAccount(request);
-    await page.goto('/settings/profile?form=change-email');
-    await expect(profileSettings(page).emailForm).toBeVisible();
+    await page.goto('/settings/login?form=change-email');
+    await expect(loginSettings(page).emailForm).toBeVisible();
     await expire(page);
     await loginForm(page).submitWith(other.email, other.password);
     await expect(settingsDialog(page).root).toContainText(other.email);
-    await expect(page).toHaveURL('/settings/profile');
+    await expect(page).toHaveURL('/settings/login');
   });
 
   test('a tab that another tab logged out returns to its own page', async ({
@@ -233,14 +234,14 @@ test.describe('logging in again after the session expired', () => {
     await expect(transactionList(page).title).toBeVisible();
     await expect.poll(() => readSavedData(page)).not.toBe(null);
     const other = await context.newPage();
-    await other.goto('/settings/security');
+    await other.goto('/settings/login');
     await expect(settingsDialog(other).root).toBeVisible();
 
     await expire(page);
     await expect(other).toHaveURL('/login');
     await loginForm(other).submitWith(freshAccount.email, freshAccount.password);
     await expect(settingsDialog(other).root).toBeVisible();
-    await expect(other).toHaveURL('/settings/security');
+    await expect(other).toHaveURL('/settings/login');
   });
 });
 
@@ -291,16 +292,16 @@ test('redirects to login when the session expires before an email change is sent
   freshAccount,
 }) => {
   const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
-  await page.goto('/settings/profile');
-  await expect(profileSettings(page).email).toContainText(freshAccount.email);
+  await page.goto('/settings/login');
+  await expect(loginSettings(page).email).toContainText(freshAccount.email);
   await (await connectionsResponse).finished();
 
-  await profileSettings(page).changeEmail.click();
-  await profileSettings(page).newEmail.fill('new-user@example.com');
-  await profileSettings(page).currentPassword.fill(freshAccount.password);
+  await loginSettings(page).changeEmail.click();
+  await loginSettings(page).newEmail.fill('new-user@example.com');
+  await loginSettings(page).emailPassword.fill(freshAccount.password);
   await page.context().clearCookies();
   const requestResponse = page.waitForResponse(`${API_URL}/auth/change-email/request`);
-  await profileSettings(page).sendLink.click();
+  await loginSettings(page).sendLink.click();
   expect((await requestResponse).status()).toBe(401);
 
   await expect(page.getByText('You were logged out')).toBeVisible();
@@ -317,15 +318,15 @@ test('redirects to login when the session expires before a password change is se
     `${API_URL}/auth/sessions`,
     `${API_URL}/accounts/me`,
   ].map((url) => page.waitForResponse(url));
-  await page.goto('/settings/security');
+  await page.goto('/settings/login');
   for (const response of initialResponses) await (await response).finished();
 
-  await securitySettings(page).changePassword.click();
-  await securitySettings(page).currentPassword.fill(freshAccount.password);
-  await securitySettings(page).newPassword.fill('newSecurePassword123');
+  await loginSettings(page).changePassword.click();
+  await loginSettings(page).currentPassword.fill(freshAccount.password);
+  await loginSettings(page).newPassword.fill('newSecurePassword123');
   await page.context().clearCookies();
   const changeResponse = page.waitForResponse(`${API_URL}/auth/change-password`);
-  await securitySettings(page).confirmPassword.click();
+  await loginSettings(page).confirmPassword.click();
   expect((await changeResponse).status()).toBe(401);
 
   await expect(page.getByText('You were logged out')).toBeVisible();

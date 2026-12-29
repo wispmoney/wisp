@@ -2,6 +2,7 @@ import type {ComponentProps, ReactNode} from 'react';
 
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
+import {cn} from '@/utils/cn';
 import type {FigureText} from '@/utils/figure-text';
 
 export const STAT =
@@ -36,10 +37,15 @@ export const StatLabel = ({icon, children}: {icon: ReactNode; children: string})
 
 export const LEFT_BY_THEN = 'Left over by then';
 
-type StatRoomProps = {icon: ReactNode; widest: FigureText; children: ReactNode};
+type StatRoomProps = {
+  icon: ReactNode;
+  widest: FigureText;
+  isHidden?: boolean;
+  children: ReactNode;
+};
 
-export const StatRoom = ({icon, widest, children}: StatRoomProps) => (
-  <div>
+export const StatRoom = ({icon, widest, isHidden = false, children}: StatRoomProps) => (
+  <div className={cn(isHidden && 'invisible')}>
     <HoldRoom
       room={[widest, {text: '0'}].map((figure) => (
         <span key={figure.text} className={STAT}>

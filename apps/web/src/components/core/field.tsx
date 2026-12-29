@@ -26,7 +26,7 @@ import {Tooltip} from './tooltip';
 import {useMeasured, widthOf} from './use-measured';
 
 export const FIELD_LOOK =
-  'rounded-field bg-surface px-3 forced-colors:border forced-colors:border-forced-edge';
+  'rounded-field ground-surface px-3 forced-colors:border forced-colors:border-forced-edge';
 const FIELD_BOX = cn(
   FIELD_LOOK,
   'focus-inside field-ring flex min-h-field w-full items-center gap-2.5 font-text text-ink-quiet has-disabled:opacity-50 [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
@@ -65,7 +65,7 @@ const Width = ({words}: {words: string}) => (
 );
 
 const LABEL = 'min-w-0 pb-1.5';
-const UNDER = 'pt-1.5 text-detail text-balance text-ink-quiet';
+const UNDER = 'pt-1.5 text-detail text-pretty text-ink-quiet';
 
 type Beside = {label: string; beside: ReactNode; text: string | undefined};
 
@@ -462,25 +462,45 @@ type SearchFieldProps = InputProps & {
   input?: ReactElement<ComponentProps<'input'>>;
   onClear?: () => void;
   fromRow?: boolean;
+  shortHint?: string;
 };
 
 export function SearchField({
   label,
+  shortHint,
   input = <input />,
   onClear,
   fromRow = false,
   ...props
 }: SearchFieldProps) {
+  const wholeHint = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(true);
+  useMeasured(
+    wholeHint,
+    shortHint === undefined ? null : `${label}${Boolean(onClear)}`,
+    (hint) => [hint.closest('label')!.querySelector('input')!],
+    (hint, [room]) => setFits(widthOf(hint) <= widthOf(room)),
+  );
+  const field = cloneElement(input, {
+    type: 'search',
+    'aria-label': label,
+    placeholder: fits ? label : shortHint,
+    className: cn(FIELD_INPUT, onClear && '[&::-webkit-search-cancel-button]:appearance-none'),
+    ...props,
+  });
   return (
     <label data-field className={cn(FIELD_BOX, fromRow && 'from-row')}>
       <Search aria-hidden />
-      {cloneElement(input, {
-        type: 'search',
-        'aria-label': label,
-        placeholder: label,
-        className: cn(FIELD_INPUT, onClear && '[&::-webkit-search-cancel-button]:appearance-none'),
-        ...props,
-      })}
+      {field}
+      {shortHint !== undefined && (
+        <span aria-hidden className='invisible absolute size-0 overflow-clip'>
+          <span
+            ref={wholeHint}
+            data-label={label}
+            className='block w-max text-field after:content-[attr(data-label)]'
+          />
+        </span>
+      )}
       {onClear && (
         <span className='-mr-2 flex shrink-0'>
           <IconButton variant='field' label='Clear search' icon={<X />} onClick={onClear} />

@@ -1,9 +1,7 @@
-import {X} from 'lucide-react';
 import * as React from 'react';
 import {Drawer as DrawerPrimitive} from 'vaul';
 
 import {keepOpenForNotices} from '@/components/core/notice';
-import {Button} from '@/components/ui/button';
 import {useHeightAboveKeyboard} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
 import {guardsOpened} from '@/utils/double-press';
@@ -18,19 +16,6 @@ const DrawerTrigger = DrawerPrimitive.Trigger;
 const DrawerPortal = DrawerPrimitive.Portal;
 
 const DrawerClose = DrawerPrimitive.Close;
-
-const DrawerCornerClose = ({className}: {className?: string}) => (
-  <DrawerPrimitive.Close asChild>
-    <Button
-      variant='ghost'
-      size='icon'
-      className={cn('absolute top-1.5 right-2 size-11 text-muted-foreground', className)}
-      aria-label='Close'
-    >
-      <X aria-hidden='true' />
-    </Button>
-  </DrawerPrimitive.Close>
-);
 
 const DrawerOverlay = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Overlay>,
@@ -72,7 +57,7 @@ const DrawerContent = React.forwardRef<
         onInteractOutside={keepOpenForNotices}
         onEscapeKeyDown={keepOpenForNotices}
         className={cn(
-          'overlay-motion fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[calc(100dvh-(--spacing(4)))] flex-col overflow-y-auto overscroll-contain rounded-t-lg border bg-card text-card-foreground outline-hidden after:hidden',
+          'overlay-motion fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[calc(100dvh-(--spacing(4)))] flex-col overflow-y-auto overscroll-contain rounded-t-lg border ground-card text-card-foreground outline-hidden after:hidden',
           className,
           aboveKeyboard !== null && 'h-auto!',
         )}
@@ -140,7 +125,6 @@ export {
   DrawerOverlay,
   DrawerTrigger,
   DrawerClose,
-  DrawerCornerClose,
   DrawerContent,
   DrawerHeader,
   DrawerFooter,

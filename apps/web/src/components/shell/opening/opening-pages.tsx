@@ -30,13 +30,9 @@ import {TotalLabel} from '@/features/accounts/components/total-label';
 import {RANGE_TABS} from '@/features/accounts/utils/balance-range';
 import {SETUP_TITLE, SKIP_SETUP} from '@/features/add-data/utils/first-setup-copy';
 import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
-import {SectionRowBones} from '@/features/home/components/home-bones';
-import {HOME_SECTIONS} from '@/features/home/utils/section-names';
-import {SETTINGS_GROUPS} from '@/features/settings/sections';
+import {SETTINGS_SECTIONS} from '@/features/settings/sections';
 import {
   BESIDE_SECTION,
-  SECTIONS,
-  SECTIONS_NAME,
   SECTION_COLUMN,
   SETTINGS_COLUMNS,
   UNDER_TITLE,
@@ -60,7 +56,6 @@ import {
   SUMMARY_ROW,
   TOTAL_PLACE,
   TOTAL_ROOM,
-  UPCOMING_TITLE,
 } from '@/features/upcoming/schedule-look';
 import {cn} from '@/utils/cn';
 
@@ -70,7 +65,6 @@ import {
   AddButton,
   Balance,
   ChartBones,
-  Circle,
   DayLineBones,
   Delta,
   FieldBones,
@@ -78,12 +72,14 @@ import {
   ReportDeltaBones,
   ReportTotal,
   Section,
+  SettingsMark,
   SpendingDeltaRoom,
   StatBones,
   StepperBones,
   TabletRow,
   TitleBone,
   TitleInPage,
+  ToDoMark,
   Total,
 } from './opening-parts';
 
@@ -93,7 +89,8 @@ const homeRow = (
   <>
     <Balance />
     <AddButton className='ml-auto' />
-    <Circle />
+    <ToDoMark />
+    <SettingsMark />
   </>
 );
 
@@ -130,12 +127,6 @@ const home: OpeningPage = {
             </div>
             <div data-part='section' className='wide:hidden'>
               <Section words='By category' rows={3} hasBar />
-            </div>
-            <div data-needs className='max-wide:hidden'>
-              <SectionHeading title={<WordBone words={HOME_SECTIONS.needs} />} />
-              <div data-room='needsRoom' className='overflow-hidden'>
-                <SectionRowBones part='needs' count={1} />
-              </div>
             </div>
             <div data-part='section' className='max-wide:hidden'>
               <Section words='Latest transactions' rows={4} />
@@ -260,7 +251,7 @@ const upcomingTitle = (
       </Button>
     }
   >
-    <TitleBone words='Upcoming' look={UPCOMING_TITLE} />
+    <TitleBone words='Upcoming' />
   </TitleLine>
 );
 
@@ -279,6 +270,7 @@ const upcoming: OpeningPage = {
                 <div className={KIND_PLACE}>
                   <PageSwitch
                     label='Kind'
+                    canAlert
                     value='Bills'
                     onValueChange={nothing}
                     items={tabsOf(['Bills', 'Income'])}
@@ -369,37 +361,16 @@ const accounts: OpeningPage = {
   ),
 };
 
-const placeRow = (title: string, mark: string, detail?: string) => (
-  <Row
-    key={title}
-    look='place'
-    icon={false}
-    leading={<LineBone className={mark} />}
-    title={<WordBone words={title} />}
-    detail={detail && <WordBone words={detail} />}
-  />
-);
-
-const EMAIL = 'user@example.com';
-
-const settingsList = (
-  <>
-    <div data-part='first-row' className='wide:hidden'>
-      {placeRow(EMAIL, 'size-avatar')}
-    </div>
-    <div data-part='first-row' className='max-wide:hidden'>
-      {placeRow(EMAIL, 'size-avatar', 'Profile')}
-    </div>
-    {SETTINGS_GROUPS.map(({label, sections}) => (
-      <div key={label} className={SECTIONS}>
-        <div className={SECTIONS_NAME}>
-          <WordBone words={label} />
-        </div>
-        {sections.map((section) => placeRow(section.label, 'size-4.5'))}
-      </div>
-    ))}
-  </>
-);
+const settingsList = SETTINGS_SECTIONS.map(({key, label}, at) => (
+  <div key={key} data-part={at === 0 ? 'first-row' : undefined}>
+    <Row
+      look='place'
+      icon={false}
+      leading={<LineBone className='size-4.5' />}
+      title={<WordBone words={label} />}
+    />
+  </div>
+));
 
 const back = (
   <Button data-part='back' variant='text' tone='ink' icon={<ArrowLeft />}>

@@ -219,7 +219,16 @@ export type BankAccount = {
  * {@link BankAccountJoinUndoError} when anything changed the joined account's transactions since. Undoing again answers
  * 204 and changes nothing.
  */
-export type BankAccountJoinUndo = {undoId: string; importedAccountId: string; undoableUntil: string};
+export type BankAccountJoinUndo = {
+	undoId: string;
+	importedAccountId: string;
+	undoableUntil: string;
+	/**
+	 * What is left until `undoableUntil` when the API answers, in every answer. The web app counts it from the answer's arrival, for a
+	 * device whose clock is wrong, and keeps only that moment.
+	 */
+	undoableForMs?: number;
+};
 
 /**
  * Why a join can't be undone (410): its hour has passed (`undo_expired`), or a sync, an edit or an import changed the

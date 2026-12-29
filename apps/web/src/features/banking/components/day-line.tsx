@@ -1,15 +1,13 @@
 import {ChevronRight} from 'lucide-react';
 import type {ReactNode} from 'react';
 
-import {LinkEnd} from '@/components/core/button';
-import {MoneyWords} from '@/components/core/figure';
+import {LinkWords} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
 import {TEXT_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {cn} from '@/utils/cn';
 import {dayLabel} from '@/utils/day-labels';
-import {centsMoney} from '@/utils/money';
 
-import {LONGEST_DAY} from '../utils/line-room';
+import {LONGEST_DAY, onlyDay} from '../utils/line-room';
 import type {ReadingDay} from '../utils/reading-days';
 
 export type LongestLink = {day: ReadingDay; only?: (day: ReadingDay) => string};
@@ -40,7 +38,9 @@ export function DayLine({
             room={[
               ...longest.map(({day, only}, i) => (
                 <span key={i} className={LINK_ROOM}>
-                  <OnlyDay day={day} currency={currency} only={only} />
+                  <LinkWords trailingIcon={<ChevronRight aria-hidden />}>
+                    {onlyDay({day, only}, currency)}
+                  </LinkWords>
                 </span>
               )),
               <NothingOn key='nothing' day={LONGEST_DAY[0].day} nothing={nothing} />,
@@ -75,23 +75,4 @@ export function NothingOn({
   nothing: ((day: string) => string) | undefined;
 }) {
   return nothing && <p className='text-link text-ink-quiet'>{nothing(dayLabel(day.date))}</p>;
-}
-
-export function OnlyDay({day, currency, only}: LongestLink & {currency: string}) {
-  const end = <ChevronRight aria-hidden />;
-  if (only || day.only === null)
-    return (
-      <span>
-        {only?.(day)}
-        <LinkEnd icon={end}>{'\u2060'}</LinkEnd>
-      </span>
-    );
-  return (
-    <span>
-      On {dayLabel(day.date)}:{' '}
-      <LinkEnd icon={end}>
-        <MoneyWords size='link'>{centsMoney(day.only, currency)}</MoneyWords>
-      </LinkEnd>
-    </span>
-  );
 }

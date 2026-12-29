@@ -27,6 +27,7 @@ import {
   setBottomInset,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const RETURNED = `/add-data?step=returned&result=connected&country=${BANK.country}&bank=${encodeURIComponent(BANK.name)}`;
 async function openConfirm(page: Page) {
@@ -66,6 +67,9 @@ test.describe('Connect a bank from Add data', () => {
 
     await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
     const addData = await chooseBank(page);
+    await expect(addData.root).toContainText(
+      'Your bank sets the date. Wisp reminds you before then, and you can reconnect, even after it has ended. You can remove the bank at any time in Accounts.',
+    );
     const markSizes = async () => {
       const bank = addData.root.getByTestId('account-bank-logo').first();
       const wisp = bank.locator('xpath=following-sibling::span[2]');
@@ -163,6 +167,7 @@ test.describe('Connect a bank from Add data', () => {
     await bankProvider(page, AUTHORIZATION_URL, (route) =>
       route.fulfill({contentType: 'text/html', body: '<p>Example bank</p>'}),
     );
+    const connect = page.getByRole('main').getByRole('button', {name: 'Connect a bank'});
     await page.goto('/accounts');
     const addData = await openConfirm(page);
     await addData.root.getByRole('button', {name: 'Continue to Example Bank'}).click();
@@ -170,18 +175,18 @@ test.describe('Connect a bank from Add data', () => {
     await page.goBack();
     await expect(addData.heading('Connect Example Bank')).toBeVisible();
     await addData.leave();
-    await sidebar(page).addData.click();
+    await connect.click();
     const resume = addData.root.getByRole('button', {name: /^Resume Example Bank/});
     await resume.click();
     await expect(addData.heading('Connect Example Bank')).toBeFocused();
 
-    await page.goto('/settings/profile');
+    await page.goto('/settings/preferences');
     await settingsDialog(page).logOutButton.click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
     await loginForm(page).submitWith(account.email, account.password);
     await sidebar(page).link('Accounts').click();
-    await sidebar(page).addData.click();
-    await expect(addData.connect).toBeVisible();
+    await connect.click();
+    await expect(addData.heading('Find your bank')).toBeVisible();
     await expect(resume).toHaveCount(0);
   });
 
@@ -662,7 +667,6 @@ test.describe('Connect a bank from Add data', () => {
     try {
       await root.getByRole('button', {name: 'Continue to Example Bank'}).click();
       await expect.poll(() => release.held.length).toBe(1);
-      await page.goBack();
       await page.goBack();
       await page.goBack();
       await expect(root).toBeHidden();

@@ -1,33 +1,14 @@
 import {useAddData} from '@/features/add-data/use-add-data';
 import {ImportsSettings} from '@/features/file-import/components/imports-settings';
-import {InstallSetting} from '@/features/install/components/install-setting';
 import {NotificationSettings} from '@/features/notifications/components/notification-settings';
-import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import type {SettingsSectionKey} from '../sections';
-import {IntegrationsSettings} from './access-tokens/integrations-settings';
+import {ConnectedAppsSettings} from './access-tokens/connected-apps-settings';
 import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';
 import {DataExportSettings} from './data-export/data-export-settings';
-import {HideAmountsSetting} from './hide-amounts-setting';
-import {ProfileSettings} from './profile-settings';
-import {SessionList} from './session/session-list';
-import {SignInSettings} from './sign-in-settings';
-import {ThemeSwitcher} from './theme-switcher';
-import {VibrationSetting} from './vibration-setting';
-
-function SecuritySettings() {
-  const {currentAccount} = useCurrentAccount({skipFetch: true});
-
-  if (!currentAccount) return null;
-
-  return (
-    <div className='flex flex-col gap-8'>
-      <SignInSettings />
-      <SessionList />
-    </div>
-  );
-}
+import {LoginSettings} from './login-settings';
+import {PreferencesSettings} from './preferences-settings';
 
 function DataSettings() {
   const addData = useAddData();
@@ -45,25 +26,13 @@ function DataSettings() {
   );
 }
 
-function AppearanceSettings() {
-  return (
-    <div className='flex flex-col gap-4 font-text'>
-      <ThemeSwitcher />
-      <HideAmountsSetting />
-      <VibrationSetting />
-      <InstallSetting />
-    </div>
-  );
-}
-
 const CONTENT: Record<SettingsSectionKey, () => React.ReactNode> = {
-  profile: ProfileSettings,
-  security: SecuritySettings,
-  data: DataSettings,
-  appearance: AppearanceSettings,
+  preferences: PreferencesSettings,
+  login: LoginSettings,
   notifications: NotificationSettings,
   categorization: AiCategorizationSetting,
-  integrations: IntegrationsSettings,
+  integrations: ConnectedAppsSettings,
+  data: DataSettings,
 };
 
 export function SettingsSectionContent({section}: {section: SettingsSectionKey}) {

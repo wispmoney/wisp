@@ -13,7 +13,7 @@ import {cn} from '@/utils/cn';
 import {pinsWhereItStarts} from '@/utils/pins-where-it-starts';
 import {placeName} from '@/utils/place-name';
 
-import {sectionAt} from '../sections';
+import {FIRST_SECTION, sectionAt} from '../sections';
 import {BESIDE_SECTION, SECTION_COLUMN, SETTINGS_COLUMNS, UNDER_TITLE} from '../settings-look';
 import {SIGNING_IN, useSettingsMoves} from '../utils/settings-address';
 import {FormSheet} from './form-sheet';
@@ -36,7 +36,7 @@ export function SettingsScreen() {
   const list = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (wide && !section) void navigate({to: '/settings/profile', state: true, replace: true});
+    if (wide && !section) void navigate({to: FIRST_SECTION, state: true, replace: true});
   }, [navigate, section, wide]);
 
   const before = useRef<typeof section | null>(null);

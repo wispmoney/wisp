@@ -15,6 +15,7 @@ import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {lastRefreshOf} from '@/utils/last-refresh';
+import {forgetPagesBefore} from '@/utils/page-before';
 import {forgetReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {reportSessionEnd} from '@/utils/session-end';
@@ -33,8 +34,9 @@ const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
 const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
   [CURRENT_ACCOUNT_KEY[0], 'kept'],
   [bankQueryKeys.connectedBankLogos[0], 'kept'],
-  ['bank-logo', 'recent'],
+  [bankQueryKeys.bankLogoRoot[0], 'recent'],
   ['pending-email-change', 'kept'],
+  [bankQueryKeys.closedTasks[0], 'kept'],
   ...savedBankDataRoots,
 ]);
 const SAVE_FAILED_TOAST = 'offline-save-failed';
@@ -155,6 +157,7 @@ export function createOfflinePersistence(
     if (!signedInAccountId) reportSessionEnd();
     if (!signedInAccountId && !expired) {
       forgetReturnPage();
+      forgetPagesBefore();
       forgetConnectingBank();
     }
     if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
@@ -219,7 +222,7 @@ export function createOfflinePersistence(
   return {
     persister,
     maxAge: OFFLINE_LIMIT_MS,
-    buster: 'wisp-offline-v11',
+    buster: 'wisp-offline-v12',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
       shouldDehydrateQuery: (query) =>

@@ -1,5 +1,5 @@
 import type {BankTransaction} from '@wisp/contracts';
-import {Circle, CircleCheck} from 'lucide-react';
+import {CircleCheck} from 'lucide-react';
 import {Fragment, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react';
 
 import {WordsBone} from '@/components/core/line-bone';
@@ -19,7 +19,7 @@ import {shortDate} from '../utils/lines';
 export type RowPicking = {
   active: boolean;
   isLocked: boolean;
-  isPicked: (id: string) => boolean;
+  isPicked: boolean;
   toggle: (id: string, options?: {range?: boolean; from?: HTMLElement}) => void;
 };
 
@@ -32,17 +32,26 @@ type TransactionRowProps = {
   second?: SecondAmount;
   dated: false | Dated;
 } & (
-  | {link: OpenerLink; open?: undefined; picking?: undefined; onOpen?: undefined}
+  | {
+      link: OpenerLink;
+      open?: undefined;
+      picking?: undefined;
+      isNextPicked?: undefined;
+      onOpen?: undefined;
+    }
   | {
       link?: undefined;
       open: boolean;
       picking?: RowPicking;
+      isNextPicked?: boolean;
       onOpen: (id: string, trigger: HTMLButtonElement) => void;
     }
 );
 
 const QUICK_PICK =
   'hit-area focus-inside pointer-events-auto grid size-full place-items-center rounded-full [&_svg]:icon-stroke';
+
+const rowAround = (part: HTMLElement) => part.closest('li')!.querySelector('button')!;
 
 export function TransactionRow({
   transaction,
@@ -54,13 +63,16 @@ export function TransactionRow({
   link,
   open = false,
   picking,
+  isNextPicked,
   onOpen,
 }: TransactionRowProps) {
   const title = resolveBankTransactionDisplayTitle(transaction);
-  const isPicked = picking?.isPicked(transaction.id) ?? false;
+  const isPicked = picking?.isPicked ?? false;
   const picked = picking?.active ? isPicked : undefined;
   const date = dated ? shortDate(transaction.date, dated.withYear) : null;
-  const longPress = useLongPress((row) => picking?.toggle(transaction.id, {from: row}));
+  const longPress = useLongPress((held) =>
+    picking?.toggle(transaction.id, {from: rowAround(held)}),
+  );
   const shownCategory = shownCategoryOf(transaction, withoutCategory);
 
   const shownDate = dated && (
@@ -114,6 +126,13 @@ export function TransactionRow({
     if (picking?.active) picking.toggle(transaction.id, {range: event.shiftKey});
     else onOpen?.(transaction.id, event.currentTarget);
   };
+  const pickByMark = (event: MouseEvent<HTMLElement>) => {
+    if (longPress.endsLongPress()) return;
+    picking?.toggle(transaction.id, {
+      range: event.shiftKey,
+      from: rowAround(event.currentTarget),
+    });
+  };
   const pickWithKeys = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (!picking || !event.shiftKey || event.key !== ' ') return;
     event.preventDefault();
@@ -125,8 +144,10 @@ export function TransactionRow({
     <li
       data-testid={`bank-transaction-row-${transaction.id}`}
       data-picked-row={picked || undefined}
+      data-joins-next={(picked && isNextPicked) || undefined}
+      data-presses-row={picking && ''}
       className={cn(
-        'group/item @container/rows relative min-h-row data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]',
+        'group/item @container/rows relative min-h-row data-joins-next:[--fill-radius-bottom:0px] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]',
         picking && 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
       )}
       {...(picking && longPress.handlers)}
@@ -162,22 +183,25 @@ export function TransactionRow({
             aria-label={`Select ${title}`}
             aria-disabled={picking.isLocked || undefined}
             tabIndex={picking.active ? -1 : undefined}
-            onClick={(event) => {
-              if (longPress.endsLongPress()) return;
-              const row = event.currentTarget.closest('li')!.querySelector('button')!;
-              picking.toggle(transaction.id, {range: event.shiftKey, from: row});
-            }}
+            onClick={pickByMark}
             className={cn(
               QUICK_PICK,
-              isPicked ? 'text-paper [&_svg]:fill-action' : 'text-ink-quiet',
+              isPicked ? 'text-paper [&_svg]:fill-action' : 'text-ink-quiet [&_path]:hidden',
               picking.active && (isPicked ? '[&_svg]:p-picked-inset' : '[&_svg]:p-unpicked-inset'),
               picking.active ? '[&_svg]:size-full' : '[&_svg]:size-glyph',
               !picking.active &&
                 'opacity-0 focus-visible:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/item:opacity-100',
             )}
           >
-            {isPicked ? <CircleCheck aria-hidden /> : <Circle aria-hidden />}
+            <CircleCheck aria-hidden />
           </button>
+          {!picking.active && (
+            <span
+              aria-hidden
+              onClick={pickByMark}
+              className='pointer-events-auto hit-area size-full pointer-fine:hidden'
+            />
+          )}
         </span>
       )}
     </li>

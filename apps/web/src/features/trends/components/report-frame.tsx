@@ -2,6 +2,7 @@ import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
 import {type ReactNode, type Ref, useState} from 'react';
 import {createPortal} from 'react-dom';
 
+import type {EmptyWords} from '@/components/core/empty-text';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {SideColumn} from '@/components/core/page-columns';
@@ -31,6 +32,7 @@ export const PART = 'report';
 
 const LONGEST_DAY = '28 Sep 2025';
 const LONGEST_RUN = {from: '2025-09-28', to: '2026-09-28'};
+const UNNAMED_RUN = [{bankAccountId: '', ...LONGEST_RUN}];
 const LONGEST_LABEL = 'Left over so far, to 28 Sep';
 
 export type ReportFigures = {
@@ -50,6 +52,7 @@ export type ReportFigures = {
   isTogether: boolean;
   isPeriodKnown: boolean;
   failure: Failure | undefined;
+  nothing: EmptyWords | undefined;
   compare: TrendsSearch['compare'];
   onCompare: (value: SpendingComparison) => void;
 };
@@ -97,13 +100,14 @@ export function ReportDelta({
   const shared = {today, room, missingRooms, names, currency};
   const balance = balanceAgainstOf(figures, lastDay);
   const missingDays = pace?.scope.missingDays ?? [];
+  const longestRuns = (choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => [
+    {bankAccountId, ...LONGEST_RUN},
+  ]);
   const uncomparedRooms: Uncompared[] = [
     ...missingRateRooms(figures).map((missingRate) => ({missingRate})),
     ...(missingDays.length > 0 ? [{missingDays}] : []),
     ...(listed ? [listed] : []),
-    ...(choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => ({
-      missingDays: [{bankAccountId, ...LONGEST_RUN}],
-    })),
+    ...longestRuns.map((missingDays) => ({missingDays})),
   ];
   return (
     <HoldRoom
@@ -128,7 +132,14 @@ export function ReportDelta({
             />
           </div>
         )),
-        ...[missingDays, ...missingRooms].map((days, i) => (
+        <p key='ended' className={DELTA}>
+          <UnfinishedNote
+            text={comparedOnceEnded(period)}
+            missingDays={UNNAMED_RUN}
+            names={() => 'Example current account'}
+          />
+        </p>,
+        ...[missingDays, ...missingRooms, ...longestRuns].map((days, i) => (
           <p key={`ended-${i}`} className={DELTA}>
             <UnfinishedNote text={comparedOnceEnded(period)} missingDays={days} names={names} />
           </p>
@@ -217,15 +228,30 @@ type BreakdownPlaceProps = {
   label?: string;
   isTogether: boolean;
   count: number;
+  aboveRows?: ReactNode;
+  marked?: boolean;
   children: ReactNode;
 };
 
-export function BreakdownPlace({columns, label, isTogether, count, children}: BreakdownPlaceProps) {
+export function BreakdownPlace({
+  columns,
+  label,
+  isTogether,
+  count,
+  aboveRows,
+  marked,
+  children,
+}: BreakdownPlaceProps) {
   const wide = useWide();
   const [counts] = useState([count]);
   if (!wide)
     return isTogether ? (
-      <LoadingTogether label='Loading the rest of Trends' counts={counts} />
+      <LoadingTogether
+        label='Loading the rest of Trends'
+        counts={counts}
+        aboveRows={aboveRows}
+        marked={marked}
+      />
     ) : (
       children
     );

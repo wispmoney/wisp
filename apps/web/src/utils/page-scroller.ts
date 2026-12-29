@@ -73,6 +73,7 @@ export function keepRowInView(rows: string, opened?: HTMLElement | null) {
 type Tops = {page: number | undefined; side?: number};
 const scrollTops = new Map<string, Tops>();
 let heldTops: Tops | undefined;
+let awaitedSide: number | undefined;
 let stopFollowing: (() => void) | null = null;
 
 export function holdPageScroll() {
@@ -93,8 +94,19 @@ export function holdPageScroll() {
   };
 }
 
+export function bringIntoView(row: HTMLElement) {
+  stopKeeping?.();
+  row.scrollIntoView({block: 'nearest'});
+  if (heldTops) heldTops.page = pageScroller()?.scrollTop;
+}
+
 function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
   if (scroller && top !== undefined) scroller.scrollTop = top;
+}
+
+export function placeSideScroll() {
+  scrollTo(sideScroller(), awaitedSide);
+  awaitedSide = undefined;
 }
 
 let releaseRoom: (() => void) | null = null;
@@ -164,6 +176,8 @@ export function keepPageScrollForBack(router: {
     releaseRoom?.();
     if (pathChanged && tops?.page !== undefined) openAt(tops.page);
     else scrollTo(pageScroller(), tops?.page);
-    scrollTo(sideScroller(), tops?.side);
+    const side = sideScroller();
+    scrollTo(side, tops?.side);
+    awaitedSide = side ? undefined : tops?.side;
   });
 }

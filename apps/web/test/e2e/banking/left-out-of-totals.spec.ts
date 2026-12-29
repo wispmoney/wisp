@@ -2,7 +2,14 @@ import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, test, transactionDetails, transactionList, transactionRow} from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts, visibleText, watchPlaces} from '../../utils/layout';
+import {
+  allOf,
+  animationsSettled,
+  boxOf,
+  layoutShifts,
+  visibleText,
+  watchPlaces,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {setInTotals} from '../../utils/transaction-details';
 
@@ -65,7 +72,7 @@ test('leaves a row out from its details, marks it and drops the totals', async (
   await expect(details.inTotals).toContainText('Left out');
   await expect(cafe.leftOut).toHaveText('Left out');
   await expect(cafe.amounts).toHaveText(['-€4.50', '-$5.00']);
-  for (const amount of await cafe.amounts.all())
+  for (const amount of await allOf(cafe.amounts))
     await expect(amount).toHaveCSS('text-decoration-line', 'line-through');
   await details.close.click();
   await expect.poll(() => visibleText(list.totals)).toContain('Spending €35.40');

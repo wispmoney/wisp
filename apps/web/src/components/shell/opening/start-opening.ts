@@ -42,7 +42,7 @@ function preload(files: string[]) {
 function markCurrent(frame: HTMLElement, kind: OpeningKind) {
   const wide = isInWideWindow();
   if (kind === 'settings' || kind === 'section') {
-    if (wide) frame.querySelector('[data-part=profile]')!.ariaCurrent = 'page';
+    if (wide) frame.querySelector('[data-part=settings]')!.ariaCurrent = 'page';
     else frame.querySelectorAll('[data-part=nav], .dock-fade').forEach((part) => part.remove());
     return;
   }
@@ -67,7 +67,6 @@ function keepRooms(frame: HTMLElement, page: OpeningKind) {
   const sizes = readKnownSizes();
   const hasSameLayout =
     sizes[`${page}.windowWidth`] === innerWidth && sizes[`${page}.textSize`] === textSizeNow();
-  keepRows(frame.querySelector('[data-needs]'), sizes['home.needs']);
   keepRows(frame.querySelector('[data-mix]'), sizes.accountMix);
   if (sizes.accountShares === 0) frame.querySelector('[data-share-bar]')?.remove();
   if (!hasSameLayout) return;

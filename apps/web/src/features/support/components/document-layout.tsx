@@ -87,7 +87,7 @@ export function DocumentLayout({
               <h1 id='document-title' className={DOCUMENT_TITLE}>
                 {title}
               </h1>
-              <div className='mt-3 text-access-intro text-balance wrap-anywhere text-ink-quiet'>
+              <div className='mt-3 text-access-intro text-pretty wrap-anywhere text-ink-quiet'>
                 {intro}
               </div>
               {notice}

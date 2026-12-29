@@ -25,11 +25,12 @@ import {
 import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
-import {forgetReturnPage, keepPageForLogin, keepTabAccount} from '@/utils/return-page';
+import {forgetPagesBefore} from '@/utils/page-before';
+import {forgetReturnPage, isReturning, keepPageForLogin, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 import {confirmSaved} from '@/utils/vibration';
 
-import {router} from './router';
+import {router, shownAddress} from './router';
 
 declare module '@tanstack/react-query' {
   interface Register {
@@ -57,10 +58,11 @@ function changeAccount(account: Account | null) {
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
   if (account) noteTabAccount(account);
-  keepPageForLogin(router.state.location);
+  keepPageForLogin({href: shownAddress()});
 }
 
 export function signIn(account: Account) {
+  if (!isReturning(account.id)) forgetPagesBefore();
   forgetReturnPage();
   noteTabAccount(account);
   changeAccount(account);
@@ -71,6 +73,7 @@ export function signOutHere({expired = false} = {}) {
   if (expired) rememberPageShown();
   else {
     forgetReturnPage();
+    forgetPagesBefore();
     forgetConnectingBank();
   }
   changeAccount(null);

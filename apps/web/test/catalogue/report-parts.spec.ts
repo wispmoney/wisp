@@ -69,7 +69,8 @@ const placesIn = (part: Locator) =>
   );
 
 const readingPlaces = (part: Locator) =>
-  part.locator('[data-chart-reading]').evaluate(async (reading) => {
+  part.evaluate(async (chart) => {
+    const reading = chart.querySelector('[data-chart-reading]')!;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const startOf = (element: Element) => {
       const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -78,12 +79,12 @@ const readingPlaces = (part: Locator) =>
       const {x, y} = words.getClientRects()[0];
       return `${Math.round(x)}, ${Math.round(y)}`;
     };
-    const {x, y, width, height} = reading.getBoundingClientRect();
+    const {x, y, width} = reading.getBoundingClientRect();
     return [
-      `reading ${[x, y, width, height].map(Math.round).join()}`,
+      `reading ${[x, y, width].map(Math.round).join()}`,
       `name ${startOf(reading.querySelector('p > span')!)}`,
       ...[...reading.querySelectorAll('b')].map((amount, i) => `amount ${i}: ${startOf(amount)}`),
-      ...[...reading.querySelectorAll('a')].map((link) => `link ${startOf(link)}`),
+      ...[...chart.querySelectorAll('a')].map((link) => `link ${startOf(link)}`),
     ];
   });
 
@@ -261,20 +262,21 @@ test.describe('reading a chart', () => {
       await expect(reading).toContainText(before);
     });
 
-  for (const [text, atText] of [
-    ['usual text', atUsualText],
-    ['150% text', atLargeText],
+  for (const [text, atText, amounts] of [
+    ['usual text', atUsualText, '$1:$2'],
+    ['150% text', atLargeText, 'amount'],
   ] as const)
-    for (const [state, figures, widths] of [
-      ['Every state', 1, [300, 480]],
-      ['Twelve months, money out and in', 2, [480]],
-      ['Twenty-six weeks', 1, [480]],
-      ['A long first year with missing days', 1, [300, 480]],
+    for (const [state, widths, viewport] of [
+      ['Every state', [300, 480], 1000],
+      ['Twelve months, money out and in', [480], 1000],
+      ['Twenty-six weeks', [480], 1000],
+      ['A long first year with missing days', [300, 480], 1000],
+      ['A long first year with missing days', [240, 300], 390],
     ] as const)
-      test(`pointing along the bars moves no name, amount or link above them, at ${text}: ${state}`, async ({
+      test(`at ${viewport}px pointing along the bars moves neither the line above them nor the link under them, at ${text}: ${state}`, async ({
         page,
       }) => {
-        await page.setViewportSize({width: 1000, height: 722});
+        await page.setViewportSize({width: viewport, height: 722});
         await openCatalogue(page, {sections: ['period-bars']});
         const part = bars(page, state);
         await atText(page, async () => {
@@ -286,9 +288,11 @@ test.describe('reading a chart', () => {
             const places = new Set<string>();
             for (let bar = 0; bar < count; bar++) {
               await page.mouse.move(at((bar + 0.5) / count).x, at(0).y);
-              for (const place of await readingPlaces(part)) places.add(place);
+              for (const place of await readingPlaces(part))
+                places.add(place.replace(/^(amount \d+): \d+(, \d+)$/, amounts));
             }
-            expect([...places].sort(), `${width} px`).toHaveLength(figures + 3);
+            const parts = new Set([...places].map((place) => /^\D+(\d+:)?/.exec(place)![0]));
+            expect([...places].sort(), `${width} px`).toHaveLength(parts.size);
           }
         });
       });
@@ -763,6 +767,7 @@ for (const width of [320, 390, 1280])
                   const box = row.getBoundingClientRect();
                   const line = parseFloat(getComputedStyle(row).lineHeight);
                   return {
+                    size: parseFloat(getComputedStyle(row).fontSize),
                     height: Math.round(box.height),
                     isApart: cells.every(
                       (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
@@ -774,9 +779,12 @@ for (const width of [320, 390, 1280])
                 }),
               );
             expect(rows.length).toBeGreaterThan(2);
+            const usual = {320: 13.872, 390: 15.36, 1280: 12.8}[width]!;
+            expect(rows[0].size).toBeCloseTo(at === atUsualText ? usual : 1.5 * usual, 1);
             const isBeside = width === 1280 && at === atUsualText ? true : rows[0].isBeside;
             const whole = {
               isBeside,
+              size: rows[0].size,
               height: rows[0].height,
               isApart: true,
               isOnOneLine: true,

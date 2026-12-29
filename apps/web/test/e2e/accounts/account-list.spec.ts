@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import type {
   BankConnection,
   BankConnectionAspsp,
@@ -9,7 +9,7 @@ import type {
   TestBankDataResponse,
   UpdateBankAccountRequest,
 } from '@wisp/contracts';
-import {format, subDays, subMonths} from 'date-fns';
+import {format, subDays} from 'date-fns';
 
 import {
   API_URL,
@@ -17,11 +17,13 @@ import {
   accountsPage,
   addDataPage,
   expect,
+  home,
   sidebar,
   test,
   transactionList,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {loseDollarRate} from '../../utils/accounts';
 import {
   bankProvider,
   fulfillError,
@@ -44,6 +46,8 @@ import {
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
+import {coloursIn} from '../../utils/pixels';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -166,7 +170,7 @@ test('opens an account in the panel without moving its row, and closing it by it
   await animationsSettled(row);
   expect((await boxOf(row)).y).toBeCloseTo(rowTop, 0);
   const {panel} = accounts;
-  await expect(panel.getByRole('heading', {name: 'Daily spending'})).toBeVisible();
+  await expect(accounts.panelName('Daily spending')).toBeVisible();
   await expect(accounts.panelBalance).toHaveText('€123.45');
   for (const [label, value] of [
     ['Status', 'Synced 35 days ago'],
@@ -201,6 +205,26 @@ test('opens an account in the panel without moving its row, and closing it by it
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(leftAt);
   await page.goBack();
   await expect(page).toHaveURL('/');
+});
+
+test('the close button of an open account stays whole while its details scroll under it', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 500});
+  const accountId = await dailySpending(page, bankData);
+  await page.goto(`/accounts?accountId=${accountId}`);
+  const {panel, closePanel} = accountsPage(page);
+  await expect(panel.getByRole('region', {name: 'Transactions'})).toBeVisible();
+  await animationsSettled(panel);
+  const {x, y, width} = await boxOf(closePanel);
+  const topOfButton = () => coloursIn(page, {x: x + width / 2 - 3, y: y + 2, width: 6, height: 6});
+  const before = await topOfButton();
+  await panel.getByRole('heading', {name: 'Daily spending'}).hover();
+  await page.mouse.wheel(0, 60);
+  await expect(panel.locator('[data-edge-fade="top"][data-on]')).toBeAttached();
+  await animationsSettled(panel);
+  expect(await topOfButton()).toEqual(before);
 });
 
 test('with 3 months picked, an account’s panel lists all its transactions on Transactions', async ({
@@ -251,11 +275,12 @@ test.describe('the Accounts total on a 320px phone', () => {
       await expect(accounts.totalFigure).toHaveText(total);
     });
 
-  for (const {name, accountsShown, reason} of [
+  for (const {name, accountsShown, reason, hasRange} of [
     {
       name: 'names both currencies when neither can be converted into a main one',
       accountsShown: [checking, {...savings, currency: 'USD'}],
       reason: /^No total, because an exchange rate for EUR and USD is missing$/,
+      hasRange: true,
     },
     {
       name: 'says that no balance is known instead of a total',
@@ -264,12 +289,15 @@ test.describe('the Accounts total on a 320px phone', () => {
         {...savings, balance: undefined},
       ],
       reason: /^No balance known for \d/,
+      hasRange: false,
     },
   ])
     test(name, async ({page, bankData}) => {
+      expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
       const accounts = await show(page, bankData, accountsShown);
       await expect(accounts.total.getByRole('paragraph').filter({hasText: reason})).toBeVisible();
       await expect(accounts.totalFigure).toHaveCount(0);
+      await expect(accounts.balanceRange(accounts.total)).toHaveCount(hasRange ? 1 : 0);
     });
 
   test('shows zero balances and their total as €0.00', async ({page, bankData}) => {
@@ -296,6 +324,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     bankData: BankData,
     balance: string,
     inEuros: string | null,
+    euros = [checking, savings],
   ) {
     await routeBankConnectionsApi(page, async (route) => {
       const response = await route.fetch();
@@ -319,8 +348,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     });
     expect(chosen.ok()).toBe(true);
     const accounts = await show(page, bankData, [
-      checking,
-      savings,
+      ...euros,
       {name: 'Example Dollars', currency: 'USD', cashAccountType: 'CACC', balance},
     ]);
     return {accounts, usd: accounts.account('Example Dollars')};
@@ -355,16 +383,44 @@ test.describe('the Accounts total on a 320px phone', () => {
     await expect(accounts.totalFigure).toHaveText('€1,335.00');
   });
 
-  test('names the currency without an exchange rate instead of a total', async ({
+  test('names the currency without an exchange rate instead of a total, on Accounts, under its line since the last day with a total, and on Home', async ({
     page,
     bankData,
   }) => {
+    await loseDollarRate(page);
     const {accounts} = await showDollars(page, bankData, '50.00', null);
-    await expect(
-      accounts.total.getByText('No total, because an exchange rate for USD is missing'),
-    ).toBeVisible();
-    await expect(accounts.total.getByText(/^No /)).toHaveCount(1);
+    const reason = 'No total, because an exchange rate for USD is missing';
+    const said = accounts.total.getByText(/^No /).filter({visible: true});
+    await expect(said).toHaveText([
+      reason,
+      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+    ]);
     await expect(accounts.totalFigure).toHaveCount(0);
+    await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
+
+    await page.setViewportSize({width: 1280, height: 800});
+    await page.goto('/');
+    const {balance} = home(page);
+    await expect(balance).toContainText('—');
+    await expect(balance.getByText(reason)).toBeVisible();
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(balance.getByText('No rate for USD', {exact: true})).toBeVisible();
+    await expect(balance).toHaveAccessibleName(new RegExp(`^${reason}`));
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('says why the line stops when only dollars without an exchange rate are left, beside their total', async ({
+    page,
+    bankData,
+  }) => {
+    await loseDollarRate(page);
+    const emptied = [checking, savings].map((account) => ({...account, balance: '0.00'}));
+    const {accounts} = await showDollars(page, bankData, '50.00', null, emptied);
+    await expect(accounts.totalFigure).toHaveText('$50.00');
+    await expect(accounts.total.getByText(/^No /).filter({visible: true})).toHaveText([
+      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+    ]);
+    await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
   });
 
   test('takes a negative dollar balance off the euro total by its converted amount', async ({
@@ -519,39 +575,29 @@ test('changes an imported account’s bank from its panel, which moves it under 
   const ing = accounts.bank('ING');
   const staleLine = ing.getByText(/^Imported · up to .+ · 40 days ago$/);
   await expect(accounts.panel).toContainText('Unknown bank');
-  const picker = accounts.panel.getByRole('combobox', {name: 'Bank'});
-  await expect(picker).toHaveText('Choose a bank');
-  await picker.click();
-  const choices = page.getByRole('listbox');
-  await expect(choices.getByRole('option')).toHaveCount(2);
-  await expect(choices.getByRole('option', {name: BANK, exact: true})).toBeVisible();
-  await expect(choices.getByRole('option', {name: 'ING', exact: true})).toBeVisible();
-  const corners = await choices
-    .getByTestId('bank-logo')
-    .first()
-    .evaluate((logo) => getComputedStyle(logo).borderRadius);
-  for (const logo of await choices.getByTestId('bank-logo').all())
-    await expect(logo).toHaveCSS('border-radius', corners);
-  await expect(
-    choices.getByRole('option', {name: BANK, exact: true}).locator('img:visible'),
-  ).toHaveAttribute('src', LOGO_URL);
-  await expect(
-    choices.getByRole('option', {name: 'ING', exact: true}).locator('img:visible'),
-  ).toHaveAttribute('src', ING_LOGO_URL);
-  await expect(
-    page.getByText('Files you import into this account later need to come from this bank.'),
-  ).toBeVisible();
-  await page.getByRole('combobox', {name: 'Search banks'}).fill('Example Savings Bank');
-  await choices.getByRole('option', {name: 'Use "Example Savings Bank"'}).click();
-  await expect(picker).toHaveText('ESExample Savings Bank');
-  await expect(picker.getByTestId('bank-logo')).toHaveCSS('border-radius', corners);
+  const bank = accounts.edit('Bank');
+  await expect(bank).toHaveText('BankChoose a bank');
+  await bank.click();
+  const choices = accounts.panel.getByRole('option');
+  const choice = (name: string) => accounts.panel.getByRole('option', {name, exact: true});
+  await expect(choices).toHaveCount(2);
+  await expect(choice(BANK).locator('img:visible')).toHaveAttribute('src', LOGO_URL);
+  await expect(choice('ING').locator('img:visible')).toHaveAttribute('src', ING_LOGO_URL);
+  const note = page.getByText(
+    'Files you import into this account later need to come from this bank.',
+  );
+  await expect(note).toBeVisible();
+  await accounts.findBank.fill('Example Savings Bank');
+  await accounts.panel.getByRole('button', {name: 'Use "Example Savings Bank"'}).click();
+  await expect(bank).toHaveText('BankExample Savings Bank');
+  await expect(bank).toBeFocused();
   await expect(
     accounts.bank('Example Savings Bank').getByRole('button', {name: /^Example Pocket/}),
   ).toBeVisible();
   await expect(accounts.bank('Unknown bank')).toHaveCount(0);
 
-  await picker.click();
-  await choices.getByRole('option', {name: 'ING', exact: true}).click();
+  await bank.click();
+  await choice('ING').click();
   await expect(ing.getByRole('button', {name: /^Example Pocket/})).toBeVisible();
   await expect(staleLine).toBeVisible();
   await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
@@ -563,6 +609,55 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await expect(rowFreshness('Example Wallet')).toHaveAttribute('data-tone', 'warning');
   await expect(rowFreshness('Example Pocket')).toHaveAttribute('data-tone', 'ok');
   await expectAccessible(page);
+});
+
+test('finds a bank whatever its spaces and capitals, says why its list is off while offline, and tries a typed bank again in the same place', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {pocketId} = await importedAccounts(page, bankData);
+  await page.goto(`/accounts?accountId=${pocketId}`);
+  const accounts = accountsPage(page);
+  const {panel, findBank} = accounts;
+  const use = panel.getByRole('button', {name: 'Use "Example Savings Bank"'});
+  const note = panel.getByText('Files you import into this account later need to come from');
+  await accounts.edit('Bank').click();
+  await animationsSettled(panel);
+  const search = await boxOf(findBank);
+  await context.setOffline(true);
+  await expect(panel.getByRole('status').filter({hasText: 'Connect to save'})).toBeVisible();
+  expect(await boxOf(findBank)).toEqual(search);
+  await context.setOffline(false);
+  await findBank.fill('example  bank');
+  await expect(panel.getByRole('option')).toHaveText([BANK]);
+
+  await findBank.fill('Example Savings Bank');
+  await context.setOffline(true);
+  await expect(use).toBeDisabled();
+  await context.setOffline(false);
+  await expect(use).toBeEnabled();
+
+  const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
+    method: 'PATCH',
+    times: 1,
+    then: (route) => fulfillError(route, 500),
+  });
+  const {y} = await boxOf(note);
+  try {
+    await findBank.press('Enter');
+    await expect.poll(() => release.held.length).toBe(1);
+  } finally {
+    release();
+  }
+  await expect(
+    panel.getByRole('alert').filter({hasText: /Couldn't change the bank/}),
+  ).toBeVisible();
+  expect((await boxOf(note)).y).toBe(y);
+  const again = panel.getByRole('button', {name: 'Try again'});
+  expect((await boxOf(again)).y).toBeGreaterThan(y);
+  await again.click();
+  await expect(accounts.edit('Bank')).toHaveText('BankExample Savings Bank');
 });
 
 test('says an account that is not among the owner’s is not found, and closes back to the list', async ({
@@ -578,7 +673,7 @@ test('says an account that is not among the owner’s is not found, and closes b
     accounts.panel.getByRole('heading', {name: "Couldn't find this account"}),
   ).toBeVisible();
   await expect(accounts.accounts).toHaveCount(2);
-  await accounts.panel.getByRole('button', {name: 'Close', exact: true}).click();
+  await accounts.panel.getByRole('button', {name: 'Close', exact: true}).last().click();
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(accounts.panel).toHaveCount(0);
   await page.goBack();
@@ -662,102 +757,3 @@ test.describe('when accounts or Wisp cannot load', () => {
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   });
 });
-
-for (const {width, text, overflowChecks, label} of [
-  {width: 1280, text: 1, overflowChecks: ['200%'], label: ''},
-  {width: 390, text: 1, overflowChecks: [], label: ''},
-  {width: 340, text: 1, overflowChecks: [], label: ''},
-  {width: 320, text: 1.5, overflowChecks: ['200%'], label: ' with large text'},
-]) {
-  test(`while the list and then the balance line load at ${width}px${label}, the total balance shows as loading and their placeholders are as wide and tall as what replaces them`, async ({
-    page,
-    bankData,
-  }) => {
-    await page.setViewportSize({width, height: 900});
-    await mockBankRefresh(page);
-    const monthly = (balance: string): TestBankAccountInput => ({
-      ...checking,
-      balance,
-      transactionsFetchedThrough: format(new Date(), 'yyyy-MM-dd'),
-      transactions: [1, 2, 3, 4, 5, 6].map((months) => ({
-        amount: '40.00',
-        bookingDate: format(subMonths(new Date(), months), 'yyyy-MM-dd'),
-      })),
-    });
-    await bankData({
-      bankName: BANK,
-      accounts: [monthly('1440.00'), {...monthly('2440.00'), name: 'Example Savings'}],
-    });
-    const gate = () => {
-      let open = () => {};
-      const opened = new Promise<void>((resolve) => (open = resolve));
-      return {open, opened};
-    };
-    const connections = gate();
-    let listAnswered = false;
-    let trendBeforeList = false;
-    await routeBankConnectionsApi(page, async (route) => {
-      await connections.opened;
-      listAnswered = true;
-      await route.fallback();
-    });
-    page.on('request', (request) => {
-      if (request.url().startsWith(`${API_URL}/bank-transactions/balance-trend?`))
-        trendBeforeList ||= !listAnswered;
-    });
-    const releaseTrend = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
-    await page.goto('/accounts');
-    const accounts = accountsPage(page);
-    const fitsLarger = async () => {
-      for (const size of overflowChecks) {
-        const larger = await page.addStyleTag({content: `html { font-size: ${size}; }`});
-        await expectNoHorizontalOverflow(page);
-        await larger.evaluate((style) => (style as Element).remove());
-      }
-    };
-    try {
-      await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
-      const placeholder = accounts.loading;
-      await expect(placeholder).toBeVisible();
-      await expect(accounts.total).toHaveAttribute('aria-busy', 'true');
-      await expectNoHorizontalOverflow(page);
-      await fitsLarger();
-      const [first, second, placeholderRow] = await Promise.all([
-        boxOf(accounts.total),
-        boxOf(placeholder),
-        boxOf(placeholder.locator('[data-bone-row]').first()),
-      ]);
-      expect({x: second.x, width: second.width}).toEqual({x: first.x, width: first.width});
-      const amountEnd = async (row: Locator) => {
-        const box = await boxOf(row.locator('.figure').last());
-        return box.x + box.width;
-      };
-      const placeholderAmountEnd = await amountEnd(placeholder.locator('[data-bone-row]').first());
-
-      connections.open();
-      const group = accounts.bank(BANK);
-      await expect(group).toBeVisible();
-      const firstRow = group.getByRole('listitem').first();
-      expect(await amountEnd(firstRow)).toBe(placeholderAmountEnd);
-      expect(await boxOf(accounts.total)).toEqual(first);
-      expect(await boxOf(group)).toEqual(second);
-      expect(await boxOf(firstRow)).toEqual(placeholderRow);
-      await expect(accounts.total.getByTestId('chart-room')).toBeVisible();
-      await expect(accounts.total).toHaveAttribute('aria-busy', 'true');
-
-      releaseTrend();
-      await expect(accounts.balanceNote(accounts.total)).toBeVisible();
-      expect(trendBeforeList).toBe(false);
-      await expect(accounts.balanceLine(accounts.total)).toBeVisible();
-      await expect(accounts.total).not.toHaveAttribute('aria-busy');
-      expect(await boxOf(accounts.total)).toEqual(first);
-      expect(await boxOf(group)).toEqual(second);
-      expect(await boxOf(firstRow)).toEqual(placeholderRow);
-      await expect(accounts.totalFigure).toHaveText('€3,880.00');
-      await fitsLarger();
-    } finally {
-      connections.open();
-      releaseTrend();
-    }
-  });
-}

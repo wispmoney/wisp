@@ -1,4 +1,5 @@
 import {datedRangeLabel, dayLabel} from '@/utils/day-labels';
+import {centsMoney} from '@/utils/money';
 
 import type {LineRoom, LongestLink} from '../components/day-line';
 import {type ReadingDay, sampleDay} from './reading-days';
@@ -46,3 +47,8 @@ export const reportLineRoom = (calendar: Calendar): LineRoom => ({
   longest: [...LONGEST_DAY, ...roomOf([LONGEST_WEEK, ...longestMonths(calendar)], calendar)],
   tableTitles: Object.values(POINT_TABLES),
 });
+
+export function onlyDay({day, only}: LongestLink, currency: string) {
+  if (only || day.only === null) return only?.(day) ?? '';
+  return `On ${dayLabel(day.date)}: ${centsMoney(day.only, currency)}`;
+}

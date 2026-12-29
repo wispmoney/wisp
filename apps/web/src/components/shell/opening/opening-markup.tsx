@@ -11,7 +11,7 @@ import {NAV_ITEMS} from '../nav-items';
 import {NAV, NAV_ITEM} from '../nav-look';
 import {BAR, BAR_NAME, BAR_STATE, BAR_TOOLS, MAIN, SHELL, STATE_STRIP} from '../shell-look';
 import {OPENING_PAGES, PAGES_OUTSIDE} from './opening-pages';
-import {Circle, PhoneHeader} from './opening-parts';
+import {PhoneHeader, SettingsMark, ToDoMark} from './opening-parts';
 
 const shell = (
   <div className={SHELL}>
@@ -30,7 +30,8 @@ const shell = (
       <div className={BAR_STATE} />
       <div className={BAR_TOOLS}>
         <IconButton label='Search' icon={<Search />} />
-        <Circle />
+        <ToDoMark />
+        <SettingsMark />
       </div>
     </div>
     <div className={MAIN}>

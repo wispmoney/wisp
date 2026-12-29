@@ -20,6 +20,7 @@ type OptionsMenuProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ComponentProps<typeof Menu>['trigger'];
+  field?: HTMLElement | null;
 };
 
 export function OptionsMenu({
@@ -30,9 +31,10 @@ export function OptionsMenu({
   open,
   onOpenChange,
   trigger,
+  field,
 }: OptionsMenuProps) {
   return (
-    <Menu title={title} open={open} onOpenChange={onOpenChange} trigger={trigger}>
+    <Menu title={title} open={open} onOpenChange={onOpenChange} trigger={trigger} field={field}>
       <MenuStartsAtChosen>
         <MenuRadioGroup
           value={value ?? ''}

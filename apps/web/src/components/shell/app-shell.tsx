@@ -5,9 +5,10 @@ import {ScrollEdge} from '@/components/core/scroll-edge';
 import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
-import {ProfileButton} from '@/components/shared/layout/profile-button';
+import {SettingsButton} from '@/components/shared/layout/settings-button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {SearchButton} from '@/features/quick-search/components/search-button';
+import {ToDoButton} from '@/features/to-do/components/to-do-button';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {pageScroller} from '@/utils/page-scroller';
@@ -23,7 +24,8 @@ export function AppShell({children}: {children: ReactNode}) {
   const [pageStart, isScrolled] = useScrolledAbove();
   const isNavInPage = useNavInPage();
   const isDockless = useIsDockless();
-  const isNavOverPage = !useIsWide() && !isNavInPage && !isDockless;
+  const isWide = useIsWide();
+  const isNavOverPage = !isWide && !isNavInPage && !isDockless;
   return (
     <div data-app-shell='' data-scrolled={isScrolled || undefined} className={SHELL}>
       <header className={BAR}>
@@ -36,7 +38,8 @@ export function AppShell({children}: {children: ReactNode}) {
         <AppStateLine place='bar' className={BAR_STATE} />
         <div className={BAR_TOOLS}>
           <SearchButton />
-          <ProfileButton />
+          {isWide && <ToDoButton />}
+          <SettingsButton />
         </div>
       </header>
       <main className={MAIN}>

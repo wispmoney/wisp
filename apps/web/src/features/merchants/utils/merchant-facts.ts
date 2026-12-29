@@ -17,7 +17,7 @@ export const firstFacts = (): Record<string, string> => ({
   'Latest payment': LONGEST_DATE,
 });
 
-export type MerchantFact = {
+type MerchantFact = {
   label: string;
   value: string;
   longest?: string;

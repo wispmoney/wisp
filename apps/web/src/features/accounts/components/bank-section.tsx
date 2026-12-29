@@ -16,10 +16,10 @@ import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {cn} from '@/utils/cn';
 import {formatMoney} from '@/utils/money';
 
-import {JoinReviewLine} from './account-join-dialog';
 import {AccountRow} from './account-row';
 import {BankHeading} from './bank-heading';
 import {BankLine} from './bank-line';
+import {JoinReviewLine} from './join-review-line';
 
 export type ListProps = {
   artwork: BankArtworkLookup;
@@ -147,8 +147,9 @@ export function BankSection({
       )}
       {connection && candidates.length > 0 && (
         <JoinReviewLine
+          connectionId={connection.id}
           count={new Set(candidates.map(({importedAccountId}) => importedAccountId)).size}
-          onReview={() => onReview(connection.id)}
+          onReview={onReview}
         />
       )}
       {group.accounts.length > 0 && (

@@ -11,7 +11,7 @@ export function home(page: Page) {
   const reset = spending.getByRole('button', {name: 'Reset'});
   const phoneBalance = page
     .getByTestId('page-title-row')
-    .getByRole('link', {name: /^\d+ accounts?\b/});
+    .getByRole('link', {name: /^(\d+ accounts?\b|Total balance\b|No total, )/});
   return {
     title,
     section,
@@ -37,7 +37,7 @@ export function home(page: Page) {
     dayByDay: spending.getByRole('button', {name: 'Day by day'}),
     dayTable: page.getByRole('table', {name: /^Spending by day/}),
     heldBack: line(/ has no data after .+Leave (out |it out)/),
-    outOfDate: line(/ has no data after \d+ \w+$/),
+    outOfDate: line(/ has no data after \d+\s\w+$/),
     noRecentData: spending.getByRole('button', {name: /^\d+ accounts have no recent data$/}),
     scopeBand: spending.getByRole('paragraph').filter({has: showAll}),
     showAll,

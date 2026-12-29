@@ -25,6 +25,7 @@ import {
   atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
+  expectOnLineOf,
   isInScroller,
   layoutShifts,
 } from '../../utils/layout';
@@ -174,7 +175,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     const {bars, reading} = details;
     await expect(bars).toHaveCount(12);
     await expect(reading).toHaveText(/^October 2026, so far\s*€30\.40$/);
-    await wheelTo(details.root, details.openTable, 200);
+    await wheelTo(details.root, details.showTransactions, 200);
     const place = await boxOf(details.chart);
     const {x, y} = await boxOf(bars.nth(9));
     await page.mouse.move(x + 1, y + 1);
@@ -207,7 +208,19 @@ test.describe('a merchant opened from its category on a phone', () => {
     page,
   }) => {
     const {details} = await openBurger(page);
-    await details.openTable.click();
+    await expectOnLineOf(
+      details.overTime.getByRole('heading', {name: 'Over time'}),
+      details.openTable,
+    );
+    await details.chart.press('ArrowLeft');
+    await details.chart.press('ArrowLeft');
+    await expect(details.reading).toHaveText(/^August 2026\s*€40\.00$/);
+    for (const passed of [details.showTransactions, details.interval('Month'), details.openTable]) {
+      await page.keyboard.press('Shift+Tab');
+      await expect(passed).toBeFocused();
+    }
+    await expect(details.reading).toHaveText(/^August 2026\s*€40\.00$/);
+    await page.keyboard.press('Enter');
     await expect(details.table.getByRole('columnheader')).toHaveText([
       'Month',
       'Spent',
@@ -218,20 +231,32 @@ test.describe('a merchant opened from its category on a phone', () => {
     await page.keyboard.press('Escape');
     await expect(details.table).toHaveCount(0);
     await expect(details.openTable).toBeFocused();
+    await expect(details.reading).toHaveText(/^August 2026\s*€40\.00$/);
     await expect(details.kind).toBeVisible();
     await expect(details.name(BURGER)).toBeVisible();
   });
 
-  test('its chart shows ten years and thirteen weeks', async ({page}) => {
+  test('its chart shows ten years and thirteen weeks, with its line above and its link under the chart in one place', async ({
+    page,
+  }) => {
     const {details, periods} = await openBurger(page);
+    const places = async () => {
+      const tab = await boxOf(details.interval('Week'));
+      const [chart, link] = await Promise.all([details.chart, details.showTransactions].map(boxOf));
+      return {chart: chart.y - tab.y, end: chart.y + chart.height - tab.y, link: link.y - tab.y};
+    };
+    const months = await places();
+    expect(months.link).toBeGreaterThan(months.end);
     await details.interval('Year').click();
     await expect(details.reading).toHaveText(/^2026, so far\s*€70\.40$/);
     await details.chart.press('Home');
     await expect(details.reading).toHaveText(/^2025\s*€20\.00\s*some days missing$/);
+    expect(await places()).toEqual(months);
     await details.interval('Week').click();
     await expect(details.reading).toHaveText(/^12 – 18 Oct, so far\s*€18\.00$/);
     await details.chart.press('Home');
     await expect(details.reading).toHaveText(/^20 – 26 Jul\s*€0\.00$/);
+    expect(await places()).toEqual(months);
     await expectNoHorizontalOverflow(page);
     expect(
       periods.some(
@@ -439,9 +464,9 @@ test('a merchant without payments in the last year says so in place of its chart
     ),
   );
   const {details} = await openBurger(page);
-  await expect(details.overTime.getByText('Nothing in the last 12 months.')).toBeVisible();
+  await expect(details.overTime.getByText('No payments in the last 12 months')).toBeVisible();
   await expect(details.chart).toHaveCount(0);
-  await details.interval('Year').click();
+  await details.overTime.getByRole('button', {name: 'Show by year'}).click();
   await details.chart.press('ArrowLeft');
   await expect(details.reading).toHaveText(/^2025\s*€24\.00\s*some days missing$/);
 });

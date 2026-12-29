@@ -13,8 +13,12 @@ const access = (status: 'ending' | 'ended', until: string | null) =>
   ({kind: 'bankAccess', bankConnectionId: BANK, status, until}) as const;
 const failing = (lastSuccessfulSyncAt: string | null, bankConnectionId = BANK) =>
   ({kind: 'syncFailing', bankConnectionId, lastSuccessfulSyncAt}) as const;
-const statement = (coveredThrough: string | null) =>
+const closedStatement = (coveredThrough: string | null) =>
   ({kind: 'statement', bankAccountId: 'example-account', coveredThrough}) as const;
+const statement = (coveredThrough: string | null, importedAt = BEFORE) => ({
+  ...closedStatement(coveredThrough),
+  importedAt,
+});
 const uncategorized = (newestAt: string) => ({kind: 'uncategorized', newestAt}) as const;
 const waiting = (until: string, last = until) => ({kind: 'waiting', until, last}) as const;
 
@@ -42,8 +46,8 @@ describe('a closed task', () => {
     ['a sync failing since the same success', failing(BEFORE), failing(BEFORE), 400],
     ['a sync that never worked', failing(null), failing(null), 400],
     ['a sync that worked since, within a day', failing(BEFORE), failing(AFTER), 0.99],
-    ['the same old statement', statement('2026-11-20'), statement('2026-11-20'), 400],
-    ['a statement with fewer days', statement('2026-11-20'), statement('2026-10-20'), 4],
+    ['the same old statement', closedStatement('2026-11-20'), statement('2026-11-20'), 400],
+    ['a statement with fewer days', closedStatement('2026-11-20'), statement('2026-10-20'), 4],
     ['newer rows to categorize before 30 days', uncategorized(BEFORE), uncategorized(AFTER), 29.99],
     ['the same rows to categorize', uncategorized(BEFORE), uncategorized(BEFORE), 400],
     [
@@ -69,8 +73,19 @@ describe('a closed task', () => {
     ['access that ends at another time', access('ending', JANUARY), access('ending', APRIL), 90],
     ['a sync that worked and failed again', failing(BEFORE), failing(AFTER), 1],
     ['a first sync that worked and then failed', failing(null), failing(AFTER), 3],
-    ['a newer statement that is old too', statement('2026-11-20'), statement('2027-01-20'), 50],
-    ['a first statement that is old', statement(null), statement('2027-01-20'), 50],
+    [
+      'a newer statement that is old too',
+      closedStatement('2026-11-20'),
+      statement('2027-01-20', AFTER),
+      50,
+    ],
+    [
+      'a file imported since, with no later day, that is old too',
+      closedStatement('2026-11-20'),
+      statement('2026-11-20', AFTER),
+      50,
+    ],
+    ['a first statement that is old', closedStatement(null), statement('2027-01-20', AFTER), 50],
     ['newer rows to categorize after 30 days', uncategorized(BEFORE), uncategorized(AFTER), 30],
     [
       'rows to categorize newer by a fraction of a second',

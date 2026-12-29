@@ -114,6 +114,7 @@ for (const {device, use} of [
       const toast = notice(page);
       await expect(toast.root).toContainText('4 transactions changed to Eating out');
       await expect(bulk.bar).toHaveCount(0);
+      await expect(bulk.ended).toBeAttached();
       await expect(transactionsMenu(page).more).toBeFocused();
       await expect(dock(page)).toBeVisible();
       for (const index of [0, 1, 3, 4]) await expect(rows[index].line).toHaveText('Eating out');
