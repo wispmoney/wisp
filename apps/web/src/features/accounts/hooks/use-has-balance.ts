@@ -2,6 +2,7 @@ import type {BankConnection} from '@wisp/contracts';
 
 import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balance-trend';
 import {accountBalance} from '@/features/banking/utils/account-groups';
+import {hasBalanceOf} from '@/features/banking/utils/known-accounts';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 
@@ -21,6 +22,10 @@ export function useHasBalance(connections: BankConnection[], {isAsked}: {isAsked
   if (!mayHaveHadOne) return false;
   if (isLoading) return undefined;
   return (
-    !data || data.periods.some(({accounts}) => accounts.some((one) => one.ownBalance !== null))
+    !data ||
+    hasBalanceOf(
+      data.periods,
+      shown.map(({account}) => account.id),
+    )
   );
 }

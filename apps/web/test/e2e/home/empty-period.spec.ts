@@ -262,6 +262,49 @@ test('while all accounts are hidden, every report says so and leads to Accounts,
   await expect(home(page).phoneBalance).toHaveText('Total balance—');
 });
 
+test('a hidden account’s balance counts for none of the shown accounts, on Accounts and in Trends', async ({
+  page,
+  bankData,
+}) => {
+  const {connectionId, bankAccounts} = await bankData({
+    statementFiles: true,
+    accounts: [
+      {
+        name: 'Example Current',
+        transactionsFetchedThrough: '2026-10-28',
+        transactions: [paid('2026-10-12', '-40.00', 'Example Market', 'GROCERIES')],
+      },
+      {
+        name: 'Example Savings',
+        balance: '100.00',
+        transactionsFetchedThrough: '2026-10-28',
+        transactions: [paid('2026-10-05', '-12.00', 'Example Shop', 'SHOPPING')],
+      },
+    ],
+  });
+  await page.clock.setFixedTime(HOME_NOW);
+  const main = page.getByRole('main');
+  const balance = main.getByRole('region', {name: /^Balance/});
+  const byAccount = page.getByRole('region', {name: 'By account'});
+  const {total, balanceRange} = accountsPage(page);
+  await page.goto('/accounts');
+  await expect(balanceRange(total)).toBeVisible();
+  await page.goto('/trends?view=balance&period=2026-10-01');
+  await expect(byAccount).toContainText('Example Savings');
+
+  const hidden = await page.request.patch(
+    `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[1].id}`,
+    {headers: APP_ORIGIN_HEADERS, data: {isHidden: true}},
+  );
+  expect(hidden.status()).toBe(200);
+  await page.goto('/trends?view=balance&period=2026-10-01');
+  await expect(balance).toContainText('No balance for these days');
+  await expect(byAccount).toHaveCount(0);
+  await page.goto('/accounts');
+  await expect(main.getByRole('button', {name: /Hidden accounts/})).toBeVisible();
+  await expect(balanceRange(total)).toHaveCount(0);
+});
+
 test('a month one account has no data for shows what the others spent, on Home and in Trends alike, and names the missing days', async ({
   page,
   bankData,

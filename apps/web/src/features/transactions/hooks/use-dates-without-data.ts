@@ -40,7 +40,12 @@ export function useDatesWithoutData({dates, accounts, isAsked}: Asked): {
   if (isOn && (connections.isPending || (isShown && reads.some(({isLoading}) => isLoading))))
     return {isReading: true, empty: null};
   if (!isShown || !listed || !coverage.data) return {isReading: false, empty: null};
-  const days = listedDays({from, to}, listed, coverage.data, report.data);
+  const days = listedDays(
+    {from, to},
+    listed,
+    coverage.data,
+    isReportable ? report.data : undefined,
+  );
   const empty = emptyPeriod(days, {start: from, end: to, interval: 'custom'}, calendar, {
     arrival: 'none',
   });

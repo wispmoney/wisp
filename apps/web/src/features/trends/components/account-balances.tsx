@@ -33,7 +33,7 @@ export function AccountBalances({
     if (count > 0) rememberTrendsRows({accounts: count});
   }, [count]);
 
-  if (known && !latest) return null;
+  if (known && !known.hasBalance) return null;
   const rows = () => {
     if (!known && failure)
       return <BreakdownText>Your accounts appear once your balance loads.</BreakdownText>;

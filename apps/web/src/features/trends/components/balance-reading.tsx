@@ -119,7 +119,7 @@ export function BalanceReading(figures: ReadingProps) {
       pickedDay={pickedDay}
       isRoomKnown={isRoomKnown}
       zero='when-near'
-      nothing={figures.nothing ?? (known && !latest ? noBalanceIn(period) : undefined)}
+      nothing={figures.nothing ?? (known && !known.hasBalance ? noBalanceIn(period) : undefined)}
       pageStep={interval === 'day' ? 7 : undefined}
       isDated={interval !== 'day'}
       nameOf={nameOf}
