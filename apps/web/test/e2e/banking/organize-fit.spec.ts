@@ -191,6 +191,13 @@ const taggedTwice = (count: number): TestBankDataRequest => ({
   ],
 });
 
+async function mergePlaces(sheet: ReturnType<typeof organizeSheet>, {onPhone}: {onPhone: boolean}) {
+  const {height, ...corner} = await boxOf(sheet.root);
+  const result = await boxOf(sheet.root.getByText('After merging'));
+  const {y: commit} = await boxOf(sheet.commit);
+  return onPhone ? {corner, result, height, commit} : {corner, result};
+}
+
 for (const {width, text} of [
   {width: 390, text: '100%'},
   {width: 1280, text: '100%'},
@@ -230,11 +237,7 @@ for (const {width, text} of [
     const sheet = organizeSheet(page);
     await sheet.edit('Example trip').click();
     const release = await holdRequests(page, BOTH, {then: (route) => fulfillError(route, 500)});
-    const places = async () => ({
-      sheet: await boxOf(sheet.root),
-      result: await boxOf(sheet.root.getByText('After merging')),
-      commit: await boxOf(sheet.commit),
-    });
+    const places = () => mergePlaces(sheet, {onPhone: width < 1000});
     let counting;
     try {
       await sheet.merge.click();
@@ -256,38 +259,86 @@ for (const {width, text} of [
   });
 }
 
-for (const viewport of [
-  {width: 390, height: 844},
-  {width: 1480, height: 722},
-])
-  test(`at ${viewport.width}px, Tags is as low as Edit tag while there are few, with title and Close in one place, and fills the window once there are many`, async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(taggedTwice(3));
-    await page.setViewportSize(viewport);
-    await page.goto('/transactions?organize=tags');
-    const sheet = organizeSheet(page);
-    const places = async () => {
-      await animationsSettled(sheet.root);
-      const {y, height} = await boxOf(sheet.root.getByRole('heading', {level: 2}));
-      return {
-        sheet: await boxOf(sheet.root),
-        title: {y, height},
-        close: await boxOf(sheet.close),
-      };
-    };
-    await expect(sheet.rows).toHaveCount(2);
-    const tags = await places();
-    expect(tags.sheet.height).toBeLessThan(viewport.height * 0.7);
-    await sheet.edit('Example trip').click();
-    await expect(sheet.merge).toBeVisible();
-    expect(layoutShifts(tags, await places())).toEqual([]);
-    await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, WORST_TAGS);
-    await page.goto('/transactions?organize=tags');
-    await expect(sheet.rows).toHaveCount(WORST_TAGS.length);
-    expect((await places()).sheet.height).toBeGreaterThan(viewport.height - 40);
+const placesOf = async (sheet: ReturnType<typeof organizeSheet>) => {
+  await animationsSettled(sheet.root);
+  const {y, height} = await boxOf(sheet.root.getByRole('heading', {level: 2}));
+  return {title: {y, height}, close: await boxOf(sheet.close)};
+};
+
+const roomUnderContent = (sheet: Locator) =>
+  sheet.evaluate((root) => {
+    const view = root.querySelector('[role=group]')!;
+    const ends = [...view.querySelectorAll('p, dd, button, input')]
+      .filter((part) => part.checkVisibility({visibilityProperty: true}))
+      .map((part) => part.getBoundingClientRect().bottom);
+    return view.getBoundingClientRect().bottom - Math.max(...ends);
   });
+
+test('on a computer, every step of a tag ends where its content does, with title and Close in one place, and Tags fills the window once there are many', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(taggedTwice(3));
+  await page.setViewportSize({width: 1480, height: 722});
+  await page.goto('/transactions?organize=tags');
+  const sheet = organizeSheet(page);
+  await expect(sheet.rows).toHaveCount(2);
+  const places = await placesOf(sheet);
+  const expectEndsAtContent = async (title: string) => {
+    await expect(sheet.step(title)).toBeVisible();
+    expect(layoutShifts(places, await placesOf(sheet))).toEqual([]);
+    expect(await roomUnderContent(sheet.root)).toBeLessThanOrEqual(40);
+  };
+  await expectEndsAtContent('Tags');
+  await sheet.newTag.click();
+  await expectEndsAtContent('New tag');
+  await sheet.back.click();
+  await sheet.edit('Example trip').click();
+  await expectEndsAtContent('Edit tag');
+  await sheet.remove.click();
+  await expectEndsAtContent('Delete tag');
+  await sheet.back.click();
+  await sheet.merge.click();
+  await sheet.target('Example town').click();
+  await expect(sheet.root).toContainText('3 transactions have both tags.');
+  await expectEndsAtContent('Merge tags');
+  await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, WORST_TAGS);
+  await page.goto('/transactions?organize=tags');
+  await expect(sheet.rows).toHaveCount(WORST_TAGS.length);
+  await animationsSettled(sheet.root);
+  expect((await boxOf(sheet.root)).height).toBeGreaterThan(722 - 40);
+});
+
+test('on a phone, every step of a tag has the full height, with title and Close in one place and its button at the bottom', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(taggedTwice(3));
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions?organize=tags');
+  const sheet = organizeSheet(page);
+  await expect(sheet.rows).toHaveCount(2);
+  const places = async () => ({...(await placesOf(sheet)), sheet: await boxOf(sheet.root)});
+  const tags = await places();
+  expect(tags.sheet.height).toBeGreaterThan(844 - 40);
+  const expectSamePlaces = async (title: string) => {
+    await expect(sheet.step(title)).toBeVisible();
+    expect(layoutShifts(tags, await places())).toEqual([]);
+  };
+  await sheet.edit('Example trip').click();
+  await expectSamePlaces('Edit tag');
+  const save = await boxOf(sheet.commit);
+  expect(save.y + save.height).toBeGreaterThan(844 - 40);
+  await sheet.remove.click();
+  await expectSamePlaces('Delete tag');
+  expect(layoutShifts(save, await boxOf(sheet.commit))).toEqual([]);
+  await sheet.back.click();
+  await sheet.merge.click();
+  await expectSamePlaces('Merge into');
+  await sheet.target('Example town').click();
+  await expectSamePlaces('Merge tags');
+  expect(layoutShifts(save, await boxOf(sheet.commit))).toEqual([]);
+});
 
 for (const width of [390, 1280])
   test(`at ${width}px, a tag form keeps its place while it saves and fails, and says why there, or once in a notice when it was closed`, async ({

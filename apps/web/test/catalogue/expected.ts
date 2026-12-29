@@ -1772,7 +1772,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'tall-panel-open',
-      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 504},
+      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 832},
       wide: {paddingTop: 0, paddingBottom: 0, width: 181.83, height: 75.61},
     },
   ],

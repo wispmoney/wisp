@@ -760,8 +760,7 @@
   --spacing-dialog: 400px;
   --spacing-tall-dialog: 460px;
   --spacing-tall-dialog-height: min(730px, 100dvh - 32px);
-  --spacing-roomy-layer: 31.5rem;
-  --spacing-roomy-dialog: min(var(--spacing-roomy-layer), var(--spacing-tall-dialog-height));
+  --spacing-roomy-dialog: min(31.5rem, var(--spacing-tall-dialog-height));
   --spacing-search-top: 64px;
   --spacing-search-height: min(730px, 100dvh - var(--spacing-search-top) - 16px);
   --spacing-figure-line: var(--text-figure);
@@ -2138,6 +2137,10 @@
   backdrop-filter: blur(var(--blur-shade));
 }
 
+@utility keeps-top-while-roomy {
+  --tw-translate-y: min(-50%, calc(var(--spacing-roomy-dialog) / -2));
+}
+
 @utility sheet-height {
   margin-bottom: var(--drawer-keyboard-inset, 0px);
   --sheet-most: calc(
@@ -2145,7 +2148,6 @@
       var(--drawer-keyboard-inset, 0px)
   );
   max-height: var(--sheet-most);
-  min-height: min(var(--sheet-least, 0px), var(--sheet-most));
   &:has([data-fills]) {
     height: var(--sheet-most);
   }

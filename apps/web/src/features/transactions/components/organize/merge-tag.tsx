@@ -1,7 +1,7 @@
 import type {TagWithCount} from '@wisp/contracts';
 import {useState} from 'react';
 
-import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
+import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
@@ -119,11 +119,7 @@ export function MergeTag({tag, target}: {tag: TagWithCount; target: TagWithCount
             }
           />
         </PropertyGroup>
-        {shown.tag.transactionCount > 0 && (
-          <HoldRoom room={[<FailedLineRoom key='failed' title={BOTH_FAILED} />]}>
-            <Shared {...shown.both} />
-          </HoldRoom>
-        )}
+        {shown.tag.transactionCount > 0 && <Shared {...shown.both} />}
       </div>
       <StepFoot
         failure={failure.inPlace}

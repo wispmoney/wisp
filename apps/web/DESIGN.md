@@ -74,7 +74,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
 - A short message is one bar in the ink colour, above the dock or a page's own buttons, or at the bottom right from 1000 px, as wide as its text. One shows at a time, waiting ones until over; a button that waits needs none. Failures, warnings and waiting messages have an icon.
-- A layer is as tall as its content, or a least height (`roomy`).
+- Layers are as tall as their content; `roomy` ones fill a phone.
 - A dialog is for a decision that must come first, such as deleting.
 - A popover keeps its side of the button; a second press closes it. Without room a searchable list slides over the button and stays put while typing.
 - A searchable list takes its layer's full height at once, with grey rows while it loads, and keeps it.
