@@ -414,16 +414,18 @@ test.describe('quick search', () => {
         await field.fill('bookshop');
         await expect(transactions.getByRole('link')).toHaveCount(5);
         await animationsSettled(layer);
-        const nextHint = field.evaluate(
-          (input: HTMLInputElement) =>
-            new Promise((painted) => {
-              const look = () =>
-                input.value ? requestAnimationFrame(look) : painted(input.placeholder);
-              look();
-            }),
-        );
+        const hintsAfterPress = await field.evaluateHandle((input: HTMLInputElement) => {
+          const hints: string[] = [];
+          const look = () => {
+            if (!input.value) hints.push(input.placeholder);
+            if (hints.length < 20) requestAnimationFrame(look);
+          };
+          window.addEventListener('click', look, {once: true});
+          return hints;
+        });
         await layer.getByRole('button', {name: 'Clear search'}).click();
-        expect(await nextHint).toBe(hint);
+        await expect.poll(() => hintsAfterPress.evaluate((hints) => hints.length)).toBe(20);
+        expect(new Set(await hintsAfterPress.jsonValue())).toEqual(new Set([hint]));
         await field.fill('bookshop');
         await expect(transactions.getByRole('link')).toHaveCount(5);
         const {x, width: wide} = await boxOf(layer);
