@@ -32,7 +32,12 @@ import {keepFirstHome} from '@/utils/first-home';
 import {entryKey} from '@/utils/page-scroller';
 import {placeName} from '@/utils/place-name';
 
-import {CONNECT_START_FAILED, CONNECT_START_FAILED_TOAST} from '../api/use-connect-bank';
+import {
+  CONNECT_START_FAILED,
+  CONNECT_START_FAILED_TOAST,
+  RECONNECT_START_FAILED,
+  RECONNECT_START_FAILED_TOAST,
+} from '../api/use-connect-bank';
 import {useFollowedAddress, useStepsAddress} from '../hooks/use-steps-address';
 import type {AddDataAsk, ConnectResult, StepsState} from '../use-add-data';
 import {type AddDataSearch, isImportAddress} from '../utils/add-data-address';
@@ -47,6 +52,7 @@ import {YourData} from './your-data';
 
 export type StepsHandle = {answer: (ask: AddDataAsk) => void};
 
+const RECONNECTING = {said: RECONNECT_START_FAILED, away: RECONNECT_START_FAILED_TOAST};
 const START: AddDataSearch = {};
 const AT_HOME = {index: null, href: '/'};
 const BANKS = addressKey({step: 'bank'});
@@ -111,7 +117,7 @@ export function AddDataSteps({
   const fileImport = useFileImport(importPlace);
   const {setOpen, openNew, goOn, show, current, importDropped, follow} = fileImport;
 
-  const startFailure = useFailureReport(CONNECT_START_FAILED, {
+  const startFailure = useFailureReport([CONNECT_START_FAILED, RECONNECT_START_FAILED], {
     toastId: 'bank-connection-start-failed',
     toast: CONNECT_START_FAILED_TOAST,
   });
@@ -121,12 +127,12 @@ export function AddDataSteps({
     trackOpen(isConnecting);
     return () => trackOpen(false);
   }, [isConnecting, search?.bank, trackOpen]);
-  const connect = async (bank: ConnectingBank) => {
+  const connect = async (bank: ConnectingBank, failed?: typeof RECONNECTING) => {
     const reportFailure = startFailure.attempt();
     try {
       await onConnect(bank, isInSetup ? {...(from ?? AT_HOME), firstRun: true} : from);
     } catch (error) {
-      reportFailure(error);
+      reportFailure(error, failed);
     }
   };
 
@@ -252,7 +258,7 @@ export function AddDataSteps({
           bank={bank}
           originName={originName}
           onDone={close}
-          onReconnect={(ended) => void connect(ended)}
+          onReconnect={(ended) => void connect(ended, RECONNECTING)}
           {...starting}
         />
       );
