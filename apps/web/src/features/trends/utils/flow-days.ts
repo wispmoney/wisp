@@ -76,13 +76,13 @@ export function flowDays(
         : index;
     return before[Math.min(sameDay, last)] ?? null;
   };
-  const read = days.map(({date, known}, index) => ({
+  const read = days.map(({date, known, only}, index) => ({
     date,
     known,
     through: known ? (through[index] ?? null) : null,
-    only: known ? (amounts[index] ?? null) : null,
-    hasNothing: known && isEmpty(index + 1),
-    compared: known && comparison === 'compared' ? comparedOn(index, date) : null,
+    only: only === null ? null : (amounts[index] ?? null),
+    hasNothing: only !== null && isEmpty(index + 1),
+    compared: only !== null && comparison === 'compared' ? comparedOn(index, date) : null,
   }));
   const other = against === 'usual' ? usual : earlier && inAndOutOf(earlier);
   return {

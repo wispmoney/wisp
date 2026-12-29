@@ -39,17 +39,17 @@ export function AccountBalances({
   const hasNames = Boolean(names.accounts ?? names.failure);
   const section = useRef<HTMLElement>(null);
   useSettledRoom(room, columns, {
-    isSettled: !isTogether && (known ? hasNames : Boolean(failure)),
+    isSettled: !isTogether && (known ? hasNames || !known.hasBalance : Boolean(failure)),
     answer: round,
     start: section,
   });
 
+  if (known && !known.hasBalance) return null;
   const rows = () => {
     if (!known && failure)
       return <BreakdownText>Your accounts appear once your balance loads.</BreakdownText>;
-    if (!known || !hasNames)
+    if (!known || !latest || !hasNames)
       return <LoadingRows label='Loading your accounts' count={remembered} />;
-    if (!latest) return <BreakdownText>No balance for {period.name} yet.</BreakdownText>;
     const counted = [...latest.accounts].sort(
       (one, other) => Number(other.balance ?? 0) - Number(one.balance ?? 0),
     );

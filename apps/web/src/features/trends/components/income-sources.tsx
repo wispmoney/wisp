@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {LoadingRows} from '@/components/shared/list-section';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
@@ -16,7 +17,7 @@ import {incomeSources, sourcesInterval} from '../utils/income-sources';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {shareText, sharedTotal} from '../utils/spending-shares';
 import {BreakdownPlace, BreakdownSection, type ReportFigures} from './report-frame';
-import {BreakdownText, PART, ReportRows} from './report-rows';
+import {PART, ReportRows} from './report-rows';
 import {UncountedNote} from './uncounted-note';
 
 const NAME = 'From whom';
@@ -50,14 +51,13 @@ export function IncomeSources({
   });
 
   const rows = () => {
-    if (!data)
+    if (!data || !sources)
       return failure ? (
         <FailedLoad title="Couldn't load who paid you" failure={failure} />
       ) : (
         <LoadingRows label='Loading who paid you' count={Math.min(remembered, ROWS_AT_ONCE)} />
       );
-    if (!sources) return <BreakdownText>No data for {period.name} yet.</BreakdownText>;
-    if (count === 0) return <BreakdownText>No income in this period.</BreakdownText>;
+    if (count === 0) return <EmptyText title='No income in this period' />;
     const total = sharedTotal(sources.map(({cents}) => cents));
     const through = data.scope.through ?? period.end;
     return (

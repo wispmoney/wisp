@@ -2,6 +2,7 @@ import type {BankTransaction} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 
 import {TextLink} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {RowList} from '@/components/core/row-list';
 import {useWide} from '@/components/core/use-wide';
@@ -14,7 +15,7 @@ import {useOpenerLinks} from '@/hooks/use-opener';
 
 import {NOTHING_THAT_DAY, inOtherYear, latestHeading} from '../utils/section-names';
 import {SectionRowBones} from './home-bones';
-import {HomeSection, SectionNote} from './home-section';
+import {HomeSection} from './home-section';
 import {RememberedRoom} from './remembered-room';
 
 export function LatestTransactions({
@@ -60,7 +61,7 @@ export function LatestTransactions({
           }
         >
           {transactions.length === 0 ? (
-            <SectionNote>{pickedDay ? 'No transactions yet by then.' : nothing}</SectionNote>
+            <EmptyText title={pickedDay ? 'No transactions yet by then' : nothing} />
           ) : (
             <TransactionLines
               search={all}

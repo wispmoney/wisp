@@ -168,7 +168,7 @@ export function SearchPanel({
           )}
           {!found.areMerchantsLast && merchantGroup}
           {isNothing(found) && (
-            <p className='py-4 font-text text-copy text-balance wrap-anywhere text-ink-quiet'>
+            <p className='py-4 font-text text-copy text-pretty wrap-anywhere text-ink-quiet'>
               {`No matches for "${found.text}". Try a merchant, note, date or exact amount.`}
             </p>
           )}
@@ -201,7 +201,7 @@ export function SearchPanel({
           )}
           {!isSearching && transactions?.total === 0 && (
             <div className='py-4 font-text text-copy text-ink-quiet'>
-              <p className='text-balance'>No transactions yet. Add data to find them here.</p>
+              <p className='text-pretty'>No transactions yet. Add data to find them here.</p>
               <TextLink to={ADD_DATA_PATH}>Add data</TextLink>
             </div>
           )}

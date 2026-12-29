@@ -21,6 +21,7 @@ const PART = 'total-balance';
 type TotalSectionProps = {
   connections: BankConnection[] | undefined;
   total: Money | null | undefined;
+  hasBalance?: boolean;
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
   pickedDay: PickedDay;
@@ -30,6 +31,7 @@ type TotalSectionProps = {
 export function TotalSection({
   connections = [],
   total,
+  hasBalance = true,
   range,
   onRange,
   pickedDay,
@@ -60,7 +62,7 @@ export function TotalSection({
       currency: account.currency,
       amountNow: accountBalance(account)?.amount ?? null,
     })),
-    isWaiting: isLoading,
+    isWaiting: isLoading || !hasBalance,
   });
   const currenciesOf = (ids: string[]) =>
     shown.flatMap(({account}) => (ids.includes(account.id) ? account.currency : []));
@@ -89,7 +91,7 @@ export function TotalSection({
   return (
     <section
       aria-label='Total balance'
-      aria-busy={(!isOutline && (isLoading || isLineLoading)) || undefined}
+      aria-busy={(!isOutline && (isLoading || (hasBalance && isLineLoading))) || undefined}
       data-opener-part={PART}
       className='@container'
       data-testid='accounts-total'
@@ -104,8 +106,12 @@ export function TotalSection({
           <p>{figure()}</p>
         </FigureBesideReset>
       </div>
-      {delta}
-      {line}
+      {hasBalance && (
+        <>
+          {delta}
+          {line}
+        </>
+      )}
     </section>
   );
 }

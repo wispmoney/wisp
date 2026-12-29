@@ -65,7 +65,7 @@ const Width = ({words}: {words: string}) => (
 );
 
 const LABEL = 'min-w-0 pb-1.5';
-const UNDER = 'pt-1.5 text-detail text-balance text-ink-quiet';
+const UNDER = 'pt-1.5 text-detail text-pretty text-ink-quiet';
 
 type Beside = {label: string; beside: ReactNode; text: string | undefined};
 

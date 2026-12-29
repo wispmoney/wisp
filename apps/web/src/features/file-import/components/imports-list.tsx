@@ -17,7 +17,7 @@ import {formatImportedDay, importHeadline, possibleDuplicates} from '../utils/im
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
 export const NoImports = () => (
-  <p className='py-3 font-text text-copy text-balance text-ink-quiet'>
+  <p className='py-3 font-text text-copy text-pretty text-ink-quiet'>
     No imports yet. Add a statement from your bank.
   </p>
 );

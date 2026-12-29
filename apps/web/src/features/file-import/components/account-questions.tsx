@@ -81,7 +81,7 @@ export function AccountQuestions({
         className='border-rule font-text not-first:mt-4.5 not-first:border-t not-first:pt-4.5'
       >
         {questions.length > 1 && <h2 className='pb-1 text-nav-title text-ink'>{label}</h2>}
-        <p className='pb-2 text-copy text-balance text-ink-soft'>
+        <p className='pb-2 text-copy text-pretty text-ink-soft'>
           {questionHint(question, code, nameOf)}
         </p>
         {question.layoutPreview && <PreviewRows preview={question.layoutPreview} currency={null} />}

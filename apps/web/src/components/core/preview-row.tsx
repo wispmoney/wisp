@@ -42,7 +42,7 @@ export function PreviewRow({
             <span
               data-detail
               className={cn(
-                'mt-0.75 block text-detail text-balance wrap-anywhere text-ink-quiet',
+                'mt-0.75 block text-detail text-pretty wrap-anywhere text-ink-quiet',
                 NARROW.detail,
                 NARROW.detailTakesRoom,
               )}

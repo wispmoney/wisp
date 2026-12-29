@@ -17,6 +17,7 @@ import {
 } from '../../fixtures';
 import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeDefaultFont,
   atLargeText,
@@ -253,7 +254,7 @@ async function expectPinnedOverRows(page: Page, width: number) {
 async function expectChipsFit(page: Page, width: number) {
   const {chips} = transactionList(page);
   const main = await boxOf(page.getByRole('main'));
-  for (const chip of width < 1000 ? [] : await chips.all()) {
+  for (const chip of width < 1000 ? [] : await allOf(chips)) {
     const box = await boxOf(chip);
     expect(box.x + box.width, `${width}px chip inside the page`).toBeLessThanOrEqual(
       main.x + main.width + 1,
@@ -418,7 +419,7 @@ for (const width of [390, 320])
     await expect(chips).toHaveCount(10);
     const clear = await boxOf(clearAll);
     const expectOneLine = async () => {
-      const boxes = await Promise.all((await chips.all()).map(boxOf));
+      const boxes = await Promise.all((await allOf(chips)).map(boxOf));
       expect(new Set(boxes.map(({y}) => Math.round(y))).size).toBe(1);
       expect(Math.max(...boxes.map(({height}) => height))).toBeLessThan(44);
       expect(layoutShifts([clear], [await boxOf(clearAll)])).toEqual([]);
@@ -458,7 +459,7 @@ async function expectFilterRowsFit(page: Page, width: number, {minHeight = 0} = 
   const layer = await boxOf(root);
   expect(layer.y).toBeGreaterThanOrEqual(0);
   expect(layer.y + layer.height).toBeLessThanOrEqual(900 + 1);
-  for (const facet of await facets.all()) {
+  for (const facet of await allOf(facets)) {
     const box = await boxOf(facet);
     expect(box.x + box.width, `${width}px filter row`).toBeLessThanOrEqual(
       layer.x + layer.width + 1,
@@ -478,7 +479,7 @@ async function expectAccountsFitAtLargeText(page: Page, width: number) {
     const accounts = layer.locator('[aria-pressed]');
     await expect(accounts.filter({hasText: LONG_NAME})).toHaveCount(1);
     const layerBox = await boxOf(layer);
-    for (const account of await accounts.all()) {
+    for (const account of await allOf(accounts)) {
       const box = await boxOf(account);
       expect(box.x + box.width, `${width}px account`).toBeLessThanOrEqual(
         layerBox.x + layerBox.width,
@@ -543,7 +544,7 @@ for (const {width, theme} of [
     expect(await fillOf(root.getByRole('listbox')), `${width}px options on the sheet`).toBe(
       'rgba(0, 0, 0, 0)',
     );
-    for (const option of (await root.getByRole('option').all()).slice(0, 4))
+    for (const option of (await allOf(root.getByRole('option'))).slice(0, 4))
       expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');

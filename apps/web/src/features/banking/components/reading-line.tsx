@@ -1,6 +1,7 @@
 import {ChevronRight} from 'lucide-react';
 import {useMemo, useState} from 'react';
 
+import {EmptyChart} from '@/components/charts/empty-chart';
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
@@ -91,6 +92,8 @@ export function ReadingLine({
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const linked = day && lastCoveredPeriod(days, day, periodStart);
   const links = linked && linksOf(linked);
+  const isSaid = linked?.hasNothing && words.nothing !== undefined;
+  const opensDay = linked?.known && !isSaid && (words.only !== undefined || linked.only !== null);
 
   const [points, roomPoints] = useMemo(
     () =>
@@ -107,9 +110,9 @@ export function ReadingLine({
     [days, roomFor, nameOf, drawsCompared],
   );
 
-  return (
-    <>
-      {!hasNoChart && !isLoading && currency && days.length > 0 ? (
+  const chartOf = () => {
+    if (!hasNoChart && !isLoading && currency && days.length > 0)
+      return (
         <LineChart
           ref={chart}
           data-report-opener='chart'
@@ -136,16 +139,30 @@ export function ReadingLine({
             leave({part, name: 'chart'}, rows, pickedDay.takeAlong(pickedDay.day));
           }}
         />
-      ) : (
-        <ChartRoom
-          {...(isLoading
-            ? {
-                loadingIn: fallbackCurrency,
-                dates: loadingDates?.map((date) => ({key: date, label: nameOf(date)})),
-              }
-            : {children: words.noChart})}
+      );
+    if (!isLoading && words.noChart)
+      return (
+        <EmptyChart
+          size='section'
+          title={words.noChart}
+          detail='It appears once your bank or a file gives one.'
         />
-      )}
+      );
+    return (
+      <ChartRoom
+        {...(isLoading
+          ? {
+              loadingIn: fallbackCurrency,
+              dates: loadingDates?.map((date) => ({key: date, label: nameOf(date)})),
+            }
+          : {})}
+      />
+    );
+  };
+
+  return (
+    <>
+      {chartOf()}
       <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
         <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
           <div className='min-w-0 grow'>
@@ -164,7 +181,7 @@ export function ReadingLine({
               <div className='flex h-full items-center'>
                 {isLoading && <WordBone className='w-40 text-link' />}
                 {linked?.hasNothing && <NothingOn day={linked} words={words} />}
-                {links && currency && linked?.known && !(linked.hasNothing && words.nothing) && (
+                {opensDay && links && linked && currency && (
                   <TextLink
                     {...linkFrom('only', {to: '/transactions', search: links.only})}
                     data-testid='only-day-link'

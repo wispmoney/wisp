@@ -44,6 +44,7 @@ export class DataCoverageService {
 			({bankAccountId, source, ranges}) => ({
 				bankAccountId,
 				source,
+				coveredFrom: ranges.at(0)?.from ?? null,
 				coveredThrough: ranges.at(-1)?.to ?? null,
 				ranges: ranges.flatMap((range) =>
 					range.to < from ? [] : [{from: range.from < from ? from : range.from, to: range.to}],
