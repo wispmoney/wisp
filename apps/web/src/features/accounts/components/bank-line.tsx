@@ -15,15 +15,19 @@ export function BankLine({
 }) {
   return (
     <div
-      className='flex min-h-row flex-wrap items-center gap-x-row-gap py-1.5'
+      className='flex min-h-row flex-wrap items-center gap-x-row-gap py-1.5 pl-(--past-mark) [--past-mark:calc(var(--spacing-mark)+var(--spacing-row-gap))]'
       data-testid={testId}
     >
-      <span className='min-w-0 flex-[1_1_calc(var(--spacing-title-room)+var(--spacing-mark))]'>
+      <span className='-ml-(--past-mark) min-w-0 flex-[1_1_calc(50%+var(--past-mark)/2)]'>
         <LineWords icon={icon} underMarks>
           {children}
         </LineWords>
       </span>
-      {action && <span className='ml-auto flex'>{action}</span>}
+      {action && (
+        <span className="-ml-(--past-mark) flex min-w-0 *:max-w-full *:shrink-0 before:w-(--past-mark) before:content-['']">
+          {action}
+        </span>
+      )}
     </div>
   );
 }

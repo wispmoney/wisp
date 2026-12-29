@@ -494,6 +494,11 @@ for (const {width, theme} of CASES) {
         2,
       );
       await expectRowsWhole(page, width, 0);
+      for (const name of ['Reconnect', 'Review'])
+        for (const button of await allOf(accounts.main.getByRole('button', {name}))) {
+          const [line, box] = [await boxOf(button.locator('xpath=../..')), await boxOf(button)];
+          expect(box.x, `${name} is beside its words`).toBeGreaterThan(line.x + line.width / 2);
+        }
       const oldBesideSync = accounts.account('Gedeelde rekening');
       await expect(oldBesideSync).toContainText('Imported · up to');
       await expectTextInside(oldBesideSync);
