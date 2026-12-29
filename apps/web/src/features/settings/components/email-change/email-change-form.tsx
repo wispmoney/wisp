@@ -6,7 +6,6 @@ import {useForm, useWatch} from 'react-hook-form';
 import {Button} from '@/components/core/button';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {TextField} from '@/components/core/field';
-import {HoldRoom} from '@/components/core/hold-room';
 import {LayerIntro} from '@/components/core/layer-intro';
 import {StepMovement} from '@/components/core/step-movement';
 import {EmailAddress} from '@/components/shared/email-address';
@@ -107,7 +106,14 @@ export function EmailChangeForm({
   return (
     <StepMovement step='form' place={0}>
       <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
-        <LayerIntro>
+        <LayerIntro
+          failure={
+            checkFailure && (
+              <FailedLoad size='line' isInForm title={CHECK_FAILED} failure={checkFailure} />
+            )
+          }
+          room={<FailedLineRoom title={LONGEST_CHECK_FAILED} />}
+        >
           You get a link at your new address.{' '}
           <span className='text-ink'>
             <EmailAddress>{currentEmail}</EmailAddress>
@@ -138,13 +144,6 @@ export function EmailChangeForm({
         )}
         <FormButtons
           failure={failure.inPlace}
-          line={
-            <HoldRoom room={[<FailedLineRoom key='failed' title={LONGEST_CHECK_FAILED} />]}>
-              {checkFailure && failure.inPlace.text === undefined && (
-                <FailedLoad size='line' isInForm title={CHECK_FAILED} failure={checkFailure} />
-              )}
-            </HoldRoom>
-          }
           busy={isPending}
           busyLabel='Sending…'
           submit='Send confirmation link'

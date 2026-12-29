@@ -143,6 +143,7 @@ const OFFLINE = /^Offline\s· Connect to save$/;
 const labelled = (label: string) => (form: Locator) => form.getByLabel(label, {exact: true});
 const withPassword = (form: Locator, password: string) =>
   labelled('Current password')(form).fill(password);
+const LINE_ABOVE_BUTTON = 39;
 const nothingMore = () => Promise.resolve();
 
 type FailingForm = {
@@ -311,6 +312,9 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
       expect(explained.y - heading.y - heading.height).toBeCloseTo(8, 0);
       expect(label.y - explained.y - explained.height).toBeGreaterThanOrEqual(20);
       expect(explained.y + explained.height).toBeLessThanOrEqual(first.y);
+      const foot = await boxOf(form.locator('footer'));
+      const button = await boxOf(form.getByRole('button', {name: sends.submit}));
+      expect(button.y - foot.y).toBeCloseTo(LINE_ABOVE_BUTTON, 0);
       await input.fill(typed);
       await more(form, freshAccount.password);
       await page.setViewportSize({width, height: 480});

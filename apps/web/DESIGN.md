@@ -125,8 +125,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - The link under a chart reads "On 27 Dec: €12.40"; an empty day says so, without a link. A bar's link names what it opens ("Open December"), with accounts and comparison.
 - Bars start at zero, in their category's colour, an account's in ink. Beside money received spending keeps its own, as green means money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.
-- Lines and markers never stretch.
-- A chart that needs explaining is wrong.
+- Lines and markers never stretch. A chart that needs explaining is wrong.
 - A payment calendar shows the next 30 days' bills and income, the closed tab's kind quieter. Amounts share one notation, or all go. A pressed day narrows only the list.
 
 ## States
@@ -140,7 +139,7 @@ Every component and screen handles these and long content.
 - **Failed** says what failed and what to do, where it happened; typed text stays. A retry appears on the failed control, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. What doesn't fit beside a label goes below the field.
-- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. A row that saves at once gives its label. A switch goes back and gives the line under its name; among others, long ones may add one. While saving, that line says "Saving…", the focus stays, and no switch there works. A field gives the line under it, else its label. Beside an action or another field, keep an empty line under both. For a button it is the line above it, and the button becomes "Try again". Else the longer text's room is kept. It has the negative colour and an icon, until the next try, a change to what failed, or reopening. Once the sheet is closed, it is a message.
+- **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. A row saving at once gives its label. A switch goes back and gives the line under its name; among others, long ones may add one. While saving, it says "Saving…", keeps focus, and no switch there works. A field gives the line under it, else its label. Beside an action or another field, keep an empty line under both. For a button it is the line above it, inside the space above buttons (8 px on both sides), and the button becomes "Try again". One known on opening takes the introduction's place. Else the longer text's room is kept. It has the negative colour and an icon, until the next try, a change to what failed, or reopening. Once the sheet is closed, it is a message.
 - **Unclear** (the connection dropped during a change): the screen checks whether the change arrived; if it can't, the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the Settings button.

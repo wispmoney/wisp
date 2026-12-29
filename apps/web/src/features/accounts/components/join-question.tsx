@@ -5,7 +5,7 @@ import {type ReactNode, useEffect, useState} from 'react';
 import {Checkbox} from '@/components/core/checkbox';
 import {ChoiceRows} from '@/components/core/choice-rows';
 import {FailedLoad} from '@/components/core/failed-load';
-import {FailingLine} from '@/components/core/gives-way';
+import {FailureAboveButton} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Layer, type LayerProps} from '@/components/core/layer';
 import {CommitButton} from '@/components/shared/commit-button';
@@ -154,9 +154,7 @@ function Question({
       onClose={onClose}
       footer={
         <div className='flex w-full flex-col gap-2'>
-          <p className='text-detail text-pretty text-ink-quiet'>
-            <FailingLine failure={failure.inPlace}>{null}</FailingLine>
-          </p>
+          <FailureAboveButton size='detail' failure={failure.inPlace} />
           <CommitButton
             busy={isPending}
             busyLabel={count === 0 ? 'Saving…' : 'Joining…'}

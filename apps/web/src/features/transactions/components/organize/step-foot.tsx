@@ -1,6 +1,6 @@
 import {createPortal} from 'react-dom';
 
-import {FailingLine, type FailureInPlace} from '@/components/core/gives-way';
+import {FailureAboveButton, type FailureInPlace} from '@/components/core/gives-way';
 import {CommitButton} from '@/components/shared/commit-button';
 
 import {useOrganizeForm} from './organize-form';
@@ -29,9 +29,7 @@ export function StepFoot({
     foot &&
     createPortal(
       <div className='grid grid-cols-1 gap-2'>
-        <div className='font-text text-detail text-balance wrap-anywhere text-ink-soft'>
-          <FailingLine failure={failure} />
-        </div>
+        <FailureAboveButton size='detail' failure={failure} />
         <CommitButton
           negative={negative}
           busy={busy}

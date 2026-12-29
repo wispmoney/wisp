@@ -14,7 +14,7 @@ import {cn} from '@/utils/cn';
 import {canTakeFocusBack, hasFocusMovedOn} from '@/utils/is-shown';
 
 import {Button} from './button';
-import {FailingLine, type FailureInPlace} from './gives-way';
+import {FailureAboveButton, type FailureInPlace} from './gives-way';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
 import {ScrollArea} from './scroll-area';
@@ -162,12 +162,13 @@ export function Dialog({
                   {note}
                 </div>
               )}
-              {shownFailure && (
-                <div className='pt-2 text-copy text-pretty'>
-                  <FailingLine failure={shownFailure}>{null}</FailingLine>
-                </div>
-              )}
-              <div className='mt-4 flex flex-wrap gap-2.5 *:min-w-fit *:flex-1'>
+              {shownFailure && <FailureAboveButton failure={shownFailure} />}
+              <div
+                className={cn(
+                  'flex flex-wrap gap-2.5 *:min-w-fit *:flex-1',
+                  !shownFailure && 'mt-4',
+                )}
+              >
                 <BaseDialog.Close
                   render={
                     <Button variant='quiet' aria-disabled={locked || undefined}>

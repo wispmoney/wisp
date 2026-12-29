@@ -1,4 +1,4 @@
-import type {ComponentProps, ReactNode} from 'react';
+import type {ComponentProps} from 'react';
 
 import type {FailureInPlace} from '@/components/core/gives-way';
 import {CommitButton} from '@/components/shared/commit-button';
@@ -8,7 +8,6 @@ import {useSettingsFormFoot} from './use-settings-form';
 
 type FormButtonsProps = {
   failure: FailureInPlace;
-  line?: ReactNode;
   busy: boolean;
   busyLabel: string;
   submit: string;
@@ -18,7 +17,6 @@ type FormButtonsProps = {
 
 export function FormButtons({
   failure,
-  line,
   busy,
   busyLabel,
   submit,
@@ -27,7 +25,7 @@ export function FormButtons({
 }: FormButtonsProps) {
   const {formId} = useSettingsFormFoot();
   return (
-    <SettingsFormActions failure={failure} line={line}>
+    <SettingsFormActions failure={failure}>
       <CommitButton
         type='submit'
         form={formId}
