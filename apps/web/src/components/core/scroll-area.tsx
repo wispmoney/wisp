@@ -110,12 +110,19 @@ export function AppScroller({
     'data-page-scroller': '',
     className:
       'relative min-h-0 flex-1 overflow-x-hidden! overflow-lengths-stay overscroll-contain max-md:overscroll-auto',
-    children: <div className='max-wide:pb-dock-band'>{children}</div>,
   };
-  if (COARSE_POINTER) return <div {...page} className={cn(page.className, 'overflow-y-auto')} />;
+  const room = 'max-wide:pb-dock-band';
+  if (COARSE_POINTER)
+    return (
+      <div {...page} className={cn(page.className, 'overflow-y-auto')}>
+        <div className={room}>{children}</div>
+      </div>
+    );
   return (
     <BaseScrollArea.Root className='flex min-h-0 flex-1 flex-col overflow-hidden'>
-      <BaseScrollArea.Viewport {...page} tabIndex={undefined} />
+      <BaseScrollArea.Viewport {...page} tabIndex={undefined}>
+        <BaseScrollArea.Content className={cn(room, 'min-w-0!')}>{children}</BaseScrollArea.Content>
+      </BaseScrollArea.Viewport>
       <BaseScrollArea.Scrollbar className='group/bar z-30 flex w-scrollbar touch-none justify-end py-px select-none'>
         <BaseScrollArea.Thumb className='w-scroll-thumb rounded-full bg-scrollbar-thumb transition-[width,background-color] duration-press ease-settle group-hover/bar:w-full group-hover/bar:bg-scrollbar-thumb-held group-active/bar:w-full group-active/bar:bg-scrollbar-thumb-held motion-reduce:transition-none' />
       </BaseScrollArea.Scrollbar>

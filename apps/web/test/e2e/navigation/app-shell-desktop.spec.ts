@@ -227,6 +227,12 @@ test.describe('the top bar', () => {
     const bar = columnScrollbar(page);
     await expect(bar).toBeVisible();
     const thumb = bar.locator('div');
+    const partInView = await pageScroller(page).evaluate(
+      ({clientHeight, scrollHeight}) => clientHeight / scrollHeight,
+    );
+    await expect
+      .poll(async () => (await boxOf(thumb)).height / (await boxOf(bar)).height)
+      .toBeCloseTo(partInView, 1);
     const thumbFit = async () => {
       const [strip, box] = await Promise.all([boxOf(bar), boxOf(thumb)]);
       return {
