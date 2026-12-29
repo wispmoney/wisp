@@ -11,6 +11,7 @@ export function useRemoveBankImport() {
     meta: {savesChange: true},
     mutationFn: (importId: string) =>
       sendOrFind(
+        queryClient,
         () => api.delete<null>(`/bank-imports/${importId}`, undefined, {failsInPlace: true}),
         async () => {
           const {imports} = await readBankImports();

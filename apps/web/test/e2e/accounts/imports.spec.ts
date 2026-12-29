@@ -161,7 +161,7 @@ test.describe('imports in Settings and on Accounts', () => {
     ).toHaveCount(1);
     await confirm.getByRole('button', {name: 'Delete import'}).click();
     const again = confirm.getByRole('button', {name: 'Try again'});
-    await expect(confirm.getByText("Couldn't delete the import. Try again.")).toBeVisible();
+    await expect(confirm.getByText(UNCONFIRMED)).toBeVisible();
     await expect(again).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await again.click();

@@ -491,7 +491,9 @@ test.describe('possible duplicates and balances', () => {
       body: {statusCode: 500, message: 'Internal server error'},
     });
     await save.click();
-    await expect(field).toHaveAccessibleDescription("Couldn't save the balance. Try again.");
+    await expect(field).toHaveAccessibleDescription(
+      "Couldn't confirm it. Check it before you try again.",
+    );
     await expect(save).toHaveAccessibleName('Try again');
     await expect(save).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);

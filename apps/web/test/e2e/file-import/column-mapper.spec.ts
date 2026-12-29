@@ -597,7 +597,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     });
     await remove.click();
     await expect(yours.first().getByRole('alert')).toHaveText(
-      "Couldn't remove Example Bank. Try again.",
+      "Couldn't confirm it. Check it before you try again.",
     );
     await expect(remove).toBeFocused();
     expect(layoutShifts(nextAt, await boxOf(removeNext))).toEqual([]);
