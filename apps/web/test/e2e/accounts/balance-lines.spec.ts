@@ -10,6 +10,7 @@ import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
 import {animationsSettled, atLargeText, boxOf, layoutShifts, unevenWords} from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {startMonthOn} from '../../utils/trends';
@@ -209,6 +210,10 @@ test("an import that ends the total's line early is named under it with its last
         .getByRole('paragraph')
         .filter({hasText: `Example Card has no data after ${shortLabel(lastDay, now)}`}),
     ).toBeVisible();
+    await expect(total.getByRole('paragraph').locator('svg').first()).toHaveCSS(
+      'color',
+      await themeColour(page, 'attention'),
+    );
     expect(await places()).toEqual(loading);
   } finally {
     releaseCovered();

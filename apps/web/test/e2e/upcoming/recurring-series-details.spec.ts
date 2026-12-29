@@ -301,7 +301,7 @@ for (const viewport of [
         'Jun 2026 to Jul 20262 payments€12.99−€1.00',
         'Apr 2026 to May 20262 payments€13.99',
       ]);
-      await expect(prices.first().getByText('+€2.00')).toHaveClass(/text-attention/);
+      await expect(prices.first().getByText('+€2.00')).toHaveClass(/text-negative/);
       await expect(prices.nth(1).getByText('−€1.00')).toHaveClass(/text-ink-quiet/);
       await expectPropertiesOnOneLine(page);
       await expectNoHorizontalOverflow(page);

@@ -15,6 +15,7 @@ import {BankMark} from '@/features/banking/components/bank-mark';
 import {accountBankName} from '@/features/banking/utils/account-bank-name';
 import {
   type AccountFreshness,
+  PROBLEM_LOOK,
   accountFreshness,
   shortDate,
 } from '@/features/banking/utils/account-freshness';
@@ -27,7 +28,6 @@ import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {cn} from '@/utils/cn';
 import {offlineReason} from '@/utils/offline-reason';
 import {placeSideScroll} from '@/utils/page-scroller';
 
@@ -166,7 +166,7 @@ function balanceSource({
 }
 
 const Status = ({freshness: {tone, label, short = label}}: {freshness: AccountFreshness}) => (
-  <span className={cn(tone === 'warning' && 'text-attention')}>{short}</span>
+  <span className={PROBLEM_LOOK[tone]}>{short}</span>
 );
 
 type BankProblemProps = {connection: BankConnection; freshness: AccountFreshness};

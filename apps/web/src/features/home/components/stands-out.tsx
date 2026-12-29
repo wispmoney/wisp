@@ -15,8 +15,8 @@ import {type StandsOutWords, standsOutWords} from '../utils/stands-out';
 import {HomeSection} from './home-section';
 
 const END = {
-  CATEGORY_ABOVE: {icon: <TrendingUp />, iconTone: 'attention'},
-  PRICE_RISE: {icon: <ArrowUpRight />, iconTone: 'attention'},
+  CATEGORY_ABOVE: {icon: <TrendingUp />, iconTone: 'negative'},
+  PRICE_RISE: {icon: <ArrowUpRight />, iconTone: 'negative'},
   NEW_SERIES: {icon: <Repeat />, iconTone: 'quiet'},
   CATEGORY_BELOW: {icon: <TrendingDown />, iconTone: 'positive'},
   ONE_OFF: {icon: <Receipt />, iconTone: 'quiet'},

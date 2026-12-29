@@ -90,13 +90,8 @@ export function FailingLine({failure, id, children}: FailingLineProps) {
   );
 }
 
-type FailureAboveButtonProps = Pick<FailingLineProps, 'failure'> & {size?: 'copy' | 'detail'};
-
-export const FailureAboveButton = ({failure, size = 'copy'}: FailureAboveButtonProps) => (
-  <div
-    data-above-button
-    className={cn('font-text text-pretty', size === 'copy' ? 'text-copy' : 'text-detail')}
-  >
+export const FailureAboveButton = ({failure}: Pick<FailingLineProps, 'failure'>) => (
+  <div data-above-button className='font-text text-copy text-pretty'>
     <FailingLine failure={failure} />
   </div>
 );

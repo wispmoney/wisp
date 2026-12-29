@@ -4,31 +4,32 @@ How Wisp looks and behaves: rules, not numbers.
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
 - **Components** live in `src/components/core`, each in every state on the catalogue page, in development only.
-- **Expected measurements** (`test/catalogue`) compare both with the browser's drawing, at two widths, both themes.
+- **Expected measurements** (`test/catalogue`) compare both with the browser's drawing.
 
 Old components stay until rebuilt.
 
 ## The idea
 
-Wisp is calm, warm and exact. On nearly empty paper the person's figures stand out: one large serif total, one thin line, an easy list. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon: above login and sign-up, and where adding data opens.
+Wisp is calm, warm and exact. On nearly empty paper the person's figures stand out. Character comes from proportion, type and one sparing colour, never effects. The one ornament is a ribbon, above login, sign-up and the start of adding data.
 
-The phone comes first: held in one hand, often for ten seconds.
+The phone comes first: one hand, often ten seconds.
 
 ## Colour
 
 - **Neutrals** are near-white and near-black with a trace of warmth.
-- **Mulberry** means "you can act on this" or "this is where you are". It never decorates.
+- **Mulberry** means "you can act on this" or "you are here". It never decorates.
 - **Both themes are finished designs**.
-- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems and destructive actions use the negative colour, never the spending colour.
+- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems never use the spending colour.
+- **The attention colour** means that something still works but is late, old, incomplete or ends soon, and that someone can do something about it. **The negative colour** is for what was refused, failed or expired, for destructive actions and for an amount that went the wrong way.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
 
 ## Type
 
-- **Newsreader** gives titles, section headings and the few large totals weight without colour or boxes.
+- **Newsreader** is for titles, section headings and the few large totals.
 - **Geist** is for everything else, with Inter for Greek, which both lack. Controls and rows are heavier, to read as pressable.
-- Amounts in lists use equal-width figures, lined up right. Screen readers get the full amount.
+- Amounts in lists use equal-width figures, lined up right; screen readers get them in full.
 - A title's last two words stay together where possible. A short one shrinks up to 15% for one line, else breaks evenly.
 - Named values adapt to the window, never a component. `Figure` fits an amount to its room; amounts never break. Fields on phones are at least 16 px, or iOS zooms in.
 
@@ -42,8 +43,8 @@ Components use the named roles only. A missing role is added there first, for bo
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Every other state takes its room.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none. Back stands 12 px before its title.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
-- A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself. Search lines and day headings scroll up first.
-- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and reads; small flaws are fine.
+- A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself, search lines and day headings first.
+- From 320 px up, also at 150% text, everything looks right. From 250 px at usual text, everything works and reads; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float: dock, selection bar, search line and day headings scroll with the page, a sheet's header, search and buttons with its content. Popovers and sheets with buttons scroll whole when header, buttons and two rows lack room above any keyboard. Currency and time zone pickers keep their title.
 - A name about to go wraps whole.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
@@ -51,17 +52,16 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Finding your way
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
-- **The page passes behind the dock**; its last row and anything focused stay clear of the full size.
-- **The dock shrinks** to icons and counts on scrolling down, until scrolling up, a new page or keyboard focus.
+- **The page passes behind the dock**; its last row and anything focused stay clear of the full size. It shrinks to icons and counts on scrolling down, until scrolling up, a new page or keyboard focus.
 - **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction or merchant opens beside the list, which stays.
 - **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
 
 ## Sheets, panels and menus
 
-A phone sheet and a desktop panel or popover share one content and its unfinished input.
+A phone sheet and a desktop panel or popover share content and unfinished input.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
-- A form says what it does under its title, read out with it. A choice's effect stands beside it.
+- A form says what it does under its title, read out with it, and a choice's effect beside it.
 - Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
 - **A step's buttons** stay in view right under the content. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title or field moves between them, the Terms line included.
@@ -70,16 +70,14 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Other tasks' steps change their sheet's content. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first opened. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
 - **A menu item or tag that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
-- Settings saved by choosing open at their row, those with Save in the sheet.
+- Settings saved by choosing open at their row, others in the sheet.
 - **To do**'s red dot means only bank access or a failing sync.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place; longer names grow upwards.
 - A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
-- A dialog is for a decision that comes first.
 - A popover keeps its side of the button; a second press closes it. One from a field has its exact width. Without room a searchable list slides over the button and stays put while typing.
-- Layers are as tall as their content; `fillsPhone` ones fill a phone.
-- A searchable list takes its layer's full height at once, with grey rows while it loads, and keeps it.
-- A layer's form with an X has one full-width button and at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
+- Layers are as tall as their content; `fillsPhone` ones fill a phone. A searchable list takes and keeps its layer's full height at once, with grey rows while it loads.
+- A layer's form with an X has one full-width button and at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question (dialog) is for a decision that comes first and has a quiet Cancel beside its answer, both one size, without an X.
 - Closing is always visible; Escape, a press outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 
 ## Controls
@@ -102,20 +100,19 @@ A round mark only decorates. One part draws each kind.
 
 ## Transactions
 
-A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row.
+A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right, less only what the page fixes for every row.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. In a narrow list sorted by amount, at large text or below 320 px it has its own line; only that row grows.
 - A row's signs never add a line or push the category away (`RowSigns`). A clock right after the name means pending and always stays. With columns, note, first tag by name, "+2" and recurring sign stand by the name; elsewhere after the category, tags as icon and count.
 - Without room the recurring sign goes first, then the tag's name (ellipsis, then icon and count), then the account. No sign is cut.
-- A sign can't be pressed. It says what it is on hover, keyboard focus and in the row's name; on a phone the details do.
+- A sign can't be pressed. Hover, keyboard focus and the row's name say what it is; on a phone the details.
 - Own transfers and currency exchanges have one row in their details, Type, and In totals only when left out or on a hidden account.
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
-- Dates are a filter like the others. The three-dots menu sorts and exports. Each active filter, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
-- Picking starts in the three-dots menu, on a row's mark or by a long press. Then a press picks, not opens.
-- Details start with merchant, amount and date, then what can change, then the rest.
-- A category change shows its effect before saving; similar transactions are a separate choice.
+- The three-dots menu sorts and exports. Each active filter, dates too, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
+- Picking starts in the three-dots menu, on a row's mark or by a long press; then a press picks.
+- Details start with merchant, amount and date, then what can change, then the rest. A category change shows its effect before saving; similar transactions are a separate choice.
 
 ## Charts
 
@@ -130,7 +127,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 ## States
 
-Every component and screen handles these and long content.
+Every component and screen handles these, and long content.
 
 - **Loading** has the shape, places and sizes of what comes, in one grey. A later count or total has its room from the start, and the action beside it one place. It depends on width and text size, never figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; words beside Home's total, Trends' tabs and Transactions' rows, 2 seconds. A first Home fills from the top, after Spending and Total balance. First visits wait for the main currency. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data.** _Nothing yet_, no main currency, a failed or day-late first fetch, every account hidden: the title and one message close under it, nothing else but Accounts' list. _On its way_: under the message real headings and dates, dimmed choosers and grey shapes with one slow sweep, unread, outside the Tab order, without made-up amounts. _Recalculating_: only waiting amounts are grey. When data comes the message folds away.
@@ -143,15 +140,15 @@ Every component and screen handles these and long content.
 - **Unclear** (the connection dropped during a change): the screen checks whether the change arrived; if it can't, the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the Settings button.
-- **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle.
+- **A whole page or window without content** (missing, broken) has a title, a sentence or two and what to do, in the middle.
 
 ## Motion, vibration and sound
 
-Motion says where something came from or that a press was felt. The next step, or a screen over another, fades in from the right; back, also by the navigation, from the left. Places don't slide. With reduced motion nothing moves; a press dims. Figures don't count up. Vibration is off until turned on, then marks saved changes. No sound.
+Motion says where something came from or that a press was felt. The next step, or a screen over another, fades in from the right; any way back from the left. Places don't slide. With reduced motion nothing moves; a press dims. Figures don't count up. Vibration is off until turned on, then marks saved changes. No sound.
 
 ## Words
 
-A sentence stays only if it helps someone choose, understand a consequence or recover. None repeats the chart or heading above it. Tone and wording: `docs/wording.md` at the repository root.
+Tone, wording and which sentences stay: `docs/wording.md` at the repository root.
 
 ## Logo and icons
 

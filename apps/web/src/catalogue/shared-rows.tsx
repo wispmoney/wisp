@@ -517,7 +517,7 @@ function LinkRows() {
           title='Reconnect Example Bank'
           detail='Its consent ends in 3 days.'
           attention
-          iconTone='attention'
+          iconTone='negative'
         />
         <RowLink
           data-sample='row-link-positive'

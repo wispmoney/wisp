@@ -17,7 +17,7 @@ const MINUTE = 60_000;
 const STALE_FILE_DAYS = 35;
 
 export type AccountFreshness = {
-  tone: 'ok' | 'warning' | 'quiet';
+  tone: 'ok' | 'warning' | 'expired' | 'quiet';
   label: string;
   short?: string;
   detail?: string;
@@ -85,7 +85,7 @@ export function connectionProblem(
   const problem = getAutomaticSyncProblem(connection);
   if (problem && isReauthorizationRequired(connection))
     return {
-      tone: 'warning',
+      tone: 'expired',
       label: problem,
       detail: lastSuccess
         ? `no updates since ${shortDate(lastSuccess, now)}`
@@ -114,6 +114,11 @@ export function connectionProblem(
     };
   return null;
 }
+
+export const PROBLEM_LOOK: Partial<Record<AccountFreshness['tone'], string>> = {
+  warning: 'text-attention',
+  expired: 'text-negative',
+};
 
 function importedFreshness(
   coveredThrough: string | null | undefined,

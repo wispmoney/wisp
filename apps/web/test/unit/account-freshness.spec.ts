@@ -105,13 +105,13 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
       lastSuccessfulSyncAt: '2026-11-12T10:00:00.000Z',
     }),
   ).toEqual({
-    tone: 'warning',
+    tone: 'expired',
     label: 'Access expired',
     detail: 'no updates since 12 Nov',
     action: 'reconnect',
   });
   expect(freshness({...MOCK_CONNECTION, consentValidUntil: null})).toEqual({
-    tone: 'warning',
+    tone: 'expired',
     label: 'Access expired',
     detail: 'automatic sync has stopped',
     action: 'reconnect',

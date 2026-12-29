@@ -23,6 +23,7 @@ import {
   visibleText,
   wordsUnder,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {spent} from '../../utils/trends';
 
@@ -313,6 +314,10 @@ for (const width of [390, 1280])
     await expect(noRecentData).toHaveText('5 accounts have no recent data');
     await expectLoaded(page);
     const line = noRecentData.locator('xpath=ancestor::p');
+    await expect(line.locator('svg').first()).toHaveCSS(
+      'color',
+      await themeColour(page, 'attention'),
+    );
     const room = line.locator('xpath=../..');
     expect((await boxOf(room)).height).toBeCloseTo((await boxOf(line)).height, 0);
     const heading = spending.getByRole('heading', {name: 'Spending'});

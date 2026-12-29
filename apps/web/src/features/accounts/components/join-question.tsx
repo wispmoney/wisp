@@ -154,7 +154,7 @@ function Question({
       onClose={onClose}
       footer={
         <div className='flex w-full flex-col gap-2'>
-          <FailureAboveButton size='detail' failure={failure.inPlace} />
+          <FailureAboveButton failure={failure.inPlace} />
           <CommitButton
             busy={isPending}
             busyLabel={count === 0 ? 'Saving…' : 'Joining…'}

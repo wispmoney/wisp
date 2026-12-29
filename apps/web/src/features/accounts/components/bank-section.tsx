@@ -7,6 +7,7 @@ import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import type {BankArtworkLookup} from '@/features/banking/api/use-bank-artwork';
 import {
+  PROBLEM_LOOK,
   accountFreshness,
   connectionProblem,
   shortDate,
@@ -83,7 +84,7 @@ export function BankSection({
       {problem && (
         <BankLine
           data-testid='bank-problem'
-          icon={<CircleAlert className='text-attention' />}
+          icon={<CircleAlert className={PROBLEM_LOOK[problem.tone]} />}
           action={
             problem.action === 'reconnect' && (
               <Button
@@ -98,7 +99,7 @@ export function BankSection({
             )
           }
         >
-          <span className='text-attention'>{problem.label}</span>
+          <span className={PROBLEM_LOOK[problem.tone]}>{problem.label}</span>
           {problem.detail && `\u00a0· ${problem.detail}`}
         </BankLine>
       )}

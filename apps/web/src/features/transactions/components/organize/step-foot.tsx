@@ -29,7 +29,7 @@ export function StepFoot({
     foot &&
     createPortal(
       <div className='grid grid-cols-1 gap-2'>
-        <FailureAboveButton size='detail' failure={failure} />
+        <FailureAboveButton failure={failure} />
         <CommitButton
           negative={negative}
           busy={busy}

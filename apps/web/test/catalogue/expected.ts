@@ -1818,6 +1818,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: SHEET,
+      opener: 'centred-failed-open',
+      part: '[role=alert]',
+      both: {fontSize: 12.8, textAlign: 'center'},
+      ...paint('color', INK_SOFT),
+    },
+    {
+      sample: SHEET,
       opener: 'locked-layer-open',
       closedBy: 'The answer arrives',
       part: 'header button',
@@ -2272,6 +2279,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.64},
       ...paint('color', INK_QUIET),
     })),
+    {
+      sample: 'failure-above-button',
+      part: '[role=alert]',
+      both: {fontSize: 14.4},
+      ...paint('color', COLOURS.negative),
+    },
     {
       sample: 'failure-words',
       part: 'svg',
@@ -3281,7 +3294,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'row-link-attention',
       part: '[aria-hidden]:last-child svg',
-      ...paint('color', ATTENTION),
+      ...paint('color', COLOURS.negative),
     },
     {
       sample: 'row-link-positive',

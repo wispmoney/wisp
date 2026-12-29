@@ -36,6 +36,7 @@ import {
   layoutShifts,
   storeTheme,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -146,6 +147,9 @@ test.describe('a bank that needs attention', () => {
       await accounts.account('Example Checking').click();
       const {panel} = accounts;
       await expect(accounts.property('Status')).toHaveText(label);
+      const colour = await themeColour(page, reconnect ? 'negative' : 'attention');
+      for (const place of [region, accounts.property('Status')])
+        await expect(place.getByText(label, {exact: true})).toHaveCSS('color', colour);
       await expect(panel.getByText(`${label} · ${detail}`)).toBeVisible();
       await expect(panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(reconnect ? 1 : 0);
       await animationsSettled(panel);
