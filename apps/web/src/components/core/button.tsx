@@ -96,7 +96,8 @@ const WAITS_AT = {
 const TEXT_HEIGHTS = {
   row: TEXT_ROOM,
   line: 'min-h-6',
-  filled: 'min-h-input py-button-room',
+  filled:
+    'mx-0 min-h-input w-full justify-center gap-2.5 px-4 py-button-room text-center text-button text-balance [&_svg]:size-4.5',
 } as const;
 const TONES = {
   action: undefined,

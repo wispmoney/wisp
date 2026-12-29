@@ -310,7 +310,10 @@ test('a picked range goes in the address and draws the line by day for 3 months 
   page,
   bankData,
 }) => {
-  const {note, chart, range, latest, now} = await totalBalanceLine(page, bankData);
+  const {accounts, headline, note, chart, range, latest, now} = await totalBalanceLine(
+    page,
+    bankData,
+  );
   await page.goto('/accounts');
   await expect(chart).toHaveAttribute('aria-valuemax', '12');
   await chart.focus();
@@ -337,6 +340,16 @@ test('a picked range goes in the address and draws the line by day for 3 months 
   await range.getByRole('tab', {name: '1 year'}).click();
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(chart).toHaveAttribute('aria-valuemax', '12');
+
+  const spaceAbove = async (figure: Locator, line: Locator) => {
+    const {y, height} = await boxOf(figure);
+    return Math.round((await boxOf(line)).y - y - height);
+  };
+  await accounts.account('Example Checking').click();
+  const ownLine = accounts.balanceLine(accounts.panel);
+  await expect(ownLine).toHaveAttribute('aria-valuemax', '12');
+  await animationsSettled(accounts.panel);
+  expect(await spaceAbove(accounts.panelBalance, ownLine)).toBe(await spaceAbove(headline, chart));
 });
 
 test('a failed read of the line says so in its place while the total and the accounts stay where they are, and Try again draws it', async ({
@@ -573,13 +586,6 @@ test.describe('in a fixed time zone', () => {
     );
     await expect(panel.getByText('£2,000', {exact: true})).toBeVisible();
     await animationsSettled(panel);
-    const total = accounts.balanceLine(accounts.total);
-    const spaceAbove = async (figure: Locator, line: Locator) => {
-      const {y, height} = await boxOf(figure);
-      return Math.round((await boxOf(line)).y - y - height);
-    };
-    expect(await spaceAbove(headline, chart)).toBe(await spaceAbove(accounts.totalFigure, total));
-
     const box = await boxOf(chart);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect(accounts.readLabel(panel)).toHaveText(/^Balance on \d/);

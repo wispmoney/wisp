@@ -233,7 +233,7 @@ for (const width of [1440, 390]) {
     await option('••1234').click();
     await expect(option('••5678')).not.toBeChecked();
     await expect(confirm).toHaveAccessibleName('Join 3 accounts');
-    const once = dialog.getByRole('status');
+    const once = dialog.getByRole('status').and(dialog.locator('span'));
     await expect(once).toHaveText('');
     await animationsSettled(dialog);
     const places = () => Promise.all([confirm, entries.first(), once].map(boxOf));
