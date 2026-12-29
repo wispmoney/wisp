@@ -9,44 +9,38 @@ import {useShownEntry} from './use-shown-entry';
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     screen?: 'settings' | 'documents' | 'add-data' | 'category' | 'stats';
-    isUnderList?: boolean;
-  }
-  interface HistoryState {
-    leadsBack?: boolean;
   }
 }
 
-type Page = {index: number; screen: string | undefined; isUnderList: boolean};
+type Page = {index: number; screen: string | undefined; route: string};
 
 const isSamePage = (one: Page | null, other: Page | null) =>
-  one?.index === other?.index &&
-  one?.screen === other?.screen &&
-  one?.isUnderList === other?.isUnderList;
+  one?.index === other?.index && one?.screen === other?.screen && one?.route === other?.route;
+
+const isAbove = ({route}: Page, below: Page) =>
+  route !== '/' && route !== below.route && below.route.startsWith(route);
 
 function opensOver(top: Page, under: Page) {
   if (!top.screen) return false;
   if (top.screen !== under.screen) return true;
-  return top.isUnderList && !under.isUnderList && !isWide();
+  return isAbove(under, top) && !isWide();
 }
 
-function wayTo(next: Page, last: Page, leadsBack = false) {
-  const canStepBack = last.index > 0;
-  const isBack = next.index < last.index || (leadsBack && canStepBack);
+function wayTo(next: Page, last: Page) {
+  const isBack = next.index < last.index || isAbove(next, last);
   if (isBack && opensOver(last, next)) return 'back';
   return next.index > last.index && opensOver(next, last) ? 'on' : null;
 }
 
 export function usePageStep(isInApp: boolean): PageStep {
-  const {__TSR_index: index, leadsBack} = useShownEntry();
+  const {__TSR_index: index} = useShownEntry();
   const screen = useMatches({
     select: (matches) => matches.find(({staticData}) => staticData.screen)?.staticData.screen,
   });
-  const isUnderList = useMatches({
-    select: (matches) => matches.some(({staticData}) => staticData.isUnderList),
-  });
-  const page = isInApp ? {index, screen, isUnderList} : null;
+  const route = useMatches({select: (matches) => matches[matches.length - 1].routeId});
+  const page = isInApp ? {index, screen, route} : null;
   const [shown, setShown] = useState<PageStep & {page: Page | null}>({page, way: null});
   if (!isSamePage(shown.page, page))
-    setShown({page, way: page && shown.page && wayTo(page, shown.page, leadsBack)});
+    setShown({page, way: page && shown.page && wayTo(page, shown.page)});
   return shown;
 }

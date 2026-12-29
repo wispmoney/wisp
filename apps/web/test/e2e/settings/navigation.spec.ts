@@ -393,7 +393,25 @@ test.describe('Settings screens', () => {
     await expect(page).toHaveURL(HOME);
     await expect(settings.root).toHaveCount(0);
     expect(await page.evaluate(() => history.length)).toBe(entries);
-    expect(await moves()).toEqual([]);
+    expect(await moves()).toEqual([OUT]);
+  });
+
+  test('on a phone, a section opened from Help leads back to the list and then to Help, each from the left', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    const moves = await recordPageMoves(page);
+    await page.goto('/help');
+    await page.getByRole('link', {name: 'Open Login and security'}).first().click();
+    const settings = settingsDialog(page);
+    await expect(settings.title('Login and security')).toBeVisible();
+    expect(await moves()).toEqual([IN]);
+    await settings.close.click();
+    await expect(settings.title('Settings')).toBeVisible();
+    expect(await moves()).toEqual([OUT]);
+    await settings.close.click();
+    await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+    expect(await moves()).toEqual([OUT]);
   });
 
   test('on a phone, logged out, a section asks for login and opens after it, also after a wrong password', async ({

@@ -13,7 +13,8 @@ export function PageMovement({className, children}: {className?: string; childre
   useLayoutEffect(() => {
     if (!step.way || !box.current) return;
     guardsOpenedStep();
-    if (!hasBrowserMovedPage()) return moveIn(box.current, step.way);
+    const isStepMoving = box.current.closest('[data-step]')?.getAnimations().length;
+    if (!hasBrowserMovedPage() && !isStepMoving) return moveIn(box.current, step.way);
   }, [step]);
   return (
     <div ref={box} data-page-movement='' className={cn('min-w-0', className)}>

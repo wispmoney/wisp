@@ -42,15 +42,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
   const trends = {to: '/trends', search: trendsOf(search, calendar)} as const;
   const title = (
     <TitleLine
-      lead={
-        <IconLink
-          variant='soft'
-          label='Back to Trends'
-          icon={<ArrowLeft />}
-          {...trends}
-          state={{leadsBack: true}}
-        />
-      }
+      lead={<IconLink variant='soft' label='Back to Trends' icon={<ArrowLeft />} {...trends} />}
       tools={
         isCategory && (
           <div className='-mr-1.5'>
