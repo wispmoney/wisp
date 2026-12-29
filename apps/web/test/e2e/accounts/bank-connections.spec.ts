@@ -32,6 +32,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
+  heightsOf,
   layoutShifts,
   storeTheme,
 } from '../../utils/layout';
@@ -141,10 +142,14 @@ test.describe('a bank that needs attention', () => {
       await expect(region.getByRole('button', {name: 'Reconnect'})).toHaveCount(reconnect ? 1 : 0);
       await expect(accounts.attention).toHaveText('1 bank needs attention');
 
+      await page.setViewportSize({width: 1480, height: 900});
       await accounts.account('Example Checking').click();
-      await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(
-        reconnect ? 1 : 0,
-      );
+      const {panel} = accounts;
+      await expect(accounts.property('Status')).toHaveText(label);
+      await expect(panel.getByText(`${label} · ${detail}`)).toBeVisible();
+      await expect(panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(reconnect ? 1 : 0);
+      await animationsSettled(panel);
+      expect(new Set(await heightsOf(panel.locator('dl'))).size).toBe(1);
     });
   }
 

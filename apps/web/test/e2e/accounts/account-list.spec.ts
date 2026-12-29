@@ -43,10 +43,12 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
+  heightsOf,
   pageScroller,
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {coloursIn} from '../../utils/pixels';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {countAfterToasts} from '../../utils/toasts';
@@ -581,6 +583,28 @@ test('lists imported accounts under their bank or Unknown bank, and offers to ad
   await expect(unknownBank.getByText(/nothing after/i)).toHaveCount(0);
   await expect(accounts.banks.last()).toHaveAccessibleName('Unknown bank');
   await expect(accounts.attention).toHaveCount(0);
+
+  await page.setViewportSize({width: 1480, height: 900});
+  const titleRows: number[] = [];
+  for (const [name, status, colour] of [
+    ['Example Pocket', `Up to ${shortDay(5)}`, 'ink'],
+    ['Example Wallet', `Up to ${staleSince}`, 'attention'],
+  ] as const) {
+    await accounts.account(name).click();
+    await expect(accounts.property('Status')).toHaveText(status);
+    await expect(accounts.property('Status').getByText(/^Up to/)).toHaveCSS(
+      'color',
+      await themeColour(page, colour),
+    );
+    await animationsSettled(accounts.panel);
+    expect(new Set(await heightsOf(accounts.panel.locator('dl'))).size).toBe(1);
+    const newer = accounts.panel.getByRole('button', {name: 'Add a newer statement'});
+    await expect(newer).toHaveAttribute('data-variant', 'text');
+    titleRows.push(...(await heightsOf(newer.locator('xpath=../..'))));
+    await accounts.closePanel.click();
+    await expect(accounts.panel).toBeHidden();
+  }
+  expect(new Set(titleRows).size).toBe(1);
 
   await ing.getByRole('button', {name: 'Add a newer statement'}).click();
   await expect(addDataPage(page).heading('Find your bank')).toBeFocused();

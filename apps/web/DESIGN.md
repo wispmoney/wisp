@@ -86,10 +86,10 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot, equal room below and beside.
 - Light actions (Clear, Reconnect) are coloured text in line with the text around; the press area never covers the next word. Unusable, it keeps place and focus, greyed. Icon buttons have a soft fill and spoken name.
-- A control has one place; its choice may show as a chip that opens it.
+- A control has one place; a chip may show its choice and open it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
-- Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
-- Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink.
+- Pressing, hovering, focusing or loading moves nothing; the dock changes only inside its place.
+- Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink: one fact, one line in a row (`PropertyRow`), a second only for text that doesn't fit. The action beside a section's title is coloured text.
 
 ## Marks
 

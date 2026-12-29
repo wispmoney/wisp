@@ -1,5 +1,5 @@
 import {type BankAccount, type BankConnection, type BankImportSummary} from '@wisp/contracts';
-import {type MouseEvent, useLayoutEffect, useState} from 'react';
+import {type MouseEvent, type ReactNode, useLayoutEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
@@ -27,6 +27,7 @@ import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {cn} from '@/utils/cn';
 import {offlineReason} from '@/utils/offline-reason';
 import {placeSideScroll} from '@/utils/page-scroller';
 
@@ -78,7 +79,6 @@ export function Overview({
   const importOff = imports.state === 'off';
   const own = imports.data?.filter(({accounts}) => accounts.some(({id}) => id === account.id));
   const importFailure = useHeldFailure(imports);
-  const canReconnect = !isImported && bankSync && freshness.action === 'reconnect';
   const line = useAccountChart(account);
   const balance = line.figure ?? balanceText(entry);
   return (
@@ -99,7 +99,7 @@ export function Overview({
           </Figure>
         }
       />
-      {canReconnect && <Reconnect connection={connection} freshness={freshness} />}
+      <BankProblem connection={connection} freshness={freshness} />
       <JoinUndo account={account} />
       <div className='pb-4'>{line.chart}</div>
       <PropertyGroup>
@@ -165,32 +165,26 @@ function balanceSource({
   return day ? `From your statement of ${day}` : 'From your statements';
 }
 
-function Status({freshness: {tone, label, detail}}: {freshness: AccountFreshness}) {
-  return (
-    <>
-      <span className={tone === 'warning' ? 'block text-attention' : 'block'}>{label}</span>
-      {detail && <span className='block text-detail text-ink-quiet'>{detail}</span>}
-    </>
-  );
+const Status = ({freshness: {tone, label, short = label}}: {freshness: AccountFreshness}) => (
+  <span className={cn(tone === 'warning' && 'text-attention')}>{short}</span>
+);
+
+type BankProblemProps = {connection: BankConnection; freshness: AccountFreshness};
+
+function BankProblem({connection, freshness: {label, detail, action}}: BankProblemProps) {
+  if (!detail) return null;
+  const words = <span className='text-detail text-ink-quiet'>{`${label} · ${detail}`}</span>;
+  if (action !== 'reconnect') return <p className='pb-4 font-text text-pretty'>{words}</p>;
+  return <Reconnect connection={connection}>{words}</Reconnect>;
 }
 
-function Reconnect({
-  connection,
-  freshness: {label, detail},
-}: {
-  connection: BankConnection;
-  freshness: AccountFreshness;
-}) {
+function Reconnect({connection, children}: {connection: BankConnection; children: ReactNode}) {
   const {reconnect, isStarting} = useConnectBank();
   const online = useIsOnline();
   const failure = useFailureInPlace(RECONNECT_START_FAILED);
   return (
     <div className='flex flex-col gap-1.5 pb-4'>
-      <FailingLine failure={failure.inPlace}>
-        <span className='text-detail text-ink-quiet'>
-          {[label, detail].filter(Boolean).join(' · ')}
-        </span>
-      </FailingLine>
+      <FailingLine failure={failure.inPlace}>{children}</FailingLine>
       <Button
         variant='primary'
         busy={isStarting}
