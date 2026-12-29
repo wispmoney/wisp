@@ -3,8 +3,8 @@
 How Wisp looks and behaves: rules, not numbers.
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
-- **Components** live in `src/components/core`, each shown in every state on the catalogue page, which only the development server serves.
-- **Expected measurements** (`test/catalogue`) check both in the browser, at phone and desktop width in both themes.
+- **Components** live in `src/components/core`, each in every state on the catalogue page, in development only.
+- **Expected measurements** (`test/catalogue`) compare both with the browser's drawing, at two widths, both themes.
 
 Screens keep old components until rebuilt.
 
@@ -30,7 +30,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - **Geist** is for everything else, with Inter for Greek, which both lack. Controls and rows are heavier, to read as pressable.
 - Amounts in lists use equal-width figures, lined up right. Screen readers get the full amount.
 - A title's last two words stay together where possible. A short one shrinks up to 15% for one line, else breaks evenly.
-- Named values adapt to the window, never a component. `Figure` fits an amount to its room; amounts never break. Fields on phones are at least 16 px, as iOS zooms into smaller ones.
+- Named values adapt to the window, never a component. `Figure` fits an amount to its room; amounts never break. Fields on phones are at least 16 px, or iOS zooms in.
 
 ## Space and shape
 
@@ -44,7 +44,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
 - A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself. Search lines and day headings scroll up first.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works and reads; small flaws are fine.
-- In a window under 300 px high (400% zoom), only notices float: dock, selection bar, search line and day headings scroll with the page, a sheet's header, search and buttons with its content. A popover scrolls whole wherever its room is too low for its header, buttons and two rows. Currency and time zone pickers keep their title.
+- In a window under 300 px high (400% zoom), only notices float: dock, selection bar, search line and day headings scroll with the page, a sheet's header, search and buttons with its content. Popovers and sheets with buttons scroll whole when header, buttons and two rows lack room above any keyboard. Currency and time zone pickers keep their title.
 - On touch screens every control but a calendar day (38 px at 320 px) takes presses across 44 px, and its focus ring traces that area, or its label in a sentence. A press area never covers a neighbouring link's words or text button. Only option rows, places, changeable property rows and fields grow.
 
 ## Finding your way
@@ -57,9 +57,10 @@ Components use the named roles only. A missing role is added there first, for bo
 
 ## Sheets, panels and menus
 
-A phone sheet and a desktop panel or popover share one content and its unfinished input, so crossing 1000 px loses nothing.
+A phone sheet and a desktop panel or popover share one content and its unfinished input.
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
+- A form says what it does under its title, read out with it. A choice's effect stands beside it.
 - Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
 - **A step's buttons** stay in view right under the content. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title or field moves between them, room for the Terms line included.
@@ -73,7 +74,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
 - A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
-- A dialog is for a decision that must come first, such as deleting.
+- A dialog is for a decision that must come first.
 - A popover keeps its side of the button; a second press closes it. Without room a searchable list slides over the button and stays put while typing.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
 - A layer's form with an X has one full-width button, beside it at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
@@ -99,14 +100,14 @@ A round mark starts a row and only decorates. One part draws each kind.
 
 ## Transactions
 
-A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row, like a category page's category.
+A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right. It omits only what the page fixes for every row.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. In a narrow list sorted by amount, at large text or below 320 px it has its own line; only that row grows.
 - A row's signs never add a line or push the category away (`RowSigns`). A clock right after the name means pending and always stays. With columns, note, first tag by name, "+2" and recurring sign stand by the name; elsewhere after the category, tags as icon and count.
 - Without room the recurring sign goes first, then the tag's name (ellipsis, then icon and count), then the account. No sign is cut.
 - A sign can't be pressed. It says what it is on hover, keyboard focus and in the row's name; on a phone the details do.
 - Own transfers and currency exchanges have one row in their details, Type, and In totals only when left out or on a hidden account.
-- A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link. Back returns to the same place.
+- A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
 - Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
@@ -118,7 +119,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 - A solid line is what happened, a dashed line is the comparison named beside it, hatching, from the last known day to the next, is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
 - Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
-- Every chart has a table with the same figures and links.
+- Every chart has a table with the same figures and links, opened on its heading's line, else below.
 - The link under a chart reads "On 27 Dec: €12.40"; an empty day says so, without a link. A bar's link names what it opens ("Open December"), with accounts and comparison.
 - Bars start at zero, in their category's colour, an account's in ink. Beside money received spending keeps its own, as green means money received. The chosen one is stronger, labelled. A running one is outlined and paler; a line ends hollow.
 - A balance's axis holds zero only when near it.

@@ -108,7 +108,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Charts
 
-- New screens use `LineChart` and `PeriodBars` (`src/components/charts/`). Both take cents (`PeriodBars` also counts: `currency={null}`) and a reading the screen holds; null is latest. `onPoint` gives the pointed day. `onTable` makes the table a step.
+- New screens use `LineChart` and `PeriodBars` (`src/components/charts/`). Both take cents (`PeriodBars` also counts: `currency={null}`) and a reading the screen holds; null is latest. `onPoint` gives the pointed day. `tableInHeading`: a `TableButton` in the heading opens it.
 - Charts are Wisp's own SVG. Reading adds no history entry or request, except for Home's transactions once it rests.
 - Touch reading begins with a brief hold or sideways drag, so the page scrolls and pinch-zooms. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
 - A link from a figure sets only filters a person would recognise: its dates, flow or category, and accounts only when chosen on that screen. A balance's link always names its accounts: the list also holds hidden ones. It never narrows to rows in the totals, and doesn't change after it is shown.
@@ -132,7 +132,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
-- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room.
+- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room and stands in the layer's foot, so it stays in view.
 - A yes/no confirmation is a core `Dialog`; closed while running, it reports a failure as a message (`src/features/settings/components/session/log-out-dialog.tsx`).
 - A form that shows something once (backup codes, a new token) calls `hold` while its request runs, blocking every way out. The secret lives only in the form's state (requests: "Query caches"). Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
 - A managed list comes before its setup steps. Create sits in the list's heading line. Row buttons name their item (`Delete <name>`).

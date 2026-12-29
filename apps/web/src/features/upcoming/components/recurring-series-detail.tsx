@@ -2,7 +2,7 @@ import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
 
-import {LoadingBars} from '@/components/charts/bars-frame';
+import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
@@ -164,6 +164,7 @@ export function RecurringSeriesDetail({
           series={series}
           payments={payments}
           chartFailure={chartFailure}
+          onTable={Chart && onTable}
         >
           {Chart && (
             <Chart
@@ -172,7 +173,6 @@ export function RecurringSeriesDetail({
               picked={picked}
               onPick={setPicked}
               onPoint={setPointed}
-              onTable={onTable}
             />
           )}
         </ChartSection>
@@ -263,12 +263,14 @@ function ChartSection({
   series,
   payments: {query, failure},
   chartFailure,
+  onTable,
   children,
 }: {
   count: number;
   series: RecurringSeries;
   payments: PanelPaymentsRead;
   chartFailure: Failure | undefined;
+  onTable: (() => void) | undefined;
   children: ReactNode;
 }) {
   const instead = failure ? (
@@ -279,9 +281,14 @@ function ChartSection({
     )
   );
   return (
-    <PropertyGroup title={chartTitle(count)} data-payment-chart=''>
+    <PropertyGroup
+      title={chartTitle(count)}
+      action={<TableButton by='payment' onTable={query.data && !instead ? onTable : undefined} />}
+      showsAction={!instead}
+      data-payment-chart=''
+    >
       <ChartStage
-        loading={<LoadingBars {...drawingOf(series)} count={count} />}
+        loading={<LoadingBars tableInHeading {...drawingOf(series)} count={count} />}
         loadingLabel='Loading payments chart'
         instead={instead}
       >

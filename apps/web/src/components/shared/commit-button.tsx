@@ -25,6 +25,7 @@ export function CommitButton({
   failure,
   negative = false,
   type,
+  form,
   className,
   other,
   onClick,
@@ -39,6 +40,7 @@ export function CommitButton({
   failure: string | null;
   negative?: boolean;
   type?: 'submit';
+  form?: string;
   className?: string;
   other?: {label: string; onSelect: () => void};
   onClick?: () => void;
@@ -52,6 +54,7 @@ export function CommitButton({
     <div className={cn('@container relative grid w-full grid-cols-1 gap-2', className)}>
       <Button
         type={type}
+        form={form}
         variant={negative ? 'negative' : 'primary'}
         labelLook='long'
         whyOff={offline ? offlineReason(action) : undefined}

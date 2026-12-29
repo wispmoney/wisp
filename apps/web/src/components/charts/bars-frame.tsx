@@ -40,6 +40,7 @@ type BarsFrameProps = BarsLook & {
   isLoading?: boolean;
   isGrey?: boolean;
   linkRef?: RefObject<HTMLAnchorElement | null>;
+  tableInHeading?: boolean;
   onTable?: MouseEventHandler<HTMLButtonElement>;
   children: ReactNode;
 };
@@ -55,6 +56,7 @@ export function BarsFrame({
   isLoading = false,
   isGrey = false,
   linkRef,
+  tableInHeading = false,
   onTable,
   children,
 }: BarsFrameProps) {
@@ -66,13 +68,6 @@ export function BarsFrame({
     <HoldRoom room={[<Legend key='full' series={series} steps={steps} />]}>
       {isGrey ? <LineBone className='h-3 w-24' /> : <Legend series={series} steps={steps} />}
     </HoldRoom>
-  );
-  const openTable = (
-    <Button variant='text' disabled={!onTable} onClick={onTable}>
-      <WidestLabel labels={by === 'payment' ? [] : SWITCHED} className='justify-items-end'>
-        {PERIODS[by].title}
-      </WidestLabel>
-    </Button>
   );
   return (
     <div className='@container font-text'>
@@ -91,10 +86,16 @@ export function BarsFrame({
       </HoldRoom>
       {children}
       {hasLink && legend && <div className='flex min-h-link items-center'>{legend}</div>}
-      <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 wide:pointer-coarse:pb-1.25'>
-        {hasLink ? <BarLink bar={bars[at]} label={linkLabel} linkRef={linkRef} /> : legend}
-        <span className='ml-auto'>{isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}</span>
-      </div>
+      {(hasLink || legend || !tableInHeading) && (
+        <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 wide:pointer-coarse:pb-1.25'>
+          {hasLink ? <BarLink bar={bars[at]} label={linkLabel} linkRef={linkRef} /> : legend}
+          {!tableInHeading && (
+            <span className='ml-auto'>
+              <TableButton by={by} isGrey={isGrey} onTable={onTable} />
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -129,7 +130,23 @@ export function BarReadingRoom({
   );
 }
 
-type LoadingBarsProps = BarsLook & {count: number; isGrey?: boolean};
+export function TableButton({
+  by,
+  isGrey = false,
+  onTable,
+}: Pick<BarsFrameProps, 'by' | 'isGrey' | 'onTable'>) {
+  const button = (
+    <Button variant='text' disabled={!onTable} onClick={onTable}>
+      <WidestLabel labels={by === 'payment' ? [] : SWITCHED} className='justify-items-end'>
+        {PERIODS[by].title}
+      </WidestLabel>
+    </Button>
+  );
+  return isGrey ? <BoneOver>{button}</BoneOver> : button;
+}
+
+type LoadingBarsProps = BarsLook &
+  Pick<BarsFrameProps, 'isGrey' | 'tableInHeading'> & {count: number};
 
 export function LoadingBars({count, ...look}: LoadingBarsProps) {
   return (

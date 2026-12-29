@@ -3,17 +3,19 @@ import type {PasswordReauthRequest} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
 
+import {LayerIntro} from '@/components/core/layer-intro';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {PasswordReauthDto, passwordReauthDtoSchema} from '../types/password-reauth.dto';
 import {FormButtons} from './form-buttons';
 import {CurrentPasswordField, LoginCodeField} from './reauth-fields';
+import {SettingsForm} from './settings-form';
 import {useFormFailure} from './use-form-failure';
 import {useReauth} from './use-reauth';
 import {useSettingsForm} from './use-settings-form';
 
 type ReauthFormProps = {
-  line: ReactNode;
+  intro: ReactNode;
   failure: Parameters<typeof useFormFailure>[0];
   failureOf?: Parameters<typeof useFormFailure>[2];
   submit: string;
@@ -27,7 +29,7 @@ type ReauthFormProps = {
 };
 
 export function ReauthForm({
-  line,
+  intro,
   failure: messages,
   failureOf,
   submit,
@@ -61,20 +63,20 @@ export function ReauthForm({
   };
 
   return (
-    <form className='grid grid-cols-1 gap-4' onSubmit={form.handleSubmit(send)} noValidate>
+    <SettingsForm onSubmit={form.handleSubmit(send)}>
+      <LayerIntro>{intro}</LayerIntro>
       <CurrentPasswordField control={form.control} name='password' busy={isPending} autoFocus />
       {asksForCode && (
         <LoginCodeField control={form.control} name='twoFactorCode' busy={isPending} />
       )}
       <FormButtons
         failure={failure.inPlace}
-        line={line}
         busy={isPending}
         busyLabel={busyLabel}
         submit={submit}
         action={action}
         negative={negative}
       />
-    </form>
+    </SettingsForm>
   );
 }

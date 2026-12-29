@@ -13,7 +13,7 @@ import {pickedBank} from '@/features/file-import/utils/picked-bank';
 import type {Failure} from '@/hooks/use-held-failure';
 import type {Opener} from '@/hooks/use-return-focus';
 
-import {READ_ONLY, SETUP_TITLE, continueWithFile} from '../utils/first-setup-copy';
+import {SETUP_TITLE, continueWithFile} from '../utils/first-setup-copy';
 import {leftImport} from '../utils/left-import';
 
 type StartPageProps = {
@@ -58,7 +58,7 @@ export function StartPage({
     !left && importState !== 'off' && statementBankId ? continueWithFile(statementBankId) : null;
   return (
     <StepPage ribbon='sweep' isRibbonTall={isInSetup} title={isInSetup ? SETUP_TITLE : 'Add data'}>
-      <div>
+      <div className='grid auto-rows-fr grid-cols-1'>
         {left && (
           <Row
             look='way'
@@ -91,26 +91,17 @@ export function StartPage({
           look='way'
           leading={wayMark(<Landmark />)}
           title='Connect a bank'
-          detail={
-            isInSetup ? (
-              <>
-                New transactions arrive by themselves
-                <span className='mt-0.75 block'>{READ_ONLY}</span>
-              </>
-            ) : (
-              'New transactions arrive by themselves'
-            )
-          }
+          detail='New transactions arrive by themselves'
           onClick={onConnect}
         />
         {importState === 'on' && (
           <Row look='way' leading={wayMark(<FileUp />)} {...ADD_STATEMENT} onClick={onImport} />
         )}
         {importState === 'waiting' && <WayBone {...ADD_STATEMENT} />}
-        {importState === 'unknown' && importFailure && (
-          <FailedLoad size='line' title="Couldn't load your imports" failure={importFailure} />
-        )}
       </div>
+      {importState === 'unknown' && importFailure && (
+        <FailedLoad size='line' title="Couldn't load your imports" failure={importFailure} />
+      )}
       {hasImports && (
         <div className='mt-2 flex'>
           <Button variant='text' icon={<History aria-hidden />} onClick={onHistory}>

@@ -10,8 +10,22 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {TOO_MANY_REQUESTS, fulfillError, fulfillJson, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {
+  TOO_MANY_REQUESTS,
+  errorReply,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  isUncovered,
+  layoutShifts,
+  openPhoneKeyboard,
+} from '../../utils/layout';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {enterAuthenticatorCode} from '../../utils/two-factor';
@@ -212,9 +226,10 @@ async function expectNoAnswerInPlace(page: Page, failing: FailingForm) {
   await expectSaid("Can't reach Wisp. Try again in a moment.");
 }
 
-for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
+for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
   {
     title: 'New access token',
+    intro: 'Create a read-only token for an AI tool.',
     path: '/settings/integrations',
     open: press('New token'),
     field: labelled('Name'),
@@ -229,6 +244,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   },
   {
     title: 'Change email',
+    intro: /^You get a link at your new address\. \S+ keeps working until you open it\.$/,
     path: '/settings/profile',
     open: press(/^Email /),
     field: labelled('New email'),
@@ -243,6 +259,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   },
   {
     title: 'Change password',
+    intro: 'This logs out your other devices, and your access tokens stop working.',
     path: '/settings/security',
     open: press(/^Password/),
     field: labelled('New password'),
@@ -257,6 +274,7 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   },
   {
     title: 'Two-factor setup',
+    intro: 'Enter your password to set up two-factor authentication.',
     path: '/settings/security',
     open: press(/^Two-factor/),
     field: labelled('Current password'),
@@ -269,9 +287,9 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     said: "Couldn't start setting up two-factor authentication. Try again.",
     whyOff: OFFLINE,
   },
-])
+]) {
   for (const width of [390, 1440])
-    test(`at ${width}px, "${title}" keeps its place and what was typed while it sends, fails for any reason or is offline, and says why only there`, async ({
+    test(`at ${width}px, "${title}" says what it does under its title, and keeps its place and what was typed while it sends, fails for any reason or is offline, and says why only there`, async ({
       page,
       freshAccount,
     }) => {
@@ -280,8 +298,26 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
       await open(page);
       const form = settingsDialog(page).form(title);
       const input = field(form);
+      await expect(form).toHaveAccessibleDescription(intro);
+      await animationsSettled(form);
+      const [heading, explained, label, first] = await Promise.all(
+        [
+          form.getByRole('heading', {name: title}),
+          form.getByRole('paragraph').filter({hasText: intro}),
+          form.locator('label').first(),
+          form.locator('input').first(),
+        ].map(boxOf),
+      );
+      expect(explained.y - heading.y - heading.height).toBeCloseTo(8, 0);
+      expect(label.y - explained.y - explained.height).toBeGreaterThanOrEqual(20);
+      expect(explained.y + explained.height).toBeLessThanOrEqual(first.y);
       await input.fill(typed);
       await more(form, freshAccount.password);
+      await page.setViewportSize({width, height: 480});
+      await atLargeText(page, () =>
+        expect(form.getByRole('button', {name: sends.submit})).toBeInViewport({ratio: 1}),
+      );
+      await page.setViewportSize({width, height: 900});
       await animationsSettled(form);
       const failing = {
         form,
@@ -293,6 +329,43 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
       await expectRefusalsInPlace(page, failing);
       await expectNoAnswerInPlace(page, failing);
     });
+
+  test(`above a phone's keyboard with 150% text, each field of "${title}" stays in view under a failure, also while the keyboard closes, and its button can be reached`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width: 320, height: 850});
+    await page.goto(path);
+    await open(page);
+    const form = settingsDialog(page).form(title);
+    await field(form).fill(typed);
+    await more(form, freshAccount.password);
+    await errorReply(page, sends.url, {status: 500});
+    await atLargeText(page, async () => {
+      await form.getByRole('button', {name: sends.submit}).click();
+      const failure = form.getByRole('alert').filter({hasText: /./});
+      await expect(failure).toHaveText(sends.said);
+      const inView = async (part: Locator, above = 200) => {
+        const {y, height} = await boxOf(part);
+        return y >= 0 && y + height <= above && (await isUncovered(part));
+      };
+      for (const input of await form.locator('input:visible').all()) {
+        await input.focus();
+        for (const above of [390, 430]) {
+          await openPhoneKeyboard(page, 200);
+          await expect.poll(() => inView(input)).toBe(true);
+          await openPhoneKeyboard(page, above);
+          await nextFrames(page);
+          expect(await inView(input, above), `${above} px`).toBe(true);
+        }
+      }
+      await openPhoneKeyboard(page, 200);
+      const again = form.getByRole('button', {name: 'Try again'});
+      await again.hover();
+      await expect.poll(() => inView(again)).toBe(true);
+    });
+  });
+}
 
 for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
   {
