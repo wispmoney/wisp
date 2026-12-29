@@ -10,7 +10,7 @@ export function categorizeWalk(page: Page) {
   const suggested = root.getByRole('group', {name: 'Suggested categories', exact: true});
   return {
     root,
-    left: root.getByText(/^[\d,]+ payments? left$/),
+    left: root.getByText(/^[\d,]+ transactions? left$/),
     header,
     merchant: (name: string) => header.getByRole('heading', {name, exact: true}),
     amount: header.getByText(/^[-+].*\d$/),

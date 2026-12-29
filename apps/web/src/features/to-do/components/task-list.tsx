@@ -125,9 +125,9 @@ function TaskWords({
         <TaskRow
           {...row}
           icon={<FileUp />}
-          title={`Import your ${task.name} statement`}
+          title={`Add your ${task.name} statement`}
           detail={`Last imported ${task.days.toLocaleString()} days ago`}
-          action={{label: 'Import', press: {onClick: onImport}}}
+          action={{label: 'Add', press: {onClick: onImport}}}
         />
       );
     case 'uncategorized':
@@ -187,7 +187,7 @@ function ReconnectRow({bank, ends, row}: {bank: BankConnection; ends: string | n
       {...row}
       icon={<CircleAlert />}
       title={`Reconnect ${bank.aspspName}`}
-      detail={ends ? `Its access ends ${ends}` : 'Its access ended, so it no longer syncs'}
+      detail={ends ? `Its access ends ${ends}` : 'Its access has ended'}
       action={{
         label: 'Reconnect',
         press: {

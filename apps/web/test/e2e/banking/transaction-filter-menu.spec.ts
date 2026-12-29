@@ -755,7 +755,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
     'One merchant',
     'Groceries +2',
     'Uncategorized',
-    'Categorization failed',
+    "Couldn't be categorized",
     'Not in EUR totals',
     'One recurring payment',
     'Example Employer',

@@ -69,13 +69,13 @@ for (const {what, transaction, value, reason} of [
     what: 'whose latest check failed',
     transaction: {category: 'GROCERIES', categoryStatus: 'FAILED', categorySource: 'AI'},
     value: 'Groceries',
-    reason: ['Categorization failed. Choose a category.'],
+    reason: ["Couldn't be categorized. Choose a category."],
   },
   {
     what: 'missing because categorizing failed',
     transaction: {category: null, categoryStatus: 'FAILED'},
     value: 'Choose a category',
-    reason: ['Categorization failed. Choose a category.'],
+    reason: ["Couldn't be categorized. Choose a category."],
   },
   {
     what: 'waiting for the AI allowance',

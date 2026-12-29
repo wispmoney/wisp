@@ -58,7 +58,7 @@ export function transactionDetails(page: Page) {
     findCategory: root.getByRole('combobox', {name: 'Find category'}),
     option: (name: string) => root.getByRole('option', {name, exact: true}),
     similar: root.getByRole('group', {name: /similar transactions?$/}),
-    effect: root.getByRole('region', {name: / · All visible accounts$/}),
+    effect: root.getByRole('region', {name: / · All accounts$/}),
     update: button(/^Update \d+ transactions?$/),
     noteText: root.getByRole('textbox', {name: /^Note for /}),
     findTag: root.getByRole('combobox', {name: 'Find or add a tag'}),

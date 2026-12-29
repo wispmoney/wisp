@@ -51,7 +51,7 @@ export async function closeDetails(page: Page) {
 export const properties = (page: Page) =>
   detail(page).locator('[data-facts] dl').filter({visible: true});
 export const hideSwitch = (page: Page) =>
-  detail(page).getByRole('switch', {name: 'Hide from recurring bills and totals'});
+  detail(page).getByRole('switch', {name: 'Hide from recurring'});
 export const cancelSwitch = (page: Page) =>
   detail(page).getByRole('switch', {name: 'I cancelled this'});
 export const paymentChart = (page: Page) =>

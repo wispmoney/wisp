@@ -77,7 +77,7 @@ export function connectionProblem(
     return {
       tone: 'warning',
       label: 'Not connected',
-      detail: 'the bank did not finish authorizing',
+      detail: "the connection wasn't finished",
       action: 'reconnect',
     };
   const lastSuccess = connection.lastSuccessfulSyncAt;
@@ -88,7 +88,7 @@ export function connectionProblem(
       label: problem,
       detail: lastSuccess
         ? `no updates since ${shortDate(lastSuccess, now)}`
-        : 'automatic sync has stopped',
+        : 'syncing has stopped',
       action: 'reconnect',
     };
   if (isConsentEndingSoon(connection) && connection.consentValidUntil)
@@ -105,7 +105,7 @@ export function connectionProblem(
       label: problem,
       detail: [
         lastSuccess && `no updates since ${shortDate(lastSuccess, now)}`,
-        'retries on its own',
+        'Wisp tries again on its own',
       ]
         .filter(Boolean)
         .join(' · '),

@@ -28,7 +28,7 @@ export const movementLabel = ({financialEventType}: BankTransaction) =>
 export function categoryReason(transaction: BankTransaction) {
   const {categoryStatus, categorySource, categoryWaitingUntil} = transaction;
   if (categoryWaitingUntil) return `${formatWaitingNote(1, categoryWaitingUntil)}.`;
-  if (categoryStatus === 'FAILED') return 'Categorization failed. Choose a category.';
+  if (categoryStatus === 'FAILED') return "Couldn't be categorized. Choose a category.";
   if (isUncategorized(transaction)) return null;
   return categorySource === 'MANUAL' ? null : formatBankTransactionCategorySource(categorySource);
 }
@@ -120,7 +120,7 @@ export function isStoredAs(transaction: BankTransaction, choice: TotalsChoice) {
 
 export function correctionFailure(phase: CorrectionPhase) {
   if (phase === 'failed') return "Couldn't save the change. Nothing was changed.";
-  if (phase === 'unreachable') return "Can't reach Wisp to check whether the change was saved.";
+  if (phase === 'unreachable') return "Couldn't confirm the change was saved.";
   return null;
 }
 

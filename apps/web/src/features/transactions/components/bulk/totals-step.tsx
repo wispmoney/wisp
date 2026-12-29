@@ -35,7 +35,7 @@ function Question({
   return (
     <div className={cn(!isAsked && 'invisible')}>
       <h3 className='mt-3 pt-display-top font-display text-question text-ink'>
-        {leaveOut ? 'Leave out of income and spending?' : 'Count in totals again?'}
+        {leaveOut ? 'Leave out of totals?' : 'Count in totals again?'}
       </h3>
       <p className='pt-2 pb-1.5 text-detail text-ink-quiet'>
         {effect()}

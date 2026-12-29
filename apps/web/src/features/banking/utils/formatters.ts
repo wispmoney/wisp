@@ -160,7 +160,7 @@ export const formatWaitingMeanwhile = (count: number) =>
 const CATEGORY_SOURCE_LABELS: Record<BankTransactionCategorizationSource, string> = {
   AI: 'Suggested by AI',
   HISTORY: 'From your history',
-  MANUAL: 'Manual',
+  MANUAL: 'Chosen by you',
 };
 
 export function formatBankTransactionCategorySource(

@@ -44,9 +44,9 @@ export function isConsentEndingSoon(connection: BankConnection) {
 }
 
 const SYNC_PROBLEMS: Partial<Record<BankConnection['syncStatus'], string>> = {
-  RATE_LIMITED: 'Automatic sync is rate-limited',
-  FAILED: 'Sync failed',
-  PARTIAL: 'Automatic sync is partial',
+  RATE_LIMITED: 'The bank limits syncing',
+  FAILED: "Couldn't sync",
+  PARTIAL: "Couldn't get everything yet",
 };
 
 // apps/web/PRODUCT.md, "Where data comes from": a sync problem shows once its owner is emailed.
@@ -57,7 +57,7 @@ export function isSyncBroken(connection: BankConnection, now = Date.now()) {
 
 export function getAutomaticSyncProblem(connection: BankConnection): string | null {
   if (!isConnectedBank(connection) || isFileConnection(connection)) return null;
-  if (isReauthorizationRequired(connection)) return 'Access expired';
+  if (isReauthorizationRequired(connection)) return 'Access has ended';
   return isSyncBroken(connection) ? (SYNC_PROBLEMS[connection.syncStatus] ?? null) : null;
 }
 

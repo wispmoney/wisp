@@ -76,7 +76,7 @@ function ToDoBody({
       )}
       {remindersFailure && (
         <div className='pt-2'>
-          <FailedLoad title="Couldn't check for new statements" failure={remindersFailure} />
+          <FailedLoad title="Couldn't check your last imports" failure={remindersFailure} />
         </div>
       )}
     </>

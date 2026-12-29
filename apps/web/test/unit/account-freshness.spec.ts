@@ -107,20 +107,20 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
     }),
   ).toEqual({
     tone: 'warning',
-    label: 'Access expired',
+    label: 'Access has ended',
     detail: 'no updates since 12 Nov',
     action: 'reconnect',
   });
   expect(freshness({...MOCK_CONNECTION, consentValidUntil: null})).toEqual({
     tone: 'warning',
-    label: 'Access expired',
-    detail: 'automatic sync has stopped',
+    label: 'Access has ended',
+    detail: 'syncing has stopped',
     action: 'reconnect',
   });
   expect(freshness({...MOCK_CONNECTION, status: 'PENDING_AUTHORIZATION'})).toEqual({
     tone: 'warning',
     label: 'Not connected',
-    detail: 'the bank did not finish authorizing',
+    detail: "the connection wasn't finished",
     action: 'reconnect',
   });
   expect(
@@ -131,8 +131,8 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
     }),
   ).toEqual({
     tone: 'warning',
-    label: 'Sync failed',
-    detail: 'no updates since 19 Nov · retries on its own',
+    label: "Couldn't sync",
+    detail: 'no updates since 19 Nov · Wisp tries again on its own',
     action: null,
   });
 });

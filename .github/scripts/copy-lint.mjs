@@ -6,7 +6,10 @@ const TERMS = [
   { avoid: /\bre-?authori[sz]/i, use: "reconnect" },
   { avoid: /\bsign(?:ed|ing)?[- ](?:in|out)\b/i, use: "log in or log out" },
   { avoid: /\brate limit exceeded\b/i, use: "Too many requests" },
-  { avoid: /\bmoney movements?\b/i, use: "own transfers and exchanges" },
+  {
+    avoid: /\b(?:money|internal) movements?\b/i,
+    use: "own transfers and exchanges",
+  },
   { avoid: /\bcurrency for totals\b/i, use: "main currency" },
   { avoid: /\bbase[- ]currency\b/i, use: "main currency" },
   { avoid: /\btwo-step login\b/i, use: "two-factor authentication" },
@@ -29,7 +32,9 @@ const TERMS = [
   },
   { avoid: /\btry again later\b/i, use: "Try again in a moment" },
   { avoid: /\boverdue\b/i, use: "late" },
-  { avoid: /\bautomatic updates\b/i, use: "bank sync" },
+  { avoid: /\bautomatic (?:updates|sync)\b/i, use: "bank sync" },
+  { avoid: /\brate-limited\b/i, use: "The bank limits syncing" },
+  { avoid: /\bunlink(?:ed)? from\b/i, use: "kept apart from" },
   { avoid: /\bverification links?\b/i, use: "confirmation link" },
   { avoid: /\bAI providers?\b/i, use: "AI service" },
 ];

@@ -11,8 +11,8 @@ import {REFUSED} from '../../utils/transaction-correction';
 const EVERY = /\/bank-transactions\?.*pageSize(\]|%5D)=100/;
 const REVIEW_COUNTS = '**/bank-transactions/review-counts';
 const SAVE = '**/bank-transactions/bulk-category';
-const NOT_SAVED = "Couldn't save the transaction category. Try again.";
-const NOT_CONFIRMED = "Couldn't confirm whether the change was saved. Try again.";
+const NOT_SAVED = "Couldn't save the category. Try again.";
+const NOT_CONFIRMED = "Couldn't confirm the change was saved. Try again.";
 
 test.beforeEach(async ({page, bankData}) => {
   const row = (index: number, bookingDate: string, description: string) =>
@@ -137,7 +137,7 @@ test('a step whose ticks under "Already in" take it past 500 payments has room f
   const groceries = walk.onTop(/^Groceries/);
   await groceries.click();
   await expect(groceries).toContainText(
-    "Couldn't categorize 1 of 501 payments. Try again in about 30 seconds.",
+    "Couldn't categorize 1 of 501 transactions. Try again in about 30 seconds.",
   );
   expect(await boxOf(walk.allCategories)).toEqual(before);
 });
@@ -185,9 +185,9 @@ test('the end says which payments it could not confirm, and names no category fo
   await walk.onTop(/^Eating out/).click();
   await expect(walk.root.getByRole('alert')).toHaveText(NOT_CONFIRMED);
   await pressUntil(walk.next, walk.merchant('City Transit'));
-  const end = walk.root.getByRole('heading', {name: '2 payments not confirmed', exact: true});
+  const end = walk.root.getByRole('heading', {name: '2 transactions not confirmed', exact: true});
   await pressUntil(walk.skip, end);
-  const unconfirmed = "Example MarketCouldn't confirm whether the change was saved · 2 payments";
+  const unconfirmed = "Example MarketCouldn't confirm the change was saved · 2 payments";
   const places = walk.whereItWent.getByRole('listitem');
   await expect(places).toHaveText([/City Transit\s*Uncategorized/, unconfirmed]);
   await places.getByRole('button', {name: /City Transit/}).click();
@@ -209,7 +209,7 @@ for (const [others, went, firstPress] of [
       walk.onTop(/^Groceries/),
       walk.root.getByRole('alert').filter({hasText: NOT_CONFIRMED}),
     );
-    const end = walk.root.getByRole('heading', {name: '1 payment not confirmed', exact: true});
+    const end = walk.root.getByRole('heading', {name: '1 transaction not confirmed', exact: true});
     await pressUntil(walk.skip, end);
     const places = walk.whereItWent.getByRole('listitem');
     await expect(places).toHaveCount(2);
@@ -217,7 +217,7 @@ for (const [others, went, firstPress] of [
       new RegExp(`${went} · 2 payments$`),
     );
     await expect(places.filter({hasText: 'City Transit'})).toHaveText(
-      /Couldn't confirm whether the change was saved$/,
+      /Couldn't confirm the change was saved$/,
     );
   });
 
@@ -252,7 +252,7 @@ for (const {outcome, answer, message} of [
   {
     outcome: 'gets no reply',
     answer: (page: Page) => loseReplies(page, SAVE, {arrives: false, times: 2}),
-    message: "Couldn't confirm whether the change was saved. Check it before you try again.",
+    message: "Couldn't confirm the change was saved. Check it before you try again.",
   },
 ])
   test(`a save that ${outcome} after Categorize was closed says so once, and Categorize opens clean`, async ({
@@ -277,7 +277,7 @@ for (const {outcome, answer, message} of [
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
     await categorize.click();
     await expect(walk.merchant('Example Market')).toBeVisible();
-    await expect(walk.left).toHaveText('3 payments left');
+    await expect(walk.left).toHaveText('3 transactions left');
     await expect(walk.root.getByRole('alert')).toBeEmpty();
     await expect(walk.onTop(/^Groceries/)).not.toHaveAttribute('aria-disabled');
   });
@@ -306,7 +306,7 @@ test('a list that fails to load says why and offers Try again, and one that fail
   await expect(walk.finish).toBeVisible();
   await walk.root.getByRole('button', {name: 'Try again'}).click();
   await expect(notRead).toHaveCount(0);
-  await expect(walk.root.getByRole('heading', {name: '1 payment skipped'})).toBeVisible();
+  await expect(walk.root.getByRole('heading', {name: '1 transaction skipped'})).toBeVisible();
   await expect(walk.whereItWent).toContainText('Groceries · 2 payments');
 });
 
@@ -323,7 +323,7 @@ test('offline, no category can be pressed and the reason stands in words, while 
   await pressUntil(walk.skip, walk.merchant('City Transit'));
   await pressUntil(walk.previous, walk.merchant('Example Market'));
   await pressUntil(walk.next, walk.merchant('City Transit'));
-  await pressUntil(walk.skip, walk.root.getByRole('heading', {name: '3 payments skipped'}));
+  await pressUntil(walk.skip, walk.root.getByRole('heading', {name: '3 transactions skipped'}));
   await expect(walk.root.getByText("You're offline")).toBeVisible();
   await expect(walk.whereItWent.getByRole('listitem')).toHaveCount(2);
   await pressUntil(walk.previous, walk.merchant('City Transit'));

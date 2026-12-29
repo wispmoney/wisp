@@ -169,7 +169,11 @@ function Recurring({
   if (state.is === 'failed' || state.is === 'offline')
     return (
       <UpcomingFrame>
-        <FailedLoad size='page' title="Couldn't load recurring payments" failure={state.failure} />
+        <FailedLoad
+          size='page'
+          title="Couldn't load your bills and income"
+          failure={state.failure}
+        />
       </UpcomingFrame>
     );
   if (state.is === 'bankFailed')
@@ -246,7 +250,7 @@ function Recurring({
     return (
       <>
         <UpcomingFrame panel={side}>
-          <FailedLoad size='page' title="Couldn't load recurring payments" failure={failure} />
+          <FailedLoad size='page' title="Couldn't load your bills and income" failure={failure} />
         </UpcomingFrame>
         {panel}
       </>

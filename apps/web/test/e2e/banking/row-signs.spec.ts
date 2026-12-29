@@ -102,7 +102,7 @@ test('a payment with a note, nine tags, a long name and a second amount that is 
       const signed = rows.filter({hasText: 'Example Signed'});
       const plain = rows.filter({hasText: 'Example Plain'});
       await expect(rowParts(signed).open).toHaveAccessibleName(
-        /, pending, recurring payment, note: Split with the neighbours, tagged Example tag number 1, .*Example tag number 9 Groceries /,
+        /, pending, recurring, note: Split with the neighbours, tagged Example tag number 1, .*Example tag number 9 Groceries /,
       );
       for (const at of [atUsualText, atLargeText])
         await at(page, async () => {
@@ -254,14 +254,14 @@ test("a row's signs say what they are under the pointer, and all together a mome
   const hotel = transactionRow(page, 'Example Hotel');
   const bubble = page.locator('[data-layer=tooltip]');
   await expect(hotel.open).toHaveAccessibleName(
-    new RegExp(`, pending, recurring payment, note: ${note}, tagged Italy, Rome trip `),
+    new RegExp(`, pending, recurring, note: ${note}, tagged Italy, Rome trip `),
   );
   await expect(hotel.open.locator('[data-sign=tags]').filter({visible: true})).toHaveText(
     /^Italy\+1/,
   );
   for (const [kind, says] of [
     ['pending', 'Pending'],
-    ['recurring', 'Recurring payment'],
+    ['recurring', 'Recurring'],
     ['note', note],
     ['tags', 'ItalyRome trip'],
   ]) {
@@ -276,7 +276,7 @@ test("a row's signs say what they are under the pointer, and all together a mome
   await transactionRow(page, 'Example Museum').open.click();
   await expect(details.heading('Example Museum')).toBeVisible();
   await reachByKeyboard(hotel.open);
-  await expect(bubble).toHaveText(`PendingRecurring payment${note}ItalyRome trip`);
+  await expect(bubble).toHaveText(`PendingRecurring${note}ItalyRome trip`);
   expect(await groundsWithin(bubble)).toEqual([]);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.keyboard.press('Escape');

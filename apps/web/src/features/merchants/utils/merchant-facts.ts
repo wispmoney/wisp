@@ -15,6 +15,8 @@ export const firstFacts = (): Record<string, string> => ({
   'How often': 'About 8× a month',
   'First payment': LONGEST_DATE,
   'Latest payment': LONGEST_DATE,
+  'First received': LONGEST_DATE,
+  'Last received': LONGEST_DATE,
 });
 
 type MerchantFact = {
@@ -56,14 +58,18 @@ export function merchantFacts(merchant: MerchantGroup): MerchantFact[] {
   const frequency = formatFrequency(merchant);
   const isOnlyUnconverted = excluded.leftOutOrHidden === 0;
   const hasDates = kind !== 'refund' && lastCountedDate !== null;
+  const dates =
+    kind === 'income'
+      ? {first: 'First received', only: 'Received on', last: 'Last received'}
+      : {first: 'First payment', only: 'Paid on', last: 'Latest payment'};
   const isOneDay = firstCountedDate === lastCountedDate;
   const facts: (MerchantFact | false)[] = [
     averagePayment !== null && {label: 'Average', value: money(averagePayment)},
     frequency !== null && {label: 'How often', value: frequency},
     hasDates &&
-      !isOneDay && {label: 'First payment', value: formatBankTransactionDate(firstCountedDate)},
+      !isOneDay && {label: dates.first, value: formatBankTransactionDate(firstCountedDate)},
     hasDates && {
-      label: isOneDay ? 'Paid on' : 'Latest payment',
+      label: isOneDay ? dates.only : dates.last,
       value: formatBankTransactionDate(lastCountedDate),
     },
     toCents(merchant.refunded) > 0 &&
@@ -77,7 +83,7 @@ export function merchantFacts(merchant: MerchantGroup): MerchantFact[] {
     notInTotals > 0 &&
       (isOnlyUnconverted || kind !== 'uncounted') && {
         label: 'Not in totals',
-        value: `${countLabel(notInTotals, 'transaction')}${isOnlyUnconverted ? ' without a converted amount' : ''}`,
+        value: `${countLabel(notInTotals, 'transaction')}${isOnlyUnconverted ? ', not counted yet' : ''}`,
       },
   ];
   const longest = firstFacts();

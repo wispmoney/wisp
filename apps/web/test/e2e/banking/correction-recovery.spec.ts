@@ -35,8 +35,8 @@ test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
 
 const MINUTE = 60_000;
 const NO_LONGER_UNDOABLE = "This change can't be undone any more.";
-const UNCONFIRMED = "Can't reach Wisp to check whether the change was saved.";
-const UNCONFIRMED_IN_CATEGORIZE = "Couldn't confirm whether the change was saved";
+const UNCONFIRMED = "Couldn't confirm the change was saved.";
+const UNCONFIRMED_IN_CATEGORIZE = "Couldn't confirm the change was saved";
 const BEFORE = [UNCATEGORIZED, UNCATEGORIZED];
 
 const sendAgain = (page: Page, request: Request) =>
@@ -268,7 +268,7 @@ test('in Categorize, leaving an unconfirmed save says so, and the merchant can b
   await expect(walk.merchant('Example Bakery')).toBeVisible();
   await walk.category('Groceries').click();
   await expect(walk.root.getByRole('alert')).toHaveText(
-    "Couldn't confirm whether the change was saved. Try again.",
+    "Couldn't confirm the change was saved. Try again.",
   );
   await walk.skip.click();
   await expect(walk.merchant('Example Hardware')).toBeVisible();

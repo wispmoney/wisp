@@ -105,25 +105,25 @@ test.describe('a bank that needs attention', () => {
   for (const {syncStatus, label, detail, reconnect} of [
     {
       syncStatus: 'FAILED',
-      label: 'Sync failed',
-      detail: 'no updates since 1 Jan 2020 · retries on its own',
+      label: "Couldn't sync",
+      detail: 'no updates since 1 Jan 2020 · Wisp tries again on its own',
       reconnect: false,
     },
     {
       syncStatus: 'PARTIAL',
-      label: 'Automatic sync is partial',
-      detail: 'no updates since 1 Jan 2020 · retries on its own',
+      label: "Couldn't get everything yet",
+      detail: 'no updates since 1 Jan 2020 · Wisp tries again on its own',
       reconnect: false,
     },
     {
       syncStatus: 'RATE_LIMITED',
-      label: 'Automatic sync is rate-limited',
-      detail: 'no updates since 1 Jan 2020 · retries on its own',
+      label: 'The bank limits syncing',
+      detail: 'no updates since 1 Jan 2020 · Wisp tries again on its own',
       reconnect: false,
     },
     {
       syncStatus: 'EXPIRED',
-      label: 'Access expired',
+      label: 'Access has ended',
       detail: 'no updates since 1 Jan 2020',
       reconnect: true,
     },
@@ -152,7 +152,7 @@ test.describe('a bank that needs attention', () => {
     await bankData(bank({consentValidUntil: '2020-01-01T00:00:00.000Z'}));
     await page.goto('/accounts');
     const accounts = accountsPage(page);
-    await expect(accounts.bank(BANK).getByText('Access expired', {exact: true})).toBeVisible();
+    await expect(accounts.bank(BANK).getByText('Access has ended', {exact: true})).toBeVisible();
     await accounts.account('Example Checking').click();
     await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toBeVisible();
   });
@@ -177,7 +177,7 @@ test.describe('a bank that needs attention', () => {
     await expect(accounts.attention).toHaveAccessibleName('3 banks need attention');
     await expect(accounts.attention).toHaveText('3 banks need attention');
     expect((await boxOf(accounts.attention)).width).toBeLessThan(80);
-    await expect(accounts.main.getByText('Access expired', {exact: true})).toHaveCount(3);
+    await expect(accounts.main.getByText('Access has ended', {exact: true})).toHaveCount(3);
     for (const name of [BANK, 'Example Second Bank', 'Example Savings Bank'])
       await expect(accounts.bank(name).getByRole('button', {name: 'Reconnect'})).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -208,7 +208,9 @@ test.describe('a bank sync that is fine for now', () => {
         await page.goto('/accounts');
         const accounts = accountsPage(page);
         await expect(accounts.totalFigure).toHaveText('€1,335.00');
-        await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
+        await expect(
+          accounts.main.getByText(/^(Couldn't sync|Couldn't get everything|The bank limits)/),
+        ).toHaveCount(0);
         await expect(accounts.attention).toHaveCount(0);
         await expect(
           page
@@ -239,7 +241,9 @@ test.describe('a bank sync that is fine for now', () => {
       await page.clock.resume();
       await expect(accounts.account('Example Renamed')).toBeVisible();
       await expect(accounts.attention).toHaveCount(0);
-      await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
+      await expect(
+        accounts.main.getByText(/^(Couldn't sync|Couldn't get everything|The bank limits)/),
+      ).toHaveCount(0);
     });
   }
 });
@@ -274,7 +278,7 @@ test('reconnects an expired bank from its problem line after a failed start, and
 
   const accounts = accountsPage(page);
   const region = accounts.bank(BANK);
-  await expect(region.getByText('Access expired', {exact: true})).toBeVisible();
+  await expect(region.getByText('Access has ended', {exact: true})).toBeVisible();
   await region.getByRole('button', {name: 'Reconnect'}).click();
   const startFailed = toasts(page).filter({hasText: "Couldn't reconnect the bank"});
   await expect(startFailed).toHaveText("Couldn't reconnect the bankTry again in a moment.");
@@ -301,7 +305,7 @@ test('reconnects an expired bank from its problem line after a failed start, and
   expect(authorizations).toEqual([{aspspName: BANK, aspspCountry: 'NL'}]);
   await expect(accounts.account('Example Checking')).toBeVisible();
   await expect(accounts.attention).toHaveCount(0);
-  await expect(accounts.main.getByText('Access expired', {exact: true})).toHaveCount(0);
+  await expect(accounts.main.getByText('Access has ended', {exact: true})).toHaveCount(0);
 });
 
 test('returns to the installed app after bank authorization', async ({

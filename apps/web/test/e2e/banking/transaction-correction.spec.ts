@@ -63,14 +63,16 @@ for (const {name, viewport} of [
       const [first, second, third] = ids;
       await expect(details.category).toHaveText('CategoryChoose a category');
       await details.category.click();
-      await expect(details.categoryReason).toHaveText('Categorization failed. Choose a category.');
+      await expect(details.categoryReason).toHaveText(
+        "Couldn't be categorized. Choose a category.",
+      );
       await details.option('Groceries').click();
       await expect(details.similar).toHaveAccessibleName('2 similar transactions');
       await expect(details.similar.getByRole('checkbox', {name: /€/, checked: false})).toHaveCount(
         2,
       );
       await expect(details.update).toHaveAccessibleName('Update 1 transaction');
-      await expect(details.effect).toHaveAccessibleName('December 2026 · All visible accounts');
+      await expect(details.effect).toHaveAccessibleName('December 2026 · All accounts');
       for (const heading of [details.similar, details.effect])
         await expect(heading.getByRole('heading')).toHaveCSS('font-family', /^"?Geist/);
       await expect(details.effect).toContainText(
@@ -627,7 +629,7 @@ test('a correction that sends similar transactions back to automatic categorizat
     }),
   );
   await chooseCategory(page, 'Eating out');
-  await expect(details.similar).toContainText('Tick the ones to categorize again automatically.');
+  await expect(details.similar).toContainText('Tick the ones the AI should categorize again.');
   await expect(details.root.getByText('Showing the newest 2 of 1,234.')).toBeVisible();
   await expect(
     details.similar.getByRole('checkbox', {name: 'The 2 shown in Groceries'}),

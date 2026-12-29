@@ -14,7 +14,7 @@ const NOTHING_SAVED_STATUSES = [400, 404, 422];
 const saysNothingWasSaved = (error: unknown) =>
   error instanceof HttpError && NOTHING_SAVED_STATUSES.includes(error.status);
 
-export const UNCONFIRMED_SAVE = "Couldn't confirm whether the change was saved";
+export const UNCONFIRMED_SAVE = "Couldn't confirm the change was saved";
 
 export const LEFT_UNCONFIRMED = `${UNCONFIRMED_SAVE}. Check it before you try again.`;
 

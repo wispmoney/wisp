@@ -135,9 +135,9 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
       'focus starts in the dialog',
     ).toBe(true);
     await expect(walk.search).toHaveCount(0);
-    await expect(walk.left).toHaveText('6 payments left');
+    await expect(walk.left).toHaveText('6 transactions left');
     await expect(walk.root.getByRole('status')).toHaveText(
-      `6 payments left. ${MARKET}, 3 of 3 payments ticked.`,
+      `6 transactions left. ${MARKET}, 3 of 3 transactions ticked.`,
     );
     await expect(walk.amount).toHaveText('-€34.20');
     await expect(walk.previous).toBeDisabled();
@@ -155,7 +155,7 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await expect(walk.merchant('City Transit')).toBeVisible();
     await expect(walk.merchant('City Transit')).toBeFocused();
     expect(filings).toEqual([filing('SHOPPING', 0, 1, 6)]);
-    await expect(walk.left).toHaveText('3 payments left');
+    await expect(walk.left).toHaveText('3 transactions left');
     await expect(walk.suggested).toHaveCount(0);
     await walk.search.fill('trave');
     await walk.category('Travel').click();
@@ -208,7 +208,7 @@ async function skipToTheEnd(page: Page, viewport: {width: number; height: number
   await walk.onTop(/^Shopping/).click();
   await walk.category('Travel').click();
   await expect(walk.merchant('Example Employer')).toBeVisible();
-  const end = walk.root.getByRole('heading', {name: '2 payments skipped'});
+  const end = walk.root.getByRole('heading', {name: '2 transactions skipped'});
   await pressUntil(walk.skip, end);
   return {walk, dialog, end};
 }
@@ -257,7 +257,7 @@ test('with no payment ticked, no category can be pressed and the reason stands i
   const filings = recordFilings(page);
   const walk = await openFromList(page);
   await walk.payments.click();
-  const ticks = walk.root.getByRole('group', {name: 'Payments', exact: true}).getByRole('checkbox');
+  const ticks = walk.root.getByRole('group', {name: /^Transactions$/}).getByRole('checkbox');
   await expect(ticks).toHaveCount(3);
   const places = async () =>
     (await Promise.all([walk.header, walk.merchant(MARKET), walk.payments].map(boxOf))).map(
@@ -393,7 +393,7 @@ test('Categorize keeps open over a reload with what is left', async ({page, bank
   await walk.onTop(/^Shopping/).click();
   await expect(walk.merchant('City Transit')).toBeVisible();
   await page.reload();
-  await expect(walk.left).toHaveText('3 payments left');
+  await expect(walk.left).toHaveText('3 transactions left');
   await expect(walk.merchant('City Transit')).toBeVisible();
 });
 
@@ -469,7 +469,7 @@ test('a link straight to Categorize closes to the uncategorized rows, leaving no
   await expect(list.rows).toHaveCount(50);
   await page.goto(LINK);
   const walk = categorizeWalk(page);
-  await expect(walk.left).toHaveText('3 payments left');
+  await expect(walk.left).toHaveText('3 transactions left');
   await walk.close.click();
   await expect(walk.root).toBeHidden();
   await expect(page).not.toHaveURL(/oneByOne/);
@@ -503,7 +503,7 @@ test('Categorize opened again after closing starts from what is left', async ({p
   await expect(walk.merchant('City Transit')).toBeVisible();
   await walk.close.click();
   await transactionList(page).categorize.click();
-  await expect(walk.left).toHaveText('3 payments left');
+  await expect(walk.left).toHaveText('3 transactions left');
   await expect(walk.merchant('City Transit')).toBeVisible();
   await expect(walk.previous).toBeDisabled();
 });
@@ -592,9 +592,9 @@ test('a save past 500 payments that is refused halfway says how many it left, an
   const walk = categorizeWalk(page);
   const groceries = walk.categories.getByRole('option', {name: /^Groceries/});
   await groceries.click();
-  await expect(groceries).toContainText("Couldn't categorize 200 of 700 payments. Try again.");
+  await expect(groceries).toContainText("Couldn't categorize 200 of 700 transactions. Try again.");
   await walk.skip.click();
-  await expect(walk.root.getByRole('heading', {name: '200 payments skipped'})).toBeVisible();
+  await expect(walk.root.getByRole('heading', {name: '200 transactions skipped'})).toBeVisible();
   await expect(walk.whereItWent).toContainText('Groceries · 500 payments');
   await walk.whereItWent.getByRole('button').click();
   const allDone = walk.root.getByRole('heading', {name: 'All done'});
@@ -607,7 +607,7 @@ test('a save past 500 payments that is refused halfway says how many it left, an
   const shopping = walk.categories.getByRole('option', {name: /^Shopping/});
   await shopping.click();
   await expect(shopping).toContainText(
-    "Couldn't categorize 200 of 700 payments. Try again in about 30 seconds.",
+    "Couldn't categorize 200 of 700 transactions. Try again in about 30 seconds.",
   );
   await pressUntil(walk.next, allDone);
   await walk.whereItWent.getByRole('button').click();
@@ -639,7 +639,7 @@ test('Categorize offers every payment once past the first thousand, each merchan
   await page.setViewportSize(PHONE);
   await page.goto(LINK);
   const walk = categorizeWalk(page);
-  await expect(walk.left).toHaveText('1,050 payments left');
+  await expect(walk.left).toHaveText('1,050 transactions left');
   await expect(walk.merchant('Example Later')).toBeVisible();
   await expect(walk.payments).toHaveText('699 payments');
   await page.setViewportSize({width: 320, height: 568});

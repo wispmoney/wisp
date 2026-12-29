@@ -92,7 +92,7 @@ export function ReviewStep({
           </h3>
           <p className='mt-0.5 mb-1.5 text-detail text-ink-quiet'>
             {impact.data?.action === 'RECHECK'
-              ? 'Tick the ones to categorize again automatically.'
+              ? 'Tick the ones the AI should categorize again.'
               : `Tick the ones that are ${formatBankTransactionCategory(category)} too.`}
           </p>
           {groups.map(([from, group]) => (
