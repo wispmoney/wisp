@@ -28,7 +28,7 @@ function Bubble({children, ...placement}: Placement & {children: ReactNode}) {
         <BaseTooltip.Popup
           aria-hidden
           data-layer='tooltip'
-          className='max-w-xs rounded-focus on-ink px-2.5 py-1.5 font-text text-detail shadow-notice transition-opacity duration-press data-ending-style:opacity-0 data-starting-style:opacity-0'
+          className='max-w-[min(var(--container-xs),var(--available-width))] rounded-focus on-ink px-2.5 py-1.5 font-text text-detail shadow-notice transition-opacity duration-press data-ending-style:opacity-0 data-starting-style:opacity-0'
         >
           <InTooltip value>{children}</InTooltip>
         </BaseTooltip.Popup>

@@ -12,7 +12,7 @@ import {
 } from '../../fixtures';
 import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
-import {atLargeText, atUsualText, expectNoHorizontalOverflow} from '../../utils/layout';
+import {atLargeText, atUsualText, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {signsOf} from '../../utils/signs';
 
 // Playwright: page.route misses requests a service worker answers.
@@ -340,3 +340,46 @@ test('a single tag opens a tooltip under the pointer and by keyboard only while 
   await runClock(page, TOOLTIP_WAIT_MS);
   await expect(bubble).toHaveCount(0);
 });
+
+for (const width of [390, 320])
+  test(`at ${width}px with 150% text there is room beside a tooltip with a long note or tag`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await bankData({
+      accounts: [
+        {
+          transactionsFetchedThrough: '2026-10-12',
+          transactions: [
+            {
+              amount: '-32.00',
+              bookingDate: '2026-10-10',
+              description: 'Example Pharmacy',
+              note: 'Paid in advance, the insurance pays it back after the yearly statement',
+              tags: [{name: LONG_TAG, color: 'violet'}],
+            },
+          ],
+        },
+      ],
+    });
+    await page.goto('/transactions');
+    const row = transactionRow(page, 'Example Pharmacy').open;
+    const bubble = page.locator('[data-layer=tooltip]');
+    const expectRoomBeside = async () => {
+      await expect(bubble).toHaveCount(1);
+      const box = await boxOf(bubble);
+      expect(Math.round(box.x)).toBeGreaterThanOrEqual(14);
+      expect(Math.round(width - box.x - box.width)).toBeGreaterThanOrEqual(14);
+    };
+    await atLargeText(page, async () => {
+      for (const kind of ['note', 'tags']) {
+        await row.locator(`[data-sign=${kind}]`).filter({visible: true}).hover();
+        await expectRoomBeside();
+        await page.mouse.move(0, 0);
+        await expect(bubble).toHaveCount(0);
+      }
+      await reachByKeyboard(row);
+      await expectRoomBeside();
+    });
+  });
