@@ -251,9 +251,14 @@ async function worstCase(page: Page, bankData: BankData) {
   return {open: current, fromFile: shared, accounts: 9, imports: imports.length};
 }
 
-async function expectRowsWhole(page: Page, width: number, minRowHeight: number) {
+async function expectRowsWhole(page: Page, width: number, bankSums: number) {
+  const minRowHeight = width >= 1024 ? 48 : 60;
   const accounts = accountsPage(page);
-  const regions = accounts.main.getByRole('region').filter({has: accounts.accounts});
+  const regions = accounts.main
+    .getByRole('region')
+    .filter({has: page.getByRole('listitem').getByRole('button')});
+  const sums = regions.locator('h2 ~ span');
+  await expect(sums).toHaveCount(bankSums);
   for (const region of await allOf(regions)) {
     const box = await boxOf(region);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
@@ -261,11 +266,11 @@ async function expectRowsWhole(page: Page, width: number, minRowHeight: number) 
       const buttonBox = await boxOf(button);
       expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(width);
     }
-    for (const label of await allOf(region.locator('h2 ~ span'))) {
-      const labelBox = await boxOf(label);
-      expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(width);
-      expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    }
+  }
+  for (const sum of await sums.all()) {
+    const sumBox = await boxOf(sum);
+    expect(sumBox.x + sumBox.width).toBeLessThanOrEqual(width);
+    expect(await sum.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
   for (const row of await allOf(accounts.accounts)) {
     const rowBox = await boxOf(row);
@@ -433,7 +438,7 @@ for (const {width, theme} of CASES) {
     const accounts = accountsPage(page);
     await expect(accounts.accounts).toHaveCount(data.accounts);
     await expect(accounts.main.getByText(/^Synced /).first()).toBeVisible();
-    await expectRowsWhole(page, width, width >= 1024 ? 48 : 60);
+    await expectRowsWhole(page, width, 1);
     await expect(accounts.totalFigure).toContainText('€');
     await expectTotalWhole(page, width);
     await expectNoHorizontalOverflow(page);
@@ -504,7 +509,7 @@ for (const {width, theme} of CASES) {
     ).toBeVisible();
     await expect(accounts.bank('Unknown bank')).toBeVisible();
     await expect(accounts.main.getByRole('button', {name: 'Import a newer file'})).toHaveCount(2);
-    await expectRowsWhole(page, width, width >= 1024 ? 48 : 60);
+    await expectRowsWhole(page, width, 0);
     await expect(accounts.totalFigure).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await atLargeText(page, async () => {
