@@ -9,7 +9,6 @@ type OfflineAction =
   | 'download'
   | 'log out'
   | 'create'
-  | 'revoke'
   | 'delete'
   | 'reconnect';
 

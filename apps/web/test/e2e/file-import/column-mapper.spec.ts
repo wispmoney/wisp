@@ -305,7 +305,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await bankName.press('Enter');
     await expect(bankName).toHaveAccessibleDescription(RESERVED_BANK_NAME);
     await expect(bankName).toBeFocused();
-    expect(await countAfterToasts(page, page.getByText("Couldn't save this layout"))).toBe(0);
+    expect(await countAfterToasts(page, page.getByText("Couldn't save these columns"))).toBe(0);
     await bankName.fill('  Example Savings Bank ');
     await expect(dialog.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
     await expect(currency).toHaveText('EUR · Euro');
@@ -335,8 +335,8 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       body: MALFORMED_REQUEST,
     });
     await check.confirm.click();
-    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't save this layout"});
-    await expect(failed).toHaveText("Couldn't save this layout. Try again.");
+    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't save these columns"});
+    await expect(failed).toHaveText("Couldn't save these columns. Try again.");
     await expect(check.confirm).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(check.bank).toHaveText('ING');
@@ -538,7 +538,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     );
   });
 
-  test('a failed load of Your layouts says so among the files Wisp can read, and Try again lists them', async ({
+  test('a failed load of Added by you says so among the files Wisp can read, and Try again lists them', async ({
     page,
   }) => {
     await mockFileImport(page, {
@@ -551,18 +551,20 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const dialog = await openImport(page);
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
 
-    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't load your layouts"});
+    const failed = dialog
+      .getByRole('alert')
+      .filter({hasText: "Couldn't load the file types you added"});
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     failing = false;
     await dialog.getByRole('button', {name: 'Try again'}).click();
-    await expect(dialog.getByRole('list', {name: 'Your layouts'}).getByRole('listitem')).toHaveText(
+    await expect(dialog.getByRole('list', {name: 'Added by you'}).getByRole('listitem')).toHaveText(
       [/^Example Bank/],
     );
     await expect(failed).toHaveCount(0);
   });
 
-  test('lists Your layouts under the files Wisp can read, and removes them in place, saying so when that fails', async ({
+  test('lists Added by you under the files Wisp can read, and removes them in place, saying so when that fails', async ({
     page,
   }) => {
     const api = await mockFileImport(page, {
@@ -580,7 +582,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const dialog = await openImport(page);
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
 
-    const yours = dialog.getByRole('list', {name: 'Your layouts'}).getByRole('listitem');
+    const yours = dialog.getByRole('list', {name: 'Added by you'}).getByRole('listitem');
     await expect(yours).toHaveText([
       /^Example Bank\s*Added today/,
       /^Example Savings Bank\s*Added 1 Oct/,
@@ -634,7 +636,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(check.heading).toBeVisible();
   });
 
-  test('keeps the column preview and Your layouts inside 390px and 320px with long names and amounts', async ({
+  test('keeps the column preview and Added by you inside 390px and 320px with long names and amounts', async ({
     page,
   }) => {
     const long = 'Example Household Shared Everyday Account Payment Reference 2026';
@@ -717,7 +719,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expectNoHorizontalOverflow(page);
     await addDataPage(page).back.click();
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
-    await expect(dialog.getByRole('list', {name: 'Your layouts'})).toBeVisible();
+    await expect(dialog.getByRole('list', {name: 'Added by you'})).toBeVisible();
     const remove = dialog.getByRole('button', {name: `Remove ${proposal.bankName}`});
     for (const width of [390, 320]) {
       await page.setViewportSize({width, height: 700});

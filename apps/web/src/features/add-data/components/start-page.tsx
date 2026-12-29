@@ -36,6 +36,8 @@ const wayMark = (icon: React.ReactNode) => (
   <Mark size='way' tone='var(--color-action)' icon={icon} />
 );
 
+const ADD_STATEMENT = {title: 'Add a statement', detail: 'Use a file from your bank'};
+
 export function StartPage({
   importStep,
   importState,
@@ -55,7 +57,7 @@ export function StartPage({
   const bankFile =
     !left && importState !== 'off' && statementBankId ? continueWithFile(statementBankId) : null;
   return (
-    <StepPage ribbon='weave' isRibbonTall={isInSetup} title={isInSetup ? SETUP_TITLE : 'Add data'}>
+    <StepPage ribbon='sweep' isRibbonTall={isInSetup} title={isInSetup ? SETUP_TITLE : 'Add data'}>
       <div>
         {left && (
           <Row
@@ -92,25 +94,19 @@ export function StartPage({
           detail={
             isInSetup ? (
               <>
-                Automatic updates
+                New transactions arrive by themselves
                 <span className='mt-0.75 block'>{READ_ONLY}</span>
               </>
             ) : (
-              'Automatic updates'
+              'New transactions arrive by themselves'
             )
           }
           onClick={onConnect}
         />
         {importState === 'on' && (
-          <Row
-            look='way'
-            leading={wayMark(<FileUp />)}
-            title='Import statements'
-            detail='Upload a file from your bank'
-            onClick={onImport}
-          />
+          <Row look='way' leading={wayMark(<FileUp />)} {...ADD_STATEMENT} onClick={onImport} />
         )}
-        {importState === 'waiting' && <WayBone />}
+        {importState === 'waiting' && <WayBone {...ADD_STATEMENT} />}
         {importState === 'unknown' && importFailure && (
           <FailedLoad size='line' title="Couldn't load your imports" failure={importFailure} />
         )}

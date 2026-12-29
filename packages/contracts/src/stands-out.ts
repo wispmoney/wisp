@@ -15,7 +15,7 @@ import type {RecurringPriceChange, RecurringSeriesLine} from './recurring.js';
 import type {BankTransaction} from './transactions.js';
 
 export const ONE_OFF_PURCHASES_DEFAULT_LIMIT = 3;
-export const ONE_OFF_PURCHASES_MAX_LIMIT = 50;
+const ONE_OFF_PURCHASES_MAX_LIMIT = 50;
 
 /** `GET /bank-transactions/one-off-purchases` query. */
 export type OneOffPurchasesQuery = ReportPeriodQuery & {

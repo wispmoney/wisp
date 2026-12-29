@@ -33,9 +33,8 @@ import {
 import {ReminderDay} from './reminder-day';
 
 const TITLE = 'Emails';
-const DETAIL = 'A monthly reminder to import your latest statement.';
-const NO_ACCOUNTS =
-  'After you import a statement, you can turn on a reminder for its account here.';
+const DETAIL = 'A monthly reminder to add your latest statement.';
+const NO_ACCOUNTS = 'After you add a statement, you can turn on a reminder for its account here.';
 const SAVE_FAILED = "Couldn't save. Try again.";
 const OFFLINE = offlineReason('save');
 const LONGEST_DATE = '2026-09-28';

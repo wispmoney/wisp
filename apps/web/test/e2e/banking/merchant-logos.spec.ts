@@ -355,7 +355,7 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         const details = transactionDetails(page);
         const transactionTrigger = transactionRow(page, 'Example Market').open;
         await transactionTrigger.click();
-        await expect(details.category).toHaveText('CategoryGroceriesSuggested by AI');
+        await expect(details.category).toHaveText('CategoryGroceries');
         await expectLogo(identityMark(page), LOGO);
         await animationsSettled(details.root);
         expect(await boxOf(identityMark(page))).toMatchObject({
@@ -589,7 +589,7 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         await expectTheme(page, theme);
         const upcoming = page
           .getByRole('main')
-          .getByRole('region', {name: 'Coming up', exact: true})
+          .getByRole('region', {name: 'Upcoming', exact: true})
           .getByRole('listitem')
           .filter({hasText: 'Example Stream'});
         const streamLogo = rowParts(upcoming).tile.locator('img');

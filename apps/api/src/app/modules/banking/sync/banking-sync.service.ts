@@ -54,7 +54,6 @@ import {
 import {INCREMENTAL_OVERLAP_DAYS} from './sync-coverage';
 import {
 	SyncCall,
-	SyncRateLimit,
 	SyncRunEvidence,
 	SyncRunOutcome,
 	SyncRunUpdate,
@@ -395,7 +394,7 @@ export class BankingSyncService {
 	private async reportRun(run: BankSyncRun, {transactionsAdded, outcome}: SavedRun): Promise<BankSyncRunResponse> {
 		const completedRun = await this.bankSyncRunRepository.findOneBy({id: run.id});
 		if (!completedRun) throw new BankingSyncOwnershipLostError();
-		return this.toSyncRunResponse(completedRun, transactionsAdded, outcome.rateLimit);
+		return this.toSyncRunResponse(completedRun, transactionsAdded, outcome);
 	}
 
 	private async recordFailure(
@@ -856,11 +855,11 @@ export class BankingSyncService {
 	private toSyncRunResponse(
 		run: BankSyncRun,
 		transactionsAdded: number,
-		rateLimit: SyncRateLimit | null,
+		{run: {status}, rateLimit}: SyncRunOutcome,
 	): BankSyncRunResponse {
 		return {
 			id: run.id,
-			status: run.status,
+			status,
 			startedAt: run.startedAt.toISOString(),
 			finishedAt: run.finishedAt?.toISOString() ?? null,
 			requestedFrom: run.requestedFrom,

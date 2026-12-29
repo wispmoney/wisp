@@ -135,7 +135,7 @@ export function RemoveConnectionDialog({
             {
               value: 'keep',
               title: 'Keep accounts and history',
-              detail: `Syncing stops. Your ${accounts} transactions stay, and you can add statement files.`,
+              detail: `Syncing stops. Your ${accounts} transactions stay, and you can add statements.`,
             },
             {
               value: 'delete',

@@ -4,6 +4,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns, PageFrame, UnderTitleRow} from '@/components/core/page-columns';
+import {SidePlace} from '@/components/core/side-place';
 import {useWide} from '@/components/core/use-wide';
 import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
@@ -37,6 +38,7 @@ import {
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
+import {useKnownSize} from '@/hooks/use-known-size';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {usePickedDay} from '@/hooks/use-picked-day';
@@ -47,8 +49,11 @@ import {entryKey} from '@/utils/page-scroller';
 import {joinCandidatesQueryOptions, useJoinCandidates} from '../api/use-join-candidates';
 import {useOpenedAccount} from '../hooks/use-opened-account';
 import {ownerBanks} from '../utils/account-labels';
+import {accountMix} from '../utils/account-mix';
 import type {BalanceRange} from '../utils/balance-range';
+import {shownAccounts} from '../utils/missing-total';
 import {JoinDialog} from './account-join-dialog';
+import {MoneyMix, MoneyMixBones} from './account-mix';
 import {AccountsBones, AccountsList} from './accounts-list';
 import {AccountsTitle} from './accounts-title';
 import {AccountDetails} from './details/account-details';
@@ -185,6 +190,20 @@ function Accounts({search}: AccountsPageProps) {
       resetScroll: false,
     });
 
+  const isMixRead =
+    isRead && !waits && !isOutline && !recalculating && !(settings && asksForCurrency(settings));
+  const mix = isMixRead ? accountMix(shownAccounts(connections)) : null;
+  const mixRows = mix ? mix.counted.length + mix.left.length : 0;
+  const mixSize = useKnownSize('accountMix', isMixRead ? mixRows : undefined);
+  const sharesSize = useKnownSize('accountShares', mix ? Number(mix.hasShares) : undefined);
+  const moneyMix = () => {
+    if (waits)
+      return mixSize !== 0 && <MoneyMixBones count={mixSize ?? 2} hasShares={sharesSize !== 0} />;
+    return mix && <MoneyMix mix={mix} onOpen={(id) => openAccount(id, 'mix')} />;
+  };
+
+  const besideList = wide && moneyMix();
+
   const line = {range, onRange, pickedDay};
 
   const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
@@ -220,6 +239,7 @@ function Accounts({search}: AccountsPageProps) {
         onReview={setJoinFor}
         line={line}
         totalRef={totalFigure}
+        mix={!wide && !addData.awaitsImportAnswer && moneyMix()}
       />
     );
   };
@@ -236,14 +256,11 @@ function Accounts({search}: AccountsPageProps) {
           }
           side={
             wide &&
-            panelOpen && (
-              <div
-                ref={setDetailsHost}
-                className='flex max-h-side-height min-h-0 flex-1 flex-col has-data-fills:h-side-height has-data-fills:flex-none'
-              />
+            (panelOpen || besideList) && (
+              <SidePlace list={besideList} panel={{ref: setDetailsHost, isOpen: panelOpen}} />
             )
           }
-          sideLabel='Account details'
+          sideLabel={panelOpen ? 'Account details' : undefined}
         />
       </PageFrame>
       <AccountDetails

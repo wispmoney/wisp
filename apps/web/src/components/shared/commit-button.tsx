@@ -10,7 +10,7 @@ const CONNECT_TO = {
   check: 'check whether this change was saved',
   send: 'send the link',
   export: 'export your data',
-  delete: 'delete your account',
+  delete: 'delete your Wisp account',
   create: 'create an access token',
 } as const;
 
