@@ -97,18 +97,19 @@ export function NeverSentStep({
 
   const add = async () => {
     const report = failure.attempt();
+    let missed = ticked.length;
     try {
-      const answer = await addNeverSentRows(ticked);
+      const answer = await addNeverSentRows({
+        rowIds: ticked,
+        onAdded: (added) => (missed -= added),
+      });
       notice(copy.added(ticked.length));
       if (answer && neverSentCount(answer, kind) === 0 && isHere.current) onDone();
     } catch (error) {
       if (errorCode(error, ['import_not_found'])) {
         const {title, description} = BANK_IMPORT_REQUEST_ERROR_COPY.import_not_found;
         notice.failure(title, {description, id: `bank-import-gone-${summary.id}`});
-      } else
-        report(error, {
-          away: {title: copy.failedAway, description: 'Open the import to see which are left.'},
-        });
+      } else report(error, {said: copy.failed(missed)});
     }
   };
 

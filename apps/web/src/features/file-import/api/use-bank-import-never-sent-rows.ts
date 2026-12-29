@@ -61,7 +61,7 @@ export function useAddNeverSentRows(importId: string) {
   const {mutateAsync} = useMutation({
     mutationKey: addKey(importId),
     onMutate: () => queryClient.cancelQueries({queryKey}),
-    mutationFn: async (rowIds: string[]) => {
+    mutationFn: async ({rowIds, onAdded}: {rowIds: string[]; onAdded: (count: number) => void}) => {
       let summary: BankImportSummary | undefined;
       for (let start = 0; start < rowIds.length; start += BANK_IMPORT_MAX_ROWS_PER_ADD) {
         const chunk = rowIds.slice(start, start + BANK_IMPORT_MAX_ROWS_PER_ADD);
@@ -69,6 +69,7 @@ export function useAddNeverSentRows(importId: string) {
         const added = new Set(chunk);
         queryClient.setQueryData(queryKey, (rows) => rows?.filter(({id}) => !added.has(id)));
         if (summary) storeImportSummary(queryClient, summary);
+        onAdded(chunk.length);
       }
       return summary;
     },
