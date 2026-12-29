@@ -18,7 +18,7 @@ import {
   mockApi,
   worstCaseReply,
 } from '../../utils/api-mocks';
-import {pastTheRetries, pauseInstalledClock, runClock} from '../../utils/clock';
+import {pastTheRetries, pauseInstalledClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -323,7 +323,12 @@ test.describe('while a step back that Close asked for never comes', () => {
     } finally {
       release();
     }
-    await expect(sheet.commit).toHaveAccessibleName('Create tag');
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(20);
+        return sheet.commit.getAttribute('aria-busy');
+      })
+      .toBeNull();
     return sheet;
   };
 
@@ -336,7 +341,8 @@ test.describe('while a step back that Close asked for never comes', () => {
   test('a failed save is told in the form after a second, without a notice', async ({page}) => {
     const sheet = await failOnceClosing(page, {status: 500});
     await expect(sheet.failure).toHaveCount(0);
-    await runClock(page, 1_000);
+    await page.clock.runFor(1_000);
+    await page.clock.resume();
     await expect(sheet.failure).toHaveText("Couldn't create the tag. Try again.");
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
@@ -344,7 +350,8 @@ test.describe('while a step back that Close asked for never comes', () => {
   test('a name typed after the save was refused is not marked as taken', async ({page}) => {
     const sheet = await failOnceClosing(page, NAME_TAKEN);
     await sheet.name.fill('Example journey');
-    await runClock(page, 1_000);
+    await page.clock.runFor(1_000);
+    await page.clock.resume();
     await expect(sheet.name).not.toHaveAccessibleDescription(
       'You already have a tag with this name.',
     );

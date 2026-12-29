@@ -235,13 +235,18 @@ test.describe('leaving while an import is still saving, against a mocked API', (
       await root.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
       return root;
     };
-    const closeWhileSaving = async (page: Page, url: string, save: () => Promise<unknown>) => {
+    const closeWhileSaving = async (
+      page: Page,
+      url: string,
+      save: () => Promise<unknown>,
+      close = addDataPage(page).close,
+    ) => {
       const release = await holdRequests(page, url, {method: 'POST'});
       await slowStepsBack(page);
       try {
         await save();
         await expect.poll(() => release.held.length).toBe(1);
-        await addDataPage(page).close.click();
+        await close.click();
       } finally {
         release();
       }
@@ -266,7 +271,12 @@ test.describe('leaving while an import is still saving, against a mocked API', (
           when: () => failure !== null,
           body: FAILED,
         });
-        await closeWhileSaving(page, IMPORTS, () => importFound(root));
+        await closeWhileSaving(
+          page,
+          IMPORTS,
+          () => importFound(root),
+          root.getByRole('button', {name: 'Accounts', exact: true}),
+        );
         await expectToldOnceOnAccounts(page, [says]);
       });
 
