@@ -25,30 +25,33 @@ function contentAfter(bar: Element) {
 }
 
 function pinnedBars(scroller: HTMLElement, top: number) {
-  const all = [...pinnedIn(scroller)];
-  const measured = (bar: Element): Bar => {
+  const all = pinnedIn(scroller);
+  const barAt = (index: number): Bar | null => {
+    const bar = all.item(index);
+    if (!bar) return null;
     const pin = top + parseFloat(getComputedStyle(bar).top);
     return {bar, box: bar.getBoundingClientRect(), pin};
   };
   const isGone = ({box}: Bar) => box.bottom <= top;
-  const isBelowPin = ({box, pin}: Bar) => box.top > pin + 1;
   let [reached, below] = [0, all.length];
   while (reached < below) {
     const middle = (reached + below) >> 1;
-    const bar = all[middle];
-    if (!bar || isBelowPin(measured(bar))) below = middle;
+    const bar = barAt(middle);
+    if (!bar || bar.box.top > bar.pin + 1) below = middle;
     else reached = middle + 1;
   }
   const near: Bar[] = [];
-  const addUntilGone = (bars: Element[]) => {
-    for (const element of bars) {
-      const bar = measured(element);
-      if (isGone(bar)) return;
-      near.push(bar);
-    }
-  };
-  addUntilGone(all.slice(0, below));
-  addUntilGone(all.slice(near.length + 1, below).reverse());
+  let first = 0;
+  for (; first < below; first++) {
+    const bar = barAt(first);
+    if (!bar || isGone(bar)) break;
+    near.push(bar);
+  }
+  for (let last = below - 1; last > first; last--) {
+    const bar = barAt(last);
+    if (!bar || isGone(bar)) break;
+    near.push(bar);
+  }
   return near.filter(isPinned).sort((a, b) => a.pin - b.pin);
 }
 

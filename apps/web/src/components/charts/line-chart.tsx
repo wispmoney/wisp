@@ -48,12 +48,6 @@ const AROUND = {
 
 const isKnown = ({value}: LinePoint) => value !== null;
 
-function lastKnownOf(points: LinePoint[]) {
-  for (const [index, {value, carriedFrom}] of [...points.entries()].reverse())
-    if (value !== null) return {index, cents: value, carriedFrom};
-  return null;
-}
-
 export function LineChart({
   points,
   pointed,
@@ -86,8 +80,12 @@ export function LineChart({
   const bottom = y(Math.min(...ticks));
   const carried = runsOf(points, ({carriedFrom}) => carriedFrom !== undefined);
   const shown = pointed ?? reading.at;
-  const lastKnown = running ? lastKnownOf(points) : null;
-  const unfinished = lastKnown?.carriedFrom ? null : lastKnown;
+  const lastRun = known[known.length - 1];
+  const lastKnown = lastRun && points[lastRun.to];
+  const unfinished =
+    running && lastKnown && lastKnown.value !== null && !lastKnown.carriedFrom
+      ? {index: lastRun.to, cents: lastKnown.value}
+      : null;
 
   const plot = (
     <>

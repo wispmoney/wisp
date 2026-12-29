@@ -1,4 +1,9 @@
-export const pairsOf = <Item>(items: readonly Item[]) =>
-  items
-    .slice(1)
-    .flatMap((item, index) => items.slice(index, index + 1).map((before) => ({before, item})));
+export function pairsOf<Item>(items: readonly Item[]) {
+  const pairs: {before: Item; item: Item}[] = [];
+  let last: {item: Item} | undefined;
+  for (const item of items) {
+    if (last) pairs.push({before: last.item, item});
+    last = {item};
+  }
+  return pairs;
+}
