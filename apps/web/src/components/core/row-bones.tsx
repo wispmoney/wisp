@@ -1,6 +1,7 @@
 import {Fragment, type ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
+import {inTurn} from '@/utils/in-turn';
 
 import {Figure} from './figure';
 import {LineBone, WordBone} from './line-bone';
@@ -41,11 +42,13 @@ export type RowWords = {
   hasCellMark?: boolean;
 };
 
-const USUAL: RowWords[] = [
+export type BoneRows = readonly [RowWords, ...RowWords[]];
+
+const USUAL: BoneRows = [
   {title: 'Example Department Store', detail: 'Groceries · Example account', value: '€100.00'},
   {title: 'Example Market', detail: 'Eating out · Example account', value: '€100.00'},
 ];
-const ACCOUNTS: RowWords[] = [{title: 'Example account', detail: '••4300', value: '€100.00'}];
+const ACCOUNTS: BoneRows = [{title: 'Example account', detail: '••4300', value: '€100.00'}];
 const CELLS: [string, string] = ['Eating out', 'Example account'];
 
 const wordsOf = (words: string | undefined) => words && <WordBone words={words} />;
@@ -60,7 +63,7 @@ export function RowBones({
   barred = false,
   ...grid
 }: Omit<BoneGridProps, 'children'> & {
-  rows?: RowWords[];
+  rows?: BoneRows;
   look?: 'list' | 'wrapped';
   cells?: boolean;
   marked?: boolean;
@@ -78,7 +81,7 @@ export function RowBones({
           lead,
           cells: inCells = cells ? CELLS : undefined,
           hasCellMark = true,
-        } = rows[index % rows.length];
+        } = inTurn(rows, index);
         const words = {
           title: wordsOf(title),
           detail: barred ? (

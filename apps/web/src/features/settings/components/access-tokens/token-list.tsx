@@ -11,7 +11,7 @@ import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Row} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import type {Failure} from '@/hooks/use-held-failure';
@@ -24,7 +24,7 @@ import {useOpenCreateToken} from './use-open-create-token';
 const EXPIRES_SOON_DAYS = 14;
 const LOAD_FAILED = "Couldn't load access tokens";
 const NO_TOKENS = 'No access tokens yet';
-const TOKEN_WORDS = [{title: 'Example integration', detail: 'Last used yesterday'}];
+const TOKEN_WORDS: BoneRows = [{title: 'Example integration', detail: 'Last used yesterday'}];
 
 function lastUse(lastUsedAt: string | null) {
   if (!lastUsedAt) return 'Never used';

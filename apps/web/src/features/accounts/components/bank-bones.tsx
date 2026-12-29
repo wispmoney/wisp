@@ -3,9 +3,11 @@ import {RowBones} from '@/components/core/row-bones';
 
 import {BankLabel} from './bank-label';
 
-const ACCOUNT_WORDS = [
-  {title: 'Example account', detail: 'Current account · ••4300', value: '€1,000.00'},
-];
+const ACCOUNT_WORDS = {
+  title: 'Example account',
+  detail: 'Current account · ••4300',
+  value: '€1,000.00',
+};
 
 export function BankBones() {
   return (
@@ -13,9 +15,9 @@ export function BankBones() {
       <div aria-hidden>
         <BankLabel
           name={<WordBone className='w-32' />}
-          total={<WordBone words={ACCOUNT_WORDS[0].value} />}
+          total={<WordBone words={ACCOUNT_WORDS.value} />}
         />
-        <RowBones count={2} rows={ACCOUNT_WORDS} />
+        <RowBones count={2} rows={[ACCOUNT_WORDS]} />
       </div>
     </div>
   );

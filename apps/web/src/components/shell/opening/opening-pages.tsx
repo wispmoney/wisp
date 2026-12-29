@@ -14,7 +14,7 @@ import {PAGE_TITLE, TITLE_BESIDE_SIGN} from '@/components/core/page-look';
 import {PageSwitch} from '@/components/core/page-switch';
 import {WeekDays} from '@/components/core/payment-calendar';
 import {Row} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {type StepRibbon, stepColumns} from '@/components/core/step-look';
 import {RibbonPlace, STEP_TITLE, StepSheet} from '@/components/core/step-page';
@@ -96,7 +96,7 @@ const homeRow = (
   </>
 );
 
-const ACCOUNT_WORDS = [{title: 'Example account', value: '€1,000.00'}];
+const ACCOUNT_WORDS: BoneRows = [{title: 'Example account', value: '€1,000.00'}];
 
 const home: OpeningPage = {
   phoneHeader: homeRow,

@@ -85,7 +85,8 @@ export function TabStrip(props: Omit<TabsProps, 'children'>) {
     const area = strip.current!;
     const chosen = area.querySelector('[role=tab][aria-selected=true]');
     if (!chosen) return;
-    const [tab, room] = [chosen, area].map((one) => one.getBoundingClientRect());
+    const tab = chosen.getBoundingClientRect();
+    const room = area.getBoundingClientRect();
     area.scrollLeft += tab.left + tab.width / 2 - (room.left + room.width / 2);
   }, [value, items.length]);
   return (
