@@ -19,6 +19,18 @@ export function roomToStay(area: HTMLElement | null) {
   return Math.max(0, scrollTop + clientHeight - around);
 }
 
+const roomAbove = (part: HTMLElement) => parseFloat(getComputedStyle(part).scrollMarginTop) || 0;
+
+export function isScrolledPast(part: HTMLElement) {
+  const pageTop = pageScroller()?.getBoundingClientRect().top ?? 0;
+  return part.getBoundingClientRect().top < Math.floor(pageTop + roomAbove(part));
+}
+
+export function goToPart(part: HTMLElement | null) {
+  if (part) part.scrollIntoView({block: 'start', behavior: 'instant'});
+  else scrollTo(pageScroller(), 0);
+}
+
 const sideScroller = () =>
   [
     ...document.querySelectorAll<HTMLElement>(
