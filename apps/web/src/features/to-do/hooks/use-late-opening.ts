@@ -16,7 +16,7 @@ export function useLateOpening(opener: RefObject<HTMLElement | null>) {
       const isOtherKey = event instanceof KeyboardEvent && !PRESS_KEYS.includes(event.key);
       if (!isOnOpener || isOtherKey) cancel();
     };
-    const events = ['pointerdown', 'keydown', 'focusin'];
+    const events = ['pointerdown', 'click', 'keydown', 'focusin'];
     for (const event of events) window.addEventListener(event, goElsewhere, {capture: true});
     return () => {
       for (const event of events) window.removeEventListener(event, goElsewhere, {capture: true});
