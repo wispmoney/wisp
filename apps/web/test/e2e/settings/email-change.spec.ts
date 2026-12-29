@@ -1,7 +1,8 @@
 import type {Page} from '@playwright/test';
-import {AUTH_ERROR_COPY, type PendingEmailChange} from '@wisp/contracts';
+import {AUTH_ERROR_COPY, type Account, type PendingEmailChange} from '@wisp/contracts';
 
 import {
+  API_URL,
   type TestAccount,
   createUnverifiedAccount,
   expect,
@@ -10,8 +11,15 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
-import {brokenWords} from '../../utils/broken-words';
+import {
+  errorReply,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  stackSetting,
+} from '../../utils/api-mocks';
+import {LONG_EMAIL, brokenWords, expectLongEmailFits} from '../../utils/broken-words';
 import {requestsAnswered, runClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, atLargeText, boxOf} from '../../utils/layout';
@@ -191,6 +199,33 @@ test.describe('Account Settings: Email change', () => {
     await expect(toasts(page)).toContainText(AUTH_ERROR_COPY.email_change_link_invalid.title);
     await page.goto('/settings/login');
     await expect(email).toContainText(freshAccount.email);
+  });
+
+  test('at 320px a long email address stays inside the form, the sent message and both rows', async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width: 320, height: 900});
+    const {emailForm: form, changeEmail, waitingEmail} = loginSettings(page);
+    await loginSettings(page).requestEmailChange(LONG_EMAIL, freshAccount.password);
+    await expect(loginSettings(page).emailSent).toBeVisible();
+    await animationsSettled(form);
+    await expectLongEmailFits(page, form);
+
+    await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
+      const response = await route.fetch();
+      const account = (await response.json()) as Account;
+      await fulfillJson<Account>(route, {...account, email: LONG_EMAIL}, response);
+    });
+    await mockWaiting(page, `new.${LONG_EMAIL}`);
+    await page.goto('/settings/login');
+    await expect(waitingEmail).toBeVisible();
+    await expectLongEmailFits(page, page.getByRole('main'), 2);
+
+    await changeEmail.click();
+    await expect(form).toBeVisible();
+    await animationsSettled(form);
+    await expectLongEmailFits(page, form);
   });
 
   for (const width of [320, 1440])

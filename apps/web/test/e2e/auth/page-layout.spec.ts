@@ -11,6 +11,7 @@ import {
 } from '../../fixtures';
 import {resetLinkFor} from '../../utils/access-pages';
 import {holdRequests, loseConnection, rateLimited, worstCaseReply} from '../../utils/api-mocks';
+import {LONG_EMAIL, expectLongEmailFits} from '../../utils/broken-words';
 import {EmailUtils} from '../../utils/email-utils';
 import {
   animationsSettled,
@@ -85,6 +86,21 @@ const PAGES: [name: string, open: Open, controlsBesideAt?: number[]][] = [
   ],
   ["This link doesn't work", (page) => page.goto('/reminder-off')],
 ];
+const PAGES_WITH_ADDRESS: [where: string, name: string, open: (page: Page) => Promise<unknown>][] =
+  [
+    [
+      'where a code is asked for',
+      'Check your email',
+      (page) => page.goto(withSearchParams('/verify-email', {email: LONG_EMAIL, code: '123456'})),
+    ],
+    ['after asking for a reset link', 'Check your email', (page) => requestReset(page, LONG_EMAIL)],
+    [
+      'above a new password',
+      'Choose a new password',
+      (page) =>
+        page.goto(withSearchParams('/reset-password', {token: UNKNOWN_TOKEN, email: LONG_EMAIL})),
+    ],
+  ];
 const FIRST_CONTROL = '.step-body :is([data-field], button, a)';
 
 const wordsAlone = (page: Page) =>
@@ -133,6 +149,16 @@ async function formPlaces(page: Page) {
 test.describe('Pages for people who are not logged in', () => {
   // Playwright: page.route never sees what a service worker serves.
   test.use({serviceWorkers: 'block'});
+
+  for (const [where, name, open] of PAGES_WITH_ADDRESS)
+    test(`at 320px a long email address ${where} stays inside the page and breaks before its domain`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 320, height: HEIGHT});
+      await open(page);
+      await settled(page, name);
+      await expectLongEmailFits(page, page.locator('main'));
+    });
 
   test('every title and first control starts at one height, with no word alone and Help in the top row', async ({
     page,
