@@ -21,7 +21,7 @@ function Note({waiting: {count, until}, onShow, onClose}: NoteProps) {
       detail={
         <>
           {formatWaitingMeanwhile(count)}.{' '}
-          <InlineLink to='/settings/categorization'>AI allowance</InlineLink>
+          <InlineLink to='/settings/preferences'>AI allowance in Preferences</InlineLink>
         </>
       }
       action={

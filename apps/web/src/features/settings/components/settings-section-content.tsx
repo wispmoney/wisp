@@ -5,7 +5,6 @@ import {NotificationSettings} from '@/features/notifications/components/notifica
 import type {SettingsSectionKey} from '../sections';
 import {ConnectedAppsSettings} from './access-tokens/connected-apps-settings';
 import {AccountDelete} from './account-delete/account-delete';
-import {AiCategorizationSetting} from './ai-categorization-setting';
 import {DataExportSettings} from './data-export/data-export-settings';
 import {LoginSettings} from './login-settings';
 import {PreferencesSettings} from './preferences-settings';
@@ -30,7 +29,6 @@ const CONTENT: Record<SettingsSectionKey, () => React.ReactNode> = {
   preferences: PreferencesSettings,
   login: LoginSettings,
   notifications: NotificationSettings,
-  categorization: AiCategorizationSetting,
   integrations: ConnectedAppsSettings,
   data: DataSettings,
 };

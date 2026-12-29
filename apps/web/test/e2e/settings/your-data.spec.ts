@@ -435,7 +435,7 @@ test.describe('Your data', () => {
       waitingUntil: '2026-12-05',
       waitingLast: '2027-01-13',
     });
-    await page.goto('/settings/categorization');
+    await page.goto('/settings/preferences');
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     await expect(aiSwitch).toBeChecked();
     const settings = settingsDialog(page).root;
@@ -443,8 +443,17 @@ test.describe('Your data', () => {
       'The AI chooses a category for new transactions.',
     );
     await expect(
-      settings.getByText('The AI can categorize 20,000 more transactions.', {exact: true}),
+      settings.getByText('The AI can categorize 20,000 more transactions. 2,000 waiting', {
+        exact: true,
+      }),
     ).toBeVisible();
+    for (const size of [
+      {width: 1480, height: 682},
+      {width: 390, height: 844},
+    ]) {
+      await page.setViewportSize(size);
+      await expect(aiSwitch).toBeInViewport({ratio: 1});
+    }
     await settings.getByRole('link', {name: '2,000 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await expect(filterChip(page, 'Waiting')).toBeVisible();
@@ -464,7 +473,7 @@ test.describe('Your data', () => {
     await expect(page.getByRole('switch', {name: /Categorize with AI/})).toBeChecked();
   });
 
-  test('a failed change of the AI categorization switch goes back and says so, offline it says why it is off, and the allowance keeps its room while it loads and can be loaded again', async ({
+  test('a failed change of the AI categorization switch goes back and says so, offline it says why it is off, and nothing under the allowance moves while it loads, fails and is loaded again', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -475,7 +484,7 @@ test.describe('Your data', () => {
     });
     await page.setViewportSize({width: 320, height: 852});
     await setTextSize(page, '150%');
-    await page.goto('/settings/categorization');
+    await page.goto('/settings/preferences');
     const settings = settingsDialog(page).root;
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     const waiting = settings.getByRole('link', {name: '2,000 waiting'});
@@ -501,23 +510,33 @@ test.describe('Your data', () => {
     await page.context().setOffline(false);
     await expect(aiSwitch).toBeEnabled();
 
-    const loaded = await boxOf(waiting);
+    const theme = settings.getByRole('radio', {name: 'Dark'});
+    const belowSwitch = async () => {
+      const [above, below] = await Promise.all([boxOf(aiSwitch), boxOf(theme)]);
+      return Math.round(below.y - above.y);
+    };
+    await expect(waiting).toBeVisible();
+    const loaded = await belowSwitch();
     const release = await holdRequests(page, ALLOWANCE, {
       then: (route) => fulfillError(route, 500),
     });
+    const releaseCounts = await holdRequests(page, '**/bank-transactions/review-counts');
     try {
       await page.evaluate(() => localStorage.clear());
       await page.clock.install({time: Date.now() + 25 * 60 * 60 * 1000});
       await page.reload();
       await expect(settings.getByText('Loading your AI allowance')).toHaveCount(1);
-      await expect(waiting).toBeVisible();
-      expect(await boxOf(waiting)).toEqual(loaded);
+      expect(await belowSwitch()).toBe(loaded);
     } finally {
       release();
+      releaseCounts();
     }
     await pastTheRetries(page, settings.getByText("Couldn't load your AI allowance"));
+    await expect(waiting).toBeVisible();
+    expect(await belowSwitch()).toBe(loaded);
     await page.unroute(ALLOWANCE);
     await settings.getByRole('button', {name: 'Try again'}).click();
     await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
+    expect(await belowSwitch()).toBe(loaded);
   });
 });

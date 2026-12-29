@@ -1,15 +1,7 @@
-import {
-  Bell,
-  Blocks,
-  Database,
-  type LucideIcon,
-  Shapes,
-  ShieldCheck,
-  SlidersHorizontal,
-} from 'lucide-react';
+import {Bell, Blocks, Folder, type LucideIcon, Settings2, ShieldCheck} from 'lucide-react';
 
 export type SettingsSectionKey =
-  'preferences' | 'login' | 'notifications' | 'categorization' | 'integrations' | 'data';
+  'preferences' | 'login' | 'notifications' | 'integrations' | 'data';
 
 export type SettingsSection = {
   key: SettingsSectionKey;
@@ -35,10 +27,12 @@ const section = (
 export const IMPORTS_WORD = 'Imports';
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
-  section('preferences', 'Preferences', SlidersHorizontal, [
+  section('preferences', 'Preferences', Settings2, [
     'Main currency',
     'Month start',
     'Time zone',
+    'AI',
+    'Categorize with AI',
     'Theme',
     'Dark mode',
     'Hide amounts',
@@ -52,14 +46,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     'Log out other devices',
   ]),
   section('notifications', 'Notifications', Bell),
-  section('categorization', 'Categorization', Shapes, ['AI']),
   section('integrations', 'Connected apps', Blocks, [
     'Access token',
     'Claude',
     'ChatGPT',
     'AI tool',
   ]),
-  section('data', 'Your data', Database, ['Export', 'Delete account', IMPORTS_WORD]),
+  section('data', 'Your data', Folder, ['Export', 'Delete account', IMPORTS_WORD]),
 ];
 
 export const FIRST_SECTION = '/settings/preferences';
