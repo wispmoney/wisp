@@ -19,6 +19,7 @@ export function useNoteWithList({
   isListCurrent,
   isAnswered,
   isClosed,
+  isClosing,
   waiting,
 }: {
   round: string;
@@ -26,6 +27,7 @@ export function useNoteWithList({
   isListCurrent: boolean;
   isAnswered: boolean;
   isClosed: boolean;
+  isClosing: boolean;
   waiting: Waiting | null;
 }) {
   const owner = useCurrentAccountId();
@@ -39,6 +41,7 @@ export function useNoteWithList({
     if (!isListIn) return null;
     if (!drawn) return isAnswered || !isOnline || !isInTime ? latest : null;
     if (drawn.round !== round) return isListCurrent ? latest : drawn;
+    if (isClosing) return drawn;
     const room = isClosed ? null : drawn.room;
     const hasNote = drawn.hasNote && open !== null;
     return room === drawn.room && hasNote === drawn.hasNote ? drawn : {...drawn, room, hasNote};
@@ -48,6 +51,6 @@ export function useNoteWithList({
   return {
     isTogether: isListIn && !now,
     note: now && !now.hasNote ? null : open,
-    room: now ? now.room : open,
+    room: now && !isClosing ? now.room : open,
   };
 }

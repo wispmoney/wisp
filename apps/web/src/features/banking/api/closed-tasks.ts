@@ -1,5 +1,6 @@
 import {
   queryOptions,
+  skipToken,
   useMutation,
   useMutationState,
   useQuery,
@@ -23,6 +24,7 @@ import {bankQueryKeys} from './query-keys';
 
 const CLOSED_TASKS_KEY = bankQueryKeys.closedTasks;
 const CLOSE_KEY = [...CLOSED_TASKS_KEY, 'close'] as const;
+const SAVED_WITHOUT_LIST_KEY = [...CLOSED_TASKS_KEY, 'saved-without-list'] as const;
 
 type Closing = {task: ClosedTaskRequest; closedAt: string};
 
@@ -31,9 +33,20 @@ const closedTasksQueryOptions = queryOptions({
   queryFn: async () => (await api.get<ClosedTaskList>('/closed-tasks')).tasks,
 });
 
+const savedWithoutListQueryOptions = queryOptions<ClosedTask[]>({
+  queryKey: SAVED_WITHOUT_LIST_KEY,
+  queryFn: skipToken,
+});
+
+const withClosed = (tasks: ClosedTask[], closed: ClosedTask) => [
+  closed,
+  ...tasks.filter((task) => !isSameTask(task, closed)),
+];
+
 export function useClosedTasks() {
   const {data, isPlaceholderData, isError, error, fetchStatus, refetch} =
     useQuery(closedTasksQueryOptions);
+  const {data: savedWithoutList} = useQuery(savedWithoutListQueryOptions);
   const closing = useMutationState({
     filters: {mutationKey: CLOSE_KEY, status: 'pending'},
     select: ({state}): ClosedTask => {
@@ -42,7 +55,16 @@ export function useClosedTasks() {
     },
   });
   const closedTasks = useMemo(() => data && [...closing, ...data], [closing, data]);
-  return {data: closedTasks, isPlaceholderData, isError, error, fetchStatus, refetch};
+  return {
+    data: closedTasks,
+    closedHere: closedTasks ?? [...closing, ...(savedWithoutList ?? [])],
+    closing,
+    isPlaceholderData,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  };
 }
 
 function requestOf(task: OpenTask): ClosedTaskRequest {
@@ -55,10 +77,13 @@ function requestOf(task: OpenTask): ClosedTaskRequest {
 export function useCloseTask() {
   const queryClient = useQueryClient();
   const writes = useWritesTo<ClosedTask>([{queryKey: CLOSED_TASKS_KEY}], {
-    stores: (closed) =>
-      queryClient.setQueryData<ClosedTask[]>(CLOSED_TASKS_KEY, (tasks) =>
-        tasks ? [closed, ...tasks.filter((task) => !isSameTask(task, closed))] : tasks,
-      ),
+    stores: (closed) => {
+      const list = queryClient.getQueryData<ClosedTask[]>(CLOSED_TASKS_KEY);
+      queryClient.setQueryData<ClosedTask[]>(
+        list ? CLOSED_TASKS_KEY : SAVED_WITHOUT_LIST_KEY,
+        (tasks = []) => withClosed(tasks, closed),
+      );
+    },
   });
   const {mutate} = useMutation({
     ...writes,
@@ -80,7 +105,8 @@ export function useWaitingTask(counts: BankTransactionReviewCounts | undefined) 
   const task = counts ? waitingTask(counts) : null;
   return {
     task,
-    isClosed: task !== null && isTaskClosed(task, closedTasks.data ?? [], now),
+    isClosed: task !== null && isTaskClosed(task, closedTasks.closedHere, now),
+    isClosing: task !== null && isTaskClosed(task, closedTasks.closing, now),
     isAnswered:
       closedTasks.data !== undefined || closedTasks.isError || closedTasks.fetchStatus === 'paused',
   };

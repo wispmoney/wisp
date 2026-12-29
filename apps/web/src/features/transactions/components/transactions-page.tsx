@@ -307,6 +307,7 @@ function Ledger({searchParams: asked}: PageProps) {
     isListCurrent,
     isAnswered: (areCountsAnswered && waiting.isAnswered) || Boolean(filters.uncategorized),
     isClosed: waiting.isClosed,
+    isClosing: waiting.isClosing,
     waiting:
       reviewCounts?.waitingUntil && !filters.uncategorized
         ? {count: reviewCounts.waiting, until: reviewCounts.waitingUntil}
