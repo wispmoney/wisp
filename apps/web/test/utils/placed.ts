@@ -2,12 +2,19 @@ import {type Page, expect} from '@playwright/test';
 
 import {nextFrames} from './bank-refresh';
 
-type Placed = {what: string; frame: number; until: number; places: string[]; moved: number[]};
+type Placed = {
+  what: string;
+  frame: number;
+  until: number;
+  places: string[];
+  moved: number[];
+  tops: number[];
+};
 
 declare global {
   interface Window {
     __placed: Map<string, Placed>;
-    __standing: Set<string>;
+    __standing: Map<string, number>;
   }
 }
 
@@ -28,7 +35,8 @@ export const recordPlaces = (page: Page, {outsideRegions = false, grey = false} 
           if (
             !region ||
             !one.checkVisibility({visibilityProperty: true}) ||
-            one.closest('[aria-hidden="true"]')
+            one.closest('[aria-hidden="true"]') ||
+            one.matches('.sr-only[role="status"]')
           )
             continue;
           if (one.localName === 'p' && !one.textContent.trim()) continue;
@@ -63,8 +71,10 @@ export const recordPlaces = (page: Page, {outsideRegions = false, grey = false} 
           until: frame,
           places: [],
           moved: [],
+          tops: [],
         };
         known.until = frame;
+        if (known.tops[known.tops.length - 1] !== y) known.tops.push(y);
         if (!known.places.includes(place)) {
           if (known.places.length > 0) known.moved.push(frame);
           known.places.push(place);
@@ -113,16 +123,28 @@ export const movedPlaces = async (page: Page) =>
 
 export const markStanding = (page: Page) =>
   page.evaluate(() => {
-    window.__standing = new Set(window.__placed.keys());
+    const placed = [...window.__placed.values()];
+    const frame = Math.max(...placed.map(({until}) => until));
+    window.__standing = new Map(
+      placed.filter(({until}) => until === frame).map(({what, tops}) => [what, tops.length - 1]),
+    );
   });
 
 export async function movedSinceMarked(page: Page) {
-  const moved = (await placedOn(page)).filter(hasMoved);
-  const standing = await page.evaluate(() => [...window.__standing]);
-  const isStanding = ({what}: Placed) => standing.includes(what);
-  const steps = moved.filter(isStanding).map(movedBy);
+  const placed = await placedOn(page);
+  const marked = new Map(await page.evaluate(() => [...window.__standing]));
+  const now = Math.max(...placed.map(({until}) => until));
+  const standing = placed.filter(({what, until}) => marked.has(what) && until === now);
   return {
-    apart: steps.length > 0 ? Math.max(...steps) - Math.min(...steps) : 0,
-    others: moved.filter((one) => !isStanding(one)).map(written),
+    standing: standing.map(({what, tops}) => {
+      const since = tops.slice(marked.get(what));
+      return {
+        what,
+        from: since[0],
+        down: since[since.length - 1] - since[0],
+        rose: since.some((top, index) => index > 0 && top < since[index - 1] - 1),
+      };
+    }),
+    others: placed.filter((one) => !marked.has(one.what) && hasMoved(one)).map(written),
   };
 }
