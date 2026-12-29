@@ -141,7 +141,7 @@ test('on a short phone an arrow key brings a day clear of the fade, and a key th
   await day('8th').click();
   await animationsSettled(sheet);
   const first = day('1st');
-  const fade = sheet.locator('[data-scroll-edge="under"][data-on]');
+  const fade = sheet.locator('[data-edge-fade="top"][data-on]');
   const roomUnderFade = async () => {
     const [top, edge] = await Promise.all([boxOf(first), boxOf(fade)]);
     return top.y - edge.y - edge.height;

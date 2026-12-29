@@ -874,7 +874,7 @@ const REMOVAL: ChoiceRow<'keep' | 'delete'>[] = [
   {
     value: 'keep',
     title: 'Keep accounts and history',
-    detail: 'Syncing stops. You can add statement files.',
+    detail: 'Syncing stops. You can add statements.',
   },
   {
     value: 'delete',
@@ -969,6 +969,17 @@ function ChoiceParts() {
             rows={REMOVAL}
             value='delete'
             busy
+            onValueChange={nothing}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Until its accounts are read'>
+        <div data-sample='choice-rows-locked'>
+          <ChoiceRows
+            label='Accounts, being read'
+            rows={REMOVAL}
+            value='keep'
+            locked
             onValueChange={nothing}
           />
         </div>
@@ -1284,8 +1295,7 @@ function ConfirmationDemo() {
         returnTo={() => opener}
         negative
         title='Delete Everyday account?'
-        detail='Choose what happens to its transactions.'
-        note='Shared imports stay.'
+        detail='Shared imports stay. Choose what happens to its transactions.'
         confirm='Delete account'
         busy={remove.busy}
         busyLabel='Deleting…'
@@ -1449,8 +1459,7 @@ function FailedConfirmation() {
         onOpenChange={setOpen}
         negative
         title='Delete Savings account?'
-        detail='Syncing stops.'
-        note='You can hide it instead.'
+        detail='Syncing stops. You can hide it instead.'
         confirm='Delete account'
         failure={refusal(SAVE_FAILED, true)}
         onConfirm={nothing}
@@ -1507,6 +1516,20 @@ export function FormParts() {
               label='Hide from lists'
               detail='And from every total'
               failure={refusal(SAVE_FAILED, true)}
+              checked={false}
+              onCheckedChange={nothing}
+            />
+          </Specimen>
+          <Specimen state='A switch on its own, with room for every reason'>
+            <Switch
+              data-sample='switch-failure-room'
+              label='Hide from lists'
+              detail='And from every total'
+              failure={refusal(
+                "Couldn't confirm that this was saved. Check it before you try again.",
+                false,
+              )}
+              holdsFailureRoom
               checked={false}
               onCheckedChange={nothing}
             />

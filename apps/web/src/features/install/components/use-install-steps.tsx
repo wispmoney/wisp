@@ -7,7 +7,7 @@ import {type InstallWay, offersInstall} from '../use-install';
 import {HomeScreenSteps} from './home-screen-steps';
 
 export type InstallPress = {
-  onClick: (event: MouseEvent<HTMLElement>) => void;
+  onClick: (event: Pick<MouseEvent<HTMLElement>, 'currentTarget'>) => void;
   'aria-haspopup'?: 'dialog';
   'aria-expanded'?: boolean;
 };

@@ -17,7 +17,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts, watchPlaces} from '../../utils/layout';
+import {allOf, animationsSettled, boxOf, layoutShifts, watchPlaces} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {setInTotals} from '../../utils/transaction-details';
 
@@ -404,7 +404,7 @@ test.describe('own transfers', () => {
         details.totalsChoice(name).getByText(name, {exact: true}),
       );
       const places = async () =>
-        Promise.all([details.root, ...(await details.totalsChoices.all()), ...names].map(boxOf));
+        Promise.all([details.root, ...(await allOf(details.totalsChoices)), ...names].map(boxOf));
       return {details, choice: details.totalsChoice(label), places};
     };
 

@@ -189,6 +189,7 @@ for (const width of [390, 1440])
       recent.getByRole('link', {name: 'All'}),
     ]) {
       await wheelIntoView(page, link);
+      await link.hover();
       await animationsSettled(panel);
       const {y} = await boxOf(link);
       await link.click();

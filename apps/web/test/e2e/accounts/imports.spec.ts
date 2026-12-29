@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator, Page, Request} from '@playwright/test';
 import type {
   BankConnection,
   SetBankAccountBalanceRequest,
@@ -14,11 +14,11 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {errorReply} from '../../utils/api-mocks';
-import {panelRow} from '../../utils/bank-connections';
+import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
-import {expectCurrencyInside, expectInsideViewport} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {expectCurrencyInside} from '../../utils/file-import';
+import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -42,20 +42,23 @@ async function importAs(page: Page, alias: string, file: ReturnType<typeof state
     await page.request.get(`${API_URL}/bank-connections`)
   ).json()) as BankConnection[];
   const connectionId = connections.find(({provider}) => provider === 'file')!.id;
-  const accountId = accounts[0].id;
+  const account = {connectionId, accountId: accounts[0].id};
+  await rename(page, account, alias);
+  return account;
+}
+
+type AccountIds = {connectionId: string; accountId: string};
+
+async function rename(page: Page, {connectionId, accountId}: AccountIds, alias: string) {
   const named = await page.request.patch(
     `${API_URL}/bank-connections/${connectionId}/accounts/${accountId}`,
     {data: {alias} satisfies UpdateBankAccountRequest, headers: APP_ORIGIN_HEADERS},
   );
   expect(named.ok()).toBe(true);
-  return {connectionId, accountId};
 }
 
 const importRows = (scope: Page | Locator) =>
   scope.getByRole('region', {name: 'Imports'}).getByRole('listitem').getByRole('button');
-
-const balanceSource = (panel: Locator) =>
-  panel.getByRole('paragraph').filter({hasText: /^(From your statement|Entered|No balance yet)/});
 
 test.describe('imports in Settings and on Accounts', () => {
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
@@ -142,7 +145,7 @@ test.describe('imports in Settings and on Accounts', () => {
     const confirm = addDataPage(page).showing('Delete this import?');
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(
-      'This deletes the 5 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
+      "This deletes the 5 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept. This can't be undone.",
     );
     await expect(
       confirm.getByRole('list', {name: 'Deleted too'}).getByRole('listitem'),
@@ -160,6 +163,57 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(rows.filter({hasText: '2 files · 5 new'})).toHaveCount(0);
   });
 
+  test('an import can be deleted only once what goes with it is read, by the names it has now, and a failed read is tried again there', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const account = await importAs(
+      page,
+      'Example Old Name',
+      statement('current.xml', {entries: [shopping('2026-10-01'), shopping('2026-10-02')]}),
+    );
+    await page.goto('/settings/data');
+    await importRows(page).first().click();
+    const remove = addDataPage(page)
+      .showing('Statement imported')
+      .getByRole('button', {name: 'Delete import'});
+    await expect(remove).toBeVisible();
+    await rename(page, account, 'Example New Name');
+    const url = `${API_URL}/bank-imports`;
+    const release = await holdRequests(page, url, {
+      method: 'GET',
+      then: (route) => fulfillError(route, 429),
+    });
+    const answerNames = await holdRequests(page, `${API_URL}/bank-connections`, {method: 'GET'});
+    const question = addDataPage(page).showing('Delete this import?');
+    const confirm = question.getByRole('button', {name: 'Delete import'});
+    const goesToo = question.getByRole('list', {name: 'Deleted too'});
+    try {
+      await remove.click();
+      await expect(question).toContainText('This deletes the … transactions it added');
+      await expect(goesToo).toHaveCount(0);
+      await expect(confirm).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(question).toContainText("Couldn't load your imports");
+    await expect(confirm).toBeDisabled();
+    await page.unroute(url);
+    try {
+      const counted = page.waitForResponse(url);
+      await question.getByRole('button', {name: 'Try again'}).click();
+      await (await counted).finished();
+      await nextFrames(page);
+      await expect(question).toContainText('This deletes the … transactions it added');
+      await expect(confirm).toBeDisabled();
+    } finally {
+      answerNames();
+    }
+    await expect(question).toContainText('This deletes the 2 transactions it added');
+    await expect(goesToo.getByRole('listitem')).toHaveText(['Example New NameDeleted too']);
+    await expect(confirm).toBeEnabled();
+  });
+
   test('removing an import that is already gone says so and drops it from the list', async ({
     page,
     freshAccount: _account,
@@ -173,11 +227,12 @@ test.describe('imports in Settings and on Accounts', () => {
       .showing('Statement imported')
       .getByRole('button', {name: 'Delete import'})
       .click();
+    const confirm = addDataPage(page).showing('Delete this import?');
+    await expect(confirm.getByRole('button', {name: 'Delete import'})).toBeEnabled();
     const removed = await page.request.delete(`${API_URL}/bank-imports/${gone.id}`, {
       headers: APP_ORIGIN_HEADERS,
     });
     expect(removed.ok()).toBe(true);
-    const confirm = addDataPage(page).showing('Delete this import?');
     await confirm.getByRole('button', {name: 'Delete import'}).click();
 
     const notFound = toasts(page).filter({hasText: "Couldn't find this import"});
@@ -288,13 +343,13 @@ test.describe('imports in Settings and on Accounts', () => {
     const dialog = addDataPage(page).root;
 
     await rows.nth(0).click();
-    await dialog.getByRole('button', {name: '4 rows not added'}).click();
+    await dialog.getByRole('button', {name: /^4 transactions not added/}).click();
     await expect(dialog).toContainText("so they weren't added");
     await addDataPage(page).leave();
 
     await rows.nth(1).click();
     await expect(dialog.getByRole('list', {name: 'Went to'})).toBeVisible();
-    await expect(dialog.getByRole('button', {name: /rows? not added$/})).toHaveCount(0);
+    await expect(dialog.getByRole('button', {name: /transactions? not added/})).toHaveCount(0);
   });
 
   test('an open import closes once the list no longer has it, as after a removal in another tab', async ({
@@ -354,7 +409,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await accounts.account('Example Card').click();
     const panel = accounts.panel;
     await expect(panel.getByRole('heading', {name: 'Example Card'})).toBeVisible();
-    await expect(balanceSource(panel)).toContainText('From your statement of 30 Oct');
+    await expect(accounts.edit('Balance')).toContainText('From your statement of 30 Oct');
     const imports = panel.getByRole('region', {name: 'Imports'});
     await expect(importRows(panel)).toHaveCount(2);
     await expect(imports.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
@@ -368,7 +423,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(page.getByText('Import deleted')).toBeVisible();
     await expect(importRows(panel)).toHaveCount(1);
     await expect(importRows(panel)).toContainText('1 file · 1 new');
-    await expect(balanceSource(panel)).toContainText('No balance yet');
+    await expect(accounts.edit('Balance')).toContainText('Add balance');
   });
 
   const importWallet = (page: Page) =>
@@ -395,23 +450,7 @@ test.describe('imports in Settings and on Accounts', () => {
     return savings;
   }
 
-  function balancePanel(page: Page) {
-    const saved: string[] = [];
-    page.on('request', (request) => {
-      if (request.method() === 'PUT' && request.url().endsWith('/balance'))
-        saved.push((request.postDataJSON() as SetBankAccountBalanceRequest).amount);
-    });
-    const accounts = accountsPage(page);
-    return {
-      accounts,
-      saved,
-      balance: accounts.panel.getByText(/€[\d,.]+$/).first(),
-      source: balanceSource(accounts.panel),
-      dialog: page.getByRole('dialog', {name: /^(Add|Edit) balance$/}),
-    };
-  }
-
-  test("imported accounts show the balance they have, and a statement's panel says it comes from that statement", async ({
+  test("imported accounts show the balance they have, and a statement's details say it comes from that statement", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -427,100 +466,98 @@ test.describe('imports in Settings and on Accounts', () => {
         entries: [shopping('2026-10-30')],
       }),
     );
-    const {accounts, balance, source} = balancePanel(page);
+    const accounts = accountsPage(page);
     await page.goto('/accounts');
     await expect(accounts.account('Example Wallet')).not.toContainText('€');
     await expect(accounts.account('Example Savings')).toContainText('-€42.10');
     await expect(accounts.account('Example Statement')).toContainText('€310.00');
 
     await accounts.account('Example Statement').click();
-    await expect(balance).toContainText('€310.00');
-    await expect(source).toHaveText('From your statement of 30 OctEdit');
+    await expect(accounts.panelBalance).toHaveText('€310.00');
+    await expect(accounts.edit('Balance')).toHaveText('BalanceFrom your statement of 30 Oct');
   });
 
-  test('an entered balance says when it was entered, and Cancel in its Edit dialog leaves it as it was', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    const savings = await importSavingsWithBalance(page);
-    const {saved, balance, source, dialog} = balancePanel(page);
-    await page.goto(`/accounts?accountId=${savings.accountId}`);
-    await expect(balance).toContainText('-€42.10');
-    await expect(source).toContainText(/^Entered \d{1,2} [A-Z][a-z]{2}/);
-    const editSavings = source.getByRole('button', {name: 'Edit balance of Example Savings'});
-    await expect(editSavings).toHaveText('Edit');
-    await editSavings.click();
-    await expect(dialog.getByRole('heading', {name: 'Edit balance'})).toBeVisible();
-    await expect(dialog.getByLabel('Balance of Example Savings today')).toHaveValue('-42.10');
-    await dialog.getByRole('button', {name: 'Cancel'}).click();
-    await expect(dialog).toBeHidden();
-    expect(saved).toEqual([]);
-  });
+  for (const {width, height} of [
+    {width: 1280, height: 800},
+    {width: 390, height: 844},
+  ])
+    test(`at ${width}px, a balance is added and changed in a step of the account's details, and leaving the step saves nothing`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width, height});
+      const wallet = await importWallet(page);
+      const saved: string[] = [];
+      page.on('request', (request) => {
+        if (request.method() === 'PUT' && request.url().endsWith('/balance'))
+          saved.push((request.postDataJSON() as SetBankAccountBalanceRequest).amount);
+      });
+      const accounts = accountsPage(page);
+      const {panel, balanceToday: field} = accounts;
+      const balance = accounts.edit('Balance');
+      const save = panel.getByRole('button', {name: 'Save balance'});
+      await page.goto(`/accounts?accountId=${wallet.accountId}`);
+      await expect(balance).toHaveText('BalanceNo balance yet · Add balance');
+      await balance.click();
+      await expect(
+        panel.getByText('Earlier balances are worked out from your transactions.'),
+      ).toBeVisible();
+      await expect(save).toBeDisabled();
+      await animationsSettled(panel);
+      await expectCurrencyInside(field, 'EUR');
+      await field.fill('99.505');
+      await save.click();
+      await expect(panel.getByRole('alert')).toContainText('Enter an amount');
+      expect(saved).toEqual([]);
+      await field.fill('99.5');
+      await save.click();
+      await expect(accounts.panelBalance).toHaveText('€99.50');
+      await expect(balance).toHaveText(/^BalanceEntered \d{1,2} [A-Z][a-z]{2}$/);
+      await expect(balance).toBeFocused();
 
-  test('adds a balance to an imported account in a dialog with the field above Cancel and Save', async ({
+      await balance.click();
+      await expect(field).toHaveValue('99.50');
+      await field.fill('12');
+      await accounts.back.click();
+      await expect(accounts.panelBalance).toHaveText('€99.50');
+      await balance.click();
+      await field.fill('-40.00');
+      await field.press('Enter');
+      await expect(accounts.panelBalance).toHaveText('-€40.00');
+      expect(saved).toEqual(['99.5', '-40.00']);
+    });
+
+  test('a name saved after its step was left leaves the step open now, and what is typed there, alone', async ({
     page,
     freshAccount: _account,
   }) => {
     const wallet = await importWallet(page);
-    const {saved, balance, source, dialog} = balancePanel(page);
+    const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
+      method: 'PATCH',
+    });
+    const reads = new Set<Request>();
+    page.on('request', (request) => reads.add(request));
+    const ended = (request: Request) => reads.delete(request);
+    page.on('requestfinished', ended);
+    page.on('requestfailed', ended);
     await page.goto(`/accounts?accountId=${wallet.accountId}`);
-    await expect(source).toContainText('No balance yet');
-    const addWallet = source.getByRole('button', {name: 'Add balance of Example Wallet'});
-    await expect(addWallet).toHaveText('Add balance');
-    await addWallet.click();
-    await expect(dialog.getByRole('heading', {name: 'Add balance'})).toBeVisible();
-    await expect(
-      dialog.getByText('Earlier balances are worked out from your transactions.'),
-    ).toBeVisible();
-    const field = dialog.getByLabel('Balance of Example Wallet today');
-    await animationsSettled(dialog);
-    await expectCurrencyInside(field, 'EUR');
-    const [fieldBox, cancelBox, saveBox] = await Promise.all([
-      boxOf(field),
-      boxOf(dialog.getByRole('button', {name: 'Cancel'})),
-      boxOf(dialog.getByRole('button', {name: 'Save'})),
-    ]);
-    expect(cancelBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
-    expect(saveBox.y).toBe(cancelBox.y);
-    expect(saveBox.x).toBeGreaterThan(cancelBox.x);
-    await field.fill('99.5');
-    await dialog.getByRole('button', {name: 'Save'}).click();
-
-    await expect(dialog).toBeHidden();
-    expect(saved).toEqual(['99.5']);
-    await expect(balance).toContainText('€99.50');
-    await expect(source).toContainText(/^Entered \d{1,2} [A-Z][a-z]{2}/);
-    await expect(
-      source.getByRole('button', {name: 'Edit balance of Example Wallet'}),
-    ).toBeVisible();
-  });
-
-  test('on a phone, edits an entered balance in a dialog with Save above Cancel, and Enter saves it', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    const savings = await importSavingsWithBalance(page);
-    const {saved, balance, source, dialog} = balancePanel(page);
-    await page.setViewportSize({width: 390, height: 844});
-    await page.goto(`/accounts?accountId=${savings.accountId}`);
-    await source.getByRole('button', {name: 'Edit balance of Example Savings'}).click();
-    const phoneField = dialog.getByLabel('Balance of Example Savings today');
-    await expectInsideViewport(page, dialog.getByRole('button', {name: 'Cancel'}));
-    await animationsSettled(dialog);
-    await expectCurrencyInside(phoneField, 'EUR');
-    const [phoneFieldBox, phoneSave, phoneCancel] = await Promise.all([
-      boxOf(phoneField),
-      boxOf(dialog.getByRole('button', {name: 'Save'})),
-      boxOf(dialog.getByRole('button', {name: 'Cancel'})),
-    ]);
-    expect(phoneSave.y).toBeGreaterThanOrEqual(phoneFieldBox.y + phoneFieldBox.height);
-    expect(phoneCancel.y).toBeGreaterThan(phoneSave.y);
-    expect(Math.abs(phoneSave.width - phoneFieldBox.width)).toBeLessThanOrEqual(1);
-    await phoneField.fill('-40.00');
-    await phoneField.press('Enter');
-    await expect(dialog).toBeHidden();
-    expect(saved).toEqual(['-40.00']);
-    await expect(balance).toContainText('-€40.00');
+    const accounts = accountsPage(page);
+    try {
+      await accounts.edit('Name').click();
+      await accounts.accountName.fill('Example Purse');
+      await accounts.accountName.press('Enter');
+      await expect.poll(() => release.held.length).toBe(1);
+      await accounts.back.click();
+      await accounts.edit('Balance').click();
+      await accounts.balanceToday.fill('12.34');
+    } finally {
+      release();
+    }
+    await expect(accounts.account('Example Purse')).toBeVisible();
+    await expect.poll(() => reads.size).toBe(0);
+    await expect(accounts.balanceToday).toHaveValue('12.34');
+    await accounts.balanceToday.press('Enter');
+    await expect(accounts.panelBalance).toHaveText('€12.34');
   });
 
   test('shows imported-files accounts with no consent, sync or reconnecting', async ({
@@ -551,8 +588,8 @@ test.describe('imports in Settings and on Accounts', () => {
 
     await accounts.account('Example Card').click();
     const panel = accounts.panel;
-    await expect(panelRow(panel, 'Status')).toContainText('Imported · up to 30 Oct');
-    await expect(panel.getByRole('combobox', {name: 'Bank'})).toHaveText('Choose a bank');
+    await expect(accounts.property('Status')).toContainText('Imported · up to 30 Oct');
+    await expect(accounts.edit('Bank')).toHaveText('BankChoose a bank');
     await expect(
       panel
         .getByRole('region', {name: 'Imports'})

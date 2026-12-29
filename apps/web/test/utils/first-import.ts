@@ -4,12 +4,6 @@ import type {BankTransactionTotals} from '@wisp/contracts';
 import {API_URL} from '../fixtures';
 import {aiReply, fulfillJson} from './api-mocks';
 
-export const needRows = (page: Page) =>
-  page
-    .getByRole('main')
-    .getByRole('region', {name: 'Needs you', exact: true})
-    .getByRole('listitem');
-
 export const importedLine = (page: Page) =>
   page
     .getByRole('main')

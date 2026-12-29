@@ -132,7 +132,7 @@ export function PreviewStep({
     <ImportFrame
       setupStep={2}
       title={COLUMNS_TITLE}
-      art={<ImportBankMark large bank={pickedBank(bankId)} />}
+      art={<ImportBankMark size='way' bank={pickedBank(bankId)} />}
       description={<FileWords files={[files[step.file - 1]]}>{previewWords(preview)}</FileWords>}
       side={
         <>
@@ -215,7 +215,7 @@ export function PreviewStep({
       }
       foot={
         <div className='flex w-full flex-col items-center'>
-          <StepAction message={said ? {kind: 'failure', text: said} : null}>
+          <StepAction message={said ? {kind: 'failure', text: said} : null} room={inPlace.room}>
             <Button
               type='submit'
               form={formId}

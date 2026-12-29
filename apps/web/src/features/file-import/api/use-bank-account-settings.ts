@@ -1,4 +1,9 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {
+  type MutationStatus,
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {
   BankAccount,
   BankAccountRemoveRequest,
@@ -8,13 +13,14 @@ import type {
 
 import {invalidateBankDerivedData} from '@/features/banking/api/invalidate-bank-derived-data';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
+import {storeBankAccount} from '@/features/banking/api/use-get-all-bank-connections';
 import {HttpError, api} from '@/utils/api';
 
 import {invalidateAfterImportChange} from './use-bank-imports';
 
 type AccountRef = {connectionId: BankConnection['id']; accountId: BankAccount['id']};
 
-export function useUpdateBankAccount({savesChange = true} = {}) {
+export function useUpdateBankAccount({savesChange = true, failsInPlace = false} = {}) {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending, variables} = useMutation<
     BankAccount,
@@ -26,16 +32,10 @@ export function useUpdateBankAccount({savesChange = true} = {}) {
       api.patch<BankAccount>(
         `/bank-connections/${connectionId}/accounts/${accountId}`,
         body satisfies UpdateBankAccountRequest,
+        {failsInPlace},
       ),
     onSuccess: async (account) => {
-      queryClient.setQueryData<BankConnection[]>(bankQueryKeys.connections, (connections) =>
-        connections?.map((connection) => ({
-          ...connection,
-          bankAccounts: connection.bankAccounts.map((existing) =>
-            existing.id === account.id ? account : existing,
-          ),
-        })),
-      );
+      storeBankAccount(queryClient, account);
       await Promise.all([
         queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
         invalidateBankDerivedData(queryClient),
@@ -45,7 +45,13 @@ export function useUpdateBankAccount({savesChange = true} = {}) {
   return {updateBankAccount: mutateAsync, isPending, variables};
 }
 
-export const REMOVE_BANK_ACCOUNT_KEY = ['remove-bank-account'];
+const REMOVE_BANK_ACCOUNT_KEY = ['remove-bank-account'];
+
+export const useIsAccountRemoval = (accountId: BankAccount['id'], status: MutationStatus) =>
+  useMutationState({
+    filters: {mutationKey: REMOVE_BANK_ACCOUNT_KEY, status},
+    select: ({state}) => (state.variables as AccountRef | undefined)?.accountId,
+  }).includes(accountId);
 
 export function useRemoveBankAccount() {
   const queryClient = useQueryClient();
@@ -57,7 +63,7 @@ export function useRemoveBankAccount() {
         confirmation: 'DELETE',
       } satisfies BankAccountRemoveRequest);
     },
-    onSuccess: () => invalidateAfterImportChange(queryClient),
+    onSuccess: () => void invalidateAfterImportChange(queryClient),
   });
   return {removeBankAccount: mutateAsync, isPending};
 }

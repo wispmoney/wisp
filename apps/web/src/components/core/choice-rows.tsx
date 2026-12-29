@@ -21,6 +21,7 @@ type ChoiceRowsProps<Value extends string> = {
   value: Value | null;
   onValueChange: (value: Value) => void;
   busy?: boolean;
+  locked?: boolean;
   disabled?: boolean;
   ref?: Ref<HTMLElement>;
 } & ({failure: FailureInPlace; hint?: ReactNode} | {failure?: undefined; hint?: undefined});
@@ -31,6 +32,7 @@ export function ChoiceRows<Value extends string>({
   value,
   onValueChange,
   busy = false,
+  locked = false,
   disabled = false,
   failure,
   hint,
@@ -48,7 +50,7 @@ export function ChoiceRows<Value extends string>({
     <RadioGroup
       value={value}
       onValueChange={(next: Value | null) => next !== null && onValueChange(next)}
-      readOnly={busy}
+      readOnly={busy || locked}
       disabled={disabled}
       aria-label={failure ? undefined : label}
       aria-labelledby={failure ? labelId : undefined}
@@ -63,6 +65,7 @@ export function ChoiceRows<Value extends string>({
           {...row}
           checked={row.value === value}
           busy={busy}
+          locked={locked}
         />
       ))}
     </RadioGroup>
@@ -92,10 +95,12 @@ function RowChoice<Value extends string>({
   mark,
   checked,
   busy,
+  locked,
   ref,
 }: ChoiceRow<Value> & {
   checked: boolean;
   busy: boolean;
+  locked: boolean;
   ref?: Ref<HTMLElement>;
 }) {
   const titleId = useId();
@@ -108,15 +113,15 @@ function RowChoice<Value extends string>({
       render={<button type='button' />}
       aria-labelledby={titleId}
       aria-describedby={detail ? detailId : undefined}
-      aria-disabled={busy || undefined}
-      className={cn(CHOICE, detail && 'min-h-choice-lines')}
+      aria-disabled={busy || locked || undefined}
+      className={cn(CHOICE, detail && 'min-h-choice-lines', busy && 'opacity-50')}
     >
       <ChoiceLabel mark={mark} checked={checked}>
         <span id={titleId} className='block'>
           {title}
         </span>
         {detail && (
-          <span id={detailId} className='block text-detail text-balance text-ink-quiet'>
+          <span id={detailId} className='block text-detail text-pretty text-ink-quiet'>
             {detail}
           </span>
         )}
