@@ -17,7 +17,7 @@ type BankFinderProps = {
   onCountry: (code: string) => void;
   search: BankSearch;
   onSearch: (search: BankSearch) => void;
-  noMatch: string | null;
+  noMatch: ReactNode;
   onPick: (value: string) => void;
 };
 
@@ -39,9 +39,7 @@ export function BankFinder({
     isLoading ? (
       <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
     ) : (
-      <p role='status' className='font-text text-copy text-pretty wrap-anywhere text-ink-quiet'>
-        {noMatch && <span className='block py-3'>{noMatch}</span>}
-      </p>
+      <div role='status'>{noMatch}</div>
     );
   return (
     <SearchList
@@ -53,7 +51,7 @@ export function BankFinder({
         onSearch({query, inCountry: search.inCountry && query.trim() !== ''})
       }
       items={banks}
-      empty=''
+      what='bank'
       instead={
         <div>
           {country && (
@@ -69,7 +67,7 @@ export function BankFinder({
               options={countries}
               search={{
                 label: 'Search countries',
-                noMatch: (name) => `No country called "${name}"`,
+                what: 'country',
               }}
             />
           )}

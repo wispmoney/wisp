@@ -4,9 +4,11 @@ import {ArrowRight} from 'lucide-react';
 import {type KeyboardEvent, type MouseEvent, useRef, useState} from 'react';
 
 import {TextLink} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
 import {Layer} from '@/components/core/layer';
+import {NoMatches} from '@/components/core/no-matches';
 import {RowLink} from '@/components/core/row';
 import {RowBones, type RowWords} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
@@ -168,9 +170,12 @@ export function SearchPanel({
           )}
           {!found.areMerchantsLast && merchantGroup}
           {isNothing(found) && (
-            <p className='py-4 font-text text-copy text-pretty wrap-anywhere text-ink-quiet'>
-              {`No matches for "${found.text}". Try a merchant, note, date or exact amount.`}
-            </p>
+            <NoMatches
+              size='page'
+              searched={{query: found.text}}
+              help='Try a merchant, note, date or exact amount.'
+              onClear={clear}
+            />
           )}
           {transactions?.total !== 0 && (
             <ResultGroup name={isSearching ? 'Transactions' : 'Recent transactions'}>
@@ -200,10 +205,12 @@ export function SearchPanel({
             </ResultGroup>
           )}
           {!isSearching && transactions?.total === 0 && (
-            <div className='py-4 font-text text-copy text-ink-quiet'>
-              <p className='text-pretty'>No transactions yet. Add data to find them here.</p>
-              <TextLink to={ADD_DATA_PATH}>Add data</TextLink>
-            </div>
+            <EmptyText
+              size='page'
+              title='No transactions yet'
+              detail='Merchants and transactions can be found here once you add data.'
+              step={<TextLink to={ADD_DATA_PATH}>Add data</TextLink>}
+            />
           )}
           {rows.length > 0 && (
             <div className='mt-2 flex justify-center border-t border-rule pt-1'>

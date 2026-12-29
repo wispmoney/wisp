@@ -261,7 +261,7 @@ export function Step({
       >
         <SearchList
           label='Find category'
-          empty='No categories found.'
+          what='category'
           clearable
           folded={
             top.length > 0

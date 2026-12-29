@@ -1,6 +1,7 @@
 import {OTHER_BANK_ID, bankShortName} from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
+import {NoMatches} from '@/components/core/no-matches';
 import {BELOW_STEP_TOP} from '@/components/core/pinned-search';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
@@ -101,7 +102,11 @@ function AllBanks({country, onCountry, search, onSearch, onPick}: FindBankStepPr
         onCountry={onCountry}
         search={search}
         onSearch={onSearch}
-        noMatch={banks.length === 0 ? `No bank called "${query}"${place}. ${ELSE}` : null}
+        noMatch={
+          banks.length === 0 && (
+            <NoMatches size='section' searched={{query, what: 'bank', place}} help={ELSE} />
+          )
+        }
         onPick={onPick}
       />
     </div>

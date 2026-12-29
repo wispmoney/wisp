@@ -16,11 +16,13 @@ import {cn} from '@/utils/cn';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {CHOICE, ChoiceBones, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
+import {EmptyText} from './empty-text';
 import {FailedLoad} from './failed-load';
 import {SearchField} from './field';
 import type {FailureInPlace} from './gives-way';
 import {ListRoom} from './list-room';
 import {Mark} from './mark';
+import {NoMatches} from './no-matches';
 import {PINNED_SEARCH} from './pinned-search';
 
 export type SearchItem = {
@@ -77,7 +79,10 @@ type Shared = {
   defaultQuery?: string;
   maxLength?: number;
   items: SearchItem[];
-  empty: string | ((query: string) => string);
+  what: string;
+  help?: string;
+  hasOwnStep?: boolean;
+  empty?: string;
   instead?: ReactNode;
   answer?: Answer;
   onQueryChange?: (query: string) => void;
@@ -101,6 +106,7 @@ type SearchListProps = Shared &
   );
 
 export function SearchList(props: SearchListProps) {
+  const {what, help = 'Check the spelling, or try a shorter word.', hasOwnStep = false} = props;
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
   const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
   const lineId = useId();
@@ -292,11 +298,17 @@ export function SearchList(props: SearchListProps) {
         )}
         {instead}
         {!instead && !answer?.pending && !answer?.failure && (
-          <Combobox.Empty
-            data-no-matches
-            className='py-4 font-text text-copy text-ink-quiet empty:hidden'
-          >
-            {typeof empty === 'string' ? empty : empty(query.trim())}
+          <Combobox.Empty data-no-matches className='pt-2 empty:hidden'>
+            {query.trim() ? (
+              <NoMatches
+                size='section'
+                searched={{query: query.trim(), what}}
+                help={help}
+                onClear={hasOwnStep ? undefined : clear}
+              />
+            ) : (
+              empty && <EmptyText title={empty} />
+            )}
           </Combobox.Empty>
         )}
         {inRoom(

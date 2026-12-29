@@ -503,7 +503,7 @@ for (const [name, viewport, standsAt] of [
       const open = await boxOf(layer(page));
 
       await search.fill('zzz');
-      await expect(layer(page).getByText('No matching currency.', {exact: false})).toBeVisible();
+      await expect(layer(page).getByText('No currency called "zzz"')).toBeVisible();
       expect((await boxOf(layer(page))).height).toBeCloseTo(open.height, 0);
       await page.keyboard.press('Escape');
       await expect(search).toHaveValue('');

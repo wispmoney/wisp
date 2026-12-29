@@ -43,7 +43,7 @@ test('searches with a long description and restores it from the URL', async ({
       /\/bank-transactions\?/.test(response.url()) &&
       !new URL(response.url()).searchParams.has('filter[search]'),
   );
-  await page.getByRole('button', {name: 'Clear search and filters'}).click();
+  await page.getByRole('button', {name: 'Clear search', exact: true}).click();
   expect(((await (await unfiltered).json()) as BankTransactionsResponse).total).toBe(0);
   await expect(
     page.getByRole('main').getByRole('heading', {name: 'No transactions yet'}),
@@ -86,13 +86,14 @@ test('a search within dates that matches nothing widens to all dates', async ({p
   await page.goto(`/transactions?search=bakery&date=${october}`);
 
   await expect(list.noMatches).toContainText('Try a merchant, note, date or exact amount.');
+  await expect(page.getByRole('button', {name: 'Clear search and filters'})).toBeVisible();
   await page.getByRole('button', {name: 'Search all dates'}).click();
 
   await expect(page).not.toHaveURL(/[?&]date=/);
   expect(searchParam(page).get('search')).toBe('bakery');
   await expect(list.noMatches).toBeVisible();
   await expect(page.getByRole('button', {name: 'Search all dates'})).toHaveCount(0);
-  await expect(page.getByRole('button', {name: 'Clear search and filters'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Clear search', exact: true})).toBeVisible();
   const [searchLine, note] = await Promise.all([boxOf(list.toolbar), boxOf(list.noMatches)]);
   expect(note.y).toBeGreaterThanOrEqual(searchLine.y + searchLine.height);
 });
@@ -120,7 +121,9 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.goto('/transactions');
     const {search, rows, filters} = transactionList(page);
-    const said = page.getByRole('status').filter({hasText: /^(No matches|\d+ transactions?)$/});
+    const said = page
+      .getByRole('status')
+      .filter({hasText: /^(No matches for "pharmacy"|\d+ transactions?)$/});
     const expectListed = (names: string[]) =>
       expect(rows).toHaveText(names.map((name) => new RegExp(name)));
 
@@ -162,8 +165,8 @@ for (const viewport of [
     await expectListed([...PAYMENTS].reverse().map(({name}) => name));
 
     await search.fill('pharmacy');
-    await expect(said).toHaveText('No matches');
-    await page.getByRole('button', {name: 'Clear search and filters'}).click();
+    await expect(said).toHaveText('No matches for "pharmacy"');
+    await page.getByRole('button', {name: 'Clear search', exact: true}).click();
     await expect(said).toHaveText('4 transactions');
     await expect(filters).toBeFocused();
   });
@@ -184,11 +187,10 @@ test('while new rows load, the old ones stay dimmed, and clearing a filter witho
     ],
   });
   await page.goto('/transactions?search=Salary');
-  const {rows, search, clearSearchAndFilters} = transactionList(page);
+  const {rows, search, clearSearch, noMatches} = transactionList(page);
   await expect(rows).toHaveCount(1);
   const main = page.getByRole('main');
   const refresh = main.locator('[aria-busy=true]');
-  const noMatches = page.getByRole('heading', {name: 'No matches'});
   let release = await holdRequests(page, /\/bank-transactions\?/);
   try {
     await search.fill('No such shop');
@@ -207,7 +209,7 @@ test('while new rows load, the old ones stay dimmed, and clearing a filter witho
   });
   release = await holdRequests(page, /\/bank-transactions\?/);
   try {
-    await clearSearchAndFilters.click();
+    await clearSearch.click();
     await expect(main.getByText('Loading transactions')).toBeAttached();
     await expect(noMatches).toHaveCount(0);
   } finally {

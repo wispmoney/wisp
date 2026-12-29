@@ -95,8 +95,6 @@ const CATEGORIES: SearchItem[] = [
 
 const FEW_CATEGORIES = [...CATEGORIES.slice(0, 5), ...CATEGORIES.slice(-2)];
 
-const NO_MATCHES = 'No matching categories. Clear the search to see them all.';
-
 const PERIODS = [
   {value: 'all', label: 'All time', from: '', to: ''},
   {value: 'june', label: 'June', from: '2026-06-01', to: '2026-06-30'},
@@ -143,7 +141,7 @@ function FiltersBody({step, onCategory}: {step: 1 | 2; onCategory: () => void}) 
         <SearchList
           multiple
           label='Find category'
-          empty={NO_MATCHES}
+          what='category'
           items={CATEGORIES}
           value={categories}
           onValueChange={setCategories}
@@ -433,7 +431,7 @@ function FoldedListDemo() {
       <SearchList
         clearable
         label='Find category'
-        empty={NO_MATCHES}
+        what='category'
         folded={{
           label: 'All categories',
           icon: <Tag />,
@@ -870,7 +868,7 @@ function ListDemos() {
           <SearchList
             multiple
             label='Find category'
-            empty={NO_MATCHES}
+            what='category'
             items={FEW_CATEGORIES}
             value={many}
             onValueChange={setMany}
@@ -884,7 +882,7 @@ function ListDemos() {
         <div data-sample='search-one'>
           <SearchList
             label='Find category'
-            empty={NO_MATCHES}
+            what='category'
             items={FEW_CATEGORIES}
             value={one}
             onValueChange={setOne}
@@ -896,7 +894,7 @@ function ListDemos() {
           <SearchList
             clearable
             label='Find category'
-            empty={NO_MATCHES}
+            what='category'
             defaultQuery='e'
             items={FEW_CATEGORIES.map((item, index) => ({
               ...item,
@@ -911,10 +909,22 @@ function ListDemos() {
         <div data-sample='search-none'>
           <SearchList
             label='Find category'
-            empty={NO_MATCHES}
+            what='category'
             defaultQuery='Example query'
             maxLength={40}
             items={FEW_CATEGORIES}
+            value={null}
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Nothing to choose yet'>
+        <div data-sample='search-empty'>
+          <SearchList
+            label='Find tag'
+            what='tag'
+            empty='No tags yet'
+            items={[]}
             value={null}
             onValueChange={() => undefined}
           />
@@ -924,7 +934,7 @@ function ListDemos() {
         <div data-sample='search-loading'>
           <SearchList
             label='Find merchant'
-            empty={NO_MATCHES}
+            what='merchant'
             items={[]}
             value={null}
             onValueChange={() => undefined}
@@ -941,7 +951,7 @@ function ListDemos() {
         <div data-sample='search-not-loaded'>
           <SearchList
             label='Find merchant'
-            empty={NO_MATCHES}
+            what='merchant'
             items={[]}
             value={null}
             onValueChange={() => undefined}
@@ -959,7 +969,8 @@ function ListDemos() {
           <SearchList
             multiple
             label='Find or add a tag'
-            empty={NO_MATCHES}
+            what='tag'
+            hasOwnStep
             items={TAG_CHOICES}
             value={many}
             onValueChange={setMany}
@@ -976,7 +987,7 @@ function ListDemos() {
         <div data-sample='search-folded-off'>
           <SearchList
             label='Find category'
-            empty={NO_MATCHES}
+            what='category'
             folded={{
               label: 'All categories',
               icon: <Tag />,
@@ -994,7 +1005,7 @@ function ListDemos() {
         <div data-sample='search-off'>
           <SearchList
             label='Find category'
-            empty={NO_MATCHES}
+            what='category'
             items={FEW_CATEGORIES.slice(0, 3)}
             value={null}
             saves={{
@@ -1013,7 +1024,7 @@ function ListDemos() {
             off
             line={offlineReason('save')}
             label='Find category'
-            empty={NO_MATCHES}
+            what='category'
             items={FEW_CATEGORIES.slice(0, 3)}
             value='Groceries'
             onValueChange={() => undefined}
@@ -1024,7 +1035,7 @@ function ListDemos() {
         <div data-sample='search-saving'>
           <SearchList
             label='Find category'
-            empty={NO_MATCHES}
+            what='category'
             items={FEW_CATEGORIES.slice(0, 3)}
             value={null}
             saves={{
@@ -1041,7 +1052,7 @@ function ListDemos() {
         <div data-sample='search-failed'>
           <SearchList
             label='Find category'
-            empty={NO_MATCHES}
+            what='category'
             items={FEW_CATEGORIES.slice(0, 3)}
             value={null}
             saves={{
@@ -1057,7 +1068,7 @@ function ListDemos() {
         <div data-sample='search-loading'>
           <SearchList
             label='Find or add a tag'
-            empty={NO_MATCHES}
+            what='tag'
             instead={<ChoiceBones label='Loading your tags' count={3} />}
             items={[]}
             value={null}
@@ -1081,7 +1092,7 @@ function ListDemos() {
       <Specimen state='Failed to load'>
         <SearchList
           label='Find or add a tag'
-          empty={NO_MATCHES}
+          what='tag'
           instead={
             <FailedLoad
               size='line'

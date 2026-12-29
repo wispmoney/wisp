@@ -167,7 +167,7 @@ test.describe('choosing the main currency', () => {
       );
       await expect(dialog.getByRole('option', {selected: true})).toHaveText('GBP · British Pound');
       await search.fill('example');
-      await expect(dialog).toContainText('No matching currency. Clear the search to see them all.');
+      await expect(dialog).toContainText('No currency called "example"');
       await search.fill('eur');
       await page.setViewportSize({width: 390, height: 844});
       await expect(dialog).toHaveAttribute('data-layer', 'sheet');

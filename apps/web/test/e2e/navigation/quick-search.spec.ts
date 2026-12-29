@@ -375,11 +375,11 @@ test.describe('quick search', () => {
     const {y, height} = await boxOf(layer);
     expect(y).toBe(64);
     await field.fill('nothing like this');
-    await expect(layer).toContainText('No matches for "nothing like this".');
+    await expect(layer).toContainText('No matches for "nothing like this"');
     expect(await boxOf(layer)).toMatchObject({y, height});
     await expect(layer.getByRole('link')).toHaveCount(0);
 
-    await layer.getByRole('button', {name: 'Clear search'}).click();
+    await layer.getByRole('button', {name: 'Clear search'}).last().click();
     await expect(field).toBeFocused();
     await expect(field).toHaveValue('');
     await expect(recent.getByRole('link')).toHaveCount(5);
@@ -764,7 +764,7 @@ test('without any transaction, quick search leads to Add data', async ({
   await expect(page.getByRole('heading', {level: 1})).toBeVisible();
   const {layer} = await openQuickSearch(page);
   expect(((await (await answered).json()) as BankTransactionsResponse).total).toBe(0);
-  await expect(layer).toContainText('No transactions yet.');
+  await expect(layer).toContainText('No transactions yet');
   await layer.getByRole('link', {name: 'Add data'}).click();
   await expect(page).toHaveURL(/\/add-data/);
   await expect(layer).toHaveCount(0);

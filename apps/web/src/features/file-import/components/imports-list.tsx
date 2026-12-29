@@ -2,6 +2,7 @@ import type {BankImportSummary} from '@wisp/contracts';
 import {FileUp} from 'lucide-react';
 import type {MouseEvent} from 'react';
 
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LoadedListEnd} from '@/components/core/list-end';
@@ -18,9 +19,7 @@ import {formatImportedDay, importHeadline, possibleDuplicates} from '../utils/im
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
 export const NoImports = () => (
-  <p className='py-3 font-text text-copy text-pretty text-ink-quiet'>
-    No imports yet. Add a statement from your bank.
-  </p>
+  <EmptyText title='No imports yet' detail='Add a statement from your bank.' />
 );
 
 export function ImportsList({

@@ -93,7 +93,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
               options={COUNTRIES}
               search={{
                 label: 'Search countries',
-                noMatch: (name) => `No country called "${name}"`,
+                what: 'country',
               }}
             />
           </div>

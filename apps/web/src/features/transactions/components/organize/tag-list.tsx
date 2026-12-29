@@ -3,6 +3,7 @@ import {Ellipsis, Plus} from 'lucide-react';
 import {type ReactNode, useRef} from 'react';
 
 import {Button} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {IconButton} from '@/components/core/icon-button';
 import {LineBone} from '@/components/core/line-bone';
@@ -53,11 +54,7 @@ export function TagList() {
         </>
       );
     if (tags.length === 0)
-      return (
-        <p className='font-text text-copy text-balance text-ink-quiet'>
-          No tags yet. Create one here or from a transaction.
-        </p>
-      );
+      return <EmptyText title='No tags yet' detail='Create one here or from a transaction.' />;
     return (
       <ul>
         {tags.map((tag) => (

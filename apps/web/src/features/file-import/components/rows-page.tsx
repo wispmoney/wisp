@@ -1,14 +1,13 @@
 import {BANK_TRANSACTION_SEARCH_MAX_LENGTH} from '@wisp/contracts';
-import {ReceiptText, Search} from 'lucide-react';
+import {ReceiptText} from 'lucide-react';
 import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
 
-import {Button} from '@/components/core/button';
 import {SearchField} from '@/components/core/field';
 import {ListRoom} from '@/components/core/list-room';
 import {Mark} from '@/components/core/mark';
+import {NoMatches} from '@/components/core/no-matches';
 import {BELOW_STEP_TOP, PINNED_SEARCH} from '@/components/core/pinned-search';
 import {Row} from '@/components/core/row';
-import {StateBlock} from '@/components/core/state-block';
 import {bringIntoView} from '@/utils/bring-into-view';
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
@@ -137,15 +136,11 @@ export function RowsPage({
             <div ref={box} className='[overflow-anchor:none]'>
               {instead ??
                 (isNoMatch ? (
-                  <StateBlock
-                    size='section'
-                    icon={<Search />}
-                    title='No matching transactions'
-                    action={
-                      <Button variant='text' onClick={clear}>
-                        Clear search
-                      </Button>
-                    }
+                  <NoMatches
+                    size='page'
+                    searched={{query: typed.trim()}}
+                    help='Try a merchant, date or exact amount.'
+                    onClear={clear}
                   />
                 ) : (
                   <>

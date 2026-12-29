@@ -713,7 +713,7 @@ test('no tags yet says how to make one, and while the list loads it holds the ro
   });
   await page.goto('/transactions');
   const sheet = await openTags(page);
-  await expect(sheet.root).toContainText('No tags yet. Create one here or from a transaction.');
+  await expect(sheet.root).toContainText('No tags yetCreate one here or from a transaction.');
   await addTags(page, ['Example one', 'Example two', 'Example three']);
   await page.reload();
   await expect(sheet.edit('Example three')).toBeVisible();

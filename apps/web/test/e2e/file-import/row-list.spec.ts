@@ -119,7 +119,7 @@ test('the rows of chosen files are found by name, date and amount before importi
     await expect(rows).toHaveText([row]);
   }
   await search.fill('no such shop');
-  await expect(files.sheet.getByText('No matching transactions')).toBeVisible();
+  await expect(files.sheet.getByText('No matches for "no such shop"')).toBeVisible();
   await expect(files.importButton).toHaveAccessibleName('Import 3 transactions');
   await files.sheet.getByRole('button', {name: 'Clear search'}).last().click();
   await expect(search).toBeFocused();
@@ -168,7 +168,7 @@ test('the transactions an import added are found by name, date and amount from i
     await expect(rows).toContainText([name]);
   }
   await search.fill('market');
-  await expect(files.sheet.getByText('No matching transactions')).toBeVisible();
+  await expect(files.sheet.getByText('No matches for "market"')).toBeVisible();
   await files.back.click();
   await expect(files.importedRows).toBeFocused();
 });

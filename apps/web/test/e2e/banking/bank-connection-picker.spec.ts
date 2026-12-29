@@ -341,18 +341,18 @@ test.describe('Find your bank', () => {
       await expect(country).toHaveText('Germany');
       await expect(banks).toHaveText([/Beispielbank$/]);
       await search.fill('muster');
-      await expect(
-        root.getByText('No bank called "muster" in Germany. You can add a statement instead.'),
-      ).toBeVisible();
+      await expect(root.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
+        'No bank called "muster" in GermanyYou can add a statement instead.',
+      );
       await search.fill('');
       await search.fill('muster');
       await expect(banks).toHaveText([/MusterbankAustria$/]);
       await expect(country).toHaveText('All countries');
       await search.fill('Example Credit');
       await expect(banks).toHaveCount(0);
-      await expect(
-        root.getByText('No bank called "Example Credit". You can add a statement instead.'),
-      ).toBeVisible();
+      await expect(root.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
+        'No bank called "Example Credit"You can add a statement instead.',
+      );
       await root.getByRole('button', {name: 'Add a statement instead'}).click();
       await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
     });

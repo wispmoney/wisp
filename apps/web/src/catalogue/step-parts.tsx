@@ -326,7 +326,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             label='Search many banks'
             value={null}
             onValueChange={nothing}
-            empty='No bank with this name'
+            what='bank'
             ownScroll={{note: null}}
             items={Array.from({length: 40}, (_, index) => ({
               value: `${index}`,
@@ -545,7 +545,7 @@ function Ways() {
             label='Search sample banks'
             value={null}
             onValueChange={nothing}
-            empty='No bank with this name'
+            what='bank'
             items={['Example Bank', LONG_NAME, UNBROKEN].map((label) => ({
               value: label,
               label,

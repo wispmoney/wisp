@@ -90,7 +90,11 @@ for (const [screen, viewport] of Object.entries({
     await search.fill('');
     await expect(root.getByRole('option')).toHaveText(['Example Bakery', 'Example Bookshop']);
     await search.fill('nothing');
-    await expect(root.getByText('No matching merchant')).toBeVisible();
+    await expect(root.getByText('No merchant called "nothing"')).toBeVisible();
+    await root.getByRole('button', {name: 'Clear search', exact: true}).last().click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(root.getByRole('option')).toHaveText(['Example Bakery', 'Example Bookshop']);
     expect(await heights.evaluate((seen) => [...seen])).toHaveLength(1);
   });
 

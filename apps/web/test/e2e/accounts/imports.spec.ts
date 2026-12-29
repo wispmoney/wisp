@@ -378,7 +378,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(summary).toBeHidden();
     await expect(importRows(page)).toHaveCount(0);
     const imports = page.getByRole('region', {name: 'Imports'});
-    await expect(imports).toContainText('No imports yet. Add a statement from your bank.');
+    await expect(imports).toContainText('No imports yetAdd a statement from your bank.');
     await settingsDialog(page).root.getByRole('button', {name: 'Add a statement'}).click();
     await expect(addDataPage(page).root).toBeVisible();
   });
@@ -615,7 +615,9 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(imports).toContainText('No imports yet');
     await expect(imports.getByRole('button', {name: 'Import a file'})).toBeVisible();
     const transactions = panel.getByRole('region', {name: 'Transactions'});
-    await expect(transactions).toContainText('No transactions yet');
+    await expect(transactions).toContainText(
+      'No transactions yetThey appear here once the account has some.',
+    );
     await expect(transactions.getByRole('link', {name: 'All'})).toHaveCount(0);
   });
 });

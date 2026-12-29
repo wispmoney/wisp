@@ -195,16 +195,16 @@ async function tapLeavingFocus(button: Locator) {
   await button.dispatchEvent('click');
 }
 
-test('on a touch phone, Clear search and filters empties the search even when the tap leaves focus in the field', async ({
+test('on a touch phone, Clear search empties the search even when the tap leaves focus in the field', async ({
   page,
   bankData,
 }) => {
   await openHistory(page, bankData);
-  const {search, clearSearchAndFilters, rows} = transactionList(page);
+  const {search, clearSearch, rows} = transactionList(page);
   await search.tap();
   await page.keyboard.type('bakery');
   await expect(page).toHaveURL(/search=bakery/);
-  await tapLeavingFocus(clearSearchAndFilters);
+  await tapLeavingFocus(clearSearch);
   await expect(search).toHaveValue('');
   await expect(page).not.toHaveURL(/search=/);
   await expect(rows).toHaveCount(50);

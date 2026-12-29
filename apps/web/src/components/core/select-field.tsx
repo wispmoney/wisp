@@ -16,7 +16,8 @@ import {WidestLabel} from './widest-label';
 
 type LongList = {
   label: string;
-  noMatch: string | ((query: string) => string);
+  what: string;
+  help?: string;
   empty?: string;
   state?: {loading: string} | {failed: string; failure: Failure};
 };
@@ -208,7 +209,7 @@ export function SelectField(props: SelectFieldProps) {
 
 function LongOptions({
   options,
-  search: {label, noMatch, empty, state},
+  search: {label, what, help, empty, state},
   value,
   onChoose,
 }: {
@@ -228,7 +229,7 @@ function LongOptions({
       <SearchList
         clearable
         label={label}
-        empty={(options.length === 0 && empty) || noMatch}
+        {...{what, help, empty}}
         instead={instead()}
         items={state ? [] : options}
         value={value}

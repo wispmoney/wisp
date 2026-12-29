@@ -183,7 +183,7 @@ for (const {device, width, minTouchHeight, drawer} of [
     await page.goto('/settings/integrations');
     const section = tokensSection(page);
     const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
-    await expect(section.getByText('No access tokens yet.')).toBeVisible();
+    await expect(section.getByText('No access tokens yet')).toBeVisible();
     await expect(section).toContainText(
       "An AI tool can read everything in your account, but can't change anything.",
     );

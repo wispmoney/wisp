@@ -56,7 +56,8 @@ export function ChooseMergeTarget({tag}: {tag: TagWithCount}) {
       label='Find tag'
       line={said && <span role='status'>{said}</span>}
       items={options.filter(({value}) => value !== tag.id)}
-      empty='No matching tag'
+      what='tag'
+      empty='No other tags yet'
       answer={answer}
       value={null}
       onValueChange={(into) => goTo({step: 'merge-tag', tag: tag.id, into})}

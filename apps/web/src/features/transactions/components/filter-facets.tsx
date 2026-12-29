@@ -134,7 +134,8 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     <SearchList
       label='Find merchant'
       items={failure ? [] : items}
-      empty={query.trim() ? 'No matching merchant' : 'No merchants yet'}
+      what='merchant'
+      empty='No merchants yet'
       answer={{
         pending: loading,
         loading: 'Loading merchants…',
@@ -167,7 +168,7 @@ export function CategoryPane({filters, onChange}: PaneProps) {
       multiple
       label='Find category'
       items={items}
-      empty='No matching category'
+      what='category'
       value={filters.categories ?? []}
       onValueChange={(values) =>
         onChange({categories: orNone(values.filter(isBankTransactionCategoryFilterValue))})
@@ -271,7 +272,7 @@ export function AccountPane({filters, onChange}: PaneProps) {
             keywords: [account.realName, account.bankName].filter(Boolean).join(' '),
             mark: markOf(account),
           }))}
-          empty='No matching account'
+          what='account'
           value={filters.bankAccountIds ?? []}
           onValueChange={(bankAccountIds) => onChange({bankAccountIds: orNone(bankAccountIds)})}
         />
@@ -320,13 +321,14 @@ export function TypePane({filters, onChange}: PaneProps) {
 }
 
 export function TagsPane({filters, onChange}: PaneProps) {
-  const {tags, options, answer} = useTagOptions();
+  const {options, answer} = useTagOptions();
   return (
     <SearchList
       multiple
       label='Find tag'
       items={options}
-      empty={tags?.length === 0 ? 'No tags yet' : 'No matching tag'}
+      what='tag'
+      empty='No tags yet'
       answer={answer}
       value={filters.tagIds ?? []}
       onValueChange={(tagIds) => onChange({tagIds: orNone(tagIds)})}

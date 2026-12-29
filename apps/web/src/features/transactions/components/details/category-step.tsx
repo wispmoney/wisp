@@ -64,7 +64,7 @@ export function CategoryStep({
       label='Find category'
       line={reason}
       items={CATEGORIES}
-      empty='No matching category'
+      what='category'
       value={current === 'NEEDS_REVIEW' ? null : current}
       onValueChange={(value) => onChoose(value as BankTransactionCategory)}
     />
