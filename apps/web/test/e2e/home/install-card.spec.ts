@@ -123,7 +123,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(steps).toBeHidden();
     await expect(settingsDialog(page).root).toBeVisible();
 
-    await page.setViewportSize({width: 1180, height: 820});
+    await page.setViewportSize({width: 1180, height: 1000});
     // Base UI: hides the page behind an open layer from assistive technology.
     const behind = (role: 'navigation' | 'button' | 'heading', name: string) =>
       settingsDialog(page).root.getByRole(role, {name, includeHidden: true});
