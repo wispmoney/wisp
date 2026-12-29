@@ -3513,7 +3513,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-checkbox-incoming', part: '[data-value]', ...paint('color', POSITIVE)},
     {sample: 'row-checkbox-busy', both: {opacity: '0.5'}},
     {sample: 'row-checkbox', both: {height: 64}, wide: {height: 51}},
-    {sample: 'row-checkbox-bones', part: 'li', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-checkbox-bones', part: 'li > *', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'row-checkbox-bones',
       part: '.size-check',
