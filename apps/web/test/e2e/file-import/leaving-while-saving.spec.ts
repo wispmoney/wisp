@@ -22,6 +22,7 @@ import {
 import {columnCheck} from '../../parts/column-check';
 import {sidebar} from '../../parts/sidebar';
 import {
+  MALFORMED_REQUEST,
   errorReply,
   fulfillJson,
   holdRequests,
@@ -196,12 +197,12 @@ test.describe('leaving while an import is still saving, against a mocked API', (
       expect(await countAfterToasts(page, toasts(page))).toBe(1);
     });
 
-  test('an import that fails to delete after the step was closed says so once in a notice', async ({
+  test('an import whose deletion is refused after the step was closed says so once in a notice', async ({
     page,
   }) => {
     const url = `${API_URL}/bank-imports/*`;
     await mockFileImport(page, {imports: [importSummary()]});
-    await errorReply(page, url, {method: 'DELETE', body: FAILED});
+    await errorReply(page, url, {method: 'DELETE', status: 400, body: MALFORMED_REQUEST});
     const release = await holdRequests(page, url, {method: 'DELETE'});
     await page.goto('/accounts');
     await sidebar(page).addData.click();
