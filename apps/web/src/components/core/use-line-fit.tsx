@@ -6,16 +6,21 @@ import {useMeasured} from './use-measured';
 
 export function useLineFit(words: string) {
   const line = useRef<HTMLSpanElement>(null);
-  const [{fits, scale}, setFit] = useState({fits: true, scale: 1});
+  const [{fits, staysOnLine, scale}, setFit] = useState({
+    fits: true,
+    staysOnLine: true,
+    scale: 1,
+  });
   useMeasured(
     line,
     words,
     (element) => [...element.children],
     (element) => {
       const next = lineFit(element);
-      if (next.fits !== fits || next.scale !== scale) setFit(next);
+      if (next.fits !== fits || next.staysOnLine !== staysOnLine || next.scale !== scale)
+        setFit(next);
     },
   );
   const copy = <LineFitCopy ref={line} words={words} />;
-  return {fits, scale, copy};
+  return {fits, staysOnLine, scale, copy};
 }

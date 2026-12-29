@@ -15,11 +15,13 @@ import {
   transactionList,
 } from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
-import {expectLoaded, setTextSize} from '../../utils/layout';
+import {nextFrames} from '../../utils/bank-refresh';
+import {expectLoaded, setTextSize, storeTheme} from '../../utils/layout';
 import {
   MAIN_CODE,
   openBeforeCode,
   openingFrame,
+  recordTops,
   saveAccountOnDevice,
   takesPlaceOf,
 } from '../../utils/opening';
@@ -36,6 +38,7 @@ const tabs = (page: Page, name: string) => page.getByRole('tablist', {name});
 const groupHeading = (page: Page) => page.locator('[data-group-heading]').first();
 const settingsRow = (page: Page) =>
   page.getByRole('navigation', {name: 'Settings sections'}).getByRole('link').first();
+const tabPill = (page: Page) => page.getByRole('main').locator('[data-tab-pill]').first();
 const chart = (page: Page) => page.locator('[data-chart-axis]').first();
 
 type Parts = Record<string, Locator>;
@@ -89,6 +92,7 @@ const PAGES: {
       nav: sidebar(page).navigation,
       title: title(page, 'Trends'),
       tablist: tabs(page, 'Show'),
+      'tab-pill': tabPill(page),
     }),
     figures: (page) => ({
       'chart-axis': chart(page),
@@ -104,6 +108,7 @@ const PAGES: {
       nav: sidebar(page).navigation,
       title: title(page, 'Upcoming'),
       tablist: tabs(page, 'Kind'),
+      'tab-pill': tabPill(page),
     }),
     figures: (page) => ({
       calendar: page.locator('[role=group][aria-label="Payment days"]'),
@@ -120,6 +125,7 @@ const PAGES: {
       nav: sidebar(page).navigation,
       title: title(page, 'Accounts'),
       tablist: tabs(page, 'Balance range'),
+      'tab-pill': tabPill(page),
     }),
     figures: (page) => ({
       'chart-axis': chart(page),
@@ -134,6 +140,13 @@ const PAGES: {
     tab: 'Transactions',
     loaded: (page) => transactionList(page).rows.first(),
     controls: (page) => ({nav: sidebar(page).navigation}),
+    figures: () => ({}),
+  },
+  {
+    name: 'Add data',
+    path: '/add-data',
+    loaded: (page) => title(page, 'Add data'),
+    controls: (page) => ({title: title(page, 'Add data')}),
     figures: () => ({}),
   },
   ...['/settings', '/settings/security'].map((path) => ({
@@ -159,14 +172,19 @@ const SIZES = [
   {name: 'a laptop', width: 1440, height: 900},
 ];
 const VIEWS = SIZES.flatMap((size) => [
-  {...size, textSize: '100%'},
-  {...size, name: `${size.name} with larger text`, textSize: '150%'},
+  {...size, textSize: '100%', theme: 'light' as const},
+  {
+    ...size,
+    name: `${size.name} with larger text in the dark theme`,
+    textSize: '150%',
+    theme: 'dark' as const,
+  },
 ]);
 
 test.describe('before the app code runs', () => {
   test.use({serviceWorkers: 'block'});
 
-  for (const {name, textSize, ...viewport} of VIEWS)
+  for (const {name, textSize, theme, ...viewport} of VIEWS)
     test(`each page draws its frame on ${name}, and the page takes the same places`, async ({
       page,
       bankData,
@@ -174,6 +192,7 @@ test.describe('before the app code runs', () => {
       test.setTimeout(60_000);
       await page.setViewportSize(viewport);
       await setTextSize(page, textSize);
+      await storeTheme(page, theme);
       await page.clock.setFixedTime(HOME_NOW);
       const history = homeBankData();
       const main = {...history.accounts[0], balance: '500.00'};
@@ -231,6 +250,7 @@ test.describe('before the app code runs', () => {
     freshAccount: _account,
   }) => {
     await saveAccountOnDevice(page);
+    await page.goto('about:blank');
     await page.context().clearCookies();
     const answer = await holdRequests(page, SESSION, {serverFirst: true});
     const release = await openBeforeCode(page, '/transactions');
@@ -246,7 +266,7 @@ test.describe('before the app code runs', () => {
     await expect(page.getByRole('navigation')).toHaveCount(0);
   });
 
-  for (const {name, textSize, ...viewport} of VIEWS)
+  for (const {name, textSize, theme, ...viewport} of VIEWS)
     test(`a visitor sees a frame of the page they get on ${name}`, async ({page}) => {
       const titleFonts: string[] = [];
       page.on('request', (request) => {
@@ -254,6 +274,7 @@ test.describe('before the app code runs', () => {
       });
       await page.setViewportSize(viewport);
       await setTextSize(page, textSize);
+      await storeTheme(page, theme);
       const heading = page.getByRole('heading', {level: 1});
       const field = page.locator('[data-field]').first();
       for (const [path, parts] of Object.entries<Record<string, Locator>>({
@@ -279,6 +300,41 @@ test.describe('before the app code runs', () => {
           }
           await page.unroute(MAIN_CODE);
         });
+    });
+
+  for (const {path, width, textSize, below, arrive} of [
+    {path: '/trends', width: 320, textSize: '100%', below: 'tablist', arrive: saveAccountOnDevice},
+    {
+      path: '/signup',
+      width: 390,
+      textSize: '150%',
+      below: 'field',
+      arrive: (page: Page) => page.context().clearCookies(),
+    },
+  ])
+    test(`a title font that comes late moves nothing below the title of ${path}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width, height: 800});
+      await setTextSize(page, textSize);
+      await arrive(page);
+      const font = await holdRequests(page, '**/newsreader-latin-opsz-normal*');
+      const code = await holdRequests(page, MAIN_CODE);
+      const part = openingFrame(page).part(below);
+      try {
+        await page.goto(path, {waitUntil: 'commit'});
+        await expect(part).toBeVisible();
+        const tops = await recordTops(part);
+        await expect.poll(() => font.held.length).toBeGreaterThan(0);
+        font();
+        await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
+        await nextFrames(page);
+        expect(await tops()).toHaveLength(1);
+      } finally {
+        font();
+        code();
+      }
     });
 
   for (const [how, answer] of [

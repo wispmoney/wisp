@@ -13,11 +13,11 @@ import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PAGE_TITLE, TITLE_BESIDE_SIGN} from '@/components/core/page-look';
 import {PageSwitch} from '@/components/core/page-switch';
 import {WeekDays} from '@/components/core/payment-calendar';
-import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
-import {STEP_TITLE, StepSheet} from '@/components/core/step-page';
+import {type StepRibbon, stepColumns} from '@/components/core/step-look';
+import {RibbonPlace, STEP_TITLE, StepSheet} from '@/components/core/step-page';
 import {Tabs} from '@/components/core/tabs';
 import {QUIET_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {TitleLine} from '@/components/core/title-line';
@@ -418,21 +418,19 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
 function stepPage({
   top,
   title,
-  hasRibbon = false,
+  ribbon = 'room',
   children,
 }: {
   top: ReactNode;
   title: string;
-  hasRibbon?: boolean;
+  ribbon?: StepRibbon;
   children?: ReactNode;
 }) {
   return (
     <StepSheet top={top}>
-      <div className='step-columns step-ends'>
+      <div className={stepColumns(ribbon)}>
         <div className='step-lead'>
-          <div className='step-ribbon step-ribbon-gives-way'>
-            {hasRibbon && <Ribbon look='edge' />}
-          </div>
+          <RibbonPlace ribbon={ribbon} />
           <div data-part='title' className={STEP_TITLE}>
             {title.split(' ').length < 4 && <LineFitCopy words={title} />}
             <span className='tracking-(--text-step-title--letter-spacing)'>
@@ -457,7 +455,7 @@ const accessPage = (title: string, passwordAction?: string) =>
   stepPage({
     top: accessTop,
     title,
-    hasRibbon: true,
+    ribbon: 'edge',
     children: (
       <>
         <div className='flex flex-col gap-5.25'>
@@ -512,6 +510,7 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   signup: accessPage('Create your account'),
   reset: stepPage({top: accessTop, title: 'Reset your password'}),
   link: stepPage({top: accessTop, title: 'Check your email'}),
+  addData: stepPage({top: <WordBone words='Home' />, title: 'Add data', ribbon: 'weave'}),
   step: stepPage({top: <WordBone words='Accounts' />, title: 'Add your data'}),
   document: documentPage,
 };

@@ -1,10 +1,14 @@
 const widthOf = (element: Element) => element.getBoundingClientRect().width;
 
-export function lineFit(line: Element) {
+export const WIDEST_STAND_IN = 1.14;
+
+export function lineFit(line: Element, tooWideBy = 1) {
   const room = widthOf(line) / widthOf(line.children[0]);
-  const least = parseFloat(getComputedStyle(line).getPropertyValue('--title-least-scale'));
+  const least =
+    parseFloat(getComputedStyle(line).getPropertyValue('--title-least-scale')) / tooWideBy;
   return {
     fits: room >= 1,
+    staysOnLine: room >= least,
     scale: room < 1 && room >= least ? Math.floor(room * 1000) / 1000 : 1,
   };
 }

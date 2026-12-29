@@ -64,7 +64,10 @@ function TabRow({
             </span>
           </BaseTabs.Tab>
         ))}
-        <BaseTabs.Indicator className='absolute top-0 left-0 -z-1 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-segment bg-paper shadow-tab transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge' />
+        <BaseTabs.Indicator
+          data-tab-pill=''
+          className='absolute top-0 left-0 -z-1 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-segment bg-paper shadow-tab transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge'
+        />
       </BaseTabs.List>
       {children}
     </BaseTabs.Root>

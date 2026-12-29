@@ -2,7 +2,7 @@ import {type ComponentProps, useImperativeHandle, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
-import {PAGE_TITLE, TITLE_BESIDE_SIGN} from './page-look';
+import {PAGE_TITLE, TITLE_BESIDE_SIGN, roomInAnyFont} from './page-look';
 import {useLineFit} from './use-line-fit';
 import {useTitleFont} from './use-title-font';
 
@@ -16,7 +16,14 @@ export function PageTitle({as: Title = 'h1', besideSign = false, ref, ...props}:
   useImperativeHandle(ref, () => title.current!, []);
   const font = useTitleFont(title);
   const size = besideSign ? ` ${TITLE_BESIDE_SIGN}` : '';
-  return <Title {...props} ref={title} className={`${font} ${PAGE_TITLE}${size}`} />;
+  return (
+    <Title
+      {...props}
+      ref={title}
+      style={roomInAnyFont(props.children)}
+      className={`${font} ${PAGE_TITLE}${size}`}
+    />
+  );
 }
 
 export function LongPageTitle({children}: {children: string}) {

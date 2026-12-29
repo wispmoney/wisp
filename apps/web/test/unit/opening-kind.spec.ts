@@ -29,7 +29,8 @@ test('a public page has its own frame for a visitor, and the bar or dock with a 
   expect(kindOf('/help')).toBe('app');
 });
 
-test('a link from an email and a step page get a plain step frame', () => {
+test('Add data has its own frame, and a link from an email or a later step a plain one', () => {
+  expect(kindOf('/add-data')).toBe('addData');
   expect(kindOf('/reset-password', {hasSavedAccount: false, hasSearch: true})).toBe('reset');
   expect(kindOf('/verify-email', {hasSearch: true})).toBe('link');
   expect(kindOf('/add-data', {hasSearch: true})).toBe('step');

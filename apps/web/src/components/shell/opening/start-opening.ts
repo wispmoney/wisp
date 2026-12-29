@@ -1,8 +1,9 @@
 import {amountsHaveRoom, calendarWeeks, weekHeight} from '@/components/core/calendar-weeks';
-import {lineFit} from '@/components/core/line-fit';
+import {WIDEST_STAND_IN, lineFit} from '@/components/core/line-fit';
 import {mayHavePayments, rememberedPaymentDays} from '@/features/upcoming/utils/payment-days';
 import {daysAfter} from '@/utils/calendar-days';
 import {readKnownSizes} from '@/utils/known-sizes';
+import {TITLE_FONT, hasFont} from '@/utils/start-font';
 import {readStorage} from '@/utils/storage';
 import {SAVED_DATA_KEY} from '@/utils/storage-keys';
 import {textSizeNow} from '@/utils/text-size';
@@ -96,13 +97,24 @@ function placeDays(frame: HTMLElement) {
   );
 }
 
+function placePills(frame: HTMLElement) {
+  for (const pill of frame.querySelectorAll<HTMLElement>('[data-tab-pill]')) {
+    const {offsetLeft, offsetTop, offsetWidth, offsetHeight} =
+      pill.parentElement!.querySelector<HTMLElement>('[role=tab][data-active]')!;
+    const sizes = {left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight};
+    for (const [side, size] of Object.entries(sizes))
+      pill.style.setProperty(`--active-tab-${side}`, `${size}px`);
+    pill.hidden = false;
+  }
+}
+
 function fitTitle(frame: HTMLElement) {
   const copy = frame.querySelector('[data-line-fit]');
   if (!copy) return;
   const words = copy.nextElementSibling as HTMLElement;
   const fit = () => {
-    const {scale} = lineFit(copy);
-    words.style.whiteSpace = scale < 1 ? 'nowrap' : '';
+    const {scale, staysOnLine} = lineFit(copy, hasFont(TITLE_FONT) ? 1 : WIDEST_STAND_IN);
+    words.style.whiteSpace = staysOnLine ? 'nowrap' : '';
     words.style.fontSize = scale < 1 ? `${scale}em` : '';
   };
   fit();
@@ -139,6 +151,7 @@ function draw(
   root.after(frame);
   keepRooms(frame);
   placeDays(frame);
+  placePills(frame);
   fitTitle(frame);
 
   const watch = new MutationObserver(() => {

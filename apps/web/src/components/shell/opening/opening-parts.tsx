@@ -8,7 +8,7 @@ import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
-import {PAGE_TITLE, PHONE_ROW, TITLE_ROW} from '@/components/core/page-look';
+import {PAGE_TITLE, PHONE_ROW, TITLE_ROW, roomInAnyFont} from '@/components/core/page-look';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {TotalBone} from '@/components/core/total';
@@ -31,7 +31,7 @@ import {cn} from '@/utils/cn';
 import {CALENDAR} from './opening-calendar';
 
 export const TitleBone = ({words, look = PAGE_TITLE}: {words: string; look?: string}) => (
-  <h1 data-part='title' className={`font-display ${look}`}>
+  <h1 data-part='title' style={roomInAnyFont(words)} className={`font-display ${look}`}>
     <WordBone words={words} />
   </h1>
 );

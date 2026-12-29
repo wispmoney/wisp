@@ -8,9 +8,8 @@ const IN_APP = {
 } as const;
 const ACCESS = {'/login': 'login', '/signup': 'signup', '/reset-password': 'reset'} as const;
 const DOCUMENTS = ['/help', '/privacy', '/terms'];
-const STEPS = ['/add-data', '/import'];
 
-const OUTSIDE = ['login', 'signup', 'reset', 'link', 'step', 'document'] as const;
+const OUTSIDE = ['login', 'signup', 'reset', 'link', 'addData', 'step', 'document'] as const;
 export type Outside = (typeof OUTSIDE)[number];
 export type InApp = (typeof IN_APP)[keyof typeof IN_APP] | 'section' | 'app';
 export type OpeningKind = InApp | Outside;
@@ -42,7 +41,8 @@ export function openingKind({
     if (DOCUMENTS.includes(path)) return 'document';
     return isKey(ACCESS, path) ? ACCESS[path] : 'login';
   }
-  if (STEPS.includes(path)) return 'step';
+  if (path === '/add-data' && !hasSearch) return 'addData';
+  if (path === '/add-data' || path === '/import') return 'step';
   if (path.startsWith('/settings/')) return 'section';
   return isKey(IN_APP, path) && !hasSearch ? IN_APP[path] : 'app';
 }
