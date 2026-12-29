@@ -153,7 +153,7 @@ for (const {form, row, way, fill, next, then} of FORMS)
       await recordLayer(page);
       await sheet.getByRole('button', {name: next, exact: true}).click();
       await expect(sheet.getByRole('button', {name: then, exact: true})).toBeVisible();
-      const frames = await settledLayerFrames(page);
+      const frames = await settledLayerFrames(page, {inNextStep: true});
       const tops = frames.map(({top}) => top);
       const feet = frames.map(({footBottom}) => footBottom!);
       expect(Math.sign(tops[tops.length - 1] - tops[0])).toBe({up: -1, down: 1}[way]);
