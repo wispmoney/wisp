@@ -197,21 +197,22 @@ for (const {when, breaks} of [
     await expect(mixRows).toHaveText(shares);
   });
 
-test('accounts without a balance or an exchange rate stand last with the reason', async ({
+test('when only one account can be counted it has its amount, without a share or a bar, and the others stand below with the reason', async ({
   page,
   bankData,
 }) => {
   await withDollarsWorth(page, null);
-  const {mixRows} = await openAccounts(page, bankData, [
+  const {mixRows, mixParts} = await openAccounts(page, bankData, [
     {...savings, balance: undefined},
     dollars,
     current,
   ]);
   await expect(mixRows).toHaveText([
-    /^Example Current100\.0%$/,
+    /^Example Current€600\.00$/,
     /^Example SavingsNo balance known—$/,
     /^Example DollarsNot counted, because an exchange rate for USD is missing—$/,
   ]);
+  await expect(mixParts).toHaveCount(0);
 });
 
 test('one shown account has no shares', async ({page, bankData}) => {

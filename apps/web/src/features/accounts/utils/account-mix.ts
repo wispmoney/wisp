@@ -40,7 +40,8 @@ export function accountMix(entries: AccountEntry[]) {
     .flatMap(({entry, cents}) => (cents === null ? [] : {entry, cents}))
     .sort((a, b) => b.cents - a.cents);
   if (known.length === 0) return null;
-  const hasShares = known.every(({cents}) => cents >= 0) && known.some(({cents}) => cents > 0);
+  const hasShares =
+    known.length > 1 && known.every(({cents}) => cents >= 0) && known.some(({cents}) => cents > 0);
   const sum = known.reduce((all, {cents}) => all + cents, 0);
   const tenths = hasShares ? tenthsOf(known.map(({cents}) => cents)) : [];
   return {

@@ -9,7 +9,7 @@ import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spendi
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
-import {currenciesOf, lacksRateFor, noTotalAfter} from '@/features/banking/utils/missing-rates';
+import {currenciesOf, lacksRateFor, lineStopsAfter} from '@/features/banking/utils/missing-rates';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {ROOM_CENTS} from '@/features/banking/utils/spending-days';
@@ -162,7 +162,7 @@ export function useBalanceOverTime({
   );
   const whyItStops = noRateAfter && (
     <p className={WHY_IT_STOPS}>
-      {noTotalAfter(
+      {lineStopsAfter(
         dateLabel(noRateAfter.date),
         lacksRateFor(currenciesOf(counted, noRateAfter.accounts)),
       )}
@@ -171,7 +171,7 @@ export function useBalanceOverTime({
   const missing =
     withoutRate.length > 0 &&
     (!trend || whyItStops) &&
-    noTotalAfter(LONGEST_DATE, lacksRateFor(withoutRate));
+    lineStopsAfter(LONGEST_DATE, lacksRateFor(withoutRate));
   const drawn =
     failure && !trend ? (
       <HoldRoom room={[chart(true)]}>
