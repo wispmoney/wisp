@@ -162,13 +162,12 @@ function Ledger({searchParams: asked}: PageProps) {
   const pickingFrom = useRef<HTMLElement | null>(null);
   const cancelPicking = useRef<HTMLButtonElement>(null);
   const endedWithoutRing = useRef(false);
-  const [hasEndedPicking, setHasEndedPicking] = useState(false);
+  const [hasPicked, setHasPicked] = useState(false);
   const closeBulkSheet = () => setBulkSheet((sheet) => sheet && {...sheet, open: false});
   const endPicking = () => {
     endedWithoutRing.current = !document.querySelector(':focus-visible');
     closeBulkSheet();
     selection.end();
-    setHasEndedPicking(true);
   };
   const isSheetOpen = bulkSheet?.open ?? false;
   const bulk = useBulkEdit({
@@ -201,7 +200,7 @@ function Ledger({searchParams: asked}: PageProps) {
   }, [picking]);
   const pickNone = (from: HTMLElement | null) => {
     pickingFrom.current = from;
-    setHasEndedPicking(false);
+    setHasPicked(true);
     flushSync(selection.startEmpty);
     const cancel = cancelPicking.current!;
     cancel.focus();
@@ -215,7 +214,7 @@ function Ledger({searchParams: asked}: PageProps) {
     if (isLocked || !isListCurrent) return;
     if (!picking) {
       pickingFrom.current = from ?? null;
-      setHasEndedPicking(false);
+      setHasPicked(true);
       if (transactionId) closeTransaction(false, from);
     }
     const picked = selection.toggle(id, {range});
@@ -759,7 +758,7 @@ function Ledger({searchParams: asked}: PageProps) {
         <span key={announced.view}>{announced.text}</span>
       </p>
       <p role='status' className='sr-only'>
-        {hasEndedPicking && !picking && 'Selection ended'}
+        {hasPicked && !picking && 'Selection ended'}
       </p>
       <PageFrame className='mb-6'>
         <PageColumns main={main()} side={side || undefined} sideLabel={sideLabel()} />
