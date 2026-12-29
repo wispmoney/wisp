@@ -2057,13 +2057,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'field-hint',
       part: 'div > div + span + span',
-      both: {fontSize: 12.8, textWrapStyle: 'balance'},
+      both: {fontSize: 12.8, textWrapStyle: 'pretty'},
       ...paint('color', INK_QUIET),
     },
     {
       sample: 'field-hint-error',
       part: '[role=alert]',
-      both: {fontSize: 12.8, textWrapStyle: 'balance'},
+      both: {fontSize: 12.8, textWrapStyle: 'pretty'},
       ...paint('color', COLOURS.negative),
     },
     {
@@ -3931,7 +3931,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-hint',
       part: 'p',
-      both: {fontSize: 14.4, paddingBottom: 14, textWrapStyle: 'balance'},
+      both: {fontSize: 14.4, paddingBottom: 14, textWrapStyle: 'pretty'},
     },
     {sample: 'step-action', part: '[data-form-message]', both: {fontSize: 12.8}},
     {sample: 'step-hint-working', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
@@ -4036,13 +4036,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'step-page-scrolls',
       opener: 'step-page-scrolls-open',
       part: '.step-lead h1 + div',
-      both: {textWrapStyle: 'balance'},
+      both: {textWrapStyle: 'pretty'},
     },
     {
       sample: 'step-page-scrolls',
       opener: 'step-page-scrolls-open',
       part: '.step-body p',
-      both: {textWrapStyle: 'balance'},
+      both: {textWrapStyle: 'pretty'},
     },
     {
       sample: 'step-page-side',
