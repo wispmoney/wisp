@@ -29,10 +29,10 @@ const drawingOf = (merchant: MerchantGroup, {interval}: MerchantPeriodsRead) => 
   linkLabel: LINK_LABEL,
 });
 
-const captionOf = ({interval, bars = []}: MerchantPeriodsRead) =>
-  bars.length === 0
-    ? `By ${interval}`
-    : `By ${interval}, ${bars[0].name} to ${bars[bars.length - 1].name}`;
+function captionOf({interval, bars = []}: MerchantPeriodsRead) {
+  const [first, last] = [bars[0], bars[bars.length - 1]];
+  return first && last ? `By ${interval}, ${first.name} to ${last.name}` : `By ${interval}`;
+}
 
 export function MerchantOverTime({
   merchant,

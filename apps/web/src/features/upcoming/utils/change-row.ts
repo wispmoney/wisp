@@ -2,11 +2,11 @@ import type {RecurringChange} from '@wisp/contracts';
 
 import type {FittingTexts} from '@/components/core/fitting-text';
 import {formatAmount} from '@/features/banking/utils/recurring-format';
+import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, toCents} from '@/utils/money';
 
 import {type Hint, riseHintTone} from './price-hint';
-import {shortDay} from './words';
 
 export function changeRow(
   change: RecurringChange,
@@ -14,7 +14,7 @@ export function changeRow(
 ): {detail: FittingTexts; amount: string; hint: Hint | null} {
   const {series, amount} = change;
   if (change.kind === 'NEW_SERIES') {
-    const day = shortDay(change.firstDate, today);
+    const day = dayLabelSeenFrom(change.firstDate, today);
     return {
       detail: [{text: `New · first paid ${day}`}, {text: `New · ${day}`}],
       amount: formatAmount({...series, typicalAmount: amount}),
@@ -23,7 +23,7 @@ export function changeRow(
   }
   const difference = toCents(change.priceChange.amount);
   const money = (cents: number) => centsMoney(cents, series.currency);
-  const since = shortDay(change.priceChange.since, today);
+  const since = dayLabelSeenFrom(change.priceChange.since, today);
   const was = `Was ${money(toCents(amount) - difference)} · since ${since}`;
   return {
     detail: [{text: unlessHidden(was, `Since ${since}`)}],
