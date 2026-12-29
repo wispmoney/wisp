@@ -65,7 +65,21 @@ export function PickedDayKeeper({
   return children(usePickedDay(openDay));
 }
 
-export function ReportDelta({figures, children}: {figures: ReportFigures; children: ReactNode}) {
+type DeltaFigures = Pick<
+  ReportFigures,
+  | 'today'
+  | 'calendar'
+  | 'period'
+  | 'choice'
+  | 'pace'
+  | 'notes'
+  | 'fallbackCurrency'
+  | 'currencies'
+  | 'compare'
+  | 'onCompare'
+>;
+
+export function ReportDelta({figures, children}: {figures: DeltaFigures; children: ReactNode}) {
   const {today, period, choice, notes, fallbackCurrency, pace} = figures;
   const {accountNames, names, unscoped, startedAccounts} = notes;
   const room = unscoped ? [...notes.room, unscoped] : notes.room;

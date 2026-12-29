@@ -7,8 +7,8 @@ import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
 import type {ShownPeriod} from '../utils/shown-period';
 import {flowLinks, spendingDays} from '../utils/spending-days';
+import type {LineRoom} from './day-line';
 import {PeriodReading} from './period-reading';
-import type {LineRoom} from './reading-line';
 import {type AccountStarts, SpendingDelta} from './spending-comparison';
 
 type SpendingReadingProps = {

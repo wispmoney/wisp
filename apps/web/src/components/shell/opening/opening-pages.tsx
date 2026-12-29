@@ -20,6 +20,8 @@ import {TitleLine} from '@/components/core/title-line';
 import {TotalBone} from '@/components/core/total';
 import {WordmarkPicture} from '@/components/core/wordmark';
 import {GroupBones} from '@/components/shared/group-bones';
+import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
+import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
 import {SETTINGS_GROUPS} from '@/features/settings/sections';
 import {
   SECTIONS,
@@ -45,17 +47,21 @@ import {
 } from '@/features/upcoming/schedule-look';
 import {cn} from '@/utils/cn';
 
+import {CALENDAR} from './opening-calendar';
 import type {InApp, Outside} from './opening-kind';
 import {
   AddButton,
   Balance,
   ChartBones,
   Circle,
-  DayLine,
+  DayLineBones,
   Delta,
   FieldBones,
   type OpeningPage,
+  ReportDeltaBones,
+  ReportTotal,
   Section,
+  SpendingDeltaRoom,
   Stat,
   StepperBones,
   TabletRow,
@@ -99,10 +105,10 @@ const home: OpeningPage = {
               <div data-room='notesRoom' />
               <Total />
               <div data-room='deltaRoom'>
-                <Delta />
+                <Delta room={<SpendingDeltaRoom />} />
               </div>
               <ChartBones />
-              <DayLine />
+              <DayLineBones title='Day by day' />
               <FigureRoom
                 as='pair'
                 longest={{text: '€10,000.00'}}
@@ -217,10 +223,10 @@ const trends: OpeningPage = {
               <div className='flex min-h-link items-center font-text text-delta'>
                 <WordBone className='w-24' />
               </div>
-              <Total />
-              <Delta />
+              <ReportTotal />
+              <ReportDeltaBones />
               <ChartBones />
-              <DayLine />
+              <DayLineBones title='Day by day' {...reportLineRoom(CALENDAR)} />
             </div>
           </>
         }
@@ -327,9 +333,9 @@ const accounts: OpeningPage = {
                 <WordBone words='Total balance' />
               </div>
               <Total />
-              <Delta />
+              <Delta room={<BalanceChangeRoom currency='EUR' />} />
               <ChartBones />
-              <DayLine />
+              <DayLineBones title='Month by month' {...balancesLineRoom(CALENDAR)} />
               <Tabs label='Range' value='1Y' onValueChange={nothing} items={tabsOf(RANGES)} />
               <div className='mt-6'>
                 <RowBones largeMark count={3} />

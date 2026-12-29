@@ -1,6 +1,6 @@
 import {datedRangeLabel, dayLabel} from '@/utils/day-labels';
 
-import type {LineRoom, LongestLink} from '../components/reading-line';
+import type {LineRoom, LongestLink} from '../components/day-line';
 import {type ReadingDay, sampleDay} from './reading-days';
 import type {Calendar} from './shown-period';
 import {ROOM_CENTS} from './spending-days';

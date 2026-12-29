@@ -49,6 +49,7 @@ const PAGES: {
       nav: sidebar(page).navigation,
       title: title(page, 'Trends'),
       tablist: tabs(page, 'Show'),
+      days: page.getByRole('button', {name: 'Day by day'}),
     }),
   },
   {
@@ -66,6 +67,7 @@ const PAGES: {
     parts: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Accounts'),
+      days: page.getByRole('button', {name: 'Month by month'}),
       tablist: tabs(page, 'Balance range'),
     }),
   },

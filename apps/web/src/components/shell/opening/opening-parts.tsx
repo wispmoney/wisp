@@ -1,10 +1,10 @@
-import {format} from 'date-fns';
 import {ChevronDown, ChevronLeft, ChevronRight, Plus} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FIELD_LOOK} from '@/components/core/field';
 import {Figure, FigureRoom} from '@/components/core/figure';
+import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {PAGE_TITLE, PHONE_ROW, TITLE_ROW} from '@/components/core/page-look';
@@ -13,11 +13,20 @@ import {SectionHeading} from '@/components/core/section-heading';
 import {TotalBone} from '@/components/core/total';
 import {PHONE_HEADER} from '@/components/shared/layout/phone-frame-look';
 import {PROFILE} from '@/components/shared/layout/profile-look';
+import {DayLine, type LineRoom} from '@/features/banking/components/day-line';
 import {FigureBesideReset} from '@/features/banking/components/figure-beside-reset';
+import {ReasonRoom} from '@/features/banking/components/period-reading';
 import {PeriodRoom} from '@/features/banking/components/period-stepper';
-import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
-import {shortName, shownPeriod} from '@/features/banking/utils/shown-period';
+import {DELTA, DeltaBone, DeltaRoom} from '@/features/banking/components/spending-comparison';
+import {againstOf} from '@/features/banking/utils/against';
+import {noTotal} from '@/features/banking/utils/missing-rates';
+import {comparisonOf, shortName, shownPeriod} from '@/features/banking/utils/shown-period';
+import {LeftOverRoom} from '@/features/trends/components/in-and-out';
+import {ReportDelta} from '@/features/trends/components/report-frame';
+import {missingRateRooms} from '@/features/trends/utils/missing-rate-rooms';
 import {cn} from '@/utils/cn';
+
+import {CALENDAR} from './opening-calendar';
 
 export const TitleBone = ({words, look = PAGE_TITLE}: {words: string; look?: string}) => (
   <h1 data-part='title' className={`font-display-late ${look}`}>
@@ -54,8 +63,8 @@ export const TitleInPage = ({children}: {children: ReactNode}) => (
   </>
 );
 
-const today = format(new Date(), 'yyyy-MM-dd');
-const month = shownPeriod({}, {today, startDay: 1});
+const {today} = CALENDAR;
+const month = shownPeriod({}, CALENDAR);
 
 export const StepperBones = () => (
   <div className='flex items-center max-wide:-ml-step-bleed'>
@@ -91,29 +100,86 @@ export const ChartBones = () => (
   </div>
 );
 
-export const Total = () => (
+export const Total = ({room = []}: {room?: ReactNode[]}) => (
   <div className='grid min-h-reading items-center'>
-    <FigureBesideReset>
-      <TotalBone />
-    </FigureBesideReset>
+    <HoldRoom room={room}>
+      <FigureBesideReset>
+        <TotalBone />
+      </FigureBesideReset>
+    </HoldRoom>
   </div>
 );
 
-export const Delta = () => (
-  <div className='grid'>
+export const Delta = ({room}: {room: ReactNode}) => (
+  <HoldRoom room={[room]}>
     <div className={DELTA}>
       <DeltaBone />
     </div>
-  </div>
+  </HoldRoom>
 );
 
-export const DayLine = () => (
-  <div className='flex min-h-day-line items-center justify-between font-text text-link'>
-    <WordBone className='w-40' />
-    <Button variant='text' data-part='days'>
-      <WordBone words='Day by day' />
-    </Button>
-  </div>
+export const SpendingDeltaRoom = () => (
+  <DeltaRoom
+    today={today}
+    room={[]}
+    startedAccounts={[]}
+    currency='EUR'
+    names={String}
+    against={againstOf(month, comparisonOf(undefined, month), CALENDAR)}
+  />
+);
+
+const ACCOUNT = 'Current account';
+
+const REPORT = {
+  today,
+  calendar: CALENDAR,
+  period: month,
+  choice: {accounts: undefined, period: undefined},
+  pace: undefined,
+  notes: {
+    accountNames: new Map([['', ACCOUNT]]),
+    names: () => ACCOUNT,
+    room: [],
+    unscoped: undefined,
+    startedAccounts: [],
+  },
+  fallbackCurrency: 'EUR',
+  currencies: new Map(),
+  compare: undefined,
+  onCompare: () => undefined,
+};
+
+export const ReportTotal = () => (
+  <Total
+    room={[
+      <LeftOverRoom key='left-over' {...REPORT} />,
+      ...missingRateRooms(REPORT).map((reason) => (
+        <ReasonRoom key={reason} words={noTotal(reason)} />
+      )),
+    ]}
+  />
+);
+
+export const ReportDeltaBones = () => (
+  <ReportDelta figures={REPORT}>
+    <div className={DELTA}>
+      <DeltaBone />
+    </div>
+  </ReportDelta>
+);
+
+export const DayLineBones = ({title, ...room}: LineRoom & {title: string}) => (
+  <DayLine
+    {...room}
+    currency='EUR'
+    link={<WordBone className='w-40 text-link' />}
+    table={
+      <Button variant='text' data-part='days'>
+        <WordBone words={title} />
+      </Button>
+    }
+  />
 );
 
 export const Section = ({
