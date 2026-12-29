@@ -61,7 +61,10 @@ for (const {name, viewport} of [
     }) => {
       const {ids, writes, details} = await openFirst(page, bankData);
       const [first, second, third] = ids;
-      await chooseCategory(page, 'Groceries');
+      await expect(details.category).toHaveText('CategoryChoose a category');
+      await details.category.click();
+      await expect(details.categoryReason).toHaveText('Categorization failed. Choose a category.');
+      await details.option('Groceries').click();
       await expect(details.similar).toHaveAccessibleName('2 similar transactions');
       await expect(details.similar.getByRole('checkbox', {name: /€/, checked: false})).toHaveCount(
         2,

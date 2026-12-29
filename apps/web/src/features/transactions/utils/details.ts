@@ -11,7 +11,7 @@ import {
   formatBankTransactionCompactDate,
   formatBankTransactionDate,
   formatOwnTransferEvidence,
-  formatWaitingTransactions,
+  formatWaitingNote,
   isUncategorized,
 } from '@/features/banking/utils/formatters';
 import {categoryOf} from '@/features/banking/utils/transaction-lines';
@@ -24,7 +24,7 @@ export const movementLabel = ({financialEventType}: BankTransaction) =>
 
 export function categoryReason(transaction: BankTransaction) {
   const {categoryStatus, categorySource, categoryWaitingUntil} = transaction;
-  if (categoryWaitingUntil) return `${formatWaitingTransactions(1, categoryWaitingUntil)}.`;
+  if (categoryWaitingUntil) return `${formatWaitingNote(1, categoryWaitingUntil)}.`;
   if (categoryStatus === 'FAILED') return 'Categorization failed. Choose a category.';
   if (isUncategorized(transaction)) return null;
   return categorySource === 'MANUAL' ? null : formatBankTransactionCategorySource(categorySource);
