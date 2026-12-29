@@ -219,7 +219,7 @@ export function createOfflinePersistence(
   return {
     persister,
     maxAge: OFFLINE_LIMIT_MS,
-    buster: 'wisp-offline-v11',
+    buster: 'wisp-offline-v12',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
       shouldDehydrateQuery: (query) =>

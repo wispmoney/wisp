@@ -63,6 +63,7 @@ const twoYears = (): TestBankDataRequest => ({
     {
       name: 'Everyday account',
       iban: 'NL91ABNA0417164300',
+      transactionsFetchedThrough: '2026-11-04',
       transactions: monthsBetween('2025-01', '2026-10').flatMap((month) => [
         paid(`${month}-03`, '-85.00', 'Example Market', 'GROCERIES'),
         paid(`${month}-12`, '-32.50', 'Example Bistro', 'EATING_OUT'),

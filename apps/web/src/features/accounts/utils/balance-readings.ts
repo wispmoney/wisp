@@ -1,6 +1,11 @@
 import type {BankBalanceTrendPeriod, ScopedBankBalanceTrend} from '@wisp/contracts';
 
-import {knowsSameAccounts, unknownIn, withoutRate} from '@/features/banking/utils/known-accounts';
+import {
+  balancesOf,
+  knowsSameAccounts,
+  unknownIn,
+  withoutRate,
+} from '@/features/banking/utils/known-accounts';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {toCents} from '@/utils/money';
 
@@ -87,8 +92,9 @@ export function balanceReadings(
     ? lineCurrency(trend, counted, now)
     : {currency: null, isOwn: false};
   const startOf = trend && historyStarts(trend);
+  const countedIds = counted.map(({id}) => id);
   const all = (trend?.periods ?? []).map((period): Point => {
-    const accounts = period.accounts.filter(({id}) => counted.some((one) => one.id === id));
+    const accounts = balancesOf(period, countedIds);
     const hasGap = accounts.some(({id, ownBalance}) => {
       const start = startOf?.(id);
       return ownBalance === null && start !== undefined && start <= period.end;

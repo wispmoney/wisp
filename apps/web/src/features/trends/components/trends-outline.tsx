@@ -1,16 +1,15 @@
 import type {ComponentProps} from 'react';
 
 import {Outline} from '@/components/shared/outline';
-import type {OutlineLook} from '@/components/shared/use-outline';
 
 import {useCategories} from '../api/report-reads';
 import {PeriodReport} from './period-report';
 
 type ReportProps = Omit<ComponentProps<typeof PeriodReport>, 'categories'>;
 
-export function TrendsOutline({look, ...report}: ReportProps & {look: OutlineLook}) {
+export function TrendsOutline(report: ReportProps) {
   return (
-    <Outline look={look}>
+    <Outline>
       <UnansweredReport {...report} />
     </Outline>
   );

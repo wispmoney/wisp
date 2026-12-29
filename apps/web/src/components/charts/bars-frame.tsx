@@ -59,19 +59,7 @@ export function BarsFrame({
   children,
 }: BarsFrameProps) {
   const line = {series, currency};
-  const values = bars.filter(isKnown).flatMap((bar) => bar.values);
   const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
-  const roomFor = (known: readonly number[]) => {
-    const room = currency === null ? LARGEST_ROOM.counts : LARGEST_ROOM.cents;
-    return Math.sign(room) * Math.max(Math.abs(room), ...known.map(Math.abs));
-  };
-  const widest: PeriodBar = {
-    key: 'widest',
-    tick: '',
-    name: by !== 'payment' && currency !== null ? LONGEST_WEEK : LONGEST_NAME,
-    state: 'partly-covered',
-    values: series.map(() => roomFor(values)),
-  };
   const hasLink =
     linkLabel !== undefined && (isLoading || bars.some((bar) => isKnown(bar) && bar.link));
   const legend = series.length + steps.length > 1 && (
@@ -89,15 +77,7 @@ export function BarsFrame({
   return (
     <div className='@container font-text'>
       <HoldRoom
-        room={[
-          <BarReading
-            key='widest'
-            bar={widest}
-            beside={beside.map((one) => ({...one, values: [roomFor(one.values)]}))}
-            at={0}
-            {...line}
-          />,
-        ]}
+        room={[<BarReadingRoom key='widest' bars={bars} beside={beside} by={by} {...line} />]}
       >
         {isLoading ? (
           <span className='flex min-h-control items-center'>
@@ -116,6 +96,36 @@ export function BarsFrame({
         <span className='ml-auto'>{isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}</span>
       </div>
     </div>
+  );
+}
+
+export function BarReadingRoom({
+  bars = NONE,
+  beside = [],
+  by,
+  series,
+  currency,
+}: Omit<BarsLook, 'linkLabel'> & {bars?: readonly PeriodBar[]}) {
+  const values = bars.filter(isKnown).flatMap((bar) => bar.values);
+  const roomFor = (known: readonly number[]) => {
+    const room = currency === null ? LARGEST_ROOM.counts : LARGEST_ROOM.cents;
+    return Math.sign(room) * Math.max(Math.abs(room), ...known.map(Math.abs));
+  };
+  const widest: PeriodBar = {
+    key: 'widest',
+    tick: '',
+    name: by !== 'payment' && currency !== null ? LONGEST_WEEK : LONGEST_NAME,
+    state: 'partly-covered',
+    values: series.map(() => roomFor(values)),
+  };
+  return (
+    <BarReading
+      bar={widest}
+      beside={beside.map((one) => ({...one, values: [roomFor(one.values)]}))}
+      at={0}
+      series={series}
+      currency={currency}
+    />
   );
 }
 

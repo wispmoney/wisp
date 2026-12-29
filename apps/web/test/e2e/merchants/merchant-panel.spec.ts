@@ -450,9 +450,9 @@ test('a merchant without payments in the last year says so in place of its chart
     ),
   );
   const {details} = await openBurger(page);
-  await expect(details.overTime.getByText('Nothing in the last 12 months.')).toBeVisible();
+  await expect(details.overTime.getByText('No payments in the last 12 months')).toBeVisible();
   await expect(details.chart).toHaveCount(0);
-  await details.interval('Year').click();
+  await details.overTime.getByRole('button', {name: 'Show by year'}).click();
   await details.chart.press('ArrowLeft');
   await expect(details.reading).toHaveText(/^2025\s*€24\.00\s*some days missing$/);
 });

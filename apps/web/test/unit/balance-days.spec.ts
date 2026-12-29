@@ -205,3 +205,19 @@ test('a balance is compared with the end of the period before, or the same day o
     lastYear: '2025-11-05',
   });
 });
+
+test('a period has a balance only when an account it counts has one', () => {
+  const [one, two] = BOTH;
+  const days = trend('day', [at('2026-10-04', '2026-10-04', null)]);
+  const withRows = (accounts: BankBalanceTrendPeriod['accounts'], counted: string[]) =>
+    knownBalances({
+      ...days,
+      periods: days.periods.map((period) => ({...period, accounts})),
+      scope: reportScope('2026-10-04', '2026-10-04', counted),
+    }).hasBalance;
+  const unknown = {id: 'one', balance: null, ownBalance: null, unknown: true};
+  expect(withRows([one, two], ['two'])).toBe(true);
+  expect(withRows([{...one, balance: null}], ['one'])).toBe(true);
+  expect(withRows([unknown, two], ['one'])).toBe(false);
+  expect(withRows([two], ['one'])).toBe(false);
+});

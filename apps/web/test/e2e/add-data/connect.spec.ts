@@ -163,6 +163,7 @@ test.describe('Connect a bank from Add data', () => {
     await bankProvider(page, AUTHORIZATION_URL, (route) =>
       route.fulfill({contentType: 'text/html', body: '<p>Example bank</p>'}),
     );
+    const connect = page.getByRole('main').getByRole('button', {name: 'Connect a bank'});
     await page.goto('/accounts');
     const addData = await openConfirm(page);
     await addData.root.getByRole('button', {name: 'Continue to Example Bank'}).click();
@@ -170,7 +171,7 @@ test.describe('Connect a bank from Add data', () => {
     await page.goBack();
     await expect(addData.heading('Connect Example Bank')).toBeVisible();
     await addData.leave();
-    await sidebar(page).addData.click();
+    await connect.click();
     const resume = addData.root.getByRole('button', {name: /^Resume Example Bank/});
     await resume.click();
     await expect(addData.heading('Connect Example Bank')).toBeFocused();
@@ -180,8 +181,8 @@ test.describe('Connect a bank from Add data', () => {
     await expect(page).toHaveURL(/\/login$/);
     await loginForm(page).submitWith(account.email, account.password);
     await sidebar(page).link('Accounts').click();
-    await sidebar(page).addData.click();
-    await expect(addData.connect).toBeVisible();
+    await connect.click();
+    await expect(addData.heading('Find your bank')).toBeVisible();
     await expect(resume).toHaveCount(0);
   });
 
@@ -662,7 +663,6 @@ test.describe('Connect a bank from Add data', () => {
     try {
       await root.getByRole('button', {name: 'Continue to Example Bank'}).click();
       await expect.poll(() => release.held.length).toBe(1);
-      await page.goBack();
       await page.goBack();
       await page.goBack();
       await expect(root).toBeHidden();

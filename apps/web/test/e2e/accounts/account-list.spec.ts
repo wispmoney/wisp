@@ -44,6 +44,7 @@ import {
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -251,11 +252,12 @@ test.describe('the Accounts total on a 320px phone', () => {
       await expect(accounts.totalFigure).toHaveText(total);
     });
 
-  for (const {name, accountsShown, reason} of [
+  for (const {name, accountsShown, reason, hasRange} of [
     {
       name: 'names both currencies when neither can be converted into a main one',
       accountsShown: [checking, {...savings, currency: 'USD'}],
       reason: /^No total, because an exchange rate for EUR and USD is missing$/,
+      hasRange: true,
     },
     {
       name: 'says that no balance is known instead of a total',
@@ -264,12 +266,15 @@ test.describe('the Accounts total on a 320px phone', () => {
         {...savings, balance: undefined},
       ],
       reason: /^No balance known for \d/,
+      hasRange: false,
     },
   ])
     test(name, async ({page, bankData}) => {
+      expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
       const accounts = await show(page, bankData, accountsShown);
       await expect(accounts.total.getByRole('paragraph').filter({hasText: reason})).toBeVisible();
       await expect(accounts.totalFigure).toHaveCount(0);
+      await expect(accounts.balanceRange(accounts.total)).toHaveCount(hasRange ? 1 : 0);
     });
 
   test('shows zero balances and their total as €0.00', async ({page, bankData}) => {

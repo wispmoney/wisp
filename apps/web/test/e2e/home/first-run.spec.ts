@@ -24,7 +24,6 @@ import {nextFrames} from '../../utils/bank-refresh';
 import {expectInsideViewport, sentForm} from '../../utils/file-import';
 import {importedLine, needRows, sortedRows} from '../../utils/first-import';
 import {
-  allOf,
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
@@ -103,8 +102,6 @@ async function dropIsHandled(page: Page) {
 
 const IMPORTS = `${API_URL}/bank-imports`;
 
-const SECTION_SPACE = 32;
-const PHONE_HEADER_LINE = 1;
 const dropHint = 'Already have the file? Drop it anywhere on this page.';
 const dropArea = (sheet: Locator) => sheet.getByRole('button', {name: /^Choose files/});
 
@@ -162,34 +159,25 @@ test.describe('First run', () => {
 
   test.use({viewport: {width: 1440, height: 900}});
 
-  test("a new account's empty Home shows its outline, out of reach, under one message that offers a dropped file", async ({
+  test("a new account's Home shows its title and one message, which offers a dropped file and starts close under the title", async ({
     page,
     freshAccount: _account,
   }) => {
     await openHome(page);
-
-    await expect(home(page).emptyStateTitle).toBeVisible();
+    const {title, emptyStateTitle, spending, section, phoneBalance} = home(page);
+    await expect(emptyStateTitle).toBeVisible();
     await expect(page.getByText(dropHint)).toBeVisible();
-    const {outline} = home(page);
-    for (const text of ['Spending', 'By category', 'Upcoming', 'Latest transactions', '1 Dec'])
-      await expect(
-        page.locator('[data-outline=still]').getByText(text, {exact: true}).first(),
-      ).toBeVisible();
-    for (const part of await allOf(page.locator('[data-outline]'))) {
-      expect(await part.innerText()).not.toMatch(/\d[.,]\d|[€$£]/);
-      await expect(part).toHaveAttribute('aria-hidden', 'true');
+    await expect(title).toBeVisible();
+    await expect(spending).toHaveCount(0);
+    await expect(section('Total balance')).toHaveCount(0);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({width, height: 844});
+      await expect(phoneBalance).toHaveCount(0);
+      await expect(page.getByRole('main').getByRole('button', {name: 'Add data'})).toHaveCount(0);
+      await expect
+        .poll(() => gapBetween(title, page.getByRole('region', {name: 'No data yet'})))
+        .toBeLessThan(52);
     }
-    await expect(home(page).spending).toHaveCount(0);
-    await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).focus();
-    await page.keyboard.press('Tab');
-    await expect(page.locator('[data-outline] :focus')).toHaveCount(0);
-    await expect
-      .poll(() => gapBetween(page.getByText(dropHint), outline))
-      .toBeGreaterThanOrEqual(32);
-    await page.setViewportSize({width: 390, height: 844});
-    await expect
-      .poll(() => gapBetween(home(page).phoneBalance, home(page).emptyStateTitle))
-      .toBeCloseTo(SECTION_SPACE + PHONE_HEADER_LINE, 0);
     await expectAccessible(page);
   });
 
@@ -315,14 +303,14 @@ test.describe('First run', () => {
     await errorReply(page, `${API_URL}/bank-connections`);
     await page.goto('/trends');
     const loading = main.locator('[aria-busy="true"]');
-    await expect(main.getByText(/^No data for/)).toBeVisible();
+    await expect(main.getByText('No transactions yet')).toBeVisible();
     await expect(loading).toHaveCount(0);
     const again = await holdRequests(page, `${API_URL}/bank-connections`);
     try {
       await refocus(page);
       await expect.poll(() => again.held.length).toBeGreaterThan(0);
       await nextFrames(page);
-      await expect(main.getByText(/^No data for/)).toBeVisible();
+      await expect(main.getByText('No transactions yet')).toBeVisible();
       await expect(loading).toHaveCount(0);
     } finally {
       again();
@@ -339,7 +327,6 @@ test.describe('First run', () => {
     const offers = async () => ({
       addData: await boxOf(addData),
       connect: await boxOf(connect),
-      outline: await boxOf(home(page).outline),
     });
     const release = await holdRequests(page, IMPORTS, {method: 'GET'});
     try {
@@ -433,7 +420,7 @@ test.describe('First run', () => {
     ]) {
       await page.goto(path);
       await expect(page.getByRole('region', {name: title})).toBeVisible();
-      await expect(home(page).outline).toHaveAttribute('data-outline', 'still');
+      await expect(home(page).outline).toHaveCount(0);
     }
   });
 
@@ -596,7 +583,6 @@ test.describe('First run without bank sync', () => {
     await expect(
       page.getByRole('main').getByRole('button', {name: 'Connect a bank'}),
     ).toBeVisible();
-    await expect(home(page).outline).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await page.goto('/settings/notifications');
