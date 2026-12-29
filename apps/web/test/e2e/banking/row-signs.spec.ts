@@ -198,6 +198,13 @@ const wholeSigns = (row: Locator) =>
 const LONG_TAG = 'Reimbursable by the insurance next year';
 const TOOLTIP_WAIT_MS = 1000;
 
+async function reachByKeyboard(row: Locator) {
+  await row.focus();
+  await row.press('Shift+Tab');
+  await row.page().keyboard.press('Tab');
+  await expect(row).toBeFocused();
+}
+
 const groundsWithin = (bubble: Locator) =>
   bubble.evaluate((box) =>
     [...box.querySelectorAll('*:not([data-tag-dot])')]
@@ -268,10 +275,7 @@ test("a row's signs say what they are under the pointer, and all together a mome
   const details = transactionDetails(page);
   await transactionRow(page, 'Example Museum').open.click();
   await expect(details.heading('Example Museum')).toBeVisible();
-  await hotel.open.focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  await expect(hotel.open).toBeFocused();
+  await reachByKeyboard(hotel.open);
   await expect(bubble).toHaveText(`PendingRecurring payment${note}ItalyRome trip`);
   expect(await groundsWithin(bubble)).toEqual([]);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
@@ -330,13 +334,9 @@ test('a single tag opens a tooltip under the pointer and by keyboard only while 
   await expect(bubble).toHaveCount(0);
 
   await page.mouse.move(0, 0);
-  await cut.focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  await expect(cut).toBeFocused();
+  await reachByKeyboard(cut);
   await expect(bubble).toHaveText(LONG_TAG);
-  await page.keyboard.press('Tab');
-  await expect(whole).toBeFocused();
+  await reachByKeyboard(whole);
   await runClock(page, TOOLTIP_WAIT_MS);
   await expect(bubble).toHaveCount(0);
 });
