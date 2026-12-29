@@ -2261,6 +2261,39 @@
   --tw-translate-y: min(-50%, calc(var(--spacing-roomy-dialog) / -2));
 }
 
+@keyframes sheet-slides {
+  from {
+    translate: 0 var(--slides-from);
+  }
+  to {
+    translate: 0 var(--slides-to);
+  }
+}
+
+@keyframes foot-stays {
+  from {
+    translate: 0 calc(var(--slides-from) * -1);
+  }
+  to {
+    translate: 0 calc(var(--slides-to) * -1);
+  }
+}
+
+@utility slides-between-steps {
+  &[data-slides]:not([data-ending-style]) {
+    animation: sheet-slides var(--transition-duration-change) var(--ease-settle) forwards;
+    & footer {
+      position: relative;
+      z-index: 1;
+      background-color: var(--color-paper);
+      --foot-cover: max(env(safe-area-inset-bottom), var(--spacing-edge));
+      box-shadow: 0 0 0 var(--foot-cover) var(--color-paper);
+      clip-path: inset(0 calc(var(--foot-cover) * -1) calc(var(--foot-cover) * -1));
+      animation: foot-stays var(--transition-duration-change) var(--ease-settle) forwards;
+    }
+  }
+}
+
 @utility sheet-height {
   margin-bottom: var(--drawer-keyboard-inset, 0px);
   --sheet-most: calc(

@@ -30,6 +30,7 @@ import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
 import {KEEPS_SIDE, usePopupPlace, useSheetFit} from './use-popup-place';
 import {useStepFocus} from './use-step-focus';
+import {useStepSlide} from './use-step-slide';
 import {useWide} from './use-wide';
 
 type Presentation = 'sheet' | 'popover' | 'panel' | 'dialog';
@@ -354,6 +355,7 @@ export function Layer({
   let presentation: Presentation = 'sheet';
   if (search || (wide && (centred || (tall && panel === undefined)))) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
+  useStepSlide(bodyNode, attached && presentation === 'sheet');
   const introPlace = useMemo(
     () => ({centred: presentation !== 'panel', describe: setIntroId}),
     [presentation],
@@ -465,6 +467,7 @@ export function Layer({
                     'sheet-height',
                     tall && 'h-dvh',
                     fillsPhone && 'h-(--sheet-most)',
+                    'slides-between-steps',
                     'transition-transform duration-enter ease-settle',
                     'data-ending-style:translate-y-full data-swiping:transition-none motion-safe:data-starting-style:translate-y-full',
                     'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle',

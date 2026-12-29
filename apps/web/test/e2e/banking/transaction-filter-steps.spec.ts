@@ -488,8 +488,8 @@ test.describe('on a phone', () => {
     const filters = filterPanel(page);
     await filters.trigger.tap();
     await filters.facet('Category').tap();
-    await tapWhileSliding(filters.option('Eating out'));
-    await expect(filters.option('Eating out')).toHaveAttribute('aria-selected', 'true');
+    await tapWhileSliding(filters.option('Groceries'));
+    await expect(filters.option('Groceries')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('a second tap 150 ms after the one that opened a step chooses nothing there, and a tap on another option right after it counts', async ({
@@ -509,20 +509,20 @@ test.describe('on a phone', () => {
 
     await pauseInstalledClock(page);
     await page.touchscreen.tap(spot.x, spot.y);
-    await expect(filters.option('Eating out')).toBeVisible();
+    await expect(filters.option('Groceries')).toBeVisible();
     const underFinger = await page.evaluate(
       ({x, y}) => document.elementFromPoint(x, y)?.closest('[role="option"]')?.textContent,
       spot,
     );
     expect(underFinger).toBeTruthy();
-    expect(underFinger).not.toContain('Eating out');
+    expect(underFinger).not.toContain('Groceries');
     await page.clock.runFor(150);
     await page.touchscreen.tap(spot.x, spot.y);
-    const other = await middleOf(filters.option('Eating out'));
+    const other = await middleOf(filters.option('Groceries'));
     await page.touchscreen.tap(other.x, other.y);
     await page.clock.resume();
 
-    await expect(filters.root.getByRole('option', {selected: true})).toHaveText(/^Eating out/);
+    await expect(filters.root.getByRole('option', {selected: true})).toHaveText(/^Groceries/);
   });
 
   test('Sort by is a step of the three-dots menu: Back, Escape and a press outside return to its row, and an order closes the sheet', async ({

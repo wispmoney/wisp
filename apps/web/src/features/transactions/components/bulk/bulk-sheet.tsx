@@ -129,6 +129,7 @@ export function BulkSheet({
     <Layer
       open={open}
       above
+      fillsPhone={step !== 'totals'}
       title={TITLES[step]}
       opener={opener}
       onClose={onClose}
