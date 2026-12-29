@@ -454,8 +454,8 @@ test.describe('on a touch phone 320 px wide', () => {
       await expect(line).toBeVisible();
       await expectLoaded(page);
       const choice = delta.getByRole('button', {name: /^Compared with /});
-      for (const control of [choice, line, spent(page).amount])
-        expect(await pressableHeight(control)).toBeGreaterThanOrEqual(43);
+      for (const [name, control] of Object.entries({choice, line, figure: spent(page).amount}))
+        expect(await pressableHeight(control), `${name} at ${phone}px`).toBeGreaterThanOrEqual(43);
       const {x, y, width, height} = await boxOf(choice);
       await page.touchscreen.tap(x + width / 2, y + height / 2 + 18);
       await expect(page.getByRole('dialog', {name: 'Compare with'})).toBeVisible();
