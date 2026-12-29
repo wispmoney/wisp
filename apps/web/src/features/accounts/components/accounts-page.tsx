@@ -22,7 +22,7 @@ import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
-import {isConnectedBank, isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {isConnectedBank, newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
 import {failedFirstFetch, hasAnswered} from '@/features/banking/utils/first-fetch';
 import {isMessageAlone, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
@@ -123,9 +123,7 @@ function Accounts({search}: AccountsPageProps) {
           queryClient.fetchQuery({...bankConnectionsQueryOptions, staleTime: 0}),
         ])
           .then(([open, latest]) => {
-            const newest = latest
-              .filter((connection) => !isFileConnection(connection))
-              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+            const newest = newestSyncedConnection(latest);
             if (
               isHere() &&
               newest &&

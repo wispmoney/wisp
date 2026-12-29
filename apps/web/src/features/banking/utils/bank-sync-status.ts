@@ -16,6 +16,11 @@ export function isFileConnection(connection: Pick<BankConnection, 'provider'>) {
   return connection.provider === FILE_CONNECTION_PROVIDER;
 }
 
+export const newestSyncedConnection = (connections: readonly BankConnection[]) =>
+  connections
+    .filter((connection) => !isFileConnection(connection))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+
 export function isConnectedBank(connection: BankConnection) {
   return connection.status === 'AUTHORIZED' || connection.status === 'EXPIRED';
 }

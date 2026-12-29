@@ -16,7 +16,7 @@ import {
   lastDigits,
   realAccountNames,
 } from '@/features/banking/utils/bank-account-name';
-import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import type {ConnectingBank} from '@/utils/connecting-bank';
@@ -106,13 +106,12 @@ function StageLine({
 }
 
 function newestOf(connections: readonly BankConnection[], bank: ConnectingBank | null) {
-  return connections
-    .filter(
-      (connection) =>
-        !isFileConnection(connection) &&
-        (!bank || (connection.aspspName === bank.name && connection.aspspCountry === bank.country)),
-    )
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+  return newestSyncedConnection(
+    connections.filter(
+      ({aspspName, aspspCountry}) =>
+        !bank || (aspspName === bank.name && aspspCountry === bank.country),
+    ),
+  );
 }
 
 export function BankConnected({
