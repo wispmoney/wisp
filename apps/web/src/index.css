@@ -2686,7 +2686,6 @@
     --color-on-ink-tag-violet: #9d66df;
     --color-on-ink-tag-amber: #a87903;
     --color-on-ink-tag-sky: #158ab8;
-    --shadow-float: 0 15px 70px #0005;
   }
   @media (width >= 1000px) {
     .dark {
