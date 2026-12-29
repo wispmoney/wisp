@@ -1284,11 +1284,12 @@ function TabsDemo() {
         <div data-sample='tabs-alert' className='max-w-64'>
           <Tabs
             label='Kind with something late'
-            value='bills'
+            canAlert
+            value='income'
             onValueChange={() => undefined}
             items={[
-              {value: 'bills', label: 'Bills'},
-              {value: 'income', label: 'Income', alert: '1 late'},
+              {value: 'bills', label: 'Bills', alert: '1 late'},
+              {value: 'income', label: 'Income'},
             ]}
           />
         </div>
@@ -1340,6 +1341,7 @@ function TabsDemo() {
         <div data-sample='page-switch'>
           <PageSwitch
             label='Kind under a title'
+            canAlert
             value='bills'
             onValueChange={() => undefined}
             items={[
@@ -1349,7 +1351,7 @@ function TabsDemo() {
           />
         </div>
       </Specimen>
-      <Specimen state='Four, in pairs where they do not fit'>
+      <Specimen state='Four, on two lines where they do not fit'>
         <div data-sample='tabs-pairs' className='max-w-60'>
           <Tabs
             label='Views'
@@ -1372,7 +1374,6 @@ function TabsDemo() {
       <Specimen state='Five that wrap where they do not fit'>
         <div data-sample='tabs-wrap' className='max-w-60'>
           <Tabs
-            wraps
             label='Length'
             value={span}
             onValueChange={setSpan}

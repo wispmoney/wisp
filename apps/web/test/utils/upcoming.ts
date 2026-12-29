@@ -72,6 +72,10 @@ export async function wheelTo(over: Locator, target: Locator, by = 400) {
     if (!isThere) await page.mouse.wheel(0, by);
     await expect(target).toBeInViewport({ratio: 0.9, timeout: 200});
   }).toPass({intervals: [100]});
+  // Browsers: a press focuses its target, which scrolls it clear of the scroller's edge first.
+  await target.evaluate((element) =>
+    element.scrollIntoView({block: 'nearest', behavior: 'instant'}),
+  );
   await placeSettled(target);
 }
 

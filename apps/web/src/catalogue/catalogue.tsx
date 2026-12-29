@@ -415,6 +415,7 @@ const FIGURE_SIZES: Record<ComponentProps<typeof Figure>['size'], string> = {
   delta: 'Comparison',
   link: 'Link',
   detail: 'Detail',
+  'table-cell': 'Cell of a chart table',
 };
 const LONG_FIGURE = '−€123,456,789.12';
 

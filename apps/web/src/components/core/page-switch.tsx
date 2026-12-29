@@ -2,7 +2,7 @@ import type {ComponentProps, Ref} from 'react';
 
 import {Tabs} from './tabs';
 
-type PageSwitchProps = Omit<ComponentProps<typeof Tabs>, 'wraps' | 'children'> & {
+type PageSwitchProps = Omit<ComponentProps<typeof Tabs>, 'children'> & {
   ref?: Ref<HTMLDivElement>;
 };
 
