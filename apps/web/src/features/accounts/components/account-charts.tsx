@@ -17,6 +17,7 @@ import {longestFigure} from '@/features/banking/utils/reading-days';
 import {useLocalDate} from '@/hooks/use-local-date';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {longestOf, smallCents} from '@/utils/figure-text';
+import {toCents} from '@/utils/money';
 
 import {countedAccounts} from '../utils/balance-readings';
 import {shownAccounts, whyNoTotal} from '../utils/missing-total';
@@ -64,7 +65,7 @@ export function TotalSection({
     range,
     onRange,
     pickedDay,
-    now: total ? {cents: Math.round(total.amount * 100), currency: total.currency} : undefined,
+    now: total ? {cents: toCents(total.amount), currency: total.currency} : undefined,
     counted,
     withoutRate: hasOneCurrency ? undefined : currenciesWithoutRate(shown),
     isWaiting: isLoading || !hasLine,
