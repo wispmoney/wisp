@@ -43,7 +43,7 @@ export function MerchantLayer({id, panel, openerOf, onClose}: MerchantLayerProps
       alreadyOpen={last.alreadyOpen}
       title={shownTable ? PERIODS[shownTable.interval].title : 'Merchant'}
       panel={panel}
-      tall
+      fillsPhone
       opener={() => openerOf(merchant)}
       onClose={onClose}
       onBack={shownTable && (() => setTable(undefined))}

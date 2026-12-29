@@ -146,10 +146,12 @@ export function TextLink({
   look = 'action',
   height = 'row',
   className,
+  icon,
   trailingIcon,
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {
+  icon?: ReactNode;
   look?: keyof typeof LINK_LOOKS;
   height?: keyof typeof LINK_HEIGHTS;
 } & LinkWordsProps) {
@@ -164,6 +166,7 @@ export function TextLink({
       )}
       {...props}
     >
+      {icon}
       <LinkWords trailingIcon={trailingIcon}>{children}</LinkWords>
     </Link>
   );

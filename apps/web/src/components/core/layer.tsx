@@ -51,6 +51,7 @@ export type LayerProps = {
   startsAtOpener?: boolean;
   tall?: boolean;
   roomy?: boolean;
+  fillsPhone?: boolean;
   centred?: boolean;
   locked?: boolean;
   showsOnce?: boolean;
@@ -320,6 +321,7 @@ export function Layer({
   startsAtOpener = false,
   tall = false,
   roomy = false,
+  fillsPhone = false,
   centred = false,
   locked = false,
   showsOnce = false,
@@ -462,6 +464,7 @@ export function Layer({
                     'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),var(--spacing-sheet-foot))]',
                     'sheet-height',
                     tall && 'h-dvh',
+                    fillsPhone && 'h-(--sheet-most)',
                     'transition-transform duration-enter ease-settle',
                     'data-ending-style:translate-y-full data-swiping:transition-none motion-safe:data-starting-style:translate-y-full',
                     'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle',
@@ -490,8 +493,12 @@ export function Layer({
               className={cn(
                 'fixed left-1/2 z-40 flex w-tall-dialog -translate-x-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
                 'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
-                search ? 'top-search-top h-search-height' : 'top-1/2 -translate-y-1/2',
-                !search && (tall ? 'h-tall-dialog-height' : 'max-h-tall-dialog-height'),
+                search ? 'top-search-top h-search-height' : 'top-1/2',
+                !search && (fillsPhone ? 'keeps-dialog-top' : '-translate-y-1/2'),
+                !search &&
+                  (tall
+                    ? 'h-tall-dialog-height'
+                    : 'max-h-tall-dialog-height has-data-fills:h-tall-dialog-height'),
               )}
             >
               {content}

@@ -19,7 +19,7 @@ const EXCEPTIONS = {
     'only decides whether it opens': ['addsTo'],
     'only read aloud': ['announced', 'spoken', 'titleAs'],
     'only the room an amount is fitted to': ['longest'],
-    'only where the next step is scrolled to': ['placesItself', 'stepId'],
+    'only where the next step is scrolled to': ['placesItself', 'stepId', 'topBefore'],
     'only where Back finds it scrolled to': ['keepsPlace'],
     'only whether it moves when the browser goes back itself': ['isInAddress'],
   },

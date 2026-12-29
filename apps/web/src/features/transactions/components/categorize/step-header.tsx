@@ -101,7 +101,7 @@ export function SlimBar({
       data-slim-bar
       data-put-away={shown ? undefined : ''}
       className={cn(
-        'pinned-paper -top-(--under-lid) z-20 -mx-edge -mb-slim-bar flex h-slim-bar items-center justify-between gap-3 px-edge font-text transition-opacity duration-press [--pinned-past:0px] after:absolute after:inset-x-0 after:top-full after:h-search-gap after:bg-paper wide:-mx-6 wide:border-b wide:border-rule wide:px-6 wide:after:mt-px',
+        'pinned-paper -top-(--under-lid) z-20 -mx-edge -mb-slim-bar flex h-slim-bar items-center justify-between gap-3 px-edge font-text transition-opacity duration-press [--pinned-past:0px] after:absolute after:inset-x-0 after:top-full after:-mt-hairline after:h-[calc(var(--spacing-search-gap)+var(--spacing-hairline))] after:border-rule after:bg-paper wide:-mx-6 wide:px-6 wide:after:border-t',
         !shown && 'pointer-events-none opacity-0',
       )}
     >

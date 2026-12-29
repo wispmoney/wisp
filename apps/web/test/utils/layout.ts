@@ -360,6 +360,8 @@ export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }
 
+export const UNDER_THE_LID = 1;
+
 export const contentBox = (page: Page) =>
   pageScroller(page).evaluate((card) => {
     const top = card.getBoundingClientRect().top + card.clientTop;
@@ -895,12 +897,16 @@ export const firstWordTop = (part: Locator) =>
     return words.getBoundingClientRect().top;
   });
 
-export const setTextSize = (page: Page, text: string) =>
-  page.addInitScript((size) => {
+export async function setTextSize(page: Page, text: string) {
+  await page.addInitScript((size) => {
     document.addEventListener('DOMContentLoaded', () => {
       document.documentElement.style.fontSize = size;
     });
   }, text);
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size;
+  }, text);
+}
 
 export const HOME_INDICATOR = 34;
 
