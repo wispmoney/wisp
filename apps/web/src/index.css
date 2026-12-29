@@ -919,6 +919,7 @@
   --spacing-reading: 67px;
   --spacing-press-gap: max(0px, var(--spacing-touch) - 1lh);
   --spacing-control-gap: calc(var(--spacing-touch) - var(--spacing-control));
+  --spacing-segment-line: max(var(--spacing-segment), 1.5 * var(--text-segment));
   --spacing-segment-gap: calc(var(--spacing-touch) - var(--spacing-segment));
   --spacing-control-line: clamp(1.05em, var(--spacing-control) / 2, 1.25em);
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));

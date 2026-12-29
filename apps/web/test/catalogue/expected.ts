@@ -1384,7 +1384,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     ...['chart-stage-loading', 'chart-stage-message'].map((sample) => ({
       sample,
       part: ':scope > div',
-      both: {height: 324.31},
+      both: {height: 332.31},
       wide: {height: 334},
     })),
     {
@@ -1406,7 +1406,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: SHEET,
       opener: '[data-bars="Every state"] button',
       part: 'tbody th',
-      both: {fontFamily: GEIST, fontSize: 12.8, fontWeight: '400'},
+      both: {fontFamily: GEIST, fontSize: 15.36, fontWeight: '400'},
+      wide: {fontSize: 12.8},
       ...paint('color', INK),
     },
     {

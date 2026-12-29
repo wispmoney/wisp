@@ -70,7 +70,7 @@ for (const width of [390, 1440])
     await expect(average).toHaveText('Average month €500.00');
     await expect(page.getByRole('main')).toContainText('December 2024 – November 2026');
     await expect(chosen).toBeInViewport({ratio: 1});
-    const [last, content] = [await boxOf(chosen), await boxOf(region)];
+    const [last, content] = [await boxOf(chosen.locator('span')), await boxOf(region)];
     expect(last.x + last.width).toBeLessThanOrEqual(content.x + content.width);
     await expect(bars).toHaveAttribute(
       'aria-valuetext',

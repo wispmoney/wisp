@@ -171,7 +171,7 @@ const secondWeek = async (page: Page) => {
   return {x: x + (width * 1.5) / 6, y: y + height / 2};
 };
 const reading = (page: Page) => page.locator('[data-chart-reading]');
-const SECOND_WEEK = 'Week of 14 Sep Sign-ups 11Activated 6Activated so far 15';
+const SECOND_WEEK = 'Week of 14 Sep Sign-ups 11 Activated 6 Activated so far 15';
 
 test('a week the mouse points at or presses is read above the chart, keys walk the weeks, and Week by week lists them all', async ({
   page,

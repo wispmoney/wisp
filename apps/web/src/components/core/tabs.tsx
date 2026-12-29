@@ -91,7 +91,7 @@ export function TabStrip(props: Omit<TabsProps, 'children'>) {
 export const TabsBone = () => (
   <div
     aria-hidden
-    className='h-segment w-48 max-w-full rounded-segment bg-surface pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)]'
+    className='h-segment-line w-48 max-w-full rounded-segment bg-surface pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)]'
   />
 );
 
