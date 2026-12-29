@@ -16,11 +16,15 @@ import {
   atUsualText,
   boxOf,
   expectLoaded,
+  firstWordTop,
   layoutShifts,
+  pressableHeight,
+  unevenWords,
   visibleText,
   wordsUnder,
 } from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {spent} from '../../utils/trends';
 
 const spentSummary = (page: Page) => transactionList(page).summary;
 const listed = (page: Page, name: string) => transactionRow(page, name).root;
@@ -390,10 +394,58 @@ test('several accounts that joined later get one line on Home and in a category,
   }
 });
 
+for (const width of [360, 1480])
+  test(`at ${width}px the comparison with its links stands level and in one size on Home and Trends`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    for (const bank of severalJoined()) await bankData(bank);
+    for (const [path, line] of [
+      ['/', home(page).delta],
+      ['/trends', spent(page).delta],
+    ] as const) {
+      await page.goto(path);
+      await expect(line).toContainText(/ (than|as|with) /);
+      await expectLoaded(page);
+      expect(await unevenWords(line), path).toEqual([]);
+    }
+  });
+
+for (const width of [390, 1480])
+  test(`at ${width}px the comparison stands at one distance below the figure, with and without a line on accounts that joined later`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const [current, joined] = severalJoined();
+    const distances = async () => {
+      const found: number[] = [];
+      for (const [path, figure, delta] of [
+        ['/', home(page).figure, home(page).delta],
+        ['/trends', spent(page).amount, spent(page).delta],
+      ] as const) {
+        await page.goto(path);
+        await expect(delta).toContainText(/ (than|as|with) /);
+        await expectLoaded(page);
+        found.push((await firstWordTop(delta)) - (await boxOf(figure)).y);
+      }
+      return found;
+    };
+    await bankData(current);
+    const [onHome, onTrends] = await distances();
+    await bankData(joined);
+    const line = page.getByRole('button', {name: '2 accounts count from a later date'});
+    const [onHomeWithLine, onTrendsWithLine] = await distances();
+    await expect(line).toBeVisible();
+    expect(onHomeWithLine).toBeCloseTo(onHome, 0);
+    expect(onTrendsWithLine).toBeCloseTo(onTrends, 0);
+  });
+
 test.describe('on a touch phone 320 px wide', () => {
   test.use({viewport: {width: 320, height: 800}, hasTouch: true, isMobile: true});
 
-  test('the line on several accounts that joined later takes presses across 44 px without reaching the words above it', async ({
+  test('the line on several accounts that joined later takes presses across 44 px without reaching the words or the choice above it', async ({
     page,
     bankData,
   }) => {
@@ -404,6 +456,19 @@ test.describe('on a touch phone 320 px wide', () => {
       await expect(line).toBeVisible();
       await expectLoaded(page);
       expect(await wordsUnder(line, {within: 42}), path).toEqual([]);
+    }
+    for (const phone of [320, 390, 820]) {
+      await page.setViewportSize({width: phone, height: 800});
+      await page.goto('/trends');
+      const {delta} = spent(page);
+      await expect(line).toBeVisible();
+      await expectLoaded(page);
+      const choice = delta.getByRole('button', {name: /^Compared with /});
+      for (const [name, control] of Object.entries({choice, line, figure: spent(page).amount}))
+        expect(await pressableHeight(control), `${name} at ${phone}px`).toBeGreaterThanOrEqual(43);
+      const {x, y, width, height} = await boxOf(choice);
+      await page.touchscreen.tap(x + width / 2, y + height / 2 + 18);
+      await expect(page.getByRole('dialog', {name: 'Compare with'})).toBeVisible();
     }
   });
 });

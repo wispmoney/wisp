@@ -9,7 +9,7 @@ import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} 
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
-import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
+import {animationsSettled, atLargeText, boxOf, layoutShifts, unevenWords} from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {startMonthOn} from '../../utils/trends';
@@ -321,6 +321,7 @@ test('a picked range goes in the address and draws the line by day for 3 months 
   expect(days).toBeGreaterThan(88);
   await expect(chart).toHaveAttribute('aria-valuemax', String(days));
   await expect(note).toContainText(`than on ${shortLabel(latest().from, now)}`);
+  expect(await unevenWords(note)).toEqual([]);
 
   await range.getByRole('tab', {name: 'All time'}).click();
   await expect(page).toHaveURL(/\/accounts\?range=all$/);

@@ -23,7 +23,7 @@ import {
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
-import type {KeptRoom} from '@/hooks/use-kept-room';
+import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
 import {dayLabel} from '@/utils/day-labels';
 
 import type {useCategories} from '../api/report-reads';
@@ -51,7 +51,7 @@ import {
 import {SpendingBreakdown} from './spending-breakdown';
 import {UncountedNote} from './uncounted-note';
 
-type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null};
+type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null; room: KeptRoom};
 
 const VIEWS: Record<
   NonNullable<TrendsSearch['view']> | 'spending',
@@ -184,6 +184,7 @@ export function PeriodReport({
     : pace && noPaceData(pace, period, {words, isAwaited});
   const isPeriodKnown = !isTogether || notCovered === null;
   const missing = isTogether ? null : notCovered;
+  useSettledRoom(room, columns, {isSettled: Boolean(missing), answer: round});
   const notesAbove = !isTogether && (
     <SpendingNotes
       part={PART}
@@ -235,7 +236,7 @@ export function PeriodReport({
           {(pickedDay) => readingOf({...figures, pickedDay})}
         </PickedDayKeeper>
       </section>
-      {breakdown?.({figures, columns}) ?? (
+      {breakdown?.({figures, columns, room}) ?? (
         <SpendingBreakdown
           {...{figures, columns, room, search, isVisitInTime, categoriesFailure}}
           spending={isPeriodKnown ? spending : undefined}
