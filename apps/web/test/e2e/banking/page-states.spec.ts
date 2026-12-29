@@ -124,17 +124,17 @@ test.describe('What a page says before it has data', () => {
     {status: 'FAILED', says: FAILED},
     {status: 'RATE_LIMITED', says: 'No transactions from Example Bank yet'},
   ] as const)
-    test(`a bank that sent nothing and is ${status} is named once on every page, at the same height, with the way to Accounts`, async ({
-      page,
-      bankData,
-    }) => {
-      await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Account'}]});
-      await transformBankConnections(page, (all) =>
-        all.map((one) => ({...notSynced(status)(one), createdAt: '2026-01-01T09:00:00Z'})),
-      );
-      const main = page.getByRole('main');
-      const message = main.getByRole('region', {name: says});
-      for (const width of [390, 1440]) {
+    for (const width of [390, 1440])
+      test(`at ${width} px, a bank that sent nothing and is ${status} is named once on every page, at the same height, with the way to Accounts`, async ({
+        page,
+        bankData,
+      }) => {
+        await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Account'}]});
+        await transformBankConnections(page, (all) =>
+          all.map((one) => ({...notSynced(status)(one), createdAt: '2026-01-01T09:00:00Z'})),
+        );
+        const main = page.getByRole('main');
+        const message = main.getByRole('region', {name: says});
         await page.setViewportSize({width, height: 900});
         const tops: number[] = [];
         for (const [path, name] of [
@@ -165,8 +165,7 @@ test.describe('What a page says before it has data', () => {
           await expect(accountsPage(page).accounts).toHaveCount(isInAccounts ? 1 : 0);
         }
         expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1.5);
-      }
-    });
+      });
 
   test('on a phone, the arrow on Accounts goes back to the Home whose message opened it, also after a reload and after the session expired', async ({
     page,
