@@ -7,7 +7,14 @@ import {
 
 import {API_URL, accountsPage, addDataPage, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {errorReply, fulfillError, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillError,
+  holdRequests,
+  mockBankRefresh,
+  transformBankConnections,
+} from '../../utils/api-mocks';
+import {reopenTab} from '../../utils/bank-refresh';
 import {requestsAnswered} from '../../utils/clock';
 import {
   BANK,
@@ -270,13 +277,13 @@ for (const width of [1440, 390]) {
     await expectAccessible(page);
   });
 
-  test(`a refused join says why in the question and keeps the choices, and offline nothing can be joined, at ${width}px`, async ({
+  test(`a refused join says why in the question and keeps the choices, offline nothing can be joined, and an account deleted later has no details, at ${width}px`, async ({
     page,
     context,
     bankData,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await bankWithImportedAccounts(page, bankData);
+    const {importedCurrent} = await bankWithImportedAccounts(page, bankData);
     await page.goto('/accounts');
     await accountsPage(page).bank(BANK).getByRole('button', {name: 'Review'}).click();
     const {dialog, entries} = joinDialog(page);
@@ -286,7 +293,11 @@ for (const width of [1440, 390]) {
       ['sync_running', 'Bank sync is in progress. Try again in a moment.', 'Try again'],
       ['join_unavailable', 'Some of these accounts can no longer be joined.', 'Join 2 accounts'],
     ]) {
-      await errorReply(page, JOIN_URL, {times: 1, body: {statusCode: 409, message: why, code}});
+      await errorReply(page, JOIN_URL, {
+        times: 1,
+        status: 409,
+        body: {statusCode: 409, message: why, code},
+      });
       await confirm.click();
       await expect(dialog.getByRole('alert')).toHaveText(why);
       await expect(confirm).toHaveAccessibleName(next);
@@ -294,6 +305,22 @@ for (const width of [1440, 390]) {
     }
     await context.setOffline(true);
     await expect(dialog.getByRole('button', {name: /^Offline/})).toBeDisabled();
+    await context.setOffline(false);
+
+    await dialog.getByRole('button', {name: 'Not now'}).click();
+    await expect(dialog).toBeHidden();
+    const accounts = accountsPage(page);
+    await accounts.account('Example Current').click();
+    await expect(accounts.hideSwitch).toBeVisible();
+    await transformBankConnections(page, (connections) =>
+      connections.map((connection) => ({
+        ...connection,
+        bankAccounts: connection.bankAccounts.filter(({id}) => id !== importedCurrent),
+      })),
+    );
+    await reopenTab(page);
+    await expect(accounts.panel).toContainText("Couldn't find this account");
+    await expect(page).toHaveURL(new RegExp(`accountId=${importedCurrent}`));
   });
 
   test(`with many imported accounts to ask about, keeps the question and its answer in view and scrolls the list, at ${width}px`, async ({
