@@ -1,7 +1,7 @@
 import {type Locator, expect, test} from '@playwright/test';
 
 import {openCatalogue} from '../utils/catalogue';
-import {atLargeText, atUsualText} from '../utils/layout';
+import {atLargeText, atUsualText, boxOf} from '../utils/layout';
 
 const SAMPLES = [
   'primary-failed',
@@ -61,3 +61,19 @@ for (const {size, atSize} of [
           .toBeLessThan(0.15);
     });
   });
+
+test('a key hint that is hidden on a phone takes no room in its button', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await openCatalogue(page, {sections: ['layers']});
+  await page.locator('[data-sample="tall-open"]').click();
+  for (const name of ['Previous', 'Next']) {
+    const button = page.getByRole('dialog').getByRole('button', {name});
+    await expect(button.locator('[data-key-hint]')).toBeHidden();
+    const {width} = await boxOf(button);
+    await button.evaluate((element) => {
+      const hint = element.querySelector('[data-key-hint]')!;
+      [...element.children].find((part) => part.contains(hint))!.remove();
+    });
+    expect((await boxOf(button)).width, name).toBe(width);
+  }
+});

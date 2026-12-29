@@ -246,6 +246,7 @@ export type ButtonVariant = keyof typeof VARIANTS;
 
 type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon?: ReactNode;
+  iconClassName?: string;
   trailingIcon?: ReactNode;
   busy?: boolean;
   busyLabel?: string;
@@ -290,6 +291,7 @@ const STACKED = 'col-start-1 row-start-1';
 export function Button({
   variant = 'primary',
   icon,
+  iconClassName,
   trailingIcon,
   busy = false,
   busyLabel,
@@ -320,7 +322,7 @@ export function Button({
         aria-hidden={busy || undefined}
         className={cn('flex items-center [gap:inherit]', busy && 'opacity-0')}
       >
-        <IconInLine>{icon}</IconInLine>
+        <IconInLine className={iconClassName}>{icon}</IconInLine>
         {children}
       </span>
       {busy && (
@@ -337,7 +339,9 @@ export function Button({
   );
   const stacked = (
     <>
-      <IconInLine>{busy && icon ? spinner : icon}</IconInLine>
+      <IconInLine className={busy ? undefined : iconClassName}>
+        {busy && icon ? spinner : icon}
+      </IconInLine>
       <span
         className={cn(
           'relative grid min-w-0 items-center',

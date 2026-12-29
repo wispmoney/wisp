@@ -1,4 +1,6 @@
 import type {ReactNode} from 'react';
 
-export const IconInLine = ({children}: {children: ReactNode}) =>
-  children ? <span className='icon-line'>{children}</span> : null;
+import {cn} from '@/utils/cn';
+
+export const IconInLine = ({className, children}: {className?: string; children: ReactNode}) =>
+  children ? <span className={cn('icon-line', className)}>{children}</span> : null;

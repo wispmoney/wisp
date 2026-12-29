@@ -21,7 +21,7 @@ export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitlePr
             data-open-all
             aria-expanded={isAllOpen}
             icon={<Repeat />}
-            className='max-sm:[&>.icon-line]:hidden'
+            iconClassName='max-sm:hidden'
             onClick={onAll}
           >
             All recurring

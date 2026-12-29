@@ -16,7 +16,7 @@ export function UndoButton({undo, onUndo}: {undo: UndoState; onUndo: () => void}
       disabled={!online}
       onClick={onUndo}
       icon={<Undo2 aria-hidden />}
-      className='not-tight-header:[&>.icon-line]:hidden'
+      iconClassName='not-tight-header:hidden'
     >
       <span className='tight-header:sr-only'>Undo</span>
     </Button>

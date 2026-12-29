@@ -1788,11 +1788,10 @@
 }
 
 @utility icon-line {
-  display: grid;
-  flex: none;
-  place-items: center;
-  &:has(> svg) {
+  display: contents;
+  &:where(:has(> svg)) {
     display: block;
+    flex: none;
     height: 1lh;
     white-space: nowrap;
   }
