@@ -26,15 +26,15 @@ The `browserslist` list in `package.json` names a fixed minimum version per brow
 
 `public/first-theme.js` gives the page its theme (the one chosen in Wisp, else the device's) before the first paint, so a slow start isn't white in dark theme. It blocks the paint, so keep it tiny. It needs to run in supported browsers only: an older one gets its message, in the device's theme, from `public/browser-check.js`. It is a file because the content security policy allows no inline script, and it reads the storage key that `src/providers/theme.provider.tsx` writes.
 
-`config/opening.ts` then draws the page's frame before the app's code has run: the bar or dock, the title's place and still grey shapes. The build renders it from the components and class lists the real pages use (`src/components/shell/opening`), so the browser lays it out at every width and text size. When the top of a page changes, change its frame too; `test/e2e/navigation/opening.spec.ts` compares the two.
+`config/opening.ts` then draws the page's frame before the app's code has run: the bar or dock, the title's place and still grey shapes. The build renders it from the components and class lists the real pages use (`src/components/shell/opening`). When the top of a page changes, change its frame too; `test/e2e/navigation/opening.spec.ts` compares the two.
 
-- It holds no figure, name or other account data. The address and whether a saved account is on the device choose it; without one, an address in the app gets the login page's frame. The person may still be logged in, so that frame asks for neither the login page's code nor its title font, which would hold up the app's code. An address with a search, or below a main page, gets only the bar or dock. Step pages, links from emails and public pages share plain frames.
+- It holds no figure, name or other account data. The address and whether a saved account is on the device choose it; without one, an address in the app gets the login page's frame. The person may still be logged in, so that frame loads neither the login page's code nor its title font: they would hold up the app's code. An address with a search, or below a main page, gets only the bar or dock. Step pages, links from emails and public pages share plain frames.
 - It is hidden from assistive technology, can't be focused, and goes once `#root` has a `main`, or when a script fails to load or breaks.
-- The same script asks for the page's code at low priority. Keep it small: it shares the line with the app's code.
+- Its script also asks for the page's code. Keep it small: it shares the line with the app's code.
 - A page's first loading state shows the controls its frame shows: `only-bones` (`src/index.css`) hides all but grey shapes and parts marked `data-stands`.
-- It sends no request to the API: only the app checks the session, behind its own guards.
-- The frame stands still in a box of its own (`contain-strict`). Moving shapes, or a frame in the page's flow, make a slow phone work out the styles twice, and the figures come later.
-- No rule in `src/index.css` starts at `body:has(…)` or `:root:has(…)`. Chrome then works out the styles of the whole page again when the frame goes, and after many later changes. Mark the root from `src/components/core/page-marks.ts` instead.
+- Only the app checks the session: the script sends nothing to the API.
+- The frame stands still in a box of its own (`contain-strict`). Moving shapes, or a frame in the page's flow, hold up the figures on a slow phone.
+- No rule in `src/index.css` starts at `body:has(…)` or `:root:has(…)`. Chrome then works out the whole page's styles again when the frame goes. Mark the root instead (`src/components/core/page-marks.ts`).
 
 ## `NODE_ENV` changes the build
 

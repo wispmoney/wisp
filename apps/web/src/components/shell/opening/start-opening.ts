@@ -105,13 +105,14 @@ function fitTitle(frame: HTMLElement) {
     words.style.fontSize = scale < 1 ? `${scale}em` : '';
   };
   fit();
-  void document.fonts.ready.then(fit);
+  new ResizeObserver(fit).observe(copy.children[0]);
 }
 
 const skipTitleFont = (frame: HTMLElement) =>
-  frame
-    .querySelectorAll('.font-display')
-    .forEach(({classList}) => classList.replace('font-display', 'font-display-late'));
+  frame.querySelectorAll('.font-display').forEach(({classList}) => {
+    classList.replace('font-display', 'font-display-late');
+    classList.add('whitespace-nowrap');
+  });
 
 function draw(
   kind: OpeningKind,

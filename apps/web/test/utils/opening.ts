@@ -28,7 +28,7 @@ export async function openBeforeCode(page: Page, address: string) {
   const release = await holdRequests(page, MAIN_CODE);
   await page.goto(address, {waitUntil: 'commit'});
   await expect(openingFrame(page).frame).toBeVisible();
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
   return release;
 }
 

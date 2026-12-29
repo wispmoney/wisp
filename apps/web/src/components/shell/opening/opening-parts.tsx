@@ -30,7 +30,7 @@ import {cn} from '@/utils/cn';
 import {CALENDAR} from './opening-calendar';
 
 export const TitleBone = ({words, look = PAGE_TITLE}: {words: string; look?: string}) => (
-  <h1 data-part='title' className={`font-display-late ${look}`}>
+  <h1 data-part='title' className={`font-display ${look}`}>
     <WordBone words={words} />
   </h1>
 );
