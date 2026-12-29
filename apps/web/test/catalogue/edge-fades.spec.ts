@@ -138,6 +138,29 @@ for (const look of [{forcedColors: 'active'}, {contrast: 'more'}] as const)
     expect(await fadesOf(page, 'fades')).toEqual({top: 1, bottom: 1});
   });
 
+test('with more contrast, a thin line stands where a step’s buttons cover its text', async ({
+  page,
+}) => {
+  await page.emulateMedia({contrast: 'more'});
+  await page.setViewportSize({width: 390, height: 844});
+  await openCatalogue(page, {sections: ['step-pages']});
+  await page.locator('[data-sample="step-page-scrolls-open"]').click();
+  const foot = page.locator('[data-sample="step-page-scrolls"] .step-foot');
+  await expect(foot).toHaveAttribute('data-covers');
+  const line = await foot.evaluate((element) => {
+    const {height, opacity, backgroundImage} = getComputedStyle(element, '::before');
+    return {height, opacity, backgroundImage};
+  });
+  expect(line).toEqual({height: '1px', opacity: '1', backgroundImage: 'none'});
+});
+
+test('in a low window, where headings scroll away, the list fades at its top', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 280});
+  await openCatalogue(page, {sections: ['lists']});
+  await scrollTo(page, 'fades-pinned', MIDDLE);
+  expect(await fadesOf(page, 'fades-pinned')).toEqual({top: 24, bottom: 24});
+});
+
 test('print shows no fades', async ({page}) => {
   await openAt(page, 1440);
   await scrollTo(page, 'fades', MIDDLE);

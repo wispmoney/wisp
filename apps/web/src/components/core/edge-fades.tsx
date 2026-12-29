@@ -1,6 +1,6 @@
 import {type RefObject, useLayoutEffect, useRef} from 'react';
 
-import {pinnedIn} from './page-marks';
+import {hasPinning, pinnedIn} from './page-marks';
 import {ScrollEdge} from './scroll-edge';
 
 const EDGES = ['top', 'bottom', 'left', 'right'] as const;
@@ -40,7 +40,7 @@ export function EdgeFades({scroller}: {scroller: RefObject<HTMLElement | null>})
     const pinned = pinnedIn(view);
     const draw = () => {
       const hidden = isScroller ? beyond(view) : {...NOTHING};
-      if (pinned.length > 0) hidden.top = 0;
+      if (hidden.top > 0 && hasPinning(pinned)) hidden.top = 0;
       const most = {
         top: mostIn(view.clientHeight),
         bottom: mostIn(view.clientHeight),

@@ -43,6 +43,7 @@ import {
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
+import {coloursIn} from '../../utils/pixels';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -200,6 +201,26 @@ test('opens an account in the panel without moving its row, and closing it by it
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(leftAt);
   await page.goBack();
   await expect(page).toHaveURL('/');
+});
+
+test('the close button of an open account stays whole while its details scroll under it', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 500});
+  const accountId = await dailySpending(page, bankData);
+  await page.goto(`/accounts?accountId=${accountId}`);
+  const {panel, closePanel} = accountsPage(page);
+  await expect(panel.getByRole('region', {name: 'Transactions'})).toBeVisible();
+  await animationsSettled(panel);
+  const {x, y, width} = await boxOf(closePanel);
+  const topOfButton = () => coloursIn(page, {x: x + width / 2 - 3, y: y + 2, width: 6, height: 6});
+  const before = await topOfButton();
+  await panel.getByRole('heading', {name: 'Daily spending'}).hover();
+  await page.mouse.wheel(0, 60);
+  await expect(panel.locator('[data-edge-fade="top"][data-on]')).toBeAttached();
+  await animationsSettled(panel);
+  expect(await topOfButton()).toEqual(before);
 });
 
 test('with 3 months picked, an account’s panel lists all its transactions on Transactions', async ({

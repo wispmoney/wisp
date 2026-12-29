@@ -1,6 +1,6 @@
 import {useEffect, useEffectEvent, useRef} from 'react';
 
-import {isInPinned, pinnedIn} from './page-marks';
+import {hasPinning, isInPinned, isPinning, pinnedIn} from './page-marks';
 import {useWide} from './use-wide';
 
 const PUT_AWAY = 'data-put-away';
@@ -16,8 +16,7 @@ type Edges = {under: Edge; over: Edge};
 const NO_EDGES: Edges = {under: {at: 0, depth: 0}, over: {at: 0, depth: 0}};
 type Bar = {bar: Element; box: DOMRect; pin: number};
 
-const isPinned = ({bar}: Bar) =>
-  !bar.hasAttribute(PUT_AWAY) && getComputedStyle(bar).position === 'sticky';
+const isPinned = ({bar}: Bar) => !bar.hasAttribute(PUT_AWAY) && isPinning(bar);
 
 function contentAfter(bar: Element) {
   let next = bar.nextElementSibling;
@@ -99,7 +98,7 @@ export function ScrollEdge({scrollerOf, isAlsoWide = false}: ScrollEdgeProps) {
     if (!scroller) return;
     const isDrawn = () => Boolean(under.current?.offsetParent);
     const pinned = pinnedIn(scroller);
-    const drawsEdge = () => !isAlsoWide || pinned.length > 0;
+    const drawsEdge = () => !isAlsoWide || hasPinning(pinned);
     const most = fadeDepth();
     let frame = 0;
     const place = () => {

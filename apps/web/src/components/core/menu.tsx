@@ -168,7 +168,7 @@ export function Menu({title, trigger, children, ...props}: MenuProps) {
 function MenuBody({children}: {children: ReactNode}) {
   const body = useRef<HTMLDivElement>(null);
   return (
-    <div className='relative -mx-bleed under-lid flex min-h-0 flex-1 flex-col whole:flex-none'>
+    <div className='relative isolate -mx-bleed under-lid flex min-h-0 flex-1 flex-col whole:flex-none'>
       <div
         ref={body}
         data-popup-body

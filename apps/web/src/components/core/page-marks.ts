@@ -7,6 +7,15 @@ const PINNED = 'pinned-paper';
 export const pinnedIn = (scroller: Element) => scroller.getElementsByClassName(PINNED);
 export const isInPinned = (part: Element) => part.closest(`.${PINNED}`) !== null;
 
+const LOW_WINDOW = '(height < 300px)';
+
+export const isPinning = (part: Element) => {
+  const {position, top} = getComputedStyle(part);
+  return position === 'sticky' && top !== 'auto';
+};
+export const hasPinning = (parts: HTMLCollection) =>
+  parts.length > 0 && (!window.matchMedia(LOW_WINDOW).matches || [...parts].some(isPinning));
+
 function holds(onChange: (isHeld: boolean) => void) {
   let holders = 0;
   const change = (by: 1 | -1) => {

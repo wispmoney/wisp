@@ -1393,6 +1393,15 @@
     opacity: 0;
     pointer-events: none;
     content: '';
+    @media (forced-colors: active) or (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+      inset-block-start: calc(var(--spacing-hairline) * -1);
+      height: var(--spacing-hairline);
+      background: var(--color-rule);
+    }
+    @media (forced-colors: active) {
+      background: CanvasText;
+      forced-color-adjust: none;
+    }
   }
   &[data-scrolled]::before {
     transition: opacity var(--transition-duration-fade-in);
@@ -1837,8 +1846,10 @@
   @media print {
     display: none;
   }
-  @variant short {
-    display: none;
+  &:not(.also-wide) {
+    @variant short {
+      display: none;
+    }
   }
 }
 

@@ -42,7 +42,7 @@ const ScrollArea = React.forwardRef<
   return (
     <ScrollAreaPrimitive.Root
       ref={ref}
-      className={cn('relative overflow-hidden', className)}
+      className={cn('relative overflow-hidden', !isPage(viewportProps) && 'isolate', className)}
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
@@ -81,7 +81,12 @@ const NativeScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
     const view = React.useRef<HTMLDivElement>(null);
     const [horizontal, setHorizontal] = React.useState(false);
     return (
-      <div ref={ref} dir={dir} className={cn('relative overflow-hidden', className)} {...props}>
+      <div
+        ref={ref}
+        dir={dir}
+        className={cn('relative overflow-hidden', !isPage(viewportProps) && 'isolate', className)}
+        {...props}
+      >
         <div
           ref={view}
           data-radix-scroll-area-viewport=''
@@ -145,7 +150,7 @@ type NativeScrollerProps = React.ComponentPropsWithoutRef<'div'> & {'data-testid
 function NativeScroller({className, children, ...props}: NativeScrollerProps) {
   const view = React.useRef<HTMLDivElement>(null);
   return (
-    <div className={cn('relative flex min-h-0 flex-col', className)}>
+    <div className={cn('relative isolate flex min-h-0 flex-col', className)}>
       <div
         ref={view}
         className='min-h-0 flex-1 scroll-p-fade-room overflow-y-auto overscroll-contain'

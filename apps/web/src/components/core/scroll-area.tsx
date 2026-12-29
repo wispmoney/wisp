@@ -44,7 +44,10 @@ export function ScrollArea({
   };
   if (COARSE_POINTER)
     return (
-      <div {...props} className={cn('scroll-ring relative flex flex-col', className)}>
+      <div
+        {...props}
+        className={cn('scroll-ring relative flex flex-col', !isPage && 'isolate', className)}
+      >
         <TouchScroller
           box={view}
           label={label}
@@ -63,7 +66,10 @@ export function ScrollArea({
       </div>
     );
   return (
-    <BaseScrollArea.Root {...props} className={cn('scroll-ring relative flex flex-col', className)}>
+    <BaseScrollArea.Root
+      {...props}
+      className={cn('scroll-ring relative flex flex-col', !isPage && 'isolate', className)}
+    >
       <BaseScrollArea.Viewport
         ref={view}
         role='group'

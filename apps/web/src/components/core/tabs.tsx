@@ -89,7 +89,7 @@ export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
     area.scrollLeft += tab.left + tab.width / 2 - (room.left + room.width / 2);
   }, [value, items.length]);
   return (
-    <div className='relative max-wide:-mx-edge pointer-coarse:-my-1'>
+    <div className='relative isolate max-wide:-mx-edge pointer-coarse:-my-1'>
       <div
         ref={strip}
         onFocus={showFocused}

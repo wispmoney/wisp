@@ -68,7 +68,7 @@ const Shops = () => (
 function ShortArea() {
   const area = useRef<HTMLDivElement>(null);
   return (
-    <div data-sample='fades-short' className='relative'>
+    <div data-sample='fades-short' className='relative isolate'>
       <div
         ref={area}
         role='group'

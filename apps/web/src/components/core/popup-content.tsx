@@ -75,7 +75,7 @@ export function PopupContent({whole, onParts, className, children}: PopupContent
     <div
       data-whole={whole || undefined}
       className={cn(
-        'contents whole:relative whole:-mx-(--popup-bleed) whole:flex whole:min-h-0 whole:flex-col',
+        'contents whole:relative whole:isolate whole:-mx-(--popup-bleed) whole:flex whole:min-h-0 whole:flex-col',
         className,
       )}
     >

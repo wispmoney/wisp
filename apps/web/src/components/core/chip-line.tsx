@@ -22,7 +22,7 @@ export function ChipLine({settings, chipsRef, children}: ChipLineProps) {
       bringIntoLine(view.current!, chipsRef.current!.querySelectorAll(CHIP)[changed]);
   }, [settings, chipsRef]);
   return (
-    <ScrollArea.Root className='relative -my-1 min-w-0 flex-1'>
+    <ScrollArea.Root className='relative isolate -my-1 min-w-0 flex-1'>
       <ScrollArea.Viewport
         ref={view}
         tabIndex={-1}
