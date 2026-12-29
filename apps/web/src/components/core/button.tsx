@@ -120,7 +120,7 @@ export function LinkWords({trailingIcon, children}: LinkWordsProps) {
   const words = [children].flat().join('');
   const lastWord = trailingIcon ? words.lastIndexOf(' ') + 1 : words.length;
   return (
-    <span className='min-w-0'>
+    <span className='min-w-0 font-text'>
       <MoneyWords size='link'>{words.slice(0, lastWord)}</MoneyWords>
       {trailingIcon && (
         <span className='whitespace-nowrap [&_svg]:ml-link-gap [&_svg]:inline [&_svg]:align-[-0.19em]'>
