@@ -192,3 +192,21 @@ for (const {when, prepare, open} of [
       release();
     }
   });
+
+test('a statement-file account without imports offers its first file and lists no transactions', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({statementFiles: true, accounts: [{alias: 'Example Card'}]});
+  await page.goto('/accounts');
+
+  const accounts = accountsPage(page);
+  await accounts.account('Example Card').click();
+  const panel = accounts.panel;
+  const imports = panel.getByRole('region', {name: 'Imports'});
+  await expect(imports).toContainText('No imports yet');
+  await expect(imports.getByRole('button', {name: 'Import a file'})).toBeVisible();
+  const transactions = panel.getByRole('region', {name: 'Transactions'});
+  await expect(transactions).toContainText('No transactions yet');
+  await expect(transactions.getByRole('link', {name: 'All'})).toHaveCount(0);
+});

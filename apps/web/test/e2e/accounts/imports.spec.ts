@@ -44,6 +44,17 @@ const statement = (name: string, ...statements: Statement[]) =>
 
 const shopping = (day: string, amount = '-12.50') => ({amount, day, info: `Example Shop ${day}`});
 
+async function countTimesOff(button: Locator) {
+  const times = await button.evaluateHandle((element) => {
+    const seen = {off: 0};
+    new MutationObserver(() => {
+      if ((element as HTMLButtonElement).disabled) seen.off += 1;
+    }).observe(element, {attributeFilter: ['disabled']});
+    return seen;
+  });
+  return () => times.evaluate(({off}) => off);
+}
+
 async function importAs(page: Page, alias: string, file: ReturnType<typeof statement>) {
   const {accounts} = await importStatements(page.request, [file]);
   const connections = (await (
@@ -158,9 +169,14 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(
       confirm.getByRole('list', {name: 'Deleted too'}).getByRole('listitem'),
     ).toHaveCount(1);
-    await confirm.getByRole('button', {name: 'Delete import'}).click();
+    const remove = confirm.getByRole('button', {name: 'Delete import'});
+    await expect(remove).toBeEnabled();
+    const timesOff = await countTimesOff(remove);
+    await remove.click();
     const again = confirm.getByRole('button', {name: 'Try again'});
     await expect(confirm.getByText("Couldn't delete the import. Try again.")).toBeVisible();
+    await expect(again).toBeEnabled();
+    expect(await timesOff(), 'the button stays on, or WebKit takes the focus from it').toBe(0);
     await expect(again).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await again.click();
@@ -776,23 +792,5 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);
     await expect(panel.getByRole('button', {name: 'Delete account'})).toBeVisible();
     expect(refreshes.filter((url) => url.includes(card.connectionId))).toEqual([]);
-  });
-
-  test('a statement-file account without imports offers its first file and lists no transactions', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData({statementFiles: true, accounts: [{alias: 'Example Card'}]});
-    await page.goto('/accounts');
-
-    const accounts = accountsPage(page);
-    await accounts.account('Example Card').click();
-    const panel = accounts.panel;
-    const imports = panel.getByRole('region', {name: 'Imports'});
-    await expect(imports).toContainText('No imports yet');
-    await expect(imports.getByRole('button', {name: 'Import a file'})).toBeVisible();
-    const transactions = panel.getByRole('region', {name: 'Transactions'});
-    await expect(transactions).toContainText('No transactions yet');
-    await expect(transactions.getByRole('link', {name: 'All'})).toHaveCount(0);
   });
 });
