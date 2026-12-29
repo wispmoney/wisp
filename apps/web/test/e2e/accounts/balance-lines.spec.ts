@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {
   BankBalanceTrend,
   TestBankDataRequest,
@@ -10,6 +10,7 @@ import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
 import {animationsSettled, atLargeText, boxOf, layoutShifts, unevenWords} from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {startMonthOn} from '../../utils/trends';
@@ -204,11 +205,14 @@ test("an import that ends the total's line early is named under it with its last
     const loading = await places();
     release();
     await expect(chart).toBeVisible();
-    await expect(
-      total
-        .getByRole('paragraph')
-        .filter({hasText: `Example Card has no data after ${shortLabel(lastDay, now)}`}),
-    ).toBeVisible();
+    const late = total
+      .getByRole('paragraph')
+      .filter({hasText: `Example Card has no data after ${shortLabel(lastDay, now)}`});
+    await expect(late).toBeVisible();
+    await expect(late.locator('svg').first()).toHaveCSS(
+      'color',
+      await themeColour(page, 'attention'),
+    );
     expect(await places()).toEqual(loading);
   } finally {
     releaseCovered();
@@ -305,7 +309,7 @@ test('a picked range goes in the address and draws the line by day for 3 months 
   page,
   bankData,
 }) => {
-  const {note, chart, range, latest, now} = await totalBalanceLine(page, bankData);
+  const {accounts, note, chart, range, latest, now} = await totalBalanceLine(page, bankData);
   await page.goto('/accounts');
   await expect(chart).toHaveAttribute('aria-valuemax', '12');
   await chart.focus();
@@ -332,6 +336,24 @@ test('a picked range goes in the address and draws the line by day for 3 months 
   await range.getByRole('tab', {name: '1 year'}).click();
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(chart).toHaveAttribute('aria-valuemax', '12');
+
+  const sentenceToLine = async (scope: Locator) =>
+    Math.round(
+      (await boxOf(accounts.balanceLine(scope))).y - (await boxOf(accounts.balanceNote(scope))).y,
+    );
+  await accounts.account('Example Checking').click();
+  const ownLine = accounts.balanceLine(accounts.panel);
+  await expect(ownLine).toHaveAttribute('aria-valuemax', '12');
+  await animationsSettled(accounts.panel);
+  expect(await sentenceToLine(accounts.panel)).toBe(await sentenceToLine(accounts.total));
+
+  await page.setViewportSize({width: 430, height: 900});
+  await expect(ownLine).toHaveAttribute('aria-valuemax', '12');
+  await atLargeText(page, async () => {
+    await animationsSettled(accounts.panel);
+    const sentence = await boxOf(accounts.balanceNote(accounts.panel));
+    expect((await boxOf(ownLine)).y).toBeCloseTo(sentence.y + sentence.height, 0);
+  });
 });
 
 test('a failed read of the line says so in its place while the total and the accounts stay where they are, and Try again draws it', async ({
@@ -550,7 +572,12 @@ test.describe('in a fixed time zone', () => {
     const dayRequests: {from: string; to: string}[] = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
-      if (url.pathname.endsWith('/balance-trend') && url.searchParams.get('interval') === 'day')
+      const isOwnLine = [...url.searchParams.values()].includes(bankAccounts[0].id);
+      if (
+        isOwnLine &&
+        url.pathname.endsWith('/balance-trend') &&
+        url.searchParams.get('interval') === 'day'
+      )
         dayRequests.push({from: url.searchParams.get('from')!, to: url.searchParams.get('to')!});
     });
     await page.clock.setFixedTime(new Date());
@@ -567,12 +594,13 @@ test.describe('in a fixed time zone', () => {
       new RegExp(`^${format(new Date(), 'd MMMM')}, balance £2,550\\.00, on .* £2,000\\.00$`),
     );
     await expect(panel.getByText('£2,000', {exact: true})).toBeVisible();
-
+    await animationsSettled(panel);
     const box = await boxOf(chart);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect(accounts.readLabel(panel)).toHaveText(/^Balance on \d/);
     await expect(headline).toHaveText(/^£2,[0-9]{3}\.00$/);
     await expect(headline).not.toHaveText('£2,550.00');
+    expect(await boxOf(chart)).toEqual(box);
     await page.mouse.move(0, 0);
     await expect(headline).toHaveText('£2,550.00');
 

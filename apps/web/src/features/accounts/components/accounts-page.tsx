@@ -50,6 +50,7 @@ import {entryKey} from '@/utils/page-scroller';
 
 import {joinCandidatesQueryOptions, useJoinCandidates} from '../api/use-join-candidates';
 import {useJoinReview} from '../hooks/use-join-review';
+import {useJoinedInto} from '../hooks/use-joined-into';
 import {useOpenedAccount} from '../hooks/use-opened-account';
 import {ownerBanks} from '../utils/account-labels';
 import {accountMix} from '../utils/account-mix';
@@ -183,10 +184,12 @@ function Accounts({search}: AccountsPageProps) {
     if (isAsking) return <ReportingCurrencySetup />;
     return currencyNote && <CurrencyNote {...currencyNote} />;
   };
-  const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
-  const panelOpen = !!accountId && !isPending && !isError;
+  const joinedInto = useJoinedInto(accountId, connections);
+  const shownId = joinedInto === null ? undefined : (joinedInto ?? accountId);
+  const entry = shownId ? entries.find(({account}) => account.id === shownId) : undefined;
+  const panelOpen = !!shownId && !isPending && !isError;
   const [totalFigure, pastTotal] = useScrolledAbove(48);
-  const {openAccount, closeAccount, returnFocus} = useOpenedAccount(search);
+  const {openAccount, closeAccount, returnFocus} = useOpenedAccount(search, joinedInto);
   const [detailsHost, setDetailsHost] = useState<HTMLDivElement | null>(null);
   const [alreadyOpen] = useState(!router.state.resolvedLocation);
   const coveredThrough = (id: string) => coveredThroughOf(coverage, id);
@@ -251,7 +254,7 @@ function Accounts({search}: AccountsPageProps) {
         coveredThrough={coveredThrough}
         bankSync={bankSync}
         now={now}
-        openId={panelOpen ? accountId : undefined}
+        openId={panelOpen ? shownId : undefined}
         onOpen={openAccount}
         onImport={importOn ? addData.openImport : undefined}
         candidates={bankSync ? candidates : []}
@@ -290,7 +293,7 @@ function Accounts({search}: AccountsPageProps) {
         />
       </PageFrame>
       <AccountDetails
-        accountId={panelOpen ? accountId : undefined}
+        accountId={panelOpen ? shownId : undefined}
         entry={entry}
         panel={detailsHost}
         alreadyOpen={alreadyOpen}

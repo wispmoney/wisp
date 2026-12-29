@@ -14,7 +14,11 @@ export type SeriesRows = {
   onOpen: (key: string, button: HTMLButtonElement) => void;
 };
 
-const TONES = {attention: 'text-attention', positive: 'text-positive'} as const;
+const TONES = {
+  attention: 'text-attention',
+  negative: 'text-negative',
+  positive: 'text-positive',
+} as const;
 
 export function SeriesRow({
   rows,

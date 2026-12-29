@@ -48,7 +48,7 @@ import {CancelledAnswers} from './cancelled-answers';
 import type {PaymentChart} from './payment-chart';
 import {SeriesSwitches} from './series-switches';
 
-const RISE = {warning: 'text-attention', success: 'text-positive'} as const;
+const RISE = {negative: 'text-negative', positive: 'text-positive'} as const;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
 

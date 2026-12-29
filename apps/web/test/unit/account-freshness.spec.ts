@@ -3,7 +3,6 @@ import {mock} from 'node:test';
 import {expect, test} from 'vitest';
 
 import {accountFreshness} from '../../src/features/banking/utils/account-freshness';
-import {formatCount} from '../../src/utils/count';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
 const HOUR = 60 * 60_000;
@@ -24,6 +23,7 @@ test('an imported account runs up to its own last covered day', () => {
   expect(freshness(files, '2026-11-20')).toEqual({
     tone: 'ok',
     label: 'Imported · up to 20 Nov',
+    short: 'Up to 20 Nov',
     action: null,
   });
   expect(freshness(files, '2025-12-31')).toMatchObject({label: 'Imported · up to 31 Dec 2025'});
@@ -34,7 +34,7 @@ test('an imported account covered more than 35 days ago turns amber and offers a
   expect(freshness(files, '2026-10-21')).toEqual({
     tone: 'warning',
     label: 'Imported · up to 21 Oct',
-    detail: '36 days ago',
+    short: 'Up to 21 Oct',
     action: 'import',
   });
   expect(
@@ -45,7 +45,12 @@ test('an imported account covered more than 35 days ago turns amber and offers a
       bankSync: true,
       besideSync: true,
     }),
-  ).toEqual({tone: 'quiet', label: 'Imported · up to 4 Nov 2025', action: null});
+  ).toEqual({
+    tone: 'quiet',
+    label: 'Imported · up to 4 Nov 2025',
+    short: 'Up to 4 Nov 2025',
+    action: null,
+  });
 });
 
 test('an imported account with nothing covered offers a file; before coverage is known it names its source only', () => {
@@ -71,10 +76,6 @@ test('without bank sync a bank account says only how far its data runs', () => {
       bankSync: false,
     }),
   ).toEqual({tone: 'quiet', label: 'No transactions yet', action: null});
-});
-
-test('a wait of 1,000 days or more is written like every other count', () => {
-  expect(freshness(files, '2023-08-14')).toMatchObject({detail: `${formatCount(1200)} days ago`});
 });
 
 test('a synced account says how long ago its last successful sync was, and after 24 hours without one the day of the last, quietly', () => {
@@ -104,13 +105,13 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
       lastSuccessfulSyncAt: '2026-11-12T10:00:00.000Z',
     }),
   ).toEqual({
-    tone: 'warning',
+    tone: 'expired',
     label: 'Access expired',
     detail: 'no updates since 12 Nov',
     action: 'reconnect',
   });
   expect(freshness({...MOCK_CONNECTION, consentValidUntil: null})).toEqual({
-    tone: 'warning',
+    tone: 'expired',
     label: 'Access expired',
     detail: 'automatic sync has stopped',
     action: 'reconnect',

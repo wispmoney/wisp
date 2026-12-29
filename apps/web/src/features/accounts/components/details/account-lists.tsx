@@ -137,11 +137,9 @@ export function AccountImports({
     <PropertyGroup
       title='Imports'
       action={
-        <span className={isStale ? 'flex pb-2' : 'contents'}>
-          <Button variant={isStale ? 'soft' : 'text'} onClick={onImport}>
-            {isStale || shown.length > 0 ? 'Add a newer statement' : 'Add a statement'}
-          </Button>
-        </span>
+        <Button variant='text' onClick={onImport}>
+          {isStale || shown.length > 0 ? 'Add a newer statement' : 'Add a statement'}
+        </Button>
       }
     >
       {list()}

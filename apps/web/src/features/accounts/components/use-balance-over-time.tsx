@@ -22,7 +22,7 @@ import type {PickedDay} from '@/hooks/use-picked-day';
 import {datedRangeLabel} from '@/utils/day-labels';
 
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
-import {BalanceChange, BalanceChangeRoom, LONGEST_DATE} from './balance-change';
+import {BalanceChange, BalanceChangeRoom, LONGEST_DATE, NoBalance} from './balance-change';
 import {TotalNotes} from './total-notes';
 
 const WHY_IT_STOPS =
@@ -82,7 +82,7 @@ export function useBalanceOverTime({
     if (!trend) return failure ? null : <DeltaBone isBalance />;
     if (reading.noDataAfter) return `No data after ${dateLabel(reading.noDataAfter)}`;
     if (day?.lacksRate) return null;
-    if (day && !day.known) return `No balance known for ${dateLabel(day.date)}`;
+    if (day && !day.known) return <NoBalance date={dateLabel(day.date)} />;
     const {cents, change} = reading;
     if (cents === null || !change || !reading.currency) return null;
     return (
@@ -96,7 +96,11 @@ export function useBalanceOverTime({
   };
   const roomCurrency = currency ?? now?.currency ?? 'EUR';
   const delta = (
-    <HoldRoom room={[<BalanceChangeRoom key='comparison' currency={roomCurrency} />]}>
+    <HoldRoom
+      room={[
+        <BalanceChangeRoom key='comparison' most={readings.mostToSay} currency={roomCurrency} />,
+      ]}
+    >
       <p className={DELTA}>{deltaWords()}</p>
     </HoldRoom>
   );

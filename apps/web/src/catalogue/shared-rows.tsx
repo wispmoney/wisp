@@ -1,4 +1,5 @@
 import {
+  ArrowUpRight,
   Bell,
   Check,
   ChevronRight,
@@ -517,7 +518,14 @@ function LinkRows() {
           title='Reconnect Example Bank'
           detail='Its consent ends in 3 days.'
           attention
-          iconTone='attention'
+        />
+        <RowLink
+          data-sample='row-link-negative'
+          to='/'
+          leading={BASKET}
+          title='Example Streaming costs more'
+          icon={<ArrowUpRight />}
+          iconTone='negative'
         />
         <RowLink
           data-sample='row-link-positive'
@@ -844,7 +852,7 @@ function ReconnectDemo() {
   const [busy, setBusy] = useState(false);
   return (
     <TaskRow
-      urgent
+      tone='negative'
       icon={<Link2Off />}
       title='Example Bank is disconnected'
       detail='Last updated on 12 Jun.'
@@ -866,11 +874,19 @@ function ReconnectDemo() {
 function TaskRows() {
   return (
     <Specimens>
-      <Specimen state='Urgent, and not'>
+      <Specimen state='Something went wrong, and not'>
         <div data-sample='task-urgent'>
           <div data-sample='task-reconnect'>
             <ReconnectDemo />
           </div>
+        </div>
+        <div data-sample='task-failed'>
+          <TaskRow
+            tone='negative'
+            icon={<TriangleAlert />}
+            title="Couldn't prepare your file"
+            detail='Export your data again.'
+          />
         </div>
         <div data-sample='task-neutral'>
           <TaskRow
@@ -899,7 +915,7 @@ function TaskRows() {
       <Specimen state='Long text'>
         <div data-sample='task-long'>
           <TaskRow
-            urgent
+            tone='attention'
             icon={<Landmark />}
             title={LONG_NAME}
             detail={UNBROKEN}

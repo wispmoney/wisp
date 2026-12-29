@@ -20,6 +20,7 @@ import {
 import {FieldPair} from '@/components/core/field-pair';
 import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
 import {
+  FailureAboveButton,
   type FailureInPlace,
   FailureWidth,
   FailureWords,
@@ -233,6 +234,11 @@ function FieldParts() {
         <span data-sample='failure-width' className='relative block h-5 text-detail'>
           <FailureWidth text='Fill this in.' />
         </span>
+      </Specimen>
+      <Specimen state='A failure above the button that failed'>
+        <div data-sample='failure-above-button'>
+          <FailureAboveButton failure={{text: SAVE_FAILED, room: [SAVE_FAILED]}} />
+        </div>
       </Specimen>
       <Specimen state='Password, its hint beside the label'>
         <div data-sample='password-hint-beside'>

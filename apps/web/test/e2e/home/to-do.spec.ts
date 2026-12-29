@@ -25,6 +25,7 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const PANEL_CODE = '**/assets/to-do-panel-*.js';
@@ -154,10 +155,19 @@ test('closed tasks move focus to the next row, stay closed on another device, an
   await page.goto('/');
   const {button, rows, open, panel} = toDo(page);
   await expect(button).toHaveAccessibleName('To do, 3 open, 2 urgent');
+  await expect(button.locator('svg')).toHaveClass(/\blucide-square-check\b/);
   const place = await boxOf(button);
   await open();
   const closeOf = (title: string) =>
     panel.getByRole('button', {name: `Close task: ${title}`, exact: true});
+  for (const [row, colour] of [
+    [/^Reconnect Example Bank/, 'negative'],
+    [/^Example Quiet Bank/, 'attention'],
+  ] as const)
+    await expect(rows.filter({hasText: row}).locator('svg').first()).toHaveCSS(
+      'color',
+      await themeColour(page, colour),
+    );
   await closeOf('Reconnect Example Bank').press('Enter');
   await expect(rows).toHaveCount(2);
   await expect(closeOf("Example Quiet Bank doesn't sync")).toBeFocused();
@@ -184,7 +194,10 @@ test('closed tasks move focus to the next row, stay closed on another device, an
     (response) => response.url() === `${API_URL}/closed-tasks` && response.status() === 200,
   );
   await closeOf("Example Quiet Bank doesn't sync").press('Enter');
-  await expect(panel).toContainText('Nothing to do');
+  await expect(panel.getByRole('heading', {name: 'Nothing to do'})).toBeVisible();
+  await expect(panel).toContainText(
+    'Banks to reconnect, statements to import and transactions to categorize show up here.',
+  );
   await expect(panel.locator(':focus')).toBeVisible();
   await saved;
   await page.reload();

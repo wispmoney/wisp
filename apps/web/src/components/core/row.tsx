@@ -73,7 +73,7 @@ type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selec
 
 const ICON_TONES = {
   quiet: 'text-ink-quiet',
-  attention: 'text-attention',
+  negative: 'text-negative',
   positive: 'text-positive',
 } as const;
 

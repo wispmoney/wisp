@@ -320,7 +320,18 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
     min: TEXT,
     job: 'income while Bills is open',
   },
-  {fg: 'negative', on: GROUNDS, min: TEXT, job: 'more than usual'},
+  {
+    fg: 'negative',
+    on: GROUNDS,
+    min: TEXT,
+    job: 'more than usual, a price that went up and expired access',
+  },
+  {
+    fg: 'attention',
+    on: GROUNDS.filter((ground) => ground !== 'row-selected-press'),
+    min: TEXT,
+    job: 'accounts without recent data and a failed sync',
+  },
   {
     fg: 'negative',
     on: ['negative-ground'],

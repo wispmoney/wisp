@@ -160,9 +160,16 @@ export function balanceReadings(
     change: isNowOnLine ? change(days[days.length - 1].compared) : undefined,
     noDataAfter: days[0]?.carriedFrom,
   };
+  const changes = [
+    {through: atRest.cents, compared: atRest.change?.cents ?? null},
+    ...days,
+  ].flatMap(({through, compared}) =>
+    through === null || compared === null ? [] : [Math.abs(through - compared)],
+  );
   return {
     currency,
     days,
+    mostToSay: now || trend ? Math.max(Math.abs(now?.cents ?? 0), ...changes) : undefined,
     since: start?.day.date,
     noRateAfter,
     atRest,

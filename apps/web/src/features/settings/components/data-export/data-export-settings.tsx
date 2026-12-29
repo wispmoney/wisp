@@ -36,7 +36,7 @@ const EXPLAINED = (
 const PREPARING = (
   <TaskRow icon={<LoaderCircle className='motion-safe:animate-spin' />} {...WORDS.building} />
 );
-const FAILED = <TaskRow urgent icon={<CircleAlert />} {...WORDS.failed} />;
+const FAILED = <TaskRow tone='negative' icon={<CircleAlert />} {...WORDS.failed} />;
 
 function Ready({
   expiresAt,
