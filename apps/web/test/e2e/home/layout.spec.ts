@@ -433,7 +433,7 @@ async function expectDesktopShell(page: Page, data: ShellData, theme: 'light' | 
   expect(title.y).toBeGreaterThanOrEqual(62);
   expect.soft(await outside(topBar, 'a, button, span')).toEqual([]);
   const gear = await boxOf(topBar.locator(settings));
-  expect(gear).toMatchObject({width: 34, height: 34});
+  expect(gear).toMatchObject({width: 36, height: 36});
   expect(gear.x + gear.width).toBe(1440 - 72);
   await expect(shownBadge(item('Transactions, '), data)).toBeVisible();
   await expect(toDo(page).dot).toHaveCount(Number(data.bankProblem));
