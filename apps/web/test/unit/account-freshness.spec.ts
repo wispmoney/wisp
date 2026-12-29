@@ -3,6 +3,7 @@ import {mock} from 'node:test';
 import {expect, test} from 'vitest';
 
 import {accountFreshness} from '../../src/features/banking/utils/account-freshness';
+import {formatCount} from '../../src/utils/count';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
 const HOUR = 60 * 60_000;
@@ -70,6 +71,14 @@ test('without bank sync a bank account says only how far its data runs', () => {
       bankSync: false,
     }),
   ).toEqual({tone: 'quiet', label: 'No transactions yet', action: null});
+});
+
+test('a wait of 1,000 days or more is written like every other count', () => {
+  expect(freshness(files, '2023-08-14')).toMatchObject({detail: `${formatCount(1200)} days ago`});
+  const lastSuccessfulSyncAt = new Date(NOW - 1200 * DAY).toISOString();
+  expect(freshness({...MOCK_CONNECTION, lastSuccessfulSyncAt})).toMatchObject({
+    label: `Synced ${formatCount(1200)} days ago`,
+  });
 });
 
 test('a synced account says how long ago its last successful sync was', () => {

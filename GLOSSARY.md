@@ -240,6 +240,10 @@ _Avoid_: linked account, connected account
 A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). Not the same as a **source tag**.
 _Avoid_: label, group, project
 
+**Task**:
+Something Wisp asks an owner to do, such as reconnecting a bank or importing a newer statement. They can close it, and it shows again only when it changes.
+_Avoid_: notification, alert, to-do item, need
+
 **Trends**:
 The page that compares an owner's spending, income, **left over** or balance over a period with an earlier one, and shows what it is made of. Its address is `/trends`.
 _Avoid_: Insights, analytics, reports

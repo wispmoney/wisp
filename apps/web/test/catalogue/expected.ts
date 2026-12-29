@@ -4153,7 +4153,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   Ribbon: [
-    {sample: 'ribbon-weave', part: 'svg', wide: {height: 74}},
+    {sample: 'ribbon-sweep', part: 'svg', wide: {height: 74}},
     {sample: 'ribbon-edge', part: 'svg', both: {}},
   ],
   'Ways to start': [

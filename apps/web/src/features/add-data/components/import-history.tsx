@@ -17,7 +17,7 @@ export function ImportHistory({
     <StepPage
       kicker='Statements'
       title='Import history'
-      foot={onImport && <Button onClick={onImport}>Import a statement</Button>}
+      foot={onImport && <Button onClick={onImport}>Add a statement</Button>}
     >
       <ImportsList query={imports} onOpen={onOpen} />
     </StepPage>

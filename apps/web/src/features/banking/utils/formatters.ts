@@ -1,7 +1,6 @@
 import {
   BANK_TRANSACTION_CATEGORIES,
   BankTransaction,
-  BankTransactionCashFlowTreatment,
   BankTransactionCategorizationSource,
   BankTransactionCategory,
   BankTransactionFinancialEventType,
@@ -65,7 +64,7 @@ function formatBankTransactionDateValue(
   return format(date, typeof pattern === 'string' ? pattern : pattern(date));
 }
 
-export function formatBankTransactionFinancialEvent(
+function formatBankTransactionFinancialEvent(
   value: BankTransactionFinancialEventType | null | undefined,
 ) {
   return value ? BANK_TRANSACTION_FINANCIAL_EVENT_LABELS[value] : null;
@@ -92,16 +91,6 @@ export function formatOwnTransferEvidence(value: OwnTransferEvidence): string {
     case 'MANUAL':
       return 'Marked by you';
   }
-}
-
-const CASH_FLOW_TREATMENT_LABELS: Record<BankTransactionCashFlowTreatment, string> = {
-  INCOME: 'Income',
-  EXPENSE: 'Expense',
-  INTERNAL: 'Internal movement',
-};
-
-export function formatBankTransactionCashFlowTreatment(value: BankTransactionCashFlowTreatment) {
-  return CASH_FLOW_TREATMENT_LABELS[value];
 }
 
 export function formatBankTransactionType(value: string | null) {

@@ -8,7 +8,6 @@ import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
 import {ComputerLinkService} from '../computer-link.service';
-import {signedInAccount} from './signed-in-account';
 
 @Controller('accounts/me/computer-link')
 export class ComputerLinkController {
@@ -16,7 +15,7 @@ export class ComputerLinkController {
 
 	@Post()
 	@HttpCode(204)
-	@Throttle({[COMPUTER_LINK_WINDOW]: {getTracker: signedInAccount}})
+	@Throttle({[COMPUTER_LINK_WINDOW]: {}})
 	async send(
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(computerLinkRequestSchema)) {bankId}: ComputerLinkRequest,
