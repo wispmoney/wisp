@@ -12,7 +12,7 @@ import {
   Tag,
   Undo2,
 } from 'lucide-react';
-import {type RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {type RefObject, memo, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {Button} from '@/components/core/button';
@@ -956,7 +956,7 @@ function countOtherFilters(filters: BankTransactionSearchParams) {
   );
 }
 
-function LedgerSearch({search}: {search: string | undefined}) {
+const LedgerSearch = memo(function LedgerSearch({search}: {search: string | undefined}) {
   const navigate = useNavigate({from: '/transactions/'});
   const [input, setInput] = useEntryDraft(search || '');
   const isNextLoading = useIsNextLoading();
@@ -990,4 +990,4 @@ function LedgerSearch({search}: {search: string | undefined}) {
       />
     </div>
   );
-}
+});
