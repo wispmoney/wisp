@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {
   BankBalanceTrend,
   TestBankDataRequest,
@@ -572,12 +572,20 @@ test.describe('in a fixed time zone', () => {
       new RegExp(`^${format(new Date(), 'd MMMM')}, balance £2,550\\.00, on .* £2,000\\.00$`),
     );
     await expect(panel.getByText('£2,000', {exact: true})).toBeVisible();
+    await animationsSettled(panel);
+    const total = accounts.balanceLine(accounts.total);
+    const spaceAbove = async (figure: Locator, line: Locator) => {
+      const {y, height} = await boxOf(figure);
+      return Math.round((await boxOf(line)).y - y - height);
+    };
+    expect(await spaceAbove(headline, chart)).toBe(await spaceAbove(accounts.totalFigure, total));
 
     const box = await boxOf(chart);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect(accounts.readLabel(panel)).toHaveText(/^Balance on \d/);
     await expect(headline).toHaveText(/^£2,[0-9]{3}\.00$/);
     await expect(headline).not.toHaveText('£2,550.00');
+    expect(await boxOf(chart)).toEqual(box);
     await page.mouse.move(0, 0);
     await expect(headline).toHaveText('£2,550.00');
 

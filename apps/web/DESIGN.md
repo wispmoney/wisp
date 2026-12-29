@@ -3,7 +3,7 @@
 How Wisp looks and behaves: rules, not numbers.
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
-- **Components** live in `src/components/core`, each in every state on the catalogue page, in development only.
+- **Components** live in `src/components/core`, each in every state on the catalogue page, in development.
 - **Expected measurements** (`test/catalogue`) compare both with the browser's drawing.
 
 Old components stay until rebuilt.
@@ -128,7 +128,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 
 Every component and screen handles these, and long content.
 
-- **Loading** has the shape, places and sizes of what comes, in one grey. A later count or total has its room from the start, and the action beside it one place. It depends on width and text size, never figures. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories may move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; words beside Home's total, Trends' tabs and Transactions' rows, 2 seconds. A first Home fills from the top, after Spending and Total balance. First visits wait for the main currency. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
+- **Loading** has the shape, places and sizes of what comes, in one grey. A later count or total has its room from the start, and the action beside it one place. It depends on width and text size, never on figures to come. A Home section opens at this device's last height or its grey rows', never shrinking while loading, failing or changing period. Only a first visit's Try again and more categories move what follows. Headings and controls come at once, but grey below anything of unknown height: only grey shapes may move. With nothing saved, what Trends' notes could push waits for its total, then 2 seconds at most for dates; words beside Home's total, Trends' tabs and Transactions' rows, 2 seconds. A first Home fills from the top, after Spending and Total balance. First visits wait for the main currency. Pages without data stay grey until file import is known, 1.8 seconds at most. A refresh keeps old figures and notes until it ends; a switched list for 200 ms.
 - **A page before its data.** _Nothing yet_, no main currency, a failed or day-late first fetch, every account hidden: the title and one message close under it, nothing else but Accounts' list. _On its way_: under the message real headings and dates, dimmed choosers and grey shapes with one slow sweep, unread, outside the Tab order, without made-up amounts. _Recalculating_: only waiting amounts are grey. When data comes the message folds away.
 - **Empty** says what will be here and offers one next step. No matches names the search or filters and how to clear them. A period without data says why, once per page; its step names one with data; known amounts show, missing days noted. Without the page's main figure: display type, the chart's place kept (unless never known), sections below give way. An empty section or side column: text size, no room, a step only where useful. Zero is not empty.
 - **A message in a page** has an icon, title, what to do. One that can be pressed or closed has a thin frame, one distance inside on every side and its X in the top right corner; a failure or warning there a faint ground. Words in place of content and a form's failures have none (a drop area keeps its own). A failure or warning about someone's money, bank or action colours icon and title; a section that couldn't load stays quiet.
@@ -147,7 +147,7 @@ Motion says where something came from or that a press was felt. The next step, o
 
 ## Words
 
-Tone, wording and which sentences stay: `docs/wording.md` at the repository root.
+Tone and which sentences stay: `docs/wording.md` at the repository root.
 
 ## Logo and icons
 
