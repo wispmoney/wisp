@@ -79,6 +79,13 @@ const HEADER: Record<Presentation, string> = {
   dialog: 'mt-2 min-h-sheet-header justify-center [--lid-gap:var(--spacing-search-gap)]',
 };
 
+const OVER_INTRO: Record<Presentation, string> = {
+  sheet: 'over-intro [--title-bar:var(--spacing-sheet-header)]',
+  popover: 'over-intro [--title-bar:var(--spacing-popover-header)]',
+  panel: '',
+  dialog: 'over-intro [--title-bar:var(--spacing-sheet-header)]',
+};
+
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
   sheet: {area: '-mx-edge', content: 'px-edge', whole: 'whole:-mx-edge whole:px-edge'},
   popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'whole:-mx-4.5 whole:px-4.5'},
@@ -140,6 +147,7 @@ type HeaderProps = {
   titleRef?: RefObject<HTMLHeadingElement | null>;
   titleId?: string;
   introId?: string;
+  hasIntro?: boolean;
   decorative?: boolean;
   onBack?: () => void;
   onClose: () => void;
@@ -156,6 +164,7 @@ export function LayerHeader({
   titleRef,
   titleId,
   introId,
+  hasIntro = false,
   decorative = false,
   onBack,
   onClose,
@@ -204,6 +213,7 @@ export function LayerHeader({
         '@container/header flex shrink-0 items-center [--lid-past:var(--spacing-past-pinned)]',
         GROUND[ground],
         HEADER[presentation],
+        hasIntro && centred && 'min-h-0 pt-(--bar-above) pb-2',
         isFull && 'grid grid-cols-[minmax(min-content,1fr)_auto_minmax(min-content,1fr)] gap-x-1',
       )}
     >
@@ -389,6 +399,7 @@ export function Layer({
       title={title}
       titleRef={titleRef}
       introId={title === firstTitle ? undefined : introId}
+      hasIntro={introId !== undefined}
       onBack={onBack}
       onClose={onClose}
       locked={locked}
@@ -401,7 +412,7 @@ export function Layer({
     <PopupContent
       whole={presentation === 'popover' && whole}
       onParts={attached ? onParts : undefined}
-      className={BLEED[presentation].whole}
+      className={cn(BLEED[presentation].whole, introId !== undefined && OVER_INTRO[presentation])}
     >
       {header}
       {progress !== undefined && <Progress value={progress} className={BLEED[presentation].area} />}
