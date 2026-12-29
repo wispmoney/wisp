@@ -13,7 +13,7 @@ export function useJoinedInto(accountId: string | undefined, connections: BankCo
     select: ({state}) => (state.variables as BankAccountJoinRequest | undefined)?.join ?? [],
   });
   const undone = useMutationState({
-    filters: {mutationKey: UNDO_JOIN_KEY},
+    filters: {mutationKey: UNDO_JOIN_KEY, status: 'success'},
     select: ({state}) => (state.variables as JoinToUndo | undefined)?.importedAccountId,
   });
   const accounts = connections.flatMap(({bankAccounts}) => bankAccounts);
