@@ -3,28 +3,22 @@ import {useEffect, useRef} from 'react';
 
 import {StepHint} from '@/components/core/step-page';
 import {realText} from '@/utils/account-numbers';
-import {dropFromFirstHome} from '@/utils/first-home';
-import {doneWords} from '@/utils/place-name';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {pickedBank} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
-import {addressKey} from '../utils/step-address';
 import {ChangeColumnsStep} from './change-columns-step';
 import {ChooseStep} from './choose-step';
-import {DuplicatesStep} from './duplicates-step';
 import {FileRowsStep} from './file-rows-step';
 import {ChosenFiles, FileWords} from './file-words';
 import {FindBankStep} from './find-bank-step';
 import {FoundStep} from './found-step';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
-import {ImportedRowsStep} from './imported-rows-step';
-import {NeverSentStep} from './never-sent-step';
+import {ImportedSteps} from './imported-steps';
 import {OpeningImport} from './opening-import';
 import {PreviewStep} from './preview-step';
 import {QuestionStep} from './question-step';
-import {RemoveStep, SummaryStep} from './summary-steps';
 import {BankRequestSentStep, TellUsYourBankStep} from './tell-us-your-bank';
 import {type FileImportController, buildingHome} from './use-file-import';
 import {WorkingOutStep} from './working-out-step';
@@ -50,7 +44,6 @@ export function FileImportSteps({
     pickBank,
     pickerCountry,
     setPickerCountry,
-    importAnother,
   } = controller;
   const {data: imports} = useQuery({
     ...bankImportsQueryOptions,
@@ -59,7 +52,6 @@ export function FileImportSteps({
   });
   const shownId = 'summary' in step ? step.summary.id : null;
   const listedSummary = imports?.find((summary) => summary.id === shownId);
-  const shown = 'summary' in step ? (listedSummary ?? step.summary) : null;
   const listed = listedSummary !== undefined;
   const wasListed = useRef<string | null>(null);
   useEffect(() => {
@@ -67,6 +59,15 @@ export function FileImportSteps({
     else if (shownId !== null && wasListed.current === shownId) close();
   }, [listed, shownId, close]);
 
+  if ('summary' in step)
+    return (
+      <ImportedSteps
+        step={step}
+        summary={listedSummary ?? step.summary}
+        controller={controller}
+        originName={originName}
+      />
+    );
   if (step.kind === 'opening')
     return (
       <OpeningImport
@@ -176,66 +177,11 @@ export function FileImportSteps({
         onImport={(names) => void controller.importFound(found, names)}
       />
     );
-  if (step.kind === 'proposing')
-    return (
-      <WorkingOutStep
-        file={step.files[step.file - 1]}
-        bankId={bankId}
-        onCancel={controller.cancelProposal}
-      />
-    );
-  if (step.kind === 'summary')
-    return (
-      <SummaryStep
-        key={shown!.id}
-        summary={shown!}
-        leftList={controller.leftList}
-        originName={originName}
-        onStep={setStep}
-        onImport={() => importAnother(shown!)}
-        onClose={() => close()}
-      />
-    );
-  if (step.kind === 'listed')
-    return (
-      <ImportedRowsStep
-        key={shown!.id}
-        summary={shown!}
-        view={controller.rowsViewOf(addressKey({step: 'rows', import: shown!.id}))}
-        onView={(changes) =>
-          controller.keepRowsView(addressKey({step: 'rows', import: shown!.id}), changes)
-        }
-        doneWords={doneWords(originName)}
-        onClose={() => close()}
-      />
-    );
-  if (step.kind === 'neverSent')
-    return (
-      <NeverSentStep
-        key={step.list}
-        summary={shown!}
-        kind={step.list}
-        onDone={() => setStep({kind: 'summary', summary: shown!})}
-      />
-    );
-  if (step.kind === 'review')
-    return (
-      <DuplicatesStep
-        summary={shown!}
-        at={step.at}
-        answers={step.answers}
-        onMove={(at, answers) => setStep({...step, at, answers})}
-        onDone={(summary, said) => setStep({kind: 'summary', summary, said})}
-      />
-    );
   return (
-    <RemoveStep
-      summary={shown!}
-      onCancel={() => setStep({kind: 'summary', summary: shown!})}
-      onRemoved={() => {
-        dropFromFirstHome(shown!.id);
-        close();
-      }}
+    <WorkingOutStep
+      file={found.files[found.file - 1]}
+      bankId={bankId}
+      onCancel={controller.cancelProposal}
     />
   );
 }
