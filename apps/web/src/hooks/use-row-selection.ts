@@ -13,7 +13,8 @@ export function useRowSelection(listedIds: readonly string[], key: string, limit
   const allMatching = current?.allMatching ?? false;
   const isSelected = (id: string) => allMatching || (current?.ids.has(id) ?? false);
   const selectedIds = listedIds.filter(isSelected);
-  const hasLostAll = Boolean(current?.ids.size) && selectedIds.length === 0;
+  const hasChosen = allMatching || Boolean(current?.ids.size);
+  const hasLostAll = hasChosen && selectedIds.length === 0;
   if (hasLostAll) setSelection(null);
   const select = (ids: ReadonlySet<string>, anchor: string | null = null) =>
     setSelection({key, ids, anchor, allMatching: false});

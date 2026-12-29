@@ -58,6 +58,16 @@ async function readListAgain(page: Page) {
   await nextFrames(page);
 }
 
+async function categorizeElsewhere(page: Page, ids: string[]) {
+  for (const id of ids) {
+    const saved = await page.request.patch(`${API_URL}/bank-transactions/${id}/category`, {
+      data: {category: 'GROCERIES'},
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(saved.status()).toBe(200);
+  }
+}
+
 function recordWrites(page: Page) {
   const writes: string[] = [];
   page.on('request', (request) => {
@@ -136,7 +146,7 @@ test('Back closes the open sheet, then ends selecting, then returns to the filte
   expect(writes).toEqual([]);
 });
 
-test('a selected transaction that gets a category elsewhere leaves the count with the list, and dropping the other one ends selecting', async ({
+test('a selected transaction that gets a category elsewhere leaves the count with the list, and selecting ends once none is left, picked one by one or with All', async ({
   page,
   bankData,
 }) => {
@@ -153,16 +163,22 @@ test('a selected transaction that gets a category elsewhere leaves the count wit
     await rowParts(rows.nth(index)).select.click();
   }
   await expect(bulk.count).toHaveText('2 selected');
-  const [{transactionIds}] = bankAccounts;
-  const elsewhere = await page.request.patch(
-    `${API_URL}/bank-transactions/${transactionIds[0]}/category`,
-    {data: {category: 'GROCERIES'}, headers: APP_ORIGIN_HEADERS},
-  );
-  expect(elsewhere.status()).toBe(200);
+  const [first, ...others] = bankAccounts[0].transactionIds;
+  await categorizeElsewhere(page, [first]);
   await readListAgain(page);
   await expect(rows).toHaveCount(2);
   await expect(bulk.count).toHaveText('1 selected');
   await rowParts(rows.first()).open.click();
+  await expect(bulk.bar).toHaveCount(0);
+  await expect(bulk.ended).toBeAttached();
+
+  await bulk.start();
+  await expect(bulk.ended).toHaveCount(0);
+  await bulk.all.click();
+  await expect(bulk.count).toHaveText('2 selected');
+  await categorizeElsewhere(page, others);
+  await readListAgain(page);
+  await expect(rows).toHaveCount(0);
   await expect(bulk.bar).toHaveCount(0);
   await expect(bulk.ended).toBeAttached();
 });
