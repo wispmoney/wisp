@@ -7,6 +7,7 @@ import {mockApi} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {tabTo} from '../../utils/keyboard';
 import {
+  allOf,
   animationsSettled,
   boxOf,
   expectLoaded,
@@ -108,7 +109,7 @@ test.describe('over a list', () => {
   }) => {
     const {navigation, surface, count} = dockParts(page);
     const links = navigation.getByRole('link');
-    const tabs = async () => Promise.all((await links.all()).map(boxOf));
+    const tabs = async () => Promise.all((await allOf(links)).map(boxOf));
     const inPlace = async () => ({dock: await boxOf(navigation), tabs: await tabs()});
     const before = await inPlace();
     await expectSize(page, FULL);
@@ -223,7 +224,7 @@ test.describe('over a list', () => {
       expect(await tabWithBottomAt('top', 400)).toBe(0);
       expect(await tabWithBottomAt('top', 180)).toBeLessThan(0);
       const fades = page.locator('main > [data-scroll-edge][data-on]');
-      const faded = await Promise.all((await fades.all()).map(boxOf));
+      const faded = await Promise.all((await allOf(fades)).map(boxOf));
       const shown = await boxOf(control);
       expect(shown.y).toBeGreaterThanOrEqual(Math.max(...faded.map((box) => box.y + box.height)));
       expect(await tabWithBottomAt('bottom', 20)).toBeGreaterThan(0);

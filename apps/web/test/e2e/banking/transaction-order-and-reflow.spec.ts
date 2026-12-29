@@ -26,6 +26,7 @@ import {
 } from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -167,7 +168,7 @@ test('on a phone, the order sheet has 44px options, and Largest out first dates 
   const sort = sortMenu(page);
   await sort.open();
   await animationsSettled(sort.root);
-  for (const option of await sort.orders.all())
+  for (const option of await allOf(sort.orders))
     expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
   await expect(sort.picked).toHaveText('Newest first');
   await sort.order('Largest out first').click();
@@ -337,7 +338,7 @@ const LONG_REFERENCE =
 
 const clippedAmounts = async (page: Page) => {
   const clipped: string[] = [];
-  for (const row of await transactionList(page).rows.all()) {
+  for (const row of await allOf(transactionList(page).rows)) {
     const {amount, root} = rowParts(row);
     const [text, amountBox, rowBox, cut] = await Promise.all([
       amount.textContent(),
@@ -537,7 +538,7 @@ for (const width of [390, 320])
       expect(await outsideDetails(page)).toEqual([]);
       expect(await details.amount.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       for (const property of [details.category, details.tags, details.note, details.inTotals]) {
-        const [label, value] = await property.locator('> span').all();
+        const [label, value] = await allOf(property.locator('> span'));
         const [row, labelBox, valueBox] = await Promise.all([
           boxOf(property),
           boxOf(label),
