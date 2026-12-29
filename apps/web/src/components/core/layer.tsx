@@ -213,7 +213,7 @@ export function LayerHeader({
         '@container/header flex shrink-0 items-center [--lid-past:var(--spacing-past-pinned)]',
         GROUND[ground],
         HEADER[presentation],
-        hasIntro && centred && 'min-h-0 pt-(--bar-above) pb-2',
+        hasIntro && centred && 'min-h-0 pt-(--bar-above) pb-0.5',
         isFull && 'grid grid-cols-[minmax(min-content,1fr)_auto_minmax(min-content,1fr)] gap-x-1',
       )}
     >
