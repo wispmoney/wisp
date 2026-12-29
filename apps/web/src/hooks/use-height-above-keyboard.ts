@@ -30,7 +30,7 @@ export const hasKeyboard = () => heightAboveKeyboard() !== null;
 export const useHeightAboveKeyboard = () =>
   useSyncExternalStore(subscribeToVisualViewport, heightAboveKeyboard, () => null);
 
-function spaceBelowView() {
+export function spaceBelowView() {
   if (!window.visualViewport || heightAboveKeyboard() === null) return null;
   const {offsetTop, height} = window.visualViewport;
   return Math.max(0, Math.round(window.innerHeight - offsetTop - height));

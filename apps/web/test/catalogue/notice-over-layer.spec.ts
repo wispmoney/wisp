@@ -58,6 +58,16 @@ const coveredParts = (page: Page) =>
     });
   }, MAIN_BUTTONS);
 
+const pressedInNotice = (page: Page) =>
+  page.evaluate(() => {
+    const parts = [...document.querySelectorAll('[data-notices] *')];
+    return parts.flatMap((part) => {
+      const {left, top, width, height} = part.getBoundingClientRect();
+      const pressed = document.elementFromPoint(left + width / 2, top + height / 2);
+      return pressed?.closest('[data-notices]') ? [part.tagName] : [];
+    });
+  });
+
 const frame = (page: Page) =>
   page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 
@@ -166,6 +176,35 @@ test.describe('on a phone', () => {
     expect(await boxOf(toasts(page))).toEqual(atRest);
   });
 
+  test('a message that arrives over a sheet fades in at its place, off the buttons', async ({
+    page,
+  }) => {
+    await openCatalogue(page, {sections: ['layers']});
+    await atDoubleText(page, async () => {
+      await page.evaluate(() => document.documentElement.toggleAttribute('data-dockless', true));
+      await press(page, 'tall-open');
+      await animationsSettled(layer(page));
+      const frames = page.evaluate(async () => {
+        const seen: number[] = [];
+        const start = performance.now();
+        while (performance.now() - start < 1_500) {
+          await new Promise(requestAnimationFrame);
+          const notice = document.querySelector('[data-notices] > [role=group]');
+          if (!notice) continue;
+          const buttons = document.querySelector('[data-layer] footer')!;
+          const {bottom} = notice.getBoundingClientRect();
+          const {top} = buttons.getBoundingClientRect();
+          seen.push(bottom - top);
+        }
+        return seen;
+      });
+      await raiseFailure(page);
+      const seen = await frames;
+      expect(seen.length).toBeGreaterThan(0);
+      expect(Math.max(...seen)).toBeLessThanOrEqual(0);
+    });
+  });
+
   test('a message stays above a confirmation that grows', async ({page}) => {
     await openCatalogue(page, {sections: ['dialogs']});
     await press(page, 'dialog-open');
@@ -227,35 +266,72 @@ for (const [name, size, heightInView, textSizes] of [
       });
   });
 
-test('a message without room beside the buttons waits, and shows for its full time once there is room', async ({
-  page,
-}) => {
-  await page.clock.install();
-  await page.setViewportSize({width: 320, height: 700});
-  await openCatalogue(page, {sections: ['layers']});
-  await press(page, 'filters-open');
-  await animationsSettled(layer(page));
-  await layer(page).getByLabel('Note contains').focus();
-  await openPhoneKeyboard(page, 420);
-  await atDoubleText(page, async () => {
-    await raiseFailure(page);
-    await expect(page.locator('[data-notice="failure"]')).toHaveCount(1);
-    await expect(toasts(page)).toBeHidden();
-    await layer(page).getByRole('button', {name: 'Show 6 transactions'}).click({trial: true});
-    await runClock(page, 20_000);
-    await expect(toasts(page)).toBeHidden();
+const inNoteField = (page: Page) => layer(page).getByLabel('Note contains').focus();
+const inMenu = (page: Page) => expect(layer(page).locator(':focus')).toHaveCount(1);
 
-    await openPhoneKeyboard(page, 700);
-    await expect(toasts(page)).toBeVisible();
-    await expect.poll(() => coveredParts(page)).toEqual([]);
-    await expectWhole(page, 700);
-    await page.mouse.move(0, 0);
-    await page.clock.runFor(5_000);
-    await expect(toasts(page)).toBeVisible();
-    await page.clock.runFor(1_500);
-    await expect(toasts(page)).toBeHidden();
+for (const {over, sample, focus, height, inView, endsBy} of [
+  {
+    over: 'a sheet with buttons',
+    sample: 'filters-open',
+    focus: inNoteField,
+    height: 700,
+    inView: 420,
+    endsBy: 'keyboard',
+  },
+  {
+    over: 'a menu without buttons',
+    sample: 'menu-open',
+    focus: inMenu,
+    height: 640,
+    inView: 250,
+    endsBy: 'keyboard',
+  },
+  {
+    over: 'a menu in a low window',
+    sample: 'menu-open',
+    focus: inMenu,
+    height: 250,
+    inView: 250,
+    endsBy: 'layer',
+  },
+] as const)
+  test(`a message without room over ${over} is read out at once and waits, and shows for its full time once the ${endsBy} closes`, async ({
+    page,
+  }) => {
+    const ends = {
+      keyboard: () => openPhoneKeyboard(page, height),
+      layer: () => page.keyboard.press('Escape'),
+    };
+    await page.clock.install();
+    await page.setViewportSize({width: 320, height});
+    await openCatalogue(page, {sections: ['layers', 'menus']});
+    await press(page, sample);
+    await animationsSettled(layer(page));
+    await focus(page);
+    await openPhoneKeyboard(page, inView);
+    await atDoubleText(page, async () => {
+      await raiseFailure(page);
+      const notices = page.locator('[data-notices]');
+      const words = notices.getByRole('paragraph').filter({hasText: FAILURE});
+      await expect(words).toHaveCount(1);
+      await expect(toasts(page)).toBeHidden();
+      await expect(notices.getByRole('button')).toHaveCount(0);
+      expect(await pressedInNotice(page)).toEqual([]);
+      await runClock(page, 20_000);
+      await expect(toasts(page)).toBeHidden();
+      await expect(words).toHaveCount(1);
+
+      await ends[endsBy]();
+      await expect(toasts(page)).toBeVisible();
+      await expect.poll(() => coveredParts(page)).toEqual([]);
+      await expect(notices.getByRole('button', {name: 'Close'})).toHaveCount(1);
+      await page.mouse.move(0, 0);
+      await page.clock.runFor(5_000);
+      await expect(toasts(page)).toBeVisible();
+      await page.clock.runFor(1_500);
+      await expect(toasts(page)).toBeHidden();
+    });
   });
-});
 
 for (const label of ['Undo', 'Close'])
   test(`a tap on ${label} in a message over a sheet leaves the sheet open with its focus`, async ({
