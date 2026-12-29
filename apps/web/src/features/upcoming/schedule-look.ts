@@ -4,3 +4,4 @@ export const KIND_PLACE = 'wide:max-w-[47%] wide:shrink-0';
 export const TOTAL_PLACE = 'min-w-0 flex-1 max-wide:pt-6 max-wide:text-center wide:pt-4';
 export const TOTAL_ROOM = '@container min-h-total content-center';
 export const NOTE_PLACE = 'flex min-h-note-line items-center max-wide:justify-center';
+export const PAYMENTS_IN_A_DAY = [1, 2, 1, 1, 2, 1];

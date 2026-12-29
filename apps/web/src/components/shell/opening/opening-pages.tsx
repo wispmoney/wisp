@@ -54,6 +54,7 @@ import {TRENDS_TABS} from '@/features/trends/trends-tabs';
 import {
   KIND_PLACE,
   NOTE_PLACE,
+  PAYMENTS_IN_A_DAY,
   SUMMARY_ROW,
   TOTAL_PLACE,
   TOTAL_ROOM,
@@ -260,8 +261,6 @@ const upcomingTitle = (
   </TitleLine>
 );
 
-const PAYMENTS = [1, 2, 1];
-
 const upcoming: OpeningPage = {
   phoneHeader: upcomingTitle,
   content: (
@@ -301,11 +300,11 @@ const upcoming: OpeningPage = {
                 </div>
               </div>
               <div className='pt-4 wide:hidden'>
-                <GroupBones counts={PAYMENTS} />
+                <GroupBones counts={PAYMENTS_IN_A_DAY} />
               </div>
             </>
           }
-          side={<GroupBones counts={PAYMENTS} />}
+          side={<GroupBones counts={PAYMENTS_IN_A_DAY} />}
         />
       </PageFrame>
     </div>
