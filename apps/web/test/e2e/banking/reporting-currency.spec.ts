@@ -545,7 +545,18 @@ test.describe('choosing the main currency', () => {
     await setTextSize(page, '150%');
     await page.setViewportSize({width: 1000, height: 900});
     await connectIn(bankData, 'Example Second Bank', 'GBP');
-    await connectIn(bankData, 'Example Bank', 'CHF');
+    const [today, account] = [daysAgo(0), accountIn('CHF')];
+    await bankData({
+      bankName: 'Example Bank',
+      syncedAt: new Date().toISOString(),
+      accounts: [
+        {
+          ...account,
+          transactionsFetchedThrough: today,
+          transactions: account.transactions.map((one) => ({...one, bookingDate: today})),
+        },
+      ],
+    });
     await page.goto('/accounts');
     const note = page.getByRole('region', {name: 'Main currency'});
     await expect(note).toBeVisible();

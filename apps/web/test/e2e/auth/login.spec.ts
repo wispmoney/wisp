@@ -143,7 +143,7 @@ test.describe('Login', () => {
       await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
 
-    test('switching accounts keeps transactions, the waiting note and an unfinished correction with their person', async ({
+    test('switching accounts opens Home, and keeps transactions, the waiting note and an unfinished correction with their person', async ({
       page,
       context,
       request,
@@ -172,13 +172,16 @@ test.describe('Login', () => {
       await expect(correction).toBeVisible();
 
       const signedIn = page.waitForResponse(
-        (response) => new URL(response.url()).pathname === '/accounts/me' && response.ok(),
+        (response) => response.url() === `${API_URL}/accounts/me` && response.ok(),
       );
       await logIn(page.request, otherAccount);
       await bankData({accounts: [{transactions: WAITING}]});
       await context.setOffline(true);
       await context.setOffline(false);
       await signedIn;
+      await home(page).arrived();
+      await expect(correction).toBeHidden();
+      await page.goto(transactionUrl);
       await expect(
         page.getByRole('heading', {name: "Couldn't find this transaction"}),
       ).toBeVisible();

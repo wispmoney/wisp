@@ -30,11 +30,14 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
   const [password, setPassword] = useState('');
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
   const [isRefused, setRefused] = useState(false);
+  const [passwordProblem, setPasswordProblem] = useState<string>();
+  const passwordInput = useRef<HTMLInputElement>(null);
   const messageId = useId();
   const refusal = verificationCodeInvalidMessage({asksPassword});
   const clearProblems = () => {
     setRefused(false);
     setFailure(null);
+    setPasswordProblem(undefined);
   };
 
   const confirm = ({quiet = false} = {}) => {
@@ -61,7 +64,12 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!isPending) confirm();
+    if (isPending) return;
+    if (asksPassword && !password) {
+      clearProblems();
+      setPasswordProblem('Enter your password.');
+      passwordInput.current!.focus();
+    } else confirm();
   };
 
   return (
@@ -74,7 +82,7 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
           type='submit'
           busy={isPending}
           busyLabel='Confirming…'
-          disabled={!VERIFICATION_CODE.test(code) || (asksPassword && !password)}
+          disabled={!VERIFICATION_CODE.test(code)}
           data-testid='verify-button'
         >
           Confirm email
@@ -98,9 +106,11 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
         <div>
           <AccountForPasswordManager email={email} />
           <PasswordField
+            ref={passwordInput}
             label='Password'
             hintBeside='The password you chose when you signed up.'
             autoComplete='current-password'
+            failure={{text: passwordProblem}}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);

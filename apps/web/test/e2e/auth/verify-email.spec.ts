@@ -24,6 +24,7 @@ import {EmailUtils} from '../../utils/email-utils';
 import {
   animationsSettled,
   atLargeText,
+  boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
   storeTheme,
@@ -284,8 +285,6 @@ test.describe('Email Verification', () => {
 
       await page.goBack();
       await expect(verifyEmailForm(page).password).toBeVisible();
-      await verifyEmailForm(page).code.fill(code);
-      await expect(verifyEmailForm(page).verify).toBeDisabled();
     });
 
     test('a link opened just as the sign-up tab went on says the email is confirmed', async ({
@@ -338,7 +337,7 @@ test.describe('Email Verification', () => {
       page,
       context,
     }) => {
-      const {email, code} = await signUpIn(page);
+      const {email} = await signUpIn(page);
       const other = await context.newPage();
       await other.goto('/login');
       await loginForm(other).logIn(email, PASSWORD);
@@ -349,8 +348,6 @@ test.describe('Email Verification', () => {
       await form.resend.click();
       await expectResent(form.resend);
       await expect(form.password).toHaveValue('');
-      await form.code.fill(code);
-      await expect(form.verify).toBeDisabled();
       await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
       await form.code.fill(await EmailUtils.getVerificationCode(email));
       await form.enterPassword(PASSWORD);
@@ -590,7 +587,7 @@ test.describe('Email Verification', () => {
     });
 
     test.describe('Unauthenticated', () => {
-      test('a link opened in another browser asks for the password and refuses a wrong one', async ({
+      test('a link opened in another browser asks for the password, says so at the field when it is empty, and refuses a wrong one', async ({
         page,
         browser,
       }) => {
@@ -602,7 +599,18 @@ test.describe('Email Verification', () => {
           const otherPage = await otherBrowser.newPage();
           await otherPage.goto(verifyEmailUrl({email, code}));
 
-          await verifyEmailForm(otherPage).enterPassword(OTHER_PASSWORD);
+          const form = verifyEmailForm(otherPage);
+          const missing = otherPage.getByRole('alert').filter({hasText: 'Enter your password.'});
+          const place = await boxOf(form.password);
+          await form.verify.click();
+          await expectSaidOnce(otherPage, missing);
+          await expect(form.password).toBeFocused();
+          await expect(form.password).toHaveAccessibleDescription('Enter your password.');
+          expect(await boxOf(form.password)).toEqual(place);
+
+          await form.password.fill(OTHER_PASSWORD);
+          await expect(missing).toHaveCount(0);
+          await form.verify.click();
           await expectSaidOnce(
             otherPage,
             otherPage.getByRole('alert').filter({
@@ -610,7 +618,7 @@ test.describe('Email Verification', () => {
                 'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
             }),
           );
-          await expect(verifyEmailForm(otherPage).code).toBeFocused();
+          await expect(form.code).toBeFocused();
         } finally {
           await otherBrowser.close();
         }

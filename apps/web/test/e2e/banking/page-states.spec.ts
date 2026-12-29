@@ -124,17 +124,17 @@ test.describe('What a page says before it has data', () => {
     {status: 'FAILED', says: FAILED},
     {status: 'RATE_LIMITED', says: 'No transactions from Example Bank yet'},
   ] as const)
-    test(`a bank that sent nothing and is ${status} is named once on every page, at the same height, with the way to Accounts`, async ({
-      page,
-      bankData,
-    }) => {
-      await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Account'}]});
-      await transformBankConnections(page, (all) =>
-        all.map((one) => ({...notSynced(status)(one), createdAt: '2026-01-01T09:00:00Z'})),
-      );
-      const main = page.getByRole('main');
-      const message = main.getByRole('region', {name: says});
-      for (const width of [390, 1440]) {
+    for (const width of [390, 1440])
+      test(`at ${width} px, a bank that sent nothing and is ${status} is named once on every page, at the same height, with the way to Accounts`, async ({
+        page,
+        bankData,
+      }) => {
+        await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Account'}]});
+        await transformBankConnections(page, (all) =>
+          all.map((one) => ({...notSynced(status)(one), createdAt: '2026-01-01T09:00:00Z'})),
+        );
+        const main = page.getByRole('main');
+        const message = main.getByRole('region', {name: says});
         await page.setViewportSize({width, height: 900});
         const tops: number[] = [];
         for (const [path, name] of [
@@ -165,8 +165,7 @@ test.describe('What a page says before it has data', () => {
           await expect(accountsPage(page).accounts).toHaveCount(isInAccounts ? 1 : 0);
         }
         expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1.5);
-      }
-    });
+      });
 
   test('on a phone, the arrow on Accounts goes back to the Home whose message opened it, also after a reload and after the session expired', async ({
     page,
@@ -451,7 +450,7 @@ test.describe('What a page says before it has data', () => {
 
   const listed = (main: Locator) =>
     main.getByRole('listitem').filter({hasText: /\d/, visible: true}).first();
-  for (const {path, name, content = listed, later = content} of [
+  for (const {path, name, content = listed, later = content, pushes = true} of [
     {path: '/', name: 'Home'},
     {path: '/transactions', name: 'Transactions'},
     {
@@ -459,11 +458,12 @@ test.describe('What a page says before it has data', () => {
       name: 'Trends',
       content: (main: Locator) => main.getByRole('region', {name: /^Spent in/}),
       later: (main: Locator) => main.locator('[data-outline]'),
+      pushes: false,
     },
     {path: '/upcoming', name: 'Upcoming'},
     {path: '/accounts', name: 'Accounts'},
   ])
-    test(`on a first visit ${name} shows its content once the main currency's answer is there, and a message moves only the controls that stood there, all by one distance`, async ({
+    test(`on a first visit ${name} shows its content once the main currency's answer is there, and a message moves only the controls below it, all down by its height`, async ({
       page,
       bankData,
     }) => {
@@ -471,7 +471,7 @@ test.describe('What a page says before it has data', () => {
       await page.clock.setFixedTime(HOME_NOW);
       await bankData(homeBankData());
       expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
-      await recordPlaces(page);
+      await recordPlaces(page, {outsideRegions: true});
       const main = page.getByRole('main');
       const settings = await holdRequests(page, SETTINGS);
       const line = main.getByRole('heading', {name: 'Recalculating totals in GBP'});
@@ -488,9 +488,18 @@ test.describe('What a page says before it has data', () => {
       }
       await expect(line).toBeVisible();
       await expect(later(main)).toBeVisible();
-      const {apart, others} = await movedSinceMarked(page);
+      const {standing, others} = await movedSinceMarked(page);
+      const place = await boxOf(
+        main.locator('[data-message-place]').filter({hasText: 'Recalculating totals in GBP'}),
+      );
+      const isBelow = ({from}: {from: number}) => from >= place.y;
+      const astray = standing.filter((one) => {
+        const expected = isBelow(one) ? place.height : 0;
+        return one.rose || Math.abs(one.down - expected) > 1;
+      });
+      expect(astray, 'what stood below the message moves down by its height').toEqual([]);
+      expect(standing.some(isBelow)).toBe(pushes);
       expect(others).toEqual([]);
-      expect(apart, 'the controls move by one distance').toBeLessThanOrEqual(1);
     });
 
   for (const {path, name} of [

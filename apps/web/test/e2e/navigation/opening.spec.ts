@@ -496,39 +496,44 @@ test.describe('before the app code runs', () => {
       }
     });
 
-  test('the filled place in the frame stays behind the chosen tab when the text font comes late', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await page.setViewportSize({width: 390, height: 844});
-    await loseConnection(page, TEXT_FONT);
-    await saveAccountOnDevice(page);
-    await page.unroute(TEXT_FONT);
-    const font = await holdRequests(page, TEXT_FONT);
-    const code = await holdRequests(page, MAIN_CODE);
-    const {frame, part} = openingFrame(page);
-    const chosen = frame.locator('[role=tab][data-active]').filter({visible: true});
-    const places = async () => {
-      const [filled, tab] = await Promise.all([part('tab-pill'), chosen].map(boxOf));
-      return {beside: Math.abs(filled.x - tab.x), wider: Math.abs(filled.width - tab.width), tab};
-    };
-    try {
-      await page.goto('/accounts', {waitUntil: 'commit'});
-      await expect(part('tab-pill')).toBeVisible();
-      await expect.poll(() => font.held.length).toBeGreaterThan(0);
-      const {tab: early} = await places();
-      font();
-      await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
-      await nextFrames(page);
-      const {beside, wider, tab} = await places();
-      expect(tab.x, 'the font moves the tab').not.toBe(early.x);
-      expect(beside).toBeLessThanOrEqual(1);
-      expect(wider).toBeLessThanOrEqual(1);
-    } finally {
-      font();
-      code();
-    }
-  });
+  for (const {path, width, textSize} of [
+    {path: '/accounts', width: 390, textSize: '100%'},
+    {path: '/trends', width: 320, textSize: '150%'},
+  ])
+    test(`the filled place in the frame of ${path} stays behind the chosen tab when the text font comes late`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await setTextSize(page, textSize);
+      await loseConnection(page, TEXT_FONT);
+      await saveAccountOnDevice(page);
+      await page.unroute(TEXT_FONT);
+      const font = await holdRequests(page, TEXT_FONT);
+      const code = await holdRequests(page, MAIN_CODE);
+      const {frame, part} = openingFrame(page);
+      const chosen = frame.locator('[role=tab][data-active]').filter({visible: true});
+      const places = async () => {
+        const [filled, tab] = await Promise.all([part('tab-pill'), chosen].map(boxOf));
+        return {beside: Math.abs(filled.x - tab.x), wider: Math.abs(filled.width - tab.width), tab};
+      };
+      try {
+        await page.goto(path, {waitUntil: 'commit'});
+        await expect(part('tab-pill')).toBeVisible();
+        await expect.poll(() => font.held.length).toBeGreaterThan(0);
+        const {tab: early} = await places();
+        font();
+        await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
+        await nextFrames(page);
+        const {beside, wider, tab} = await places();
+        expect(tab, 'the font changes the tab').not.toEqual(early);
+        expect(beside).toBeLessThanOrEqual(1);
+        expect(wider).toBeLessThanOrEqual(1);
+      } finally {
+        font();
+        code();
+      }
+    });
 
   for (const [how, answer] of [
     ['fails to load', (route: Route) => route.abort()],
