@@ -327,7 +327,7 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             value={null}
             onValueChange={nothing}
             what='bank'
-            ownScroll={{note: null}}
+            ownScroll={{}}
             items={Array.from({length: 40}, (_, index) => ({
               value: `${index}`,
               label: `Example Bank ${index + 1}`,

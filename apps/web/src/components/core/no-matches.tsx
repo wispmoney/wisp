@@ -5,6 +5,8 @@ import {type Searched, noMatchesTitle} from '@/utils/no-matches-title';
 import {Button} from './button';
 import {EmptyText} from './empty-text';
 
+export const SPELLING = 'Check the spelling, or try a shorter word.';
+
 type NoMatchesProps = {
   size: 'page' | 'section';
   searched: Searched;

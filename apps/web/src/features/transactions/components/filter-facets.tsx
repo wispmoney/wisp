@@ -8,6 +8,7 @@ import {useState} from 'react';
 
 import {Choice, ChoiceBones} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {AmountField} from '@/components/core/field';
 import {FieldPair} from '@/components/core/field-pair';
@@ -258,6 +259,12 @@ export function AccountPane({filters, onChange}: PaneProps) {
     return (
       <div data-fills>
         <ChoiceBones marked label='Loading accounts…' count={BONES} />
+      </div>
+    );
+  if (accounts.length === 0)
+    return (
+      <div data-fills={fills || undefined}>
+        <EmptyText title='No accounts to choose' />
       </div>
     );
   if (accounts.length > SEARCHED_ACCOUNTS)

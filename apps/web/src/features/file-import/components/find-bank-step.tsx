@@ -103,9 +103,16 @@ function AllBanks({country, onCountry, search, onSearch, onPick}: FindBankStepPr
         search={search}
         onSearch={onSearch}
         noMatch={
-          banks.length === 0 && (
-            <NoMatches size='section' searched={{query, what: 'bank', place}} help={ELSE} />
-          )
+          banks.length === 0
+            ? (clear) => (
+                <NoMatches
+                  size='section'
+                  searched={{query, what: 'bank', place}}
+                  help={ELSE}
+                  onClear={clear}
+                />
+              )
+            : null
         }
         onPick={onPick}
       />

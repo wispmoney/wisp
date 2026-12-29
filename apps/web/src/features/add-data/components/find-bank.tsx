@@ -5,7 +5,7 @@ import {useMemo, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
-import {NoMatches} from '@/components/core/no-matches';
+import {NoMatches, SPELLING} from '@/components/core/no-matches';
 import {BELOW_STEP_TOP} from '@/components/core/pinned-search';
 import {StepPage} from '@/components/core/step-page';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
@@ -69,11 +69,17 @@ export function FindBank({
   );
   const place = everywhere || !country || !supportedBanks?.length ? '' : ` in ${country.label}`;
   const instead = onImportInstead && 'You can add a statement instead.';
-  const noMatch = query ? (
-    <NoMatches size='section' searched={{query, what: 'bank', place}} help={instead} />
-  ) : (
-    <EmptyText title={`No banks${place} can be connected yet`} detail={instead} />
-  );
+  const noMatch = (clear: () => void) =>
+    query ? (
+      <NoMatches
+        size='section'
+        searched={{query, what: 'bank', place}}
+        help={instead ?? SPELLING}
+        onClear={clear}
+      />
+    ) : (
+      <EmptyText title={`No banks${place} can be connected yet`} detail={instead} />
+    );
   return (
     <StepPage
       kicker='Bank sync'

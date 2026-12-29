@@ -22,7 +22,7 @@ import {SearchField} from './field';
 import type {FailureInPlace} from './gives-way';
 import {ListRoom} from './list-room';
 import {Mark} from './mark';
-import {NoMatches} from './no-matches';
+import {NoMatches, SPELLING} from './no-matches';
 import {PINNED_SEARCH} from './pinned-search';
 
 export type SearchItem = {
@@ -74,6 +74,8 @@ type Answer = {
 
 const BONES = 12;
 
+type NoteOf = (clear: () => void) => ReactNode;
+
 type Shared = {
   label: string;
   defaultQuery?: string;
@@ -91,7 +93,11 @@ type Shared = {
   leadsOn?: boolean;
   off?: boolean;
   line?: ReactNode;
-  ownScroll?: {startsOverWith?: string; placeRef?: RefObject<number>; note?: ReactNode};
+  ownScroll?: {
+    startsOverWith?: string;
+    placeRef?: RefObject<number>;
+    note?: NoteOf;
+  };
 };
 
 type SearchListProps = Shared &
@@ -105,8 +111,10 @@ type SearchListProps = Shared &
       }
   );
 
+const OwnNote = ({note, clear}: {note: NoteOf; clear: () => void}) => note(clear);
+
 export function SearchList(props: SearchListProps) {
-  const {what, help = 'Check the spelling, or try a shorter word.', hasOwnStep = false} = props;
+  const {what, help = SPELLING, hasOwnStep = false} = props;
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
   const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
   const lineId = useId();
@@ -197,7 +205,7 @@ export function SearchList(props: SearchListProps) {
         startsOverWith={ownScroll.startsOverWith}
         placeRef={ownScroll.placeRef}
       >
-        {ownScroll.note}
+        {ownScroll.note && <OwnNote note={ownScroll.note} clear={clear} />}
         {options}
       </ListRoom>
     ) : (

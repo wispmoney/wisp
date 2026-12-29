@@ -16,7 +16,13 @@ import {
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
+import {
+  errorReply,
+  holdRequests,
+  mockApi,
+  rateLimited,
+  transformBankConnections,
+} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {pauseInstalledClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
@@ -550,4 +556,21 @@ test('a link with twenty categories takes one more in Filters, and the list show
   await expect(layer.show).toHaveText('Show 1 transaction');
   await layer.close();
   await expect(transactionList(page).rows).toHaveCount(1);
+});
+
+test('Account opened from its chip says so when no account is left to choose', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({accounts: [{transactions: history()}]});
+  await transformBankConnections(page, (connections) =>
+    connections.map((connection) => ({
+      ...connection,
+      bankAccounts: connection.bankAccounts.map((account) => ({...account, isActive: false})),
+    })),
+  );
+  const chosen = new URLSearchParams({bankAccountIds: JSON.stringify([bankAccounts[0].id])});
+  await openHistory(page, undefined, `?${chosen}`);
+  await page.getByRole('button', {name: /, edit Account$/i}).click();
+  await expect(filterPanel(page).root).toContainText('No accounts to choose');
 });
