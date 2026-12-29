@@ -20,6 +20,7 @@ const EXCEPTIONS = {
     'only read aloud': ['announced', 'spoken', 'titleAs'],
     'only the room an amount is fitted to': ['longest'],
     'only where the next step is scrolled to': ['placesItself', 'stepId'],
+    'only where Back finds it scrolled to': ['keepsPlace'],
   },
   notAsked: {
     'draws nothing: tells the headings below it where to stop': ['GroupTop'],

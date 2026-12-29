@@ -429,9 +429,7 @@ test.describe('possible duplicates and balances', () => {
     await expect(accounts.account(ACCOUNT)).toContainText('€1,250.40');
     await accounts.account(ACCOUNT).click();
     await expect(accounts.panel).toContainText('€1,250.40');
-    await expect(
-      accounts.panel.getByRole('button', {name: `Edit balance of ${ACCOUNT}`}),
-    ).toBeVisible();
+    await expect(accounts.edit('Balance')).toContainText(/Entered \d/);
   });
 
   test('an amount that is no balance is refused under the field, which stays ready to correct', async ({

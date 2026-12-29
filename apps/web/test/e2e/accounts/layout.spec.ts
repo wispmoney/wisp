@@ -21,7 +21,6 @@ import {
   expectNoHorizontalOverflow,
   expectTextInside,
   expectTheme,
-  fieldTextStart,
   pageScroller,
   setTextSize,
   smallTargets,
@@ -36,6 +35,8 @@ type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 const day = (daysAgo: number) => format(subDays(new Date(), daysAgo), 'yyyy-MM-dd');
 const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 const LONG_BANK = 'CoöperatieveVoorbeeldbankNoordHollandZuidEnOmstrekenParticulieren';
+const LONG_NAME = 'Voorbeeldhuishoudspaarrekeningzonderenkelespatieofkoppelteken';
+const LONG_IBAN = 'MT99EXAM00000000000000000000000001';
 const HUGE_TOTAL = '€1,975,308,643.96';
 
 const CASES = [
@@ -109,7 +110,7 @@ async function demo(page: Page, bankData: BankData) {
     ],
   });
   await nameBank(page, files.connectionId, files.bankAccounts[0].id, 'Example Bank');
-  return {open: synced.bankAccounts[0].id, fromFile: files.bankAccounts[0].id, accounts: 3};
+  return {panels: [synced.bankAccounts[0].id, files.bankAccounts[0].id], accounts: 3};
 }
 
 async function worstCase(page: Page, bankData: BankData) {
@@ -140,9 +141,9 @@ async function worstCase(page: Page, bankData: BankData) {
         maskedIdentifier: 'NL91ABNA0417164300',
       },
       {
-        name: 'NL91ABNA0417164300NL91ABNA0417164300GB82WEST12345698765432',
+        name: LONG_NAME,
         cashAccountType: 'CARD',
-        balance: '0',
+        balance: '123456789012.34',
       },
     ],
   });
@@ -175,7 +176,7 @@ async function worstCase(page: Page, bankData: BankData) {
       {
         name: 'K. Example',
         alias: 'Rekening courant Aleksandra Wiśniewska-Kowalczyk en Bartholomew Fitzgerald',
-        maskedIdentifier: 'GB82WEST12345698765432',
+        maskedIdentifier: LONG_IBAN,
         transactionsFetchedThrough: day(400),
         transactions: [{amount: '-5.00', bookingDate: day(420)}],
       },
@@ -251,7 +252,12 @@ async function worstCase(page: Page, bankData: BankData) {
     }),
   ];
   await mockApi<BankImportList>(page, `${API_URL}/bank-imports`, {imports, mapper: false});
-  return {open: current, fromFile: shared, accounts: 9, imports: imports.length};
+  return {
+    panels: [current, card, unnamed, shared],
+    removals: [current, unnamed],
+    accounts: 9,
+    imports: imports.length,
+  };
 }
 
 async function expectRowsWhole(page: Page, width: number, bankSums: number) {
@@ -307,85 +313,84 @@ async function expectPanelWhole(page: Page, width: number, what: string) {
     expect(panelBox.y, what).toBeCloseTo(title.y, 0);
     expect(panelBox.y + panelBox.height, what).toBeLessThanOrEqual(900);
   } else expect(width - panelBox.width, what).toBeLessThanOrEqual(2);
-  for (const part of await allOf(panel.locator('dl > div, section, .numeric'))) {
-    const box = await boxOf(part);
-    const text = `${what}: ${await part.evaluate((el) => el.textContent?.slice(0, 40))}`;
-    expect(box.x + box.width, text).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
+  const parts = await panel
+    .locator('h2, h3, p, dl, button, a, label, input:not([aria-hidden])')
+    .evaluateAll((found) =>
+      found
+        .filter((part) => part.checkVisibility())
+        .map((part) => {
+          const {left, right} = part.getBoundingClientRect();
+          const {paddingLeft, paddingRight} = getComputedStyle(part);
+          return {
+            text: part.textContent.slice(0, 40),
+            left: left + parseFloat(paddingLeft),
+            right: right - parseFloat(paddingRight),
+          };
+        }),
+    );
+  for (const {text, left, right} of parts) {
+    expect(left, `${what}: ${text}`).toBeGreaterThanOrEqual(panelBox.x - 1);
+    expect(right, `${what}: ${text}`).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
   }
-  for (const figure of await allOf(panel.locator('.numeric')))
-    expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth), what).toBe(true);
+  for (const value of await panel.getByRole('definition').all()) await expectTextInside(value);
+  expect(await brokenAmounts(panel), what).toEqual([]);
+  await expectNoHorizontalOverflow(page);
 }
 
-async function expectBankWhereItFits(page: Page, width: number) {
-  const {panel} = accountsPage(page);
-  const bankRow = panel.locator('dl > div').filter({has: page.getByText('Bank', {exact: true})});
-  expect(await bankRow.locator('dd').evaluate((el) => el.textContent)).toBe(LONG_BANK);
-  const caption = panel.locator('header > p').filter({hasText: LONG_BANK});
-  expect(await caption.evaluate((el) => el.textContent)).toMatch(
-    new RegExp(`^${LONG_BANK}\u00a0· \\S`),
-  );
-  if (width !== 320 && width !== 1440) return;
-  await atLargeText(page, async () => {
-    const [whole, bank, detail] = await caption.evaluate((el) =>
-      [
-        el,
-        el.querySelector('span > span:first-child'),
-        el.querySelector('span > span:last-child'),
-      ].map((part) => part !== null && part.scrollWidth <= part.clientWidth),
-    );
-    expect(whole, `${width}px caption inside the panel`).toBe(true);
-    expect(bank, `${width}px bank cut short`).toBe(false);
-    expect(detail, `${width}px account type whole`).toBe(true);
-    const largeBox = await boxOf(panel);
-    for (const part of await allOf(panel.locator('dl > div, dd'))) {
-      const box = await boxOf(part);
-      const what = `150% text: ${await part.evaluate((el) => el.textContent?.slice(0, 40))}`;
-      expect(box.x + box.width, what).toBeLessThanOrEqual(largeBox.x + largeBox.width + 1);
+async function expectPanelsWhole(page: Page, width: number, accountIds: string[]) {
+  const accounts = accountsPage(page);
+  const transactions = accounts.panel.getByRole('region', {name: 'Transactions'});
+  for (const accountId of accountIds) {
+    await page.goto(`/accounts?accountId=${accountId}`);
+    await expect(accounts.hideSwitch).toBeVisible();
+    await expect(
+      transactions
+        .getByRole('listitem')
+        .or(transactions.getByText('No transactions yet', {exact: true}))
+        .first(),
+    ).toBeVisible();
+    await expectPanelWhole(page, width, 'details');
+    await atLargeText(page, () => expectPanelWhole(page, width, 'details at 150% text'));
+    await accounts.edit('Name').click();
+    await expect(accounts.accountName).toBeVisible();
+    await expectPanelWhole(page, width, 'name');
+    await atLargeText(page, () => expectPanelWhole(page, width, 'name at 150% text'));
+  }
+  for (const [part, field] of [
+    ['Balance', accounts.balanceToday],
+    ['Bank', accounts.findBank],
+  ] as const) {
+    await accounts.back.click();
+    await animationsSettled(accounts.panel);
+    await accounts.edit(part).click();
+    await expect(field).toBeVisible();
+    await expectPanelWhole(page, width, part);
+    await atLargeText(page, () => expectPanelWhole(page, width, `${part} at 150% text`));
+  }
+}
+
+async function expectRemovalWhole(page: Page, width: number, accountId: string) {
+  const accounts = accountsPage(page);
+  const {panel, removal} = accounts;
+  await page.goto(`/accounts?accountId=${accountId}`);
+  const remove = panel.getByRole('button', {name: /^(Remove|Delete) /});
+  const parts = removal.locator('h2, h3, p, dt, dd, label, button, input');
+  const whole = async (what: string) => {
+    await animationsSettled(removal);
+    await expectTextInside(removal.getByRole('heading').first());
+    const box = await boxOf(removal);
+    for (const part of await allOf(parts)) {
+      const {x, width: wide} = await boxOf(part);
+      const text = `${width}px ${what}: ${await part.textContent()}`;
+      expect(x, text).toBeGreaterThanOrEqual(box.x);
+      expect(x + wide, text).toBeLessThanOrEqual(box.x + box.width);
+      await expectTextInside(part);
     }
     await expectNoHorizontalOverflow(page);
-  });
-}
-
-async function expectFieldsLinedUp(page: Page, fromFile: string) {
-  const {panel} = accountsPage(page);
-  const linedUp = async (label: 'Name' | 'Bank', role: 'textbox' | 'combobox') => {
-    const type = panel
-      .locator('dl > div')
-      .filter({has: page.getByRole('term').getByText('Type', {exact: true})});
-    await animationsSettled(panel);
-    const value = (await boxOf(type.getByRole('definition'))).x;
-    const text = await fieldTextStart(panel.getByRole(role, {name: label}));
-    expect(Math.abs(text - value), `${label} text`).toBeLessThan(1);
   };
-  await linedUp('Name', 'textbox');
-  await atLargeText(page, () => linedUp('Name', 'textbox'));
-  await page.goto(`/accounts?accountId=${fromFile}`);
-  await expect(panel.getByRole('combobox', {name: 'Bank'})).toBeVisible();
-  await linedUp('Bank', 'combobox');
-  await atLargeText(page, () => linedUp('Bank', 'combobox'));
-}
-
-async function expectClearUntilUsed(page: Page, field: Locator, width: number) {
-  const clear = 'rgba(0, 0, 0, 0)';
-  const grey = await page.evaluate(() => {
-    const probe = document.body.appendChild(document.createElement('div'));
-    probe.style.backgroundColor = 'var(--muted)';
-    const color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return color;
-  });
-  await page.mouse.move(0, 0);
-  await expect(field).toHaveCSS('background-color', clear);
-  if (width >= 1024) {
-    await field.hover();
-    await expect(field).toHaveCSS('background-color', grey);
-    await page.mouse.move(0, 0);
-    await expect(field).toHaveCSS('background-color', clear);
-  }
-  await page.keyboard.press('Tab');
-  await field.focus();
-  await expect(field).toHaveCSS('background-color', grey);
-  await field.blur();
+  await remove.click();
+  await whole('question');
+  await atLargeText(page, () => whole('question at 150% text'));
 }
 
 async function expectImportsWhole(page: Page, width: number, count: number) {
@@ -450,38 +455,7 @@ for (const {width, theme} of CASES) {
       await expectNoHorizontalOverflow(page);
       await shoot(page, testInfo, `accounts-demo-${width}-${theme}.png`, width);
 
-      await page.goto(`/accounts?accountId=${data.open}`);
-      const {panel} = accounts;
-      await expect(panel.getByRole('heading', {level: 2})).toBeVisible();
-      await expect(accounts.balanceLine(panel)).toBeVisible();
-      await expect(
-        panel.getByRole('region', {name: 'Transactions'}).getByRole('listitem').first(),
-      ).toBeVisible();
-      await expectPanelWhole(page, width, 'demo');
-      const hideRow = panel
-        .locator('div')
-        .filter({has: page.getByRole('switch', {name: 'Hide from lists and totals'})})
-        .filter({has: page.getByText('Hide from lists and totals')})
-        .last();
-      const rows = [
-        ...(await allOf(panel.locator('dl > div'))),
-        hideRow,
-        panel.getByRole('button', {name: /^Remove /}).locator('..'),
-      ];
-      const heights = await Promise.all(rows.map(async (row) => (await boxOf(row)).height));
-      for (const height of heights)
-        expect(Math.abs(height - Math.max(...heights)), `${width}px row height`).toBeLessThan(1);
-      for (const row of await allOf(panel.locator('dl > div'))) {
-        const label = await boxOf(row.locator('dt'));
-        const value = await boxOf(row.locator('dd'));
-        expect(
-          Math.abs(label.y + label.height / 2 - (value.y + value.height / 2)),
-          `${await row.locator('dt').textContent()} centred`,
-        ).toBeLessThan(1);
-      }
-      await expectNoHorizontalOverflow(page);
-      await shoot(page, testInfo, `account-demo-${width}-${theme}.png`, width);
-      await expectFieldsLinedUp(page, data.fromFile);
+      await expectPanelsWhole(page, width, data.panels);
       await expectImportsWhole(page, width, 1);
 
       await removeAllBanks(page);
@@ -524,25 +498,8 @@ for (const {width, theme} of CASES) {
       });
       await shoot(page, testInfo, `accounts-worst-case-${width}-${theme}.png`, width);
 
-      await page.goto(`/accounts?accountId=${data.open}`);
-      const {panel} = accounts;
-      await expect(panel.getByRole('heading', {level: 2})).toBeVisible();
-      await expect(accounts.balanceLine(panel)).toBeVisible();
-      await expect(
-        panel.getByRole('region', {name: 'Transactions'}).getByRole('listitem').first(),
-      ).toBeVisible();
-      await expectPanelWhole(page, width, 'worst case');
-      await expectBankWhereItFits(page, width);
-      await expectNoHorizontalOverflow(page);
-      await shoot(page, testInfo, `account-worst-case-${width}-${theme}.png`, width);
-      await expectClearUntilUsed(page, panel.getByRole('textbox', {name: 'Name'}), width);
-      await page.goto(`/accounts?accountId=${data.fromFile}`);
-      const bank = panel.getByRole('combobox', {name: 'Bank'});
-      await expect(bank).toBeVisible();
-      await animationsSettled(panel);
-      await expectClearUntilUsed(page, bank, width);
-      await page.goto(`/accounts?accountId=${data.open}`);
-      await expectFieldsLinedUp(page, data.fromFile);
+      await expectPanelsWhole(page, width, data.panels);
+      for (const id of data.removals) await expectRemovalWhole(page, width, id);
       await expectImportsWhole(page, width, data.imports);
       await shoot(page, testInfo, `import-worst-case-${width}-${theme}.png`, width);
     });

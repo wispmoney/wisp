@@ -100,6 +100,7 @@ export function MonthlyReminder({
           checked={on}
           saving={update.isPending}
           failure={failure.inPlace}
+          holdsFailureRoom
           onCheckedChange={(checked) => {
             setFailedDay(undefined);
             void save(
@@ -110,7 +111,13 @@ export function MonthlyReminder({
           }}
         />
       ) : (
-        <Switch loading label={LABEL} waitsFor='Loading the reminder' failure={failure.inPlace} />
+        <Switch
+          loading
+          label={LABEL}
+          waitsFor='Loading the reminder'
+          failure={failure.inPlace}
+          holdsFailureRoom
+        />
       )}
       <div className='flex items-center justify-between gap-4'>
         <div className={cn('min-w-0', !on && 'invisible')}>

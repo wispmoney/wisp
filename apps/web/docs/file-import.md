@@ -61,7 +61,7 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
   with its own address; answers live in memory until the last page saves them for good, one at a time, so
   the last summary the API returns is the newest.
-- **Imports list.** In Settings › Your data (every import), and in an account's panel for the
+- **Imports list.** In Settings › Your data (every import), and in an account's details for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list.
 - **Check the columns.** A layout's bank is one of the owner's own banks, or
@@ -70,6 +70,6 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Change columns.** The first proposal's
   account line counts whenever no column holds the account.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its
-  statements named none; the panel's Bank picker changes it) and runs to its own last covered day.
+  statements named none; the Bank step of its details changes it) and runs to its own last covered day.
   After 35 days a bank of only imported accounts shows a warning and asks for a newer file; beside sync
   the date stays muted.

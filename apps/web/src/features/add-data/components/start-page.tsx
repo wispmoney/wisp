@@ -71,7 +71,7 @@ export function StartPage({
         {bankFile && statementBankId && (
           <Row
             look='way'
-            leading={<ImportBankMark large bank={pickedBank(statementBankId)} />}
+            leading={<ImportBankMark size='way' bank={pickedBank(statementBankId)} />}
             title={bankFile.title}
             detail={bankFile.detail}
             disabled={importState !== 'on'}
@@ -81,7 +81,7 @@ export function StartPage({
         {leftBank && (
           <Row
             look='way'
-            leading={<BankMark large name={leftBank} />}
+            leading={<BankMark size='way' name={leftBank} />}
             title={`Resume ${leftBank}`}
             detail='Finish connecting'
             onClick={onResume}

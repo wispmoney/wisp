@@ -1939,7 +1939,7 @@ export function Catalogue() {
           <Specimen state='Line with the large bank mark'>
             <div data-sample='row-line-large'>
               <RowLine
-                leading={<BankMark large name='Example Bank' />}
+                leading={<BankMark size='way' name='Example Bank' />}
                 title='Savings'
                 detail='••4300'
                 value='€1,234.56'

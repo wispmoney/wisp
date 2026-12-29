@@ -2,7 +2,7 @@ import {CreditCard, Files, Landmark, PiggyBank, Wallet} from 'lucide-react';
 
 import {cn} from '@/utils/cn';
 
-export const ACCOUNT_TILE =
+const ACCOUNT_TILE =
   'inline-flex size-9 shrink-0 items-center justify-center rounded-full border transaction-tile';
 
 // ISO 20022: cash account type codes, such as SVGS for savings, CARD for a card and CACC for a current account.
