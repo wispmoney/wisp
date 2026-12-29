@@ -53,3 +53,33 @@ export async function settledLayerFrames(page: Page, {inNextStep = false} = {}) 
   );
   return page.evaluate(() => (window as unknown as Recording).layerFrames);
 }
+
+type Slide = {tops: number[]; feet: number[]};
+
+export const recordSlideInSteps = (page: Page) =>
+  page.evaluate(() => {
+    const slide: Slide = {tops: [], feet: []};
+    Object.assign(window, {layerSlide: slide});
+    const layer = document.querySelector('[data-layer]')!;
+    const measure = ({target}: Event) => {
+      if (target !== layer) return;
+      layer.removeEventListener('animationstart', measure);
+      const moving = layer.getAnimations({subtree: true});
+      for (const part of [0, 0.1, 0.25, 0.5, 1]) {
+        for (const animation of moving) {
+          animation.pause();
+          animation.currentTime = part * Number(animation.effect!.getComputedTiming().endTime);
+        }
+        slide.tops.push(layer.getBoundingClientRect().top);
+        slide.feet.push(layer.querySelector('footer')!.getBoundingClientRect().bottom);
+      }
+      for (const animation of moving) {
+        animation.currentTime = 0;
+        animation.play();
+      }
+    };
+    layer.addEventListener('animationstart', measure);
+  });
+
+export const recordedSlide = (page: Page) =>
+  page.evaluate(() => (window as unknown as {layerSlide: Slide}).layerSlide);

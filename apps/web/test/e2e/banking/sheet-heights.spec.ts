@@ -11,7 +11,12 @@ import {
   transactionDetails,
   transactionList,
 } from '../../fixtures';
-import {recordLayer, settledLayerFrames} from '../../utils/layer-frames';
+import {
+  recordLayer,
+  recordSlideInSteps,
+  recordedSlide,
+  settledLayerFrames,
+} from '../../utils/layer-frames';
 import {animationsSettled, boxOf, layoutShifts, openPhoneKeyboard} from '../../utils/layout';
 import {openHistory} from '../../utils/transaction-filters';
 
@@ -133,12 +138,12 @@ const FORMS = [
   },
 ];
 const MOTIONS = [
-  {motion: 'no-preference', least: 3, most: Infinity},
-  {motion: 'reduce', least: 0, most: 0},
+  {motion: 'no-preference', between: 3, most: Infinity},
+  {motion: 'reduce', between: 0, most: 0},
 ] as const;
 
 for (const {form, row, way, fill, next, then} of FORMS)
-  for (const {motion, least, most} of MOTIONS)
+  for (const {motion, between, most} of MOTIONS)
     test(`on a phone with motion set to ${motion}, ${form} goes ${way} to the height of its next step while its button stays in place`, async ({
       page,
       freshAccount,
@@ -151,14 +156,18 @@ for (const {form, row, way, fill, next, then} of FORMS)
       await sheet.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
       await animationsSettled(sheet);
       await recordLayer(page);
+      await recordSlideInSteps(page);
       await sheet.getByRole('button', {name: next, exact: true}).click();
       await expect(sheet.getByRole('button', {name: then, exact: true})).toBeVisible();
       const frames = await settledLayerFrames(page, {inNextStep: true});
+      const slide = await recordedSlide(page);
       const tops = frames.map(({top}) => top);
-      const feet = frames.map(({footBottom}) => footBottom!);
+      const feet = [...slide.feet, ...frames.map(({footBottom}) => footBottom!)];
       expect(Math.sign(tops[tops.length - 1] - tops[0])).toBe({up: -1, down: 1}[way]);
       expect(goesOneWay(tops), String(tops)).toBe(true);
-      expect(inBetween(tops), String(tops)).toBeGreaterThanOrEqual(least);
+      const ends = [tops[0], tops[tops.length - 1]];
+      expect(goesOneWay(slide.tops), String(slide.tops)).toBe(true);
+      expect(inBetween([ends[0], ...slide.tops, ends[1]]), String(slide.tops)).toBe(between);
       expect(inBetween(tops), String(tops)).toBeLessThanOrEqual(most);
       expect(Math.max(...feet) - Math.min(...feet), String(feet)).toBeLessThanOrEqual(1);
     });
