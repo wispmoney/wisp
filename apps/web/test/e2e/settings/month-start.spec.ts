@@ -151,22 +151,25 @@ test('on a short phone an arrow key brings a day clear of the fade, and a key th
       let scroller = element.parentElement!;
       while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
         scroller = scroller.parentElement!;
-      scroller.scrollBy(
-        0,
-        element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16,
-      );
+      const placeInView = () =>
+        element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      // Safari: scrolls to whole pixels only and cuts off the rest, so the day has to stand on one.
+      const place = scroller.scrollTop + placeInView();
+      const {paddingTop} = getComputedStyle(scroller);
+      scroller.style.paddingTop = `${parseFloat(paddingTop) + Math.ceil(place) - place}px`;
+      scroller.scrollBy(0, placeInView() - 16);
     });
   await bringUnderFade();
-  await expect.poll(roomUnderFade).toBeCloseTo(-8, 0);
+  await expect.poll(roomUnderFade).toBeCloseTo(-8, 1);
   await page.keyboard.press('ArrowUp');
   await expect(first).toBeFocused();
-  await expect.poll(roomUnderFade).toBeCloseTo(4, 0);
+  await expect.poll(roomUnderFade).toBeCloseTo(4, 1);
 
   await bringUnderFade();
-  await expect.poll(roomUnderFade).toBeCloseTo(-8, 0);
+  await expect.poll(roomUnderFade).toBeCloseTo(-8, 1);
   await page.keyboard.press('Space');
   await nextFrames(page);
-  expect(await roomUnderFade()).toBeCloseTo(-8, 0);
+  expect(await roomUnderFade()).toBeCloseTo(-8, 1);
 });
 
 test('a day chosen on another device reaches the open Home with its figures, and the old name never stands over them', async ({
