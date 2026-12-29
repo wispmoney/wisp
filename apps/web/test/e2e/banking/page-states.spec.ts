@@ -127,7 +127,7 @@ test.describe('What a page says before it has data', () => {
       await expect(main.getByText(/transactions arrive/)).toHaveCount(0);
     });
 
-  test('on a phone, the arrow on Accounts goes back to the Home whose message opened it', async ({
+  test('on a phone, the arrow on Accounts goes back to the Home whose message opened it, also after a reload', async ({
     page,
     bankData,
   }) => {
@@ -141,6 +141,16 @@ test.describe('What a page says before it has data', () => {
     await expect(main.getByRole('link', {name: 'Open Accounts'})).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/\/accounts$/);
+
+    await page.goto('/trends');
+    await page.goto('/?period=2026-06-01');
+    await main.getByRole('link', {name: 'Open Accounts'}).click();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await page.reload();
+    await page.getByRole('link', {name: 'Back to Home'}).click();
+    await expect(page).toHaveURL('/?period=2026-06-01');
+    await page.goBack();
+    await expect(page).toHaveURL('/trends');
   });
 
   for (const {path, name, figures, beside} of [

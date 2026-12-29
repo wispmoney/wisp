@@ -278,7 +278,7 @@ test('scrolling loads every transaction once, a failed page keeps the rows, and 
   await expect(rows).toHaveCount(12);
 });
 
-test('Back to Trends returns to the row it was opened from, also after another span, and opens the period chosen on the page', async ({
+test('Back to Trends returns to the row it was opened from, also after another span or a reload, and opens the period chosen on the page', async ({
   page,
   bankData,
 }) => {
@@ -294,6 +294,10 @@ test('Back to Trends returns to the row it was opened from, also after another s
   expect(await pageScroller(page).evaluate(({scrollTop}) => scrollTop)).toBeGreaterThan(60);
   const stay = () => expect(periods).toBeVisible();
   const chooseSpan = () => periods.getByRole('tab', {name: '12 months'}).click();
+  const reload = async () => {
+    await chooseSpan();
+    await page.reload();
+  };
   for (const look of [stay, chooseSpan]) {
     await row.press('Enter');
     await look();
@@ -303,6 +307,16 @@ test('Back to Trends returns to the row it was opened from, also after another s
     await expect(row).toBeFocused();
     expect((await boxOf(row)).y).toBeCloseTo(y, 0);
   }
+
+  await row.press('Enter');
+  await reload();
+  await back.click();
+  await expect(page).toHaveURL('/trends?period=2026-06-01');
+  await expect(row).toBeVisible();
+  await page.goForward();
+  await expect(categorySpent(page).amount).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL('/trends?period=2026-06-01');
 
   await row.press('Enter');
   await periods.getByRole('tab', {name: '2025'}).click();
