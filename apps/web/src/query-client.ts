@@ -25,7 +25,8 @@ import {
 import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
-import {forgetReturnPage, keepPageForLogin, keepTabAccount} from '@/utils/return-page';
+import {forgetPagesBefore} from '@/utils/page-before';
+import {forgetReturnPage, isReturning, keepPageForLogin, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 import {confirmSaved} from '@/utils/vibration';
 
@@ -61,6 +62,7 @@ function rememberPageShown() {
 }
 
 export function signIn(account: Account) {
+  if (!isReturning(account.id)) forgetPagesBefore();
   forgetReturnPage();
   noteTabAccount(account);
   changeAccount(account);
@@ -71,6 +73,7 @@ export function signOutHere({expired = false} = {}) {
   if (expired) rememberPageShown();
   else {
     forgetReturnPage();
+    forgetPagesBefore();
     forgetConnectingBank();
   }
   changeAccount(null);
