@@ -6,7 +6,7 @@ How Wisp looks and behaves: rules, not numbers.
 - **Components** live in `src/components/core`, each in every state on the catalogue page, in development only.
 - **Expected measurements** (`test/catalogue`) compare both with the browser's drawing, at two widths, both themes.
 
-Screens keep old components until rebuilt.
+Old components stay until rebuilt.
 
 ## The idea
 
@@ -38,7 +38,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
 - What scrolls fades where more follows, clear of pinned parts. From 1000 px the page doesn't, nor on phones at the window's edge.
 - A phone title's controls share its line or drop together.
-- Shadow belongs to what floats: the dock, sheets, menus, notices.
+- Shadow belongs to what floats: dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Every other state takes its room.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none. Back stands 12 px before its title.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
@@ -68,14 +68,14 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 - Titles, centred text and buttons are balanced, the rest `text-pretty`. A link's words stay together.
 - Any other task's steps change its sheet's content. The next step fades in from the right, an earlier from the left. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first press opened. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
-- **A menu item that leads on** has an arrow and shows its step inside the same popover or sheet, with Back to that item. In every layer with steps, Escape and a press outside go one step back, and close it on the first.
+- **A menu item that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
 - Settings saved by choosing open at their row, those with Save in the sheet.
 - **To do**'s red dot means only bank access or a failing sync.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place, and longer names grow upwards.
 - A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
 - A dialog is for a decision that must come first.
-- A popover keeps its side of the button; a second press closes it. Without room a searchable list slides over the button and stays put while typing.
+- A popover keeps its side of the button; a second press closes it. One from a field has its exact width. Without room a searchable list slides over the button and stays put while typing.
 - A searchable list that has to load, or searches on the server, takes its sheet's or popover's full height at once, with grey rows, and keeps it.
 - A layer's form with an X has one full-width button, beside it at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question without an X has a quiet Cancel beside its answer, both one size.
 - Closing is always visible; Escape, pressing outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
@@ -155,7 +155,7 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 ## Logo and icons
 
 - Never redraw, recolour or decorate the logo files; keep a quarter of the mark's height clear around it. The full name and symbol never stand together.
-- Interface icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have a text equivalent. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
+- Icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have text. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside serif letters they stand level.
 
 ## Enforcement
 

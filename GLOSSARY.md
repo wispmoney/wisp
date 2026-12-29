@@ -56,6 +56,10 @@ _Avoid_: cancelled subscription, terminated bill, stopped, unsubscribed, deleted
 The earliest of the last covered days of the accounts a report counts, where every report stops. An **out-of-date account** doesn't hold it back.
 _Avoid_: cut-off date, sync date
 
+**Connected apps**:
+The Settings page where an owner lets an AI tool read their Wisp account, with an access token.
+_Avoid_: Integrations
+
 **Data coverage**:
 The days an owner's data has come in for, per account. The newest one is the account's **last covered day**; a day after it is not in yet, which is not the same as a day with no spending.
 _Avoid_: freshness, sync range, data gap
@@ -250,7 +254,7 @@ _Avoid_: Insights, analytics, reports
 
 **Two-factor authentication**:
 An owner's choice that login asks, after the password, for a code from an authenticator app or a backup code. Asking for the password and code again before a risky action is the re-ask.
-_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help. "Two-factor" alone only as the Security row's label and in its form's title, where the full name doesn't fit.
+_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help.
 
 **Uncategorized**:
 An owner's transactions that wait for them to pick a category. **Waiting** transactions are not among them, except in a breakdown, whose Uncategorized line is every transaction without a usable category.

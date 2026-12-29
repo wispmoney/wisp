@@ -3,6 +3,7 @@ import {useState} from 'react';
 
 import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Switch} from '@/components/core/switch';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
@@ -18,9 +19,16 @@ import {SETTING_SAVE_FAILED, useUpdateAiCategorization} from '../api/use-patch-a
 const ON = 'The AI chooses a category for new transactions.';
 const OFF = 'Off. New transactions stay uncategorized until you choose their category.';
 
-const allowanceText = ({left, max, dailyRefill}: Pick<Allowance, 'left' | 'max' | 'dailyRefill'>) =>
-  `${left.toLocaleString()} of ${max.toLocaleString()} transactions left. It refills by ${dailyRefill.toLocaleString()} a day.`;
-const ALLOWANCE_ROOM = allowanceText({left: 10_000, max: 10_000, dailyRefill: 100});
+const allowanceText = ({
+  left,
+  max,
+  dailyRefill,
+}: Pick<Allowance, 'left' | 'max' | 'dailyRefill'>) => {
+  const more = `The AI can categorize ${left.toLocaleString()} more ${left === 1 ? 'transaction' : 'transactions'}.`;
+  if (left >= max) return more;
+  return `${more} Every day ${dailyRefill.toLocaleString()} are added, up to ${max.toLocaleString()}.`;
+};
+const ALLOWANCE_ROOM = allowanceText({left: 19_999, max: 20_000, dailyRefill: 100});
 
 export function AiCategorizationSetting() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
@@ -78,7 +86,13 @@ function AiAllowance() {
           </p>
         </>
       )}
-      {data && <p>{allowanceText(data)}</p>}
+      {data && (
+        <p>
+          <HoldRoom as='text' room={[ALLOWANCE_ROOM]}>
+            {allowanceText(data)}
+          </HoldRoom>
+        </p>
+      )}
       {waiting > 0 && (
         <TextLink to='/transactions' search={{waiting: true}}>
           {`${waiting.toLocaleString()} waiting`}

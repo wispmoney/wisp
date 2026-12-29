@@ -5,7 +5,6 @@ import {
   CircleCheck,
   Download,
   Ellipsis,
-  Layers,
   ListChecks,
   Search,
   Shapes,
@@ -410,7 +409,7 @@ function Ledger({searchParams: asked}: PageProps) {
       ref={categorizeButton}
       variant='text'
       className={cn('justify-self-start', hasNoneLeft && 'invisible')}
-      icon={<Layers />}
+      icon={<Shapes />}
       onClick={() =>
         void navigate({
           search: (prev) => ({...prev, oneByOne: true}),

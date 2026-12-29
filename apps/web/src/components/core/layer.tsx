@@ -25,7 +25,7 @@ import {IntroPlaceContext} from './layer-intro-place';
 import {announceMovedContent} from './moved-content';
 import {ignoresNotices, isInNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
-import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
+import {SCREEN_EDGE_GAP, popoverFrame} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
 import {KEEPS_SIDE, usePopupPlace, useSheetFit} from './use-popup-place';
@@ -44,6 +44,7 @@ export type LayerProps = {
   onClose: () => void;
   onBack?: () => void;
   opener: Opener | (() => Opener);
+  field?: HTMLElement | null;
   returnTo?: () => Opener | false;
   panel?: HTMLElement | null;
   above?: boolean;
@@ -312,6 +313,7 @@ export function Layer({
   onClose,
   onBack,
   opener,
+  field,
   returnTo,
   panel,
   above = false,
@@ -367,7 +369,7 @@ export function Layer({
   const anchor = {
     contextElement: openerOf(opener) ?? undefined,
     getBoundingClientRect: () => {
-      const target = openerOf(opener);
+      const target = field ?? openerOf(opener);
       if (open && target?.isConnected) openerBox.current = seenBox(target, startsAtOpener);
       return openerBox.current ?? new DOMRect();
     },
@@ -388,7 +390,7 @@ export function Layer({
   usePressOnOpener(popupOpen && presentation === 'popover', opener, onClose);
   const besideOpener = startsAtOpener ? 'start' : 'end';
   const popoverAlign = above ? 'center' : besideOpener;
-  const popover = usePopupPlace(popupOpen, openerOf(opener), above ? 'top' : 'bottom');
+  const popover = usePopupPlace(popupOpen, field ?? openerOf(opener), above ? 'top' : 'bottom');
   const sheet = useSheetFit();
   const fits = {popover, sheet: footer ? sheet : undefined, panel: undefined, dialog: undefined};
   const fit = fits[presentation];
@@ -517,7 +519,10 @@ export function Layer({
                 aria-describedby={introId}
                 ref={marksLayerOpen}
                 data-layer='popover'
-                className={cn(POPOVER_FRAME, roomy && 'w-tall-dialog')}
+                className={cn(
+                  popoverFrame({asWideAsAnchor: Boolean(field)}),
+                  roomy && 'w-tall-dialog',
+                )}
               >
                 {content}
               </Popover.Popup>

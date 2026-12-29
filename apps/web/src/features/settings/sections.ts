@@ -1,9 +1,9 @@
 import {
   Bell,
+  Blocks,
   Database,
-  Layers,
   type LucideIcon,
-  Plug,
+  Shapes,
   ShieldCheck,
   SunMoon,
   UserRound,
@@ -67,8 +67,8 @@ export const SETTINGS_GROUPS: readonly {label: string; sections: readonly Settin
     sections: [
       section('appearance', 'Appearance', SunMoon, ['Theme', 'Dark mode', 'Hide amounts']),
       section('notifications', 'Notifications', Bell),
-      section('categorization', 'Categorization', Layers, ['AI']),
-      section('integrations', 'Integrations', Plug, [
+      section('categorization', 'Categorization', Shapes, ['AI']),
+      section('integrations', 'Connected apps', Blocks, [
         'Access token',
         'Claude',
         'ChatGPT',

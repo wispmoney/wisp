@@ -340,13 +340,6 @@ test.describe('Account Settings: Email change', () => {
   });
 
   for (const {how, goBack} of [
-    {
-      how: '"Use a different email"',
-      goBack: (page: Page) =>
-        profileSettings(page)
-          .emailForm.getByRole('button', {name: 'Use a different email'})
-          .click(),
-    },
     {how: 'Escape', goBack: (page: Page) => page.keyboard.press('Escape')},
     {how: 'a press outside', goBack: (page: Page) => page.mouse.click(5, 5)},
   ])
@@ -405,7 +398,7 @@ test.describe('Account Settings: Email change', () => {
     test.describe(`${name} form actions`, () => {
       test.use({viewport});
 
-      test('has one button beside Close, over the full width, and after sending the main action on the right on desktop, on top on a phone', async ({
+      test('has one button beside Close, over the full width, before and after sending', async ({
         page,
         freshAccount,
       }) => {
@@ -429,14 +422,7 @@ test.describe('Account Settings: Email change', () => {
             const done = await boxOf(
               profileSettings(page).emailForm.getByRole('button', {name: 'Done'}),
             );
-            const different = await boxOf(
-              profileSettings(page).emailForm.getByRole('button', {name: 'Use a different email'}),
-            );
-            return name === 'desktop'
-              ? different.x < done.x &&
-                  Math.abs(done.y + done.height / 2 - different.y - different.height / 2) < 1 &&
-                  Math.abs(done.x + done.width - (input.x + input.width)) < 1
-              : done.y < different.y && Math.abs(done.width - input.width) < 1;
+            return Math.abs(done.x - input.x) < 1 && Math.abs(done.width - input.width) < 1;
           })
           .toBe(true);
       });

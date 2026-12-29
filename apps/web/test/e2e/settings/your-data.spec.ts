@@ -266,9 +266,9 @@ test.describe('Your data', () => {
     await expect(aiSwitch).toHaveAccessibleDescription(
       'The AI chooses a category for new transactions.',
     );
-    await expect(settings).toContainText(
-      '20,000 of 20,000 transactions left. It refills by 100 a day.',
-    );
+    await expect(
+      settings.getByText('The AI can categorize 20,000 more transactions.', {exact: true}),
+    ).toBeVisible();
     await settings.getByRole('link', {name: '2,000 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await expect(filterChip(page, 'Waiting')).toBeVisible();
@@ -303,7 +303,7 @@ test.describe('Your data', () => {
     const settings = settingsDialog(page).root;
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     const waiting = settings.getByRole('link', {name: '2,000 waiting'});
-    await expect(settings).toContainText('It refills by 100 a day.');
+    await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
     const refuse = await holdRequests(page, `${API_URL}/accounts/me`, {
       method: 'PATCH',
       then: (route) => fulfillError(route, 500),
@@ -311,7 +311,7 @@ test.describe('Your data', () => {
     try {
       await aiSwitch.click();
       await expect(aiSwitch).toHaveAccessibleDescription('Saving…');
-      await expect(settings).toContainText('It refills by 100 a day.');
+      await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
     } finally {
       refuse();
     }
@@ -342,6 +342,6 @@ test.describe('Your data', () => {
     await pastTheRetries(page, settings.getByText("Couldn't load your AI allowance"));
     await page.unroute(ALLOWANCE);
     await settings.getByRole('button', {name: 'Try again'}).click();
-    await expect(settings).toContainText('It refills by 100 a day.');
+    await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
   });
 });
