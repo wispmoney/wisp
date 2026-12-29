@@ -5,8 +5,6 @@ import {type Searched, noMatchesTitle} from '@/utils/no-matches-title';
 import {Button} from './button';
 import {EmptyText} from './empty-text';
 
-export const SPELLING = 'Check the spelling, or try a shorter word.';
-
 type NoMatchesProps = {
   size: 'page' | 'section';
   searched: Searched;
@@ -15,7 +13,13 @@ type NoMatchesProps = {
   step?: ReactNode;
 };
 
-export function NoMatches({size, searched, help, onClear, step}: NoMatchesProps) {
+export function NoMatches({
+  size,
+  searched,
+  help = 'Check the spelling, or try a shorter word.',
+  onClear,
+  step,
+}: NoMatchesProps) {
   const steps =
     step ??
     (onClear && (

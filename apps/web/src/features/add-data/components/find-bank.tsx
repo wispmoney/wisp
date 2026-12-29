@@ -5,7 +5,7 @@ import {useMemo, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
-import {NoMatches, SPELLING} from '@/components/core/no-matches';
+import {NoMatches} from '@/components/core/no-matches';
 import {BELOW_STEP_TOP} from '@/components/core/pinned-search';
 import {StepPage} from '@/components/core/step-page';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
@@ -74,7 +74,7 @@ export function FindBank({
       <NoMatches
         size='section'
         searched={{query, what: 'bank', place}}
-        help={instead ?? SPELLING}
+        help={instead}
         onClear={clear}
       />
     ) : (

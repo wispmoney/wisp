@@ -2106,6 +2106,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 44},
     },
     {
+      sample: 'search-none',
+      part: '[data-no-matches] p + p',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
+    {
       sample: 'search-groups',
       part: '[role=group] > :first-child',
       both: {height: 34.22, fontSize: 13.01},

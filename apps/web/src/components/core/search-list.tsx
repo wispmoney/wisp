@@ -22,7 +22,7 @@ import {SearchField} from './field';
 import type {FailureInPlace} from './gives-way';
 import {ListRoom} from './list-room';
 import {Mark} from './mark';
-import {NoMatches, SPELLING} from './no-matches';
+import {NoMatches} from './no-matches';
 import {PINNED_SEARCH} from './pinned-search';
 
 export type SearchItem = {
@@ -114,7 +114,7 @@ type SearchListProps = Shared &
 const OwnNote = ({note, clear}: {note: NoteOf; clear: () => void}) => note(clear);
 
 export function SearchList(props: SearchListProps) {
-  const {what, help = SPELLING, hasOwnStep = false} = props;
+  const {what, help, hasOwnStep = false} = props;
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
   const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
   const lineId = useId();

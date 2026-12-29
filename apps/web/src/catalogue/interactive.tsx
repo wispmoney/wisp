@@ -911,6 +911,7 @@ function ListDemos() {
             label='Find category'
             what='category'
             defaultQuery='Example query'
+            help='Use the name you typed, or try another word.'
             maxLength={40}
             items={FEW_CATEGORIES}
             value={null}
