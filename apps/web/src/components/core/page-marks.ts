@@ -2,6 +2,11 @@ import {useSyncExternalStore} from 'react';
 
 import {guardsOpened} from '@/utils/double-press';
 
+const PINNED = 'pinned-paper';
+
+export const pinnedIn = (scroller: Element) => scroller.getElementsByClassName(PINNED);
+export const isInPinned = (part: Element) => part.closest(`.${PINNED}`) !== null;
+
 function holds(onChange: (isHeld: boolean) => void) {
   let holders = 0;
   const change = (by: 1 | -1) => {

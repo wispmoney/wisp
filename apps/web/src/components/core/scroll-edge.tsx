@@ -1,8 +1,8 @@
 import {useEffect, useEffectEvent, useRef} from 'react';
 
+import {isInPinned, pinnedIn} from './page-marks';
 import {useWide} from './use-wide';
 
-const PINNED = 'pinned-paper';
 const PUT_AWAY = 'data-put-away';
 const TOUCHING = 2;
 const FOCUS_RING = 4;
@@ -13,6 +13,7 @@ const fadeDepth = () =>
 
 type Edge = {at: number; depth: number};
 type Edges = {under: Edge; over: Edge};
+const NO_EDGES: Edges = {under: {at: 0, depth: 0}, over: {at: 0, depth: 0}};
 type Bar = {bar: Element; box: DOMRect; pin: number};
 
 const isPinned = ({bar}: Bar) =>
@@ -25,7 +26,7 @@ function contentAfter(bar: Element) {
 }
 
 function pinnedBars(scroller: HTMLElement, top: number) {
-  const all = scroller.getElementsByClassName(PINNED);
+  const all = pinnedIn(scroller);
   const barAt = (index: number): Bar => {
     const bar = all[index];
     const pin = top + parseFloat(getComputedStyle(bar).top);
@@ -97,12 +98,14 @@ export function ScrollEdge({scrollerOf, isAlsoWide = false}: ScrollEdgeProps) {
     const scroller = isOff ? null : find();
     if (!scroller) return;
     const isDrawn = () => Boolean(under.current?.offsetParent);
+    const pinned = pinnedIn(scroller);
+    const drawsEdge = () => !isAlsoWide || pinned.length > 0;
     const most = fadeDepth();
     let frame = 0;
     const place = () => {
       frame = 0;
       if (!isDrawn()) return;
-      const edges = edgesOf(scroller, most);
+      const edges = drawsEdge() ? edgesOf(scroller, most) : NO_EDGES;
       draw(under.current, edges.under, most);
       draw(over.current, edges.over, most);
     };
@@ -117,7 +120,7 @@ export function ScrollEdge({scrollerOf, isAlsoWide = false}: ScrollEdgeProps) {
       const hasMoved = key === 'Tab' || (target !== pressedOn && scroller.contains(pressedOn));
       if (!hasMoved || !(target instanceof Element)) return;
       pressedOn = target;
-      if (!isDrawn() || target.closest(`.${PINNED}`)) return;
+      if (!isDrawn() || !drawsEdge() || isInPinned(target)) return;
       for (let pass = 0; pass < PASSES; pass++) {
         const {under, over} = edgesOf(scroller, most);
         const clear = Math.max(under.at, over.at) + most + FOCUS_RING;
@@ -143,7 +146,7 @@ export function ScrollEdge({scrollerOf, isAlsoWide = false}: ScrollEdgeProps) {
       document.removeEventListener('keydown', keepPressed, {capture: true});
       scroller.removeEventListener('keyup', clearFocusOfFade);
     };
-  }, [isOff]);
+  }, [isOff, isAlsoWide]);
   return (
     <>
       <div ref={under} aria-hidden data-scroll-edge='under' className={`${look} z-5`} />
