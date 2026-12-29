@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator, Page, Route} from '@playwright/test';
 
 import {API_URL, expect, home, loginForm, sidebar, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
@@ -52,6 +52,14 @@ const PAGES: {
     path: '/accounts',
     parts: (page) => ({title: title(page, 'Accounts'), tablist: tabs(page, 'Balance range')}),
   },
+  ...['/settings', '/settings/security'].map((path) => ({
+    name: path,
+    path,
+    parts: (page: Page) => ({
+      title: page.getByRole('heading', {level: 1, name: /^(Settings|Security)$/}),
+      back: page.getByRole('button', {name: /^(Home|Settings)$/}),
+    }),
+  })),
 ];
 
 const VIEWS = [
@@ -137,41 +145,55 @@ test.describe('before the app code runs', () => {
     await expect(sidebar(page).navigation).toBeVisible();
   });
 
-  for (const {name, textSize, ...viewport} of VIEWS.filter(({width}) => width !== 820))
-    test(`a visitor sees the login page's own frame on ${name}`, async ({page}) => {
+  for (const {name, textSize, ...viewport} of VIEWS)
+    test(`a visitor sees a frame of the page they get on ${name}`, async ({page}) => {
       await page.setViewportSize(viewport);
       await setTextSize(page, textSize);
-      const release = await openBeforeCode(page, '/transactions');
-      const {frame, part} = openingFrame(page);
-      try {
-        await expect(part('nav')).toHaveCount(0);
-        const expectSamePlaces = await takesPlaceOf(
-          {title: part('title'), field: part('field')},
-          {
-            title: loginForm(page).heading,
-            field: page.locator('[data-field]').first(),
-          },
-        );
-        release();
-        await expect(frame).toHaveCount(0);
-        await expectSamePlaces();
-      } finally {
-        release();
-      }
+      const heading = page.getByRole('heading', {level: 1});
+      const field = page.getByRole('textbox').first();
+      for (const [path, parts] of Object.entries<Record<string, Locator>>({
+        '/transactions': {title: heading, field},
+        '/signup': {title: heading, field},
+        '/reset-password': {title: heading},
+        '/help': {title: heading},
+      }))
+        await test.step(path, async () => {
+          const release = await openBeforeCode(page, path);
+          const {frame, part} = openingFrame(page);
+          try {
+            await expect(part('nav')).toHaveCount(0);
+            const drawn = Object.fromEntries(Object.keys(parts).map((one) => [one, part(one)]));
+            const expectSamePlaces = await takesPlaceOf(drawn, parts);
+            release();
+            await expect(frame).toHaveCount(0);
+            await expectSamePlaces();
+          } finally {
+            release();
+          }
+          await page.unroute(MAIN_CODE);
+        });
     });
 
-  test('the frame goes when the app code fails to load', async ({page, freshAccount: _account}) => {
-    await saveAccountOnDevice(page);
-    const fail = await holdRequests(page, MAIN_CODE, {then: (route) => route.abort()});
-    await page.goto('/', {waitUntil: 'commit'});
-    const {frame} = openingFrame(page);
-    try {
-      await expect(frame).toBeVisible();
-    } finally {
-      fail();
-    }
-    await expect(frame).toHaveCount(0);
-  });
+  for (const [how, answer] of [
+    ['fails to load', (route: Route) => route.abort()],
+    [
+      'breaks',
+      (route: Route) =>
+        route.fulfill({contentType: 'text/javascript', body: 'throw new Error("Broken");'}),
+    ],
+  ] as const)
+    test(`the frame goes when the app code ${how}`, async ({page, freshAccount: _account}) => {
+      await saveAccountOnDevice(page);
+      const finish = await holdRequests(page, MAIN_CODE, {then: answer});
+      await page.goto('/', {waitUntil: 'commit'});
+      const {frame} = openingFrame(page);
+      try {
+        await expect(frame).toBeVisible();
+      } finally {
+        finish();
+      }
+      await expect(frame).toHaveCount(0);
+    });
 });
 
 test('the saved app draws the frame offline', async ({page, context, freshAccount: _account}) => {

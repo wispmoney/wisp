@@ -12,10 +12,16 @@ declare global {
 
 const accountSignal = () => readStorage('local', ACCOUNT_SIGNAL_KEY);
 
+async function wholeAnswer(url: string) {
+  const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+  const response = await fetch(url, {credentials: 'include', signal});
+  return new Response(await response.arrayBuffer(), response);
+}
+
 export function startEarlySessionCheck(url: string) {
   if (!navigator.onLine || readStorage('local', PENDING_LOGOUT_KEY, 'true') === 'true') return;
   const check = {
-    answer: fetch(url, {credentials: 'include', signal: AbortSignal.timeout(READ_TIMEOUT_MS)}),
+    answer: wholeAnswer(url),
     accountSignal: accountSignal(),
   };
   window.wispEarlyCheck = check;

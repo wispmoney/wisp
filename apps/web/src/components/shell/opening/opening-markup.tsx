@@ -9,7 +9,7 @@ import {NavItemContent} from '../nav-item';
 import {NAV_ITEMS} from '../nav-items';
 import {NAV, NAV_ITEM} from '../nav-look';
 import {BAR, BAR_NAME, BAR_STATE, BAR_TOOLS, MAIN, SHELL, STATE_STRIP} from '../shell-look';
-import {ACCESS_PAGES, OPENING_PAGES} from './opening-pages';
+import {OPENING_PAGES, PAGES_OUTSIDE} from './opening-pages';
 import {Circle, PhoneHeader} from './opening-parts';
 
 const shell = (
@@ -50,12 +50,12 @@ export function openingMarkup() {
       </>,
     ),
   ]);
-  const access = Object.entries(ACCESS_PAGES).map(([kind, page]) => [
+  const outside = Object.entries(PAGES_OUTSIDE).map(([kind, page]) => [
     kind,
     renderToStaticMarkup(page),
   ]);
   return {
     shell: renderToStaticMarkup(shell),
-    pages: Object.fromEntries([...pages, ...access]) as Record<string, string>,
+    pages: Object.fromEntries([...pages, ...outside]) as Record<string, string>,
   };
 }

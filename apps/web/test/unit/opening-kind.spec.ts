@@ -24,9 +24,13 @@ test('a device without a saved account opens the login frame for an address in t
   ).toEqual(['login', 'login', 'login', 'signup']);
 });
 
-test('a public page has no frame', () => {
-  expect([kindOf('/help'), kindOf('/help', {hasSavedAccount: false})]).toEqual([
-    undefined,
-    undefined,
-  ]);
+test('a public page has its own frame for a visitor, and the bar or dock with a saved account', () => {
+  expect(kindOf('/help', {hasSavedAccount: false})).toBe('document');
+  expect(kindOf('/help')).toBe('app');
+});
+
+test('a link from an email and a step page get a plain step frame', () => {
+  expect(kindOf('/reset-password', {hasSavedAccount: false, hasSearch: true})).toBe('link');
+  expect(kindOf('/verify-email', {hasSearch: true})).toBe('link');
+  expect(kindOf('/add-data', {hasSearch: true})).toBe('step');
 });

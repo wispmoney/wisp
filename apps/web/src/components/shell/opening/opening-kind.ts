@@ -6,17 +6,19 @@ const IN_APP = {
   '/accounts': 'accounts',
   '/settings': 'settings',
 } as const;
-const OUTSIDE = {'/login': 'login', '/signup': 'signup'} as const;
-const OTHER_IN_APP = ['/trends/', '/stats'];
+const ACCESS = {'/login': 'login', '/signup': 'signup', '/reset-password': 'link'} as const;
+const DOCUMENTS = ['/help', '/privacy', '/terms'];
+const STEPS = ['/add-data', '/import'];
 
-type InApp = (typeof IN_APP)[keyof typeof IN_APP] | 'section' | 'app';
-export type OpeningKind = InApp | (typeof OUTSIDE)[keyof typeof OUTSIDE];
+const OUTSIDE = ['login', 'signup', 'link', 'step', 'document'] as const;
+export type Outside = (typeof OUTSIDE)[number];
+export type InApp = (typeof IN_APP)[keyof typeof IN_APP] | 'section' | 'app';
+export type OpeningKind = InApp | Outside;
 
-function inAppKind(path: string, hasSearch: boolean): InApp | undefined {
-  if (path in IN_APP) return hasSearch ? 'app' : IN_APP[path as keyof typeof IN_APP];
-  if (path.startsWith('/settings/')) return 'section';
-  return OTHER_IN_APP.some((start) => path.startsWith(start)) ? 'app' : undefined;
-}
+export const isOutside = (kind: OpeningKind): kind is Outside =>
+  (OUTSIDE as readonly string[]).includes(kind);
+
+const isKey = <Of extends object>(of: Of, key: PropertyKey): key is keyof Of => key in of;
 
 export function openingKind({
   path: asked,
@@ -26,10 +28,15 @@ export function openingKind({
   path: string;
   hasSearch: boolean;
   hasSavedAccount: boolean;
-}): OpeningKind | undefined {
+}): OpeningKind {
   const path = asked.length > 1 && asked.endsWith('/') ? asked.slice(0, -1) : asked;
-  const inApp = inAppKind(path, hasSearch);
-  if (hasSavedAccount) return inApp;
-  if (inApp) return 'login';
-  return path in OUTSIDE ? OUTSIDE[path as keyof typeof OUTSIDE] : undefined;
+  if (path === '/verify-email') return 'link';
+  if (!hasSavedAccount) {
+    if (path === '/reminder-off') return 'link';
+    if (DOCUMENTS.includes(path)) return 'document';
+    return isKey(ACCESS, path) ? ACCESS[path] : 'login';
+  }
+  if (STEPS.includes(path)) return 'step';
+  if (path.startsWith('/settings/')) return 'section';
+  return isKey(IN_APP, path) && !hasSearch ? IN_APP[path] : 'app';
 }

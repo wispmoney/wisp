@@ -13,6 +13,7 @@ import {pinsWhereItStarts} from '@/utils/pins-where-it-starts';
 import {placeName} from '@/utils/place-name';
 
 import {sectionAt} from '../sections';
+import {SECTION_COLUMN, SETTINGS_COLUMNS} from '../settings-look';
 import {SIGNING_IN, useSettingsMoves} from '../utils/settings-address';
 import {FormSheet} from './form-sheet';
 import {SectionList} from './section-list';
@@ -88,7 +89,7 @@ export function SettingsScreen() {
           {wide ? (
             <>
               {back}
-              <div className='mt-3 grid grid-cols-[minmax(--spacing(58),--spacing(70))_minmax(0,1fr)] items-start'>
+              <div className={SETTINGS_COLUMNS}>
                 <div
                   ref={pinsWhereItStarts}
                   className='sticky top-(--pinned-start) -ml-3 [--pinned-end:--spacing(10)] short:static'
@@ -107,7 +108,7 @@ export function SettingsScreen() {
                     </div>
                   </ScrollArea>
                 </div>
-                <div className='self-stretch border-l border-rule pl-columns'>
+                <div className={SECTION_COLUMN}>
                   <div className='max-w-155 min-w-0'>
                     {section && (
                       <>

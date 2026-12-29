@@ -91,17 +91,17 @@ function codeOf(route: string, bundle: Rolldown.OutputBundle) {
   return [...withImports(page)].filter((file) => !loadedAnyway.has(file));
 }
 
-function sayingLongValuesOnce({shell, pages}: Markup) {
-  const long: string[] = [];
+function sayingTagsOnce({shell, pages}: Markup) {
+  const tags: string[] = [];
   const shorter = (markup: string) =>
-    markup.replace(/(?<==")[^"]{12,}(?=")/g, (value) => {
-      if (!long.includes(value)) long.push(value);
-      return `~${long.indexOf(value)}`;
+    markup.replace(/<[^>]{8,}>/g, (tag) => {
+      if (!tags.includes(tag)) tags.push(tag);
+      return `~${tags.indexOf(tag)}~`;
     });
   return {
     shell: shorter(shell),
     pages: Object.fromEntries(Object.entries(pages).map(([kind, page]) => [kind, shorter(page)])),
-    long,
+    tags,
   };
 }
 
@@ -127,7 +127,7 @@ export function openingPlugin(): Plugin {
       );
       const files = [...new Set(code.flatMap(([, names]) => names))];
       const opening = {
-        ...sayingLongValuesOnce(markup),
+        ...sayingTagsOnce(markup),
         base,
         sessionUrl: `${config.env.VITE_API_URL}/accounts/me`,
         files,

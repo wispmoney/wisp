@@ -4,9 +4,9 @@ import {readStorage} from '@/utils/storage';
 import {SAVED_DATA_KEY} from '@/utils/storage-keys';
 import {textSizeNow} from '@/utils/text-size';
 
-import {type OpeningKind, openingKind} from './opening-kind';
+import {type OpeningKind, isOutside, openingKind} from './opening-kind';
 
-type Markup = {shell: string; pages: Record<OpeningKind, string>; long: string[]};
+type Markup = {shell: string; pages: Record<OpeningKind, string>; tags: string[]};
 type Opening = Markup & {
   base: string;
   sessionUrl: string;
@@ -59,7 +59,7 @@ function keepRooms(frame: HTMLElement) {
   if (sizes['home.windowWidth'] !== innerWidth || sizes['home.textSize'] !== textSizeNow()) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
     const height = sizes[`home.${room.dataset.room}`];
-    if (height > 0) room.style.height = `${height}px`;
+    if (height > 0) room.style.minHeight = `${height}px`;
   }
 }
 
@@ -69,22 +69,26 @@ function placeDays(frame: HTMLElement) {
   const first = (new Date().getDay() + 6) % 7;
   const end = first + Number(calendar.dataset.days);
   const shown = Math.ceil(end / 7) * 7;
-  [...calendar.children].forEach((day, index) => {
-    if (index >= shown) day.remove();
-    else day.classList.toggle('invisible', index < first || index >= end);
-  });
+  const day = calendar.firstElementChild!;
+  calendar.replaceChildren(
+    ...Array.from({length: shown}, (_, index) => {
+      const cell = day.cloneNode() as Element;
+      cell.classList.toggle('invisible', index < first || index >= end);
+      return cell;
+    }),
+  );
 }
 
-function draw(kind: OpeningKind, {shell, pages, long}: Markup) {
+function draw(kind: OpeningKind, {shell, pages, tags}: Markup) {
   const whole = (markup: string) =>
-    markup.replace(/~(\d+)/g, (_, index: string) => long[Number(index)]);
+    markup.replace(/~(\d+)~/g, (_, index: string) => tags[Number(index)]);
   const root = document.getElementById('root')!;
   const frame = document.createElement('div');
   frame.id = 'opening';
   frame.inert = true;
   frame.ariaHidden = 'true';
   frame.className = '**:animate-none';
-  if (kind === 'login' || kind === 'signup') frame.innerHTML = whole(pages[kind]);
+  if (isOutside(kind)) frame.innerHTML = whole(pages[kind]);
   else {
     frame.innerHTML = whole(shell);
     frame.querySelector('[data-page]')!.innerHTML = whole(pages[kind]);
@@ -97,8 +101,8 @@ function draw(kind: OpeningKind, {shell, pages, long}: Markup) {
   const watch = new MutationObserver(() => {
     if (root.querySelector('main')) end();
   });
-  const endWithoutCode = ({target}: Event) => {
-    if (target instanceof HTMLScriptElement) end();
+  const endWithoutCode = (event: Event) => {
+    if (event instanceof ErrorEvent || event.target instanceof HTMLScriptElement) end();
   };
   const end = () => {
     watch.disconnect();
@@ -116,7 +120,6 @@ export function startOpening({base, sessionUrl, files, code, ...markup}: Opening
     hasSearch: location.search !== '',
     hasSavedAccount: readStorage('local', SAVED_DATA_KEY) !== null,
   });
-  if (!kind) return;
   preload((code[kind] ?? []).map((index) => base + files[index]));
   if (isDrawable()) draw(kind, markup);
 }

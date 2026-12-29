@@ -14,6 +14,7 @@ import {
   type SettingsSection,
   type SettingsSectionKey,
 } from '../sections';
+import {SECTIONS, SECTIONS_NAME} from '../settings-look';
 
 function useSectionLink(current: SettingsSectionKey | undefined) {
   const wide = useIsWide();
@@ -68,8 +69,8 @@ export function SectionList({
     <nav ref={ref} aria-label='Settings sections'>
       <Identity current={current} />
       {SETTINGS_GROUPS.map(({label, sections}) => (
-        <div key={label} className='mt-6'>
-          <p aria-hidden className='pb-1.5 font-text text-group text-ink-quiet'>
+        <div key={label} className={SECTIONS}>
+          <p aria-hidden className={SECTIONS_NAME}>
             {label}
           </p>
           <ul aria-label={label}>

@@ -1,4 +1,5 @@
-import {ChevronLeft, ChevronRight, Plus} from 'lucide-react';
+import {format} from 'date-fns';
+import {ChevronDown, ChevronLeft, ChevronRight, Plus} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -13,13 +14,15 @@ import {TotalBone} from '@/components/core/total';
 import {PHONE_HEADER} from '@/components/shared/layout/phone-frame-look';
 import {PROFILE} from '@/components/shared/layout/profile-look';
 import {FigureBesideReset} from '@/features/banking/components/figure-beside-reset';
+import {PeriodRoom} from '@/features/banking/components/period-stepper';
 import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
+import {shortName, shownPeriod} from '@/features/banking/utils/shown-period';
 import {cn} from '@/utils/cn';
 
-export const TitleBone = ({words, className}: {words: string; className?: string}) => (
-  <div data-part='title' className={cn('font-display-late', PAGE_TITLE, className)}>
+export const TitleBone = ({words, className = ''}: {words: string; className?: string}) => (
+  <h1 data-part='title' className={`font-display-late ${PAGE_TITLE} ${className}`}>
     <WordBone words={words} />
-  </div>
+  </h1>
 );
 
 export const Circle = ({className}: {className?: string}) => (
@@ -51,12 +54,24 @@ export const TitleInPage = ({children}: {children: ReactNode}) => (
   </>
 );
 
+const today = format(new Date(), 'yyyy-MM-dd');
+const month = shownPeriod({}, {today, startDay: 1});
+
 export const StepperBones = () => (
   <div className='flex items-center max-wide:-ml-step-bleed'>
     <IconButton data-part='previous' label='Previous' icon={<ChevronLeft />} variant='step' />
-    <span className='flex min-h-control items-center px-1.5 wide:px-3.25'>
-      <WordBone words='September' />
-    </span>
+    <Button variant='period' trailingIcon={<ChevronDown />}>
+      <span className='max-wide:hidden'>
+        <PeriodRoom wide period={month} today={today}>
+          <WordBone words={month.name} />
+        </PeriodRoom>
+      </span>
+      <span className='wide:hidden'>
+        <PeriodRoom wide={false} period={month} today={today}>
+          <WordBone words={shortName(month)} />
+        </PeriodRoom>
+      </span>
+    </Button>
     <IconButton label='Next' icon={<ChevronRight />} variant='step' />
   </div>
 );
@@ -85,8 +100,10 @@ export const Total = () => (
 );
 
 export const Delta = () => (
-  <div className={DELTA}>
-    <DeltaBone />
+  <div className='grid'>
+    <div className={DELTA}>
+      <DeltaBone />
+    </div>
   </div>
 );
 
@@ -147,13 +164,6 @@ export const Stat = () => (
         <WordBone className='w-[4em]' />
       </Figure>
     </span>
-  </div>
-);
-
-export const PlaceRow = ({words}: {words: string}) => (
-  <div className='flex min-h-13.5 items-center gap-x-3.5 py-2 font-text text-nav-title wide:min-h-touch wide:gap-x-3 wide:py-1.5 wide:pointer-fine:min-h-10.5'>
-    <LineBone className='size-4.5' />
-    <WordBone words={words} />
   </div>
 );
 

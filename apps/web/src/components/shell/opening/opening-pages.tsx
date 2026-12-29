@@ -1,5 +1,6 @@
 import {RECURRING_UPCOMING_DAYS} from '@wisp/contracts';
 import {ArrowLeft, Ellipsis, Repeat, SlidersHorizontal, Wallet} from 'lucide-react';
+import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FIELD_LOOK} from '@/components/core/field';
@@ -8,8 +9,10 @@ import {FormMessage} from '@/components/core/form-message';
 import {IconButton} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
+import {TITLE_BESIDE_SIGN} from '@/components/core/page-look';
 import {PageSwitch} from '@/components/core/page-switch';
 import {Ribbon} from '@/components/core/ribbon';
+import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {STEP_TITLE, StepSheet} from '@/components/core/step-page';
 import {Tabs} from '@/components/core/tabs';
@@ -18,9 +21,30 @@ import {TotalBone} from '@/components/core/total';
 import {WordmarkPicture} from '@/components/core/wordmark';
 import {GroupBones} from '@/components/shared/group-bones';
 import {SETTINGS_GROUPS} from '@/features/settings/sections';
+import {
+  SECTIONS,
+  SECTIONS_NAME,
+  SECTION_COLUMN,
+  SETTINGS_COLUMNS,
+} from '@/features/settings/settings-look';
+import {
+  DOCUMENT_ALONE,
+  DOCUMENT_COLUMNS,
+  DOCUMENT_HEADER,
+  DOCUMENT_HEADER_ALONE,
+  DOCUMENT_PAGE,
+  DOCUMENT_TITLE,
+} from '@/features/support/document-look';
+import {
+  KIND_PLACE,
+  NOTE_PLACE,
+  SUMMARY_ROW,
+  TOTAL_PLACE,
+  TOTAL_ROOM,
+} from '@/features/upcoming/schedule-look';
 import {cn} from '@/utils/cn';
 
-import type {OpeningKind} from './opening-kind';
+import type {InApp, Outside} from './opening-kind';
 import {
   AddButton,
   Balance,
@@ -30,7 +54,6 @@ import {
   Delta,
   FieldBones,
   type OpeningPage,
-  PlaceRow,
   Section,
   Stat,
   StepperBones,
@@ -200,12 +223,11 @@ const trends: OpeningPage = {
             </div>
           </>
         }
+        side={<div className='h-side-height' />}
       />
     </PageFrame>
   ),
 };
-
-const MOST_DAYS_DRAWN = 42;
 
 const upcomingTitle = (
   <TitleLine
@@ -230,8 +252,8 @@ const upcoming: OpeningPage = {
           main={
             <>
               <TitleInPage>{upcomingTitle}</TitleInPage>
-              <div className='flex flex-col gap-x-6 wide:flex-row-reverse wide:items-center wide:justify-between'>
-                <div className='wide:w-66 wide:max-w-[47%] wide:shrink-0'>
+              <div className={SUMMARY_ROW}>
+                <div className={KIND_PLACE}>
                   <PageSwitch
                     label='Kind'
                     value='Bills'
@@ -239,13 +261,13 @@ const upcoming: OpeningPage = {
                     items={tabsOf(['Bills', 'Income'])}
                   />
                 </div>
-                <div className='min-w-0 flex-1 max-wide:pt-6 max-wide:text-center wide:pt-4'>
-                  <div className='@container min-h-total content-center'>
+                <div className={TOTAL_PLACE}>
+                  <div className={TOTAL_ROOM}>
                     <TotalBone />
                   </div>
                 </div>
               </div>
-              <div className='flex min-h-note-line items-center max-wide:justify-center'>
+              <div className={NOTE_PLACE}>
                 <WordBone className='w-44 text-meta' />
               </div>
               <div className='pt-3'>
@@ -260,9 +282,7 @@ const upcoming: OpeningPage = {
                   data-days={RECURRING_UPCOMING_DAYS}
                   className='grid auto-rows-(--spacing-day-full) grid-cols-7 gap-day-gap'
                 >
-                  {Array.from({length: MOST_DAYS_DRAWN}, (_, day) => (
-                    <span key={day} className='rounded-row bg-surface' />
-                  ))}
+                  <span className='rounded-row bg-surface' />
                 </div>
               </div>
               <div className='pt-4 wide:hidden'>
@@ -283,10 +303,7 @@ const accountsTitle = (
       <IconButton variant='soft' label='Back' icon={<ArrowLeft />} />
     </span>
     <div className='min-w-0 max-wide:@container max-wide:flex-1'>
-      <TitleBone
-        words='Accounts'
-        className='max-wide:text-[length:var(--text-title-beside-sign)]'
-      />
+      <TitleBone words='Accounts' className={TITLE_BESIDE_SIGN} />
     </div>
     <div className='-mr-1.5 ml-auto flex shrink-0 items-center gap-3'>
       <AddButton />
@@ -312,7 +329,7 @@ const accounts: OpeningPage = {
               <Delta />
               <ChartBones />
               <DayLine />
-              <Tabs label='Range' value='' onValueChange={nothing} items={tabsOf(RANGES)} />
+              <Tabs label='Range' value='1Y' onValueChange={nothing} items={tabsOf(RANGES)} />
               <div className='mt-6'>
                 <RowBones largeMark count={3} />
               </div>
@@ -324,32 +341,39 @@ const accounts: OpeningPage = {
   ),
 };
 
+const placeRow = (title: string, mark: string, detail?: ReactNode) => (
+  <Row
+    key={title}
+    look='place'
+    icon={false}
+    leading={<LineBone className={mark} />}
+    title={<WordBone words={title} />}
+    detail={detail}
+  />
+);
+
 const settingsList = (
   <>
-    <div className='flex min-h-13.5 items-center gap-x-3.5 py-2 wide:gap-x-3 wide:py-1.5'>
-      <LineBone className='size-avatar' />
-      <span className='font-text text-nav-title'>
-        <WordBone words='user@example.com' />
-        <span className='mt-0.75 block text-detail max-wide:hidden'>
-          <WordBone words='Profile' />
-        </span>
-      </span>
-    </div>
+    {placeRow(
+      'user@example.com',
+      'size-avatar',
+      <span className='max-wide:hidden'>
+        <WordBone words='Profile' />
+      </span>,
+    )}
     {SETTINGS_GROUPS.map(({label, sections}) => (
-      <div key={label} className='mt-6 font-text'>
-        <div className='pb-1.5 text-group'>
+      <div key={label} className={SECTIONS}>
+        <div className={SECTIONS_NAME}>
           <WordBone words={label} />
         </div>
-        {sections.map((section) => (
-          <PlaceRow key={section.key} words={section.label} />
-        ))}
+        {sections.map((section) => placeRow(section.label, 'size-4.5'))}
       </div>
     ))}
   </>
 );
 
 const back = (
-  <Button variant='text' tone='ink' icon={<ArrowLeft />}>
+  <Button data-part='back' variant='text' tone='ink' icon={<ArrowLeft />}>
     <WordBone words='Home' />
   </Button>
 );
@@ -358,60 +382,99 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
   phoneHeader: back,
   content: (
     <PageFrame className='mb-10'>
-      <div className='wide:hidden'>
-        <TabletRow>{back}</TabletRow>
-        <TitleBone words={isSection ? 'Section' : 'Settings'} />
-        {!isSection && <div className='mt-3'>{settingsList}</div>}
-      </div>
-      <div className='max-wide:hidden'>
-        {back}
-        <div className='mt-3 grid grid-cols-[minmax(--spacing(58),--spacing(70))_minmax(0,1fr)] items-start'>
-          <div className='pr-columns'>
-            <TitleBone words='Settings' />
-            <div className='mt-2 pb-4'>{settingsList}</div>
-          </div>
-          <div className='self-stretch border-l border-rule pl-columns'>
-            <TitleBone words='Section' />
-          </div>
+      <TabletRow>{back}</TabletRow>
+      <div className='max-wide:hidden'>{back}</div>
+      <div className={cn(SETTINGS_COLUMNS, 'max-wide:mt-0 max-wide:block')}>
+        <div className={cn('wide:pr-columns', isSection && 'max-wide:hidden')}>
+          <TitleBone words='Settings' />
+          <div className='mt-3 wide:mt-2 wide:pb-4'>{settingsList}</div>
+        </div>
+        <div
+          className={cn(
+            SECTION_COLUMN,
+            'max-wide:border-0 max-wide:pl-0',
+            !isSection && 'max-wide:hidden',
+          )}
+        >
+          <TitleBone words='Section' />
         </div>
       </div>
     </PageFrame>
   ),
 });
 
-function accessPage(title: string, passwordAction?: string) {
+function stepPage({
+  top,
+  title,
+  hasRibbon = false,
+  children,
+}: {
+  top: ReactNode;
+  title: string;
+  hasRibbon?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <StepSheet
-      top={
-        <>
-          <WordmarkPicture />
-          <WordBone words='Help' />
-        </>
-      }
-    >
+    <StepSheet top={top}>
       <div className='step-columns step-ends'>
         <div className='step-lead'>
           <div className='step-ribbon step-ribbon-gives-way'>
-            <Ribbon look='edge' />
+            {hasRibbon && <Ribbon look='edge' />}
           </div>
           <div data-part='title' className={STEP_TITLE}>
             <WordBone words={title} />
           </div>
         </div>
-        <div className='step-body'>
-          <div className='flex flex-col gap-5.25'>
-            <FieldBones words='Email' />
-            <FieldBones words='Password' action={passwordAction} />
-          </div>
-          <FormMessage message={null} />
-          <div className='min-h-input rounded-action bg-surface' />
-        </div>
+        <div className='step-body'>{children}</div>
       </div>
     </StepSheet>
   );
 }
 
-export const OPENING_PAGES: Record<Exclude<OpeningKind, 'login' | 'signup'>, OpeningPage> = {
+const accessTop = (
+  <>
+    <WordmarkPicture />
+    <WordBone words='Help' />
+  </>
+);
+
+const accessPage = (title: string, passwordAction?: string) =>
+  stepPage({
+    top: accessTop,
+    title,
+    hasRibbon: true,
+    children: (
+      <>
+        <div className='flex flex-col gap-5.25'>
+          <FieldBones words='Email' />
+          <FieldBones words='Password' action={passwordAction} />
+        </div>
+        <FormMessage message={null} />
+        <div className='min-h-input rounded-action bg-surface' />
+      </>
+    ),
+  });
+
+const documentPage = (
+  <div className={cn(DOCUMENT_PAGE, DOCUMENT_ALONE)}>
+    <PageFrame className='mb-6'>
+      <div className={cn(DOCUMENT_HEADER, DOCUMENT_HEADER_ALONE)}>
+        <WordmarkPicture />
+        <span data-part='links' className='flex min-h-control items-center'>
+          <WordBone className='w-48' />
+        </span>
+      </div>
+      <div className={DOCUMENT_COLUMNS}>
+        <div className='max-wide:hidden' />
+        <div data-part='title' className={DOCUMENT_TITLE}>
+          <WordBone words='Help' />
+        </div>
+      </div>
+    </PageFrame>
+  </div>
+);
+
+export const OPENING_PAGES: Record<InApp, OpeningPage> = {
   home,
   transactions,
   trends,
@@ -422,7 +485,10 @@ export const OPENING_PAGES: Record<Exclude<OpeningKind, 'login' | 'signup'>, Ope
   app: {content: null},
 };
 
-export const ACCESS_PAGES = {
+export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   login: accessPage('Log in to Wisp', 'Forgot your password?'),
   signup: accessPage('Create your account'),
+  link: stepPage({top: accessTop, title: 'Check your email'}),
+  step: stepPage({top: <WordBone words='Accounts' />, title: 'Add your data'}),
+  document: documentPage,
 };
