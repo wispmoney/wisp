@@ -25,6 +25,7 @@ Code imports only from its own folder and from lower layers.
 
 - Before writing a helper, look for the one that owns the job: a short date, a count, an account's name.
 - Split a component when it has a second responsibility, not at a length.
+- A list item read by its number may be missing. Take items while looping, or type a list that is never empty as `[Item, ...Item[]]`, rather than asserting one with `!`.
 - An effect only keeps React in step with something outside it. Work out values while rendering; handle an action in its handler.
 - A new component takes `ref` as a prop.
 
