@@ -2428,6 +2428,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '.text-negative',
       ...paint('color', COLOURS.negative),
     },
+    {sample: 'switch-failure-room', both: {height: 85.19}, wide: {height: 65.88}},
     {sample: 'button-failed', both: {height: 48}, wide: {height: 40}},
     {
       sample: 'fails-line',
