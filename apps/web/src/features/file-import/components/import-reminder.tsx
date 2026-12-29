@@ -16,6 +16,8 @@ import {useUpdateImportReminders} from '@/features/banking/api/import-reminders'
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
 
 import {type SummaryReads, lacksReminder} from './use-summary-reads';
 
@@ -39,7 +41,8 @@ const isOn = ({day}: ImportReminder) => day !== null;
 function stateLine(own: readonly ImportReminder[]) {
   const on = own.filter(isOn);
   if (on.length === 0) return OFF;
-  if (on.length < own.length) return `By email, on for ${on.length} of ${own.length} accounts`;
+  if (on.length < own.length)
+    return `By email, on for ${formatCount(on.length)} of ${countLabel(own.length, 'account')}`;
   const sent = on.filter(({paused}) => !paused);
   if (sent.length === 0) return 'Stopped until your next import';
   const dates = sent.flatMap(({nextEmailDate}) => nextEmailDate ?? []).sort();

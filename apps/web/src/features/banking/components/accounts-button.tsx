@@ -14,7 +14,7 @@ type AccountsButtonProps = {
   names: (id: string) => string;
   groups: (names: ListNames) => ListedGroup[];
   live?: boolean;
-  height?: 'row' | 'line';
+  bleeds?: 'words';
   'data-report-opener'?: string;
 };
 

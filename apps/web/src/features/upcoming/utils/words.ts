@@ -4,6 +4,7 @@ import {differenceInCalendarDays, format} from 'date-fns';
 import type {FittingTexts} from '@/components/core/fitting-text';
 import {formatEstimate, signed} from '@/features/banking/utils/recurring-format';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
+import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 import {spokenAmount} from '@/utils/hidden-amounts';
 import {formatMoney} from '@/utils/money';
@@ -100,5 +101,5 @@ export const spokenPayments = (items: readonly MonthItem[], currency: string | n
     .join(', ');
 
 export function leftOutLine(count: number) {
-  return `${count} more ${count === 1 ? 'is' : 'are'} left out of the figures until their payments are converted.`;
+  return `${formatCount(count)} more ${count === 1 ? 'is' : 'are'} left out of the figures until their payments are converted.`;
 }

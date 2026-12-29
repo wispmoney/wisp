@@ -1,5 +1,5 @@
 import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
-import {type ReactNode, useState} from 'react';
+import {type ReactNode, type Ref, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
@@ -227,6 +227,7 @@ export function BreakdownPlace({columns, label, isTogether, count, children}: Br
 }
 
 type BreakdownSectionProps = {
+  ref?: Ref<HTMLElement>;
   name: string;
   title?: ReactNode;
   tabs?: ReactNode;
@@ -238,6 +239,7 @@ type BreakdownSectionProps = {
 };
 
 export function BreakdownSection({
+  ref,
   name,
   title = name,
   tabs,
@@ -251,9 +253,10 @@ export function BreakdownSection({
   const rows = <div aria-busy={isBusy || undefined}>{children}</div>;
   return (
     <section
+      ref={ref}
       aria-label={name}
       data-opener-part={BREAKDOWN}
-      className='wide:flex wide:max-h-side-height wide:flex-col short:max-h-none'
+      className='scroll-mt-(--group-top) wide:flex wide:max-h-side-height wide:flex-col short:max-h-none'
     >
       <SectionHeading title={title} />
       {tabs}

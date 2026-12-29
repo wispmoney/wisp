@@ -20,7 +20,7 @@ export function MissingDays({
   return (
     <span className='inline-flex max-w-full items-center pointer-coarse:min-h-link'>
       <AccountsButton
-        height='line'
+        bleeds='words'
         title={words}
         names={names}
         groups={(listNames) => [{accounts: listedMissingDays(days, listNames, {on, today})}]}

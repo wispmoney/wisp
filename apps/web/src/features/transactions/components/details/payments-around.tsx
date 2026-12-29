@@ -18,6 +18,7 @@ import {
 } from '@/features/banking/utils/formatters';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {countLabel} from '@/utils/count-label';
+import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
@@ -172,5 +173,8 @@ function changeFrom(payment: Paid, before: Paid) {
   if (before.currency !== payment.currency) return null;
   const cents = Math.abs(toCents(payment.amount)) - Math.abs(toCents(before.amount));
   if (cents === 0) return null;
-  return `${centsMoney(Math.abs(cents), payment.currency)} ${cents > 0 ? 'more' : 'less'} than before`;
+  return unlessHidden(
+    `${centsMoney(Math.abs(cents), payment.currency)} ${cents > 0 ? 'more' : 'less'} than before`,
+    cents > 0 ? 'More than before' : 'Less than before',
+  );
 }
