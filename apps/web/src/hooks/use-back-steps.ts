@@ -25,6 +25,7 @@ export function useBackSteps({open, isWaiting, closeTo}: BackSteps) {
   const {history} = useRouter();
   const navigate = useNavigate();
   const entry = useRouterState({select: ({location}) => location.state.__TSR_key});
+  const page = useRef(history.location.pathname);
   const inHistory = useRef(0);
   const isMoving = useRef(false);
   const shown = useRef(history.location.state);
@@ -43,6 +44,7 @@ export function useBackSteps({open, isWaiting, closeTo}: BackSteps) {
   );
 
   const follow = useEffectEvent(() => {
+    if (history.location.pathname !== page.current) return;
     const {backSteps: steps = 0, __TSR_key: key = ''} = history.location.state;
     const wentBack = steps < inHistory.current;
     inHistory.current = steps;

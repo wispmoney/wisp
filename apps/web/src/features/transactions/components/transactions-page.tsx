@@ -170,13 +170,7 @@ function Ledger({searchParams: asked}: PageProps) {
     selection.end();
   };
   const isSheetOpen = bulkSheet?.open ?? false;
-  const bulk = useBulkEdit({
-    isSheetOpen,
-    onSaved: () => {
-      closeBulkSheet();
-      selection.end();
-    },
-  });
+  const bulk = useBulkEdit({isSheetOpen, onSaved: endPicking});
   const isLocked = bulk.sent !== null;
   const isSaving = isLocked && bulk.phase !== 'unreachable';
   const isListCurrent = !pages.isPlaceholderData;
