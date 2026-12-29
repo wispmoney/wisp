@@ -111,14 +111,14 @@ export function BalanceReading(figures: ReadingProps) {
     noTotal(missingRate(known?.days.find((day) => day.date === date)));
 
   const words = (day: ReadingDay | undefined) => {
-    if (!reading || !isSentenceKnown) return <DeltaBone />;
+    if (!reading || !isSentenceKnown) return <DeltaBone isBalance />;
     if (!day) return null;
     if (day.lacksRate) return null;
     if (day.through === null) return `No balance known for ${longDayLabel(day.date)}`;
     return (
       <Comparison
         moreIsGood
-        joins='on'
+        isBalance
         uncompared={uncompared()}
         compared={day.compared}
         through={day.through}

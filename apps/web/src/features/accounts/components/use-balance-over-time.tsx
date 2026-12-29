@@ -88,7 +88,7 @@ export function useBalanceOverTime({
   const comparison = (through: number, compared: number, since: string, unit: string) => (
     <Comparison
       moreIsGood
-      joins='on'
+      isBalance
       compared={compared}
       through={through}
       newAccounts={[]}
@@ -98,7 +98,7 @@ export function useBalanceOverTime({
     />
   );
   const deltaWords = () => {
-    if (!trend) return failure ? null : <DeltaBone />;
+    if (!trend) return failure ? null : <DeltaBone isBalance />;
     if (reading.noDataAfter) return `No data after ${dateLabel(reading.noDataAfter)}`;
     if (day?.lacksRate) return null;
     if (day && !day.known) return `No balance known for ${dateLabel(day.date)}`;

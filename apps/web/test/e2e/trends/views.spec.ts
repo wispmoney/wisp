@@ -267,12 +267,10 @@ test('the balance is compared with the end of the previous period or the same pe
   await expectViewed(page, 'balance', [
     'Balance on 31 Mar',
     '€18,500.00',
-    /^€500\.00 less than on 28 Feb 28 Feb €19,000\.00\s*$/,
+    /^€500\.00 less than on 28 Feb\s*$/,
   ]);
   await pickComparison(page, 'Same period last year');
-  await expect(balance.delta).toHaveText(
-    '€14,500.00 more than on 31 Mar 2025 31 Mar 2025 €4,000.00',
-  );
+  await expect(balance.delta).toHaveText('€14,500.00 more than on 31 Mar 2025');
   await balance.chart.press('ArrowLeft');
   await expect(balance.dayLink).toContainText('Transactions, 30 Mar');
   await balance.region.getByRole('button', {name: 'Day by day'}).click();
